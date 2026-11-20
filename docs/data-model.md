@@ -1,0 +1,72 @@
+# Data model
+
+Everything people or agents edit is an Automerge CRDT document. SQLite stores each doc's Automerge
+bytes plus derived indexes. This file is a short copy of the engineering doc, which stays the source
+for decisions.
+
+## Entities
+
+There are four kinds of CRDT doc: **board**, **doc**, **post-it** and one **tags** doc for the whole
+tree.
+
+| Entity     | Stored as                          | Key fields                                                        | Notes |
+|------------|------------------------------------|-------------------------------------------------------------------|-------|
+| Board      | CRDT doc                           | id, title, pinned, archived_at, tag_ids, nodes map, connections map | Agents and MCP can move and connect nodes safely |
+| Node       | Entry in a board's nodes map       | id, kind (`doc` \| `postit`), content_id, x, y, w, h, z, mode, archived_at | `mode` = minimized or expanded; `z` is a fractional order |
+| Connection | Entry in a board's connections map | id, from_node, to_node, label, archived_at                        | Belongs to the board, not the content |
+| Doc        | CRDT doc                           | id, title, archived_at, tag_ids, blocks map, comments map         | |
+| Block      | Map inside a doc                   | id, order, type, attrs, text or rows                              | Stable ids; tables hold rows → cells |
+| Comment    | Entry in a doc's comments map      | id, block_id, body, resolved, created_at                          | Anchored to a block |
+| Post-it    | Small CRDT doc                     | id, text, tag_ids, archived_at                                     | Promoted to a doc in place: same id, so placements, connections and tags stay |
+| Tag        | Entry in the tags doc              | id, name, parent_id, archived_at                                  | Nested tree |
+
+Nodes point at content by `content_id`. Many nodes, on one board or several, can point at the same
+doc or post-it, so content is never copied. Items reference tags by id, so renaming or moving a tag
+touches only the tags doc. (Tag storage is still an open decision before M1.3; the above is the
+current leaning.)
+
+Doc body shape:
+
+```
+doc (Automerge)
+└─ blocks: Map<block id, Map>
+   ├─ { order: "a0", type: "heading",   attrs: {level: 2}, text: Text }
+   ├─ { order: "a1", type: "paragraph", text: Text }
+   └─ { order: "a2", type: "table", rows: Map<row id, Map{ order, cells: List<Text> }> }
+```
+
+## SQLite tables
+
+**Source** (Automerge bytes):
+
+| Table         | Columns                                                    |
+|---------------|------------------------------------------------------------|
+| `docs`        | id, kind (`board` \| `doc` \| `postit` \| `tags`), created_at, compacted_at |
+| `doc_changes` | seq (autoincrement), doc_id → docs, bytes (Automerge changes or a snapshot) |
+| `meta`        | key, value — e.g. `default_board`, `indexed_seq`           |
+
+**Derived** (rebuilt from the log, never edited directly):
+
+| Table        | Columns                                  |
+|--------------|------------------------------------------|
+| `placements` | content_id, board_id, node_id            |
+| `library`    | content_id, kind, title, updated_at, archived_at |
+| `tag_paths`  | tag_id, parent_id, path (`billing/sap`)  |
+| `taggings`   | target_id, target_kind, tag_id           |
+| `search`     | FTS5: content_id, title, body text       |
+
+## Rules
+
+- **Ids are UUIDv7**, so they sort by creation time and insert in order.
+- **No hard deletes.** Archiving sets `archived_at`; null means active.
+- **Fractional order.** Blocks, table rows and node `z` use a fractional-index string, never list
+  position. Automerge has no native move; a move changes only `order`, so a concurrent edit inside
+  the moved item is kept.
+- **One write path.** Every change is a CRDT change, from the UI, the MCP server or an agent.
+- **Snapshot + change rows.** Writers only insert `doc_changes` rows; nobody reads, merges and
+  rewrites a whole doc. A doc loads by replaying its rows in `seq` order. When a doc passes about
+  500 rows, one transaction replaces them with a single snapshot row and sets `docs.compacted_at`.
+- **Rebuildable indexes.** The indexer reads rows past `meta.indexed_seq`, updates the derived
+  tables, then moves the watermark. Dropping every derived table and replaying from zero gives the
+  same result; a change of index schema triggers a full rebuild.
+- **Timestamps.** Each doc stores `created_at`; `updated_at` comes from its last Automerge change.
