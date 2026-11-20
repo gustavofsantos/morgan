@@ -70,7 +70,23 @@
     "typescript/no-generated-empty-object-type": "off",
     "promise/always-return": "off",
     "unicorn/consistent-function-scoping": "off",
-    "jsx-a11y/control-has-associated-label": "off"
+    "jsx-a11y/control-has-associated-label": "off",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "react",
+            "importNames": [
+              "useEffect",
+              "useLayoutEffect",
+              "useInsertionEffect"
+            ],
+            "message": "No useEffect. If a component needs effects, drive them from an XState machine (actor started/stopped via useActorRef, side effects as machine actions/actors)."
+          }
+        ]
+      }
+    ]
   },
   "overrides": [
     {
@@ -81,6 +97,16 @@
       "rules": {
         "typescript/no-non-null-assertion": "off",
         "no-console": "off"
+      }
+    },
+    {
+      "files": [
+        "src/board/useBoard.ts",
+        "src/board/Board.tsx",
+        "src/board/useViewport.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": "warn"
       }
     }
   ]
