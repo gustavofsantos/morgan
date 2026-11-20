@@ -224,6 +224,8 @@ function sameHeads(a: A.Heads, b: A.Heads): boolean {
 }
 
 function newContent(kind: NodeKind, text: string, createdAt: number): A.Doc<ContentDoc> {
-  const fields = kind === 'doc' ? { title: text } : { text }
+  // A doc starts with its `blocks` map and `tag_ids` list, like the core's, so two peers never both
+  // create `blocks` lazily (Automerge would keep only one of the two maps).
+  const fields = kind === 'doc' ? { title: text, blocks: {}, tag_ids: [] } : { text }
   return A.from<ContentDoc>({ kind: scalar(kind), created_at: createdAt, ...fields })
 }

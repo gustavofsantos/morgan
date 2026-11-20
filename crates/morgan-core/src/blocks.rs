@@ -28,6 +28,7 @@ pub enum BlockType {
     Heading,
     ListItem,
     Code,
+    Quote,
     Table,
 }
 
@@ -38,6 +39,7 @@ impl BlockType {
             BlockType::Heading => "heading",
             BlockType::ListItem => "list_item",
             BlockType::Code => "code",
+            BlockType::Quote => "quote",
             BlockType::Table => "table",
         }
     }
@@ -48,6 +50,7 @@ impl BlockType {
             "heading" => BlockType::Heading,
             "list_item" => BlockType::ListItem,
             "code" => BlockType::Code,
+            "quote" => BlockType::Quote,
             "table" => BlockType::Table,
             _ => return None,
         })

@@ -97,7 +97,10 @@ equal keys by entity id, using ordinal string comparison. If frequent insertions
 long, re-space the siblings by assigning fresh keys in their current order. Coordinate that
 maintenance with other writers so it does not supersede a concurrent move.
 
-Block types: `paragraph`, `heading`, `list_item`, `code`, `table`. Readers skip blocks with an
+Block types: `paragraph`, `heading`, `list_item`, `code`, `quote`, `table`. Blocks stay flat (no
+nesting): a heading has attr `level` (Int, 1–3); a list item has attr `list` (`bullet`, `ordered` or
+`check`) and, for `check`, `checked` (Bool); numbering of ordered items is computed at render time
+from consecutive items. Attr strings are scalars, like `order` and `type`. Readers skip blocks with an
 unknown type or a missing or invalid `order`. Table cells are keyed by a column key, not list
 position, so rows can gain cells without index shifts. `order` and `type` are scalar strings: JS
 peers write them as `ImmutableString`, or Automerge makes them Text and concurrent moves

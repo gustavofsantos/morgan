@@ -96,6 +96,14 @@ describe('board replicas', () => {
     expect(loaded().replicas.pending()).toEqual([])
   })
 
+  it('creates a new doc with its blocks map and tag list, so peers never both create them lazily', () => {
+    const { replicas } = loaded()
+    const contentId = replicas.createContent('doc', 'Notes')
+    const doc = replicas.snapshot().contents.get(contentId)
+    expect(doc?.blocks).toEqual({})
+    expect(doc?.tag_ids).toEqual([])
+  })
+
   it('shows a change at once and sends only the new changes', () => {
     const { replicas } = loaded()
     const before = replicas.snapshot()

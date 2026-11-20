@@ -64,7 +64,15 @@ export type BoardDoc = {
 }
 
 /** `kind` is a scalar (`scalar('doc')`); `title` (doc) and `text` (post-it) are Text. */
-export type ContentDoc = { kind?: unknown; title?: string; text?: string; created_at?: number }
+export type ContentDoc = {
+  kind?: unknown
+  title?: string
+  text?: string
+  created_at?: number
+  /** Doc body, keyed by block id; see doc/blocks.ts. Absent on docs from before blocks existed. */
+  blocks?: Record<string, unknown>
+  tag_ids?: string[]
+}
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const isKind = (v: unknown): v is NodeKind => v === 'doc' || v === 'postit'
