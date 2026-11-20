@@ -52,11 +52,15 @@ struct BoardSnapshot {
     board_id: String,
     board: String,
     contents: HashMap<String, String>,
+    cursor: i64,
 }
 
 #[tauri::command]
 fn open_default_board(state: tauri::State<'_, AppState>) -> Result<BoardSnapshot, String> {
     let mut core = lock(&state)?;
+    // Read the cursor before loading. A concurrent write may then arrive
+    // again in the first poll, but no change can fall between the two reads.
+    let cursor = core.store.latest_change_seq().map_err(|e| e.to_string())?;
     // Reload on every open so a webview reload never pairs with a stale core copy.
     let mut opened = core.store.open_default_board().map_err(|e| e.to_string())?;
     let contents = opened
@@ -68,6 +72,7 @@ fn open_default_board(state: tauri::State<'_, AppState>) -> Result<BoardSnapshot
         board_id: opened.board.id().to_owned(),
         board: BASE64.encode(opened.board.tracked_mut().save_full()),
         contents,
+        cursor,
     };
     core.opened = Some(opened);
     Ok(snapshot)
@@ -75,7 +80,7 @@ fn open_default_board(state: tauri::State<'_, AppState>) -> Result<BoardSnapshot
 
 /// New Automerge changes from the UI replica for one doc, base64-encoded
 /// incremental bytes (`saveSince`).
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct DocChanges {
     doc_id: String,
@@ -98,11 +103,33 @@ async fn save_changes(state: tauri::State<'_, AppState>, docs: Vec<DocChanges>) 
     store.apply_changes(opened, &changes).map_err(|e| e.to_string())
 }
 
+#[derive(Serialize)]
+struct BoardUpdates {
+    cursor: i64,
+    docs: Vec<DocChanges>,
+}
+
+#[tauri::command]
+async fn poll_board_changes(
+    state: tauri::State<'_, AppState>,
+    board_id: String,
+    cursor: i64,
+) -> Result<BoardUpdates, String> {
+    let mut core = lock(&state)?;
+    let Core { store, opened } = &mut *core;
+    let opened = opened.as_mut().filter(|board| board.board.id() == board_id).ok_or("board is no longer open")?;
+    let updates = store.poll_board_changes(opened, cursor).map_err(|e| e.to_string())?;
+    let docs = updates.docs.into_iter()
+        .map(|(doc_id, bytes)| DocChanges { doc_id, changes: BASE64.encode(bytes) })
+        .collect();
+    Ok(BoardUpdates { cursor: updates.cursor, docs })
+}
+
 pub fn run() -> anyhow::Result<()> {
     let store = Store::open_default()?;
     tauri::Builder::default()
         .manage(AppState { core: Mutex::new(Core { store, opened: None }) })
-        .invoke_handler(tauri::generate_handler![health, open_default_board, save_changes])
+        .invoke_handler(tauri::generate_handler![health, open_default_board, save_changes, poll_board_changes])
         .run(tauri::generate_context!())?;
     Ok(())
 }

@@ -1,0 +1,202 @@
+use std::{
+    io::{BufRead, BufReader, Write},
+    path::Path,
+    process::{Child, ChildStdin, Command, Stdio},
+    sync::mpsc::{self, Receiver},
+    thread,
+    time::Duration,
+};
+
+use automerge::{AutoCommit, ROOT, ReadDoc, transaction::Transactable};
+use morgan_core::{DATA_DIR_ENV, Store, board::Board};
+use serde_json::{Value, json};
+
+/// The real headless app process, with a response deadline and cleanup on failure.
+struct Mcp {
+    child: Child,
+    input: ChildStdin,
+    output: Receiver<Value>,
+    next_id: u32,
+}
+
+impl Mcp {
+    fn spawn(dir: &Path) -> Self {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_morgan"))
+            .arg("mcp")
+            .env(DATA_DIR_ENV, dir)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let input = child.stdin.take().unwrap();
+        let stdout = child.stdout.take().unwrap();
+        let (sender, output) = mpsc::channel();
+        thread::spawn(move || {
+            for line in BufReader::new(stdout).lines() {
+                let value = serde_json::from_str(&line.unwrap()).unwrap();
+                if sender.send(value).is_err() {
+                    return;
+                }
+            }
+        });
+
+        let mut client = Self {
+            child,
+            input,
+            output,
+            next_id: 1,
+        };
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-11-25",
+                "clientInfo": {"name": "morgan-board-test", "version": "1"},
+                "capabilities": {},
+            }),
+        );
+        writeln!(
+            client.input,
+            "{}",
+            json!({"jsonrpc":"2.0","method":"notifications/initialized"})
+        )
+        .unwrap();
+        client
+    }
+
+    fn send(&mut self, method: &str, params: Value) {
+        writeln!(
+            self.input,
+            "{}",
+            json!({
+                "jsonrpc":"2.0","id":self.next_id,"method":method,"params":params,
+            })
+        )
+        .unwrap();
+    }
+
+    fn receive(&mut self) -> Value {
+        let response = self.output.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!(response["id"], self.next_id, "{response}");
+        self.next_id += 1;
+        assert!(response.get("error").is_none(), "{response}");
+        assert_ne!(response["result"]["isError"], true, "{response}");
+        response["result"].clone()
+    }
+
+    fn request(&mut self, method: &str, params: Value) -> Value {
+        self.send(method, params);
+        self.receive()
+    }
+
+    fn tool(&mut self, name: &str, arguments: Value) -> Value {
+        self.request("tools/call", json!({"name":name,"arguments":arguments}))["structuredContent"]
+            .clone()
+    }
+}
+
+impl Drop for Mcp {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn assert_positions(board: &Board, local_id: &str, remote_id: &str) {
+    let nodes = board.nodes();
+    assert_eq!(
+        nodes.iter().find(|node| node.id == local_id).unwrap().x,
+        725.0
+    );
+    let remote = nodes.iter().find(|node| node.id == remote_id).unwrap();
+    assert_eq!((remote.x, remote.y), (450.0, 90.0));
+}
+
+#[test]
+fn stdio_tools_work_without_the_app_and_merge_with_a_concurrent_ui_edit() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut mcp = Mcp::spawn(dir.path());
+
+    // The first read also seeds the store. No app process or UI connection exists yet.
+    let initial = mcp.tool("board.read", json!({}));
+    let board_id = initial["board_id"].as_str().unwrap();
+    let local_id = initial["nodes"][0]["id"].as_str().unwrap();
+    let remote_id = initial["nodes"][1]["id"].as_str().unwrap();
+
+    let mut store = Store::open(&dir.path().join("morgan.sqlite3")).unwrap();
+    let cursor = store.latest_change_seq().unwrap();
+    let mut opened = store.open_default_board().unwrap();
+    let mut ui = AutoCommit::load(&opened.board.tracked_mut().save_full()).unwrap();
+    let before = ui.get_heads();
+
+    // Edit on the UI actor while the stdio peer writes. The UI save is made
+    // after the tool replies, so neither edit is based on the other's heads.
+    mcp.send(
+        "tools/call",
+        json!({
+            "name": "node.move",
+            "arguments": {"board_id":board_id,"node_id":remote_id,"x":450,"y":90},
+        }),
+    );
+    let nodes = ui.get(ROOT, "nodes").unwrap().unwrap().1;
+    let local_node = ui.get(&nodes, local_id).unwrap().unwrap().1;
+    ui.put(&local_node, "x", 725.0).unwrap();
+    assert_eq!(mcp.receive()["structuredContent"]["node_id"], remote_id);
+    store
+        .apply_changes(
+            &mut opened,
+            &[(board_id.to_owned(), ui.save_after(&before))],
+        )
+        .unwrap();
+
+    let created_doc = mcp.tool(
+        "node.create",
+        json!({"kind":"doc","x":5,"y":10,"text":"From MCP"}),
+    );
+    let created_postit = mcp.tool(
+        "postit.create",
+        json!({"x":10,"y":10,"text":"Hello\nfrom MCP"}),
+    );
+    let new_doc_id = created_doc["node_id"].as_str().unwrap();
+    let new_postit_id = created_postit["node_id"].as_str().unwrap();
+    let edge = mcp.tool(
+        "connection.create",
+        json!({"from_node":new_doc_id,"to_node":new_postit_id,"label":"notes"}),
+    );
+
+    let delta = store.poll_board_changes(&mut opened, cursor).unwrap();
+    assert!(delta.cursor > cursor);
+    assert_positions(&opened.board, local_id, remote_id);
+    let board_row = delta.docs.last().unwrap();
+    assert_eq!(board_row.0, board_id);
+    ui.load_incremental(&board_row.1).unwrap();
+
+    // The reopened database and the UI replica agree on the full board state.
+    let mut reopened = Store::open(store.path())
+        .unwrap()
+        .open_board(board_id)
+        .unwrap();
+    assert_positions(&reopened.board, local_id, remote_id);
+    let mut persisted = AutoCommit::load(&reopened.board.tracked_mut().save_full()).unwrap();
+    assert_eq!(ui.get_heads(), persisted.get_heads());
+
+    let doc_id = created_doc["content_id"].as_str().unwrap();
+    let postit_id = created_postit["content_id"].as_str().unwrap();
+    assert_eq!(delta.docs.len(), 3);
+    assert_eq!(opened.contents[doc_id].text(), "From MCP");
+    assert_eq!(opened.contents[postit_id].text(), "Hello\nfrom MCP");
+    let connection_id = edge["connection_id"].as_str().unwrap();
+    let connection = opened
+        .board
+        .connections()
+        .into_iter()
+        .find(|connection| connection.id == connection_id)
+        .unwrap();
+    assert_eq!(connection.label.as_deref(), Some("notes"));
+    assert!(
+        store
+            .poll_board_changes(&mut opened, delta.cursor)
+            .unwrap()
+            .docs
+            .is_empty()
+    );
+}

@@ -10,18 +10,21 @@ import { saveMachine } from './saveMachine'
 
 export type { LoadedBoard } from './replicas'
 
-type BoardSnapshot = { boardId: string; board: string; contents: Record<string, string> }
+type BoardSnapshot = { boardId: string; board: string; contents: Record<string, string>; cursor: number }
+type BoardUpdates = { cursor: number; docs: { docId: string; changes: string }[] }
+const POLL_INTERVAL_MS = 250
 
 export type BoardState =
   | { kind: 'loading' }
   | { kind: 'ready'; replicas: BoardReplicas }
   | { kind: 'error'; message: string }
 
-async function loadDefaultBoard(): Promise<BoardReplicas> {
+async function loadDefaultBoard(): Promise<{ replicas: BoardReplicas; cursor: number }> {
   const [snapshot] = await Promise.all([invoke<BoardSnapshot>('open_default_board'), automergeReady])
   const contents = new Map<string, A.Doc<ContentDoc>>()
   for (const [id, bytes] of Object.entries(snapshot.contents)) contents.set(id, A.load<ContentDoc>(fromBase64(bytes)))
-  return new BoardReplicas({ id: snapshot.boardId, doc: A.load<BoardDoc>(fromBase64(snapshot.board)), contents })
+  const replicas = new BoardReplicas({ id: snapshot.boardId, doc: A.load<BoardDoc>(fromBase64(snapshot.board)), contents })
+  return { replicas, cursor: snapshot.cursor }
 }
 
 /** Sends every unacknowledged change in one call, so the core stores them in one transaction. */
@@ -42,11 +45,32 @@ export function useDefaultBoard(): BoardState {
   useEffect(() => {
     if (!isTauri()) return
     let cancelled = false
+    let interval: number | undefined
     loadDefaultBoard()
-      .then((replicas) => !cancelled && setState({ kind: 'ready', replicas }))
+      .then(({ replicas, cursor }) => {
+        if (cancelled) return
+        setState({ kind: 'ready', replicas })
+        const boardId = replicas.snapshot().id
+        let polling = false
+        interval = window.setInterval(async () => {
+          if (polling) return
+          polling = true
+          try {
+            const update = await invoke<BoardUpdates>('poll_board_changes', { boardId, cursor })
+            if (cancelled) return
+            replicas.receive(update.docs.map(({ docId, changes }) => ({ docId, bytes: fromBase64(changes) })))
+            cursor = update.cursor
+          } catch {
+            // Keep the cursor on failure so the next poll retries the same range.
+          } finally {
+            polling = false
+          }
+        }, POLL_INTERVAL_MS)
+      })
       .catch((error: unknown) => !cancelled && setState({ kind: 'error', message: String(error) }))
     return () => {
       cancelled = true
+      window.clearInterval(interval)
     }
   }, [])
   return state

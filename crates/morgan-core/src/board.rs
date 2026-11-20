@@ -50,7 +50,7 @@ pub enum NodeMode {
 }
 
 impl NodeMode {
-    fn as_str(self) -> &'static str {
+    pub fn as_str(self) -> &'static str {
         match self {
             NodeMode::Minimized => "minimized",
             NodeMode::Expanded => "expanded",
@@ -78,6 +78,14 @@ pub struct Node {
     pub mode: NodeMode,
     /// Stacking order as a fractional-index string; higher draws on top.
     pub z: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Connection {
+    pub id: String,
+    pub from_node: String,
+    pub to_node: String,
+    pub label: Option<String>,
 }
 
 /// An Automerge doc plus the heads already written to the store,
@@ -188,6 +196,64 @@ impl Board {
         Ok(id)
     }
 
+    pub fn title(&self) -> String {
+        let doc = &self.tracked.doc;
+        map_at(doc, &ROOT, "meta")
+            .ok()
+            .and_then(|meta| get_str(doc, &meta, "title"))
+            .unwrap_or_default()
+    }
+
+    pub fn move_node(&mut self, id: &str, x: f64, y: f64) -> Result<()> {
+        validate_position(x, y)?;
+        let node = self.active_node(id)?;
+        self.tracked.doc.put(&node, "x", x)?;
+        self.tracked.doc.put(&node, "y", y)?;
+        Ok(())
+    }
+
+    pub fn add_connection(&mut self, from_node: &str, to_node: &str, label: Option<&str>) -> Result<String> {
+        if from_node == to_node {
+            return Err(Error::InvalidBoardEdit("a connection needs two different nodes".to_owned()));
+        }
+        self.active_node(from_node)?;
+        self.active_node(to_node)?;
+        let doc = &mut self.tracked.doc;
+        let connections = map_at(doc, &ROOT, "connections")?;
+        let id = new_id();
+        let entry = doc.put_object(&connections, id.as_str(), ObjType::Map)?;
+        doc.put(&entry, "from_node", from_node)?;
+        doc.put(&entry, "to_node", to_node)?;
+        if let Some(label) = label {
+            doc.put(&entry, "label", label)?;
+        }
+        Ok(id)
+    }
+
+    /// Active connections with two active endpoints, sorted by id.
+    pub fn connections(&self) -> Vec<Connection> {
+        let doc = &self.tracked.doc;
+        let Ok(connections) = map_at(doc, &ROOT, "connections") else { return Vec::new() };
+        let Ok(nodes) = self.nodes_obj() else { return Vec::new() };
+        doc.map_range(&connections, ..)
+            .filter_map(|item| {
+                let automerge::ValueRef::Object(ObjType::Map) = item.value else { return None };
+                let entry = item.id();
+                if is_archived(doc, &entry) { return None }
+                let from_node = get_str(doc, &entry, "from_node")?;
+                let to_node = get_str(doc, &entry, "to_node")?;
+                active_node_at(doc, &nodes, &from_node)?;
+                active_node_at(doc, &nodes, &to_node)?;
+                Some(Connection { id: item.key.into_owned(), from_node, to_node, label: get_str(doc, &entry, "label") })
+            })
+            .collect()
+    }
+
+    fn active_node(&self, id: &str) -> Result<ObjId> {
+        active_node_at(&self.tracked.doc, &self.nodes_obj()?, id)
+            .ok_or_else(|| Error::InvalidBoardEdit(format!("node {id} is missing or archived")))
+    }
+
     /// Nodes in drawing order (lowest `z` first). Malformed entries are skipped:
     /// a peer with a newer schema must not make the board unreadable.
     pub fn nodes(&self) -> Vec<Node> {
@@ -197,7 +263,9 @@ impl Board {
             .map_range(&nodes_obj, ..)
             .filter_map(|item| {
                 let automerge::ValueRef::Object(ObjType::Map) = item.value else { return None };
-                read_node(doc, item.key.to_string(), &item.id())
+                let entry = item.id();
+                if is_archived(doc, &entry) { return None }
+                read_node(doc, item.key.to_string(), &entry)
             })
             .collect();
         nodes.sort_by(|a, b| a.z.cmp(&b.z).then_with(|| a.id.cmp(&b.id)));
@@ -225,6 +293,25 @@ impl Board {
             key_between(None, keys.next())
         };
         key.expect("board nodes have valid order keys")
+    }
+}
+
+fn active_node_at(doc: &AutoCommit, nodes: &ObjId, id: &str) -> Option<ObjId> {
+    let node = map_at(doc, nodes, id).ok()?;
+    (!is_archived(doc, &node)).then_some(node)
+}
+
+fn is_archived(doc: &AutoCommit, obj: &ObjId) -> bool {
+    doc.get(obj, "archived_at").ok().flatten().is_some_and(|(value, _)| {
+        !matches!(value, Value::Scalar(value) if matches!(value.as_ref(), ScalarValue::Null))
+    })
+}
+
+fn validate_position(x: f64, y: f64) -> Result<()> {
+    if x.is_finite() && y.is_finite() {
+        Ok(())
+    } else {
+        Err(Error::InvalidBoardEdit("node coordinates must be finite".to_owned()))
     }
 }
 
@@ -297,15 +384,19 @@ impl Content {
         NodeKind::parse(&get_str(&self.tracked.doc, &ROOT, "kind")?)
     }
 
-    /// Doc title, or a post-it's first line.
-    pub fn title(&self) -> String {
+    /// Full text for a document title or a post-it.
+    pub fn text(&self) -> String {
         let Some(kind) = self.kind() else { return String::new() };
         let doc = &self.tracked.doc;
-        let text = match doc.get(ROOT, Self::text_field(kind)) {
+        match doc.get(ROOT, Self::text_field(kind)) {
             Ok(Some((Value::Object(ObjType::Text), obj))) => doc.text(&obj).unwrap_or_default(),
             _ => String::new(),
-        };
-        text.lines().next().unwrap_or_default().to_owned()
+        }
+    }
+
+    /// Doc title, or a post-it's first line.
+    pub fn title(&self) -> String {
+        self.text().lines().next().unwrap_or_default().to_owned()
     }
 }
 
@@ -318,14 +409,17 @@ pub struct OpenedBoard {
 impl OpenedBoard {
     /// Adds a node with a new, empty content doc. Nothing is stored until `Store::save`.
     pub fn add_node(&mut self, kind: NodeKind, x: f64, y: f64) -> String {
-        self.try_add_node(kind, "", x, y).expect("adding to a well-formed board cannot fail")
+        self.create_node(kind, "", x, y).expect("adding to a well-formed board cannot fail").0
     }
 
-    pub(crate) fn try_add_node(&mut self, kind: NodeKind, text: &str, x: f64, y: f64) -> Result<String> {
+    /// Adds a node and content with text. Use `Store::save` to persist both.
+    pub fn create_node(&mut self, kind: NodeKind, text: &str, x: f64, y: f64) -> Result<(String, String)> {
+        validate_position(x, y)?;
         let content = Content::create(kind, text)?;
         let node_id = self.board.insert_node(kind, content.id(), x, y)?;
-        self.contents.insert(content.id().to_owned(), content);
-        Ok(node_id)
+        let content_id = content.id().to_owned();
+        self.contents.insert(content_id.clone(), content);
+        Ok((node_id, content_id))
     }
 }
 

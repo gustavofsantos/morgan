@@ -11,25 +11,19 @@ export type LoadedBoard = {
   contents: ReadonlyMap<string, A.Doc<ContentDoc>>
 }
 
-/** Changes for one doc that the core has not acknowledged yet. */
-export type PendingChanges = {
-  docId: string
-  /** Automerge incremental bytes (`saveSince`), loadable by the core's `load_incremental`. */
-  bytes: Uint8Array
-  /** Heads the bytes reach; acknowledged as a whole on success. */
-  heads: A.Heads
-}
+/** Automerge incremental bytes, or a snapshot when opening newly referenced content. */
+export type ReplicaChanges = { docId: string; bytes: Uint8Array }
 
 export class BoardReplicas {
   private board: LoadedBoard
-  /** Heads the core has stored, per doc. A new doc has none: its first send is the whole doc. */
-  private acked = new Map<string, A.Heads>()
+  /** The persisted frontier, updated by both save acknowledgements and polls. */
+  private stored = new Map<string, A.Doc<unknown>>()
   private listeners = new Set<() => void>()
 
   constructor(board: LoadedBoard) {
     this.board = board
-    this.acked.set(board.id, A.getHeads(board.doc))
-    for (const [id, doc] of board.contents) this.acked.set(id, A.getHeads(doc))
+    this.stored.set(board.id, A.clone(board.doc))
+    for (const [id, doc] of board.contents) this.stored.set(id, A.clone(doc))
   }
 
   /** Current docs; a new object after every change, for React. */
@@ -89,28 +83,62 @@ export class BoardReplicas {
   }
 
   /** Every doc with changes the core has not acknowledged; content docs before the board. */
-  pending(): PendingChanges[] {
-    const result: PendingChanges[] = []
+  pending(): ReplicaChanges[] {
+    const result: ReplicaChanges[] = []
     const add = (docId: string, doc: A.Doc<unknown>) => {
-      const heads = A.getHeads(doc)
-      const acked = this.acked.get(docId)
-      if (acked && sameHeads(acked, heads)) return
-      result.push({ docId, bytes: A.saveSince(doc, acked ?? []), heads })
+      const stored = this.stored.get(docId)
+      const heads = stored ? A.getHeads(stored) : []
+      if (stored && sameHeads(heads, A.getHeads(doc))) return
+      result.push({ docId, bytes: A.saveSince(doc, heads) })
     }
     for (const [id, doc] of this.board.contents) add(id, doc)
     add(this.board.id, this.board.doc)
     return result
   }
 
-  /** The core stored these changes. Later edits stay pending. */
-  ack(sent: readonly PendingChanges[]): void {
-    for (const { docId, heads } of sent) this.acked.set(docId, heads)
+  /** A save acknowledgement may arrive after a poll; merge its history into the persisted frontier. */
+  ack(sent: readonly ReplicaChanges[]): void {
+    for (const { docId, bytes } of sent) this.updateStored(docId, bytes)
+  }
+
+  /** Merges changes written by another process while preserving unsaved local edits. */
+  receive(changes: readonly ReplicaChanges[]): void {
+    let doc = this.board.doc
+    let contents: Map<string, A.Doc<ContentDoc>> | undefined
+    for (const { docId, bytes } of changes) {
+      const stored = this.updateStored(docId, bytes)
+      if (docId === this.board.id) {
+        doc = mergeStored(doc, stored as A.Doc<BoardDoc>)
+      } else {
+        const current = (contents ?? this.board.contents).get(docId)
+        const incoming = stored as A.Doc<ContentDoc>
+        const merged = current ? mergeStored(current, incoming) : A.clone(incoming)
+        if (merged !== current) {
+          contents ??= new Map(this.board.contents)
+          contents.set(docId, merged)
+        }
+      }
+    }
+    if (doc !== this.board.doc || contents) {
+      this.publish({ ...this.board, doc, contents: contents ?? this.board.contents })
+    }
+  }
+
+  private updateStored(docId: string, bytes: Uint8Array): A.Doc<unknown> {
+    const stored = A.loadIncremental(this.stored.get(docId) ?? A.init(), bytes)
+    this.stored.set(docId, stored)
+    return stored
   }
 
   private publish(board: LoadedBoard) {
     this.board = board
     for (const listener of this.listeners) listener()
   }
+}
+
+function mergeStored<T>(current: A.Doc<T>, stored: A.Doc<T>): A.Doc<T> {
+  if (A.hasHeads(current, A.getHeads(stored))) return current
+  return A.merge(current, stored)
 }
 
 function sameHeads(a: A.Heads, b: A.Heads): boolean {

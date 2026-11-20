@@ -10,6 +10,9 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 
 pub mod board;
 pub mod fractional;
+mod live_log;
+
+pub use live_log::BoardChanges;
 
 use board::{Board, Content, NodeKind, OpenedBoard, TrackedDoc};
 
@@ -34,6 +37,8 @@ pub enum Error {
     SchemaTooNew { found: i64, supported: i64 },
     #[error("automerge: {0}")]
     Automerge(#[from] automerge::AutomergeError),
+    #[error("invalid board edit: {0}")]
+    InvalidBoardEdit(String),
     #[error("malformed document: {0}")]
     MalformedDoc(String),
     #[error("document {0} is not in the store")]
@@ -123,20 +128,29 @@ impl Store {
 
     /// Opens the board shown at launch, creating and seeding it on first use.
     pub fn open_default_board(&mut self) -> Result<OpenedBoard> {
-        let existing: Option<String> = self
-            .conn
-            .query_row("SELECT value FROM meta WHERE key = ?1", [DEFAULT_BOARD_KEY], |row| row.get(0))
-            .optional()?;
-        match existing {
-            Some(board_id) => self.open_board(&board_id),
-            None => self.create_default_board(),
+        if let Some(board_id) = self.default_board_id()? {
+            return self.open_board(&board_id);
         }
+        match self.create_default_board() {
+            Err(Error::Sqlite(err)) if err.sqlite_error_code() == Some(rusqlite::ErrorCode::ConstraintViolation) => {
+                // Another process may have seeded the first board after our read.
+                let board_id = self.default_board_id()?.ok_or(Error::Sqlite(err))?;
+                self.open_board(&board_id)
+            }
+            result => result,
+        }
+    }
+
+    fn default_board_id(&self) -> Result<Option<String>> {
+        Ok(self.conn
+            .query_row("SELECT value FROM meta WHERE key = ?1", [DEFAULT_BOARD_KEY], |row| row.get(0))
+            .optional()?)
     }
 
     fn create_default_board(&mut self) -> Result<OpenedBoard> {
         let mut opened = OpenedBoard { board: Board::create(DEFAULT_BOARD_TITLE)?, contents: Default::default() };
-        opened.try_add_node(NodeKind::Doc, SEED_DOC_TITLE, 0.0, 0.0)?;
-        opened.try_add_node(NodeKind::PostIt, SEED_POSTIT_TEXT, 340.0, 40.0)?;
+        opened.create_node(NodeKind::Doc, SEED_DOC_TITLE, 0.0, 0.0)?;
+        opened.create_node(NodeKind::PostIt, SEED_POSTIT_TEXT, 340.0, 40.0)?;
         let board_id = opened.board.id().to_owned();
         self.save_with(&mut opened, |tx| {
             tx.execute("INSERT INTO meta (key, value) VALUES (?1, ?2)", params![DEFAULT_BOARD_KEY, board_id])?;
@@ -146,6 +160,14 @@ impl Store {
     }
 
     pub fn open_board(&self, board_id: &str) -> Result<OpenedBoard> {
+        let is_board: bool = self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM docs WHERE id = ?1 AND kind = 'board')",
+            [board_id],
+            |row| row.get(0),
+        )?;
+        if !is_board {
+            return Err(Error::DocMissing(board_id.to_owned()));
+        }
         let board = Board { tracked: self.load_doc(board_id)? };
         let mut contents = std::collections::HashMap::new();
         for node in board.nodes() {

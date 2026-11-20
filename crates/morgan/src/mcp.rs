@@ -1,14 +1,18 @@
 //! `morgan mcp`: the MCP server Claude Code spawns over stdio.
 //! It reuses `morgan-core`, so a tool call changes data the same way the app does.
 
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
-use morgan_core::Store;
-use rmcp::{
-    ErrorData, ServerHandler, ServiceExt, handler::server::wrapper::Json, schemars, tool, tool_handler,
-    tool_router,
+use morgan_core::{
+    Error, Store,
+    board::{Connection, NodeKind, OpenedBoard},
 };
-use serde::Serialize;
+use rmcp::{
+    ErrorData, ServerHandler, ServiceExt,
+    handler::server::wrapper::{Json, Parameters},
+    schemars, tool, tool_handler, tool_router,
+};
+use serde::{Deserialize, Serialize};
 
 pub struct MorganMcp {
     store: Mutex<Store>,
@@ -22,18 +26,307 @@ pub struct Health {
     schema_version: i64,
 }
 
+#[derive(Deserialize, schemars::JsonSchema)]
+struct BoardArgs {
+    /// Board UUID. Omit to use the board shown when the app launches.
+    board_id: Option<String>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+enum NewNodeKind {
+    Doc,
+    Postit,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+struct CreateNodeArgs {
+    /// Board UUID. Omit to use the board shown when the app launches.
+    board_id: Option<String>,
+    kind: NewNodeKind,
+    /// Horizontal world coordinate.
+    x: f64,
+    /// Vertical world coordinate.
+    y: f64,
+    /// An optional title for a document or initial text for a post-it.
+    text: Option<String>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+struct CreatePostitArgs {
+    /// Board UUID. Omit to use the board shown when the app launches.
+    board_id: Option<String>,
+    /// Horizontal world coordinate.
+    x: f64,
+    /// Vertical world coordinate.
+    y: f64,
+    text: String,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+struct MoveNodeArgs {
+    /// Board UUID. Omit to use the board shown when the app launches.
+    board_id: Option<String>,
+    node_id: String,
+    /// New horizontal world coordinate.
+    x: f64,
+    /// New vertical world coordinate.
+    y: f64,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+struct CreateConnectionArgs {
+    /// Board UUID. Omit to use the board shown when the app launches.
+    board_id: Option<String>,
+    from_node: String,
+    to_node: String,
+    label: Option<String>,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+struct BoardView {
+    board_id: String,
+    title: String,
+    nodes: Vec<NodeView>,
+    connections: Vec<ConnectionView>,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+struct NodeView {
+    id: String,
+    kind: &'static str,
+    content_id: String,
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    z: String,
+    mode: &'static str,
+    /// The title for a document, or the full text for a post-it.
+    text: String,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+struct ConnectionView {
+    id: String,
+    from_node: String,
+    to_node: String,
+    label: Option<String>,
+}
+
+impl From<Connection> for ConnectionView {
+    fn from(connection: Connection) -> Self {
+        let Connection {
+            id,
+            from_node,
+            to_node,
+            label,
+        } = connection;
+        Self {
+            id,
+            from_node,
+            to_node,
+            label,
+        }
+    }
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+struct CreatedNode {
+    board_id: String,
+    node_id: String,
+    content_id: String,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+struct MovedNode {
+    board_id: String,
+    node_id: String,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+struct CreatedConnection {
+    board_id: String,
+    connection_id: String,
+}
+
 #[tool_router]
 impl MorganMcp {
     #[tool(description = "Report the Morgan version and the state of its local store")]
     fn health(&self) -> Result<Json<Health>, ErrorData> {
-        let store = self.store.lock().map_err(|_| ErrorData::internal_error("store lock poisoned", None))?;
-        let status = store.status().map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
+        let status = self.store()?.status().map_err(tool_error)?;
         Ok(Json(Health {
             version: morgan_core::VERSION.to_owned(),
             store_path: status.path.display().to_string(),
             journal_mode: status.journal_mode,
             schema_version: status.schema_version,
         }))
+    }
+
+    #[tool(
+        name = "board.read",
+        description = "Read a Morgan board with its active nodes and connections"
+    )]
+    fn board_read(
+        &self,
+        Parameters(args): Parameters<BoardArgs>,
+    ) -> Result<Json<BoardView>, ErrorData> {
+        let opened = {
+            let mut store = self.store()?;
+            open_board(&mut store, args.board_id.as_deref())?
+        };
+        let nodes = opened
+            .board
+            .nodes()
+            .into_iter()
+            .map(|node| {
+                let text = opened
+                    .contents
+                    .get(&node.content_id)
+                    .map(|content| content.text())
+                    .unwrap_or_default();
+                NodeView {
+                    id: node.id,
+                    kind: node.kind.as_str(),
+                    content_id: node.content_id,
+                    x: node.x,
+                    y: node.y,
+                    w: node.w,
+                    h: node.h,
+                    z: node.z,
+                    mode: node.mode.as_str(),
+                    text,
+                }
+            })
+            .collect();
+        Ok(Json(BoardView {
+            board_id: opened.board.id().to_owned(),
+            title: opened.board.title(),
+            nodes,
+            connections: opened
+                .board
+                .connections()
+                .into_iter()
+                .map(ConnectionView::from)
+                .collect(),
+        }))
+    }
+
+    #[tool(
+        name = "node.create",
+        description = "Create a document or post-it node and its content"
+    )]
+    fn node_create(
+        &self,
+        Parameters(args): Parameters<CreateNodeArgs>,
+    ) -> Result<Json<CreatedNode>, ErrorData> {
+        let kind = match args.kind {
+            NewNodeKind::Doc => NodeKind::Doc,
+            NewNodeKind::Postit => NodeKind::PostIt,
+        };
+        let text = args.text.as_deref().unwrap_or_default();
+        self.create_node(args.board_id.as_deref(), kind, text, args.x, args.y)
+    }
+
+    #[tool(
+        name = "postit.create",
+        description = "Create a post-it node with the given text"
+    )]
+    fn postit_create(
+        &self,
+        Parameters(args): Parameters<CreatePostitArgs>,
+    ) -> Result<Json<CreatedNode>, ErrorData> {
+        self.create_node(
+            args.board_id.as_deref(),
+            NodeKind::PostIt,
+            &args.text,
+            args.x,
+            args.y,
+        )
+    }
+
+    #[tool(
+        name = "node.move",
+        description = "Move a node to the given world coordinates"
+    )]
+    fn node_move(
+        &self,
+        Parameters(args): Parameters<MoveNodeArgs>,
+    ) -> Result<Json<MovedNode>, ErrorData> {
+        let mut store = self.store()?;
+        let mut opened = open_board(&mut store, args.board_id.as_deref())?;
+        opened
+            .board
+            .move_node(&args.node_id, args.x, args.y)
+            .map_err(tool_error)?;
+        store.save(&mut opened).map_err(tool_error)?;
+        Ok(Json(MovedNode {
+            board_id: opened.board.id().to_owned(),
+            node_id: args.node_id,
+        }))
+    }
+
+    #[tool(
+        name = "connection.create",
+        description = "Connect two nodes on the same board"
+    )]
+    fn connection_create(
+        &self,
+        Parameters(args): Parameters<CreateConnectionArgs>,
+    ) -> Result<Json<CreatedConnection>, ErrorData> {
+        let mut store = self.store()?;
+        let mut opened = open_board(&mut store, args.board_id.as_deref())?;
+        let connection_id = opened
+            .board
+            .add_connection(&args.from_node, &args.to_node, args.label.as_deref())
+            .map_err(tool_error)?;
+        store.save(&mut opened).map_err(tool_error)?;
+        Ok(Json(CreatedConnection {
+            board_id: opened.board.id().to_owned(),
+            connection_id,
+        }))
+    }
+
+    fn store(&self) -> Result<MutexGuard<'_, Store>, ErrorData> {
+        self.store
+            .lock()
+            .map_err(|_| ErrorData::internal_error("store lock poisoned", None))
+    }
+
+    fn create_node(
+        &self,
+        board_id: Option<&str>,
+        kind: NodeKind,
+        text: &str,
+        x: f64,
+        y: f64,
+    ) -> Result<Json<CreatedNode>, ErrorData> {
+        let mut store = self.store()?;
+        let mut opened = open_board(&mut store, board_id)?;
+        let (node_id, content_id) = opened.create_node(kind, text, x, y).map_err(tool_error)?;
+        store.save(&mut opened).map_err(tool_error)?;
+        Ok(Json(CreatedNode {
+            board_id: opened.board.id().to_owned(),
+            node_id,
+            content_id,
+        }))
+    }
+}
+
+fn open_board(store: &mut Store, board_id: Option<&str>) -> Result<OpenedBoard, ErrorData> {
+    match board_id {
+        Some(id) => store.open_board(id),
+        None => store.open_default_board(),
+    }
+    .map_err(tool_error)
+}
+
+fn tool_error(error: Error) -> ErrorData {
+    match error {
+        Error::InvalidBoardEdit(_) | Error::DocMissing(_) => {
+            ErrorData::invalid_params(error.to_string(), None)
+        }
+        _ => ErrorData::internal_error(error.to_string(), None),
     }
 }
 
@@ -47,9 +340,13 @@ impl ServerHandler for MorganMcp {}
 /// Stdout carries protocol frames only; diagnostics go to stderr.
 pub fn run() -> anyhow::Result<()> {
     let store = Store::open_default()?;
-    let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?;
     runtime.block_on(async {
-        let server = MorganMcp { store: Mutex::new(store) };
+        let server = MorganMcp {
+            store: Mutex::new(store),
+        };
         let service = server.serve(rmcp::transport::stdio()).await?;
         service.waiting().await?;
         anyhow::Ok(())

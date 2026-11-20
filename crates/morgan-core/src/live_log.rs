@@ -1,0 +1,112 @@
+//! Tail the persisted Automerge log for the desktop's open board.
+
+use std::collections::HashMap;
+
+use rusqlite::params;
+
+use crate::{
+    Result, Store,
+    board::{Board, Content, OpenedBoard, TrackedDoc},
+    replay_doc,
+};
+
+pub struct BoardChanges {
+    /// Highest global sequence visible to the same read transaction as these bytes.
+    pub cursor: i64,
+    /// Incremental bytes grouped by doc, with referenced content before the board.
+    pub docs: Vec<(String, Vec<u8>)>,
+}
+
+impl Store {
+    pub fn latest_change_seq(&self) -> Result<i64> {
+        Ok(self
+            .conn
+            .query_row("SELECT COALESCE(MAX(seq), 0) FROM doc_changes", [], |row| {
+                row.get(0)
+            })?)
+    }
+
+    /// Applies changes from SQLite to the open replica without writing them back.
+    /// Each returned content delta has a known base on the caller's replica.
+    /// A newly referenced document instead includes its complete history.
+    pub fn poll_board_changes(
+        &mut self,
+        opened: &mut OpenedBoard,
+        cursor: i64,
+    ) -> Result<BoardChanges> {
+        // Compaction and writers may alter the log while we poll. Read the
+        // high-water mark, deltas and new content from one SQLite snapshot.
+        let tx = self.conn.transaction()?;
+        let latest: i64 =
+            tx.query_row("SELECT COALESCE(MAX(seq), 0) FROM doc_changes", [], |row| {
+                row.get(0)
+            })?;
+        if latest <= cursor {
+            return Ok(BoardChanges {
+                cursor,
+                docs: Vec::new(),
+            });
+        }
+
+        let board_id = opened.board.id().to_owned();
+        let mut deltas = HashMap::<String, Vec<u8>>::new();
+        {
+            let mut statement = tx.prepare_cached(
+                "SELECT doc_id, bytes FROM doc_changes WHERE seq > ?1 AND seq <= ?2 ORDER BY seq",
+            )?;
+            let mut rows = statement.query(params![cursor, latest])?;
+            while let Some(row) = rows.next()? {
+                let id = row.get::<_, String>(0)?;
+                let bytes = row.get::<_, Vec<u8>>(1)?;
+                deltas.entry(id).or_default().extend_from_slice(&bytes);
+            }
+        }
+
+        let board_delta = deltas.remove(&board_id);
+        let board = if let Some(bytes) = &board_delta {
+            let mut tracked = TrackedDoc::clone_of(&opened.board.tracked);
+            tracked.apply_incremental(bytes)?;
+            tracked.mark_saved();
+            Some(Board { tracked })
+        } else {
+            None
+        };
+
+        let mut docs = Vec::new();
+        let mut contents = HashMap::new();
+        if let Some(board) = &board {
+            for node in board.nodes() {
+                let id = node.content_id;
+                if opened.contents.contains_key(&id) || contents.contains_key(&id) {
+                    continue;
+                }
+                let mut tracked = TrackedDoc::loaded(id.clone(), replay_doc(&tx, &id)?);
+                docs.push((id.clone(), tracked.save_full()));
+                contents.insert(id, Content { tracked });
+            }
+        }
+
+        for (id, bytes) in deltas {
+            if let Some(content) = opened.contents.get(&id) {
+                let mut tracked = TrackedDoc::clone_of(&content.tracked);
+                tracked.apply_incremental(&bytes)?;
+                tracked.mark_saved();
+                docs.push((id.clone(), bytes));
+                contents.insert(id, Content { tracked });
+            }
+        }
+        if let Some(bytes) = board_delta {
+            docs.push((board_id, bytes));
+        }
+
+        tx.commit()?;
+        if let Some(board) = board {
+            opened.board = board;
+        }
+        opened.contents.extend(contents);
+        Ok(BoardChanges {
+            cursor: latest,
+            docs,
+        })
+    }
+}

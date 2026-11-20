@@ -1,6 +1,6 @@
 import * as A from '@automerge/automerge/slim'
 import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { fromBase64, toBase64 } from './base64'
 import { contentKind, postitText, readString, scalar, type BoardDoc, type ContentDoc } from './model'
 import { BoardReplicas } from './replicas'
@@ -91,6 +91,62 @@ describe('board replicas', () => {
       doc.text = 'edited'
     })
     expect(calls).toBe(1)
+  })
+
+  it('keeps newer UI edits pending when a poll beats the save acknowledgement', () => {
+    const { replicas } = loaded()
+    const initial = replicas.snapshot()
+    const peer = A.change(A.clone(initial.doc), (doc) => {
+      doc.nodes.n1.y = 17
+    })
+
+    replicas.changeBoard(moveTo(40))
+    const sent = replicas.pending()
+    replicas.changeBoard(moveTo(50))
+    const remote = { docId: initial.id, bytes: A.saveSince(peer, A.getHeads(initial.doc)) }
+    replicas.receive([remote])
+    replicas.ack(sent)
+
+    const merged = replicas.snapshot()
+    expect(merged.doc.nodes.n1).toMatchObject({ x: 50, y: 17 })
+    const core = A.loadIncremental(peer, sent[0].bytes)
+    const [remaining] = replicas.pending()
+    expect(remaining.bytes).toEqual(A.saveSince(merged.doc, A.getHeads(core)))
+    const reopened = A.loadIncremental(core, remaining.bytes)
+    expect(reopened.nodes.n1).toMatchObject({ x: 50, y: 17 })
+
+    replicas.ack([remaining])
+    replicas.receive([remote])
+    expect(replicas.pending()).toEqual([])
+    expect(replicas.snapshot()).toBe(merged)
+  })
+
+  it('publishes newly referenced content and its board change together', () => {
+    const { replicas } = loaded()
+    const initial = replicas.snapshot()
+    const contentId = uuidv7()
+    const peerBoard = A.change(A.clone(initial.doc), (doc) => {
+      doc.nodes.n2 = nodeFields(contentId, 'a1')
+    })
+    const peerContent = A.from<ContentDoc>({ kind: scalar('postit'), text: 'From MCP' })
+    const snapshot = vi.fn(replicas.snapshot)
+    replicas.subscribe(snapshot)
+
+    replicas.receive([
+      { docId: contentId, bytes: A.save(peerContent) },
+      { docId: initial.id, bytes: A.saveSince(peerBoard, A.getHeads(initial.doc)) },
+    ])
+
+    expect(snapshot).toHaveBeenCalledTimes(1)
+    expect(snapshot.mock.results[0].value.doc.nodes.n2.content_id).toEqual(scalar(contentId))
+    expect(postitText(replicas.snapshot().contents.get(contentId))).toBe('From MCP')
+    expect(replicas.pending()).toEqual([])
+
+    replicas.changeContent(contentId, (content) => {
+      A.splice(content, ['text'], 8, 0, '!')
+    })
+    expect(postitText(replicas.snapshot().contents.get(contentId))).toBe('From MCP!')
+    expect(replicas.pending().map((pending) => pending.docId)).toEqual([contentId])
   })
 
   it('round-trips large blobs through base64', () => {
