@@ -31,6 +31,7 @@ async function loadDefaultBoard(): Promise<{ replicas: BoardReplicas; cursor: nu
     board_id: snapshot.boardId,
     docs: contents.size + 1,
   })
+  if (import.meta.env.DEV) void import('../perf/perfHarness').then((harness) => harness.attachBoard(replicas, started))
   return { replicas, cursor: snapshot.cursor }
 }
 

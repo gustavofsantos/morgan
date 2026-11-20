@@ -48,9 +48,40 @@ never document or post-it text.
 | `poll.summary` | event | `ticks`, `applies` per 60 s window |
 | `ui.board_open`, `ui.automerge_wasm_init` | event | `duration_ms`, `board_id`, `docs` (UI events carry their fields as JSON in `fields`) |
 | `ui.frames` | event | `fields`: `frames`, `median_ms`, `p95_ms`, `over_budget_pct`, `window_ms` |
+| `ui.board_first_frame` | event | `fields`: `duration_ms`, `source` (`open` \| `generate`), `nodes`, `connections`. Time to the second painted frame after the board is in React |
 
 The indexer catch-up span lands with the indexer; it should be named `indexer.catch_up` with `rows`,
 `from_seq`, `to_seq`.
+
+## Perf harness
+
+Dev only (`pnpm dev`, not a production build). It has two parts, both in `ui/src/perf/`:
+
+1. **Frame-time overlay.** A box at the bottom right shows median, p95 and the share of frames over
+   16.7 ms for the last one-second window that had wheel or drag input. Idle windows are skipped.
+   The same frame sampler also writes `ui.frames` every 5 s.
+2. **Generated board.** `window.morganPerf.load(nodes = 500, connections = 300)` adds a seeded board to
+   the open board, through the app's own `createNode` and `createConnection`, so ids and order keys
+   match real ones. It resolves with the time from the call to the second painted frame, and that time
+   is also reported as `ui.board_first_frame` (`source: generate`). `morganPerf.clear()` archives what
+   `load` added (soft archive, undone by ⌘Z only for the last archive).
+
+Steps:
+
+1. `pnpm dev`, then open the app and wait for the default board.
+2. Open the WebView devtools console and run `morganPerf.load()`. Repeat calls add more nodes.
+3. Pan and zoom for about 10 s. Read the overlay, or query the events:
+   `pnpm telemetry sql "select ts, json_extract(fields, '$.median_ms') median, json_extract(fields, '$.p95_ms') p95 from events where name = 'ui.frames' order by ts desc limit 10"`
+4. Open time for the default board is `ui.board_open` (until the replica exists) and `ui.board_first_frame`
+   with `source: open` (until the first painted frame). Target: under 200 ms.
+5. `morganPerf.clear()` when done.
+
+**The generated nodes are written to your real default board**, the same store the app uses. Nothing
+isolates them yet: `MORGAN_TELEMETRY_DIR` only moves the telemetry folder. Run `clear()` afterwards.
+The generator is seeded, so the same call produces the same layout every time.
+
+The numbers that count are the ones from a real WebView: WebKitGTK on Linux and WKWebView on macOS.
+Cloud agents and headless browsers cannot produce them; a human run under `tauri dev` is needed.
 
 ## Query
 

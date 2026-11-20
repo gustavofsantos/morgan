@@ -1,10 +1,10 @@
 // Forwards UI events to the Rust sink through the `telemetry_log` command. Dev only: see telemetry.ts.
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import type { TelemetryFields } from './telemetry'
+import { summarizeFrames, type FrameSummary } from './perf/frameStats'
 
 const FLUSH_INTERVAL_MS = 1000
 const FRAME_WINDOW_MS = 5000
-const FRAME_BUDGET_MS = 1000 / 60
 /** A gap this long is a hidden tab or a pause, not a slow frame. */
 const MAX_FRAME_MS = 1000
 
@@ -26,24 +26,18 @@ function flush(): void {
   if (events.length > 0) invoke('telemetry_log', { events }).catch(() => {})
 }
 
-export type FrameSummary = { frames: number; median_ms: number; p95_ms: number; over_budget_pct: number }
-
-const round = (value: number) => Math.round(value * 100) / 100
-
-export function summarizeFrames(deltas: number[]): FrameSummary | null {
-  if (deltas.length === 0) return null
-  const sorted = deltas.toSorted((a, b) => a - b)
-  const at = (fraction: number) => sorted[Math.min(sorted.length - 1, Math.floor(fraction * sorted.length))]
-  const over = deltas.filter((delta) => delta > FRAME_BUDGET_MS).length
-  return {
-    frames: deltas.length,
-    median_ms: round(at(0.5)),
-    p95_ms: round(at(0.95)),
-    over_budget_pct: round((over / deltas.length) * 100),
-  }
+export type FrameWindow = FrameSummary & { window_ms: number }
+export type FrameMetricsOptions = {
+  /** Length of one summary window. Default: 5 s. */
+  windowMs?: number
+  /** Called with each non-empty window; the perf overlay uses this. */
+  onWindow?: (window: FrameWindow) => void
+  /** Send each window as a `ui.frames` event. Default: true. */
+  report?: boolean
 }
 
-export function startFrameMetrics(): () => void {
+/** Samples frame deltas with rAF and summarises them per window until the returned function runs. */
+export function startFrameMetrics({ windowMs = FRAME_WINDOW_MS, onWindow, report = true }: FrameMetricsOptions = {}): () => void {
   let deltas: number[] = []
   let last: number | undefined
   let windowStart = performance.now()
@@ -51,9 +45,13 @@ export function startFrameMetrics(): () => void {
   const tick = (now: number) => {
     if (last !== undefined && now - last < MAX_FRAME_MS) deltas.push(now - last)
     last = now
-    if (now - windowStart >= FRAME_WINDOW_MS) {
+    if (now - windowStart >= windowMs) {
       const summary = summarizeFrames(deltas)
-      if (summary) send('ui.frames', { ...summary, window_ms: Math.round(now - windowStart) })
+      if (summary) {
+        const window = { ...summary, window_ms: Math.round(now - windowStart) }
+        if (report) send('ui.frames', window)
+        onWindow?.(window)
+      }
       deltas = []
       windowStart = now
     }
