@@ -164,3 +164,28 @@ fn a_new_doc_needs_a_v7_id_and_a_known_kind() {
     assert!(matches!(unknown_kind, Err(Error::MalformedDoc(_))), "got {unknown_kind:?}");
     assert!(matches!(v4_id, Err(Error::MalformedDoc(_))), "got {v4_id:?}");
 }
+
+/// Bytes the UI's Automerge (JS) produced. In JS a plain string field becomes
+/// Text; the core reads `kind` as a scalar, so the UI must write it as
+/// `ImmutableString`. Generated with:
+/// `A.save(A.from({ kind: new A.ImmutableString('postit'), text: 'x' }))`
+const JS_POSTIT: &str = "hW9Kg/ZnOZkAmQEBEB/ldJMjM9UvnCB3uqiTWtYBDklN4OFCKJxUfs6+OujW/3mB7yxJ3iOHDlt7hl/YADUGAQIDAhMCIwZAAlYCCwEEAgQTBBUNIQIjAjQCQgRWBFcHgAECfwB/AX8Df4q+gtgGfwB/BwACfwAAAn8CAAJ/AH4Ea2luZAR0ZXh0AAEDAAMBAgF9AQQBfWYAFnBvc3RpdHgDAAA=";
+/// Same doc with `kind` as a plain JS string (Text): must be rejected, not stored as "unknown".
+const JS_POSTIT_KIND_AS_TEXT: &str = "hW9Kg3lholAAqAEBEKbk/5B1RdNcfHG4KqnbVVQB4RN/fw6tB0sP2B8B3E0HLGasTFrCilUQy3Ja4wrtOo8GAQIDAhMCIwZAAlYCDAEEAgYRBhMJFQ0hAiMCNAJCBFYEVweAAQJ/AH8Bfwl/ir6C2AZ/AH8HAAIHAAACBgF/AgADBQAAAQACfgADBAF/eX4Ea2luZAR0ZXh0AAcJAAkBAgcCBAcBAgAHFnBvc3RpdHgJAAA=";
+
+fn decode(b64: &str) -> Vec<u8> {
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD.decode(b64).unwrap()
+}
+
+#[test]
+fn a_content_doc_created_by_the_js_replica_is_accepted() {
+    let mut f = fixture();
+    let id = uuid::Uuid::now_v7().to_string();
+
+    f.store.apply_changes(&mut f.opened, &[(id.clone(), decode(JS_POSTIT))]).unwrap();
+
+    assert_eq!(f.opened.contents[&id].title(), "x");
+    let kind_as_text = f.store.apply_changes(&mut f.opened, &[(uuid::Uuid::now_v7().to_string(), decode(JS_POSTIT_KIND_AS_TEXT))]);
+    assert!(matches!(kind_as_text, Err(Error::MalformedDoc(_))), "got {kind_as_text:?}");
+}

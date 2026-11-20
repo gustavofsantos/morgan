@@ -2,7 +2,7 @@ import * as A from '@automerge/automerge/slim'
 import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { fromBase64, toBase64 } from './base64'
-import type { BoardDoc, ContentDoc } from './model'
+import { contentKind, postitText, scalar, type BoardDoc, type ContentDoc } from './model'
 import { BoardReplicas } from './replicas'
 import { uuidv7 } from './uuid'
 
@@ -10,13 +10,23 @@ beforeAll(() => A.initializeBase64Wasm(automergeWasmBase64))
 
 function loaded() {
   const contentId = uuidv7()
-  const content = A.from<ContentDoc>({ kind: 'postit', text: 'hello' })
+  const content = A.from<ContentDoc>({ kind: scalar('postit'), text: 'hello' })
   const board = A.from<BoardDoc>({
-    meta: { title: 'B' },
-    nodes: { n1: { kind: 'postit', content_id: contentId, x: 0, y: 0, w: 180, h: 150, mode: 'minimized', z: 'a0' } },
+    meta: { title: scalar('B') },
+    nodes: { n1: nodeFields(contentId, 'a0') },
     connections: {},
   })
   return { replicas: new BoardReplicas({ id: uuidv7(), doc: board, contents: new Map([[contentId, content]]) }), contentId }
+}
+
+function nodeFields(contentId: string, z: string) {
+  return {
+    kind: scalar('postit'),
+    content_id: scalar(contentId),
+    ...{ x: 0, y: 0, w: 180, h: 150 },
+    mode: scalar('minimized'),
+    z: scalar(z),
+  }
 }
 
 const moveTo = (x: number) => (doc: BoardDoc) => {
@@ -60,13 +70,16 @@ describe('board replicas', () => {
 
   it('sends a new content doc whole, before the board change that points at it', () => {
     const { replicas } = loaded()
-    const id = replicas.createContent({ kind: 'postit', text: 'new' })
+    const id = replicas.createContent('postit', 'new')
     replicas.changeBoard((doc) => {
-      doc.nodes.n2 = { kind: 'postit', content_id: id, x: 0, y: 0, w: 180, h: 150, mode: 'minimized', z: 'a1' }
+      doc.nodes.n2 = nodeFields(id, 'a1')
     })
     const pending = replicas.pending()
     expect(pending.map((p) => p.docId)).toEqual([id, replicas.snapshot().id])
-    expect(A.load<ContentDoc>(pending[0].bytes)).toMatchObject({ kind: 'postit' })
+    const sent = A.load<ContentDoc>(pending[0].bytes)
+    expect(contentKind(sent)).toBe('postit')
+    expect(A.isImmutableString(sent.kind)).toBe(true) // a scalar, which the core can read
+    expect(postitText(sent)).toBe('new')
     expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
   })
 
@@ -75,7 +88,7 @@ describe('board replicas', () => {
     let calls = 0
     replicas.subscribe(() => calls++)
     replicas.changeContent(contentId, (doc) => {
-      if (doc.kind === 'postit') doc.text = 'edited'
+      doc.text = 'edited'
     })
     expect(calls).toBe(1)
   })

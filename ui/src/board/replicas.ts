@@ -2,7 +2,7 @@
 // core has acknowledged. Edits apply here first and show at once; `pending()`
 // says what to send and `ack()` records what the core stored.
 import * as A from '@automerge/automerge/slim'
-import type { BoardDoc, ContentDoc } from './model'
+import { scalar, type BoardDoc, type ContentDoc, type NodeKind } from './model'
 import { uuidv7 } from './uuid'
 
 export type LoadedBoard = {
@@ -58,9 +58,11 @@ export class BoardReplicas {
    * Adds a content doc and returns its id. Point a board node at it afterwards;
    * both go out in the same save, and the core registers the doc first.
    */
-  createContent(initial: ContentDoc): string {
+  createContent(kind: NodeKind, text = ''): string {
     const id = uuidv7()
-    const doc = A.from<ContentDoc>(initial)
+    // Mirrors Content::create in board.rs: scalar `kind`, Text `title` or `text`.
+    const fields = kind === 'doc' ? { title: text } : { text }
+    const doc = A.from<ContentDoc>({ kind: scalar(kind), ...fields })
     this.publish({ ...this.board, contents: new Map(this.board.contents).set(id, doc) })
     return id
   }

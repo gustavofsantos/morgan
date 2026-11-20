@@ -2098,6 +2098,7 @@ name = "morgan-core"
 version = "0.1.0"
 dependencies = [
  "automerge",
+ "base64 0.23.1",
  "dirs",
  "rusqlite",
  "tempfile",

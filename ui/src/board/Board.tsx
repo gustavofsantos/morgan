@@ -1,4 +1,4 @@
-import { contentTitle, postitText, readNodes, type BoardNode } from './model'
+import { boardTitle, contentTitle, postitText, readNodes, type BoardNode } from './model'
 import type { BoardReplicas } from './replicas'
 import { useBoardSession, type LoadedBoard } from './useBoard'
 import { useViewport } from './useViewport'
@@ -44,7 +44,7 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
   const { board, saveError } = useBoardSession(replicas)
   const nodes = readNodes(board.doc)
   const { actor, boardRef, worldRef } = useViewport()
-  const title = board.doc.meta?.title || 'Board'
+  const title = boardTitle(board.doc) || 'Board'
   return (
     <main ref={boardRef} className="board" aria-label={title}>
       <div ref={worldRef} className="board__world">

@@ -1,5 +1,21 @@
 // Read side of the board and content docs. Mirrors crates/morgan-core/src/board.rs:
 // keep field names and defaults in sync with it.
+//
+// String fields that are not editable text (`kind`, `content_id`, `mode`, `z`,
+// `meta.title`) are Automerge scalar strings. The core reads only scalars there,
+// and JS loads them as `ImmutableString`. A plain JS string would be written as
+// collaborative Text instead, so writes must go through `scalar()`.
+import { ImmutableString, isImmutableString } from '@automerge/automerge/slim'
+
+/** A string field value to write: stored as a scalar the core can read. */
+export const scalar = (value: string): ImmutableString => new ImmutableString(value)
+
+/** A scalar string field as read from a doc (or Text, from older or foreign writers). */
+export function readString(value: unknown): string | undefined {
+  if (typeof value === 'string') return value
+  if (isImmutableString(value)) return value.val
+  return undefined
+}
 
 export type NodeKind = 'doc' | 'postit'
 export type NodeMode = 'minimized' | 'expanded'
@@ -28,20 +44,25 @@ type RawNode = {
 }
 
 export type BoardDoc = {
-  meta: { title: string }
+  meta: { title?: unknown }
   nodes: Record<string, RawNode>
   connections: Record<string, unknown>
 }
 
-export type ContentDoc = { kind: 'doc'; title: string } | { kind: 'postit'; text: string }
+/** `kind` is a scalar (`scalar('doc')`); `title` (doc) and `text` (post-it) are Text. */
+export type ContentDoc = { kind?: unknown; title?: string; text?: string }
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const isKind = (v: unknown): v is NodeKind => v === 'doc' || v === 'postit'
 const isMode = (v: unknown): v is NodeMode => v === 'minimized' || v === 'expanded'
 
 function toNode(id: string, raw: RawNode): BoardNode | null {
-  const { kind, content_id, x, y, w, h, mode, z } = raw
-  if (!isKind(kind) || !isMode(mode) || typeof content_id !== 'string' || typeof z !== 'string') return null
+  const { x, y, w, h } = raw
+  const kind = readString(raw.kind)
+  const mode = readString(raw.mode)
+  const content_id = readString(raw.content_id)
+  const z = readString(raw.z)
+  if (!isKind(kind) || !isMode(mode) || content_id === undefined || z === undefined) return null
   if (!isNumber(x) || !isNumber(y) || !isNumber(w) || !isNumber(h)) return null
   return { id, kind, contentId: content_id, x, y, w, h, mode, z }
 }
@@ -56,14 +77,24 @@ export function readNodes(doc: BoardDoc): BoardNode[] {
   return nodes.sort((a, b) => (a.z < b.z ? -1 : a.z > b.z ? 1 : a.id < b.id ? -1 : 1))
 }
 
+export function contentKind(doc: ContentDoc | undefined): NodeKind | undefined {
+  const kind = readString(doc?.kind)
+  return isKind(kind) ? kind : undefined
+}
+
 /** Doc title, or a post-it's first line. */
 export function contentTitle(doc: ContentDoc | undefined): string {
-  if (!doc) return ''
-  const text = doc.kind === 'doc' ? doc.title : doc.text
+  const kind = contentKind(doc)
+  if (!doc || !kind) return ''
+  const text = kind === 'doc' ? doc.title : doc.text
   return String(text ?? '').split('\n', 1)[0]
 }
 
 /** Full post-it text (empty for docs). */
 export function postitText(doc: ContentDoc | undefined): string {
-  return doc?.kind === 'postit' ? String(doc.text ?? '') : ''
+  return contentKind(doc) === 'postit' ? String(doc?.text ?? '') : ''
+}
+
+export function boardTitle(doc: BoardDoc): string {
+  return readString(doc.meta?.title) ?? ''
 }
