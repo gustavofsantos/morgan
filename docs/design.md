@@ -182,7 +182,7 @@ toggle its mode. Hold Space to pan, including when you start a drag immediately 
 
 | Node     | Minimized                          | Expanded                            |
 |----------|------------------------------------|-------------------------------------|
-| Document | 290 × 230; icon, title, skeleton preview lines, tag + comment count footer | 760 × 600; header (title, `vNN · live`, minimize), live editor, comment input |
+| Document | 290 × 230; icon, title, skeleton preview lines, tag + comment count footer | 760 × 600; header (title, `vNN · live`, minimize), live editor, word-count footer |
 | Post-it  | ~180 × 150; first lines            | 360 × 300; full text, editable      |
 | Session  | 82 px sphere, name and run status  | Transcript, composer and activity (M3) |
 | Record   | title + diff stats                 | Facts, claims, transcript (M4)      |
@@ -192,11 +192,10 @@ toggle its mode. Hold Space to pan, including when you start a drag immediately 
   Preview: the first three blocks that have text as 12 px `fg-muted` single lines (ellipsis; lists and
   quotes get a `• ` / `☐ ` / `“ ` marker, a table shows as "Table"); a doc with no text yet shows 6 px
   skeleton bars (`line`), varying widths. Footer pushed down: 11 px
-  `fg-muted` tag (`#area/topic`) and `· N comments`.
+  `fg-muted` tag (`#area/topic`) and `· N comments` (all threads on the document).
 - **Doc node, expanded:** radius 12, `border-strong` (selected: 1.5 px `accent`), header row with
-  bottom divider, body padding 16–20, footer with top divider showing `#tag · saved`. The block
-  being edited gets a 1.5 px `accent-ring` outline offset 6 and the caption "you are editing this
-  block".
+  bottom divider, body padding 16–20, footer with top divider showing the word count. The block being edited gets a 1.5 px `accent-ring` outline offset 6 and the caption "you are
+  editing this block". No comment input: comments go through the Comment tool (see Comment Tool prototype).
 - **Doc editor (expanded node):** a ProseMirror editor over the doc's blocks, in a scroll area with
   padding 10/20. Body 14 px / 1.65 `fg-body`; headings 17 / 15 / 14 px, 600; quote with a 2 px
   `border-strong` left rule; code on `#f4f4f1`, JetBrains Mono 12.5 px; list markers are a 16 px
@@ -237,15 +236,39 @@ toggle its mode. Hold Space to pan, including when you start a drag immediately 
   interrupts the active run and marks queued prompts Cancelled. A new message from Ready or
   Stopped starts a simulated follow-up.
 
+### Document editing
+
+A document edits like an agent workspace (same tokens as the Agent session prototype; styles in
+[document.css](design/document.css)):
+
+- **Header (72 px):** a 36 px mark (`accent-wash`, `accent-ring` border, radius 10, doc icon), "Document"
+  with the mono file name below it, then the `Comments · N` chip and 36 px bordered icon buttons
+  (Locate, Full screen, Close). Press feedback is `scale(.97)`. There is no save indicator: edits
+  persist as you type.
+- **Editing block:** the block with the caret gets `block-wash`, a 1.5 px `accent-ring` outline and a
+  "you are editing this block" legend on the outline. Hovering another block shows `surface-hover`.
+  The Comment tool's selecting mode replaces both.
+- **Connections:** a fold pinned to the bottom of the body. The 32 px summary reads "Connected on this
+  board · N" with a chevron that turns 90° when closed; it opens by default. Inside: one bordered
+  list (radius 8, 38 px rows, `line` dividers), then "Also on N other boards".
+- **Footer (40 px):** word count, `vNN`, then the `Esc` and `M` hints.
+- **Entrance:** the panel fades and slides 8 px over 150 ms; reduced motion turns it off.
+- **Escape**, one step per press: thread session → thread → idle → close the comment panel → leave the
+  text (focus returns to the title, as the agent workspace returns focus to its heading) → exit
+  full screen → close focus.
+
 ### Focus panel
 
 Opened with Enter or the node's expand-to-focus button. The board shrinks to the left; a 620 px
 panel slides in on the right with a `border` left edge.
 
-- Header 56 px: "Document", mono file name + `saved`, then Locate on canvas, Full screen, Close (Esc)
-  as 32 px icon buttons.
+- Header 72 px: see Document editing above (file name, save chip, then Locate on canvas, Full screen,
+  Close (Esc) as 36 px icon buttons).
+- Header also carries a `Comments · N` chip (36 px, `border`, radius 8; pressed: `accent-tint` +
+  `accent` border) that opens the thread panel.
 - Body padding 28/48: 26 px title, tag pills (`surface-active`, radius 6, `#` in `connector`),
-  numbered sections, inline comments as a `bg` card with an avatar initial.
+  numbered sections. Comments never render inline in the body; they show as anchors (see
+  Comment Tool prototype, "In a document").
 - Footer section "Connected on this board · N": two-column grid of 40 px link rows with the
   relation on the right; then "Also on N other board(s): …".
 
@@ -283,7 +306,8 @@ boards.
 
 Give canvas elements stable accessible names or roles for people and agents. Use `data-testid` only when no role fits.
 
-- Tools: V pointer, H hand, D doc, C connection, N post-it, Enter focus, Esc close, and ⌘K launcher.
+- Tools: V pointer, H hand, D doc, C connection, N post-it, M comment, Enter focus, Esc close, and
+  ⌘K launcher.
 - Tap Space to toggle node size or hold Space to pan.
 - Each interaction (select, drag, resize, connect, edit, ⌘K) is an XState v5 machine (see
   [architecture.md](architecture.md)); design new interactions as states first.
@@ -305,6 +329,54 @@ Give canvas elements stable accessible names or roles for people and agents. Use
   Blank submissions show the native form error.
 - **Session** shows the simulated recipient and the context it received. A mention can reach a
   running session, resume a stopped session, or start a session from a saved role.
+- **Ownership:** document, block and text threads belong to the document and follow it to every
+  board and to focus. Post-it, connection and query-row threads belong to the board.
+
+#### On the board
+
+The board toolbar has a Comment button (chat icon, after Post-it; M toggles it, pressed uses
+`accent-tint`). A `Comments · N` chip (40 px, `surface`, radius 10) sits left of the zoom chip and
+opens the panel. All in [Main](design/Main.dc.html):
+
+| Target              | Start with Comment active                          | Anchor shown on the board |
+|---------------------|----------------------------------------------------|---------------------------|
+| Whole document      | Click a document card (minimized or its header)    | Count marker bottom-right of the card; `· N comments` in the footer |
+| Block or text       | Click a section, or select text, in an expanded document | Same block rule, marker and quote highlight as in a document |
+| Post-it             | Click the post-it                                  | Count marker bottom-right |
+| Connection          | Click the line (14 px hit area, `accent-ring` on hover) | Line turns `accent`, 2.5 px, while its thread is open |
+
+- While selecting, hovered nodes get a 2 px `accent` outline and the cursor is a crosshair. Dragging
+  empty board pans, so you never need to switch tools to reach a target.
+- The open thread's node gets a 2 px `accent` outline and `accent-ring` halo.
+- The 440 px panel overlays the right of the board; the zoom and Comments chips move left of it.
+  Opening a thread pans the board just enough to bring its target out from under the panel.
+- A block or text thread on a minimized document still opens; its target line says to open the
+  document to see it.
+- **Escape:** session → thread → idle → close the panel; while selecting it returns to Pointer.
+
+#### In a document
+
+The Comment tool is the only way to comment on a document; the old inline comment input is gone.
+It has three scopes, all in [FocusDoc](design/FocusDoc.dc.html):
+
+| Scope          | Start                                                          | Anchor shown in the body |
+|----------------|----------------------------------------------------------------|--------------------------|
+| Whole document | M, then click the title, or "Comment on the whole document"    | `Comments · N` header chip; title gets `accent-wash` while its thread is open |
+| Block          | M, then click a block; or ⌘⌥M with the caret in a block        | 2 px `border-strong` left rule and a marker (24 px, chat icon + count, top-right of the block) |
+| Text           | M, then select text; or select text and use the bubble / ⌘⌥M   | Quote highlight: `postit-bg` with a 2 px `postit-border` underline |
+
+- **Selection bubble:** selecting text while editing shows a 32 px `fg` "Comment ⌘⌥M" bubble 40 px
+  above the selection. It keeps the selection. It does not show while the tool is selecting.
+- **Open thread:** its block uses `accent-wash` with a 2 px `accent` left rule; its quote turns
+  `accent-ring` with an `accent` underline; its marker is pressed (`accent-tint`, `accent`).
+- **Panel in focus:** the 440 px thread panel docks right of the focus panel; the board shrinks to
+  380 px and its toolbar drops the launcher. Full screen keeps the panel.
+- **Missing target:** when edits remove a quoted text (or its block), the thread shows the `warn`
+  "Target missing" line and opens the context captured when posted. Block threads follow the block.
+- **Escape:** session → thread → idle → close the panel, then the Document editing steps (leave the
+  text, exit full screen, close focus), one step per press.
+- Agents get the same three scopes through `morgan mcp` (parity): a thread anchor is
+  `{ document }`, `{ document, block }` or `{ document, block, quote }`.
 
 ## Screens and milestones
 
@@ -341,18 +413,22 @@ composition visible. **Actual size** shows the original pixel dimensions with sc
 **Reset demo** restores the sample data. Edits persist in browser storage for the preview's
 origin, including its port. The preview runs without Tauri, SQLite, or an agent connection.
 
-- **Board:** choose a tool with V / H / D / C / N. Wheel to zoom, drag with Hand to pan, and click
+- **Board:** choose a tool with V / H / D / C / N / M. Wheel to zoom, drag with Hand to pan, and click
   the zoom chip to reset the view. Move nodes with Pointer, drag a corner to resize, double-click
   or press Space to change size, and press Enter on a document to open focus. With Connection
   active, click the source and destination nodes in order.
 - **Home and Knowledge:** create, organize, and open boards. Filter the library, edit a note, and
   place the same document on multiple boards. Use Ctrl/Cmd+K to open the launcher, arrow keys to
   pick a result, Enter to jump, and Escape to return.
-- **Documents:** edit document text and leave comments in Focus or Node Sizes. Review fixture
-  transcript evidence in Record.
+- **Documents:** edit document text in Focus or Node Sizes and watch the word count follow your
+  typing. Press Esc to leave the text. In Focus, comment with M on the
+  title, a block, or selected text, or select text and use the bubble. Edit a quoted phrase away to
+  see the missing-target state. Review fixture transcript evidence in Record.
 - **Agent session:** collapse to the sphere and reopen it. Select the transcript’s file edit or
   command to inspect its diff or terminal output. Attach the sample board document and send a
   follow-up while the simulated run is active.
+- **Comments on the board:** press M on Main and click a card, a post-it, a connection, or a
+  section or selected text in Reversal examples. Threads on documents also appear in Focus.
 - **Comment Tool:** press M and select the Enterprise row. Post a comment with an agent mention,
   then open the recipient session to see its inbox. Refresh the query twice to change and then
   remove the row. The thread retains the original result.

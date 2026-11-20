@@ -5,6 +5,7 @@
 <title>Board with a document in focus</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="./preview.css">
+<link rel="stylesheet" href="./document.css">
 <script type="module" src="./preview.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
@@ -12,7 +13,7 @@
 <body>
 <div id="artboard" data-width="1440" data-height="900" style="position: relative; overflow: hidden; background: var(--surface); font-family: Inter, system-ui, sans-serif; color: var(--fg)">
 
-<div style="position: absolute; left: 0; top: 0; width: 820px; height: 900px; overflow: hidden; background-color: var(--bg); background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 24px 24px">
+<div data-focus-board style="position: absolute; left: 0; top: 0; width: 820px; height: 900px; overflow: hidden; background-color: var(--bg); background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 24px 24px">
 
 <svg aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 820px; height: 900px" viewBox="0 0 820 900" fill="none">
 <line x1="260" y1="200" x2="300" y2="230" stroke="#2F5BEA" stroke-width="1.5"></line>
@@ -74,59 +75,67 @@
 <button aria-label="New document" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 256 256" fill="#3F3F46"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg></button>
 <button aria-label="New connection" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 256 256" fill="#3F3F46"><path d="M214.64,41.36a32,32,0,0,0-50.2,38.89L80.25,164.44a32.06,32.06,0,0,0-38.89,4.94h0a32,32,0,1,0,50.2,6.37l84.19-84.19a32,32,0,0,0,38.89-50.2Zm-139.33,162a16,16,0,0,1-22.64-22.64h0a16,16,0,0,1,22.63,0h0A16,16,0,0,1,75.31,203.33Zm128-128a16,16,0,1,1,0-22.63A16,16,0,0,1,203.33,75.3Z"/></svg></button>
 <button aria-label="New post-it note" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 256 256" fill="#3F3F46"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H156.69A15.86,15.86,0,0,0,168,219.31L219.31,168A15.86,15.86,0,0,0,224,156.69V48A16,16,0,0,0,208,32ZM48,48H208V152H160a8,8,0,0,0-8,8v48H48ZM196.69,168,168,196.69V168Z"/></svg></button>
+<button data-comment-tool aria-label="Comment" aria-keyshortcuts="M" aria-pressed="false" title="Comment (M)" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 256 256" fill="#3F3F46"><path d="M128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm0,192a87.87,87.87,0,0,1-44.06-11.81,8,8,0,0,0-6.54-.67L40,216,52.47,178.6a8,8,0,0,0-.66-6.54A88,88,0,1,1,128,216Z"/></svg></button>
 <a href="Launcher.dc.html" aria-label="Open launcher" style="margin-left: auto; height: 40px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--fg-muted); font-size: 13px; text-decoration: none; padding: 0 12px; display: flex; align-items: center; gap: 10px; min-width: 170px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--fg-body); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px">⌘K</span>Find or run…</a>
 </div>
 </div>
 
 <article data-focus-panel aria-label="Posting rules, in focus" style="position: absolute; left: 820px; top: 0; width: 620px; height: 900px; box-sizing: border-box; background: var(--surface); border-left: 1px solid var(--border); display: flex; flex-direction: column">
-<div style="display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 16px 0 24px; border-bottom: 1px solid var(--line)">
-<span style="font-size: 12px; color: var(--fg-muted)">Document</span>
-<span style="font: 400 11px 'JetBrains Mono', monospace; color: var(--fg-muted)" data-file>posting-rules.md · saved</span>
-<a href="Main.dc.html" aria-label="Locate on canvas" title="Locate on canvas" style="margin-left: auto; width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 256 256" fill="#3F3F46"><path d="M232,120h-8.34A96.14,96.14,0,0,0,136,32.34V24a8,8,0,0,0-16,0v8.34A96.14,96.14,0,0,0,32.34,120H24a8,8,0,0,0,0,16h8.34A96.14,96.14,0,0,0,120,223.66V232a8,8,0,0,0,16,0v-8.34A96.14,96.14,0,0,0,223.66,136H232a8,8,0,0,0,0-16Zm-96,87.6V200a8,8,0,0,0-16,0v7.6A80.15,80.15,0,0,1,48.4,136H56a8,8,0,0,0,0-16H48.4A80.15,80.15,0,0,1,120,48.4V56a8,8,0,0,0,16,0V48.4A80.15,80.15,0,0,1,207.6,120H200a8,8,0,0,0,0,16h7.6A80.15,80.15,0,0,1,136,207.6ZM128,88a40,40,0,1,0,40,40A40,40,0,0,0,128,88Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,152Z"/></svg></a>
-<button aria-label="Full screen" title="Full screen" style="width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 256 256" fill="#3F3F46"><path d="M216,48V88a8,8,0,0,1-16,0V56H168a8,8,0,0,1,0-16h40A8,8,0,0,1,216,48ZM88,200H56V168a8,8,0,0,0-16,0v40a8,8,0,0,0,8,8H88a8,8,0,0,0,0-16Zm120-40a8,8,0,0,0-8,8v32H168a8,8,0,0,0,0,16h40a8,8,0,0,0,8-8V168A8,8,0,0,0,208,160ZM88,40H48a8,8,0,0,0-8,8V88a8,8,0,0,0,16,0V56H88a8,8,0,0,0,0-16Z"/></svg></button>
-<a href="Main.dc.html" aria-label="Close focus" title="Close (Esc)" style="width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 256 256" fill="#3F3F46"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg></a>
+<div class="doc-header">
+<span class="doc-mark" aria-hidden="true"><svg viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg></span>
+<div class="doc-identity"><strong>Document</strong><span><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg><code data-file>posting-rules.md</code></span></div>
+<div class="doc-actions">
+<button type="button" class="comment-count" data-comment-count aria-pressed="false"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm0,192a87.87,87.87,0,0,1-44.06-11.81,8,8,0,0,0-6.54-.67L40,216,52.47,178.6a8,8,0,0,0-.66-6.54A88,88,0,1,1,128,216Z"/></svg><span>Comments</span></button>
+<a href="Main.dc.html" class="doc-icon-button" aria-label="Locate on canvas" title="Locate on canvas"><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M232,120h-8.34A96.14,96.14,0,0,0,136,32.34V24a8,8,0,0,0-16,0v8.34A96.14,96.14,0,0,0,32.34,120H24a8,8,0,0,0,0,16h8.34A96.14,96.14,0,0,0,120,223.66V232a8,8,0,0,0,16,0v-8.34A96.14,96.14,0,0,0,223.66,136H232a8,8,0,0,0,0-16Zm-96,87.6V200a8,8,0,0,0-16,0v7.6A80.15,80.15,0,0,1,48.4,136H56a8,8,0,0,0,0-16H48.4A80.15,80.15,0,0,1,120,48.4V56a8,8,0,0,0,16,0V48.4A80.15,80.15,0,0,1,207.6,120H200a8,8,0,0,0,0,16h7.6A80.15,80.15,0,0,1,136,207.6ZM128,88a40,40,0,1,0,40,40A40,40,0,0,0,128,88Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,152Z"/></svg></a>
+<button type="button" class="doc-icon-button" aria-label="Full screen" title="Full screen"><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M216,48V88a8,8,0,0,1-16,0V56H168a8,8,0,0,1,0-16h40A8,8,0,0,1,216,48ZM88,200H56V168a8,8,0,0,0-16,0v40a8,8,0,0,0,8,8H88a8,8,0,0,0,0-16Zm120-40a8,8,0,0,0-8,8v32H168a8,8,0,0,0,0,16h40a8,8,0,0,0,8-8V168A8,8,0,0,0,208,160ZM88,40H48a8,8,0,0,0-8,8V88a8,8,0,0,0,16,0V56H88a8,8,0,0,0,0-16Z"/></svg></button>
+<a href="Main.dc.html" class="doc-icon-button" aria-label="Close focus" title="Close (Esc)"><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg></a>
+</div>
 </div>
 
 <div style="flex: 1; overflow: hidden; padding: 28px 48px 20px; display: flex; flex-direction: column; gap: 18px">
-<h1 data-focus-heading style="margin: 0; font-size: 26px; font-weight: 600; line-height: 1.25">Posting rules</h1>
+<h1 data-focus-heading data-comment-doc style="margin: 0; font-size: 26px; font-weight: 600; line-height: 1.25">Posting rules</h1>
 <div data-doc-tags style="display: flex; flex-wrap: wrap; gap: 6px">
 <span style="font-size: 12px; color: var(--fg-body); background: var(--surface-active); border-radius: 6px; padding: 3px 8px"><span style="color: var(--connector)">#</span>ledger/posting</span>
 <span style="font-size: 12px; color: var(--fg-body); background: var(--surface-active); border-radius: 6px; padding: 3px 8px"><span style="color: var(--connector)">#</span>billing/sap</span>
 </div>
 
-<div style="display: flex; flex-direction: column; gap: 6px">
+<div data-comment-block style="display: flex; flex-direction: column; gap: 6px">
 <h2 style="margin: 0; font-size: 16px; font-weight: 600">1. Scope</h2>
 <p style="margin: 0; font-size: 14px; line-height: 1.65; color: var(--fg-body)">Rules for turning financial events from billing and SAP into ledger entries.</p>
 </div>
-<div style="display: flex; flex-direction: column; gap: 6px">
+<div data-comment-block style="display: flex; flex-direction: column; gap: 6px">
 <h2 style="margin: 0; font-size: 16px; font-weight: 600">2. Double entry</h2>
 <p style="margin: 0; font-size: 14px; line-height: 1.65; color: var(--fg-body)">Every event posts balanced debit and credit lines in the same transaction.</p>
 </div>
-<div style="display: flex; flex-direction: column; gap: 6px">
+<div data-comment-block style="display: flex; flex-direction: column; gap: 6px">
 <h2 style="margin: 0; font-size: 16px; font-weight: 600">3. Reversals</h2>
 <p style="margin: 0; font-size: 14px; line-height: 1.65; color: var(--fg-body)">A reversal posts a new opposite entry linked by <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">reverses_entry_id</span>. The original stays immutable.</p>
-<div style="display: flex; gap: 8px; align-items: flex-start; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px">
-<span style="width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; background: var(--fg); color: var(--surface); font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center">G</span>
-<span style="font-size: 13px; line-height: 1.5; color: var(--fg-body)">Needs finance sign-off before we ship this.</span>
 </div>
-</div>
-<div style="display: flex; flex-direction: column; gap: 6px">
+<div data-comment-block style="display: flex; flex-direction: column; gap: 6px">
 <h2 style="margin: 0; font-size: 16px; font-weight: 600">4. Idempotency keys</h2>
 <p style="margin: 0; font-size: 14px; line-height: 1.65; color: var(--fg-body)">Keys combine source system, event id and posting rule version.</p>
 </div>
 
-<section aria-label="Connections" style="margin-top: auto; border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 8px">
-<div style="font-size: 12px; font-weight: 600; color: var(--fg-muted)">Connected on this board · 4</div>
-<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
-<a href="Main.dc.html?node=glossary" data-locate="glossary" style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; text-decoration: none; color: var(--fg); font-size: 13px">Ledger glossary<span style="margin-left: auto; font-size: 11px; color: var(--fg-muted)">terms</span></a>
-<a href="Main.dc.html?node=sap" data-locate="sap" style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; text-decoration: none; color: var(--fg); font-size: 13px">SAP integration notes<span style="margin-left: auto; font-size: 11px; color: var(--fg-muted)">depends on</span></a>
-<a href="Main.dc.html?node=examples" data-locate="examples" style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; text-decoration: none; color: var(--fg); font-size: 13px">Reversal examples<span style="margin-left: auto; font-size: 11px; color: var(--fg-muted)">examples of</span></a>
-<a href="Main.dc.html?node=key" data-locate="key" style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; text-decoration: none; color: var(--fg); font-size: 13px">Post-it · idempotency key</a>
+<details class="doc-connections" open>
+<summary><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></svg>Connected on this board · 4</summary>
+<div class="doc-connections-body">
+<div class="doc-links">
+<a href="Main.dc.html?node=glossary" data-locate="glossary" class="doc-link">Ledger glossary<span style="margin-left: auto; font-size: 11px; color: var(--fg-muted)">terms</span></a>
+<a href="Main.dc.html?node=sap" data-locate="sap" class="doc-link">SAP integration notes<span style="margin-left: auto; font-size: 11px; color: var(--fg-muted)">depends on</span></a>
+<a href="Main.dc.html?node=examples" data-locate="examples" class="doc-link">Reversal examples<span style="margin-left: auto; font-size: 11px; color: var(--fg-muted)">examples of</span></a>
+<a href="Main.dc.html?node=key" data-locate="key" class="doc-link">Post-it · idempotency key</a>
 </div>
 <div style="font-size: 12px; color: var(--fg-muted)">Also on 1 other board: Ledger design</div>
-</section>
 </div>
+</details>
+</div>
+<div class="doc-footer"><span data-word-count>0 words</span><span>v43</span><span><kbd>Esc</kbd> done editing · <kbd>M</kbd> comment</span></div>
 </article>
+
+<aside data-focus-comments class="comment-sidebar" aria-labelledby="comments-title" hidden>
+<header><h2 id="comments-title">Comments</h2><small data-status role="status"></small></header>
+<div class="comment-panel" data-panel></div>
+</aside>
 
 </div>
 </body>

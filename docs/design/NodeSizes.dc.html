@@ -5,6 +5,7 @@
 <title>Node sizes: minimized and expanded</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="./preview.css">
+<link rel="stylesheet" href="./document.css">
 <script type="module" src="./preview.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
@@ -44,7 +45,7 @@
 <span style="font-size: 14px; font-weight: 600">Posting rules</span>
 <span style="font-size: 12px; color: var(--fg-muted)">v43 · live</span>
 <span style="margin-left: auto"></span>
-<button aria-label="Minimize" style="width: 28px; height: 28px; border: 0; border-radius: 6px; background: var(--surface-active); display: flex; align-items: center; justify-content: center; margin-left: 8px"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 256 256" fill="#3F3F46"><path d="M216.49,56.48,177,96h19a12,12,0,0,1,0,24H148a12,12,0,0,1-12-12V60a12,12,0,0,1,24,0V79l39.51-39.52a12,12,0,0,1,17,17ZM108,136H60a12,12,0,0,0,0,24H79L39.51,199.51a12,12,0,0,0,17,17L96,177v19a12,12,0,0,0,24,0V148A12,12,0,0,0,108,136Z"/></svg></button>
+<button aria-label="Minimize" class="doc-icon-button doc-icon-button--sm" style="margin-left: 8px"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 256 256" fill="#3F3F46"><path d="M216.49,56.48,177,96h19a12,12,0,0,1,0,24H148a12,12,0,0,1-12-12V60a12,12,0,0,1,24,0V79l39.51-39.52a12,12,0,0,1,17,17ZM108,136H60a12,12,0,0,0,0,24H79L39.51,199.51a12,12,0,0,0,17,17L96,177v19a12,12,0,0,0,24,0V148A12,12,0,0,0,108,136Z"/></svg></button>
 </div>
 <div style="flex: 1; padding: 20px 28px 20px 40px; display: flex; flex-direction: column; gap: 16px; overflow: hidden">
 <div style="display: flex; flex-direction: column; gap: 6px">
@@ -59,17 +60,14 @@
 <h2 style="margin: 0; font-size: 15px; font-weight: 600">3. Reversals</h2>
 <p style="margin: 0; font-size: 13px; line-height: 1.6; color: var(--fg-body)">A reversal posts a new opposite entry linked by <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px">reverses_entry_id</span>. The original stays immutable.<span style="display: inline-block; width: 2px; height: 15px; background: var(--fg); vertical-align: middle; margin-left: 2px"></span></p>
 <span style="font-size: 11px; color: var(--fg-muted)">you are editing this block</span>
+<span class="comment-marker" aria-label="1 comment thread on 3. Reversals">1</span>
 </div>
 <div style="position: relative; display: flex; flex-direction: column; gap: 6px">
 <h2 style="margin: 0; font-size: 15px; font-weight: 600">4. Idempotency keys</h2>
 <p style="margin: 0; font-size: 13px; line-height: 1.6; color: var(--fg-body)">Keys combine source system, event id and posting rule version.</p>
 </div>
 </div>
-<div style="padding: 10px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center">
-<label for="cmt" style="position: absolute; left: -9999px">Comment on selected block</label>
-<input id="cmt" type="text" placeholder="Comment on §3… (@ to route to a session)" style="flex: 1; height: 40px; box-sizing: border-box; border: 1px solid var(--border-strong); border-radius: 8px; padding: 0 12px; font: 400 13px Inter, sans-serif; color: var(--fg)">
-<button style="height: 40px; border: 0; border-radius: 8px; background: var(--fg); color: var(--surface); font: 500 13px Inter, sans-serif; padding: 0 14px">Comment</button>
-</div>
+<div style="padding: 10px 28px 10px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--fg-muted)">#ledger/posting<span style="margin-left: auto">Comment on the doc, a block or selected text with <kbd style="font: 11px 'JetBrains Mono', monospace">M</kbd></span></div>
 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="#2F5BEA" stroke-width="1.5" style="position: absolute; right: 5px; bottom: 5px"><path d="M11 4L4 11M11 8L8 11"></path></svg>
 </article>
 

@@ -134,10 +134,80 @@ dialog button[value="apply"] { background: var(--fg); color: var(--surface); }
 [data-focus-panel][data-fullscreen] { left: 0 !important; width: 100% !important; }
 [data-focus-panel][data-fullscreen] > div:nth-child(2) { width: min(760px, 100%); align-self: center; }
 .doc-editor { min-height: 160px; line-height: 1.65; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
-.focus-comments { display: flex; gap: 8px; align-items: center; }
-.focus-comments input { flex: 1; min-width: 120px; }
-.focus-comments :is(input, button) { padding: 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); }
-.demo-comments { padding-left: 24px; margin: 8px 0; max-height: 100px; overflow: auto; }
+/* Comment tool: the thread panel (threads.js), shared by the board and the focus panel. */
+.comment-sidebar { background: var(--surface); border-left: 1px solid var(--border); min-height: 0; display: flex; flex-direction: column; }
+.comment-sidebar :is(h2, h3, p) { margin: 0; }
+.comment-sidebar h2 { font-size: 16px; font-weight: 600; }
+.comment-sidebar h3 { font-size: 13px; font-weight: 600; }
+.comment-sidebar small { color: var(--fg-muted); font-size: 12px; }
+.comment-sidebar :is(button, select) {
+  min-height: 32px; padding: 4px 10px; color: var(--fg); background: var(--surface);
+  border: 1px solid var(--border-strong); border-radius: 8px;
+}
+.comment-sidebar button:hover { background: var(--surface-hover); }
+.comment-sidebar .primary { color: var(--surface); background: var(--fg); }
+.comment-sidebar .primary:hover { background: var(--fg-body); }
+.comment-sidebar > header { padding: 24px; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
+.comment-panel { overflow: auto; padding: 20px 24px; display: grid; gap: 16px; align-content: start; }
+.comment-panel > p { line-height: 1.55; color: var(--fg-muted); }
+.comment-composer { display: grid; gap: 8px; }
+.comment-composer textarea { min-height: 94px; width: 100%; resize: vertical; color: var(--fg); border: 1px solid var(--border-strong); border-radius: 8px; padding: 10px; }
+.comment-context { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.comment-context summary { cursor: pointer; font-weight: 600; }
+.comment-context p { margin-top: 6px; }
+.comment-actions { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.comment-thread-list, .comment-messages { display: grid; gap: 8px; }
+.comment-thread-list button { text-align: left; min-height: 44px; }
+.comment-message { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.comment-message p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.comment-delivery { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.comment-missing { color: var(--warn) !important; }
+
+/* Comment tool inside a document (FocusDoc): targets, markers and the selection bubble. */
+[data-doc-comments] [data-focus-board] { width: 380px !important; }
+[data-doc-comments] [data-focus-panel] { left: 380px !important; }
+[data-doc-comments] [data-focus-panel][data-fullscreen] { left: 0 !important; width: calc(100% - 440px) !important; }
+[data-doc-comments] [data-focus-board] [role="toolbar"] { left: 16px !important; width: auto !important; }
+[data-doc-comments] [data-focus-board] [aria-label="Open launcher"] { display: none !important; }
+:is([data-focus-comments], [data-board-comments]) { position: absolute; top: 0; right: 0; width: 440px; height: 100%; z-index: 4; }
+
+/* Comment tool on the board (Main). */
+[data-board-surface] > .comment-count { position: absolute; top: 24px; right: 96px; height: 40px; border-radius: 10px; background: var(--surface); }
+[data-board-surface] > .comment-count[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent); }
+[data-comments-open] > .comment-count { right: 536px; }
+[data-comments-open] > [data-zoom] { right: 464px !important; }
+[data-board-surface][data-tool="comment"] { cursor: crosshair; }
+[data-tool="comment"] [data-node]:hover { outline: 2px solid var(--accent); outline-offset: 2px; }
+[data-node][data-comment-active] { outline: 2px solid var(--accent); outline-offset: 3px; box-shadow: 0 0 0 6px var(--accent-ring); }
+.edge-hit { stroke: transparent; stroke-width: 14px; pointer-events: none; }
+[data-tool="comment"] .edge-hit { pointer-events: stroke; cursor: crosshair; }
+[data-tool="comment"] .edge-hit:hover { stroke: var(--accent-ring); }
+.comment-marker.node-comments { top: auto; right: 26px; bottom: 6px; z-index: 1; }
+[data-comment-block] { position: relative; border-radius: 6px; margin: -4px -8px; padding: 4px 8px; }
+[data-comment-block][data-has-thread] { box-shadow: inset 2px 0 0 var(--border-strong); }
+[data-comment-block][aria-current="true"], [data-comment-doc][aria-current="true"] { background: var(--accent-wash); box-shadow: inset 2px 0 0 var(--accent); }
+[data-selecting] :is([data-comment-block], [data-comment-doc]) { cursor: crosshair; }
+[data-selecting] :is([data-comment-block], [data-comment-doc]):hover { outline: 2px solid var(--accent); outline-offset: 2px; }
+[data-selecting] [data-comment-block] [contenteditable] { cursor: text; }
+.comment-marker {
+  position: absolute; top: 2px; right: 4px; height: 24px; min-width: 32px; padding: 0 6px;
+  display: flex; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface); color: var(--fg-muted); font-size: 11px;
+}
+.comment-marker::before {
+  content: ''; width: 12px; height: 12px; background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm0,192a87.87,87.87,0,0,1-44.06-11.81,8,8,0,0,0-6.54-.67L40,216,52.47,178.6a8,8,0,0,0-.66-6.54A88,88,0,1,1,128,216Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.comment-marker[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-strong); background: var(--accent-tint); }
+.comment-count { height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--fg-body); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+.comment-count[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent); }
+.comment-bubble {
+  position: absolute; z-index: 3; height: 32px; padding: 0 10px; display: flex; align-items: center; gap: 8px;
+  border: 1px solid var(--border-strong); border-radius: 8px; background: var(--fg); color: var(--surface); font-size: 12px;
+}
+.comment-bubble kbd { font: 11px 'JetBrains Mono', monospace; opacity: .7; }
+::highlight(comment-quote) { background-color: var(--postit-bg); text-decoration: underline 2px var(--postit-border); }
+::highlight(comment-quote-active) { background-color: var(--accent-ring); text-decoration: underline 2px var(--accent); }
 [data-sample-collapsed] > :not(:first-child):not([data-resize]) { display: none !important; }
 .launcher-heading { padding: 8px 10px 4px; font-size: 11px; font-weight: 600; color: var(--fg-muted); }
 .launcher-row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 8px; font-size: 14px; }
