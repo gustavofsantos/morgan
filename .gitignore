@@ -3,4 +3,4 @@ node_modules/
 /ui/dist/
 /crates/morgan/gen/
 .DS_Store
-.claude/settings.json
+.claude/settings.local.json
