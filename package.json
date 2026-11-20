@@ -11,7 +11,8 @@
     "telemetry": "node tools/telemetry/cli.mjs",
     "prepare": "git config core.hooksPath .githooks",
     "lint": "pnpm --filter morgan-ui lint",
-    "typecheck": "pnpm --filter morgan-ui typecheck"
+    "typecheck": "pnpm --filter morgan-ui typecheck",
+    "coverage:rust": "cargo llvm-cov --workspace --locked --ignore-filename-regex '(_tests|/tests)\\.rs$|/tests/' --fail-under-lines 80"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.12.6",

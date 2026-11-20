@@ -4,7 +4,7 @@ use std::{
     process::{Child, ChildStdin, Command, Stdio},
     sync::mpsc::{self, Receiver},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use automerge::{AutoCommit, ROOT, ReadDoc, transaction::Transactable};
@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 /// The real headless app process, with a response deadline and cleanup on failure.
 struct Mcp {
     child: Child,
-    input: ChildStdin,
+    input: Option<ChildStdin>,
     output: Receiver<Value>,
     next_id: u32,
 }
@@ -42,7 +42,7 @@ impl Mcp {
 
         let mut client = Self {
             child,
-            input,
+            input: Some(input),
             output,
             next_id: 1,
         };
@@ -55,7 +55,7 @@ impl Mcp {
             }),
         );
         writeln!(
-            client.input,
+            client.input.as_mut().unwrap(),
             "{}",
             json!({"jsonrpc":"2.0","method":"notifications/initialized"})
         )
@@ -65,7 +65,7 @@ impl Mcp {
 
     fn send(&mut self, method: &str, params: Value) {
         writeln!(
-            self.input,
+            self.input.as_mut().unwrap(),
             "{}",
             json!({
                 "jsonrpc":"2.0","id":self.next_id,"method":method,"params":params,
@@ -96,6 +96,16 @@ impl Mcp {
 
 impl Drop for Mcp {
     fn drop(&mut self) {
+        // Closing stdin ends the server normally, so an instrumented build can write its
+        // coverage profile; kill only if it does not exit in time.
+        drop(self.input.take());
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            if matches!(self.child.try_wait(), Ok(Some(_))) {
+                return;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
         let _ = self.child.kill();
         let _ = self.child.wait();
     }

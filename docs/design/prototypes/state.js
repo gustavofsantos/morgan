@@ -36,6 +36,14 @@ const fixtures = {
   documents: {},
   tags: [],
   session: { messages: [], model: 'Claude' },
+  commentDemo: {
+    version: 0,
+    threads: [],
+    sessions: [
+      { id: 'churn-review', name: 'Churn review', running: true, inbox: [] },
+      { id: 'source-audit', name: 'Source audit', running: false, inbox: [] },
+    ],
+  },
   verified: false,
 };
 

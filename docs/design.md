@@ -244,6 +244,21 @@ boards.
   (`warn-border`, "Two patches on this block within 40 s") with Compare / Keep both / Ask to merge.
 - Comments can be routed to an agent session with `@`.
 
+### Comment Tool prototype
+
+- The 440 px thread panel uses `surface` and a `border` divider. The board toolbar uses the
+  standard 44 px primary tool target. Hover highlights an eligible target with `accent` while the
+  tool is selecting. Keyboard focus uses the shared focus outline. The open thread's target uses
+  `accent-wash` and an `accent` border.
+- **Idle** lists threads or shows the empty state. **Selecting** starts with Comment or M.
+  **Composing** begins when you choose a card, block, connection, or query row. The composer
+  previews the captured context. Escape returns to the board.
+- **Thread** shows the current target and the captured context for each comment. If the live
+  query row disappears, the thread shows a `warn` message and opens the original excerpt.
+  Blank submissions show the native form error.
+- **Session** shows the simulated recipient and the context it received. A mention can reach a
+  running session, resume a stopped session, or start a session from a saved role.
+
 ## Screens and milestones
 
 | Artboard                                  | Screen                                   | Milestone |
@@ -255,6 +270,7 @@ boards.
 | [Knowledge](design/Knowledge.dc.html)     | Knowledge library                        | M1.4      |
 | [Launcher](design/Launcher.dc.html)       | ⌘K launcher                              | M2        |
 | [Session](design/Session.dc.html)         | Agent session on a board (to redesign)   | M3        |
+| [Comment Tool](design/CommentTool.dc.html) | Anchored threads and agent mentions    | Prototype |
 | [Record](design/Record.dc.html)           | Session record feeding agent memory      | M4        |
 
 [`design/canvas.json`](design/canvas.json) holds the canvas layout and the roadmap sticky notes
@@ -273,7 +289,7 @@ Open the **Local** URL printed by BrowserSync. It uses port 3000 when available 
 next available port otherwise. To request a particular port, run `pnpm design --port 4317`.
 Keep the tab open while editing `docs/design/`. Changes reload the preview automatically.
 
-Use the **Artboard** picker to move between all eight screens. **Fit to window** keeps the full
+Use the **Artboard** picker to move between screens. **Fit to window** keeps the full
 composition visible. **Actual size** shows the original pixel dimensions with scrollbars.
 **Reset demo** restores the sample data. Edits persist in browser storage for the preview's
 origin, including its port. The preview runs without Tauri, SQLite, or an agent connection.
@@ -288,6 +304,9 @@ origin, including its port. The preview runs without Tauri, SQLite, or an agent 
 - **Documents and sessions:** edit document text and leave comments in Focus or Node Sizes. Send a
   sample instruction, compare the fixture patches, and review a session record. Session responses,
   merge requests, and transcript evidence are fixtures.
+- **Comment Tool:** press M and select the Enterprise row. Post a comment with an agent mention,
+  then open the recipient session to see its inbox. Refresh the query twice to change and then
+  remove the row. The thread retains the original result.
 
 ### Authoring a prototype
 

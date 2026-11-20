@@ -30,7 +30,10 @@ pub enum Error {
     #[error("no platform data directory found; set {DATA_DIR_ENV}")]
     NoDataDir,
     #[error("cannot create data directory {path}: {source}")]
-    CreateDataDir { path: PathBuf, source: std::io::Error },
+    CreateDataDir {
+        path: PathBuf,
+        source: std::io::Error,
+    },
     #[error("sqlite: {0}")]
     Sqlite(#[from] rusqlite::Error),
     #[error("store schema version {found} is newer than this build supports ({supported})")]
@@ -55,8 +58,10 @@ pub fn data_dir() -> Result<PathBuf> {
         Some(custom) => PathBuf::from(custom),
         None => dirs::data_dir().ok_or(Error::NoDataDir)?.join(APP_DIR_NAME),
     };
-    std::fs::create_dir_all(&dir)
-        .map_err(|source| Error::CreateDataDir { path: dir.clone(), source })?;
+    std::fs::create_dir_all(&dir).map_err(|source| Error::CreateDataDir {
+        path: dir.clone(),
+        source,
+    })?;
     Ok(dir)
 }
 
@@ -78,7 +83,8 @@ const COMPACTION_THRESHOLD: i64 = 500;
 const DEFAULT_BOARD_KEY: &str = "default_board";
 const DEFAULT_BOARD_TITLE: &str = "My board";
 const SEED_DOC_TITLE: &str = "Getting started";
-const SEED_POSTIT_TEXT: &str = "D adds a doc, N a post-it. Drag to move, scroll to pan, ⌘-scroll to zoom.";
+const SEED_POSTIT_TEXT: &str =
+    "D adds a doc, N a post-it. Drag to move, scroll to pan, ⌘-scroll to zoom.";
 
 pub struct Store {
     conn: Connection,
@@ -97,19 +103,26 @@ impl Store {
         // WAL lets the app and `morgan mcp` read and write the same file concurrently.
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", true)?;
-        let mut store = Self { conn, path: path.to_path_buf() };
+        let mut store = Self {
+            conn,
+            path: path.to_path_buf(),
+        };
         store.migrate()?;
         Ok(store)
     }
 
     fn migrate(&mut self) -> Result<()> {
         let supported = MIGRATIONS.len() as i64;
-        let found: i64 = self.conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        let found: i64 = self
+            .conn
+            .pragma_query_value(None, "user_version", |row| row.get(0))?;
         if found == supported {
             return Ok(());
         }
         // Another process can migrate the database while this one waits for the lock.
-        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let found: i64 = tx.pragma_query_value(None, "user_version", |row| row.get(0))?;
         if found > supported {
             return Err(Error::SchemaTooNew { found, supported });
@@ -133,7 +146,9 @@ impl Store {
             return self.open_board(&board_id);
         }
         match self.create_default_board() {
-            Err(Error::Sqlite(err)) if err.sqlite_error_code() == Some(rusqlite::ErrorCode::ConstraintViolation) => {
+            Err(Error::Sqlite(err))
+                if err.sqlite_error_code() == Some(rusqlite::ErrorCode::ConstraintViolation) =>
+            {
                 // Another process may have seeded the first board after our read.
                 let board_id = self.default_board_id()?.ok_or(Error::Sqlite(err))?;
                 self.open_board(&board_id)
@@ -143,18 +158,29 @@ impl Store {
     }
 
     fn default_board_id(&self) -> Result<Option<String>> {
-        Ok(self.conn
-            .query_row("SELECT value FROM meta WHERE key = ?1", [DEFAULT_BOARD_KEY], |row| row.get(0))
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT value FROM meta WHERE key = ?1",
+                [DEFAULT_BOARD_KEY],
+                |row| row.get(0),
+            )
             .optional()?)
     }
 
     fn create_default_board(&mut self) -> Result<OpenedBoard> {
-        let mut opened = OpenedBoard { board: Board::create(DEFAULT_BOARD_TITLE)?, contents: Default::default() };
+        let mut opened = OpenedBoard {
+            board: Board::create(DEFAULT_BOARD_TITLE)?,
+            contents: Default::default(),
+        };
         opened.create_node(NodeKind::Doc, SEED_DOC_TITLE, 0.0, 0.0)?;
         opened.create_node(NodeKind::PostIt, SEED_POSTIT_TEXT, 340.0, 40.0)?;
         let board_id = opened.board.id().to_owned();
         self.save_with(&mut opened, |tx| {
-            tx.execute("INSERT INTO meta (key, value) VALUES (?1, ?2)", params![DEFAULT_BOARD_KEY, board_id])?;
+            tx.execute(
+                "INSERT INTO meta (key, value) VALUES (?1, ?2)",
+                params![DEFAULT_BOARD_KEY, board_id],
+            )?;
             Ok(())
         })?;
         Ok(opened)
@@ -170,20 +196,27 @@ impl Store {
         if !is_board {
             return Err(Error::DocMissing(board_id.to_owned()));
         }
-        let board = Board { tracked: self.load_doc(board_id)? };
+        let board = Board {
+            tracked: self.load_doc(board_id)?,
+        };
         let mut contents = std::collections::HashMap::new();
         for node in board.nodes() {
             if contents.contains_key(&node.content_id) {
                 continue;
             }
-            let content = Content { tracked: self.load_doc(&node.content_id)? };
+            let content = Content {
+                tracked: self.load_doc(&node.content_id)?,
+            };
             contents.insert(node.content_id, content);
         }
         Ok(OpenedBoard { board, contents })
     }
 
     fn load_doc(&self, doc_id: &str) -> Result<TrackedDoc> {
-        Ok(TrackedDoc::loaded(doc_id.to_owned(), replay_doc(&self.conn, doc_id)?))
+        Ok(TrackedDoc::loaded(
+            doc_id.to_owned(),
+            replay_doc(&self.conn, doc_id)?,
+        ))
     }
 
     /// Applies change blobs from the UI replica to the core's copy of an opened
@@ -194,25 +227,35 @@ impl Store {
     /// seen is registered in `docs` before the board change that points at it.
     /// Sending the same blob again stores nothing, so the UI can retry freely.
     /// On error nothing is stored and the opened board is unchanged.
-    pub fn apply_changes(&mut self, opened: &mut OpenedBoard, changes: &[(String, Vec<u8>)]) -> Result<()> {
+    pub fn apply_changes(
+        &mut self,
+        opened: &mut OpenedBoard,
+        changes: &[(String, Vec<u8>)],
+    ) -> Result<()> {
         let _span = tracing::info_span!("core.apply_changes", docs = changes.len()).entered();
         // Validate every doc on a copy first, so one bad blob changes nothing.
         let mut board = None;
         let mut contents: Vec<Content> = Vec::new();
         for (doc_id, bytes) in changes {
-            let _apply = tracing::debug_span!("automerge.apply", doc_id, bytes = bytes.len()).entered();
+            let _apply =
+                tracing::debug_span!("automerge.apply", doc_id, bytes = bytes.len()).entered();
             if doc_id == opened.board.id() {
-                let tracked = board.get_or_insert_with(|| TrackedDoc::clone_of(&opened.board.tracked));
+                let tracked =
+                    board.get_or_insert_with(|| TrackedDoc::clone_of(&opened.board.tracked));
                 tracked.apply_incremental(bytes)?;
             } else if let Some(index) = contents.iter().position(|c| c.id() == doc_id) {
                 contents[index].tracked.apply_incremental(bytes)?;
             } else if let Some(content) = opened.contents.get(doc_id) {
-                let mut copy = Content { tracked: TrackedDoc::clone_of(&content.tracked) };
+                let mut copy = Content {
+                    tracked: TrackedDoc::clone_of(&content.tracked),
+                };
                 copy.tracked.apply_incremental(bytes)?;
                 contents.push(copy);
             } else if self.doc_exists(doc_id)? {
                 // Stored but not on this board (e.g. a write retried after the node was removed).
-                let mut loaded = Content { tracked: self.load_doc(doc_id)? };
+                let mut loaded = Content {
+                    tracked: self.load_doc(doc_id)?,
+                };
                 loaded.tracked.apply_incremental(bytes)?;
                 contents.push(loaded);
             } else {
@@ -221,8 +264,13 @@ impl Store {
         }
         // Save into a staged copy and swap it in only after the commit.
         let mut staged = OpenedBoard {
-            board: Board { tracked: board.unwrap_or_else(|| TrackedDoc::clone_of(&opened.board.tracked)) },
-            contents: contents.into_iter().map(|c| (c.id().to_owned(), c)).collect(),
+            board: Board {
+                tracked: board.unwrap_or_else(|| TrackedDoc::clone_of(&opened.board.tracked)),
+            },
+            contents: contents
+                .into_iter()
+                .map(|c| (c.id().to_owned(), c))
+                .collect(),
         };
         self.save_with(&mut staged, |_| Ok(()))?;
         opened.board = staged.board;
@@ -231,7 +279,11 @@ impl Store {
     }
 
     fn doc_exists(&self, doc_id: &str) -> Result<bool> {
-        Ok(self.conn.query_row("SELECT EXISTS (SELECT 1 FROM docs WHERE id = ?1)", [doc_id], |row| row.get(0))?)
+        Ok(self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM docs WHERE id = ?1)",
+            [doc_id],
+            |row| row.get(0),
+        )?)
     }
 
     /// Appends every unsaved change of the board and its content docs, atomically.
@@ -245,7 +297,11 @@ impl Store {
         opened: &mut OpenedBoard,
         extra: impl FnOnce(&rusqlite::Transaction<'_>) -> Result<()>,
     ) -> Result<()> {
-        let span = tracing::info_span!("store.write_tx", docs = tracing::field::Empty, bytes = tracing::field::Empty);
+        let span = tracing::info_span!(
+            "store.write_tx",
+            docs = tracing::field::Empty,
+            bytes = tracing::field::Empty
+        );
         let _entered = span.enter();
         let tx = self.conn.transaction()?;
         let mut appended = Appended::default();
@@ -261,7 +317,12 @@ impl Store {
         span.record("bytes", appended.bytes);
         // One event per commit, after it is visible, so an agent can match this `seq` to the app's apply.
         if let Some((first, last)) = appended.seq {
-            tracing::info!(seq_first = first, seq_last = last, docs = appended.docs, "doc_changes.append");
+            tracing::info!(
+                seq_first = first,
+                seq_last = last,
+                docs = appended.docs,
+                "doc_changes.append"
+            );
         }
         for content in opened.contents.values_mut() {
             content.tracked_mut().mark_saved();
@@ -273,14 +334,19 @@ impl Store {
     pub fn status(&self) -> Result<StoreStatus> {
         Ok(StoreStatus {
             path: self.path.clone(),
-            journal_mode: self.conn.pragma_query_value(None, "journal_mode", |row| row.get(0))?,
-            schema_version: self.conn.pragma_query_value(None, "user_version", |row| row.get(0))?,
+            journal_mode: self
+                .conn
+                .pragma_query_value(None, "journal_mode", |row| row.get(0))?,
+            schema_version: self
+                .conn
+                .pragma_query_value(None, "user_version", |row| row.get(0))?,
         })
     }
 }
 
 fn replay_doc(conn: &Connection, doc_id: &str) -> Result<automerge::AutoCommit> {
-    let mut statement = conn.prepare_cached("SELECT bytes FROM doc_changes WHERE doc_id = ?1 ORDER BY seq")?;
+    let mut statement =
+        conn.prepare_cached("SELECT bytes FROM doc_changes WHERE doc_id = ?1 ORDER BY seq")?;
     let mut rows = statement.query([doc_id])?;
     let mut doc = automerge::AutoCommit::new();
     let mut found = false;
@@ -304,20 +370,35 @@ struct Appended {
     seq: Option<(i64, i64)>,
 }
 
-fn append_changes(tx: &Transaction<'_>, doc: &mut TrackedDoc, kind: &str, appended: &mut Appended) -> Result<()> {
+fn append_changes(
+    tx: &Transaction<'_>,
+    doc: &mut TrackedDoc,
+    kind: &str,
+    appended: &mut Appended,
+) -> Result<()> {
     let _span = tracing::debug_span!("automerge.save", doc_id = doc.id()).entered();
     if doc.is_new() {
-        tx.execute("INSERT INTO docs (id, kind) VALUES (?1, ?2)", params![doc.id(), kind])?;
+        tx.execute(
+            "INSERT INTO docs (id, kind) VALUES (?1, ?2)",
+            params![doc.id(), kind],
+        )?;
     }
     let bytes = doc.unsaved_changes();
     if !bytes.is_empty() {
-        tx.execute("INSERT INTO doc_changes (doc_id, bytes) VALUES (?1, ?2)", params![doc.id(), bytes])?;
+        tx.execute(
+            "INSERT INTO doc_changes (doc_id, bytes) VALUES (?1, ?2)",
+            params![doc.id(), bytes],
+        )?;
         compact_if_needed(tx, doc.id())?;
         // After compaction, the last row is the snapshot that replaced the appended one.
         let seq = tx.last_insert_rowid();
         appended.docs += 1;
         appended.bytes += bytes.len();
-        appended.seq = Some(appended.seq.map_or((seq, seq), |(first, last)| (first.min(seq), last.max(seq))));
+        appended.seq = Some(
+            appended
+                .seq
+                .map_or((seq, seq), |(first, last)| (first.min(seq), last.max(seq))),
+        );
     }
     Ok(())
 }
@@ -347,7 +428,10 @@ fn compact_if_needed(tx: &Transaction<'_>, doc_id: &str) -> Result<()> {
     let mut doc = replay_doc(tx, doc_id)?;
     let missing = doc.get_missing_deps(&[]);
     if !missing.is_empty() {
-        return Err(Error::MissingDeps { doc_id: doc_id.to_owned(), count: missing.len() });
+        return Err(Error::MissingDeps {
+            doc_id: doc_id.to_owned(),
+            count: missing.len(),
+        });
     }
     let snapshot = doc.save();
     let (rows, bytes_before): (i64, i64) = tx.query_row(
@@ -360,8 +444,14 @@ fn compact_if_needed(tx: &Transaction<'_>, doc_id: &str) -> Result<()> {
     span.record("bytes_after", snapshot.len());
     tx.execute("DELETE FROM doc_changes WHERE doc_id = ?1", [doc_id])?;
     // A fresh sequence lets a poller merge the snapshot even if it missed any removed rows.
-    tx.execute("INSERT INTO doc_changes (doc_id, bytes) VALUES (?1, ?2)", params![doc_id, snapshot])?;
-    tx.execute("UPDATE docs SET compacted_at = unixepoch() WHERE id = ?1", [doc_id])?;
+    tx.execute(
+        "INSERT INTO doc_changes (doc_id, bytes) VALUES (?1, ?2)",
+        params![doc_id, snapshot],
+    )?;
+    tx.execute(
+        "UPDATE docs SET compacted_at = unixepoch() WHERE id = ?1",
+        [doc_id],
+    )?;
     Ok(())
 }
 
@@ -376,38 +466,4 @@ pub struct StoreStatus {
 mod compaction_tests;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn opens_new_store_in_wal_mode_at_latest_schema() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = Store::open(&dir.path().join("s.sqlite3")).unwrap();
-        let status = store.status().unwrap();
-        assert_eq!(status.journal_mode, "wal");
-        assert_eq!(status.schema_version, MIGRATIONS.len() as i64);
-    }
-
-    #[test]
-    fn reopening_keeps_schema_and_data() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("s.sqlite3");
-        Store::open(&path)
-            .unwrap()
-            .conn
-            .execute("INSERT INTO meta (key, value) VALUES ('k', 'v')", [])
-            .unwrap();
-        let store = Store::open(&path).unwrap();
-        let value: String =
-            store.conn.query_row("SELECT value FROM meta WHERE key = 'k'", [], |r| r.get(0)).unwrap();
-        assert_eq!(value, "v");
-    }
-
-    #[test]
-    fn refuses_store_from_newer_build() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("s.sqlite3");
-        Connection::open(&path).unwrap().pragma_update(None, "user_version", 999).unwrap();
-        assert!(matches!(Store::open(&path), Err(Error::SchemaTooNew { found: 999, .. })));
-    }
-}
+mod tests;

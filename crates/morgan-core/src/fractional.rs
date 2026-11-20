@@ -46,7 +46,10 @@ pub fn key_between(lower: Option<&str>, upper: Option<&str>) -> Option<String> {
 }
 
 fn after(mut prefix: String, suffix: &[u8]) -> String {
-    if let Some(index) = suffix.iter().rposition(|byte| *byte != DIGITS[DIGITS.len() - 1]) {
+    if let Some(index) = suffix
+        .iter()
+        .rposition(|byte| *byte != DIGITS[DIGITS.len() - 1])
+    {
         prefix.push_str(std::str::from_utf8(&suffix[..index]).unwrap());
         prefix.push(DIGITS[digit(suffix[index]) + 1] as char);
     } else {

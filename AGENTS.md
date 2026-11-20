@@ -24,6 +24,10 @@ Static analysis (front-end): `pnpm lint` (oxlint, type-aware, config in `ui/.oxl
 `pnpm install`). A Claude Code `PostToolUse` hook (`tools/hooks/lint-edited.mjs`) lints each edited
 `ui/src` file and reports errors back immediately. Coverage gate: `pnpm --filter morgan-ui coverage` fails under 80% statements/lines/functions (70% branches)
 of production UI code (vitest + happy-dom; entry point, icons and dev telemetry excluded in `ui/vite.config.ts`). CI runs it.
+Rust coverage gate: `pnpm coverage:rust` (cargo-llvm-cov; `cargo install cargo-llvm-cov --locked`) fails under 80%
+lines of production code. Test code is whatever describes or exercises production code: `tests/` dirs and `*_tests.rs`
+files, so unit tests live in those files, never inline `mod tests { .. }` (inline tests would inflate the numbers).
+The `morgan mcp` integration tests close stdin so the child process flushes its coverage profile.
 Fix findings; do not disable rules to get green.
 First lint rule: **no `useEffect`** (also `useLayoutEffect`). If a component needs an effect, it needs an XState machine
 instead (side effects as machine actions/actors). Legacy files are downgraded to warnings in `ui/.oxlintrc.json` until migrated.

@@ -33,17 +33,27 @@ fn mcp_stdout_is_protocol_only_and_tool_call_is_traced() {
     // Closing stdin ends the server; it flushes telemetry on the way out.
     drop(input);
 
-    let stdout_lines: Vec<String> = BufReader::new(child.stdout.take().unwrap()).lines().map(Result::unwrap).collect();
+    let stdout_lines: Vec<String> = BufReader::new(child.stdout.take().unwrap())
+        .lines()
+        .map(Result::unwrap)
+        .collect();
     assert!(child.wait().unwrap().success());
     assert!(!stdout_lines.is_empty());
     for line in &stdout_lines {
-        let message: Value = serde_json::from_str(line).unwrap_or_else(|_| panic!("not JSON on stdout: {line}"));
+        let message: Value =
+            serde_json::from_str(line).unwrap_or_else(|_| panic!("not JSON on stdout: {line}"));
         assert_eq!(message["jsonrpc"], "2.0", "not a protocol message: {line}");
     }
 
     let events: Vec<Value> = std::fs::read_dir(telemetry.path())
         .unwrap()
-        .flat_map(|entry| std::fs::read_to_string(entry.unwrap().path()).unwrap().lines().map(str::to_owned).collect::<Vec<_>>())
+        .flat_map(|entry| {
+            std::fs::read_to_string(entry.unwrap().path())
+                .unwrap()
+                .lines()
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        })
         .map(|line| serde_json::from_str(&line).unwrap())
         .collect();
     let span = events

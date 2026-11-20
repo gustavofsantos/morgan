@@ -29,6 +29,11 @@ jobs:
             ~/.cargo/git/db
           key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
       - run: cargo test --workspace --locked
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - name: Production code coverage (80% lines)
+        run: |
+          rustup component add llvm-tools-preview
+          cargo llvm-cov --workspace --locked --ignore-filename-regex '(_tests|/tests)\.rs$|/tests/' --fail-under-lines 80
       # Also with the dev-only telemetry sink, so its tests run (stdout stays protocol-only).
       - run: cargo test --workspace --locked --features morgan/dev-telemetry
 

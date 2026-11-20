@@ -59,7 +59,9 @@ mod dev {
     pub fn telemetry_dir() -> Option<PathBuf> {
         match std::env::var_os(DIR_ENV) {
             Some(dir) => Some(PathBuf::from(dir)),
-            None => morgan_core::data_dir().ok().map(|dir| dir.join("telemetry")),
+            None => morgan_core::data_dir()
+                .ok()
+                .map(|dir| dir.join("telemetry")),
         }
     }
 
@@ -75,7 +77,8 @@ mod dev {
             .build(&dir)
             .expect("cannot open telemetry file");
         let (writer, guard) = tracing_appender::non_blocking(appender);
-        let filter = EnvFilter::try_from_env(FILTER_ENV).unwrap_or_else(|_| EnvFilter::new(DEFAULT_FILTER));
+        let filter =
+            EnvFilter::try_from_env(FILTER_ENV).unwrap_or_else(|_| EnvFilter::new(DEFAULT_FILTER));
         let layer = JsonLines {
             writer,
             process: match process {
@@ -85,10 +88,16 @@ mod dev {
             pid: std::process::id(),
             session: uuid::Uuid::now_v7().to_string(),
         };
-        let stderr = std::env::var_os(STDERR_ENV)
-            .map(|_| tracing_subscriber::fmt::layer().with_writer(std::io::stderr).with_target(true));
+        let stderr = std::env::var_os(STDERR_ENV).map(|_| {
+            tracing_subscriber::fmt::layer()
+                .with_writer(std::io::stderr)
+                .with_target(true)
+        });
         // Ignore a second init (tests): the first subscriber stays.
-        let _ = tracing_subscriber::registry().with(stderr).with(layer.with_filter(filter)).try_init();
+        let _ = tracing_subscriber::registry()
+            .with(stderr)
+            .with(layer.with_filter(filter))
+            .try_init();
         Guard { _writer: guard }
     }
 
@@ -124,12 +133,20 @@ mod dev {
             self.0.insert(field.name().to_owned(), json!(value));
         }
         fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
-            self.0.insert(field.name().to_owned(), json!(format!("{value:?}")));
+            self.0
+                .insert(field.name().to_owned(), json!(format!("{value:?}")));
         }
     }
 
     impl JsonLines {
-        fn write(&self, mut fields: Map<String, Value>, level: &str, target: &str, name: &str, kind: &str) {
+        fn write(
+            &self,
+            mut fields: Map<String, Value>,
+            level: &str,
+            target: &str,
+            name: &str,
+            kind: &str,
+        ) {
             // Reserved keys are written last so event fields cannot overwrite them.
             fields.insert("ts".into(), json!(timestamp()));
             fields.insert("level".into(), json!(level));
@@ -148,7 +165,9 @@ mod dev {
 
     /// UTC, RFC 3339 with milliseconds.
     fn timestamp() -> String {
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default();
         let secs = now.as_secs() as i64;
         let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
         // Civil-from-days (Howard Hinnant).
@@ -175,7 +194,10 @@ mod dev {
             let mut fields = Fields::default();
             attrs.record(&mut fields);
             if let Some(span) = ctx.span(id) {
-                span.extensions_mut().insert(SpanData { start: Instant::now(), fields: fields.0 });
+                span.extensions_mut().insert(SpanData {
+                    start: Instant::now(),
+                    fields: fields.0,
+                });
             }
         }
 
@@ -196,16 +218,33 @@ mod dev {
                 Some(Value::String(message)) => message,
                 _ => meta.name().to_owned(),
             };
-            self.write(fields.0, meta.level().as_str(), meta.target(), &name, "event");
+            self.write(
+                fields.0,
+                meta.level().as_str(),
+                meta.target(),
+                &name,
+                "event",
+            );
         }
 
         fn on_close(&self, id: span::Id, ctx: Context<'_, S>) {
             let Some(span) = ctx.span(&id) else { return };
-            let Some(data) = span.extensions_mut().remove::<SpanData>() else { return };
+            let Some(data) = span.extensions_mut().remove::<SpanData>() else {
+                return;
+            };
             let mut fields = data.fields;
-            fields.insert("duration_ms".into(), json!(data.start.elapsed().as_secs_f64() * 1000.0));
+            fields.insert(
+                "duration_ms".into(),
+                json!(data.start.elapsed().as_secs_f64() * 1000.0),
+            );
             let meta = span.metadata();
-            self.write(fields, meta.level().as_str(), meta.target(), meta.name(), "span");
+            self.write(
+                fields,
+                meta.level().as_str(),
+                meta.target(),
+                meta.name(),
+                "span",
+            );
         }
     }
 }

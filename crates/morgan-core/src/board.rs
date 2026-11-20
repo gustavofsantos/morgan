@@ -7,7 +7,10 @@
 
 use std::collections::HashMap;
 
-use automerge::{AutoCommit, ChangeHash, ObjId, ObjType, ROOT, ReadDoc, ScalarValue, Value, transaction::Transactable};
+use automerge::{
+    AutoCommit, ChangeHash, ObjId, ObjType, ROOT, ReadDoc, ScalarValue, Value,
+    transaction::Transactable,
+};
 
 use crate::fractional::{is_order_key, key_between};
 use crate::{Error, Result};
@@ -99,17 +102,32 @@ pub struct TrackedDoc {
 
 impl TrackedDoc {
     fn created(id: String, doc: AutoCommit) -> Self {
-        Self { id, doc, saved_heads: Vec::new(), is_new: true }
+        Self {
+            id,
+            doc,
+            saved_heads: Vec::new(),
+            is_new: true,
+        }
     }
 
     pub(crate) fn loaded(id: String, mut doc: AutoCommit) -> Self {
         let saved_heads = doc.get_heads();
-        Self { id, doc, saved_heads, is_new: false }
+        Self {
+            id,
+            doc,
+            saved_heads,
+            is_new: false,
+        }
     }
 
     /// An independent copy, for staging changes that may be rejected.
     pub(crate) fn clone_of(other: &Self) -> Self {
-        Self { id: other.id.clone(), doc: other.doc.clone(), saved_heads: other.saved_heads.clone(), is_new: other.is_new }
+        Self {
+            id: other.id.clone(),
+            doc: other.doc.clone(),
+            saved_heads: other.saved_heads.clone(),
+            is_new: other.is_new,
+        }
     }
 
     pub fn id(&self) -> &str {
@@ -139,7 +157,10 @@ impl TrackedDoc {
         candidate.load_incremental(bytes)?;
         let missing = candidate.get_missing_deps(&[]);
         if !missing.is_empty() {
-            return Err(Error::MissingDeps { doc_id: self.id.clone(), count: missing.len() });
+            return Err(Error::MissingDeps {
+                doc_id: self.id.clone(),
+                count: missing.len(),
+            });
         }
         self.doc = candidate;
         Ok(())
@@ -162,7 +183,9 @@ impl Board {
         doc.put(&meta, "title", title)?;
         doc.put_object(ROOT, "nodes", ObjType::Map)?;
         doc.put_object(ROOT, "connections", ObjType::Map)?;
-        Ok(Self { tracked: TrackedDoc::created(new_id(), doc) })
+        Ok(Self {
+            tracked: TrackedDoc::created(new_id(), doc),
+        })
     }
 
     pub fn id(&self) -> &str {
@@ -177,7 +200,13 @@ impl Board {
         map_at(&self.tracked.doc, &ROOT, "nodes")
     }
 
-    pub(crate) fn insert_node(&mut self, kind: NodeKind, content_id: &str, x: f64, y: f64) -> Result<String> {
+    pub(crate) fn insert_node(
+        &mut self,
+        kind: NodeKind,
+        content_id: &str,
+        x: f64,
+        y: f64,
+    ) -> Result<String> {
         let nodes = self.nodes_obj()?;
         let z = self.next_z();
         let (w, h) = kind.default_size();
@@ -212,9 +241,16 @@ impl Board {
         Ok(())
     }
 
-    pub fn add_connection(&mut self, from_node: &str, to_node: &str, label: Option<&str>) -> Result<String> {
+    pub fn add_connection(
+        &mut self,
+        from_node: &str,
+        to_node: &str,
+        label: Option<&str>,
+    ) -> Result<String> {
         if from_node == to_node {
-            return Err(Error::InvalidBoardEdit("a connection needs two different nodes".to_owned()));
+            return Err(Error::InvalidBoardEdit(
+                "a connection needs two different nodes".to_owned(),
+            ));
         }
         self.active_node(from_node)?;
         self.active_node(to_node)?;
@@ -233,18 +269,31 @@ impl Board {
     /// Active connections with two active endpoints, sorted by id.
     pub fn connections(&self) -> Vec<Connection> {
         let doc = &self.tracked.doc;
-        let Ok(connections) = map_at(doc, &ROOT, "connections") else { return Vec::new() };
-        let Ok(nodes) = self.nodes_obj() else { return Vec::new() };
+        let Ok(connections) = map_at(doc, &ROOT, "connections") else {
+            return Vec::new();
+        };
+        let Ok(nodes) = self.nodes_obj() else {
+            return Vec::new();
+        };
         doc.map_range(&connections, ..)
             .filter_map(|item| {
-                let automerge::ValueRef::Object(ObjType::Map) = item.value else { return None };
+                let automerge::ValueRef::Object(ObjType::Map) = item.value else {
+                    return None;
+                };
                 let entry = item.id();
-                if is_archived(doc, &entry) { return None }
+                if is_archived(doc, &entry) {
+                    return None;
+                }
                 let from_node = get_str(doc, &entry, "from_node")?;
                 let to_node = get_str(doc, &entry, "to_node")?;
                 active_node_at(doc, &nodes, &from_node)?;
                 active_node_at(doc, &nodes, &to_node)?;
-                Some(Connection { id: item.key.into_owned(), from_node, to_node, label: get_str(doc, &entry, "label") })
+                Some(Connection {
+                    id: item.key.into_owned(),
+                    from_node,
+                    to_node,
+                    label: get_str(doc, &entry, "label"),
+                })
             })
             .collect()
     }
@@ -257,14 +306,20 @@ impl Board {
     /// Nodes in drawing order (lowest `z` first). Malformed entries are skipped:
     /// a peer with a newer schema must not make the board unreadable.
     pub fn nodes(&self) -> Vec<Node> {
-        let Ok(nodes_obj) = self.nodes_obj() else { return Vec::new() };
+        let Ok(nodes_obj) = self.nodes_obj() else {
+            return Vec::new();
+        };
         let doc = &self.tracked.doc;
         let mut nodes: Vec<Node> = doc
             .map_range(&nodes_obj, ..)
             .filter_map(|item| {
-                let automerge::ValueRef::Object(ObjType::Map) = item.value else { return None };
+                let automerge::ValueRef::Object(ObjType::Map) = item.value else {
+                    return None;
+                };
                 let entry = item.id();
-                if is_archived(doc, &entry) { return None }
+                if is_archived(doc, &entry) {
+                    return None;
+                }
                 read_node(doc, item.key.to_string(), &entry)
             })
             .collect();
@@ -311,7 +366,9 @@ fn validate_position(x: f64, y: f64) -> Result<()> {
     if x.is_finite() && y.is_finite() {
         Ok(())
     } else {
-        Err(Error::InvalidBoardEdit("node coordinates must be finite".to_owned()))
+        Err(Error::InvalidBoardEdit(
+            "node coordinates must be finite".to_owned(),
+        ))
     }
 }
 
@@ -346,7 +403,9 @@ impl Content {
         let field = Self::text_field(kind);
         let text_obj = doc.put_object(ROOT, field, ObjType::Text)?;
         doc.splice_text(&text_obj, 0, 0, text)?;
-        Ok(Self { tracked: TrackedDoc::created(new_id(), doc) })
+        Ok(Self {
+            tracked: TrackedDoc::created(new_id(), doc),
+        })
     }
 
     fn text_field(kind: NodeKind) -> &'static str {
@@ -361,13 +420,17 @@ impl Content {
     pub(crate) fn from_incoming(id: &str, bytes: &[u8]) -> Result<Self> {
         let is_v7 = uuid::Uuid::parse_str(id).is_ok_and(|uuid| uuid.get_version_num() == 7);
         if !is_v7 {
-            return Err(Error::MalformedDoc(format!("doc id `{id}` is not a UUIDv7")));
+            return Err(Error::MalformedDoc(format!(
+                "doc id `{id}` is not a UUIDv7"
+            )));
         }
         let mut tracked = TrackedDoc::created(id.to_owned(), AutoCommit::new());
         tracked.apply_incremental(bytes)?;
         let content = Self { tracked };
         if content.kind().is_none() {
-            return Err(Error::MalformedDoc(format!("new doc `{id}` has no known `kind`")));
+            return Err(Error::MalformedDoc(format!(
+                "new doc `{id}` has no known `kind`"
+            )));
         }
         Ok(content)
     }
@@ -386,7 +449,9 @@ impl Content {
 
     /// Full text for a document title or a post-it.
     pub fn text(&self) -> String {
-        let Some(kind) = self.kind() else { return String::new() };
+        let Some(kind) = self.kind() else {
+            return String::new();
+        };
         let doc = &self.tracked.doc;
         match doc.get(ROOT, Self::text_field(kind)) {
             Ok(Some((Value::Object(ObjType::Text), obj))) => doc.text(&obj).unwrap_or_default(),
@@ -409,11 +474,19 @@ pub struct OpenedBoard {
 impl OpenedBoard {
     /// Adds a node with a new, empty content doc. Nothing is stored until `Store::save`.
     pub fn add_node(&mut self, kind: NodeKind, x: f64, y: f64) -> String {
-        self.create_node(kind, "", x, y).expect("adding to a well-formed board cannot fail").0
+        self.create_node(kind, "", x, y)
+            .expect("adding to a well-formed board cannot fail")
+            .0
     }
 
     /// Adds a node and content with text. Use `Store::save` to persist both.
-    pub fn create_node(&mut self, kind: NodeKind, text: &str, x: f64, y: f64) -> Result<(String, String)> {
+    pub fn create_node(
+        &mut self,
+        kind: NodeKind,
+        text: &str,
+        x: f64,
+        y: f64,
+    ) -> Result<(String, String)> {
         validate_position(x, y)?;
         let content = Content::create(kind, text)?;
         let node_id = self.board.insert_node(kind, content.id(), x, y)?;

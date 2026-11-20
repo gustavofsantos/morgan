@@ -326,14 +326,20 @@ impl MorganMcp {
 }
 
 /// One span per tool call: tool name, duration and outcome (`ok`, `invalid_params`, `internal_error`).
-fn traced<T>(tool: &'static str, call: impl FnOnce() -> Result<T, ErrorData>) -> Result<T, ErrorData> {
+fn traced<T>(
+    tool: &'static str,
+    call: impl FnOnce() -> Result<T, ErrorData>,
+) -> Result<T, ErrorData> {
     let span = tracing::info_span!("mcp.tool_call", tool, outcome = tracing::field::Empty);
     let result = span.in_scope(call);
-    span.record("outcome", match &result {
-        Ok(_) => "ok",
-        Err(error) if error.code == rmcp::model::ErrorCode::INVALID_PARAMS => "invalid_params",
-        Err(_) => "internal_error",
-    });
+    span.record(
+        "outcome",
+        match &result {
+            Ok(_) => "ok",
+            Err(error) if error.code == rmcp::model::ErrorCode::INVALID_PARAMS => "invalid_params",
+            Err(_) => "internal_error",
+        },
+    );
     result
 }
 

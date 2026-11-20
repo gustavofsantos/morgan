@@ -1,10 +1,10 @@
 // Hide the console window on Windows release builds; harmless elsewhere.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod mcp;
-mod telemetry;
 #[cfg(feature = "gui")]
 mod app;
+mod mcp;
+mod telemetry;
 
 fn main() -> std::process::ExitCode {
     // `morgan mcp` must never create a window, so dispatch before any GUI setup.
@@ -21,7 +21,9 @@ fn main() -> std::process::ExitCode {
             println!("morgan {}", morgan_core::VERSION);
             Ok(())
         }
-        Some(other) => Err(anyhow::anyhow!("unknown command `{other}`; usage: morgan [mcp|--version]")),
+        Some(other) => Err(anyhow::anyhow!(
+            "unknown command `{other}`; usage: morgan [mcp|--version]"
+        )),
         None => run_app(),
     };
     match result {
@@ -40,5 +42,7 @@ fn run_app() -> anyhow::Result<()> {
 
 #[cfg(not(feature = "gui"))]
 fn run_app() -> anyhow::Result<()> {
-    anyhow::bail!("this build has no GUI (built without the `gui` feature); only `morgan mcp` is available")
+    anyhow::bail!(
+        "this build has no GUI (built without the `gui` feature); only `morgan mcp` is available"
+    )
 }

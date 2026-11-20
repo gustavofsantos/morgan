@@ -57,6 +57,14 @@
       "x": 0,
       "y": 2640
     },
+    "CommentTool.dc.html": {
+      "h": 900,
+      "title": "Comment Tool — anchored threads and agent mentions",
+      "w": 1440,
+      "x": 1520,
+      "y": 2640,
+      "is_interactive": true
+    },
     "Record.dc.html": {
       "h": 680,
       "title": "Session record — feeds agent memory",

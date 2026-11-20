@@ -32,7 +32,11 @@ const POLL_SUMMARY_WINDOW: std::time::Duration = std::time::Duration::from_secs(
 
 impl PollSummary {
     fn new() -> Self {
-        Self { window_start: std::time::Instant::now(), ticks: 0, applies: 0 }
+        Self {
+            window_start: std::time::Instant::now(),
+            ticks: 0,
+            applies: 0,
+        }
     }
 
     fn record(&mut self, applied: bool) {
@@ -46,7 +50,10 @@ impl PollSummary {
 }
 
 fn lock(state: &AppState) -> Result<std::sync::MutexGuard<'_, Core>, String> {
-    state.core.lock().map_err(|_| "store lock poisoned".to_owned())
+    state
+        .core
+        .lock()
+        .map_err(|_| "store lock poisoned".to_owned())
 }
 
 #[derive(Serialize)]
@@ -59,7 +66,11 @@ struct Health {
 
 #[tauri::command]
 fn health(state: tauri::State<'_, AppState>) -> Result<Health, String> {
-    let core = lock(&state)?;
+    health_of(&state)
+}
+
+fn health_of(state: &AppState) -> Result<Health, String> {
+    let core = lock(state)?;
     let status = core.store.status().map_err(|e| e.to_string())?;
     Ok(Health {
         version: morgan_core::VERSION.to_owned(),
@@ -82,7 +93,11 @@ struct BoardSnapshot {
 
 #[tauri::command]
 fn open_default_board(state: tauri::State<'_, AppState>) -> Result<BoardSnapshot, String> {
-    let mut core = lock(&state)?;
+    open_board(&state)
+}
+
+fn open_board(state: &AppState) -> Result<BoardSnapshot, String> {
+    let mut core = lock(state)?;
     // Read the cursor before loading. A concurrent write may then arrive
     // again in the first poll, but no change can fall between the two reads.
     let cursor = core.store.latest_change_seq().map_err(|e| e.to_string())?;
@@ -116,16 +131,27 @@ struct DocChanges {
 /// transaction. Async so Tauri runs it off the main thread: the store may wait
 /// up to its busy timeout while `morgan mcp` writes.
 #[tauri::command]
-async fn save_changes(state: tauri::State<'_, AppState>, docs: Vec<DocChanges>) -> Result<(), String> {
+async fn save_changes(
+    state: tauri::State<'_, AppState>,
+    docs: Vec<DocChanges>,
+) -> Result<(), String> {
+    save(&state, docs)
+}
+
+fn save(state: &AppState, docs: Vec<DocChanges>) -> Result<(), String> {
     let mut changes = Vec::with_capacity(docs.len());
     for doc in docs {
-        let bytes = BASE64.decode(&doc.changes).map_err(|e| format!("doc {}: {e}", doc.doc_id))?;
+        let bytes = BASE64
+            .decode(&doc.changes)
+            .map_err(|e| format!("doc {}: {e}", doc.doc_id))?;
         changes.push((doc.doc_id, bytes));
     }
-    let mut core = lock(&state)?;
+    let mut core = lock(state)?;
     let Core { store, opened, .. } = &mut *core;
     let opened = opened.as_mut().ok_or("no board is open")?;
-    store.apply_changes(opened, &changes).map_err(|e| e.to_string())
+    store
+        .apply_changes(opened, &changes)
+        .map_err(|e| e.to_string())
 }
 
 #[derive(Serialize)]
@@ -140,15 +166,36 @@ async fn poll_board_changes(
     board_id: String,
     cursor: i64,
 ) -> Result<BoardUpdates, String> {
-    let mut core = lock(&state)?;
-    let Core { store, opened, polls } = &mut *core;
-    let opened = opened.as_mut().filter(|board| board.board.id() == board_id).ok_or("board is no longer open")?;
-    let updates = store.poll_board_changes(opened, cursor).map_err(|e| e.to_string())?;
+    poll(&state, &board_id, cursor)
+}
+
+fn poll(state: &AppState, board_id: &str, cursor: i64) -> Result<BoardUpdates, String> {
+    let mut core = lock(state)?;
+    let Core {
+        store,
+        opened,
+        polls,
+    } = &mut *core;
+    let opened = opened
+        .as_mut()
+        .filter(|board| board.board.id() == board_id)
+        .ok_or("board is no longer open")?;
+    let updates = store
+        .poll_board_changes(opened, cursor)
+        .map_err(|e| e.to_string())?;
     polls.record(!updates.docs.is_empty());
-    let docs = updates.docs.into_iter()
-        .map(|(doc_id, bytes)| DocChanges { doc_id, changes: BASE64.encode(bytes) })
+    let docs = updates
+        .docs
+        .into_iter()
+        .map(|(doc_id, bytes)| DocChanges {
+            doc_id,
+            changes: BASE64.encode(bytes),
+        })
         .collect();
-    Ok(BoardUpdates { cursor: updates.cursor, docs })
+    Ok(BoardUpdates {
+        cursor: updates.cursor,
+        docs,
+    })
 }
 
 /// One UI log line or measure, forwarded by the dev UI. Fields are ids, counts and durations only.
@@ -174,11 +221,31 @@ fn telemetry_log(events: Vec<UiEvent>) {
 #[tauri::command]
 fn telemetry_log() {}
 
+fn app_state(store: Store) -> AppState {
+    AppState {
+        core: Mutex::new(Core {
+            store,
+            opened: None,
+            polls: PollSummary::new(),
+        }),
+    }
+}
+
 pub fn run() -> anyhow::Result<()> {
     let store = Store::open_default()?;
     tauri::Builder::default()
-        .manage(AppState { core: Mutex::new(Core { store, opened: None, polls: PollSummary::new() }) })
-        .invoke_handler(tauri::generate_handler![health, open_default_board, save_changes, poll_board_changes, telemetry_log])
+        .manage(app_state(store))
+        .invoke_handler(tauri::generate_handler![
+            health,
+            open_default_board,
+            save_changes,
+            poll_board_changes,
+            telemetry_log
+        ])
         .run(tauri::generate_context!())?;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "app_tests.rs"]
+mod tests;
