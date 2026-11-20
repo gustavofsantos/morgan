@@ -35,7 +35,7 @@ const fixtures = {
   canvases: {},
   documents: {},
   tags: [],
-  session: { messages: [], model: 'Claude' },
+  agentDemo: { run: 'running', command: 'running', messages: [] },
   commentDemo: {
     version: 0,
     threads: [],

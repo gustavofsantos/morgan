@@ -52,10 +52,11 @@
     },
     "Session.dc.html": {
       "h": 900,
-      "title": "Agent session on a board (to redesign)",
+      "title": "Agent session — canvas and workspace",
       "w": 1440,
       "x": 0,
-      "y": 2640
+      "y": 2640,
+      "is_interactive": true
     },
     "CommentTool.dc.html": {
       "h": 900,

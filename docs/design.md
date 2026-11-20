@@ -137,6 +137,10 @@ Phosphor is MIT licensed (© 2020-2024 Phosphor Icons). Keep the licence comment
 | Tree row collapsed / expanded        | `caret-right` / `caret-down` |
 | Go to / send                         | `arrow-right`       |
 | More options                         | `dots-three`        |
+| Session branch                       | `git-branch`        |
+| Session changes                      | `git-diff`          |
+| Session terminal                     | `terminal`          |
+| Stop run                             | `stop`              |
 
 **Not icons, so not Phosphor:** the node resize grip (two diagonal strokes on a 12 px viewBox,
 `connector`, bottom-right 5 px inset), connection lines between nodes, and annotation arrows on the
@@ -169,7 +173,7 @@ toggle its mode. Hold Space to pan, including when you start a drag immediately 
 |----------|------------------------------------|-------------------------------------|
 | Document | 290 × 230; icon, title, skeleton preview lines, tag + comment count footer | 760 × 600; header (title, `vNN · live`, minimize), live editor, comment input |
 | Post-it  | ~180 × 150; first lines            | 360 × 300; full text, editable      |
-| Session  | status + last action               | Chat + composer (M3)                |
+| Session  | 82 px sphere, name and run status  | Transcript, composer and activity (M3) |
 | Record   | title + diff stats                 | Facts, claims, transcript (M4)      |
 
 - **Doc node, minimized:** `surface`, 1 px `border`, radius 10, padding 14/16, gap 10. Header: 14 px
@@ -191,6 +195,25 @@ toggle its mode. Hold Space to pan, including when you start a drag immediately 
   to select it, then double-click or press Enter to edit its label.
 - **Selected / focused node:** 2 px `accent` border + `accent-ring` halo; meta reads "in focus".
 - Nodes unrelated to the focused one fade to 45 % opacity.
+
+### Agent session prototype
+
+- The sphere stays at its board position in both views. Its selection uses the `accent` border
+  and halo. A caption gives the session name and run state. Running uses the `warn-dot` and
+  the label “Running.” Ready and Stopped use their own labels.
+- While the agent runs, layers inside the orb slowly expand and drift. The motion pauses
+  when the run ends. With reduced motion enabled, the orb stays still.
+- The expanded workspace uses a 12 px radius, a `border-strong` edge and two panes. The transcript
+  scrolls above a pinned composer. The 440 px activity pane shows Changes, Terminal or Context.
+  Transcript tool events open the corresponding activity view. Diffs use line numbers and
+  explicit +/− markers alongside addition and removal tints.
+- Click the sphere or activate it with Enter or Space to open it. Collapse or press Escape to
+  return focus to the sphere. Collapsing keeps the run, draft and activity selection in place.
+  Use the arrow keys to switch activity tabs. Send a message with the circular Send button
+  or Ctrl/Cmd+Enter.
+- The sample starts with a running command. A follow-up queues while the run is active. Stop run
+  interrupts the active run and marks queued prompts Cancelled. A new message from Ready or
+  Stopped starts a simulated follow-up.
 
 ### Focus panel
 
@@ -269,7 +292,7 @@ boards.
 | [FocusDoc](design/FocusDoc.dc.html)       | Board with a document in focus           | M1.2      |
 | [Knowledge](design/Knowledge.dc.html)     | Knowledge library                        | M1.4      |
 | [Launcher](design/Launcher.dc.html)       | ⌘K launcher                              | M2        |
-| [Session](design/Session.dc.html)         | Agent session on a board (to redesign)   | M3        |
+| [Session](design/Session.dc.html)         | Agent sphere and expanded workspace      | M3        |
 | [Comment Tool](design/CommentTool.dc.html) | Anchored threads and agent mentions    | Prototype |
 | [Record](design/Record.dc.html)           | Session record feeding agent memory      | M4        |
 
@@ -301,9 +324,11 @@ origin, including its port. The preview runs without Tauri, SQLite, or an agent 
 - **Home and Knowledge:** create, organize, and open boards. Filter the library, edit a note, and
   place the same document on multiple boards. Use Ctrl/Cmd+K to open the launcher, arrow keys to
   pick a result, Enter to jump, and Escape to return.
-- **Documents and sessions:** edit document text and leave comments in Focus or Node Sizes. Send a
-  sample instruction, compare the fixture patches, and review a session record. Session responses,
-  merge requests, and transcript evidence are fixtures.
+- **Documents:** edit document text and leave comments in Focus or Node Sizes. Review fixture
+  transcript evidence in Record.
+- **Agent session:** collapse to the sphere and reopen it. Select the transcript’s file edit or
+  command to inspect its diff or terminal output. Attach the sample board document and send a
+  follow-up while the simulated run is active.
 - **Comment Tool:** press M and select the Enterprise row. Post a comment with an agent mention,
   then open the recipient session to see its inbox. Refresh the query twice to change and then
   remove the row. The thread retains the original result.

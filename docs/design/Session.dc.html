@@ -2,138 +2,147 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Pairing on a doc</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent session · Morgan</title>
 <link rel="stylesheet" href="./preview.css">
-<script type="module" src="./preview.js"></script>
+<link rel="stylesheet" href="./session.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<script type="module" src="./preview.js"></script>
 </head>
 <body>
-<div id="artboard" data-width="1440" data-height="900" style="position: relative; overflow: hidden; background-color: var(--bg); background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 24px 24px; font-family: Inter, system-ui, sans-serif; color: var(--fg)">
+<main id="artboard" class="session-board" data-width="1440" data-height="900" data-open="true" data-run="running">
+  <header class="session-board-header">
+    <a href="./Main.dc.html">Platform finance</a><span aria-hidden="true">/</span><span>Ledger retries</span>
+  </header>
+  <span class="session-zoom">100%</span>
 
-<div style="position: absolute; left: 24px; top: 24px; height: 40px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font-size: 13px">
-<span style="font-weight: 600">Platform finance</span><span style="color: var(--connector)">/</span><span style="color: var(--fg-muted)">Ledger</span><span style="color: var(--connector)">/</span><span style="color: var(--fg-muted)">Posting rules</span>
-</div>
-<span style="position: absolute; right: 24px; top: 24px; height: 40px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; display: flex; align-items: center; font-size: 12px; color: var(--fg-body); font-family: 'JetBrains Mono', monospace">100%</span>
+  <svg class="session-connections" viewBox="0 0 1440 900" aria-hidden="true">
+    <path d="M142 280V409M142 556V604M182 450H376Q414 450 414 412V282H543M414 412V586H570M843 198H944Q974 198 974 228V360H1050"/>
+  </svg>
 
-<section aria-label="Session A" style="position: absolute; left: 40px; top: 88px; width: 440px; height: 780px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; display: flex; flex-direction: column">
-<div style="padding: 14px 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px">
-<div style="display: flex; align-items: center; gap: 8px">
-<span style="width: 9px; height: 9px; border-radius: 50%; background: var(--accent)"></span>
-<span style="font-size: 15px; font-weight: 600">Session A</span>
-<span style="font-size: 12px; color: var(--fg-muted)" data-session-status>running</span>
-<button data-action="close" style="margin-left: auto; height: 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font: 500 12px Inter, sans-serif; color: var(--fg-body); padding: 0 10px">Close session</button>
-</div>
-<div style="display: flex; gap: 6px; flex-wrap: wrap">
-<button data-action="model" style="height: 26px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); font: 500 11px 'JetBrains Mono', monospace; color: var(--fg-body); padding: 0 8px">model: Claude ▾</button>
-<span style="height: 26px; box-sizing: border-box; display: flex; align-items: center; border-radius: 6px; background: var(--surface-active); font: 400 11px 'JetBrains Mono', monospace; color: var(--fg-body); padding: 0 8px">wt ledger-posting</span>
-<span style="height: 26px; box-sizing: border-box; display: flex; align-items: center; border-radius: 6px; background: var(--surface-active); font: 400 11px 'JetBrains Mono', monospace; color: var(--fg-body); padding: 0 8px">PLAT-311</span>
-</div>
-</div>
+  <article class="session-board-note" id="retry-brief">
+    <h2>Retry invariant</h2>
+    <p>Replaying the same SAP event must leave the ledger unchanged.</p>
+  </article>
+  <article class="session-board-doc" id="integration-notes">
+    <h2><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg>SAP integration notes</h2>
+    <p>Retries reuse the source event ID.</p>
+    <span>#billing/sap</span>
+  </article>
+  <article class="session-board-doc session-rules">
+    <h2><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg>Posting rules</h2>
+    <p>Each event posts balanced debit and credit lines in one transaction.</p>
+    <span>#ledger/posting</span>
+  </article>
+  <article class="session-board-note session-question">
+    <h2>Open question</h2>
+    <p>How should we report an event that was already posted?</p>
+  </article>
+  <article class="session-board-doc session-tests">
+    <h2><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg>Test cases</h2>
+    <p>Same event twice. Distinct events in the same batch.</p>
+    <span>#ledger/testing</span>
+  </article>
 
-<div data-transcript style="flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 14px; overflow: hidden">
-<div style="align-self: flex-end; max-width: 320px; background: var(--fg); color: var(--surface); border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.5">Draft §3 on reversals. Use the glossary terms, and check what S-109 changed on SAP sync.</div>
+  <button type="button" class="session-node" aria-expanded="true" aria-controls="agent-workspace">
+    <span class="session-sphere agent-orb" aria-hidden="true">
+      <span class="agent-orb-body"></span>
+    </span>
+    <strong>Ledger retry</strong>
+    <span class="session-node-status"><i class="session-status-dot" aria-hidden="true"></i><span data-run-label>Running</span></span>
+  </button>
 
-<div style="font-size: 13px; line-height: 1.55; color: var(--fg)">Reading the glossary and the S-109 record first.</div>
-<div style="display: flex; flex-direction: column; gap: 4px">
-<div style="font: 400 11px 'JetBrains Mono', monospace; color: var(--fg-muted)">read · Library / Ledger glossary</div>
-<div style="font: 400 11px 'JetBrains Mono', monospace; color: var(--fg-muted)">read · Record S-109 · facts + 2 verified claims</div>
-<div style="font: 400 11px 'JetBrains Mono', monospace; color: var(--accent-strong)">patch · Posting rules §3 · base v41 → v42</div>
-</div>
-<div style="font-size: 13px; line-height: 1.55">§3 drafted. A reversal posts a new opposite entry; the original stays immutable. S-109 now retries SAP events, so reversal must be idempotent on the event id.</div>
+  <section id="agent-workspace" class="agent-workspace" aria-labelledby="agent-heading">
+    <header class="agent-header">
+      <span class="agent-mark agent-orb" aria-hidden="true">
+        <span class="agent-orb-body"></span>
+      </span>
+      <div class="agent-identity">
+        <h1 id="agent-heading" tabindex="-1">Ledger retry</h1>
+        <span><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M232,64a32,32,0,1,0-40,31v17a8,8,0,0,1-8,8H96a23.84,23.84,0,0,0-8,1.38V95a32,32,0,1,0-16,0v66a32,32,0,1,0,16,0V144a8,8,0,0,1,8-8h88a24,24,0,0,0,24-24V95A32.06,32.06,0,0,0,232,64ZM64,64A16,16,0,1,1,80,80,16,16,0,0,1,64,64ZM96,192a16,16,0,1,1-16-16A16,16,0,0,1,96,192ZM200,80a16,16,0,1,1,16-16A16,16,0,0,1,200,80Z"/></svg><code>ledger/retry-idempotency</code></span>
+      </div>
+      <span class="agent-run-status" role="status"><i class="session-status-dot" aria-hidden="true"></i><span data-run-label>Running</span></span>
+      <button type="button" class="agent-icon-button" data-collapse aria-label="Collapse agent" title="Collapse agent (Esc)"><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,53.66,163.31,104H192a8,8,0,0,1,0,16H144a8,8,0,0,1-8-8V64a8,8,0,0,1,16,0V92.69l50.34-50.35a8,8,0,0,1,11.32,11.32ZM112,136H64a8,8,0,0,0,0,16H92.69L42.34,202.34a8,8,0,0,0,11.32,11.32L104,163.31V192a8,8,0,0,0,16,0V144A8,8,0,0,0,112,136Z"/></svg></button>
+    </header>
 
-<div style="border: 1px solid var(--accent-ring); background: var(--accent-wash); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px">
-<div style="font-size: 11px; color: var(--accent-strong); font-weight: 600">Your comment on §3 · landed at tool boundary</div>
-<div style="font-size: 13px; line-height: 1.5">Keep the reversal linked to the original entry id.</div>
-</div>
+    <div class="agent-body">
+      <section class="agent-conversation" aria-labelledby="conversation-heading">
+        <header class="agent-pane-header"><h2 id="conversation-heading">Transcript</h2><time>Today</time></header>
+        <div class="agent-transcript" tabindex="0" aria-label="Transcript messages">
+          <article class="agent-message agent-message-user">
+            <header><strong>You</strong><time>10:42</time></header>
+            <p>Fix duplicate ledger postings when SAP retries an event. Add a regression test and run the ledger suite.</p>
+          </article>
+          <article class="agent-message">
+            <header><strong>Ledger retry</strong><time>10:42</time></header>
+            <p>The retry keeps the original event ID. I’ll use that ID to detect a replay before creating another ledger entry.</p>
+            <div class="agent-events">
+              <button type="button" class="agent-event" data-inspect="context"><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg><span>Read <code>SAP integration notes</code></span><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"/></svg></button>
+              <button type="button" class="agent-event" data-inspect="changes"><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M112,152a8,8,0,0,0-8,8v28.69L66.34,151A8,8,0,0,1,64,145.37V95a32,32,0,1,0-16,0v50.38a23.85,23.85,0,0,0,7,17L92.69,200H64a8,8,0,0,0,0,16h48a8,8,0,0,0,8-8V160A8,8,0,0,0,112,152ZM40,64A16,16,0,1,1,56,80,16,16,0,0,1,40,64Zm168,97V110.63a23.85,23.85,0,0,0-7-17L163.31,56H192a8,8,0,0,0,0-16H144a8,8,0,0,0-8,8V96a8,8,0,0,0,16,0V67.31L189.66,105a8,8,0,0,1,2.34,5.66V161a32,32,0,1,0,16,0Zm-8,47a16,16,0,1,1,16-16A16,16,0,0,1,200,208Z"/></svg><span>Edited <strong>2 files</strong></span><span class="agent-stats"><span>+12</span> <span>−2</span></span><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"/></svg></button>
+              <button type="button" class="agent-event" data-inspect="terminal"><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M117.31,134l-72,64a8,8,0,1,1-10.63-12L100,128,34.69,70A8,8,0,1,1,45.32,58l72,64a8,8,0,0,1,0,12ZM216,184H120a8,8,0,0,0,0,16h96a8,8,0,0,0,0-16Z"/></svg><code>cargo test -p ledger</code><span class="agent-test-status" data-command-summary>Running</span><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"/></svg></button>
+            </div>
+          </article>
+          <div class="agent-followups" role="log" aria-label="New messages"></div>
+        </div>
+        <form class="agent-composer">
+          <div class="agent-composer-box">
+            <label class="agent-sr-only" for="agent-prompt">Message Ledger retry</label>
+            <textarea id="agent-prompt" rows="2" placeholder="Message Ledger retry…" required></textarea>
+            <div class="agent-composer-actions">
+              <button type="button" class="agent-secondary" data-context-button aria-expanded="false" aria-controls="agent-context-picker"><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></svg> Context</button>
+              <div class="agent-context-picker" id="agent-context-picker" hidden>
+                <button type="button" data-context-option><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg> SAP integration notes</button>
+              </div>
+              <button type="button" class="agent-context-chip" data-context-chip hidden>SAP integration notes <svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg></button>
+              <button type="submit" class="agent-send" aria-label="Send message" title="Send message (⌘/Ctrl+Enter)"><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"/></svg></button>
+            </div>
+          </div>
+          <div class="agent-composer-meta">
+            <span data-composer-status>Follow-ups are queued while the agent runs.</span>
+            <button type="button" class="agent-secondary" data-stop><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M200,40H56A16,16,0,0,0,40,56V200a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm0,160H56V56H200V200Z"/></svg> Stop run</button>
+          </div>
+        </form>
+      </section>
 
-<div style="font-size: 13px; line-height: 1.55">Adding <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; background: var(--surface-active); border-radius: 4px; padding: 1px 4px">reverses_entry_id</span> to §3.</div>
-<div style="font: 400 11px 'JetBrains Mono', monospace; color: var(--fg-muted)">patch · Posting rules §3 · base v43 · conflict with Session B</div>
-</div>
+      <aside class="agent-inspector" aria-labelledby="activity-heading">
+        <header class="agent-pane-header"><h2 id="activity-heading">Activity</h2></header>
+        <div class="agent-tabs" role="tablist" aria-label="Activity views">
+          <button type="button" role="tab" id="agent-tab-changes" aria-controls="agent-changes" aria-selected="true" data-view="changes"><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M112,152a8,8,0,0,0-8,8v28.69L66.34,151A8,8,0,0,1,64,145.37V95a32,32,0,1,0-16,0v50.38a23.85,23.85,0,0,0,7,17L92.69,200H64a8,8,0,0,0,0,16h48a8,8,0,0,0,8-8V160A8,8,0,0,0,112,152ZM40,64A16,16,0,1,1,56,80,16,16,0,0,1,40,64Zm168,97V110.63a23.85,23.85,0,0,0-7-17L163.31,56H192a8,8,0,0,0,0-16H144a8,8,0,0,0-8,8V96a8,8,0,0,0,16,0V67.31L189.66,105a8,8,0,0,1,2.34,5.66V161a32,32,0,1,0,16,0Zm-8,47a16,16,0,1,1,16-16A16,16,0,0,1,200,208Z"/></svg> Changes <span>2</span></button>
+          <button type="button" role="tab" id="agent-tab-terminal" aria-controls="agent-terminal" aria-selected="false" tabindex="-1" data-view="terminal"><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M117.31,134l-72,64a8,8,0,1,1-10.63-12L100,128,34.69,70A8,8,0,1,1,45.32,58l72,64a8,8,0,0,1,0,12ZM216,184H120a8,8,0,0,0,0,16h96a8,8,0,0,0,0-16Z"/></svg> Terminal <span>1</span></button>
+          <button type="button" role="tab" id="agent-tab-context" aria-controls="agent-context" aria-selected="false" tabindex="-1" data-view="context"><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg> Context</button>
+        </div>
+        <section id="agent-changes" class="agent-inspector-panel" role="tabpanel" aria-labelledby="agent-tab-changes">
+          <div class="agent-files" aria-label="Changed files">
+            <button type="button" data-file="posting" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg><code>src/posting.rs</code><span class="agent-stats"><span>+4</span> <span>−2</span></span></button>
+            <button type="button" data-file="test" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg><code>tests/retry.rs</code><span class="agent-stats"><span>+8</span></span></button>
+          </div>
+          <div class="agent-diff" tabindex="0" aria-label="Code diff">
+            <header><code data-diff-hunk>@@ −42,7 +42,9 @@</code></header>
+            <div data-diff-lines></div>
+          </div>
+        </section>
+        <section id="agent-terminal" class="agent-inspector-panel" role="tabpanel" aria-labelledby="agent-tab-terminal" hidden>
+          <div class="agent-command">
+            <span><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M117.31,134l-72,64a8,8,0,1,1-10.63-12L100,128,34.69,70A8,8,0,1,1,45.32,58l72,64a8,8,0,0,1,0,12ZM216,184H120a8,8,0,0,0,0,16h96a8,8,0,0,0,0-16Z"/></svg><code>cargo test -p ledger</code></span><span data-command-status>Running</span>
+          </div>
+          <pre class="agent-terminal-output" tabindex="0" aria-label="Terminal output" data-terminal-output></pre>
+        </section>
+        <section id="agent-context" class="agent-inspector-panel" role="tabpanel" aria-labelledby="agent-tab-context" hidden>
+          <article class="agent-context">
+            <h3><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg> SAP integration notes</h3>
+            <p>Retries reuse the source event ID.</p>
+            <button type="button" class="agent-secondary" data-attach><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></svg> Attach to message</button>
+          </article>
+        </section>
+      </aside>
+    </div>
+  </section>
 
-<div style="padding: 12px 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px">
-<label for="steer" style="font-size: 11px; color: var(--fg-muted)">Steer Session A · delivered at its next tool boundary</label>
-<div style="display: flex; gap: 8px">
-<input id="steer" type="text" placeholder="Interject…" style="flex: 1; height: 44px; box-sizing: border-box; border: 1px solid var(--border-strong); border-radius: 10px; padding: 0 12px; font: 400 13px Inter, sans-serif; color: var(--fg); background: var(--surface)">
-<button aria-label="Send" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: var(--fg); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 256 256" fill="#FFFFFF"><path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"/></svg></button>
-</div>
-</div>
-</section>
-
-<article aria-label="Posting rules document" style="position: absolute; left: 520px; top: 88px; width: 560px; height: 780px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 28px 32px 28px 44px; display: flex; flex-direction: column; gap: 18px">
-<div style="display: flex; align-items: center; gap: 10px">
-<h1 style="margin: 0; font-size: 22px; font-weight: 600">Posting rules</h1>
-<span style="margin-left: auto; font: 400 11px 'JetBrains Mono', monospace; color: var(--fg-muted)">v43 · materialized to posting-rules.md</span>
-</div>
-
-<div style="position: relative; display: flex; flex-direction: column; gap: 6px">
-<h2 style="margin: 0; font-size: 15px; font-weight: 600">1. Scope</h2>
-<p style="margin: 0; font-size: 13px; line-height: 1.6; color: var(--fg-body)">Rules for turning financial events from billing and SAP into ledger entries.</p>
-</div>
-
-<div style="position: relative; display: flex; flex-direction: column; gap: 6px">
-<h2 style="margin: 0; font-size: 15px; font-weight: 600">2. Double entry</h2>
-<p style="margin: 0; font-size: 13px; line-height: 1.6; color: var(--fg-body)">Every event posts balanced debit and credit lines in the same transaction.</p>
-</div>
-
-<div style="position: relative; display: flex; flex-direction: column; gap: 8px; background: var(--block-wash); margin: 0 -12px; padding: 10px 12px; border-radius: 10px">
-<h2 style="margin: 0; font-size: 15px; font-weight: 600">3. Reversals</h2>
-<p style="margin: 0; font-size: 13px; line-height: 1.6; color: var(--fg-body)">A reversal posts a new opposite entry. The original stays immutable. Reversal is idempotent on the source event id.</p>
-<div data-conflict style="background: var(--surface); border: 1px solid var(--warn-border); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
-<div style="font-size: 12px; color: var(--warn); font-weight: 600">Two patches on this block within 40 s</div>
-<div style="font-size: 12px; line-height: 1.5; color: var(--fg-body)">A adds <span style="font-family: 'JetBrains Mono', monospace">reverses_entry_id</span>. B rewrites the idempotency sentence.</div>
-<div style="display: flex; gap: 6px">
-<button data-action="compare" style="height: 32px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); font: 500 12px Inter, sans-serif; color: var(--fg); padding: 0 10px">Compare</button>
-<button data-action="keep" style="height: 32px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); font: 500 12px Inter, sans-serif; color: var(--fg); padding: 0 10px">Keep both</button>
-<button data-action="merge" style="height: 32px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); font: 500 12px Inter, sans-serif; color: var(--fg); padding: 0 10px">Ask A to merge</button>
-</div>
-</div>
-</div>
-
-<div style="position: relative; display: flex; flex-direction: column; gap: 6px">
-<h2 style="margin: 0; font-size: 15px; font-weight: 600">4. Idempotency keys</h2>
-<p style="margin: 0; font-size: 13px; line-height: 1.6; color: var(--fg-body)">Keys combine source system, event id and posting rule version.</p>
-<span style="font-size: 11px; color: var(--warn)">Session B editing</span>
-</div>
-
-<div style="position: relative; display: flex; flex-direction: column; gap: 6px">
-<h2 style="margin: 0; font-size: 15px; font-weight: 600">5. Open questions</h2>
-<p style="margin: 0; font-size: 13px; line-height: 1.6; color: var(--fg-body)">[Partial reversals: allowed or not?]</p>
-</div>
-</article>
-
-<aside aria-label="Context" style="position: absolute; left: 1110px; top: 88px; width: 300px; display: flex; flex-direction: column; gap: 14px">
-<div style="background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
-<div style="display: flex; align-items: center; gap: 8px">
-<span style="width: 22px; height: 22px; border-radius: 50%; background: var(--fg); color: var(--surface); font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center">G</span>
-<span style="font-size: 13px; font-weight: 600">Comment on §3</span>
-</div>
-<div style="font-size: 13px; line-height: 1.5">Keep the reversal linked to the original entry id. <span style="color: var(--accent-strong); font-weight: 500">@A</span></div>
-<div style="font-size: 11px; color: var(--fg-muted)">routed to Session A · picked up</div>
-</div>
-
-<div style="background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
-<div style="font-size: 13px; font-weight: 600">In Session A's context</div>
-<div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--fg-body)">
-<div draggable="true" style="display: flex; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; color: var(--fg-muted); width: 54px">doc</span>Posting rules §2–3</div>
-<div draggable="true" style="display: flex; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; color: var(--fg-muted); width: 54px">library</span>Ledger glossary</div>
-<div draggable="true" style="display: flex; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; color: var(--fg-muted); width: 54px">record</span>S-109 · SAP sync retry</div>
-</div>
-<div data-context-target style="border: 1px dashed var(--border-strong); border-radius: 8px; padding: 10px; font-size: 12px; color: var(--fg-muted); text-align: center">Drop a context item here</div>
-</div>
-
-<div style="background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px">
-<div style="display: flex; align-items: center; gap: 8px">
-<span style="width: 8px; height: 8px; border-radius: 50%; background: var(--warn-dot)"></span>
-<span style="font-size: 13px; font-weight: 600">Session B</span>
-<span style="margin-left: auto; font: 400 11px 'JetBrains Mono', monospace; color: var(--fg-muted)">GPT</span>
-</div>
-<div style="font-size: 12px; color: var(--fg-body)">Reviewing idempotency · editing §4</div>
-<button data-action="thread" style="align-self: flex-start; height: 32px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); font: 500 12px Inter, sans-serif; color: var(--fg); padding: 0 10px">Open thread</button>
-</div>
-</aside>
-
-</div>
+  <nav class="session-board-tools" aria-label="Board navigation">
+    <a href="./Main.dc.html"><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M168,132.69,214.08,115l.33-.13A16,16,0,0,0,213,85.07L52.92,32.8A15.95,15.95,0,0,0,32.8,52.92L85.07,213a15.82,15.82,0,0,0,14.41,11l.78,0a15.84,15.84,0,0,0,14.61-9.59l.13-.33L132.69,168,184,219.31a16,16,0,0,0,22.63,0l12.68-12.68a16,16,0,0,0,0-22.63ZM195.31,208,144,156.69a16,16,0,0,0-26,4.93c0,.11-.09.22-.13.32l-17.65,46L48,48l159.85,52.2-45.95,17.64-.32.13a16,16,0,0,0-4.93,26h0L208,195.31Z"/></svg> Canvas</a>
+    <a href="./Launcher.dc.html" aria-label="Open launcher"><kbd>⌘K</kbd> Find or run…</a>
+  </nav>
+</main>
 </body>
 </html>

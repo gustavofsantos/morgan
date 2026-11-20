@@ -12,7 +12,7 @@ const stages = {
   'Launcher.dc.html': () => import('./prototypes/launcher.js'),
   'FocusDoc.dc.html': () => import('./prototypes/documents.js'),
   'NodeSizes.dc.html': () => import('./prototypes/documents.js'),
-  'Session.dc.html': () => import('./prototypes/session.js'),
+  'Session.dc.html': () => import('./prototypes/agent.js'),
   'CommentTool.dc.html': () => import('./prototypes/comments.js'),
   'Record.dc.html': () => import('./prototypes/session.js'),
 };
