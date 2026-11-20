@@ -274,7 +274,7 @@ impl OpenedBoard {
 }
 
 pub(crate) fn new_id() -> String {
-    uuid::Uuid::new_v4().to_string()
+    uuid::Uuid::now_v7().to_string()
 }
 
 fn map_at(doc: &AutoCommit, parent: &ObjId, key: &str) -> Result<ObjId> {

@@ -71,3 +71,14 @@ fn a_new_node_gets_an_empty_content_doc_that_survives_reopen() {
     let reopened = Store::open(&path).unwrap().open_default_board().unwrap();
     assert!(reopened.contents.contains_key(&content_id));
 }
+
+#[test]
+fn ids_are_time_ordered_uuid_v7() {
+    let (_dir, path) = temp_store_path();
+    let opened = Store::open(&path).unwrap().open_default_board().unwrap();
+    let mut ids: Vec<String> = vec![opened.board.id().to_owned()];
+    ids.extend(opened.board.nodes().into_iter().flat_map(|n| [n.id, n.content_id]));
+    for id in &ids {
+        assert_eq!(uuid::Uuid::parse_str(id).unwrap().get_version_num(), 7, "{id} is not v7");
+    }
+}
