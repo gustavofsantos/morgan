@@ -1,4 +1,5 @@
 import { useActorRef, useSelector } from '@xstate/react'
+import { useMemo } from 'react'
 import { ConnectionLayer } from './ConnectionLayer'
 import { connectionsMachine } from './connections'
 import { selectionMachine } from './selection'
@@ -15,7 +16,7 @@ import './board.css'
 
 export function Board({ replicas }: { replicas: BoardReplicas }) {
   const { board, saveError } = useBoardSession(replicas)
-  const nodes = readNodes(board.doc)
+  const nodes = useMemo(() => readNodes(board.doc), [board.doc])
   const selection = useActorRef(selectionMachine)
   const connections = useActorRef(connectionsMachine)
   const actor = useActorRef(viewportMachine, { input: { view: INITIAL_VIEW } })
@@ -24,8 +25,9 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
     const stops = [bindViewport(board, machines), bindPlacement(machines), bindEnterKey(machines), bindArchiveKeys(machines)]
     return () => stops.forEach((stop) => stop())
   })
-  const edges = readConnections(board.doc, nodes)
+  const edges = useMemo(() => readConnections(board.doc, nodes), [board.doc, nodes])
   const ids = useSelector(selection, ({ context }) => context.marquee?.ids ?? context.ids)
+  const selectedIds = useMemo(() => new Set(ids), [ids])
   const editingId = useSelector(selection, ({ context }) => context.editingId)
   const selectEdge = (id: string, edit: boolean) => {
     const { tool, spaceHeld } = actor.getSnapshot().context
@@ -64,17 +66,16 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
       }}
     >
       <div className="board__world">
-        <ConnectionLayer actor={connections} board={board} nodes={nodes} edges={edges} replicas={replicas} focusedNodes={ids} selectEdge={selectEdge} />
+        <ConnectionLayer actor={connections} board={board} nodes={nodes} edges={edges} replicas={replicas} focusedNodes={selectedIds} selectEdge={selectEdge} />
         {nodes.map((node) => (
           <NodeView
             key={node.id}
             node={node}
-            board={board}
-            selected={ids.includes(node.id)}
+            content={board.contents.get(node.contentId)}
+            selected={selectedIds.has(node.id)}
             editing={editingId === node.id && board.contents.has(node.contentId)}
-            onEdit={(text) => replicas.updatePostit(node.contentId, text)}
-            onFinishEdit={() => selection.send({ type: 'FINISH_EDIT' })}
-            onToggleMode={() => replicas.toggleNodeMode(node.id)}
+            replicas={replicas}
+            selection={selection}
           />
         ))}
         <div className="board__marquee" aria-hidden="true" hidden />
@@ -83,11 +84,11 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
       <div className="board__chip board__title" data-board-chrome>
         {title}
       </div>
-      {saveError && (
+      {saveError ? (
         <div className="board__chip board__save-error" role="status" data-board-chrome title={saveError}>
           Not saved yet. Your changes are kept; retrying.
         </div>
-      )}
+      ) : null}
       <ZoomLabel actor={actor} />
       <Toolbar actor={actor} />
     </main>

@@ -1,15 +1,17 @@
-import { contentTitle, postitText, type BoardNode } from './model'
-import type { LoadedBoard } from './replicas'
+import { memo } from 'react'
+import type { ActorRefFrom } from 'xstate'
+import { contentTitle, postitText, type BoardNode, type ContentDoc } from './model'
+import type { BoardReplicas } from './replicas'
+import type { selectionMachine } from './selection'
 import { ExpandIcon, FileIcon, MinimizeIcon } from '../icons'
 
 type NodeViewProps = {
   node: BoardNode
-  board: LoadedBoard
+  content: ContentDoc | undefined
   selected: boolean
   editing: boolean
-  onEdit: (text: string) => void
-  onFinishEdit: () => void
-  onToggleMode: () => void
+  replicas: BoardReplicas
+  selection: ActorRefFrom<typeof selectionMachine>
 }
 
 function ResizeGrip() {
@@ -22,8 +24,14 @@ function ResizeGrip() {
   )
 }
 
-export function NodeView({ node, board, selected, editing, onEdit, onFinishEdit, onToggleMode }: NodeViewProps) {
-  const content = board.contents.get(node.contentId)
+const sameNode = (a: BoardNode, b: BoardNode) =>
+  a.id === b.id && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.mode === b.mode && a.kind === b.kind && a.contentId === b.contentId
+
+/** Memoized: a change to one node must not re-render the other 500. Props are stable except `node`, compared by value. */
+export const NodeView = memo(function NodeView({ node, content, selected, editing, replicas, selection }: NodeViewProps) {
+  const onEdit = (text: string) => replicas.updatePostit(node.contentId, text)
+  const onFinishEdit = () => selection.send({ type: 'FINISH_EDIT' })
+  const onToggleMode = () => replicas.toggleNodeMode(node.id)
   const style = {
     transform: `translate(${node.x}px, ${node.y}px)`,
     width: `var(--node-preview-w, ${node.w}px)`,
@@ -85,4 +93,4 @@ export function NodeView({ node, board, selected, editing, onEdit, onFinishEdit,
       <ResizeGrip />
     </article>
   )
-}
+}, (prev, next) => sameNode(prev.node, next.node) && prev.content === next.content && prev.selected === next.selected && prev.editing === next.editing && prev.replicas === next.replicas && prev.selection === next.selection)

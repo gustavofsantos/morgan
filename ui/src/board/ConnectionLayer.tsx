@@ -41,7 +41,7 @@ type Props = {
   nodes: readonly BoardNode[]
   edges: readonly BoardConnection[]
   replicas: BoardReplicas
-  focusedNodes: readonly string[]
+  focusedNodes: ReadonlySet<string>
   selectEdge: (id: string, edit: boolean) => void
 }
 
@@ -68,7 +68,7 @@ export function ConnectionLayer({ actor, board, nodes, edges, replicas, focusedN
       >
         {lines.map(({ edge, aria, start, end }) => {
           const geometry = { x1: start.x, y1: start.y, x2: end.x, y2: end.y }
-          const highlighted = selectedId === edge.id || focusedNodes.includes(edge.from) || focusedNodes.includes(edge.to)
+          const highlighted = selectedId === edge.id || focusedNodes.has(edge.from) || focusedNodes.has(edge.to)
           return (
             <g
               key={edge.id}
