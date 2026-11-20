@@ -3,150 +3,137 @@
 <head>
 <meta charset="utf-8">
 <title>Pairing on a doc</title>
-<script src="./support.js"></script>
-</head>
-<body>
-<x-dc>
-<helmet>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="./preview.css">
+<script type="module" src="./preview.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
-<style>
-body{margin:0}
-a{color:#2F5BEA}a:hover{color:#1E40AF}
-</style>
-</helmet>
-<div style="position: relative; width: 1440px; height: 900px; overflow: hidden; background-color: #FAFAF8; background-image: radial-gradient(#D6D6D1 1px, transparent 1px); background-size: 24px 24px; font-family: Inter, system-ui, sans-serif; color: #18181B">
+</head>
+<body>
+<div id="artboard" data-width="1440" data-height="900" style="position: relative; overflow: hidden; background-color: var(--bg); background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 24px 24px; font-family: Inter, system-ui, sans-serif; color: var(--fg)">
 
-<div style="position: absolute; left: 24px; top: 24px; height: 40px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 10px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font-size: 13px">
-<span style="font-weight: 600">Platform finance</span><span style="color: #A1A1A6">/</span><span style="color: #52525B">Ledger</span><span style="color: #A1A1A6">/</span><span style="color: #52525B">Posting rules</span>
+<div style="position: absolute; left: 24px; top: 24px; height: 40px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font-size: 13px">
+<span style="font-weight: 600">Platform finance</span><span style="color: var(--connector)">/</span><span style="color: var(--fg-muted)">Ledger</span><span style="color: var(--connector)">/</span><span style="color: var(--fg-muted)">Posting rules</span>
 </div>
-<span style="position: absolute; right: 24px; top: 24px; height: 40px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 10px; padding: 0 12px; display: flex; align-items: center; font-size: 12px; color: #3F3F46; font-family: 'JetBrains Mono', monospace">100%</span>
+<span style="position: absolute; right: 24px; top: 24px; height: 40px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; display: flex; align-items: center; font-size: 12px; color: var(--fg-body); font-family: 'JetBrains Mono', monospace">100%</span>
 
-<section aria-label="Session A" style="position: absolute; left: 40px; top: 88px; width: 440px; height: 780px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 14px; display: flex; flex-direction: column">
-<div style="padding: 14px 16px; border-bottom: 1px solid #EDEDE9; display: flex; flex-direction: column; gap: 8px">
+<section aria-label="Session A" style="position: absolute; left: 40px; top: 88px; width: 440px; height: 780px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; display: flex; flex-direction: column">
+<div style="padding: 14px 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px">
 <div style="display: flex; align-items: center; gap: 8px">
-<span style="width: 9px; height: 9px; border-radius: 50%; background: #2F5BEA"></span>
+<span style="width: 9px; height: 9px; border-radius: 50%; background: var(--accent)"></span>
 <span style="font-size: 15px; font-weight: 600">Session A</span>
-<span style="font-size: 12px; color: #52525B">running</span>
-<button style="margin-left: auto; height: 32px; border: 1px solid #E4E4E0; border-radius: 8px; background: #FFFFFF; font: 500 12px Inter, sans-serif; color: #3F3F46; padding: 0 10px">Close session</button>
+<span style="font-size: 12px; color: var(--fg-muted)" data-session-status>running</span>
+<button data-action="close" style="margin-left: auto; height: 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font: 500 12px Inter, sans-serif; color: var(--fg-body); padding: 0 10px">Close session</button>
 </div>
 <div style="display: flex; gap: 6px; flex-wrap: wrap">
-<button style="height: 26px; border: 1px solid #E4E4E0; border-radius: 6px; background: #FAFAF8; font: 500 11px 'JetBrains Mono', monospace; color: #3F3F46; padding: 0 8px">model: Claude ▾</button>
-<span style="height: 26px; box-sizing: border-box; display: flex; align-items: center; border-radius: 6px; background: #F1F1EE; font: 400 11px 'JetBrains Mono', monospace; color: #3F3F46; padding: 0 8px">wt ledger-posting</span>
-<span style="height: 26px; box-sizing: border-box; display: flex; align-items: center; border-radius: 6px; background: #F1F1EE; font: 400 11px 'JetBrains Mono', monospace; color: #3F3F46; padding: 0 8px">PLAT-311</span>
+<button data-action="model" style="height: 26px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); font: 500 11px 'JetBrains Mono', monospace; color: var(--fg-body); padding: 0 8px">model: Claude ▾</button>
+<span style="height: 26px; box-sizing: border-box; display: flex; align-items: center; border-radius: 6px; background: var(--surface-active); font: 400 11px 'JetBrains Mono', monospace; color: var(--fg-body); padding: 0 8px">wt ledger-posting</span>
+<span style="height: 26px; box-sizing: border-box; display: flex; align-items: center; border-radius: 6px; background: var(--surface-active); font: 400 11px 'JetBrains Mono', monospace; color: var(--fg-body); padding: 0 8px">PLAT-311</span>
 </div>
 </div>
 
-<div style="flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 14px; overflow: hidden">
-<div style="align-self: flex-end; max-width: 320px; background: #18181B; color: #FFFFFF; border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.5">Draft §3 on reversals. Use the glossary terms, and check what S-109 changed on SAP sync.</div>
+<div data-transcript style="flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 14px; overflow: hidden">
+<div style="align-self: flex-end; max-width: 320px; background: var(--fg); color: var(--surface); border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.5">Draft §3 on reversals. Use the glossary terms, and check what S-109 changed on SAP sync.</div>
 
-<div style="font-size: 13px; line-height: 1.55; color: #18181B">Reading the glossary and the S-109 record first.</div>
+<div style="font-size: 13px; line-height: 1.55; color: var(--fg)">Reading the glossary and the S-109 record first.</div>
 <div style="display: flex; flex-direction: column; gap: 4px">
-<div style="font: 400 11px 'JetBrains Mono', monospace; color: #52525B">read · Library / Ledger glossary</div>
-<div style="font: 400 11px 'JetBrains Mono', monospace; color: #52525B">read · Record S-109 · facts + 2 verified claims</div>
-<div style="font: 400 11px 'JetBrains Mono', monospace; color: #1E40AF">patch · Posting rules §3 · base v41 → v42</div>
+<div style="font: 400 11px 'JetBrains Mono', monospace; color: var(--fg-muted)">read · Library / Ledger glossary</div>
+<div style="font: 400 11px 'JetBrains Mono', monospace; color: var(--fg-muted)">read · Record S-109 · facts + 2 verified claims</div>
+<div style="font: 400 11px 'JetBrains Mono', monospace; color: var(--accent-strong)">patch · Posting rules §3 · base v41 → v42</div>
 </div>
 <div style="font-size: 13px; line-height: 1.55">§3 drafted. A reversal posts a new opposite entry; the original stays immutable. S-109 now retries SAP events, so reversal must be idempotent on the event id.</div>
 
-<div style="border: 1px solid #DCE4FB; background: #F5F7FE; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px">
-<div style="font-size: 11px; color: #1E40AF; font-weight: 600">Your comment on §3 · landed at tool boundary</div>
+<div style="border: 1px solid var(--accent-ring); background: var(--accent-wash); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 11px; color: var(--accent-strong); font-weight: 600">Your comment on §3 · landed at tool boundary</div>
 <div style="font-size: 13px; line-height: 1.5">Keep the reversal linked to the original entry id.</div>
 </div>
 
-<div style="font-size: 13px; line-height: 1.55">Adding <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; background: #F1F1EE; border-radius: 4px; padding: 1px 4px">reverses_entry_id</span> to §3.</div>
-<div style="font: 400 11px 'JetBrains Mono', monospace; color: #52525B">patch · Posting rules §3 · base v43 · conflict with Session B</div>
+<div style="font-size: 13px; line-height: 1.55">Adding <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; background: var(--surface-active); border-radius: 4px; padding: 1px 4px">reverses_entry_id</span> to §3.</div>
+<div style="font: 400 11px 'JetBrains Mono', monospace; color: var(--fg-muted)">patch · Posting rules §3 · base v43 · conflict with Session B</div>
 </div>
 
-<div style="padding: 12px 14px; border-top: 1px solid #EDEDE9; display: flex; flex-direction: column; gap: 6px">
-<label for="steer" style="font-size: 11px; color: #52525B">Steer Session A · delivered at its next tool boundary</label>
+<div style="padding: 12px 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px">
+<label for="steer" style="font-size: 11px; color: var(--fg-muted)">Steer Session A · delivered at its next tool boundary</label>
 <div style="display: flex; gap: 8px">
-<input id="steer" type="text" placeholder="Interject…" style="flex: 1; height: 44px; box-sizing: border-box; border: 1px solid #D4D4CF; border-radius: 10px; padding: 0 12px; font: 400 13px Inter, sans-serif; color: #18181B; background: #FFFFFF">
-<button aria-label="Send" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: #18181B; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+<input id="steer" type="text" placeholder="Interject…" style="flex: 1; height: 44px; box-sizing: border-box; border: 1px solid var(--border-strong); border-radius: 10px; padding: 0 12px; font: 400 13px Inter, sans-serif; color: var(--fg); background: var(--surface)">
+<button aria-label="Send" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: var(--fg); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 256 256" fill="#FFFFFF"><path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"/></svg></button>
 </div>
 </div>
 </section>
 
-<article aria-label="Posting rules document" style="position: absolute; left: 520px; top: 88px; width: 560px; height: 780px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 14px; padding: 28px 32px 28px 44px; display: flex; flex-direction: column; gap: 18px">
+<article aria-label="Posting rules document" style="position: absolute; left: 520px; top: 88px; width: 560px; height: 780px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 28px 32px 28px 44px; display: flex; flex-direction: column; gap: 18px">
 <div style="display: flex; align-items: center; gap: 10px">
 <h1 style="margin: 0; font-size: 22px; font-weight: 600">Posting rules</h1>
-<span style="margin-left: auto; font: 400 11px 'JetBrains Mono', monospace; color: #52525B">v43 · materialized to posting-rules.md</span>
+<span style="margin-left: auto; font: 400 11px 'JetBrains Mono', monospace; color: var(--fg-muted)">v43 · materialized to posting-rules.md</span>
 </div>
 
 <div style="position: relative; display: flex; flex-direction: column; gap: 6px">
 <h2 style="margin: 0; font-size: 15px; font-weight: 600">1. Scope</h2>
-<p style="margin: 0; font-size: 13px; line-height: 1.6; color: #3F3F46">Rules for turning financial events from billing and SAP into ledger entries.</p>
+<p style="margin: 0; font-size: 13px; line-height: 1.6; color: var(--fg-body)">Rules for turning financial events from billing and SAP into ledger entries.</p>
 </div>
 
 <div style="position: relative; display: flex; flex-direction: column; gap: 6px">
 <h2 style="margin: 0; font-size: 15px; font-weight: 600">2. Double entry</h2>
-<p style="margin: 0; font-size: 13px; line-height: 1.6; color: #3F3F46">Every event posts balanced debit and credit lines in the same transaction.</p>
+<p style="margin: 0; font-size: 13px; line-height: 1.6; color: var(--fg-body)">Every event posts balanced debit and credit lines in the same transaction.</p>
 </div>
 
-<div style="position: relative; display: flex; flex-direction: column; gap: 8px; background: #F7F8FE; margin: 0 -12px; padding: 10px 12px; border-radius: 10px">
+<div style="position: relative; display: flex; flex-direction: column; gap: 8px; background: var(--block-wash); margin: 0 -12px; padding: 10px 12px; border-radius: 10px">
 <h2 style="margin: 0; font-size: 15px; font-weight: 600">3. Reversals</h2>
-<p style="margin: 0; font-size: 13px; line-height: 1.6; color: #3F3F46">A reversal posts a new opposite entry. The original stays immutable. Reversal is idempotent on the source event id.</p>
-<div style="background: #FFFFFF; border: 1px solid #F1C9B5; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
-<div style="font-size: 12px; color: #9A3412; font-weight: 600">Two patches on this block within 40 s</div>
-<div style="font-size: 12px; line-height: 1.5; color: #3F3F46">A adds <span style="font-family: 'JetBrains Mono', monospace">reverses_entry_id</span>. B rewrites the idempotency sentence.</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.6; color: var(--fg-body)">A reversal posts a new opposite entry. The original stays immutable. Reversal is idempotent on the source event id.</p>
+<div data-conflict style="background: var(--surface); border: 1px solid var(--warn-border); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12px; color: var(--warn); font-weight: 600">Two patches on this block within 40 s</div>
+<div style="font-size: 12px; line-height: 1.5; color: var(--fg-body)">A adds <span style="font-family: 'JetBrains Mono', monospace">reverses_entry_id</span>. B rewrites the idempotency sentence.</div>
 <div style="display: flex; gap: 6px">
-<button style="height: 32px; border: 1px solid #E4E4E0; border-radius: 7px; background: #FFFFFF; font: 500 12px Inter, sans-serif; color: #18181B; padding: 0 10px">Compare</button>
-<button style="height: 32px; border: 1px solid #E4E4E0; border-radius: 7px; background: #FFFFFF; font: 500 12px Inter, sans-serif; color: #18181B; padding: 0 10px">Keep both</button>
-<button style="height: 32px; border: 1px solid #E4E4E0; border-radius: 7px; background: #FFFFFF; font: 500 12px Inter, sans-serif; color: #18181B; padding: 0 10px">Ask A to merge</button>
+<button data-action="compare" style="height: 32px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); font: 500 12px Inter, sans-serif; color: var(--fg); padding: 0 10px">Compare</button>
+<button data-action="keep" style="height: 32px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); font: 500 12px Inter, sans-serif; color: var(--fg); padding: 0 10px">Keep both</button>
+<button data-action="merge" style="height: 32px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); font: 500 12px Inter, sans-serif; color: var(--fg); padding: 0 10px">Ask A to merge</button>
 </div>
 </div>
 </div>
 
 <div style="position: relative; display: flex; flex-direction: column; gap: 6px">
 <h2 style="margin: 0; font-size: 15px; font-weight: 600">4. Idempotency keys</h2>
-<p style="margin: 0; font-size: 13px; line-height: 1.6; color: #3F3F46">Keys combine source system, event id and posting rule version.</p>
-<span style="font-size: 11px; color: #9A3412">Session B editing</span>
+<p style="margin: 0; font-size: 13px; line-height: 1.6; color: var(--fg-body)">Keys combine source system, event id and posting rule version.</p>
+<span style="font-size: 11px; color: var(--warn)">Session B editing</span>
 </div>
 
 <div style="position: relative; display: flex; flex-direction: column; gap: 6px">
 <h2 style="margin: 0; font-size: 15px; font-weight: 600">5. Open questions</h2>
-<p style="margin: 0; font-size: 13px; line-height: 1.6; color: #3F3F46">[Partial reversals: allowed or not?]</p>
+<p style="margin: 0; font-size: 13px; line-height: 1.6; color: var(--fg-body)">[Partial reversals: allowed or not?]</p>
 </div>
 </article>
 
 <aside aria-label="Context" style="position: absolute; left: 1110px; top: 88px; width: 300px; display: flex; flex-direction: column; gap: 14px">
-<div style="background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
 <div style="display: flex; align-items: center; gap: 8px">
-<span style="width: 22px; height: 22px; border-radius: 50%; background: #18181B; color: #FFFFFF; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center">G</span>
+<span style="width: 22px; height: 22px; border-radius: 50%; background: var(--fg); color: var(--surface); font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center">G</span>
 <span style="font-size: 13px; font-weight: 600">Comment on §3</span>
 </div>
-<div style="font-size: 13px; line-height: 1.5">Keep the reversal linked to the original entry id. <span style="color: #1E40AF; font-weight: 500">@A</span></div>
-<div style="font-size: 11px; color: #52525B">routed to Session A · picked up</div>
+<div style="font-size: 13px; line-height: 1.5">Keep the reversal linked to the original entry id. <span style="color: var(--accent-strong); font-weight: 500">@A</span></div>
+<div style="font-size: 11px; color: var(--fg-muted)">routed to Session A · picked up</div>
 </div>
 
-<div style="background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
 <div style="font-size: 13px; font-weight: 600">In Session A's context</div>
-<div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #3F3F46">
-<div style="display: flex; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; color: #52525B; width: 54px">doc</span>Posting rules §2–3</div>
-<div style="display: flex; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; color: #52525B; width: 54px">library</span>Ledger glossary</div>
-<div style="display: flex; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; color: #52525B; width: 54px">record</span>S-109 · SAP sync retry</div>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--fg-body)">
+<div draggable="true" style="display: flex; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; color: var(--fg-muted); width: 54px">doc</span>Posting rules §2–3</div>
+<div draggable="true" style="display: flex; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; color: var(--fg-muted); width: 54px">library</span>Ledger glossary</div>
+<div draggable="true" style="display: flex; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; color: var(--fg-muted); width: 54px">record</span>S-109 · SAP sync retry</div>
 </div>
-<div style="border: 1px dashed #D4D4CF; border-radius: 8px; padding: 10px; font-size: 12px; color: #52525B; text-align: center">Drop anything from the canvas here</div>
+<div data-context-target style="border: 1px dashed var(--border-strong); border-radius: 8px; padding: 10px; font-size: 12px; color: var(--fg-muted); text-align: center">Drop a context item here</div>
 </div>
 
-<div style="background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px">
+<div style="background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px">
 <div style="display: flex; align-items: center; gap: 8px">
-<span style="width: 8px; height: 8px; border-radius: 50%; background: #C2410C"></span>
+<span style="width: 8px; height: 8px; border-radius: 50%; background: var(--warn-dot)"></span>
 <span style="font-size: 13px; font-weight: 600">Session B</span>
-<span style="margin-left: auto; font: 400 11px 'JetBrains Mono', monospace; color: #52525B">GPT</span>
+<span style="margin-left: auto; font: 400 11px 'JetBrains Mono', monospace; color: var(--fg-muted)">GPT</span>
 </div>
-<div style="font-size: 12px; color: #3F3F46">Reviewing idempotency · editing §4</div>
-<button style="align-self: flex-start; height: 32px; border: 1px solid #E4E4E0; border-radius: 7px; background: #FFFFFF; font: 500 12px Inter, sans-serif; color: #18181B; padding: 0 10px">Open thread</button>
+<div style="font-size: 12px; color: var(--fg-body)">Reviewing idempotency · editing §4</div>
+<button data-action="thread" style="align-self: flex-start; height: 32px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); font: 500 12px Inter, sans-serif; color: var(--fg); padding: 0 10px">Open thread</button>
 </div>
 </aside>
 
 </div>
-</x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
-class Component extends DCLogic {
-  renderVals() {
-    return {};
-  }
-}
-</script>
 </body>
 </html>

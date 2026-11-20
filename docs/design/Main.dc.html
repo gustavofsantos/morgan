@@ -3,119 +3,100 @@
 <head>
 <meta charset="utf-8">
 <title>Board</title>
-<script src="./support.js"></script>
-</head>
-<body>
-<x-dc>
-<helmet>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="./preview.css">
+<script type="module" src="./preview.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
-<style>
-body{margin:0}
-a{color:#2F5BEA}a:hover{color:#1E40AF}
-</style>
-</helmet>
-<div style="position: relative; width: 1440px; height: 900px; overflow: hidden; background-color: #FAFAF8; background-image: radial-gradient(#D6D6D1 1px, transparent 1px); background-size: 24px 24px; font-family: Inter, system-ui, sans-serif; color: #18181B">
+</head>
+<body>
+<div id="artboard" data-board-surface data-width="1440" data-height="900" style="position: relative; overflow: hidden; background-color: var(--bg); background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 24px 24px; font-family: Inter, system-ui, sans-serif; color: var(--fg)">
 
-<svg aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 1440px; height: 900px" viewBox="0 0 1440 900" fill="none">
-<line x1="330" y1="225" x2="380" y2="245" stroke="#A1A1A6" stroke-width="1.5"></line>
-<line x1="330" y1="415" x2="380" y2="335" stroke="#A1A1A6" stroke-width="1.5"></line>
-<line x1="670" y1="235" x2="720" y2="235" stroke="#A1A1A6" stroke-width="1.5"></line>
-<path d="M525 380 L525 500 L720 500" stroke="#A1A1A6" stroke-width="1.5"></path>
-<line x1="670" y1="365" x2="940" y2="365" stroke="#A1A1A6" stroke-width="1.5"></line>
-</svg>
+<div data-board-world>
+<svg data-edges aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%" fill="none"></svg>
 
-<span style="position: absolute; left: 760px; top: 354px; height: 22px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 6px; padding: 0 8px; display: flex; align-items: center; font-size: 11px; color: #52525B">examples of</span>
-<span style="position: absolute; left: 230px; top: 300px; height: 22px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 6px; padding: 0 8px; display: flex; align-items: center; font-size: 11px; color: #52525B">depends on</span>
-
-<div style="position: absolute; left: 80px; top: 150px; width: 250px; height: 150px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+<div data-node="glossary" style="position: absolute; left: 80px; top: 150px; width: 250px; height: 150px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
 <div style="display: flex; align-items: center; gap: 8px">
-<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#52525B" stroke-width="2"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"></path><path d="M14 3v5h5"></path></svg>
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 256 256" fill="#52525B"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg>
 <span style="font-size: 13px; font-weight: 600">Ledger glossary</span>
 </div>
-<span style="height: 6px; width: 160px; background: #EDEDE9; border-radius: 3px"></span>
-<span style="height: 6px; width: 190px; background: #EDEDE9; border-radius: 3px"></span>
-<span style="height: 6px; width: 120px; background: #EDEDE9; border-radius: 3px"></span>
-<span style="margin-top: auto; font-size: 11px; color: #52525B">#ledger/glossary</span>
+<span style="height: 6px; width: 160px; background: var(--line); border-radius: 3px"></span>
+<span style="height: 6px; width: 190px; background: var(--line); border-radius: 3px"></span>
+<span style="height: 6px; width: 120px; background: var(--line); border-radius: 3px"></span>
+<span style="margin-top: auto; font-size: 11px; color: var(--fg-muted)">#ledger/glossary</span>
 </div>
 
-<div style="position: absolute; left: 80px; top: 340px; width: 250px; height: 150px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+<div data-node="sap" style="position: absolute; left: 80px; top: 340px; width: 250px; height: 150px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
 <div style="display: flex; align-items: center; gap: 8px">
-<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#52525B" stroke-width="2"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"></path><path d="M14 3v5h5"></path></svg>
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 256 256" fill="#52525B"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg>
 <span style="font-size: 13px; font-weight: 600">SAP integration notes</span>
 </div>
-<span style="height: 6px; width: 180px; background: #EDEDE9; border-radius: 3px"></span>
-<span style="height: 6px; width: 140px; background: #EDEDE9; border-radius: 3px"></span>
-<span style="height: 6px; width: 170px; background: #EDEDE9; border-radius: 3px"></span>
-<span style="margin-top: auto; font-size: 11px; color: #52525B">#billing/sap</span>
+<span style="height: 6px; width: 180px; background: var(--line); border-radius: 3px"></span>
+<span style="height: 6px; width: 140px; background: var(--line); border-radius: 3px"></span>
+<span style="height: 6px; width: 170px; background: var(--line); border-radius: 3px"></span>
+<span style="margin-top: auto; font-size: 11px; color: var(--fg-muted)">#billing/sap</span>
 </div>
 
-<div style="position: absolute; left: 380px; top: 150px; width: 290px; height: 230px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+<div data-node="posting" style="position: absolute; left: 380px; top: 150px; width: 290px; height: 230px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
 <div style="display: flex; align-items: center; gap: 8px">
-<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#52525B" stroke-width="2"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"></path><path d="M14 3v5h5"></path></svg>
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 256 256" fill="#52525B"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg>
 <span style="font-size: 13px; font-weight: 600">Posting rules</span>
-<a href="FocusDoc.dc.html" aria-label="Open in focus" title="Focus (Enter)" style="margin-left: auto; width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; background: #F1F1EE"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#3F3F46" stroke-width="2.5"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"></path></svg></a>
+<a href="FocusDoc.dc.html" aria-label="Open in focus" title="Focus (Enter)" style="margin-left: auto; width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; background: var(--surface-active)"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 256 256" fill="#3F3F46"><path d="M220,48V96a12,12,0,0,1-24,0V77l-39.51,39.52a12,12,0,0,1-17-17L179,60H160a12,12,0,0,1,0-24h48A12,12,0,0,1,220,48ZM99.51,139.51,60,179V160a12,12,0,0,0-24,0v48a12,12,0,0,0,12,12H96a12,12,0,0,0,0-24H77l39.52-39.51a12,12,0,0,0-17-17Z"/></svg></a>
 </div>
-<span style="height: 6px; width: 120px; background: #E4E4E0; border-radius: 3px"></span>
-<span style="height: 6px; width: 210px; background: #EDEDE9; border-radius: 3px"></span>
-<span style="height: 6px; width: 190px; background: #EDEDE9; border-radius: 3px"></span>
-<span style="height: 6px; width: 160px; background: #EDEDE9; border-radius: 3px"></span>
-<span style="height: 6px; width: 200px; background: #EDEDE9; border-radius: 3px"></span>
-<div style="margin-top: auto; display: flex; align-items: center; gap: 8px; font-size: 11px; color: #52525B"><span>#ledger/posting</span><span>· 1 comment</span></div>
+<span style="height: 6px; width: 120px; background: var(--border); border-radius: 3px"></span>
+<span style="height: 6px; width: 210px; background: var(--line); border-radius: 3px"></span>
+<span style="height: 6px; width: 190px; background: var(--line); border-radius: 3px"></span>
+<span style="height: 6px; width: 160px; background: var(--line); border-radius: 3px"></span>
+<span style="height: 6px; width: 200px; background: var(--line); border-radius: 3px"></span>
+<div style="margin-top: auto; display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--fg-muted)"><span>#ledger/posting</span><span>· 1 comment</span></div>
 <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#A1A1A6" stroke-width="1.5" style="position: absolute; right: 5px; bottom: 5px"><path d="M11 4L4 11M11 8L8 11"></path></svg>
 </div>
 
-<div style="position: absolute; left: 720px; top: 160px; width: 180px; height: 150px; box-sizing: border-box; background: #FFF4C2; border: 1px solid #E8D98A; border-radius: 4px; padding: 14px; font-size: 14px; line-height: 1.45; color: #3F3F2A">Idempotency key = source + event id + rule version?</div>
-<div style="position: absolute; left: 720px; top: 420px; width: 180px; height: 150px; box-sizing: border-box; background: #FFF4C2; border: 1px solid #E8D98A; border-radius: 4px; padding: 14px; font-size: 14px; line-height: 1.45; color: #3F3F2A">Ask finance: are partial reversals allowed?</div>
+<div data-node="key" style="position: absolute; left: 720px; top: 160px; width: 180px; height: 150px; box-sizing: border-box; background: var(--postit-bg); border: 1px solid var(--postit-border); border-radius: 4px; padding: 14px; font-size: 14px; line-height: 1.45; color: var(--postit-fg)">Idempotency key = source + event id + rule version?</div>
+<div data-node="question" style="position: absolute; left: 720px; top: 420px; width: 180px; height: 150px; box-sizing: border-box; background: var(--postit-bg); border: 1px solid var(--postit-border); border-radius: 4px; padding: 14px; font-size: 14px; line-height: 1.45; color: var(--postit-fg)">Ask finance: are partial reversals allowed?</div>
 
-<article aria-label="Reversal examples, expanded" style="position: absolute; left: 940px; top: 120px; width: 440px; height: 520px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #D4D4CF; border-radius: 12px; display: flex; flex-direction: column">
-<div style="display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid #EDEDE9">
-<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#52525B" stroke-width="2"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"></path><path d="M14 3v5h5"></path></svg>
+<article data-node="examples" aria-label="Reversal examples, expanded" style="position: absolute; left: 940px; top: 120px; width: 440px; height: 520px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line)">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 256 256" fill="#52525B"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg>
 <span style="font-size: 13px; font-weight: 600">Reversal examples</span>
-<span style="font-size: 11px; color: #52525B">live</span>
-<button aria-label="Minimize" style="margin-left: auto; width: 24px; height: 24px; border: 0; border-radius: 6px; background: #F1F1EE; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#3F3F46" stroke-width="2.5"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7"></path></svg></button>
+<span style="font-size: 11px; color: var(--fg-muted)">live</span>
+<button aria-label="Minimize" style="margin-left: auto; width: 24px; height: 24px; border: 0; border-radius: 6px; background: var(--surface-active); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 256 256" fill="#3F3F46"><path d="M216.49,56.48,177,96h19a12,12,0,0,1,0,24H148a12,12,0,0,1-12-12V60a12,12,0,0,1,24,0V79l39.51-39.52a12,12,0,0,1,17,17ZM108,136H60a12,12,0,0,0,0,24H79L39.51,199.51a12,12,0,0,0,17,17L96,177v19a12,12,0,0,0,24,0V148A12,12,0,0,0,108,136Z"/></svg></button>
 </div>
 <div style="flex: 1; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; overflow: hidden">
 <div style="display: flex; flex-direction: column; gap: 6px">
 <h2 style="margin: 0; font-size: 15px; font-weight: 600">Full reversal</h2>
-<p style="margin: 0; font-size: 13px; line-height: 1.6; color: #3F3F46">Invoice 1042 cancelled after posting. Post the opposite entry for the full amount, linked to the original.</p>
+<p style="margin: 0; font-size: 13px; line-height: 1.6; color: var(--fg-body)">Invoice 1042 cancelled after posting. Post the opposite entry for the full amount, linked to the original.</p>
 </div>
 <div style="display: flex; flex-direction: column; gap: 6px">
 <h2 style="margin: 0; font-size: 15px; font-weight: 600">Duplicate from SAP retry</h2>
-<p style="margin: 0; font-size: 13px; line-height: 1.6; color: #3F3F46">Same event id arrives twice. The second is ignored by the idempotency key; nothing to reverse.</p>
+<p style="margin: 0; font-size: 13px; line-height: 1.6; color: var(--fg-body)">Same event id arrives twice. The second is ignored by the idempotency key; nothing to reverse.</p>
 </div>
 <div style="display: flex; flex-direction: column; gap: 6px">
 <h2 style="margin: 0; font-size: 15px; font-weight: 600">Partial reversal</h2>
-<p style="margin: 0; font-size: 13px; line-height: 1.6; color: #3F3F46">[Waiting on finance]<span style="display: inline-block; width: 2px; height: 15px; background: #18181B; vertical-align: middle; margin-left: 2px"></span></p>
+<p style="margin: 0; font-size: 13px; line-height: 1.6; color: var(--fg-body)">[Waiting on finance]<span style="display: inline-block; width: 2px; height: 15px; background: var(--fg); vertical-align: middle; margin-left: 2px"></span></p>
 </div>
 </div>
-<div style="padding: 10px 14px; border-top: 1px solid #EDEDE9; font-size: 11px; color: #52525B">#ledger/reversals · saved</div>
+<div style="padding: 10px 14px; border-top: 1px solid var(--line); font-size: 11px; color: var(--fg-muted)">#ledger/reversals · saved</div>
 <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#A1A1A6" stroke-width="1.5" style="position: absolute; right: 5px; bottom: 5px"><path d="M11 4L4 11M11 8L8 11"></path></svg>
 </article>
 
-<div style="position: absolute; left: 24px; top: 24px; height: 40px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 10px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font-size: 13px">
-<a href="Home.dc.html" style="font-weight: 600; color: #18181B; text-decoration: none">Platform finance</a><span style="color: #A1A1A6">/</span><span style="color: #52525B">Overview</span>
-</div>
-<span style="position: absolute; right: 24px; top: 24px; height: 40px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 10px; padding: 0 12px; display: flex; align-items: center; font-size: 12px; color: #3F3F46; font-family: 'JetBrains Mono', monospace">64%</span>
-
-<div role="toolbar" aria-label="Canvas tools" style="position: absolute; left: 470px; top: 828px; width: 500px; height: 56px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 14px; padding: 0 6px; display: flex; align-items: center; gap: 2px">
-<button aria-label="Pointer" title="Pointer (V)" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: #F1F1EE; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#18181B" stroke-width="2"><path d="M5 3l14 8-6 2-3 6z"></path></svg></button>
-<button aria-label="Hand, navigate only" title="Hand (H)" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3F3F46" stroke-width="2"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11M11 10V4.5a1.5 1.5 0 0 1 3 0V11M14 10.5V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.8-2.4L3.5 15a1.5 1.5 0 0 1 2.3-1.9L8 15"></path></svg></button>
-<span style="width: 1px; height: 24px; background: #E4E4E0; margin: 0 4px"></span>
-<button aria-label="New document" title="Document (D)" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3F3F46" stroke-width="2"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"></path><path d="M14 3v5h5"></path></svg></button>
-<button aria-label="New connection" title="Connection (C)" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3F3F46" stroke-width="2"><circle cx="5" cy="19" r="2"></circle><circle cx="19" cy="5" r="2"></circle><path d="M6.5 17.5l11-11"></path></svg></button>
-<button aria-label="New post-it note" title="Post-it (N)" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3F3F46" stroke-width="2"><path d="M4 4h16v10l-6 6H4z"></path><path d="M14 20v-6h6"></path></svg></button>
-<a href="Launcher.dc.html" aria-label="Open launcher" style="margin-left: auto; height: 40px; box-sizing: border-box; border: 1px solid #E4E4E0; border-radius: 10px; background: #FAFAF8; color: #52525B; font-size: 13px; text-decoration: none; padding: 0 12px; display: flex; align-items: center; gap: 10px; min-width: 180px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #3F3F46; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 4px; padding: 1px 5px">⌘K</span>Find or run…</a>
 </div>
 
+<div style="position: absolute; left: 24px; top: 24px; height: 40px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font-size: 13px">
+<a data-board-title href="Home.dc.html" style="font-weight: 600; color: var(--fg); text-decoration: none">Platform finance</a><span style="color: var(--connector)">/</span><span style="color: var(--fg-muted)">Overview</span>
 </div>
-</x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
-class Component extends DCLogic {
-  renderVals() {
-    return {};
-  }
-}
-</script>
+<button type="button" data-zoom aria-label="Reset board zoom" style="position: absolute; right: 24px; top: 24px; height: 40px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; display: flex; align-items: center; font-size: 12px; color: var(--fg-body); font-family: 'JetBrains Mono', monospace">100%</button>
+
+<div role="toolbar" aria-label="Canvas tools" style="position: absolute; left: 470px; top: 828px; width: 500px; height: 56px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 0 6px; display: flex; align-items: center; gap: 2px">
+<button aria-label="Pointer" title="Pointer (V)" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: var(--surface-active); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 256 256" fill="#18181B"><path d="M168,132.69,214.08,115l.33-.13A16,16,0,0,0,213,85.07L52.92,32.8A15.95,15.95,0,0,0,32.8,52.92L85.07,213a15.82,15.82,0,0,0,14.41,11l.78,0a15.84,15.84,0,0,0,14.61-9.59l.13-.33L132.69,168,184,219.31a16,16,0,0,0,22.63,0l12.68-12.68a16,16,0,0,0,0-22.63ZM195.31,208,144,156.69a16,16,0,0,0-26,4.93c0,.11-.09.22-.13.32l-17.65,46L48,48l159.85,52.2-45.95,17.64-.32.13a16,16,0,0,0-4.93,26h0L208,195.31Z"/></svg></button>
+<button aria-label="Hand, navigate only" title="Hand (H)" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 256 256" fill="#3F3F46"><path d="M188,48a27.75,27.75,0,0,0-12,2.71V44a28,28,0,0,0-54.65-8.6A28,28,0,0,0,80,60v64l-3.82-6.13a28,28,0,0,0-48.6,27.82c16,33.77,28.93,57.72,43.72,72.69C86.24,233.54,103.2,240,128,240a88.1,88.1,0,0,0,88-88V76A28,28,0,0,0,188,48Zm12,104a72.08,72.08,0,0,1-72,72c-20.38,0-33.51-4.88-45.33-16.85C69.44,193.74,57.26,171,41.9,138.58a6.36,6.36,0,0,0-.3-.58,12,12,0,0,1,20.79-12,1.76,1.76,0,0,0,.14.23l18.67,30A8,8,0,0,0,96,152V60a12,12,0,0,1,24,0v60a8,8,0,0,0,16,0V44a12,12,0,0,1,24,0v76a8,8,0,0,0,16,0V76a12,12,0,0,1,24,0Z"/></svg></button>
+<span style="width: 1px; height: 24px; background: var(--border); margin: 0 4px"></span>
+<button aria-label="New document" title="Document (D)" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 256 256" fill="#3F3F46"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg></button>
+<button aria-label="New connection" title="Connection (C)" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 256 256" fill="#3F3F46"><path d="M214.64,41.36a32,32,0,0,0-50.2,38.89L80.25,164.44a32.06,32.06,0,0,0-38.89,4.94h0a32,32,0,1,0,50.2,6.37l84.19-84.19a32,32,0,0,0,38.89-50.2Zm-139.33,162a16,16,0,0,1-22.64-22.64h0a16,16,0,0,1,22.63,0h0A16,16,0,0,1,75.31,203.33Zm128-128a16,16,0,1,1,0-22.63A16,16,0,0,1,203.33,75.3Z"/></svg></button>
+<button aria-label="New post-it note" title="Post-it (N)" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 256 256" fill="#3F3F46"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H156.69A15.86,15.86,0,0,0,168,219.31L219.31,168A15.86,15.86,0,0,0,224,156.69V48A16,16,0,0,0,208,32ZM48,48H208V152H160a8,8,0,0,0-8,8v48H48ZM196.69,168,168,196.69V168Z"/></svg></button>
+<a href="Launcher.dc.html" aria-label="Open launcher" style="margin-left: auto; height: 40px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--fg-muted); font-size: 13px; text-decoration: none; padding: 0 12px; display: flex; align-items: center; gap: 10px; min-width: 180px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--fg-body); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px">⌘K</span>Find or run…</a>
+</div>
+
+</div>
 </body>
 </html>

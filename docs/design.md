@@ -258,30 +258,51 @@ boards.
 ### Live preview
 
 ```sh
-pnpm design   # http://localhost:3000, opens Main.dc.html
+pnpm install
+pnpm design
 ```
 
-`pnpm design` serves `docs/design/` with browser-sync and reloads every open browser tab when a file
-there changes. Use it while editing artboards: the owner keeps the page open and watches your
-edits land. Links between artboards (`href="Launcher.dc.html"`) navigate as on the canvas.
+Open the **Local** URL printed by BrowserSync. It uses port 3000 when available and prints the
+next available port otherwise. To request a particular port, run `pnpm design --port 4317`.
+Keep the tab open while editing `docs/design/`. Changes reload the preview automatically.
 
-- [`docs/design/support.js`](design/support.js) is a local stand-in for the canvas tool's runtime.
-  It runs the artboard's `Component.renderVals()` and fills `{{holes}}`, `<sc-for>` and `<sc-if>`.
-  It does not do `<dc-import>`, prototype interactions or tweak panels. If an artboard needs one of
-  those, extend the shim in the same commit. Never publish it to the canvas artifact.
-- Headless check without a browser window:
-  `google-chrome --headless=new --window-size=1440,900 --screenshot=out.png http://localhost:3000/Home.dc.html`
-- Artboard rules: one self-contained HTML file, inline `style="…"`, close every element, keep
-  `<script src="./support.js"></script>` in `<head>` and the `<script type="text/x-dc" data-dc-script>`
-  block at the end. No `innerHTML` or DOM building in the script: markup goes in `<x-dc>`.
+Use the **Artboard** picker to move between all eight screens. **Fit to window** keeps the full
+composition visible. **Actual size** shows the original pixel dimensions with scrollbars.
+**Reset demo** restores the sample data. Edits persist in browser storage for the preview's
+origin, including its port. The preview runs without Tauri, SQLite, or an agent connection.
+
+- **Board:** choose a tool with V / H / D / C / N. Wheel to zoom, drag with Hand to pan, and click
+  the zoom chip to reset the view. Move nodes with Pointer, drag a corner to resize, double-click
+  or press Space to change size, and press Enter on a document to open focus. With Connection
+  active, click the source and destination nodes in order.
+- **Home and Knowledge:** create, organize, and open boards. Filter the library, edit a note, and
+  place the same document on multiple boards. Use Ctrl/Cmd+K to open the launcher, arrow keys to
+  pick a result, Enter to jump, and Escape to return.
+- **Documents and sessions:** edit document text and leave comments in Focus or Node Sizes. Send a
+  sample instruction, compare the fixture patches, and review a session record. Session responses,
+  merge requests, and transcript evidence are fixtures.
+
+### Authoring a prototype
+
+- Edit the matching `*.dc.html` for layout and semantics. These are ordinary HTML files.
+  Use native elements and `<template>` for repeated content. Keep the intended artboard size on
+  `#artboard` and in `canvas.json`.
+- Put shared visual tokens in [`preview.css`](design/preview.css). The desktop equivalents live
+  in `ui/src/board/board.css`. Update the token table here when introducing a new design value.
+- Add interactions in the matching module under [`prototypes/`](design/prototypes/). Each module
+  exports `mount(artboard)`. Use `data-*` attributes for stable interaction hooks, keep state
+  transitions explicit, and update the DOM with native APIs. Put shared fixture data and storage
+  in [`state.js`](design/prototypes/state.js). Describe new interaction states here before
+  porting a prototype into the desktop app.
+- For a new artboard, copy an existing page's head and `#artboard` wrapper, add an entry under
+  `boards` in `canvas.json`, and register its interaction module in
+  [`preview.js`](design/preview.js). The picker reads the canvas metadata.
+- Verify the paths you changed in a browser, including Fit to window, keyboard controls, and
+  Reset demo. Keep new screens at 1440 × 900 unless they are intentionally a smaller component
+  artboard.
 
 ### Rules
 
-- **Tokens live in code** as CSS custom properties (today `ui/src/board/board.css`, `--board-*`,
-  `--node-*`, `--postit-*`). Add new values there under the names above instead of hard-coding
-  hexes, and update the table here in the same commit.
-- **Changing a screen:** edit the matching `docs/design/*.dc.html` with `pnpm design` running and
-  describe the change here. Keep artboards at 1440 × 900.
 - **New patterns** (a new node type, panel, or state) get a section under Components with sizes,
   colours by token name, and states (default, hover, focus, selected, empty, error).
 - Design questions the owner must settle go into a `decision` issue with options and a
