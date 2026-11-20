@@ -18,6 +18,31 @@ struct AppState {
 struct Core {
     store: Store,
     opened: Option<OpenedBoard>,
+    polls: PollSummary,
+}
+
+/// The UI polls every 250 ms. Ticks are counted, not logged; one summary event per window.
+struct PollSummary {
+    window_start: std::time::Instant,
+    ticks: u64,
+    applies: u64,
+}
+
+const POLL_SUMMARY_WINDOW: std::time::Duration = std::time::Duration::from_secs(60);
+
+impl PollSummary {
+    fn new() -> Self {
+        Self { window_start: std::time::Instant::now(), ticks: 0, applies: 0 }
+    }
+
+    fn record(&mut self, applied: bool) {
+        self.ticks += 1;
+        self.applies += u64::from(applied);
+        if self.window_start.elapsed() >= POLL_SUMMARY_WINDOW {
+            tracing::info!(ticks = self.ticks, applies = self.applies, "poll.summary");
+            *self = Self::new();
+        }
+    }
 }
 
 fn lock(state: &AppState) -> Result<std::sync::MutexGuard<'_, Core>, String> {
@@ -98,7 +123,7 @@ async fn save_changes(state: tauri::State<'_, AppState>, docs: Vec<DocChanges>) 
         changes.push((doc.doc_id, bytes));
     }
     let mut core = lock(&state)?;
-    let Core { store, opened } = &mut *core;
+    let Core { store, opened, .. } = &mut *core;
     let opened = opened.as_mut().ok_or("no board is open")?;
     store.apply_changes(opened, &changes).map_err(|e| e.to_string())
 }
@@ -116,20 +141,44 @@ async fn poll_board_changes(
     cursor: i64,
 ) -> Result<BoardUpdates, String> {
     let mut core = lock(&state)?;
-    let Core { store, opened } = &mut *core;
+    let Core { store, opened, polls } = &mut *core;
     let opened = opened.as_mut().filter(|board| board.board.id() == board_id).ok_or("board is no longer open")?;
     let updates = store.poll_board_changes(opened, cursor).map_err(|e| e.to_string())?;
+    polls.record(!updates.docs.is_empty());
     let docs = updates.docs.into_iter()
         .map(|(doc_id, bytes)| DocChanges { doc_id, changes: BASE64.encode(bytes) })
         .collect();
     Ok(BoardUpdates { cursor: updates.cursor, docs })
 }
 
+/// One UI log line or measure, forwarded by the dev UI. Fields are ids, counts and durations only.
+#[cfg(feature = "dev-telemetry")]
+#[derive(Deserialize)]
+struct UiEvent {
+    name: String,
+    #[serde(default)]
+    fields: serde_json::Map<String, serde_json::Value>,
+}
+
+#[cfg(feature = "dev-telemetry")]
+#[tauri::command]
+fn telemetry_log(events: Vec<UiEvent>) {
+    for event in events {
+        let fields = serde_json::Value::Object(event.fields).to_string();
+        tracing::info!(target: "ui", fields = fields.as_str(), "{}", event.name);
+    }
+}
+
+/// Without `dev-telemetry` the command exists so the UI never errors, and does nothing.
+#[cfg(not(feature = "dev-telemetry"))]
+#[tauri::command]
+fn telemetry_log() {}
+
 pub fn run() -> anyhow::Result<()> {
     let store = Store::open_default()?;
     tauri::Builder::default()
-        .manage(AppState { core: Mutex::new(Core { store, opened: None }) })
-        .invoke_handler(tauri::generate_handler![health, open_default_board, save_changes, poll_board_changes])
+        .manage(AppState { core: Mutex::new(Core { store, opened: None, polls: PollSummary::new() }) })
+        .invoke_handler(tauri::generate_handler![health, open_default_board, save_changes, poll_board_changes, telemetry_log])
         .run(tauri::generate_context!())?;
     Ok(())
 }

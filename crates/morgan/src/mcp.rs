@@ -154,13 +154,15 @@ struct CreatedConnection {
 impl MorganMcp {
     #[tool(description = "Report the Morgan version and the state of its local store")]
     fn health(&self) -> Result<Json<Health>, ErrorData> {
-        let status = self.store()?.status().map_err(tool_error)?;
-        Ok(Json(Health {
-            version: morgan_core::VERSION.to_owned(),
-            store_path: status.path.display().to_string(),
-            journal_mode: status.journal_mode,
-            schema_version: status.schema_version,
-        }))
+        traced("health", || {
+            let status = self.store()?.status().map_err(tool_error)?;
+            Ok(Json(Health {
+                version: morgan_core::VERSION.to_owned(),
+                store_path: status.path.display().to_string(),
+                journal_mode: status.journal_mode,
+                schema_version: status.schema_version,
+            }))
+        })
     }
 
     #[tool(
@@ -171,45 +173,47 @@ impl MorganMcp {
         &self,
         Parameters(args): Parameters<BoardArgs>,
     ) -> Result<Json<BoardView>, ErrorData> {
-        let opened = {
-            let mut store = self.store()?;
-            open_board(&mut store, args.board_id.as_deref())?
-        };
-        let nodes = opened
-            .board
-            .nodes()
-            .into_iter()
-            .map(|node| {
-                let text = opened
-                    .contents
-                    .get(&node.content_id)
-                    .map(|content| content.text())
-                    .unwrap_or_default();
-                NodeView {
-                    id: node.id,
-                    kind: node.kind.as_str(),
-                    content_id: node.content_id,
-                    x: node.x,
-                    y: node.y,
-                    w: node.w,
-                    h: node.h,
-                    z: node.z,
-                    mode: node.mode.as_str(),
-                    text,
-                }
-            })
-            .collect();
-        Ok(Json(BoardView {
-            board_id: opened.board.id().to_owned(),
-            title: opened.board.title(),
-            nodes,
-            connections: opened
+        traced("board.read", || {
+            let opened = {
+                let mut store = self.store()?;
+                open_board(&mut store, args.board_id.as_deref())?
+            };
+            let nodes = opened
                 .board
-                .connections()
+                .nodes()
                 .into_iter()
-                .map(ConnectionView::from)
-                .collect(),
-        }))
+                .map(|node| {
+                    let text = opened
+                        .contents
+                        .get(&node.content_id)
+                        .map(|content| content.text())
+                        .unwrap_or_default();
+                    NodeView {
+                        id: node.id,
+                        kind: node.kind.as_str(),
+                        content_id: node.content_id,
+                        x: node.x,
+                        y: node.y,
+                        w: node.w,
+                        h: node.h,
+                        z: node.z,
+                        mode: node.mode.as_str(),
+                        text,
+                    }
+                })
+                .collect();
+            Ok(Json(BoardView {
+                board_id: opened.board.id().to_owned(),
+                title: opened.board.title(),
+                nodes,
+                connections: opened
+                    .board
+                    .connections()
+                    .into_iter()
+                    .map(ConnectionView::from)
+                    .collect(),
+            }))
+        })
     }
 
     #[tool(
@@ -220,12 +224,14 @@ impl MorganMcp {
         &self,
         Parameters(args): Parameters<CreateNodeArgs>,
     ) -> Result<Json<CreatedNode>, ErrorData> {
-        let kind = match args.kind {
-            NewNodeKind::Doc => NodeKind::Doc,
-            NewNodeKind::Postit => NodeKind::PostIt,
-        };
-        let text = args.text.as_deref().unwrap_or_default();
-        self.create_node(args.board_id.as_deref(), kind, text, args.x, args.y)
+        traced("node.create", || {
+            let kind = match args.kind {
+                NewNodeKind::Doc => NodeKind::Doc,
+                NewNodeKind::Postit => NodeKind::PostIt,
+            };
+            let text = args.text.as_deref().unwrap_or_default();
+            self.create_node(args.board_id.as_deref(), kind, text, args.x, args.y)
+        })
     }
 
     #[tool(
@@ -236,13 +242,15 @@ impl MorganMcp {
         &self,
         Parameters(args): Parameters<CreatePostitArgs>,
     ) -> Result<Json<CreatedNode>, ErrorData> {
-        self.create_node(
-            args.board_id.as_deref(),
-            NodeKind::PostIt,
-            &args.text,
-            args.x,
-            args.y,
-        )
+        traced("postit.create", || {
+            self.create_node(
+                args.board_id.as_deref(),
+                NodeKind::PostIt,
+                &args.text,
+                args.x,
+                args.y,
+            )
+        })
     }
 
     #[tool(
@@ -253,17 +261,19 @@ impl MorganMcp {
         &self,
         Parameters(args): Parameters<MoveNodeArgs>,
     ) -> Result<Json<MovedNode>, ErrorData> {
-        let mut store = self.store()?;
-        let mut opened = open_board(&mut store, args.board_id.as_deref())?;
-        opened
-            .board
-            .move_node(&args.node_id, args.x, args.y)
-            .map_err(tool_error)?;
-        store.save(&mut opened).map_err(tool_error)?;
-        Ok(Json(MovedNode {
-            board_id: opened.board.id().to_owned(),
-            node_id: args.node_id,
-        }))
+        traced("node.move", || {
+            let mut store = self.store()?;
+            let mut opened = open_board(&mut store, args.board_id.as_deref())?;
+            opened
+                .board
+                .move_node(&args.node_id, args.x, args.y)
+                .map_err(tool_error)?;
+            store.save(&mut opened).map_err(tool_error)?;
+            Ok(Json(MovedNode {
+                board_id: opened.board.id().to_owned(),
+                node_id: args.node_id,
+            }))
+        })
     }
 
     #[tool(
@@ -274,17 +284,19 @@ impl MorganMcp {
         &self,
         Parameters(args): Parameters<CreateConnectionArgs>,
     ) -> Result<Json<CreatedConnection>, ErrorData> {
-        let mut store = self.store()?;
-        let mut opened = open_board(&mut store, args.board_id.as_deref())?;
-        let connection_id = opened
-            .board
-            .add_connection(&args.from_node, &args.to_node, args.label.as_deref())
-            .map_err(tool_error)?;
-        store.save(&mut opened).map_err(tool_error)?;
-        Ok(Json(CreatedConnection {
-            board_id: opened.board.id().to_owned(),
-            connection_id,
-        }))
+        traced("connection.create", || {
+            let mut store = self.store()?;
+            let mut opened = open_board(&mut store, args.board_id.as_deref())?;
+            let connection_id = opened
+                .board
+                .add_connection(&args.from_node, &args.to_node, args.label.as_deref())
+                .map_err(tool_error)?;
+            store.save(&mut opened).map_err(tool_error)?;
+            Ok(Json(CreatedConnection {
+                board_id: opened.board.id().to_owned(),
+                connection_id,
+            }))
+        })
     }
 
     fn store(&self) -> Result<MutexGuard<'_, Store>, ErrorData> {
@@ -311,6 +323,18 @@ impl MorganMcp {
             content_id,
         }))
     }
+}
+
+/// One span per tool call: tool name, duration and outcome (`ok`, `invalid_params`, `internal_error`).
+fn traced<T>(tool: &'static str, call: impl FnOnce() -> Result<T, ErrorData>) -> Result<T, ErrorData> {
+    let span = tracing::info_span!("mcp.tool_call", tool, outcome = tracing::field::Empty);
+    let result = span.in_scope(call);
+    span.record("outcome", match &result {
+        Ok(_) => "ok",
+        Err(error) if error.code == rmcp::model::ErrorCode::INVALID_PARAMS => "invalid_params",
+        Err(_) => "internal_error",
+    });
+    result
 }
 
 fn open_board(store: &mut Store, board_id: Option<&str>) -> Result<OpenedBoard, ErrorData> {

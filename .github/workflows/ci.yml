@@ -29,6 +29,8 @@ jobs:
             ~/.cargo/git/db
           key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
       - run: cargo test --workspace --locked
+      # Also with the dev-only telemetry sink, so its tests run (stdout stays protocol-only).
+      - run: cargo test --workspace --locked --features morgan/dev-telemetry
 
   rust-headless:
     name: Headless MCP build
@@ -63,3 +65,35 @@ jobs:
       - run: pnpm --filter morgan-ui lint
       - run: pnpm --filter morgan-ui test
       - run: pnpm --filter morgan-ui build
+
+  telemetry:
+    name: Telemetry smoke
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Update stable Rust
+        run: rustup update stable --no-self-update
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            ~/.cargo/git/db
+          key: cargo-telemetry-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Telemetry on - the query tool lists a tool call's span
+        run: |
+          cargo build -p morgan --no-default-features --features dev-telemetry --locked
+          node tools/telemetry/smoke.mjs target/debug/morgan on
+      - name: Release build - env vars set, no telemetry files written
+        run: |
+          cargo build --release -p morgan --no-default-features --locked
+          node tools/telemetry/smoke.mjs target/release/morgan off

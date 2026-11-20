@@ -47,6 +47,8 @@ impl Store {
                 docs: Vec::new(),
             });
         }
+        // Only a poll that finds new rows is traced; idle 250 ms ticks stay silent.
+        let _span = tracing::info_span!("core.poll_apply", from_seq = cursor, to_seq = latest).entered();
 
         let board_id = opened.board.id().to_owned();
         let mut deltas = HashMap::<String, Vec<u8>>::new();

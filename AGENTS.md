@@ -10,6 +10,9 @@ http://localhost:3000 with live reload, so the owner watches design edits as you
 (details in docs/design.md, "Live preview"). Extracted from the UI canvases:
 https://claude.ai/artifact/XjPCwmyxfwtkEWKxqzdnhC#page-dcb81aee8d83
 
+Telemetry: [docs/telemetry.md](docs/telemetry.md) (dev-only spans and logs, `pnpm telemetry`). Check it before
+and after perf-sensitive changes.
+
 ## Development instructions
 
 Keep work on the branch `develop`. Do not switch from branches. If you are on a Git branch that is not `develop`, switch to `develop` and pull from origin before write any code.

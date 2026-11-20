@@ -2,12 +2,20 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod mcp;
+mod telemetry;
 #[cfg(feature = "gui")]
 mod app;
 
 fn main() -> std::process::ExitCode {
     // `morgan mcp` must never create a window, so dispatch before any GUI setup.
-    let result = match std::env::args().nth(1).as_deref() {
+    let command = std::env::args().nth(1);
+    // Held until exit so the telemetry writer flushes. A no-op without `dev-telemetry`.
+    let _telemetry = match command.as_deref() {
+        Some("mcp") => Some(telemetry::init(telemetry::Process::Mcp)),
+        None => Some(telemetry::init(telemetry::Process::App)),
+        Some(_) => None,
+    };
+    let result = match command.as_deref() {
         Some("mcp") => mcp::run(),
         Some("--version") => {
             println!("morgan {}", morgan_core::VERSION);

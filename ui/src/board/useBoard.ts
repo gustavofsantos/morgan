@@ -7,6 +7,7 @@ import { fromBase64, toBase64 } from './base64'
 import type { BoardDoc, ContentDoc } from './model'
 import { BoardReplicas, type LoadedBoard } from './replicas'
 import { saveMachine } from './saveMachine'
+import { reportEvent, startFrameMetrics } from '../telemetry'
 
 export type { LoadedBoard } from './replicas'
 
@@ -20,10 +21,16 @@ export type BoardState =
   | { kind: 'error'; message: string }
 
 async function loadDefaultBoard(): Promise<{ replicas: BoardReplicas; cursor: number }> {
+  const started = performance.now()
   const [snapshot] = await Promise.all([invoke<BoardSnapshot>('open_default_board'), automergeReady])
   const contents = new Map<string, A.Doc<ContentDoc>>()
   for (const [id, bytes] of Object.entries(snapshot.contents)) contents.set(id, A.load<ContentDoc>(fromBase64(bytes)))
   const replicas = new BoardReplicas({ id: snapshot.boardId, doc: A.load<BoardDoc>(fromBase64(snapshot.board)), contents })
+  reportEvent('ui.board_open', {
+    duration_ms: Math.round(performance.now() - started),
+    board_id: snapshot.boardId,
+    docs: contents.size + 1,
+  })
   return { replicas, cursor: snapshot.cursor }
 }
 
@@ -46,10 +53,12 @@ export function useDefaultBoard(): BoardState {
     if (!isTauri()) return
     let cancelled = false
     let interval: number | undefined
+    let stopFrameMetrics = () => {}
     loadDefaultBoard()
       .then(({ replicas, cursor }) => {
         if (cancelled) return
         setState({ kind: 'ready', replicas })
+        stopFrameMetrics = startFrameMetrics()
         const boardId = replicas.snapshot().id
         let polling = false
         interval = window.setInterval(async () => {
@@ -71,6 +80,7 @@ export function useDefaultBoard(): BoardState {
     return () => {
       cancelled = true
       window.clearInterval(interval)
+      stopFrameMetrics()
     }
   }, [])
   return state

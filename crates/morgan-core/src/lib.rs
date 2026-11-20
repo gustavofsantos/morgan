@@ -128,6 +128,7 @@ impl Store {
 
     /// Opens the board shown at launch, creating and seeding it on first use.
     pub fn open_default_board(&mut self) -> Result<OpenedBoard> {
+        let _span = tracing::info_span!("core.open_default_board").entered();
         if let Some(board_id) = self.default_board_id()? {
             return self.open_board(&board_id);
         }
@@ -160,6 +161,7 @@ impl Store {
     }
 
     pub fn open_board(&self, board_id: &str) -> Result<OpenedBoard> {
+        let _span = tracing::info_span!("core.open_board", board_id).entered();
         let is_board: bool = self.conn.query_row(
             "SELECT EXISTS (SELECT 1 FROM docs WHERE id = ?1 AND kind = 'board')",
             [board_id],
@@ -193,10 +195,12 @@ impl Store {
     /// Sending the same blob again stores nothing, so the UI can retry freely.
     /// On error nothing is stored and the opened board is unchanged.
     pub fn apply_changes(&mut self, opened: &mut OpenedBoard, changes: &[(String, Vec<u8>)]) -> Result<()> {
+        let _span = tracing::info_span!("core.apply_changes", docs = changes.len()).entered();
         // Validate every doc on a copy first, so one bad blob changes nothing.
         let mut board = None;
         let mut contents: Vec<Content> = Vec::new();
         for (doc_id, bytes) in changes {
+            let _apply = tracing::debug_span!("automerge.apply", doc_id, bytes = bytes.len()).entered();
             if doc_id == opened.board.id() {
                 let tracked = board.get_or_insert_with(|| TrackedDoc::clone_of(&opened.board.tracked));
                 tracked.apply_incremental(bytes)?;
@@ -232,6 +236,7 @@ impl Store {
 
     /// Appends every unsaved change of the board and its content docs, atomically.
     pub fn save(&mut self, opened: &mut OpenedBoard) -> Result<()> {
+        let _span = tracing::info_span!("core.save").entered();
         self.save_with(opened, |_| Ok(()))
     }
 
@@ -240,15 +245,24 @@ impl Store {
         opened: &mut OpenedBoard,
         extra: impl FnOnce(&rusqlite::Transaction<'_>) -> Result<()>,
     ) -> Result<()> {
+        let span = tracing::info_span!("store.write_tx", docs = tracing::field::Empty, bytes = tracing::field::Empty);
+        let _entered = span.enter();
         let tx = self.conn.transaction()?;
+        let mut appended = Appended::default();
         // Contents first: a board never points at a content doc the store lacks.
         for content in opened.contents.values_mut() {
             let kind = content.kind().map(NodeKind::as_str).unwrap_or("unknown");
-            append_changes(&tx, content.tracked_mut(), kind)?;
+            append_changes(&tx, content.tracked_mut(), kind, &mut appended)?;
         }
-        append_changes(&tx, opened.board.tracked_mut(), "board")?;
+        append_changes(&tx, opened.board.tracked_mut(), "board", &mut appended)?;
         extra(&tx)?;
         tx.commit()?;
+        span.record("docs", appended.docs);
+        span.record("bytes", appended.bytes);
+        // One event per commit, after it is visible, so an agent can match this `seq` to the app's apply.
+        if let Some((first, last)) = appended.seq {
+            tracing::info!(seq_first = first, seq_last = last, docs = appended.docs, "doc_changes.append");
+        }
         for content in opened.contents.values_mut() {
             content.tracked_mut().mark_saved();
         }
@@ -281,7 +295,17 @@ fn replay_doc(conn: &Connection, doc_id: &str) -> Result<automerge::AutoCommit> 
     Ok(doc)
 }
 
-fn append_changes(tx: &Transaction<'_>, doc: &mut TrackedDoc, kind: &str) -> Result<()> {
+/// What one write transaction appended to `doc_changes`.
+#[derive(Default)]
+struct Appended {
+    docs: usize,
+    bytes: usize,
+    /// Lowest and highest `seq` written.
+    seq: Option<(i64, i64)>,
+}
+
+fn append_changes(tx: &Transaction<'_>, doc: &mut TrackedDoc, kind: &str, appended: &mut Appended) -> Result<()> {
+    let _span = tracing::debug_span!("automerge.save", doc_id = doc.id()).entered();
     if doc.is_new() {
         tx.execute("INSERT INTO docs (id, kind) VALUES (?1, ?2)", params![doc.id(), kind])?;
     }
@@ -289,6 +313,11 @@ fn append_changes(tx: &Transaction<'_>, doc: &mut TrackedDoc, kind: &str) -> Res
     if !bytes.is_empty() {
         tx.execute("INSERT INTO doc_changes (doc_id, bytes) VALUES (?1, ?2)", params![doc.id(), bytes])?;
         compact_if_needed(tx, doc.id())?;
+        // After compaction, the last row is the snapshot that replaced the appended one.
+        let seq = tx.last_insert_rowid();
+        appended.docs += 1;
+        appended.bytes += bytes.len();
+        appended.seq = Some(appended.seq.map_or((seq, seq), |(first, last)| (first.min(seq), last.max(seq))));
     }
     Ok(())
 }
@@ -305,6 +334,14 @@ fn compact_if_needed(tx: &Transaction<'_>, doc_id: &str) -> Result<()> {
         return Ok(());
     }
 
+    let span = tracing::info_span!(
+        "store.compaction",
+        doc_id,
+        rows_folded = tracing::field::Empty,
+        bytes_before = tracing::field::Empty,
+        bytes_after = tracing::field::Empty
+    );
+    let _entered = span.enter();
     // The append already holds the SQLite write lock. Replay the store rather than the
     // caller's replica, which might not have seen another process's latest changes.
     let mut doc = replay_doc(tx, doc_id)?;
@@ -313,6 +350,14 @@ fn compact_if_needed(tx: &Transaction<'_>, doc_id: &str) -> Result<()> {
         return Err(Error::MissingDeps { doc_id: doc_id.to_owned(), count: missing.len() });
     }
     let snapshot = doc.save();
+    let (rows, bytes_before): (i64, i64) = tx.query_row(
+        "SELECT COUNT(*), COALESCE(SUM(LENGTH(bytes)), 0) FROM doc_changes WHERE doc_id = ?1",
+        [doc_id],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    span.record("rows_folded", rows);
+    span.record("bytes_before", bytes_before);
+    span.record("bytes_after", snapshot.len());
     tx.execute("DELETE FROM doc_changes WHERE doc_id = ?1", [doc_id])?;
     // A fresh sequence lets a poller merge the snapshot even if it missed any removed rows.
     tx.execute("INSERT INTO doc_changes (doc_id, bytes) VALUES (?1, ?2)", params![doc_id, snapshot])?;
