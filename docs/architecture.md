@@ -50,6 +50,15 @@ of the CRDT schema.
 The editor (ProseMirror) is a view bound to the doc structure; it never owns the data. Concurrent
 edits from the UI and another peer converge without locks.
 
+**Editor binding: custom.** Morgan writes its own ProseMirror binding over the `blocks` map
+(spike #15). `@automerge/prosemirror` keeps the body as one rich-text object, so a block move is a
+delete plus reinsert and a peer's concurrent edit lands in the neighbouring block. The custom binding
+moves a block by writing only its `order` key. Rules found in the spike: `order` and `type` are
+`ImmutableString` (plain strings become Text and interleave on concurrent moves); remote merges are
+applied with `addToHistory=false` so undo never reverts a peer's edit; in-block text steps map to
+`Automerge.splice`; ProseMirror-side block moves must be mapped to `order` changes (not done in the
+spike); table columns need their own identity.
+
 Every UI interaction (select, drag, resize, connect, edit, ⌘K) is an explicit **XState v5** machine,
 unit-tested without the DOM.
 
