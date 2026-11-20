@@ -1,0 +1,51 @@
+/* Board tokens follow the "Board" artboard in the UI canvases. */
+.board {
+  --board-bg: #fafaf8;
+  --board-dot: #d6d6d1;
+  --node-bg: #ffffff;
+  --node-border: #e4e4e0;
+  --node-fg: #18181b;
+  --node-muted: #52525b;
+  --node-line: #edede9;
+  --postit-bg: #fff4c2;
+  --postit-border: #e8d98a;
+  --postit-fg: #3f3f2a;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--board-bg);
+  background-image: radial-gradient(var(--board-dot) 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--node-fg);
+  font-family: Inter, system-ui, sans-serif;
+}
+.board__world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.board__empty { position: absolute; inset: 0; margin: auto; height: fit-content; text-align: center; color: var(--node-muted); font-size: 13px; }
+.node { position: absolute; left: 0; top: 0; box-sizing: border-box; }
+.node--doc {
+  background: var(--node-bg);
+  border: 1px solid var(--node-border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+.node__header { display: flex; align-items: center; gap: 8px; color: var(--node-muted); }
+.node__title { font-size: 13px; font-weight: 600; color: var(--node-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.node__preview { display: flex; flex-direction: column; gap: 7px; }
+.node__preview span { height: 6px; border-radius: 3px; background: var(--node-line); }
+.node--postit {
+  background: var(--postit-bg);
+  border: 1px solid var(--postit-border);
+  border-radius: 4px;
+  padding: 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--postit-fg);
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.node__placeholder { color: color-mix(in srgb, var(--postit-fg) 55%, transparent); }

@@ -1,12 +1,16 @@
 //! Morgan core: the library shared by the desktop app and `morgan mcp`.
 //!
-//! M0 scope: locate the app data folder and open the SQLite store in WAL mode.
-//! The CRDT library, canvas and MCP access mode are still open decisions
-//! (see the engineering doc), so nothing here depends on them yet.
+//! Boards and their content are Automerge docs. The store keeps each doc as an
+//! append-only log of Automerge change blobs in SQLite (WAL), so the app and
+//! `morgan mcp` can both write without a daemon.
 
 use std::path::{Path, PathBuf};
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension, params};
+
+pub mod board;
+
+use board::{Board, Content, NodeKind, OpenedBoard, TrackedDoc};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -27,6 +31,12 @@ pub enum Error {
     Sqlite(#[from] rusqlite::Error),
     #[error("store schema version {found} is newer than this build supports ({supported})")]
     SchemaTooNew { found: i64, supported: i64 },
+    #[error("automerge: {0}")]
+    Automerge(#[from] automerge::AutomergeError),
+    #[error("malformed document: {0}")]
+    MalformedDoc(String),
+    #[error("document {0} is not in the store")]
+    DocMissing(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -43,7 +53,22 @@ pub fn data_dir() -> Result<PathBuf> {
 }
 
 /// Ordered schema migrations; index + 1 is the schema version it produces.
-const MIGRATIONS: &[&str] = &["CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);"];
+const MIGRATIONS: &[&str] = &[
+    "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
+    // Each doc is the concatenation of its change blobs, in `seq` order.
+    "CREATE TABLE docs (id TEXT PRIMARY KEY, kind TEXT NOT NULL);
+     CREATE TABLE doc_changes (
+       seq INTEGER PRIMARY KEY AUTOINCREMENT,
+       doc_id TEXT NOT NULL REFERENCES docs(id),
+       bytes BLOB NOT NULL
+     );
+     CREATE INDEX doc_changes_by_doc ON doc_changes (doc_id, seq);",
+];
+
+const DEFAULT_BOARD_KEY: &str = "default_board";
+const DEFAULT_BOARD_TITLE: &str = "My board";
+const SEED_DOC_TITLE: &str = "Getting started";
+const SEED_POSTIT_TEXT: &str = "D adds a doc, N a post-it. Drag to move, scroll to pan, ⌘-scroll to zoom.";
 
 pub struct Store {
     conn: Connection,
@@ -86,6 +111,85 @@ impl Store {
         &self.path
     }
 
+    /// Opens the board shown at launch, creating and seeding it on first use.
+    pub fn open_default_board(&mut self) -> Result<OpenedBoard> {
+        let existing: Option<String> = self
+            .conn
+            .query_row("SELECT value FROM meta WHERE key = ?1", [DEFAULT_BOARD_KEY], |row| row.get(0))
+            .optional()?;
+        match existing {
+            Some(board_id) => self.open_board(&board_id),
+            None => self.create_default_board(),
+        }
+    }
+
+    fn create_default_board(&mut self) -> Result<OpenedBoard> {
+        let mut opened = OpenedBoard { board: Board::create(DEFAULT_BOARD_TITLE)?, contents: Default::default() };
+        opened.try_add_node(NodeKind::Doc, SEED_DOC_TITLE, 0.0, 0.0)?;
+        opened.try_add_node(NodeKind::PostIt, SEED_POSTIT_TEXT, 340.0, 40.0)?;
+        let board_id = opened.board.id().to_owned();
+        self.save_with(&mut opened, |tx| {
+            tx.execute("INSERT INTO meta (key, value) VALUES (?1, ?2)", params![DEFAULT_BOARD_KEY, board_id])?;
+            Ok(())
+        })?;
+        Ok(opened)
+    }
+
+    pub fn open_board(&self, board_id: &str) -> Result<OpenedBoard> {
+        let board = Board { tracked: self.load_doc(board_id)? };
+        let mut contents = std::collections::HashMap::new();
+        for node in board.nodes() {
+            if contents.contains_key(&node.content_id) {
+                continue;
+            }
+            let content = Content { tracked: self.load_doc(&node.content_id)? };
+            contents.insert(node.content_id, content);
+        }
+        Ok(OpenedBoard { board, contents })
+    }
+
+    fn load_doc(&self, doc_id: &str) -> Result<TrackedDoc> {
+        let mut statement = self.conn.prepare_cached("SELECT bytes FROM doc_changes WHERE doc_id = ?1 ORDER BY seq")?;
+        let mut rows = statement.query([doc_id])?;
+        let mut doc = automerge::AutoCommit::new();
+        let mut found = false;
+        while let Some(row) = rows.next()? {
+            let bytes: Vec<u8> = row.get(0)?;
+            doc.load_incremental(&bytes)?;
+            found = true;
+        }
+        if !found {
+            return Err(Error::DocMissing(doc_id.to_owned()));
+        }
+        Ok(TrackedDoc::loaded(doc_id.to_owned(), doc))
+    }
+
+    /// Appends every unsaved change of the board and its content docs, atomically.
+    pub fn save(&mut self, opened: &mut OpenedBoard) -> Result<()> {
+        self.save_with(opened, |_| Ok(()))
+    }
+
+    fn save_with(
+        &mut self,
+        opened: &mut OpenedBoard,
+        extra: impl FnOnce(&rusqlite::Transaction<'_>) -> Result<()>,
+    ) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        // Contents first: a board never points at a content doc the store lacks.
+        for content in opened.contents.values_mut() {
+            let kind = content.kind().map(NodeKind::as_str).unwrap_or("unknown");
+            append_changes(&tx, content.tracked_mut(), kind)?;
+        }
+        append_changes(&tx, opened.board.tracked_mut(), "board")?;
+        extra(&tx)?;
+        tx.commit()?;
+        for content in opened.contents.values_mut() {
+            content.tracked_mut().mark_saved();
+        }
+        opened.board.tracked_mut().mark_saved();
+        Ok(())
+    }
+
     pub fn status(&self) -> Result<StoreStatus> {
         Ok(StoreStatus {
             path: self.path.clone(),
@@ -93,6 +197,17 @@ impl Store {
             schema_version: self.conn.pragma_query_value(None, "user_version", |row| row.get(0))?,
         })
     }
+}
+
+fn append_changes(tx: &rusqlite::Transaction<'_>, doc: &mut TrackedDoc, kind: &str) -> Result<()> {
+    if doc.is_new() {
+        tx.execute("INSERT INTO docs (id, kind) VALUES (?1, ?2)", params![doc.id(), kind])?;
+    }
+    let bytes = doc.unsaved_changes();
+    if !bytes.is_empty() {
+        tx.execute("INSERT INTO doc_changes (doc_id, bytes) VALUES (?1, ?2)", params![doc.id(), bytes])?;
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

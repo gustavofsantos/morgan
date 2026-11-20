@@ -1,0 +1,307 @@
+//! Boards and their content docs as Automerge documents.
+//!
+//! Board doc: `{ meta: {title}, nodes: {<id>: Node}, connections: {} }`.
+//! Nodes live in a map keyed by id (not a list), so moving one is a field
+//! update and never a delete + reinsert (see the CRDT spike, 2026-11-20).
+//! Each node points at its own content doc by `content_id`.
+
+use std::collections::HashMap;
+
+use automerge::{AutoCommit, ChangeHash, ObjId, ObjType, ROOT, ReadDoc, ScalarValue, Value, transaction::Transactable};
+
+use crate::{Error, Result};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NodeKind {
+    Doc,
+    PostIt,
+}
+
+impl NodeKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            NodeKind::Doc => "doc",
+            NodeKind::PostIt => "postit",
+        }
+    }
+
+    fn parse(value: &str) -> Option<Self> {
+        match value {
+            "doc" => Some(NodeKind::Doc),
+            "postit" => Some(NodeKind::PostIt),
+            _ => None,
+        }
+    }
+
+    /// Size a new node gets: the "minimized" default from the UI canvases.
+    pub fn default_size(self) -> (f64, f64) {
+        match self {
+            NodeKind::Doc => (290.0, 230.0),
+            NodeKind::PostIt => (180.0, 150.0),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NodeMode {
+    Minimized,
+    Expanded,
+}
+
+impl NodeMode {
+    fn as_str(self) -> &'static str {
+        match self {
+            NodeMode::Minimized => "minimized",
+            NodeMode::Expanded => "expanded",
+        }
+    }
+
+    fn parse(value: &str) -> Option<Self> {
+        match value {
+            "minimized" => Some(NodeMode::Minimized),
+            "expanded" => Some(NodeMode::Expanded),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Node {
+    pub id: String,
+    pub kind: NodeKind,
+    pub content_id: String,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub mode: NodeMode,
+    /// Stacking order as a fractional-index string; higher draws on top.
+    pub z: String,
+}
+
+/// An Automerge doc plus the heads already written to the store,
+/// so a save appends only what is new.
+pub struct TrackedDoc {
+    id: String,
+    doc: AutoCommit,
+    saved_heads: Vec<ChangeHash>,
+    is_new: bool,
+}
+
+impl TrackedDoc {
+    fn created(id: String, doc: AutoCommit) -> Self {
+        Self { id, doc, saved_heads: Vec::new(), is_new: true }
+    }
+
+    pub(crate) fn loaded(id: String, mut doc: AutoCommit) -> Self {
+        let saved_heads = doc.get_heads();
+        Self { id, doc, saved_heads, is_new: false }
+    }
+
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    pub fn is_new(&self) -> bool {
+        self.is_new
+    }
+
+    /// Full document bytes, for handing a replica to the UI.
+    pub fn save_full(&mut self) -> Vec<u8> {
+        self.doc.save()
+    }
+
+    /// Changes not yet in the store; empty when there are none.
+    pub(crate) fn unsaved_changes(&mut self) -> Vec<u8> {
+        self.doc.save_after(&self.saved_heads)
+    }
+
+    pub(crate) fn mark_saved(&mut self) {
+        self.saved_heads = self.doc.get_heads();
+        self.is_new = false;
+    }
+}
+
+pub struct Board {
+    pub(crate) tracked: TrackedDoc,
+}
+
+impl Board {
+    pub(crate) fn create(title: &str) -> Result<Self> {
+        let mut doc = AutoCommit::new();
+        let meta = doc.put_object(ROOT, "meta", ObjType::Map)?;
+        doc.put(&meta, "title", title)?;
+        doc.put_object(ROOT, "nodes", ObjType::Map)?;
+        doc.put_object(ROOT, "connections", ObjType::Map)?;
+        Ok(Self { tracked: TrackedDoc::created(new_id(), doc) })
+    }
+
+    pub fn id(&self) -> &str {
+        self.tracked.id()
+    }
+
+    pub fn tracked_mut(&mut self) -> &mut TrackedDoc {
+        &mut self.tracked
+    }
+
+    fn nodes_obj(&self) -> Result<ObjId> {
+        map_at(&self.tracked.doc, &ROOT, "nodes")
+    }
+
+    pub(crate) fn insert_node(&mut self, kind: NodeKind, content_id: &str, x: f64, y: f64) -> Result<String> {
+        let nodes = self.nodes_obj()?;
+        let z = self.next_z();
+        let (w, h) = kind.default_size();
+        let id = new_id();
+        let doc = &mut self.tracked.doc;
+        let node = doc.put_object(&nodes, id.as_str(), ObjType::Map)?;
+        doc.put(&node, "kind", kind.as_str())?;
+        doc.put(&node, "content_id", content_id)?;
+        doc.put(&node, "x", x)?;
+        doc.put(&node, "y", y)?;
+        doc.put(&node, "w", w)?;
+        doc.put(&node, "h", h)?;
+        doc.put(&node, "mode", NodeMode::Minimized.as_str())?;
+        doc.put(&node, "z", z.as_str())?;
+        Ok(id)
+    }
+
+    /// Nodes in drawing order (lowest `z` first). Malformed entries are skipped:
+    /// a peer with a newer schema must not make the board unreadable.
+    pub fn nodes(&self) -> Vec<Node> {
+        let Ok(nodes_obj) = self.nodes_obj() else { return Vec::new() };
+        let doc = &self.tracked.doc;
+        let mut nodes: Vec<Node> = doc
+            .map_range(&nodes_obj, ..)
+            .filter_map(|item| {
+                let automerge::ValueRef::Object(ObjType::Map) = item.value else { return None };
+                read_node(doc, item.key.to_string(), &item.id())
+            })
+            .collect();
+        nodes.sort_by(|a, b| a.z.cmp(&b.z).then_with(|| a.id.cmp(&b.id)));
+        nodes
+    }
+
+    /// A `z` above every existing node. Single-character steps are enough until
+    /// reordering lands; then this becomes a real fractional index.
+    fn next_z(&self) -> String {
+        let top = self.nodes().into_iter().map(|n| n.z).max();
+        match top {
+            None => "a0".to_owned(),
+            Some(z) => format!("{z}0"),
+        }
+    }
+}
+
+fn read_node(doc: &AutoCommit, id: String, obj: &ObjId) -> Option<Node> {
+    Some(Node {
+        kind: NodeKind::parse(&get_str(doc, obj, "kind")?)?,
+        content_id: get_str(doc, obj, "content_id")?,
+        x: get_f64(doc, obj, "x")?,
+        y: get_f64(doc, obj, "y")?,
+        w: get_f64(doc, obj, "w")?,
+        h: get_f64(doc, obj, "h")?,
+        mode: NodeMode::parse(&get_str(doc, obj, "mode")?)?,
+        z: get_str(doc, obj, "z")?,
+        id,
+    })
+}
+
+/// A node's content: a doc (title for now; blocks arrive in M1.2) or a post-it (text).
+pub struct Content {
+    pub(crate) tracked: TrackedDoc,
+}
+
+impl Content {
+    pub(crate) fn create(kind: NodeKind, text: &str) -> Result<Self> {
+        let mut doc = AutoCommit::new();
+        doc.put(ROOT, "kind", kind.as_str())?;
+        let field = Self::text_field(kind);
+        let text_obj = doc.put_object(ROOT, field, ObjType::Text)?;
+        doc.splice_text(&text_obj, 0, 0, text)?;
+        Ok(Self { tracked: TrackedDoc::created(new_id(), doc) })
+    }
+
+    fn text_field(kind: NodeKind) -> &'static str {
+        match kind {
+            NodeKind::Doc => "title",
+            NodeKind::PostIt => "text",
+        }
+    }
+
+    pub fn id(&self) -> &str {
+        self.tracked.id()
+    }
+
+    pub fn tracked_mut(&mut self) -> &mut TrackedDoc {
+        &mut self.tracked
+    }
+
+    pub fn kind(&self) -> Option<NodeKind> {
+        NodeKind::parse(&get_str(&self.tracked.doc, &ROOT, "kind")?)
+    }
+
+    /// Doc title, or a post-it's first line.
+    pub fn title(&self) -> String {
+        let Some(kind) = self.kind() else { return String::new() };
+        let doc = &self.tracked.doc;
+        let text = match doc.get(ROOT, Self::text_field(kind)) {
+            Ok(Some((Value::Object(ObjType::Text), obj))) => doc.text(&obj).unwrap_or_default(),
+            _ => String::new(),
+        };
+        text.lines().next().unwrap_or_default().to_owned()
+    }
+}
+
+/// A board with every content doc its nodes point at.
+pub struct OpenedBoard {
+    pub board: Board,
+    pub contents: HashMap<String, Content>,
+}
+
+impl OpenedBoard {
+    /// Adds a node with a new, empty content doc. Nothing is stored until `Store::save`.
+    pub fn add_node(&mut self, kind: NodeKind, x: f64, y: f64) -> String {
+        self.try_add_node(kind, "", x, y).expect("adding to a well-formed board cannot fail")
+    }
+
+    pub(crate) fn try_add_node(&mut self, kind: NodeKind, text: &str, x: f64, y: f64) -> Result<String> {
+        let content = Content::create(kind, text)?;
+        let node_id = self.board.insert_node(kind, content.id(), x, y)?;
+        self.contents.insert(content.id().to_owned(), content);
+        Ok(node_id)
+    }
+}
+
+pub(crate) fn new_id() -> String {
+    uuid::Uuid::new_v4().to_string()
+}
+
+fn map_at(doc: &AutoCommit, parent: &ObjId, key: &str) -> Result<ObjId> {
+    match doc.get(parent, key)? {
+        Some((Value::Object(ObjType::Map), obj)) => Ok(obj),
+        _ => Err(Error::MalformedDoc(format!("missing map `{key}`"))),
+    }
+}
+
+fn get_str(doc: &AutoCommit, obj: &ObjId, key: &str) -> Option<String> {
+    match doc.get(obj, key).ok()?? {
+        (Value::Scalar(s), _) => match s.as_ref() {
+            ScalarValue::Str(text) => Some(text.to_string()),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn get_f64(doc: &AutoCommit, obj: &ObjId, key: &str) -> Option<f64> {
+    match doc.get(obj, key).ok()?? {
+        (Value::Scalar(s), _) => match s.as_ref() {
+            ScalarValue::F64(v) => Some(*v),
+            ScalarValue::Int(v) => Some(*v as f64),
+            ScalarValue::Uint(v) => Some(*v as f64),
+            _ => None,
+        },
+        _ => None,
+    }
+}
