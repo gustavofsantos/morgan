@@ -3,6 +3,28 @@
 Local-first desktop app for boards, documents and tags, with an MCP server so Claude Code can work on them.
 Design: see the engineering doc linked in `AGENTS.md`.
 
+## Install the MCP server
+
+Needs Rust (stable) and Claude Code. From a checkout:
+
+```sh
+git clone git@github.com:gustavofsantos/morgan.git
+cd morgan
+./install.sh
+```
+
+It builds the headless `morgan` binary (no GUI libraries needed), puts it in `~/.local/bin`, and
+registers it with Claude Code for all your projects (`claude mcp add --scope user morgan -- ~/.local/bin/morgan mcp`).
+Run it again to upgrade. Start a new Claude Code session and check with `claude mcp list`.
+
+| Option | What |
+| --- | --- |
+| `--dir DIR` | Where to put the binary (default: `~/.local/bin`) |
+| `--scope SCOPE` | Claude Code scope: `user`, `local` or `project` (default: `user`) |
+| `--no-register` | Only install the binary; skip `claude mcp add` |
+
+Remove it with `claude mcp remove --scope user morgan && rm ~/.local/bin/morgan`.
+
 ## Layout
 
 | Path | What |
@@ -31,4 +53,5 @@ cargo run -p morgan -- mcp   # MCP server on stdio
 cargo build -p morgan --no-default-features   # headless build: MCP server only, no GUI libraries
 ```
 
-Register with Claude Code: `claude mcp add morgan -- /path/to/morgan mcp`.
+Register a development build with Claude Code: `claude mcp add morgan -- /path/to/morgan mcp`
+(or use `./install.sh`, above).
