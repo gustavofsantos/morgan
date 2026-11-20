@@ -3,7 +3,7 @@ import { useDefaultBoard } from './board/useBoard'
 
 export default function App() {
   const state = useDefaultBoard()
-  if (state.kind === 'ready') return <Board board={state.board} />
+  if (state.kind === 'ready') return <Board replicas={state.replicas} />
   return (
     <main className="shell" aria-live="polite">
       {state.kind === 'error' ? (

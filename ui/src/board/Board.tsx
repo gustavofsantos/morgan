@@ -1,5 +1,6 @@
 import { contentTitle, postitText, readNodes, type BoardNode } from './model'
-import type { LoadedBoard } from './useBoard'
+import type { BoardReplicas } from './replicas'
+import { useBoardSession, type LoadedBoard } from './useBoard'
 import { useViewport } from './useViewport'
 import { Toolbar, ZoomLabel } from './Toolbar'
 import './board.css'
@@ -39,7 +40,8 @@ function NodeView({ node, board }: { node: BoardNode; board: LoadedBoard }) {
   )
 }
 
-export function Board({ board }: { board: LoadedBoard }) {
+export function Board({ replicas }: { replicas: BoardReplicas }) {
+  const { board, saveError } = useBoardSession(replicas)
   const nodes = readNodes(board.doc)
   const { actor, boardRef, worldRef } = useViewport()
   const title = board.doc.meta?.title || 'Board'
@@ -54,6 +56,11 @@ export function Board({ board }: { board: LoadedBoard }) {
       <div className="board__chip board__title" data-board-chrome>
         {title}
       </div>
+      {saveError && (
+        <div className="board__chip board__save-error" role="status" data-board-chrome title={saveError}>
+          Not saved yet. Your changes are kept; retrying.
+        </div>
+      )}
       <ZoomLabel actor={actor} />
       <Toolbar actor={actor} />
     </main>
