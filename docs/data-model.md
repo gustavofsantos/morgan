@@ -50,9 +50,9 @@ Doc body shape:
 ```
 doc (Automerge)
 └─ blocks: Map<block id, Map>
-   ├─ { order: "a0", type: "heading",   attrs: {level: 2}, text: Text }
+   ├─ { order: "a0", type: "heading",   attrs: {level: 2}, text: Text }  (archived_at optional)
    ├─ { order: "a1", type: "paragraph", text: Text }
-   └─ { order: "a2", type: "table", rows: Map<row id, Map{ order, cells: List<Text> }> }
+   └─ { order: "a2", type: "table", rows: Map<row id, Map{ order, cells: Map<column key, Text> }> }
 ```
 
 ## SQLite tables
@@ -96,3 +96,9 @@ room to insert before a suffix and keeps existing keys such as `a0` and `a00` in
 equal keys by entity id, using ordinal string comparison. If frequent insertions make keys
 long, re-space the siblings by assigning fresh keys in their current order. Coordinate that
 maintenance with other writers so it does not supersede a concurrent move.
+
+Block types: `paragraph`, `heading`, `list_item`, `code`, `table`. Readers skip blocks with an
+unknown type or a missing or invalid `order`. Table cells are keyed by a column key, not list
+position, so rows can gain cells without index shifts. `order` and `type` are scalar strings: JS
+peers write them as `ImmutableString`, or Automerge makes them Text and concurrent moves
+interleave characters (spike #15). Text offsets count Unicode code points.

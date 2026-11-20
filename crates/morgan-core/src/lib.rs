@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
+pub mod blocks;
 pub mod board;
 pub mod fractional;
 mod live_log;
@@ -467,6 +468,9 @@ pub struct StoreStatus {
 
 #[cfg(test)]
 mod compaction_tests;
+
+#[cfg(test)]
+mod blocks_tests;
 
 #[cfg(test)]
 mod tests;

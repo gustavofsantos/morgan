@@ -166,6 +166,21 @@ impl TrackedDoc {
         Ok(())
     }
 
+    pub(crate) fn doc(&self) -> &AutoCommit {
+        &self.doc
+    }
+
+    pub(crate) fn doc_mut(&mut self) -> &mut AutoCommit {
+        &mut self.doc
+    }
+
+    /// Merges another replica of the same doc into this one.
+    #[cfg(test)]
+    pub(crate) fn merge_from(&mut self, other: &mut Self) -> Result<()> {
+        self.doc.merge(&mut other.doc)?;
+        Ok(())
+    }
+
     pub(crate) fn mark_saved(&mut self) {
         self.saved_heads = self.doc.get_heads();
         self.is_new = false;
@@ -356,7 +371,7 @@ fn active_node_at(doc: &AutoCommit, nodes: &ObjId, id: &str) -> Option<ObjId> {
     (!is_archived(doc, &node)).then_some(node)
 }
 
-fn is_archived(doc: &AutoCommit, obj: &ObjId) -> bool {
+pub(crate) fn is_archived(doc: &AutoCommit, obj: &ObjId) -> bool {
     doc.get(obj, "archived_at").ok().flatten().is_some_and(|(value, _)| {
         !matches!(value, Value::Scalar(value) if matches!(value.as_ref(), ScalarValue::Null))
     })
@@ -403,6 +418,10 @@ impl Content {
         let field = Self::text_field(kind);
         let text_obj = doc.put_object(ROOT, field, ObjType::Text)?;
         doc.splice_text(&text_obj, 0, 0, text)?;
+        if kind == NodeKind::Doc {
+            doc.put_object(ROOT, "blocks", ObjType::Map)?;
+            doc.put_object(ROOT, "tag_ids", ObjType::List)?;
+        }
         Ok(Self {
             tracked: TrackedDoc::created(new_id(), doc),
         })
@@ -433,6 +452,14 @@ impl Content {
             )));
         }
         Ok(content)
+    }
+
+    /// A content doc rebuilt from a full snapshot, under a fresh actor id.
+    #[cfg(test)]
+    pub(crate) fn from_snapshot(id: &str, bytes: &[u8]) -> Result<Self> {
+        Ok(Self {
+            tracked: TrackedDoc::loaded(id.to_owned(), AutoCommit::load(bytes)?),
+        })
     }
 
     pub fn id(&self) -> &str {
@@ -496,7 +523,7 @@ impl OpenedBoard {
     }
 }
 
-fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
@@ -507,14 +534,14 @@ pub(crate) fn new_id() -> String {
     uuid::Uuid::now_v7().to_string()
 }
 
-fn map_at(doc: &AutoCommit, parent: &ObjId, key: &str) -> Result<ObjId> {
+pub(crate) fn map_at(doc: &AutoCommit, parent: &ObjId, key: &str) -> Result<ObjId> {
     match doc.get(parent, key)? {
         Some((Value::Object(ObjType::Map), obj)) => Ok(obj),
         _ => Err(Error::MalformedDoc(format!("missing map `{key}`"))),
     }
 }
 
-fn get_str(doc: &AutoCommit, obj: &ObjId, key: &str) -> Option<String> {
+pub(crate) fn get_str(doc: &AutoCommit, obj: &ObjId, key: &str) -> Option<String> {
     match doc.get(obj, key).ok()?? {
         (Value::Scalar(s), _) => match s.as_ref() {
             ScalarValue::Str(text) => Some(text.to_string()),
