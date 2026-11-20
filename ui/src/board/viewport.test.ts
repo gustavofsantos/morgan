@@ -52,6 +52,13 @@ describe('viewport machine', () => {
     expect(view(actor)).toEqual({ x: 0, y: 0, scale: 1 })
   })
 
+  it('reserves shift-drag on empty canvas for selection', () => {
+    const actor = start()
+    actor.send({ type: 'POINTER_DOWN', px: 0, py: 0, button: 0, target: 'canvas', shift: true })
+    actor.send({ type: 'POINTER_MOVE', px: 60, py: 30 })
+    expect(view(actor)).toEqual({ x: 0, y: 0, scale: 1 })
+  })
+
   it('pans from anywhere with the hand tool, the middle button, or while space is held', () => {
     const hand = start()
     hand.send({ type: 'SELECT_TOOL', tool: 'hand' })

@@ -1,6 +1,6 @@
 import { useActorRef, useSelector } from '@xstate/react'
 import { useEffect } from 'react'
-import { selectionMachine } from './selection'
+import { moveBoardNodes, selectionMachine } from './selection'
 import { boardTitle, contentTitle, postitText, readNodes, type BoardNode } from './model'
 import type { BoardReplicas } from './replicas'
 import { useBoardSession, type LoadedBoard } from './useBoard'
@@ -64,15 +64,22 @@ function NodeView({ node, board, selected, editing, onEdit, onFinishEdit }: Node
 export function Board({ replicas }: { replicas: BoardReplicas }) {
   const { board, saveError } = useBoardSession(replicas)
   const nodes = readNodes(board.doc)
-  const { actor, boardRef, worldRef } = useViewport()
   const selection = useActorRef(selectionMachine)
-  const { ids, editingId } = useSelector(selection, (snapshot) => snapshot.context)
+  const { actor, boardRef, worldRef, marqueeRef } = useViewport(selection, replicas)
+  const ids = useSelector(selection, ({ context }) => context.marquee?.ids ?? context.ids)
+  const editingId = useSelector(selection, ({ context }) => context.editingId)
   useEffect(() => {
-    const subscription = actor.on('placeNode', ({ kind, x, y }) => {
+    const create = actor.on('placeNode', ({ kind, x, y }) => {
       const id = replicas.createNode(kind, x, y)
       selection.send({ type: 'NODE_CREATED', id, kind })
     })
-    return () => subscription.unsubscribe()
+    const move = selection.on('moveNodes', ({ ids, delta }) => {
+      replicas.changeBoard((doc) => moveBoardNodes(doc.nodes, ids, delta))
+    })
+    return () => {
+      create.unsubscribe()
+      move.unsubscribe()
+    }
   }, [actor, replicas, selection])
   const editPostit = (id: string) => {
     const node = nodes.find((item) => item.id === id)
@@ -125,6 +132,7 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
             onFinishEdit={() => selection.send({ type: 'FINISH_EDIT' })}
           />
         ))}
+        <div ref={marqueeRef} className="board__marquee" aria-hidden="true" hidden />
       </div>
       {nodes.length === 0 && <p className="board__empty">Empty board. Press D for a document or N for a post-it.</p>}
       <div className="board__chip board__title" data-board-chrome>

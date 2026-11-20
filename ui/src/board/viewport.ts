@@ -24,7 +24,7 @@ export function zoomAt(view: View, factor: number, px: number, py: number): View
 
 type Events =
   | { type: 'WHEEL'; dx: number; dy: number; zoom: boolean; px: number; py: number }
-  | { type: 'POINTER_DOWN'; px: number; py: number; button: number; target: PressTarget }
+  | { type: 'POINTER_DOWN'; px: number; py: number; button: number; target: PressTarget; shift?: boolean }
   | { type: 'POINTER_MOVE'; px: number; py: number }
   | { type: 'CANVAS_CLICK'; px: number; py: number }
   | { type: 'ESCAPE' }
@@ -50,7 +50,8 @@ export const viewportMachine = setup({
       if (event.type !== 'POINTER_DOWN') return false
       if (event.button === MIDDLE_BUTTON) return true
       if (event.button !== 0) return false
-      return context.tool === 'hand' || context.spaceHeld || (context.tool === 'pointer' && event.target === 'canvas')
+      return context.tool === 'hand' || context.spaceHeld
+        || (context.tool === 'pointer' && event.target === 'canvas' && !event.shift)
     },
   },
   actions: {

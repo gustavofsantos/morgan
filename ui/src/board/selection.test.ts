@@ -1,6 +1,116 @@
 import { createActor } from 'xstate'
-import { expect, test } from 'vitest'
+import { describe, expect, it, test } from 'vitest'
 import { selectionMachine } from './selection'
+
+function start() {
+  const actor = createActor(selectionMachine).start()
+  const moves: unknown[] = []
+  actor.on('moveNodes', (event) => moves.push(event))
+  return { actor, moves }
+}
+
+type Actor = ReturnType<typeof start>['actor']
+const ids = (actor: Actor) => actor.getSnapshot().context.ids
+const point = (x: number, y: number, scale = 1) => ({
+  screen: { x, y },
+  world: { x: x / scale, y: y / scale },
+})
+
+function clickNode(actor: Actor, id: string, shift = false) {
+  actor.send({ type: 'PRESS_NODE', point: point(0, 0), id, shift })
+  actor.send({ type: 'RELEASE', point: point(0, 0) })
+}
+
+describe('selection machine', () => {
+  it('selects, toggles, and selects a single node again on plain click', () => {
+    const { actor } = start()
+    clickNode(actor, 'a')
+    clickNode(actor, 'b', true)
+    expect(ids(actor)).toEqual(['a', 'b'])
+    clickNode(actor, 'a', true)
+    expect(ids(actor)).toEqual(['b'])
+    clickNode(actor, 'a', true)
+    clickNode(actor, 'a')
+    expect(ids(actor)).toEqual(['a'])
+  })
+
+  it('clears on a blank click but keeps selection when the blank press becomes a pan', () => {
+    const { actor } = start()
+    clickNode(actor, 'a')
+    actor.send({ type: 'PRESS_CANVAS', point: point(0, 0) })
+    actor.send({ type: 'MOVE', point: point(20, 0) })
+    actor.send({ type: 'RELEASE', point: point(20, 0) })
+    expect(ids(actor)).toEqual(['a'])
+    actor.send({ type: 'PRESS_CANVAS', point: point(0, 0) })
+    actor.send({ type: 'RELEASE', point: point(0, 0) })
+    expect(ids(actor)).toEqual([])
+  })
+
+  it('marquee-selects all touched nodes, including an edge hit, at the current scale', () => {
+    const { actor, moves } = start()
+    actor.send({
+      type: 'PRESS_CANVAS',
+      point: point(24, 24, 2),
+      nodes: [
+        { id: 'edge', x: 12, y: 10, w: 2, h: 2 },
+        { id: 'inside', x: 5, y: 5, w: 3, h: 3 },
+        { id: 'outside', x: -4, y: -4, w: 1, h: 1 },
+      ],
+    })
+    actor.send({ type: 'MOVE', point: point(4, 4, 2) })
+    expect(actor.getSnapshot().context.marquee).toEqual({
+      bounds: { x: 2, y: 2, w: 10, h: 10 },
+      ids: ['edge', 'inside'],
+    })
+    actor.send({ type: 'RELEASE', point: point(4, 4, 2) })
+    expect(ids(actor)).toEqual(['edge', 'inside'])
+    expect(actor.getSnapshot().context.marquee).toBeNull()
+    expect(moves).toEqual([])
+  })
+
+  it('keeps the selected group, previews world offsets, and emits one move on release', () => {
+    const { actor, moves } = start()
+    clickNode(actor, 'a')
+    clickNode(actor, 'b', true)
+    const selected = ids(actor)
+    actor.send({ type: 'PRESS_NODE', point: point(20, 20, 2), id: 'a', shift: false })
+    actor.send({ type: 'MOVE', point: point(21, 20, 2) })
+    expect(actor.getSnapshot().matches('nodePressed')).toBe(true)
+    actor.send({ type: 'MOVE', point: point(30, 24, 2) })
+    expect(actor.getSnapshot().context.offset).toEqual({ x: 5, y: 2 })
+    actor.send({ type: 'MOVE', point: point(36, 28, 2) })
+    expect(ids(actor)).toBe(selected)
+    expect(moves).toEqual([])
+    actor.send({ type: 'RELEASE', point: point(40, 30, 2) })
+    expect(moves).toEqual([{ type: 'moveNodes', ids: ['a', 'b'], delta: { x: 10, y: 5 } }])
+    expect(actor.getSnapshot().context.offset).toEqual({ x: 0, y: 0 })
+  })
+
+  it('uses release coordinates even if the pointer moves before a move event', () => {
+    const { actor, moves } = start()
+    actor.send({ type: 'PRESS_NODE', point: point(0, 0), id: 'a', shift: false })
+    actor.send({ type: 'RELEASE', point: point(8, 3) })
+    expect(ids(actor)).toEqual(['a'])
+    expect(moves).toEqual([{ type: 'moveNodes', ids: ['a'], delta: { x: 8, y: 3 } }])
+  })
+
+  it('cancels the preview without committing and never nudges the active editor', () => {
+    const { actor, moves } = start()
+    actor.send({ type: 'NODE_CREATED', id: 'a', kind: 'postit' })
+    expect(actor.getSnapshot().context.editingId).toBe('a')
+    actor.send({ type: 'NUDGE', delta: { x: 1, y: 0 } })
+    expect(moves).toEqual([])
+    actor.send({ type: 'FINISH_EDIT' })
+    actor.send({ type: 'NUDGE', delta: { x: 0, y: -10 } })
+    actor.send({ type: 'PRESS_NODE', point: point(0, 0), id: 'a', shift: false })
+    actor.send({ type: 'MOVE', point: point(15, 15) })
+    actor.send({ type: 'CANCEL' })
+    actor.send({ type: 'RELEASE', point: point(20, 20) })
+    expect(moves).toEqual([{ type: 'moveNodes', ids: ['a'], delta: { x: 0, y: -10 } }])
+    expect(ids(actor)).toEqual(['a'])
+    expect(actor.getSnapshot().context.offset).toEqual({ x: 0, y: 0 })
+  })
+})
 
 test('starts editing when a post-it is placed or chosen and keeps selection on exit', () => {
   const selection = createActor(selectionMachine).start()
