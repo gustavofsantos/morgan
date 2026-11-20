@@ -1,5 +1,8 @@
 :root {
-  font-family: Inter, system-ui, sans-serif;
+  font-family: 'Inter Variable', Inter, system-ui, sans-serif;
+  font-optical-sizing: auto;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
   --fg: #18181b;
   --muted: #52525b;
   --error: #b42318;

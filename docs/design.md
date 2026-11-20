@@ -66,7 +66,7 @@ added later without touching components; revisit after M1.4.
 
 ### Typography
 
-- Fonts are bundled locally with `@fontsource/inter` and `@fontsource/jetbrains-mono` (latin subset); no network font loads.
+- Fonts are bundled locally with `@fontsource-variable/inter` and `@fontsource-variable/jetbrains-mono` (variable); no network font loads.
 - **Inter** 400/500/600 for all UI and content; `system-ui, sans-serif` fallback.
 - **JetBrains Mono** 400/500 for zoom %, key caps (`⌘K`), file names, inline code, ids.
 - No serif. Weight 600 is the only "bold".
