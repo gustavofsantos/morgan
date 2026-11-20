@@ -114,3 +114,13 @@ it('creates and registers a minimized document node in one optimistic publish', 
   expect(snapshot.contents.get(contentId)?.title).toBe('')
   expect(replicas.pending().map((change) => change.docId)).toEqual([contentId, snapshot.id])
 })
+
+it('merges a post-it textarea edit with a concurrent edit to the same text object', () => {
+  const { replicas, contentId } = loaded()
+  const peer = A.clone(replicas.snapshot().contents.get(contentId)!)
+  replicas.updatePostit(contentId, 'hello from UI')
+  const remote = A.change(peer, (doc) => A.splice(doc, ['text'], 0, 0, 'MCP says '))
+  const [{ bytes }] = replicas.pending()
+  const merged = A.loadIncremental(remote, bytes)
+  expect(postitText(merged)).toBe('MCP says hello from UI')
+})

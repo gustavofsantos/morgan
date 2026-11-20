@@ -48,7 +48,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.node__placeholder { color: color-mix(in srgb, var(--postit-fg) 55%, transparent); }
+.node__placeholder { color: var(--node-muted); }
 .board { touch-action: none; user-select: none; }
 .board[data-cursor='grab'] { cursor: grab; }
 .board[data-cursor='grabbing'] { cursor: grabbing; }

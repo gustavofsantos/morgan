@@ -178,7 +178,7 @@ dragged to is kept per node. Double-click or Space toggles between the two defau
   being edited gets a 1.5 px `accent-ring` outline offset 6 and the caption "you are editing this
   block".
 - **Post-it:** `postit-*` colours, radius 4, padding 14, 14 px/1.45, pre-wrap. Empty post-it shows a
-  placeholder at 55 % of `postit-fg`.
+  placeholder in `fg-muted`.
 - **Connection:** 1.5 px `connector` line (straight or orthogonal elbow); optional label pill (22 px,
   `surface`, `border`, radius 6, 11 px `fg-muted`) such as "depends on", "examples of". Connections
   of the focused node turn `accent`.

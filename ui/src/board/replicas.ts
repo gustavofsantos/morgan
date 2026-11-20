@@ -54,6 +54,11 @@ export class BoardReplicas {
     this.publish({ ...this.board, contents: new Map(this.board.contents).set(contentId, doc) })
   }
 
+  updatePostit(contentId: string, text: string): void {
+    // updateText converts the textarea diff to Automerge text splices.
+    this.changeContent(contentId, (doc) => A.updateText(doc, ['text'], text))
+  }
+
   /** Creates the content and its placement together, with a single optimistic publish. */
   createNode(kind: NodeKind, x: number, y: number): string {
     const createdAt = Date.now()

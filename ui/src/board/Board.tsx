@@ -1,6 +1,5 @@
 import { useActorRef, useSelector } from '@xstate/react'
 import { useEffect } from 'react'
-import { A } from './automerge'
 import { selectionMachine } from './selection'
 import { boardTitle, contentTitle, postitText, readNodes, type BoardNode } from './model'
 import type { BoardReplicas } from './replicas'
@@ -75,9 +74,45 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
     })
     return () => subscription.unsubscribe()
   }, [actor, replicas, selection])
+  const editPostit = (id: string) => {
+    const node = nodes.find((item) => item.id === id)
+    if (node?.kind === 'postit' && board.contents.has(node.contentId)) {
+      selection.send({ type: 'EDIT_POSTIT', id })
+    }
+  }
+  useEffect(() => {
+    const onEnter = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || event.repeat || event.metaKey || event.ctrlKey || event.altKey ||
+        (event.target instanceof Element && event.target.closest('input, textarea, select, button, a, [contenteditable]'))) return
+      const { ids, editingId } = selection.getSnapshot().context
+      if (ids.length !== 1 || editingId) return
+      const board = replicas.snapshot()
+      const node = readNodes(board.doc).find((item) => item.id === ids[0])
+      if (node?.kind !== 'postit' || !board.contents.has(node.contentId)) return
+      event.preventDefault()
+      selection.send({ type: 'EDIT_POSTIT', id: node.id })
+    }
+    window.addEventListener('keydown', onEnter)
+    return () => window.removeEventListener('keydown', onEnter)
+  }, [replicas, selection])
   const title = boardTitle(board.doc) || 'Board'
   return (
-    <main ref={boardRef} className="board" aria-label={title}>
+    <main
+      ref={boardRef}
+      className="board"
+      aria-label={title}
+      onPointerDownCapture={(event) => {
+        if (editingId && !(event.target instanceof Element && event.target.closest('.node__postit-input'))) {
+          selection.send({ type: 'FINISH_EDIT' })
+        }
+      }}
+      onDoubleClick={(event) => {
+        const { tool, spaceHeld } = actor.getSnapshot().context
+        if (tool !== 'pointer' || spaceHeld || !(event.target instanceof Element)) return
+        const id = event.target.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId
+        if (id) editPostit(id)
+      }}
+    >
       <div ref={worldRef} className="board__world">
         {nodes.map((node) => (
           <NodeView
@@ -85,8 +120,8 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
             node={node}
             board={board}
             selected={ids.includes(node.id)}
-            editing={editingId === node.id}
-            onEdit={(text) => replicas.changeContent(node.contentId, (doc) => A.updateText(doc, ['text'], text))}
+            editing={editingId === node.id && board.contents.has(node.contentId)}
+            onEdit={(text) => replicas.updatePostit(node.contentId, text)}
             onFinishEdit={() => selection.send({ type: 'FINISH_EDIT' })}
           />
         ))}
