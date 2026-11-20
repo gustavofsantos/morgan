@@ -2,7 +2,7 @@ import * as A from '@automerge/automerge/slim'
 import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { fromBase64, toBase64 } from './base64'
-import { contentKind, postitText, readNode, readString, scalar, type BoardDoc, type ContentDoc } from './model'
+import { contentKind, postitText, readConnections, readNode, readNodes, readString, scalar, type BoardDoc, type ContentDoc } from './model'
 import { BoardReplicas } from './replicas'
 import { uuidv7 } from './uuid'
 
@@ -41,6 +41,29 @@ it('keeps the current mode if the gesture was started in a mode that a peer swit
   expect(readNode(replicas.snapshot().doc, 'n1')).toMatchObject({ mode: 'expanded', w: 360, h: 300 })
   replicas.toggleNodeMode('n1')
   expect(readNode(replicas.snapshot().doc, 'n1')).toMatchObject({ mode: 'minimized', w: 250, h: 200 })
+})
+
+it('archives nodes and their connections without touching content, and undoes only the last step', () => {
+  const { replicas, contentId } = loaded()
+  const other = replicas.createNode('doc', 0, 0)
+  replicas.createConnection('n1', other)
+  const edge = () => Object.keys(replicas.snapshot().doc.connections)[0]
+  const visibleNodes = () => readNodes(replicas.snapshot().doc)
+  const visibleEdges = () => readConnections(replicas.snapshot().doc, visibleNodes())
+
+  replicas.archive(['n1'], [])
+  expect(visibleNodes().map((node) => node.id)).toEqual([other])
+  expect(visibleEdges()).toEqual([])
+  expect(replicas.snapshot().contents.has(contentId)).toBe(true)
+  expect(replicas.undoArchive()).toBe(true)
+  expect(visibleNodes()).toHaveLength(2)
+  expect(visibleEdges()).toHaveLength(1)
+
+  replicas.archive([], [edge()])
+  expect(visibleEdges()).toEqual([])
+  replicas.toggleNodeMode(other)
+  expect(replicas.undoArchive()).toBe(false)
+  expect(visibleEdges()).toEqual([])
 })
 
 function loaded() {

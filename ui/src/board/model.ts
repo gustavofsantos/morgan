@@ -49,6 +49,7 @@ type RawNode = {
   mode?: unknown
   z?: unknown
   created_at?: number
+  archived_at?: unknown
   minimized_size?: NodeSize
   expanded_size?: NodeSize
 }
@@ -70,6 +71,7 @@ const isKind = (v: unknown): v is NodeKind => v === 'doc' || v === 'postit'
 const isMode = (v: unknown): v is NodeMode => v === 'minimized' || v === 'expanded'
 
 function toNode(id: string, raw: RawNode): BoardNode | null {
+  if (raw.archived_at != null) return null
   const { x, y, w, h } = raw
   const kind = readString(raw.kind)
   const mode = readString(raw.mode)
@@ -85,7 +87,7 @@ export function readNode(doc: BoardDoc, id: string): BoardNode | null {
   return typeof node === 'object' && node !== null ? toNode(id, node) : null
 }
 
-/** Nodes in drawing order. A malformed entry (e.g. from a newer schema) is skipped, not fatal. */
+/** Active nodes in drawing order. An archived or malformed entry (e.g. from a newer schema) is skipped, not fatal. */
 export function readNodes(doc: BoardDoc): BoardNode[] {
   const nodes: BoardNode[] = []
   for (const [id, raw] of Object.entries(doc.nodes ?? {})) {

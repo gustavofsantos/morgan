@@ -22,6 +22,8 @@ export class BoardReplicas {
   /** The persisted frontier, updated by both save acknowledgements and polls. */
   private stored = new Map<string, A.Doc<unknown>>()
   private listeners = new Set<() => void>()
+  /** What the last change archived, until anything else changes; one ⌘Z step. */
+  private lastArchive: { nodes: string[]; connections: string[] } | null = null
 
   constructor(board: LoadedBoard) {
     this.board = board
@@ -38,12 +40,14 @@ export class BoardReplicas {
   }
 
   changeBoard(fn: A.ChangeFn<BoardDoc>): void {
+    this.lastArchive = null
     const doc = A.change(this.board.doc, fn)
     if (doc === this.board.doc) return
     this.publish({ ...this.board, doc })
   }
 
   changeContent(contentId: string, fn: A.ChangeFn<ContentDoc>): void {
+    this.lastArchive = null
     const current = this.board.contents.get(contentId)
     if (!current) throw new Error(`content doc ${contentId} is not on this board`)
     const doc = A.change(current, fn)
@@ -54,6 +58,30 @@ export class BoardReplicas {
   updatePostit(contentId: string, text: string): void {
     // updateText converts the textarea diff to Automerge text splices.
     this.changeContent(contentId, (doc) => A.updateText(doc, ['text'], text))
+  }
+
+  /** Sets `archived_at` on nodes and connections in one change; content docs are untouched. */
+  archive(nodeIds: readonly string[], connectionIds: readonly string[]): void {
+    const nodes = nodeIds.filter((id) => this.board.doc.nodes[id]?.archived_at == null && this.board.doc.nodes[id])
+    const connections = connectionIds.filter((id) => this.board.doc.connections[id] && this.board.doc.connections[id].archived_at == null)
+    if (nodes.length === 0 && connections.length === 0) return
+    const at = Date.now()
+    this.changeBoard((doc) => {
+      for (const id of nodes) doc.nodes[id].archived_at = at
+      for (const id of connections) doc.connections[id].archived_at = at
+    })
+    this.lastArchive = { nodes, connections }
+  }
+
+  /** Restores the last archive if nothing has changed since. Returns whether it did. */
+  undoArchive(): boolean {
+    const last = this.lastArchive
+    if (!last) return false
+    this.changeBoard((doc) => {
+      for (const id of last.nodes) delete doc.nodes[id]?.archived_at
+      for (const id of last.connections) delete doc.connections[id]?.archived_at
+    })
+    return true
   }
 
   resizeNode(id: string, mode: NodeMode, size: NodeSize): void {

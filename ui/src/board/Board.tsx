@@ -164,6 +164,31 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
     window.addEventListener('keydown', onEnter)
     return () => window.removeEventListener('keydown', onEnter)
   }, [connections, replicas, selection])
+  useEffect(() => {
+    const onArchiveKeys = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || event.altKey ||
+        (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]'))) return
+      const undo = (event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'z'
+      if (undo) {
+        if (replicas.undoArchive()) event.preventDefault()
+        return
+      }
+      if ((event.key !== 'Delete' && event.key !== 'Backspace') || event.metaKey || event.ctrlKey) return
+      const nodeContext = selection.getSnapshot()
+      if (!nodeContext.matches('idle') || nodeContext.context.editingId) return
+      const { selectedId, editingId } = connections.getSnapshot().context
+      if (editingId) return
+      const nodeIds = nodeContext.context.ids
+      const connectionIds = selectedId ? [selectedId] : []
+      if (nodeIds.length === 0 && connectionIds.length === 0) return
+      event.preventDefault()
+      replicas.archive(nodeIds, connectionIds)
+      selection.send({ type: 'CLEAR_NODES' })
+      connections.send({ type: 'CLEAR' })
+    }
+    window.addEventListener('keydown', onArchiveKeys)
+    return () => window.removeEventListener('keydown', onArchiveKeys)
+  }, [connections, replicas, selection])
   const title = boardTitle(board.doc) || 'Board'
   return (
     <main
