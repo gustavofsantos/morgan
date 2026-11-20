@@ -22,7 +22,9 @@ Commit using conventional commits pattern.
 Static analysis (front-end): `pnpm lint` (oxlint, type-aware, config in `ui/.oxlintrc.json`) and
 `pnpm typecheck` (strict `tsc`). Both run in CI and in the `.githooks/pre-commit` git hook (installed by
 `pnpm install`). A Claude Code `PostToolUse` hook (`tools/hooks/lint-edited.mjs`) lints each edited
-`ui/src` file and reports errors back immediately. Fix findings; do not disable rules to get green.
+`ui/src` file and reports errors back immediately. Coverage gate: `pnpm --filter morgan-ui coverage` fails under 80% statements/lines/functions (70% branches)
+of production UI code (vitest + happy-dom; entry point, icons and dev telemetry excluded in `ui/vite.config.ts`). CI runs it.
+Fix findings; do not disable rules to get green.
 First lint rule: **no `useEffect`** (also `useLayoutEffect`). If a component needs an effect, it needs an XState machine
 instead (side effects as machine actions/actors). Legacy files are downgraded to warnings in `ui/.oxlintrc.json` until migrated.
 
