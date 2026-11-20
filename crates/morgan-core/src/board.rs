@@ -9,6 +9,7 @@ use std::collections::HashMap;
 
 use automerge::{AutoCommit, ChangeHash, ObjId, ObjType, ROOT, ReadDoc, ScalarValue, Value, transaction::Transactable};
 
+use crate::fractional::{is_order_key, key_between};
 use crate::{Error, Result};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -202,18 +203,35 @@ impl Board {
         nodes
     }
 
-    /// A `z` above every existing node. Single-character steps are enough until
-    /// reordering lands; then this becomes a real fractional index.
     fn next_z(&self) -> String {
-        let top = self.nodes().into_iter().map(|n| n.z).max();
-        match top {
-            None => "a0".to_owned(),
-            Some(z) => format!("{z}0"),
-        }
+        self.stack_key(true)
+    }
+
+    /// Moves a node above or below all other nodes with one field write.
+    pub fn reorder_node(&mut self, id: &str, to_front: bool) -> Result<()> {
+        let node = map_at(&self.tracked.doc, &self.nodes_obj()?, id)?;
+        let key = self.stack_key(to_front);
+        self.tracked.doc.put(node, "z", key.as_str())?;
+        Ok(())
+    }
+
+    fn stack_key(&self, to_front: bool) -> String {
+        let nodes = self.nodes();
+        let mut keys = nodes.iter().map(|node| node.z.as_str());
+        let key = if to_front {
+            key_between(keys.next_back(), None)
+        } else {
+            key_between(None, keys.next())
+        };
+        key.expect("board nodes have valid order keys")
     }
 }
 
 fn read_node(doc: &AutoCommit, id: String, obj: &ObjId) -> Option<Node> {
+    let z = get_str(doc, obj, "z")?;
+    if !is_order_key(&z) {
+        return None;
+    }
     Some(Node {
         kind: NodeKind::parse(&get_str(doc, obj, "kind")?)?,
         content_id: get_str(doc, obj, "content_id")?,
@@ -222,7 +240,7 @@ fn read_node(doc: &AutoCommit, id: String, obj: &ObjId) -> Option<Node> {
         w: get_f64(doc, obj, "w")?,
         h: get_f64(doc, obj, "h")?,
         mode: NodeMode::parse(&get_str(doc, obj, "mode")?)?,
-        z: get_str(doc, obj, "z")?,
+        z,
         id,
     })
 }

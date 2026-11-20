@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::{Connection, OptionalExtension, params};
 
 pub mod board;
+pub mod fractional;
 
 use board::{Board, Content, NodeKind, OpenedBoard, TrackedDoc};
 

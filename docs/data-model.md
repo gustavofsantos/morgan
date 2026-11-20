@@ -87,3 +87,9 @@ doc (Automerge)
   tables, then moves the watermark. Dropping every derived table and replaying from zero gives the
   same result; a change of index schema triggers a full rebuild.
 - **Timestamps.** Each doc stores `created_at`; `updated_at` comes from its last Automerge change.
+
+Fractional keys use ASCII digits ordered as `!0–9A–Za–z`. Keys never end in `!`, which leaves
+room to insert before a suffix and keeps existing keys such as `a0` and `a00` in order. Sort
+equal keys by entity id, using ordinal string comparison. If frequent insertions make keys
+long, re-space the siblings by assigning fresh keys in their current order. Coordinate that
+maintenance with other writers so it does not supersede a concurrent move.

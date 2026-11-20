@@ -82,3 +82,18 @@ fn ids_are_time_ordered_uuid_v7() {
         assert_eq!(uuid::Uuid::parse_str(id).unwrap().get_version_num(), 7, "{id} is not v7");
     }
 }
+
+#[test]
+fn reordering_a_node_survives_reopen() {
+    let (_dir, path) = temp_store_path();
+    let mut store = Store::open(&path).unwrap();
+    let mut opened = store.open_default_board().unwrap();
+    let bottom = opened.board.nodes()[0].id.clone();
+    opened.board.reorder_node(&bottom, true).unwrap();
+    store.save(&mut opened).unwrap();
+    let mut reopened = store.open_default_board().unwrap();
+    assert_eq!(reopened.board.nodes().last().unwrap().id, bottom);
+    reopened.board.reorder_node(&bottom, false).unwrap();
+    store.save(&mut reopened).unwrap();
+    assert_eq!(store.open_default_board().unwrap().board.nodes()[0].id, bottom);
+}

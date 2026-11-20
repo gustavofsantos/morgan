@@ -6,6 +6,7 @@
 // and JS loads them as `ImmutableString`. A plain JS string would be written as
 // collaborative Text instead, so writes must go through `scalar()`.
 import { ImmutableString, isImmutableString } from '@automerge/automerge/slim'
+import { isOrderKey, keyBetween } from './fractional'
 
 /** A string field value to write: stored as a scalar the core can read. */
 export const scalar = (value: string): ImmutableString => new ImmutableString(value)
@@ -62,7 +63,7 @@ function toNode(id: string, raw: RawNode): BoardNode | null {
   const mode = readString(raw.mode)
   const content_id = readString(raw.content_id)
   const z = readString(raw.z)
-  if (!isKind(kind) || !isMode(mode) || content_id === undefined || z === undefined) return null
+  if (!isKind(kind) || !isMode(mode) || content_id === undefined || z === undefined || !isOrderKey(z)) return null
   if (!isNumber(x) || !isNumber(y) || !isNumber(w) || !isNumber(h)) return null
   return { id, kind, contentId: content_id, x, y, w, h, mode, z }
 }
@@ -75,6 +76,14 @@ export function readNodes(doc: BoardDoc): BoardNode[] {
     if (node) nodes.push(node)
   }
   return nodes.sort((a, b) => (a.z < b.z ? -1 : a.z > b.z ? 1 : a.id < b.id ? -1 : 1))
+}
+
+/** Order to place a node at an end of the stack. */
+export function stackKey(doc: BoardDoc, toFront: boolean): string {
+  const nodes = readNodes(doc)
+  const key = toFront ? keyBetween(nodes.at(-1)?.z ?? null, null) : keyBetween(null, nodes[0]?.z ?? null)
+  if (key === undefined) throw new Error('Board nodes have invalid order keys')
+  return key
 }
 
 export function contentKind(doc: ContentDoc | undefined): NodeKind | undefined {
