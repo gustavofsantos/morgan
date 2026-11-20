@@ -66,6 +66,24 @@ describe('Board', () => {
     expect(screen.getByText('First thought')).toBeTruthy()
   })
 
+  it('mounts a live editor when a doc is expanded and removes it when minimized', () => {
+    const replicas = emptyBoard()
+    const id = replicas.createNode('doc', 100, 100)
+    const contentId = nodesOf(replicas).find((node) => node.id === id)!.contentId
+    replicas.changeContent(contentId, (doc) => {
+      doc.blocks!.a = { order: scalar('a0'), type: scalar('paragraph'), text: 'Live text' }
+    })
+    render(<Board replicas={replicas} />)
+    expect(document.querySelector('.ProseMirror')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Expand document' }))
+    expect(document.querySelector('.ProseMirror')?.textContent).toBe('Live text')
+    // An edit made elsewhere (MCP, a poll) shows in the open editor.
+    act(() => replicas.changeContent(contentId, (doc) => A.splice(doc, ['blocks', 'a', 'text'], 0, 0, 'MCP: ')))
+    expect(document.querySelector('.ProseMirror')?.textContent).toBe('MCP: Live text')
+    fireEvent.click(screen.getByRole('button', { name: 'Minimize document' }))
+    expect(document.querySelector('.ProseMirror')).toBeNull()
+  })
+
   it('switches tool from the toolbar', () => {
     render(<Board replicas={emptyBoard()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Connection' }))

@@ -4,6 +4,7 @@ import { contentTitle, postitText, type BoardNode, type ContentDoc } from './mod
 import type { BoardReplicas } from './replicas'
 import type { selectionMachine } from './selection'
 import { previewLines } from '../doc/blocks'
+import { DocEditor } from '../doc/DocEditor'
 import { ExpandIcon, FileIcon, MinimizeIcon } from '../icons'
 
 type NodeViewProps = {
@@ -107,7 +108,7 @@ export const NodeView = memo(function NodeView({ node, content, selected, editin
           {expanded ? <MinimizeIcon size={12} /> : <ExpandIcon size={12} />}
         </button>
       </header>
-      <DocPreview content={content} />
+      {expanded && content ? <DocEditor replicas={replicas} contentId={node.contentId} /> : <DocPreview content={content} />}
       <ResizeGrip />
     </article>
   )
