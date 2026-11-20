@@ -1,0 +1,259 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Home.dc.html": {
+      "h": 900,
+      "title": "Home — create whiteboards, organize with tags",
+      "w": 1440,
+      "x": 0,
+      "y": 0,
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Main.dc.html": {
+      "h": 900,
+      "title": "Board — docs, post-its and connections",
+      "w": 1440,
+      "x": 1520,
+      "y": 0,
+      "is_interactive": true
+    },
+    "NodeSizes.dc.html": {
+      "h": 900,
+      "title": "Nodes — minimized vs expanded",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "FocusDoc.dc.html": {
+      "h": 900,
+      "title": "Board with a document in focus",
+      "w": 1440,
+      "x": 4560,
+      "y": 0,
+      "is_interactive": true
+    },
+    "Knowledge.dc.html": {
+      "h": 900,
+      "title": "Knowledge — notes and docs across boards, nested tags",
+      "w": 1440,
+      "x": 6080,
+      "y": 0,
+      "is_interactive": true
+    },
+    "Launcher.dc.html": {
+      "h": 900,
+      "title": "⌘K launcher — find and run",
+      "w": 1440,
+      "x": 0,
+      "y": 1320,
+      "is_interactive": true
+    },
+    "Session.dc.html": {
+      "h": 900,
+      "title": "Agent session on a board (to redesign)",
+      "w": 1440,
+      "x": 0,
+      "y": 2640
+    },
+    "Record.dc.html": {
+      "h": 680,
+      "title": "Session record — feeds agent memory",
+      "w": 880,
+      "x": 0,
+      "y": 3960
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-20T14:55:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "m1": {
+      "kind": "title1",
+      "maxW": 7520,
+      "text": "M1 · Boards, documents and knowledge",
+      "x": 0,
+      "y": -300
+    },
+    "m1a": {
+      "x": 7600,
+      "y": 0,
+      "w": 420,
+      "fill": "gray",
+      "size": "m",
+      "text": "M1.1 · Canvas core\n• Pan, zoom, pointer, hand\n• Nodes: doc, post-it, connection\n• Minimized / expanded + free resize"
+    },
+    "m1b": {
+      "x": 8100,
+      "y": 0,
+      "w": 420,
+      "fill": "gray",
+      "size": "m",
+      "text": "M1.2 · Documents\n• Block editor, comments\n• Focus panel with connections\n• CRDT source, materialized .md"
+    },
+    "m1c": {
+      "x": 8600,
+      "y": 0,
+      "w": 420,
+      "fill": "gray",
+      "size": "m",
+      "text": "M1.3 · Tags and Home\n• Nested tags on docs, notes and boards\n• Home: create, pin, archive, tag tree\n• No folders: tags + pinned + saved views"
+    },
+    "m1d": {
+      "x": 9100,
+      "y": 0,
+      "w": 420,
+      "fill": "gray",
+      "size": "m",
+      "text": "M1.4 · Knowledge library\n• All docs and notes across boards\n• Filter by tag, kind, placement\n• One doc on many boards (references)"
+    },
+    "mcp": {
+      "x": 7600,
+      "y": 560,
+      "w": 440,
+      "fill": "purple",
+      "size": "m",
+      "text": "MCP bridge (M1 → M2), used from Claude Code\n• M1: boards.list, node.create / read / move, doc.read, doc.patch(block_id, base_version), connection.create, postit.create, tags.tree, tag.apply, knowledge.search\n• M2: no new tools; the launcher is UI only\n• Same tool surface becomes the in-app agent API in M3"
+    },
+    "quality": {
+      "x": 8100,
+      "y": 560,
+      "w": 420,
+      "fill": "blue",
+      "size": "m",
+      "text": "Quality bar, every milestone\n• Snappy: no spinners on local actions\n• Polished: every state designed (empty, loading, error)\n• Consistent: same icons, nodes, toolbar and ⌘K everywhere"
+    },
+    "m2": {
+      "kind": "title1",
+      "maxW": 1920,
+      "text": "M2 · ⌘K launcher",
+      "x": 0,
+      "y": 1020
+    },
+    "m2scope": {
+      "x": 1520,
+      "y": 1320,
+      "w": 420,
+      "fill": "gray",
+      "size": "m",
+      "text": "M2 scope\n• Find across boards, docs, post-its and tags\n• Run commands: new doc, new whiteboard, open filtered views\n• Prefixes: > commands, # tags\n• Keyboard-first: ↵ jump, ⌘↵ focus, ⇥ actions"
+    },
+    "m3": {
+      "kind": "title1",
+      "maxW": 1920,
+      "text": "M3 · Agent sessions as nodes",
+      "x": 0,
+      "y": 2340
+    },
+    "m3scope": {
+      "x": 1520,
+      "y": 2640,
+      "w": 420,
+      "fill": "gray",
+      "size": "m",
+      "text": "M3 scope (large, split later)\n• Session node on the board, provider-neutral\n• Configurable agents: model, effort level, tools\n• Agent loop lifecycle, interrupts, compaction\n• Media drop into a session\n• Progressive disclosure of tool calls\n• Agents edit docs through the same block API\n• Very snappy streaming UX"
+    },
+    "m4": {
+      "kind": "title1",
+      "maxW": 1920,
+      "text": "M4 · Memories, rules and skills",
+      "x": 0,
+      "y": 3660
+    },
+    "m4scope": {
+      "x": 960,
+      "y": 3960,
+      "w": 420,
+      "fill": "gray",
+      "size": "m",
+      "text": "M4 scope\n• Agent memories (session records feed them)\n• Custom rules\n• Custom skills"
+    },
+    "m5": {
+      "kind": "title1",
+      "maxW": 2000,
+      "text": "M5 · Coding agent harness",
+      "x": 0,
+      "y": 4980
+    },
+    "m5a": {
+      "x": 0,
+      "y": 5280,
+      "w": 420,
+      "fill": "gray",
+      "size": "m",
+      "text": "M5.1 · Run on directories\n• Sandboxing\n• Bash support\n• Workspaces over one or more directories"
+    },
+    "m5b": {
+      "x": 500,
+      "y": 5280,
+      "w": 420,
+      "fill": "gray",
+      "size": "m",
+      "text": "M5.2 · Code editing\n• File read and edit tools\n• Code view node on the board"
+    },
+    "m5c": {
+      "x": 1000,
+      "y": 5280,
+      "w": 420,
+      "fill": "gray",
+      "size": "m",
+      "text": "M5.3 · Version control\n• Git: worktrees, branches, commits\n• Diffs as nodes"
+    },
+    "m5d": {
+      "x": 1500,
+      "y": 5280,
+      "w": 420,
+      "fill": "gray",
+      "size": "m",
+      "text": "M5.4 · Review\n• Comment on diffs, routed to sessions\n• More to split later"
+    },
+    "m6": {
+      "kind": "title1",
+      "maxW": 1920,
+      "text": "M6 · Custom agents for custom workflows",
+      "x": 0,
+      "y": 6300
+    },
+    "m6scope": {
+      "x": 0,
+      "y": 6600,
+      "w": 420,
+      "fill": "gray",
+      "size": "m",
+      "text": "M6 scope\n• Define agents for your own workflows\n• (to detail)"
+    },
+    "m7": {
+      "kind": "title1",
+      "maxW": 1920,
+      "text": "M7 · Harness extensions",
+      "x": 0,
+      "y": 7620
+    },
+    "m7scope": {
+      "x": 0,
+      "y": 7920,
+      "w": 420,
+      "fill": "gray",
+      "size": "m",
+      "text": "M7 scope\n• Extensions that add capabilities to the harness\n• (to detail)"
+    }
+  },
+  "order": [
+    "Home.dc.html",
+    "Main.dc.html",
+    "NodeSizes.dc.html",
+    "FocusDoc.dc.html",
+    "Knowledge.dc.html",
+    "Launcher.dc.html",
+    "Session.dc.html",
+    "Record.dc.html"
+  ],
+  "pages": [],
+  "title": "Agent canvas harness — first sketch"
+}

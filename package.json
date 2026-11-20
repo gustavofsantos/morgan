@@ -6,9 +6,11 @@
     "tauri": "tauri",
     "dev": "tauri dev",
     "build": "tauri build",
-    "build:ui": "pnpm --filter morgan-ui build"
+    "build:ui": "pnpm --filter morgan-ui build",
+    "design": "browser-sync start --server docs/design --files \"docs/design/**/*\" --index Main.dc.html --directory false --no-notify"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.12.6"
+    "@tauri-apps/cli": "^2.12.6",
+    "browser-sync": "^3.0.4"
   }
 }

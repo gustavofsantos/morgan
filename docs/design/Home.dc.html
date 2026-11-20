@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Whiteboards home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BEA}a:hover{color:#1E40AF}
+</style>
+</helmet>
+<div style="min-height: 900px; box-sizing: border-box; background: #FAFAF8; font-family: Inter, system-ui, sans-serif; color: #18181B; display: flex; flex-direction: column">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 20px 28px; border-bottom: 1px solid #EDEDE9; background: #FFFFFF">
+<nav aria-label="Sections" style="display: flex; gap: 4px">
+<a href="Home.dc.html" aria-current="page" style="height: 36px; display: flex; align-items: center; padding: 0 12px; border-radius: 8px; background: #EFEFEB; color: #18181B; text-decoration: none; font-size: 14px; font-weight: 600">Whiteboards</a>
+<a href="Knowledge.dc.html" style="height: 36px; display: flex; align-items: center; padding: 0 12px; border-radius: 8px; color: #3F3F46; text-decoration: none; font-size: 14px">Knowledge</a>
+</nav>
+<a href="Launcher.dc.html" aria-label="Open launcher" style="flex: 1 1 320px; max-width: 520px; margin: 0 auto; height: 40px; box-sizing: border-box; border: 1px solid #E4E4E0; border-radius: 10px; background: #FAFAF8; color: #52525B; font-size: 13px; text-decoration: none; padding: 0 12px; display: flex; align-items: center; gap: 10px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3F3F46" stroke-width="2"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>Find a whiteboard or doc<span style="margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #3F3F46; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 4px; padding: 1px 5px">⌘K</span></a>
+<button style="height: 40px; border: 0; border-radius: 10px; background: #18181B; color: #FFFFFF; font: 500 13px Inter, sans-serif; padding: 0 16px; display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5"><path d="M12 5v14M5 12h14"></path></svg>New whiteboard</button>
+</header>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; gap: 0">
+
+<nav aria-label="Organize" style="flex: 1 1 220px; max-width: 260px; box-sizing: border-box; padding: 24px 16px 24px 28px; display: flex; flex-direction: column; gap: 2px">
+<a href="#" style="height: 36px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 8px; background: #EFEFEB; color: #18181B; text-decoration: none; font-size: 13px; font-weight: 500">All whiteboards<span style="margin-left: auto; font-size: 12px; color: #52525B">7</span></a>
+<a href="#" style="height: 36px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 8px; color: #3F3F46; text-decoration: none; font-size: 13px">Pinned<span style="margin-left: auto; font-size: 12px; color: #52525B">2</span></a>
+<div style="font-size: 11px; font-weight: 600; color: #52525B; padding: 18px 10px 6px">Tags</div>
+<div role="tree" aria-label="Tags" style="display: flex; flex-direction: column; gap: 1px">
+<button role="treeitem" aria-expanded="true" style="height: 32px; border: 0; border-radius: 8px; background: transparent; font: 400 13px Inter, sans-serif; color: #18181B; text-align: left; padding: 0 8px; display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#52525B" stroke-width="2.5"><path d="M6 9l6 6 6-6"></path></svg><span style="color: #A1A1A6">#</span>ledger<span style="margin-left: auto; font-size: 12px; color: #52525B">2</span></button>
+<button role="treeitem" style="height: 32px; border: 0; border-radius: 8px; background: transparent; font: 400 13px Inter, sans-serif; color: #3F3F46; text-align: left; padding: 0 8px 0 32px; display: flex; align-items: center">posting<span style="margin-left: auto; font-size: 12px; color: #52525B">1</span></button>
+<button role="treeitem" aria-expanded="false" style="height: 32px; border: 0; border-radius: 8px; background: transparent; font: 400 13px Inter, sans-serif; color: #18181B; text-align: left; padding: 0 8px; display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#52525B" stroke-width="2.5"><path d="M9 6l6 6-6 6"></path></svg><span style="color: #A1A1A6">#</span>billing<span style="margin-left: auto; font-size: 12px; color: #52525B">1</span></button>
+<button role="treeitem" aria-expanded="false" style="height: 32px; border: 0; border-radius: 8px; background: transparent; font: 400 13px Inter, sans-serif; color: #18181B; text-align: left; padding: 0 8px; display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#52525B" stroke-width="2.5"><path d="M9 6l6 6-6 6"></path></svg><span style="color: #A1A1A6">#</span>research<span style="margin-left: auto; font-size: 12px; color: #52525B">2</span></button>
+<button role="treeitem" aria-expanded="false" style="height: 32px; border: 0; border-radius: 8px; background: transparent; font: 400 13px Inter, sans-serif; color: #18181B; text-align: left; padding: 0 8px; display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#52525B" stroke-width="2.5"><path d="M9 6l6 6-6 6"></path></svg><span style="color: #A1A1A6">#</span>sprint<span style="margin-left: auto; font-size: 12px; color: #52525B">1</span></button>
+</div>
+<div style="height: 1px; background: #E4E4E0; margin: 14px 10px"></div>
+<a href="#" style="height: 36px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 8px; color: #3F3F46; text-decoration: none; font-size: 13px">Archived<span style="margin-left: auto; font-size: 12px; color: #52525B">3</span></a>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 28px 40px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<h1 style="margin: 0; font-size: 22px; font-weight: 600">All whiteboards</h1>
+<div role="group" aria-label="Sort" style="margin-left: auto; display: flex; gap: 2px; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 10px; padding: 3px">
+<button style="height: 30px; border: 0; border-radius: 7px; background: #18181B; color: #FFFFFF; font: 500 12px Inter, sans-serif; padding: 0 12px">Recent</button>
+<button style="height: 30px; border: 0; border-radius: 7px; background: transparent; color: #3F3F46; font: 500 12px Inter, sans-serif; padding: 0 12px">Name</button>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px">
+
+<a href="Main.dc.html" style="display: flex; flex-direction: column; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 12px; overflow: hidden; text-decoration: none; color: #18181B">
+<div style="position: relative; height: 150px; background-color: #FAFAF8; background-image: radial-gradient(#D6D6D1 1px, transparent 1px); background-size: 12px 12px; border-bottom: 1px solid #EDEDE9">
+<span style="position: absolute; left: 10%; top: 18%; width: 22%; height: 22%; background: #FFFFFF; border: 1px solid #D4D4CF; border-radius: 4px"></span>
+<span style="position: absolute; left: 10%; top: 52%; width: 22%; height: 22%; background: #FFFFFF; border: 1px solid #D4D4CF; border-radius: 4px"></span>
+<span style="position: absolute; left: 40%; top: 20%; width: 24%; height: 50%; background: #FFFFFF; border: 1px solid #D4D4CF; border-radius: 4px"></span>
+<span style="position: absolute; left: 72%; top: 18%; width: 18%; height: 28%; background: #F4F4F1; border: 1px solid #D4D4CF; border-radius: 4px"></span>
+<span style="position: absolute; left: 72%; top: 58%; width: 12%; height: 22%; background: #FFF4C2; border: 1px solid #E8D98A; border-radius: 3px"></span>
+<span style="position: absolute; right: 10px; top: 10px; font-size: 11px; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 6px; padding: 2px 6px; color: #3F3F46">Pinned</span>
+</div>
+<div style="padding: 12px 14px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 14px; font-weight: 600">Platform finance</span>
+<span style="font-size: 12px; color: #52525B">#ledger · 18 nodes · edited 4 min ago</span>
+</div>
+</a>
+
+<a href="#" style="display: flex; flex-direction: column; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 12px; overflow: hidden; text-decoration: none; color: #18181B">
+<div style="position: relative; height: 150px; background-color: #FAFAF8; background-image: radial-gradient(#D6D6D1 1px, transparent 1px); background-size: 12px 12px; border-bottom: 1px solid #EDEDE9">
+<span style="position: absolute; left: 14%; top: 22%; width: 30%; height: 56%; background: #FFFFFF; border: 1px solid #D4D4CF; border-radius: 4px"></span>
+<span style="position: absolute; left: 52%; top: 22%; width: 30%; height: 24%; background: #FFFFFF; border: 1px solid #D4D4CF; border-radius: 4px"></span>
+<span style="position: absolute; left: 52%; top: 56%; width: 14%; height: 22%; background: #FFF4C2; border: 1px solid #E8D98A; border-radius: 3px"></span>
+<span style="position: absolute; right: 10px; top: 10px; font-size: 11px; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 6px; padding: 2px 6px; color: #3F3F46">Pinned</span>
+</div>
+<div style="padding: 12px 14px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 14px; font-weight: 600">Ledger design</span>
+<span style="font-size: 12px; color: #52525B">#ledger/posting · 9 nodes · edited 1 h ago</span>
+</div>
+</a>
+
+<div style="position: relative; display: flex; flex-direction: column; background: #FFFFFF; border: 1.5px solid #2F5BEA; border-radius: 12px">
+<div style="position: relative; height: 150px; background-color: #FAFAF8; background-image: radial-gradient(#D6D6D1 1px, transparent 1px); background-size: 12px 12px; border-bottom: 1px solid #EDEDE9; border-radius: 11px 11px 0 0">
+<span style="position: absolute; left: 12%; top: 26%; width: 26%; height: 30%; background: #FFFFFF; border: 1px solid #D4D4CF; border-radius: 4px"></span>
+<span style="position: absolute; left: 46%; top: 26%; width: 26%; height: 22%; background: #FFFFFF; border: 1px solid #D4D4CF; border-radius: 4px"></span>
+<span style="position: absolute; left: 46%; top: 58%; width: 30%; height: 24%; background: #F4F4F1; border: 1px solid #D4D4CF; border-radius: 4px"></span>
+<button aria-label="Whiteboard options" style="position: absolute; right: 8px; top: 8px; width: 32px; height: 32px; border: 1px solid #E4E4E0; border-radius: 8px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#3F3F46"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>
+</div>
+<div style="padding: 12px 14px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 14px; font-weight: 600">INC-482 invoice duplicates</span>
+<span style="font-size: 12px; color: #52525B">#billing · 6 nodes · edited yesterday</span>
+</div>
+<div role="menu" aria-label="Whiteboard options" style="position: absolute; right: 8px; top: 46px; width: 200px; background: #FFFFFF; border: 1px solid #D4D4CF; border-radius: 10px; padding: 6px; display: flex; flex-direction: column; gap: 1px; z-index: 2">
+<button role="menuitem" style="height: 36px; border: 0; border-radius: 6px; background: transparent; font: 400 13px Inter, sans-serif; color: #18181B; text-align: left; padding: 0 10px">Rename</button>
+<button role="menuitem" style="height: 36px; border: 0; border-radius: 6px; background: #F1F1EE; font: 400 13px Inter, sans-serif; color: #18181B; text-align: left; padding: 0 10px; display: flex; align-items: center">Edit tags<span style="margin-left: auto; color: #52525B">›</span></button>
+<button role="menuitem" style="height: 36px; border: 0; border-radius: 6px; background: transparent; font: 400 13px Inter, sans-serif; color: #18181B; text-align: left; padding: 0 10px">Pin</button>
+<button role="menuitem" style="height: 36px; border: 0; border-radius: 6px; background: transparent; font: 400 13px Inter, sans-serif; color: #18181B; text-align: left; padding: 0 10px">Duplicate</button>
+<div style="height: 1px; background: #EDEDE9; margin: 4px 0"></div>
+<button role="menuitem" style="height: 36px; border: 0; border-radius: 6px; background: transparent; font: 400 13px Inter, sans-serif; color: #18181B; text-align: left; padding: 0 10px">Archive</button>
+</div>
+</div>
+
+<a href="#" style="display: flex; flex-direction: column; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 12px; overflow: hidden; text-decoration: none; color: #18181B">
+<div style="position: relative; height: 150px; background-color: #FAFAF8; background-image: radial-gradient(#D6D6D1 1px, transparent 1px); background-size: 12px 12px; border-bottom: 1px solid #EDEDE9">
+<span style="position: absolute; left: 10%; top: 20%; width: 24%; height: 26%; background: #FFFFFF; border: 1px solid #D4D4CF; border-radius: 4px"></span>
+<span style="position: absolute; left: 40%; top: 20%; width: 22%; height: 40%; background: #FFFFFF; border: 1px solid #D4D4CF; border-radius: 4px"></span>
+<span style="position: absolute; left: 68%; top: 34%; width: 22%; height: 40%; background: #FFFFFF; border: 1px solid #D4D4CF; border-radius: 4px"></span>
+</div>
+<div style="padding: 12px 14px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 14px; font-weight: 600">Churn research</span>
+<span style="font-size: 12px; color: #52525B">#research · 11 nodes · edited 2 h ago</span>
+</div>
+</a>
+
+<a href="#" style="display: flex; flex-direction: column; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 12px; overflow: hidden; text-decoration: none; color: #18181B">
+<div style="position: relative; height: 150px; background-color: #FAFAF8; background-image: radial-gradient(#D6D6D1 1px, transparent 1px); background-size: 12px 12px; border-bottom: 1px solid #EDEDE9">
+<span style="position: absolute; left: 16%; top: 24%; width: 28%; height: 50%; background: #FFFFFF; border: 1px solid #D4D4CF; border-radius: 4px"></span>
+<span style="position: absolute; left: 52%; top: 24%; width: 12%; height: 22%; background: #FFF4C2; border: 1px solid #E8D98A; border-radius: 3px"></span>
+<span style="position: absolute; left: 68%; top: 24%; width: 12%; height: 22%; background: #FFF4C2; border: 1px solid #E8D98A; border-radius: 3px"></span>
+<span style="position: absolute; left: 52%; top: 54%; width: 12%; height: 22%; background: #FFF4C2; border: 1px solid #E8D98A; border-radius: 3px"></span>
+</div>
+<div style="padding: 12px 14px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 14px; font-weight: 600">Sprint 47 review</span>
+<span style="font-size: 12px; color: #52525B">5 nodes · edited 3 days ago</span>
+</div>
+</a>
+
+<a href="#" style="display: flex; flex-direction: column; background: #FFFFFF; border: 1px solid #E4E4E0; border-radius: 12px; overflow: hidden; text-decoration: none; color: #18181B">
+<div style="position: relative; height: 150px; background-color: #FAFAF8; background-image: radial-gradient(#D6D6D1 1px, transparent 1px); background-size: 12px 12px; border-bottom: 1px solid #EDEDE9">
+<span style="position: absolute; left: 20%; top: 30%; width: 26%; height: 40%; background: #FFFFFF; border: 1px solid #D4D4CF; border-radius: 4px"></span>
+<span style="position: absolute; left: 54%; top: 30%; width: 26%; height: 40%; background: #FFFFFF; border: 1px solid #D4D4CF; border-radius: 4px"></span>
+</div>
+<div style="padding: 12px 14px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 14px; font-weight: 600">Datalake explorer spike</span>
+<span style="font-size: 12px; color: #52525B">4 nodes · edited last week</span>
+</div>
+</a>
+
+<button style="min-height: 214px; border: 1.5px dashed #D4D4CF; border-radius: 12px; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font: 500 13px Inter, sans-serif; color: #3F3F46">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3F3F46" stroke-width="2"><path d="M12 5v14M5 12h14"></path></svg>
+New whiteboard
+<span style="font-weight: 400; font-size: 12px; color: #52525B">blank, or start from a Jira ticket</span>
+</button>
+
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
