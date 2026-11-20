@@ -9,7 +9,7 @@
 //
 // `flush` is provided by the caller (see useBoard): it sends everything not yet
 // acknowledged, so a retry always carries the earlier changes too.
-import { assign, fromPromise, setup } from 'xstate'
+import { assign, fromCallback, fromPromise, setup } from 'xstate'
 
 export const SAVE_WINDOW_MS = 100
 const RETRY_BASE_MS = 500
@@ -33,6 +33,8 @@ type Events = { type: 'CHANGED' }
 export const saveMachine = setup({
   types: { context: {} as Context, events: {} as Events },
   actors: {
+    // Placeholder: sends CHANGED whenever the replica changes; useBoard provides it.
+    changes: fromCallback<Events>(() => undefined),
     // Placeholder; useBoard and tests provide the real one.
     flush: fromPromise<void>(async () => {
       throw new Error('saveMachine: no flush actor provided')
@@ -45,6 +47,7 @@ export const saveMachine = setup({
 }).createMachine({
   id: 'save',
   context: { changedWhileSaving: false, failures: 0, error: null },
+  invoke: { src: 'changes' },
   initial: 'idle',
   states: {
     idle: {

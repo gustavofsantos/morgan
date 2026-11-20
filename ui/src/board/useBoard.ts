@@ -1,7 +1,8 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { useActorRef, useSelector } from '@xstate/react'
-import { useEffect, useState, useSyncExternalStore } from 'react'
-import { fromPromise } from 'xstate'
+import { useSyncExternalStore } from 'react'
+import { fromCallback, fromPromise } from 'xstate'
+import { boardLoaderMachine } from './boardLoader'
 import { A, automergeReady } from './automerge'
 import { fromBase64, toBase64 } from './base64'
 import type { BoardDoc, ContentDoc } from './model'
@@ -43,47 +44,47 @@ async function flush(replicas: BoardReplicas): Promise<void> {
   replicas.ack(pending)
 }
 
+const boardLoader = boardLoaderMachine.provide({
+  guards: { insideApp: () => isTauri() },
+  actors: {
+    load: fromPromise(loadDefaultBoard),
+    sync: fromCallback(({ input }) => {
+      const { replicas } = input
+      if (!replicas) return undefined
+      const boardId = replicas.snapshot().id
+      let cursor = input.cursor
+      let polling = false
+      let stopped = false
+      const interval = window.setInterval(async () => {
+        if (polling) return
+        polling = true
+        try {
+          const update = await invoke<BoardUpdates>('poll_board_changes', { boardId, cursor })
+          if (stopped) return
+          replicas.receive(update.docs.map(({ docId, changes }) => ({ docId, bytes: fromBase64(changes) })))
+          cursor = update.cursor
+        } catch {
+          // Keep the cursor on failure so the next poll retries the same range.
+        } finally {
+          polling = false
+        }
+      }, POLL_INTERVAL_MS)
+      return () => {
+        stopped = true
+        window.clearInterval(interval)
+      }
+    }),
+    frameMetrics: fromCallback(() => startFrameMetrics()),
+  },
+})
+
 export function useDefaultBoard(): BoardState {
-  const [state, setState] = useState<BoardState>(() =>
-    isTauri()
-      ? { kind: 'loading' }
-      : { kind: 'error', message: 'Running in a plain browser: start the app with `pnpm dev` from the repo root.' },
-  )
-  useEffect(() => {
-    if (!isTauri()) return
-    let cancelled = false
-    let interval: number | undefined
-    let stopFrameMetrics = () => {}
-    loadDefaultBoard()
-      .then(({ replicas, cursor }) => {
-        if (cancelled) return
-        setState({ kind: 'ready', replicas })
-        stopFrameMetrics = startFrameMetrics()
-        const boardId = replicas.snapshot().id
-        let polling = false
-        interval = window.setInterval(async () => {
-          if (polling) return
-          polling = true
-          try {
-            const update = await invoke<BoardUpdates>('poll_board_changes', { boardId, cursor })
-            if (cancelled) return
-            replicas.receive(update.docs.map(({ docId, changes }) => ({ docId, bytes: fromBase64(changes) })))
-            cursor = update.cursor
-          } catch {
-            // Keep the cursor on failure so the next poll retries the same range.
-          } finally {
-            polling = false
-          }
-        }, POLL_INTERVAL_MS)
-      })
-      .catch((error: unknown) => !cancelled && setState({ kind: 'error', message: String(error) }))
-    return () => {
-      cancelled = true
-      window.clearInterval(interval)
-      stopFrameMetrics()
-    }
-  }, [])
-  return state
+  const loader = useActorRef(boardLoader)
+  const snapshot = useSelector(loader, (state) => state)
+  const { replicas, error } = snapshot.context
+  if (snapshot.matches('ready') && replicas) return { kind: 'ready', replicas }
+  if (snapshot.matches('failed')) return { kind: 'error', message: error }
+  return { kind: 'loading' }
 }
 
 export type BoardSession = {
@@ -97,9 +98,13 @@ export type BoardSession = {
 export function useBoardSession(replicas: BoardReplicas): BoardSession {
   const board = useSyncExternalStore(replicas.subscribe, replicas.snapshot)
   const saver = useActorRef(
-    saveMachine.provide({ actors: { flush: fromPromise(() => flush(replicas)) } }),
+    saveMachine.provide({
+      actors: {
+        flush: fromPromise(() => flush(replicas)),
+        changes: fromCallback(({ sendBack }) => replicas.subscribe(() => sendBack({ type: 'CHANGED' }))),
+      },
+    }),
   )
-  useEffect(() => replicas.subscribe(() => saver.send({ type: 'CHANGED' })), [replicas, saver])
   const saveError = useSelector(saver, (snapshot) => snapshot.context.error)
   return { board, replicas, saveError }
 }

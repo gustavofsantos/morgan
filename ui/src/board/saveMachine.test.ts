@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createActor, fromPromise } from 'xstate'
+import { createActor, fromCallback, fromPromise } from 'xstate'
 import { retryDelay, SAVE_WINDOW_MS, saveMachine } from './saveMachine'
 
 /** A flush that records each call and settles when the test says so. */
@@ -112,5 +112,30 @@ describe('save machine', () => {
     expect(retryDelay(1)).toBe(500)
     expect(retryDelay(2)).toBe(1000)
     expect(retryDelay(50)).toBe(10_000)
+  })
+})
+
+describe('save machine change source', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('starts a save when the provided changes source reports a change, and stops listening on stop', async () => {
+    let report: () => void = () => {}
+    const stop = vi.fn()
+    const flush = controlledFlush()
+    const actor = createActor(saveMachine.provide({
+      actors: {
+        flush: flush.actor,
+        changes: fromCallback(({ sendBack }) => {
+          report = () => sendBack({ type: 'CHANGED' })
+          return stop
+        }),
+      },
+    })).start()
+    report()
+    await vi.advanceTimersByTimeAsync(SAVE_WINDOW_MS)
+    expect(flush.calls).toHaveLength(1)
+    actor.stop()
+    expect(stop).toHaveBeenCalledTimes(1)
   })
 })

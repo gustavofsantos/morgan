@@ -1,12 +1,13 @@
 import { useActorRef, useSelector } from '@xstate/react'
-import { useEffect } from 'react'
 import { ConnectionLayer } from './ConnectionLayer'
 import { connectionsMachine } from './connections'
 import { moveBoardNodes, selectionMachine } from './selection'
 import { boardTitle, contentTitle, postitText, readConnections, readNodes, type BoardNode } from './model'
 import type { BoardReplicas } from './replicas'
 import { useBoardSession, type LoadedBoard } from './useBoard'
-import { useViewport } from './useViewport'
+import { bindViewport, INITIAL_VIEW, type Machines } from './useViewport'
+import { useElementBinding } from './elementBinding'
+import { viewportMachine } from './viewport'
 import { Toolbar, ZoomLabel } from './Toolbar'
 import { ExpandIcon, FileIcon, MinimizeIcon } from '../icons'
 import './board.css'
@@ -96,39 +97,94 @@ function NodeView({ node, board, selected, editing, onEdit, onFinishEdit, onTogg
   )
 }
 
+function bindPlacement({ actor, selection, connections, replicas }: Machines): () => void {
+  const create = actor.on('placeNode', ({ kind, x, y }) => {
+    const id = replicas.createNode(kind, x, y)
+    connections.send({ type: 'CLEAR' })
+    selection.send({ type: 'NODE_CREATED', id, kind })
+  })
+  const move = selection.on('moveNodes', ({ ids, delta }) => {
+    replicas.changeBoard((doc) => moveBoardNodes(doc.nodes, ids, delta))
+  })
+  const connect = connections.on('createConnection', ({ from, to }) => replicas.createConnection(from, to))
+  const resize = selection.on('resizeNode', ({ id, mode, size }) => replicas.resizeNode(id, mode, size))
+  const space = actor.on('spaceTap', () => {
+    const snapshot = selection.getSnapshot()
+    const { ids, editingId } = snapshot.context
+    if (snapshot.matches('idle') && ids.length === 1 && !editingId) replicas.toggleNodeMode(ids[0])
+  })
+  return () => {
+    connect.unsubscribe()
+    create.unsubscribe()
+    move.unsubscribe()
+    resize.unsubscribe()
+    space.unsubscribe()
+  }
+}
+
+function bindEnterKey({ selection, connections, replicas }: Machines): () => void {
+  const onEnter = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' || event.repeat || event.metaKey || event.ctrlKey || event.altKey ||
+      (event.target instanceof Element && event.target.closest('input, textarea, select, button, a, [contenteditable]'))) return
+    const { selectedId } = connections.getSnapshot().context
+    const board = replicas.snapshot()
+    const nodes = readNodes(board.doc)
+    if (selectedId && readConnections(board.doc, nodes).some((edge) => edge.id === selectedId)) {
+      event.preventDefault()
+      connections.send({ type: 'EDIT', id: selectedId })
+      return
+    }
+    const { ids, editingId } = selection.getSnapshot().context
+    if (ids.length !== 1 || editingId) return
+    const node = nodes.find((item) => item.id === ids[0])
+    if (node?.kind !== 'postit' || !board.contents.has(node.contentId)) return
+    event.preventDefault()
+    selection.send({ type: 'EDIT_POSTIT', id: node.id })
+  }
+  window.addEventListener('keydown', onEnter)
+  return () => window.removeEventListener('keydown', onEnter)
+}
+
+function bindArchiveKeys({ selection, connections, replicas }: Machines): () => void {
+  const onArchiveKeys = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.repeat || event.altKey ||
+      (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]'))) return
+    const undo = (event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'z'
+    if (undo) {
+      if (replicas.undoArchive()) event.preventDefault()
+      return
+    }
+    if ((event.key !== 'Delete' && event.key !== 'Backspace') || event.metaKey || event.ctrlKey) return
+    const nodeContext = selection.getSnapshot()
+    if (!nodeContext.matches('idle') || nodeContext.context.editingId) return
+    const { selectedId, editingId } = connections.getSnapshot().context
+    if (editingId) return
+    const nodeIds = nodeContext.context.ids
+    const connectionIds = selectedId ? [selectedId] : []
+    if (nodeIds.length === 0 && connectionIds.length === 0) return
+    event.preventDefault()
+    replicas.archive(nodeIds, connectionIds)
+    selection.send({ type: 'CLEAR_NODES' })
+    connections.send({ type: 'CLEAR' })
+  }
+  window.addEventListener('keydown', onArchiveKeys)
+  return () => window.removeEventListener('keydown', onArchiveKeys)
+}
+
 export function Board({ replicas }: { replicas: BoardReplicas }) {
   const { board, saveError } = useBoardSession(replicas)
   const nodes = readNodes(board.doc)
   const selection = useActorRef(selectionMachine)
   const connections = useActorRef(connectionsMachine)
-  const { actor, boardRef, worldRef, marqueeRef } = useViewport(selection, connections, replicas)
+  const actor = useActorRef(viewportMachine, { input: { view: INITIAL_VIEW } })
+  const boardRef = useElementBinding((board) => {
+    const machines = { actor, selection, connections, replicas }
+    const stops = [bindViewport(board, machines), bindPlacement(machines), bindEnterKey(machines), bindArchiveKeys(machines)]
+    return () => stops.forEach((stop) => stop())
+  })
   const edges = readConnections(board.doc, nodes)
   const ids = useSelector(selection, ({ context }) => context.marquee?.ids ?? context.ids)
   const editingId = useSelector(selection, ({ context }) => context.editingId)
-  useEffect(() => {
-    const create = actor.on('placeNode', ({ kind, x, y }) => {
-      const id = replicas.createNode(kind, x, y)
-      connections.send({ type: 'CLEAR' })
-      selection.send({ type: 'NODE_CREATED', id, kind })
-    })
-    const move = selection.on('moveNodes', ({ ids, delta }) => {
-      replicas.changeBoard((doc) => moveBoardNodes(doc.nodes, ids, delta))
-    })
-    const connect = connections.on('createConnection', ({ from, to }) => replicas.createConnection(from, to))
-    const resize = selection.on('resizeNode', ({ id, mode, size }) => replicas.resizeNode(id, mode, size))
-    const space = actor.on('spaceTap', () => {
-      const snapshot = selection.getSnapshot()
-      const { ids, editingId } = snapshot.context
-      if (snapshot.matches('idle') && ids.length === 1 && !editingId) replicas.toggleNodeMode(ids[0])
-    })
-    return () => {
-      connect.unsubscribe()
-      create.unsubscribe()
-      move.unsubscribe()
-      resize.unsubscribe()
-      space.unsubscribe()
-    }
-  }, [actor, connections, replicas, selection])
   const selectEdge = (id: string, edit: boolean) => {
     const { tool, spaceHeld } = actor.getSnapshot().context
     if (tool !== 'pointer' || spaceHeld) return
@@ -142,53 +198,6 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
       selection.send({ type: 'EDIT_POSTIT', id })
     }
   }
-  useEffect(() => {
-    const onEnter = (event: KeyboardEvent) => {
-      if (event.key !== 'Enter' || event.repeat || event.metaKey || event.ctrlKey || event.altKey ||
-        (event.target instanceof Element && event.target.closest('input, textarea, select, button, a, [contenteditable]'))) return
-      const { selectedId } = connections.getSnapshot().context
-      const board = replicas.snapshot()
-      const nodes = readNodes(board.doc)
-      if (selectedId && readConnections(board.doc, nodes).some((edge) => edge.id === selectedId)) {
-        event.preventDefault()
-        connections.send({ type: 'EDIT', id: selectedId })
-        return
-      }
-      const { ids, editingId } = selection.getSnapshot().context
-      if (ids.length !== 1 || editingId) return
-      const node = nodes.find((item) => item.id === ids[0])
-      if (node?.kind !== 'postit' || !board.contents.has(node.contentId)) return
-      event.preventDefault()
-      selection.send({ type: 'EDIT_POSTIT', id: node.id })
-    }
-    window.addEventListener('keydown', onEnter)
-    return () => window.removeEventListener('keydown', onEnter)
-  }, [connections, replicas, selection])
-  useEffect(() => {
-    const onArchiveKeys = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat || event.altKey ||
-        (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]'))) return
-      const undo = (event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'z'
-      if (undo) {
-        if (replicas.undoArchive()) event.preventDefault()
-        return
-      }
-      if ((event.key !== 'Delete' && event.key !== 'Backspace') || event.metaKey || event.ctrlKey) return
-      const nodeContext = selection.getSnapshot()
-      if (!nodeContext.matches('idle') || nodeContext.context.editingId) return
-      const { selectedId, editingId } = connections.getSnapshot().context
-      if (editingId) return
-      const nodeIds = nodeContext.context.ids
-      const connectionIds = selectedId ? [selectedId] : []
-      if (nodeIds.length === 0 && connectionIds.length === 0) return
-      event.preventDefault()
-      replicas.archive(nodeIds, connectionIds)
-      selection.send({ type: 'CLEAR_NODES' })
-      connections.send({ type: 'CLEAR' })
-    }
-    window.addEventListener('keydown', onArchiveKeys)
-    return () => window.removeEventListener('keydown', onArchiveKeys)
-  }, [connections, replicas, selection])
   const title = boardTitle(board.doc) || 'Board'
   return (
     <main
@@ -212,7 +221,7 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
         else editPostit(id)
       }}
     >
-      <div ref={worldRef} className="board__world">
+      <div className="board__world">
         <ConnectionLayer actor={connections} board={board} nodes={nodes} edges={edges} replicas={replicas} focusedNodes={ids} selectEdge={selectEdge} />
         {nodes.map((node) => (
           <NodeView
@@ -226,7 +235,7 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
             onToggleMode={() => replicas.toggleNodeMode(node.id)}
           />
         ))}
-        <div ref={marqueeRef} className="board__marquee" aria-hidden="true" hidden />
+        <div className="board__marquee" aria-hidden="true" hidden />
       </div>
       {nodes.length === 0 && <p className="board__empty">Empty board. Press D for a document or N for a post-it.</p>}
       <div className="board__chip board__title" data-board-chrome>

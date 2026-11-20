@@ -98,16 +98,6 @@
         "typescript/no-non-null-assertion": "off",
         "no-console": "off"
       }
-    },
-    {
-      "files": [
-        "src/board/useBoard.ts",
-        "src/board/Board.tsx",
-        "src/board/useViewport.ts"
-      ],
-      "rules": {
-        "no-restricted-imports": "warn"
-      }
     }
   ]
 }
