@@ -5,15 +5,25 @@ copy of the architecture part of the engineering doc, which stays the source for
 
 ## Two processes, one core, one store
 
-```
-          You                            Claude Code
-           │                                  │ stdio
-           ▼                                  ▼
-┌─ Desktop app (Tauri 2) ──┐      ┌─ morgan mcp ─────────────┐
-│ Web UI (React)           │      │ MCP tools                │
-│ Rust core (morgan-core)  │      │ Rust core (same library) │
-└────────────┬─────────────┘      └────────────┬─────────────┘
-             └──────────► SQLite (WAL) ◄───────┘
+```mermaid
+flowchart TD
+    you([You])
+    cc([Claude Code])
+    subgraph app["Desktop app (Tauri 2)"]
+        ui["Web UI (React)"]
+        core1["Rust core (morgan-core)"]
+        ui --> core1
+    end
+    subgraph mcp["morgan mcp"]
+        tools["MCP tools"]
+        core2["Rust core (same library)"]
+        tools --> core2
+    end
+    db[("SQLite (WAL)")]
+    you --> ui
+    cc -- stdio --> tools
+    core1 --> db
+    core2 --> db
 ```
 
 - **The app** (`crates/morgan`, Tauri 2) hosts the React UI (`packages/ui`) and the Rust core.

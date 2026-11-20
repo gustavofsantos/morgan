@@ -20,6 +20,23 @@ tree.
 | Post-it    | Small CRDT doc                     | id, text, tag_ids, archived_at                                     | Promoted to a doc in place: same id, so placements, connections and tags stay |
 | Tag        | Entry in the tags doc              | id, name, parent_id, archived_at                                  | Nested tree |
 
+```mermaid
+erDiagram
+    BOARD ||--o{ NODE : "nodes map"
+    BOARD ||--o{ CONNECTION : "connections map"
+    CONNECTION }o--|| NODE : from_node
+    CONNECTION }o--|| NODE : to_node
+    NODE }o--o| DOC : content_id
+    NODE }o--o| POSTIT : content_id
+    DOC ||--o{ BLOCK : "blocks map"
+    DOC ||--o{ COMMENT : "comments map"
+    COMMENT }o--|| BLOCK : block_id
+    TAG |o--o{ TAG : parent_id
+    BOARD }o--o{ TAG : tag_ids
+    DOC }o--o{ TAG : tag_ids
+    POSTIT }o--o{ TAG : tag_ids
+```
+
 Nodes point at content by `content_id`. Many nodes, on one board or several, can point at the same
 doc or post-it, so content is never copied. Items reference tags by id, so renaming or moving a tag
 touches only the tags doc. (Tag storage is still an open decision before M1.3; the above is the
