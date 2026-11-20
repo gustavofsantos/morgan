@@ -1,20 +1,16 @@
-import { useSelector } from '@xstate/react'
-import { useRef, useState } from 'react'
+import { useActorRef, useSelector } from '@xstate/react'
 import type { ActorRefFrom } from 'xstate'
 import { connectionGeometry, nodesBounds, type connectionsMachine } from './connections'
+import { labelEditorMachine } from './labelEditor'
 import { contentTitle, type BoardConnection, type BoardNode } from './model'
 import type { BoardReplicas, LoadedBoard } from './replicas'
 
 function LabelEditor({ label, save, close }: { label: string; save: (value: string) => void; close: () => void }) {
-  const [initial] = useState(label)
-  const [draft, setDraft] = useState(label)
-  const finished = useRef(false)
-  const commit = () => {
-    if (finished.current) return
-    finished.current = true
-    if (initial !== draft.trim()) save(draft.trim())
-    close()
-  }
+  const editor = useActorRef(
+    labelEditorMachine.provide({ actions: { save: (_, params) => save(params.label), close } }),
+    { input: { label } },
+  )
+  const draft = useSelector(editor, ({ context }) => context.draft)
   return (
     <input
       className="board__edge-input"
@@ -23,17 +19,16 @@ function LabelEditor({ label, save, close }: { label: string; save: (value: stri
       data-board-chrome
       value={draft}
       maxLength={120}
-      onBlur={commit}
-      onChange={(event) => setDraft(event.currentTarget.value)}
+      onBlur={() => editor.send({ type: 'COMMIT' })}
+      onChange={(event) => editor.send({ type: 'CHANGE', value: event.currentTarget.value })}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.stopPropagation()
-          finished.current = true
-          close()
+          editor.send({ type: 'CANCEL' })
         } else if (event.key === 'Enter') {
           event.preventDefault()
           event.stopPropagation()
-          commit()
+          editor.send({ type: 'COMMIT' })
         }
       }}
     />
