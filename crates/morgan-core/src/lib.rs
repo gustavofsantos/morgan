@@ -1,12 +1,12 @@
 //! Morgan core: the library shared by the desktop app and `morgan mcp`.
 //!
 //! Boards and their content are Automerge docs. The store keeps each doc as an
-//! append-only log of Automerge change blobs in SQLite (WAL), so the app and
+//! log of Automerge change blobs and compacted snapshots in SQLite (WAL), so the app and
 //! `morgan mcp` can both write without a daemon.
 
 use std::path::{Path, PathBuf};
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
 pub mod board;
 pub mod fractional;
@@ -66,8 +66,10 @@ const MIGRATIONS: &[&str] = &[
        bytes BLOB NOT NULL
      );
      CREATE INDEX doc_changes_by_doc ON doc_changes (doc_id, seq);",
+    "ALTER TABLE docs ADD COLUMN compacted_at INTEGER;",
 ];
 
+const COMPACTION_THRESHOLD: i64 = 500;
 const DEFAULT_BOARD_KEY: &str = "default_board";
 const DEFAULT_BOARD_TITLE: &str = "My board";
 const SEED_DOC_TITLE: &str = "Getting started";
@@ -86,10 +88,10 @@ impl Store {
 
     pub fn open(path: &Path) -> Result<Self> {
         let conn = Connection::open(path)?;
+        conn.busy_timeout(std::time::Duration::from_secs(5))?;
         // WAL lets the app and `morgan mcp` read and write the same file concurrently.
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", true)?;
-        conn.busy_timeout(std::time::Duration::from_secs(5))?;
         let mut store = Self { conn, path: path.to_path_buf() };
         store.migrate()?;
         Ok(store)
@@ -98,10 +100,15 @@ impl Store {
     fn migrate(&mut self) -> Result<()> {
         let supported = MIGRATIONS.len() as i64;
         let found: i64 = self.conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        if found == supported {
+            return Ok(());
+        }
+        // Another process can migrate the database while this one waits for the lock.
+        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let found: i64 = tx.pragma_query_value(None, "user_version", |row| row.get(0))?;
         if found > supported {
             return Err(Error::SchemaTooNew { found, supported });
         }
-        let tx = self.conn.transaction()?;
         for (index, sql) in MIGRATIONS.iter().enumerate().skip(found as usize) {
             tx.execute_batch(sql)?;
             tx.pragma_update(None, "user_version", index as i64 + 1)?;
@@ -152,19 +159,7 @@ impl Store {
     }
 
     fn load_doc(&self, doc_id: &str) -> Result<TrackedDoc> {
-        let mut statement = self.conn.prepare_cached("SELECT bytes FROM doc_changes WHERE doc_id = ?1 ORDER BY seq")?;
-        let mut rows = statement.query([doc_id])?;
-        let mut doc = automerge::AutoCommit::new();
-        let mut found = false;
-        while let Some(row) = rows.next()? {
-            let bytes: Vec<u8> = row.get(0)?;
-            doc.load_incremental(&bytes)?;
-            found = true;
-        }
-        if !found {
-            return Err(Error::DocMissing(doc_id.to_owned()));
-        }
-        Ok(TrackedDoc::loaded(doc_id.to_owned(), doc))
+        Ok(TrackedDoc::loaded(doc_id.to_owned(), replay_doc(&self.conn, doc_id)?))
     }
 
     /// Applies change blobs from the UI replica to the core's copy of an opened
@@ -248,14 +243,58 @@ impl Store {
     }
 }
 
-fn append_changes(tx: &rusqlite::Transaction<'_>, doc: &mut TrackedDoc, kind: &str) -> Result<()> {
+fn replay_doc(conn: &Connection, doc_id: &str) -> Result<automerge::AutoCommit> {
+    let mut statement = conn.prepare_cached("SELECT bytes FROM doc_changes WHERE doc_id = ?1 ORDER BY seq")?;
+    let mut rows = statement.query([doc_id])?;
+    let mut doc = automerge::AutoCommit::new();
+    let mut found = false;
+    while let Some(row) = rows.next()? {
+        let bytes: Vec<u8> = row.get(0)?;
+        doc.load_incremental(&bytes)?;
+        found = true;
+    }
+    if !found {
+        return Err(Error::DocMissing(doc_id.to_owned()));
+    }
+    Ok(doc)
+}
+
+fn append_changes(tx: &Transaction<'_>, doc: &mut TrackedDoc, kind: &str) -> Result<()> {
     if doc.is_new() {
         tx.execute("INSERT INTO docs (id, kind) VALUES (?1, ?2)", params![doc.id(), kind])?;
     }
     let bytes = doc.unsaved_changes();
     if !bytes.is_empty() {
         tx.execute("INSERT INTO doc_changes (doc_id, bytes) VALUES (?1, ?2)", params![doc.id(), bytes])?;
+        compact_if_needed(tx, doc.id())?;
     }
+    Ok(())
+}
+
+fn compact_if_needed(tx: &Transaction<'_>, doc_id: &str) -> Result<()> {
+    let over_limit: bool = tx.query_row(
+        "SELECT EXISTS (
+           SELECT 1 FROM doc_changes WHERE doc_id = ?1 LIMIT 1 OFFSET ?2
+         )",
+        params![doc_id, COMPACTION_THRESHOLD],
+        |row| row.get(0),
+    )?;
+    if !over_limit {
+        return Ok(());
+    }
+
+    // The append already holds the SQLite write lock. Replay the store rather than the
+    // caller's replica, which might not have seen another process's latest changes.
+    let mut doc = replay_doc(tx, doc_id)?;
+    let missing = doc.get_missing_deps(&[]);
+    if !missing.is_empty() {
+        return Err(Error::MissingDeps { doc_id: doc_id.to_owned(), count: missing.len() });
+    }
+    let snapshot = doc.save();
+    tx.execute("DELETE FROM doc_changes WHERE doc_id = ?1", [doc_id])?;
+    // A fresh sequence lets a poller merge the snapshot even if it missed any removed rows.
+    tx.execute("INSERT INTO doc_changes (doc_id, bytes) VALUES (?1, ?2)", params![doc_id, snapshot])?;
+    tx.execute("UPDATE docs SET compacted_at = unixepoch() WHERE id = ?1", [doc_id])?;
     Ok(())
 }
 
@@ -265,6 +304,9 @@ pub struct StoreStatus {
     pub journal_mode: String,
     pub schema_version: i64,
 }
+
+#[cfg(test)]
+mod compaction_tests;
 
 #[cfg(test)]
 mod tests {
