@@ -3,9 +3,30 @@ import { defineConfig } from 'vitest/config'
 
 // Tauri loads the dev server on a fixed port and serves `dist/` in builds.
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), {
+    name: 'morgan-browser-origin',
+    configureServer(server) {
+      server.middlewares.use('/__morgan_dev', (req, res, next) => {
+        if (!process.env.MORGAN_BRIDGE_URL || req.headers.origin !== `http://${req.headers.host}`) {
+          res.statusCode = 403
+          res.end('Forbidden')
+          return
+        }
+        next()
+      })
+    },
+  }],
   clearScreen: false,
-  server: { port: 1420, strictPort: true },
+  server: {
+    port: 1420, strictPort: true,
+    proxy: process.env.MORGAN_BRIDGE_URL ? {
+      '/__morgan_dev': {
+        target: process.env.MORGAN_BRIDGE_URL,
+        changeOrigin: true,
+        headers: { Authorization: `Bearer ${process.env.MORGAN_BROWSER_TOKEN}` },
+      },
+    } : undefined,
+  },
   build: { target: 'es2022' },
   test: {
     environment: 'happy-dom',

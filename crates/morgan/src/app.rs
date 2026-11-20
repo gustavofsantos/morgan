@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 /// The store and the core's copy of the open board share one lock, so a save
 /// never sees a board from a different open.
-struct AppState {
+pub(crate) struct AppState {
     core: Mutex<Core>,
 }
 
@@ -57,16 +57,11 @@ fn lock(state: &AppState) -> Result<std::sync::MutexGuard<'_, Core>, String> {
 }
 
 #[derive(Serialize)]
-struct Health {
+pub(crate) struct Health {
     version: String,
     store_path: String,
     journal_mode: String,
     schema_version: i64,
-}
-
-#[tauri::command]
-fn health(state: tauri::State<'_, AppState>) -> Result<Health, String> {
-    health_of(&state)
 }
 
 fn health_of(state: &AppState) -> Result<Health, String> {
@@ -84,16 +79,11 @@ fn health_of(state: &AppState) -> Result<Health, String> {
 /// The UI loads these into its own replica.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct BoardSnapshot {
+pub(crate) struct BoardSnapshot {
     board_id: String,
     board: String,
     contents: HashMap<String, String>,
     cursor: i64,
-}
-
-#[tauri::command]
-fn open_default_board(state: tauri::State<'_, AppState>) -> Result<BoardSnapshot, String> {
-    open_board(&state)
 }
 
 fn open_board(state: &AppState) -> Result<BoardSnapshot, String> {
@@ -122,7 +112,7 @@ fn open_board(state: &AppState) -> Result<BoardSnapshot, String> {
 /// incremental bytes (`saveSince`).
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct DocChanges {
+pub(crate) struct DocChanges {
     doc_id: String,
     changes: String,
 }
@@ -130,14 +120,6 @@ struct DocChanges {
 /// Applies the UI's new changes to the core's copy and stores them in one
 /// transaction. Async so Tauri runs it off the main thread: the store may wait
 /// up to its busy timeout while `morgan mcp` writes.
-#[tauri::command]
-async fn save_changes(
-    state: tauri::State<'_, AppState>,
-    docs: Vec<DocChanges>,
-) -> Result<(), String> {
-    save(&state, docs)
-}
-
 fn save(state: &AppState, docs: Vec<DocChanges>) -> Result<(), String> {
     let mut changes = Vec::with_capacity(docs.len());
     for doc in docs {
@@ -155,18 +137,9 @@ fn save(state: &AppState, docs: Vec<DocChanges>) -> Result<(), String> {
 }
 
 #[derive(Serialize)]
-struct BoardUpdates {
+pub(crate) struct BoardUpdates {
     cursor: i64,
     docs: Vec<DocChanges>,
-}
-
-#[tauri::command]
-async fn poll_board_changes(
-    state: tauri::State<'_, AppState>,
-    board_id: String,
-    cursor: i64,
-) -> Result<BoardUpdates, String> {
-    poll(&state, &board_id, cursor)
 }
 
 fn poll(state: &AppState, board_id: &str, cursor: i64) -> Result<BoardUpdates, String> {
@@ -198,28 +171,94 @@ fn poll(state: &AppState, board_id: &str, cursor: i64) -> Result<BoardUpdates, S
     })
 }
 
-/// One UI log line or measure, forwarded by the dev UI. Fields are ids, counts and durations only.
-#[cfg(feature = "dev-telemetry")]
+/// One UI log line or measure, forwarded by the dev UI.
 #[derive(Deserialize)]
-struct UiEvent {
+pub(crate) struct UiEvent {
+    #[cfg(feature = "dev-telemetry")]
     name: String,
+    #[cfg(feature = "dev-telemetry")]
     #[serde(default)]
     fields: serde_json::Map<String, serde_json::Value>,
 }
 
-#[cfg(feature = "dev-telemetry")]
-#[tauri::command]
-fn telemetry_log(events: Vec<UiEvent>) {
+fn log_telemetry(_state: &AppState, events: Vec<UiEvent>) -> Result<(), String> {
+    #[cfg(feature = "dev-telemetry")]
     for event in events {
         let fields = serde_json::Value::Object(event.fields).to_string();
         tracing::info!(target: "ui", fields = fields.as_str(), "{}", event.name);
     }
+    #[cfg(not(feature = "dev-telemetry"))]
+    let _ = events;
+    Ok(())
 }
 
-/// Without `dev-telemetry` the command exists so the UI never errors, and does nothing.
-#[cfg(not(feature = "dev-telemetry"))]
-#[tauri::command]
-fn telemetry_log() {}
+// This table generates both Tauri handlers and browser routes.
+macro_rules! app_commands {
+    ($consumer:ident) => {
+        $consumer! {
+            health() -> Health,
+            open_default_board() -> BoardSnapshot,
+            save_changes(docs: Vec<DocChanges>) -> (),
+            poll_board_changes(board_id: String, cursor: i64) -> BoardUpdates,
+            telemetry_log(events: Vec<UiEvent>) -> (),
+        }
+    };
+}
+#[cfg(all(debug_assertions, feature = "dev-browser"))]
+pub(crate) use app_commands;
+
+impl AppState {
+    #[cfg(all(debug_assertions, feature = "dev-browser"))]
+    pub(crate) fn new(store: Store) -> Self {
+        app_state(store)
+    }
+    pub(crate) fn health(&self) -> Result<Health, String> {
+        health_of(self)
+    }
+    pub(crate) fn open_default_board(&self) -> Result<BoardSnapshot, String> {
+        open_board(self)
+    }
+    pub(crate) fn save_changes(&self, docs: Vec<DocChanges>) -> Result<(), String> {
+        save(self, docs)
+    }
+    pub(crate) fn poll_board_changes(
+        &self,
+        board_id: String,
+        cursor: i64,
+    ) -> Result<BoardUpdates, String> {
+        poll(self, &board_id, cursor)
+    }
+    pub(crate) fn telemetry_log(&self, events: Vec<UiEvent>) -> Result<(), String> {
+        log_telemetry(self, events)
+    }
+
+    #[cfg(all(debug_assertions, feature = "dev-browser"))]
+    pub(crate) fn reset_fixture(
+        &self,
+        fixture: morgan_core::dev_fixture::Fixture,
+    ) -> Result<String, String> {
+        let mut core = lock(self)?;
+        let opened =
+            morgan_core::dev_fixture::reset(&mut core.store, fixture).map_err(|e| e.to_string())?;
+        core.opened = None;
+        Ok(opened.board.id().to_owned())
+    }
+}
+
+#[cfg(feature = "gui")]
+macro_rules! register_commands {
+    ($($name:ident($($arg:ident: $ty:ty),*) -> $result:ty),* $(,)?) => {
+        $(#[tauri::command]
+        async fn $name(state: tauri::State<'_, AppState>, $($arg: $ty),*) -> Result<$result, String> {
+            state.$name($($arg),*)
+        })*
+        fn register(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+            builder.invoke_handler(tauri::generate_handler![$($name),*])
+        }
+    };
+}
+#[cfg(feature = "gui")]
+app_commands!(register_commands);
 
 fn app_state(store: Store) -> AppState {
     AppState {
@@ -231,17 +270,11 @@ fn app_state(store: Store) -> AppState {
     }
 }
 
+#[cfg(feature = "gui")]
 pub fn run() -> anyhow::Result<()> {
     let store = Store::open_default()?;
-    tauri::Builder::default()
+    register(tauri::Builder::default())
         .manage(app_state(store))
-        .invoke_handler(tauri::generate_handler![
-            health,
-            open_default_board,
-            save_changes,
-            poll_board_changes,
-            telemetry_log
-        ])
         .run(tauri::generate_context!())?;
     Ok(())
 }

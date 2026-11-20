@@ -85,3 +85,5 @@ and `in-progress` (claimed).
   with a recommendation in a comment.
 - `spike` issues end in a written finding (question, one-sentence answer, evidence), linked from the
   issue, and the throwaway code is deleted.
+
+Browser testing: [docs/testing-the-app.md](docs/testing-the-app.md).

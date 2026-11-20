@@ -1,0 +1,29 @@
+# Testing the app in a browser
+
+Install dependencies with `pnpm install` and Chromium with `pnpm e2e:setup`. Run
+`pnpm app:browser` and open the printed local URL. The app uses the real core and a fresh temporary
+store by default. To share a store with `morgan mcp`, start with
+`pnpm app:browser -- --data-dir /path/to/data`, and set `MORGAN_DATA_DIR` to that path for MCP.
+The bridge uses a random loopback port; pass `--port` to select one. `MORGAN_VITE_PORT` selects
+another UI port.
+
+The project `.mcp.json` starts Playwright MCP headlessly. Start the app first, then use the
+Playwright tools to navigate to its URL, inspect the accessibility tree, click, type, drag, and
+capture screenshots. For a local visible browser, remove `--headless` from the Playwright MCP
+arguments. Chromium does not reproduce native WebView, window, menu, or plugin behavior.
+
+The bridge offers `empty`, `small`, and `stress` fixtures. Pass `--fixture small` on startup.
+To reset while it runs, execute this from the app's browser console, then reload:
+
+```js
+await fetch('/__morgan_dev/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fixture: 'empty' }) })
+location.reload()
+```
+
+Reset creates a new default board; it does not delete prior documents. Use a temporary data directory
+for repeatable tests. `stress` contains 500 nodes and 300 connections.
+
+For a bug: reproduce it in the browser, add a failing `pnpm e2e` test, fix it, rerun the test,
+and inspect the telemetry. Failed tests retain screenshots, traces, and telemetry in the printed
+`test-results` folder. `MORGAN_TELEMETRY_DIR` controls the telemetry location; the browser launcher
+uses a temporary directory by default. Use `pnpm telemetry` with that directory to query events.

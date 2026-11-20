@@ -12,10 +12,15 @@
     "prepare": "git config core.hooksPath .githooks",
     "lint": "pnpm --filter morgan-ui lint",
     "typecheck": "pnpm --filter morgan-ui typecheck",
-    "coverage:rust": "cargo llvm-cov --workspace --locked --ignore-filename-regex '(_tests|/tests)\\.rs$|/tests/' --fail-under-lines 80"
+    "coverage:rust": "cargo llvm-cov --workspace --locked --ignore-filename-regex '(_tests|/tests)\\.rs$|/tests/' --fail-under-lines 80",
+    "app:browser": "node tools/browser/start.mjs",
+    "e2e": "playwright test",
+    "e2e:setup": "playwright install chromium"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.12.6",
-    "browser-sync": "^3.0.4"
+    "browser-sync": "^3.0.4",
+    "@playwright/mcp": "0.0.86",
+    "@playwright/test": "1.65.1"
   }
 }

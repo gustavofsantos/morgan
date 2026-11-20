@@ -1,5 +1,5 @@
 // Forwards UI events to the Rust sink through the `telemetry_log` command. Dev only: see telemetry.ts.
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { coreAvailable, invokeCore } from './transport'
 import type { TelemetryFields } from './telemetry'
 import { summarizeFrames, type FrameSummary } from './perf/frameStats'
 
@@ -14,7 +14,7 @@ let pending: Event[] = []
 let timer: number | undefined
 
 export function send(name: string, fields: TelemetryFields): void {
-  if (!isTauri()) return
+  if (!coreAvailable()) return
   pending.push({ name, fields })
   timer ??= window.setTimeout(flush, FLUSH_INTERVAL_MS)
 }
@@ -23,7 +23,7 @@ function flush(): void {
   timer = undefined
   const events = pending
   pending = []
-  if (events.length > 0) invoke('telemetry_log', { events }).catch(() => {})
+  if (events.length > 0) invokeCore('telemetry_log', { events }).catch(() => {})
 }
 
 export type FrameWindow = FrameSummary & { window_ms: number }

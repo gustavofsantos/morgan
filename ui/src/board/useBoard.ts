@@ -1,4 +1,4 @@
-import { isTauri } from '@tauri-apps/api/core'
+import { coreAvailable } from '../transport'
 import { openDefaultBoard, pollBoardChanges, saveChanges } from './core'
 import { useActorRef, useSelector } from '@xstate/react'
 import { useSyncExternalStore } from 'react'
@@ -44,7 +44,7 @@ async function flush(replicas: BoardReplicas): Promise<void> {
 }
 
 const boardLoader = boardLoaderMachine.provide({
-  guards: { insideApp: () => isTauri() },
+  guards: { insideApp: coreAvailable },
   actors: {
     load: fromPromise(loadDefaultBoard),
     sync: fromCallback(({ input }) => {

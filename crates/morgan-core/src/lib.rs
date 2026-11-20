@@ -4,6 +4,9 @@
 //! log of Automerge change blobs and compacted snapshots in SQLite (WAL), so the app and
 //! `morgan mcp` can both write without a daemon.
 
+#[cfg(all(debug_assertions, feature = "dev-fixtures"))]
+pub mod dev_fixture;
+
 use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};

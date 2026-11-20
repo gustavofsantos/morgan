@@ -1,8 +1,10 @@
 // Hide the console window on Windows release builds; harmless elsewhere.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-#[cfg(feature = "gui")]
+#[cfg(any(feature = "gui", all(debug_assertions, feature = "dev-browser")))]
 mod app;
+#[cfg(all(debug_assertions, feature = "dev-browser"))]
+mod dev_server;
 mod mcp;
 mod telemetry;
 
@@ -12,11 +14,15 @@ fn main() -> std::process::ExitCode {
     // Held until exit so the telemetry writer flushes. A no-op without `dev-telemetry`.
     let _telemetry = match command.as_deref() {
         Some("mcp") => Some(telemetry::init(telemetry::Process::Mcp)),
+        #[cfg(all(debug_assertions, feature = "dev-browser"))]
+        Some("dev-server") => None,
         None => Some(telemetry::init(telemetry::Process::App)),
         Some(_) => None,
     };
     let result = match command.as_deref() {
         Some("mcp") => mcp::run(),
+        #[cfg(all(debug_assertions, feature = "dev-browser"))]
+        Some("dev-server") => dev_server::run(),
         Some("--version") => {
             println!("morgan {}", morgan_core::VERSION);
             Ok(())

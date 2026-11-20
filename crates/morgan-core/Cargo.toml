@@ -11,6 +11,9 @@ thiserror = "2.0.21"
 tracing = "0.1"
 uuid = { version = "1.29.3", features = ["v4", "v7"] }
 
+[features]
+dev-fixtures = []
+
 [dev-dependencies]
 base64 = "0.23.1"
 tempfile = "3.27.0"

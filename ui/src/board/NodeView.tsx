@@ -40,7 +40,7 @@ export const NodeView = memo(function NodeView({ node, content, selected, editin
   const expanded = node.mode === 'expanded'
   if (node.kind === 'postit') {
     return (
-      <div className="node node--postit" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined}>
+      <article aria-label={postitText(content) ? `Post-it: ${postitText(content)}` : 'Empty post-it'} className="node node--postit" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined}>
         {editing ? (
           <textarea
             aria-label="Post-it text"
@@ -65,7 +65,7 @@ export const NodeView = memo(function NodeView({ node, content, selected, editin
           </div>
         )}
         <ResizeGrip />
-      </div>
+      </article>
     )
   }
   const title = contentTitle(content)

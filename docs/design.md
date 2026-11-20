@@ -259,6 +259,8 @@ boards.
 
 ## Interaction
 
+Give canvas elements stable accessible names or roles for people and agents. Use `data-testid` only when no role fits.
+
 - Tools: V pointer, H hand, D doc, C connection, N post-it, Enter focus, Esc close, and ⌘K launcher.
 - Tap Space to toggle node size or hold Space to pan.
 - Each interaction (select, drag, resize, connect, edit, ⌘K) is an XState v5 machine (see

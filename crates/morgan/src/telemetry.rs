@@ -24,6 +24,9 @@ pub fn init(_process: Process) -> Guard {
 #[cfg(feature = "dev-telemetry")]
 pub use dev::init;
 
+#[cfg(all(debug_assertions, feature = "dev-browser"))]
+pub use dev::init_browser;
+
 #[cfg(feature = "dev-telemetry")]
 mod dev {
     use std::{io::Write, path::PathBuf, time::Instant};
@@ -66,7 +69,18 @@ mod dev {
     }
 
     pub fn init(process: Process) -> Guard {
-        let dir = telemetry_dir().expect("no telemetry directory");
+        init_at(process, telemetry_dir().expect("no telemetry directory"))
+    }
+
+    #[cfg(all(debug_assertions, feature = "dev-browser"))]
+    pub fn init_browser(data_dir: &std::path::Path) -> Guard {
+        let dir = std::env::var_os(DIR_ENV)
+            .map(PathBuf::from)
+            .unwrap_or_else(|| data_dir.join("telemetry"));
+        init_at(Process::App, dir)
+    }
+
+    fn init_at(process: Process, dir: PathBuf) -> Guard {
         // Created up front: the appender prunes old files before it creates the folder and complains.
         std::fs::create_dir_all(&dir).expect("cannot create telemetry directory");
         let appender = rolling::Builder::new()
