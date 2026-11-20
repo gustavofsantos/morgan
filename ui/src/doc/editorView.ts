@@ -29,7 +29,7 @@ export function mountEditor({ element, replicas, contentId }: EditorMount): () =
   const view = new EditorView(element, {
     state: EditorState.create({ doc: toPMDoc(seen), plugins: editorPlugins() }),
     dispatchTransaction: (tr) => view.updateState(dispatchLocal(view.state, tr, io)),
-    attributes: { 'aria-label': 'Document body', spellcheck: 'true' },
+    attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Document body', spellcheck: 'true' },
   })
   const unsubscribe = replicas.subscribe(() => {
     const doc = read()

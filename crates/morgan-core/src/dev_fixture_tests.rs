@@ -35,10 +35,48 @@ fn seeds_and_reopens_the_default_stress_fixture() {
     assert_eq!(nodes.len(), 500);
     assert_eq!(reopened.contents.len(), 500);
     assert_eq!(connections.len(), 300);
+    let longest = reopened
+        .contents
+        .values()
+        .map(|content| content.blocks().len())
+        .max()
+        .unwrap();
+    assert_eq!(longest, 500, "the first stress doc is long");
     assert_eq!((nodes[499].x, nodes[499].y), (7680.0, 4940.0));
     assert!(
         connections
             .iter()
             .all(|edge| edge.from_node != edge.to_node)
+    );
+}
+
+#[test]
+fn the_small_fixture_has_a_doc_with_every_block_type() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&tmp.path().join("morgan.sqlite3")).unwrap();
+
+    let small = reset(&mut store, Fixture::Small).unwrap();
+    let notes = small
+        .board
+        .nodes()
+        .into_iter()
+        .find(|node| small.contents[&node.content_id].title() == "Project notes")
+        .unwrap();
+    let types: Vec<_> = small.contents[&notes.content_id]
+        .blocks()
+        .iter()
+        .map(|block| block.block_type)
+        .collect();
+    assert_eq!(
+        types,
+        vec![
+            crate::blocks::BlockType::Heading,
+            crate::blocks::BlockType::Paragraph,
+            crate::blocks::BlockType::ListItem,
+            crate::blocks::BlockType::ListItem,
+            crate::blocks::BlockType::ListItem,
+            crate::blocks::BlockType::Quote,
+            crate::blocks::BlockType::Code,
+        ]
     );
 }

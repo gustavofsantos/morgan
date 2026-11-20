@@ -4,6 +4,7 @@ use rusqlite::params;
 
 use crate::{
     DEFAULT_BOARD_KEY, Error, Result, Store,
+    blocks::{Attr, BlockType},
     board::{Board, NodeKind, OpenedBoard},
 };
 
@@ -56,7 +57,9 @@ pub fn reset(store: &mut Store, fixture: Fixture) -> Result<OpenedBoard> {
 
 fn populate_small(opened: &mut OpenedBoard) -> Result<()> {
     let (guide, _) = opened.create_node(NodeKind::Doc, "Getting started", 0.0, 0.0)?;
-    let (tasks, _) = opened.create_node(NodeKind::Doc, "Project notes", 660.0, 150.0)?;
+    let (tasks, tasks_content) =
+        opened.create_node(NodeKind::Doc, "Project notes", 660.0, 150.0)?;
+    add_sample_blocks(opened, &tasks_content)?;
     let (drag_me, _) = opened.create_node(NodeKind::PostIt, "Drag me", 350.0, 50.0)?;
     let (review, _) =
         opened.create_node(NodeKind::PostIt, "Review the connection", 360.0, 290.0)?;
@@ -66,6 +69,52 @@ fn populate_small(opened: &mut OpenedBoard) -> Result<()> {
     opened.board.add_connection(&review, &tasks, None)?;
     Ok(())
 }
+
+/// One block of every type, so the editor and the minimized preview have something to show.
+fn add_sample_blocks(opened: &mut OpenedBoard, content_id: &str) -> Result<()> {
+    let doc = opened
+        .contents
+        .get_mut(content_id)
+        .ok_or_else(|| Error::DocMissing(content_id.to_owned()))?;
+    let heading = doc.insert_block(None, BlockType::Heading, "Project notes")?;
+    doc.set_attr(&heading, "level", Attr::Int(1))?;
+    let mut last = doc.insert_block(
+        Some(&heading),
+        BlockType::Paragraph,
+        "Everything here is a block with a stable id; agents and people edit the same text.",
+    )?;
+    for (list, text) in [
+        ("bullet", "Draft the plan"),
+        ("ordered", "Review with the team"),
+        ("check", "Ship it"),
+    ] {
+        last = doc.insert_block(Some(&last), BlockType::ListItem, text)?;
+        doc.set_attr(&last, "list", Attr::Str(list.to_owned()))?;
+    }
+    last = doc.insert_block(
+        Some(&last),
+        BlockType::Quote,
+        "Local-first means your data stays yours.",
+    )?;
+    doc.insert_block(Some(&last), BlockType::Code, "cargo test --workspace")?;
+    Ok(())
+}
+
+/// The first stress doc is long, to measure typing in a big document.
+fn add_long_doc(opened: &mut OpenedBoard, content_id: &str) -> Result<()> {
+    let doc = opened
+        .contents
+        .get_mut(content_id)
+        .ok_or_else(|| Error::DocMissing(content_id.to_owned()))?;
+    let mut last: Option<String> = None;
+    for index in 0..LONG_DOC_BLOCKS {
+        let text = format!("Block {index}: the quick brown fox jumps over the lazy dog.");
+        last = Some(doc.insert_block(last.as_deref(), BlockType::Paragraph, &text)?);
+    }
+    Ok(())
+}
+
+const LONG_DOC_BLOCKS: usize = 500;
 
 fn populate_stress(opened: &mut OpenedBoard, nodes: usize, connections: usize) -> Result<()> {
     if connections > nodes.saturating_mul(nodes.saturating_sub(1)) {
@@ -84,7 +133,10 @@ fn populate_stress(opened: &mut OpenedBoard, nodes: usize, connections: usize) -
         let text = format!("{label} {}", index + 1);
         let x = (index % 25) as f64 * 320.0;
         let y = (index / 25) as f64 * 260.0;
-        let (id, _) = opened.create_node(kind, &text, x, y)?;
+        let (id, content_id) = opened.create_node(kind, &text, x, y)?;
+        if index == 0 {
+            add_long_doc(opened, &content_id)?;
+        }
         ids.push(id);
     }
 

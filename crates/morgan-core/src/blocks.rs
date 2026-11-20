@@ -247,25 +247,50 @@ impl Content {
             .collect()
     }
 
+    /// `(id, order)` of the active, readable blocks in document order. Cheaper than `blocks()`:
+    /// no text, attrs or rows are read, so inserting into a long doc stays fast.
+    fn active_orders(&self) -> Vec<(String, String)> {
+        let doc = self.tracked.doc();
+        let Ok(blocks) = map_at(doc, &ROOT, "blocks") else {
+            return Vec::new();
+        };
+        let mut out: Vec<(String, String)> = doc
+            .map_range(&blocks, ..)
+            .filter_map(|item| {
+                let automerge::ValueRef::Object(ObjType::Map) = item.value else {
+                    return None;
+                };
+                let obj = item.id();
+                if is_archived(doc, &obj) {
+                    return None;
+                }
+                BlockType::parse(&get_str(doc, &obj, "type")?)?;
+                Some((item.key.to_string(), read_order(doc, &obj)?))
+            })
+            .collect();
+        out.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+        out
+    }
+
     /// A key that sorts right after `after` among active blocks, ignoring `skip`.
     fn order_after(&self, after: Option<&str>, skip: Option<&str>) -> Result<String> {
-        let blocks: Vec<Block> = self
-            .blocks()
+        let blocks: Vec<(String, String)> = self
+            .active_orders()
             .into_iter()
-            .filter(|block| Some(block.id.as_str()) != skip)
+            .filter(|(id, _)| Some(id.as_str()) != skip)
             .collect();
         let (lower, upper) = match after {
-            None => (None, blocks.first().map(|b| b.order.as_str())),
+            None => (None, blocks.first().map(|(_, order)| order.as_str())),
             Some(id) => {
                 let index = blocks
                     .iter()
-                    .position(|block| block.id == id)
+                    .position(|(block_id, _)| block_id == id)
                     .ok_or_else(|| {
                         Error::InvalidBoardEdit(format!("block {id} is missing or archived"))
                     })?;
                 (
-                    Some(blocks[index].order.as_str()),
-                    blocks.get(index + 1).map(|b| b.order.as_str()),
+                    Some(blocks[index].1.as_str()),
+                    blocks.get(index + 1).map(|(_, order)| order.as_str()),
                 )
             }
         };

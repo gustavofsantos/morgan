@@ -197,6 +197,15 @@ toggle its mode. Hold Space to pan, including when you start a drag immediately 
   bottom divider, body padding 16–20, footer with top divider showing `#tag · saved`. The block
   being edited gets a 1.5 px `accent-ring` outline offset 6 and the caption "you are editing this
   block".
+- **Doc editor (expanded node):** a ProseMirror editor over the doc's blocks, in a scroll area with
+  padding 10/20. Body 14 px / 1.65 `fg-body`; headings 17 / 15 / 14 px, 600; quote with a 2 px
+  `border-strong` left rule; code on `#f4f4f1`, JetBrains Mono 12.5 px; list markers are a 16 px
+  column (`•`, `1.`, `☐` / `☑`; a checked item is `fg-muted` and struck through). An empty doc
+  shows "Start writing…" in `fg-muted`; a table shows as a dashed "Table" placeholder until #41.
+  Markdown triggers at the start of a paragraph: `# `, `## `, `### `, `- `, `1. `, `[] `, `> `,
+  ` ``` `. Enter on an empty list item, quote or code block ends it; Backspace at the start of a
+  heading, list item, quote or code block makes it a paragraph. ⌘/Ctrl+Alt+0–3 set paragraph and
+  heading levels. ⌘Z and ⇧⌘Z undo your own edits only, never a peer's.
 - **Post-it:** `postit-*` colours, radius 4, padding 14, 14 px/1.45, pre-wrap. Empty post-it shows a
   placeholder in `fg-muted`.
 - The lower-right resize grip uses a 24 px target. The minimum sizes are 160 × 100 for a document

@@ -78,6 +78,47 @@ its cursor, applies them to its replicas and redraws. The indexer follows the sa
 - **Hot paths stay imperative.** Pointer-move, wheel and rAF painting live in `gestures.ts` and write straight to the DOM; routing them through React or machine-per-event indirection would cost frames. Discrete commands (keys, double-click) go through the pure rules instead.
 - **Re-render budget:** per-node components are `memo`ized with stable props (actors, replicas) so editing one node does not re-render the rest; set lookups instead of `includes` in render paths.
 
+## Agent sessions (M3, planned)
+
+Agents are users: a session is a node on the board, and its agent edits boards and docs through the
+same tools as `morgan mcp`. Issues: milestones M3.0 to M3.6 on GitHub. Decisions:
+
+- **Where the loop runs.** In Rust, in a new `morgan-agent` crate hosted by the app process. The
+  webview renders events and never holds credentials. Sessions run only while the app is open: a
+  quit mid-run marks the session *Interrupted* and it never resumes by itself (resuming spends the
+  user's plan). `morgan mcp` can create, read and queue sessions; a prompt queued while the app is
+  closed waits for a click on **Run** at next launch, and one sent while the app is open starts at
+  once. `morgan mcp` never reads credentials and never refreshes tokens.
+- **Provider seam: two axes.** A provider is a **wire protocol** (`openai-responses` first; later
+  `chat-completions`, `anthropic-messages`, `gemini`) plus a **credential** (`chatgpt-oauth`, `api-key`,
+  later cloud credentials). OpenRouter and opencode are `chat-completions` with a base URL; Vertex is
+  a protocol with cloud credentials. The transcript is provider-neutral (user message, assistant
+  text, reasoning, tool call, tool result, notice) and is sent in full on every request, which also
+  fits the stateless ChatGPT route. The loop emits `AgentEvent`s; the UI renders from them and from
+  model capabilities (context window, reasoning efforts, image input) and never branches on a
+  provider name. Adapters share a conformance suite.
+- **First connector: Sign in with ChatGPT.** OAuth with a loopback listener and PKCE, then
+  `POST /v1/responses` with `store:false` and `stream:true`, function tools only, history in `input`
+  (no `previous_response_id`, no hosted tools). Implemented in Rust from OpenAI's published contract
+  (https://developers.openai.com/siwc/token-sharing-open-source), not from the noncommercial devkit,
+  behind a `Credential` trait. Plan usage is for open-source and local personal projects: publish
+  Morgan with a licence before distributing it. Follow OpenAI's UI rules (Continue with ChatGPT, a
+  one-time plan notice, "Using ChatGPT plan · Manage usage", a usage-limit state).
+- **Credentials.** Behind a `CredentialStore` trait. First backend: one `0600` file per account in a
+  `credentials/` folder (`0700`) apart from the SQLite store. An OS-keychain backend comes before
+  distribution. Tokens never reach the UI, logs or telemetry. Sign-in is UI-only: a deliberate
+  exception to MCP parity, because an agent must not manage credentials or consent.
+- **Tools.** One registry shared by `morgan mcp` and in-app agents, so a tool added once reaches
+  both. In-app agents get board and doc tools, not `session.*`. M3 agents have no shell, file or
+  network tools (M5), so every agent write is a reversible board or doc edit.
+- **Storage.** The transcript is an append-only SQLite table (`sessions`, `session_items`), not a CRDT:
+  it has one writer. The session node lives on the board with `content_id` = session id; readers
+  skip unknown node kinds. Streaming deltas are in memory and reach the UI over a Tauri channel, not
+  the 250 ms poll; items persist when they complete.
+- **Attribution and undo.** Agent writes are CRDT changes tagged with session and turn, with doc
+  heads recorded before and after each turn. That feeds the Changes tab and **Revert turn** (approach
+  chosen by spike #43).
+
 ## Not built yet
 
 - Markdown export: when built, `.md` files are written from the CRDT and never read back.

@@ -48,9 +48,13 @@ fn blocks_are_inserted_after_a_given_block_and_read_in_order() {
         .unwrap();
     assert_eq!(ids(&content), vec![first.clone(), second, third]);
     assert_eq!(texts(&content), vec!["one", "two", "three"]);
-    let quote = content.insert_block(Some(&first), BlockType::Quote, "q").unwrap();
+    let quote = content
+        .insert_block(Some(&first), BlockType::Quote, "q")
+        .unwrap();
     assert_eq!(content.blocks()[1].block_type, BlockType::Quote);
-    let after_quote = content.insert_block(Some(&quote), BlockType::ListItem, "li").unwrap();
+    let after_quote = content
+        .insert_block(Some(&quote), BlockType::ListItem, "li")
+        .unwrap();
     assert_eq!(ids(&content)[2], after_quote);
     let at_start = content.insert_block(None, BlockType::Code, "zero").unwrap();
     assert_eq!(ids(&content)[0], at_start);
