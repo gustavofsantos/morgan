@@ -6,3 +6,46 @@ UI canvases: https://claude.ai/artifact/XjPCwmyxfwtkEWKxqzdnhC#page-dcb81aee8d83
 ## Development instructions
 
 Keep work on the branch `develop`. Do not switch from branches. If you are on a Git branch that is not `develop`, switch to `develop` and pull from origin before write any code.
+
+## Where the work is
+
+All planned work lives as GitHub issues in `gustavofsantos/morgan`, grouped by milestone:
+`M1.1 Canvas core` → `M1.2 Documents` → `M1.3 Tags and Home` → `M1.4 Knowledge`.
+Each issue is self-contained: why, requirements (EARS: "WHEN …, THE … SHALL …"), notes, and a
+`Depends on #n` line. The quoted "Project context" block at the end of every issue summarizes the
+architecture; the engineering doc above stays the source for decisions.
+
+Labels: `core` (Rust core), `ui` (React UI), `mcp` (`morgan mcp`), `store` (SQLite and indexes),
+`spike` (throwaway exploration), `decision` (a choice to make, not code), `polish`, `perf`, `infra`,
+and `in-progress` (claimed).
+
+## Picking and managing a task
+
+1. **Pick:** the lowest open milestone first. Take an issue without the `in-progress` label whose
+   `Depends on` issues are all closed.
+   `gh issue list --milestone "M1.1 Canvas core" --state open --json number,title,labels`
+   `gh issue view <n>`
+2. **Claim before writing code:** add the label and say who you are, so other agents skip it.
+   `gh issue edit <n> --add-label in-progress`
+   `gh issue comment <n> --body "Claimed by <agent or session>. Plan: <one or two lines>."`
+3. **Work:** on `develop` (see above). Pull first; keep commits small; reference the issue in each
+   commit message (`Refs #<n>`). Run `cargo test --workspace` and
+   `pnpm --filter morgan-ui lint && pnpm --filter morgan-ui test && pnpm --filter morgan-ui build`
+   before every commit. Rebase on `origin/develop` before pushing.
+4. **Report as you go:** comment on the issue when you make a choice the issue left open, hit a
+   blocker, or change scope. Never silently drop a requirement: comment why and open a follow-up issue.
+5. **Close:** commit keywords do not close issues on `develop`, so close by hand with the evidence.
+   `gh issue close <n> --comment "Done in <sha>. Tests: <what ran>. Notes: <anything the next agent needs>."`
+   Then remove `in-progress`.
+6. **Give up cleanly:** if you stop before finishing, comment what is done and what is left, then
+   `gh issue edit <n> --remove-label in-progress`.
+
+## Creating issues
+
+- New work you discover goes into a new issue, not into the one you are working on. Use the same
+  shape (why, EARS requirements, notes, `Depends on #n`), the right milestone and labels.
+  `gh issue create --title "<what>" --milestone "<milestone>" --label <area> --body-file <file>`
+- `decision` issues are answered by the project owner. Do not decide them yourself; propose options
+  with a recommendation in a comment.
+- `spike` issues end in a written finding (question, one-sentence answer, evidence), linked from the
+  issue, and the throwaway code is deleted.
