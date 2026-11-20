@@ -20,6 +20,12 @@ export function readString(value: unknown): string | undefined {
 
 export type NodeKind = 'doc' | 'postit'
 export type NodeMode = 'minimized' | 'expanded'
+export type NodeSize = { w: number; h: number }
+
+export const NODE_SIZES: Record<NodeKind, Record<NodeMode | 'minimum', NodeSize>> = {
+  doc: { minimized: { w: 290, h: 230 }, expanded: { w: 760, h: 600 }, minimum: { w: 160, h: 100 } },
+  postit: { minimized: { w: 180, h: 150 }, expanded: { w: 360, h: 300 }, minimum: { w: 100, h: 80 } },
+}
 
 export type BoardNode = {
   id: string
@@ -43,12 +49,17 @@ type RawNode = {
   mode?: unknown
   z?: unknown
   created_at?: number
+  minimized_size?: NodeSize
+  expanded_size?: NodeSize
 }
+
+export type BoardConnection = { id: string; from: string; to: string; label: string }
+type RawConnection = { from_node?: unknown; to_node?: unknown; label?: unknown; archived_at?: unknown }
 
 export type BoardDoc = {
   meta: { title?: unknown }
   nodes: Record<string, RawNode>
-  connections: Record<string, unknown>
+  connections: Record<string, RawConnection>
 }
 
 /** `kind` is a scalar (`scalar('doc')`); `title` (doc) and `text` (post-it) are Text. */
@@ -69,6 +80,11 @@ function toNode(id: string, raw: RawNode): BoardNode | null {
   return { id, kind, contentId: content_id, x, y, w, h, mode, z }
 }
 
+export function readNode(doc: BoardDoc, id: string): BoardNode | null {
+  const node = doc.nodes?.[id]
+  return typeof node === 'object' && node !== null ? toNode(id, node) : null
+}
+
 /** Nodes in drawing order. A malformed entry (e.g. from a newer schema) is skipped, not fatal. */
 export function readNodes(doc: BoardDoc): BoardNode[] {
   const nodes: BoardNode[] = []
@@ -77,6 +93,26 @@ export function readNodes(doc: BoardDoc): BoardNode[] {
     if (node) nodes.push(node)
   }
   return nodes.sort((a, b) => (a.z < b.z ? -1 : a.z > b.z ? 1 : a.id < b.id ? -1 : 1))
+}
+
+/** Edges with both endpoints present in the board's visible nodes. */
+export function readConnections(doc: BoardDoc, nodes: readonly BoardNode[]): BoardConnection[] {
+  const visible = new Set(nodes.map((node) => node.id))
+  const connections: BoardConnection[] = []
+  for (const [id, raw] of Object.entries(doc.connections ?? {})) {
+    if (!raw || raw.archived_at != null) continue
+    const from = readString(raw.from_node)
+    const to = readString(raw.to_node)
+    if (!from || !to || from === to || !visible.has(from) || !visible.has(to)) continue
+    connections.push({ id, from, to, label: readString(raw.label) ?? '' })
+  }
+  return connections
+}
+
+export function nodeModeSize(node: RawNode, kind: NodeKind, mode: NodeMode): NodeSize {
+  const stored = node[`${mode}_size`]
+  if (stored && isNumber(stored.w) && stored.w > 0 && isNumber(stored.h) && stored.h > 0) return stored
+  return NODE_SIZES[kind][mode]
 }
 
 /** Order to place a node at an end of the stack. */

@@ -3,9 +3,9 @@
 import { assign, emit, setup } from 'xstate'
 
 export type View = { x: number; y: number; scale: number }
-export type Tool = 'pointer' | 'hand' | 'doc' | 'postit'
+export type Tool = 'pointer' | 'hand' | 'doc' | 'postit' | 'connection'
 /** What the press landed on: empty canvas, or something on the board. */
-export type PressTarget = 'canvas' | 'node'
+export type PressTarget = 'canvas' | 'node' | 'connection'
 
 export const MIN_SCALE = 0.1
 export const MAX_SCALE = 4
@@ -33,16 +33,20 @@ type Events =
   | { type: 'SELECT_TOOL'; tool: Tool }
   | { type: 'SPACE_DOWN' }
   | { type: 'SPACE_UP' }
+  | { type: 'SPACE_CANCEL' }
 
 type Context = { view: View; tool: Tool; spaceHeld: boolean; last: { px: number; py: number } }
 
 const MIDDLE_BUTTON = 1
+const SPACE_TAP_MS = 220
 
 export const viewportMachine = setup({
   types: {
     context: {} as Context,
     events: {} as Events,
-    emitted: {} as { type: 'placeNode'; kind: 'doc' | 'postit'; x: number; y: number },
+    emitted: {} as
+      | { type: 'placeNode'; kind: 'doc' | 'postit'; x: number; y: number }
+      | { type: 'spaceTap' },
     input: {} as { view: View },
   },
   guards: {
@@ -79,6 +83,7 @@ export const viewportMachine = setup({
       return { view, last: { px: event.px, py: event.py } }
     }),
     selectTool: assign(({ event }) => (event.type === 'SELECT_TOOL' ? { tool: event.tool } : {})),
+    releaseSpace: assign({ spaceHeld: false }),
   },
 }).createMachine({
   id: 'viewport',
@@ -91,11 +96,28 @@ export const viewportMachine = setup({
       guard: ({ context }) => !context.spaceHeld && (context.tool === 'doc' || context.tool === 'postit'),
       actions: ['placeNode', assign({ tool: 'pointer' })],
     },
-    SPACE_DOWN: { actions: assign({ spaceHeld: true }) },
-    SPACE_UP: { actions: assign({ spaceHeld: false }) },
   },
   type: 'parallel',
   states: {
+    space: {
+      initial: 'idle',
+      on: { SPACE_CANCEL: { target: '.idle', actions: 'releaseSpace' } },
+      states: {
+        idle: {
+          on: { SPACE_DOWN: { target: 'pressed', actions: assign({ spaceHeld: true }) } },
+        },
+        pressed: {
+          after: { [SPACE_TAP_MS]: 'held' },
+          on: {
+            POINTER_DOWN: { guard: 'startsPan', target: 'held' },
+            SPACE_UP: { target: 'idle', actions: ['releaseSpace', emit({ type: 'spaceTap' })] },
+          },
+        },
+        held: {
+          on: { SPACE_UP: { target: 'idle', actions: 'releaseSpace' } },
+        },
+      },
+    },
     gesture: {
       initial: 'idle',
       states: {

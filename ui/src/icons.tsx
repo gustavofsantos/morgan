@@ -46,3 +46,30 @@ export function NoteIcon({ size }: IconProps) {
     </Phosphor>
   )
 }
+
+/** Phosphor `line-segment`, regular. */
+export function LineSegmentIcon({ size }: IconProps) {
+  return (
+    <Phosphor size={size}>
+      <path d="M214.64,41.36a32,32,0,0,0-50.2,38.89L80.25,164.44a32.06,32.06,0,0,0-38.89,4.94h0a32,32,0,1,0,50.2,6.37l84.19-84.19a32,32,0,0,0,38.89-50.2Zm-139.33,162a16,16,0,0,1-22.64-22.64h0a16,16,0,0,1,22.63,0h0A16,16,0,0,1,75.31,203.33Zm128-128a16,16,0,1,1,0-22.63A16,16,0,0,1,203.33,75.3Z" />
+    </Phosphor>
+  )
+}
+
+/** Phosphor `arrows-out-simple`, bold. */
+export function ExpandIcon({ size }: IconProps) {
+  return (
+    <Phosphor size={size}>
+      <path d="M220,48V96a12,12,0,0,1-24,0V77l-39.51,39.52a12,12,0,0,1-17-17L179,60H160a12,12,0,0,1,0-24h48A12,12,0,0,1,220,48ZM99.51,139.51,60,179V160a12,12,0,0,0-24,0v48a12,12,0,0,0,12,12H96a12,12,0,0,0,0-24H77l39.52-39.51a12,12,0,0,0-17-17Z" />
+    </Phosphor>
+  )
+}
+
+/** Phosphor `arrows-in-simple`, bold. */
+export function MinimizeIcon({ size }: IconProps) {
+  return (
+    <Phosphor size={size}>
+      <path d="M216.49,56.48,177,96h19a12,12,0,0,1,0,24H148a12,12,0,0,1-12-12V60a12,12,0,0,1,24,0V79l39.51-39.52a12,12,0,0,1,17,17ZM108,136H60a12,12,0,0,0,0,24H79L39.51,199.51a12,12,0,0,0,17,17L96,177v19a12,12,0,0,0,24,0V148A12,12,0,0,0,108,136Z" />
+    </Phosphor>
+  )
+}

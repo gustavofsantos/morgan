@@ -1,4 +1,4 @@
-import { createActor } from 'xstate'
+import { createActor, SimulatedClock } from 'xstate'
 import { describe, expect, it } from 'vitest'
 import { MAX_SCALE, MIN_SCALE, screenToWorld, viewportMachine } from './viewport'
 
@@ -119,4 +119,35 @@ it('cancels placement with Escape and does not place while holding Space', () =>
   actor.send({ type: 'ESCAPE' })
   actor.send({ type: 'CANVAS_CLICK', px: 0, py: 0 })
   expect(placements).toEqual([])
+})
+
+it('emits a mode toggle intent only for a quick Space tap without a pan', () => {
+  const clock = new SimulatedClock()
+  const actor = createActor(viewportMachine, { clock, input: { view: { x: 0, y: 0, scale: 1 } } }).start()
+  const taps: unknown[] = []
+  actor.on('spaceTap', (event) => taps.push(event))
+  actor.send({ type: 'SPACE_DOWN' })
+  clock.increment(100)
+  actor.send({ type: 'SPACE_UP' })
+  expect(taps).toEqual([{ type: 'spaceTap' }])
+
+  actor.send({ type: 'SPACE_DOWN' })
+  clock.increment(250)
+  expect(actor.getSnapshot().context.spaceHeld).toBe(true)
+  actor.send({ type: 'SPACE_UP' })
+  expect(taps).toHaveLength(1)
+
+  actor.send({ type: 'SPACE_DOWN' })
+  actor.send({ type: 'POINTER_DOWN', px: 0, py: 0, button: 0, target: 'node' })
+  actor.send({ type: 'POINTER_MOVE', px: 5, py: 10 })
+  actor.send({ type: 'POINTER_UP' })
+  actor.send({ type: 'SPACE_UP' })
+  expect(view(actor)).toEqual({ x: 5, y: 10, scale: 1 })
+  expect(taps).toHaveLength(1)
+
+  actor.send({ type: 'SPACE_DOWN' })
+  actor.send({ type: 'SPACE_CANCEL' })
+  actor.send({ type: 'SPACE_UP' })
+  expect(taps).toHaveLength(1)
+  expect(actor.getSnapshot().context.spaceHeld).toBe(false)
 })

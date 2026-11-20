@@ -155,17 +155,20 @@ artboards.
   right. Active tool gets `surface-active`; hover `surface-hover`; focus-visible 2 px `accent`
   outline, offset 2.
 - Cursor: `grab` / `grabbing` under the hand tool or while panning.
+- With Pointer active, Shift-drag on empty canvas draws a selection marquee with a 1 px
+  `accent` border and 10% `accent` fill. Nodes that touch the marquee show the usual selection ring.
 - Empty board: centred 13 px `fg-muted` hint.
 
 ### Nodes
 
-Every node is minimized (preview, read-only) or expanded (live). Defaults are snap points; any size
-dragged to is kept per node. Double-click or Space toggles between the two defaults.
+Every node is minimized (preview) or expanded (live). A custom size replaces the default for
+that node's current mode. Double-click a document header or tap Space with one node selected to
+toggle its mode. Hold Space to pan, including when you start a drag immediately after pressing it.
 
 | Node     | Minimized                          | Expanded                            |
 |----------|------------------------------------|-------------------------------------|
 | Document | 290 × 230; icon, title, skeleton preview lines, tag + comment count footer | 760 × 600; header (title, `vNN · live`, minimize), live editor, comment input |
-| Post-it  | ~180 × 150; first lines            | Full text, editable                 |
+| Post-it  | ~180 × 150; first lines            | 360 × 300; full text, editable      |
 | Session  | status + last action               | Chat + composer (M3)                |
 | Record   | title + diff stats                 | Facts, claims, transcript (M4)      |
 
@@ -179,9 +182,13 @@ dragged to is kept per node. Double-click or Space toggles between the two defau
   block".
 - **Post-it:** `postit-*` colours, radius 4, padding 14, 14 px/1.45, pre-wrap. Empty post-it shows a
   placeholder in `fg-muted`.
+- The lower-right resize grip uses a 24 px target. The minimum sizes are 160 × 100 for a document
+  and 100 × 80 for a post-it.
 - **Connection:** 1.5 px `connector` line (straight or orthogonal elbow); optional label pill (22 px,
   `surface`, `border`, radius 6, 11 px `fg-muted`) such as "depends on", "examples of". Connections
-  of the focused node turn `accent`.
+  of the focused node turn `accent`. Drag from source to destination with C active. During the
+  drag, a dashed `accent` line follows the pointer. With Pointer active, click the line or chip
+  to select it, then double-click or press Enter to edit its label.
 - **Selected / focused node:** 2 px `accent` border + `accent-ring` halo; meta reads "in focus".
 - Nodes unrelated to the focused one fade to 45 % opacity.
 
@@ -229,8 +236,8 @@ boards.
 
 ## Interaction
 
-- Tools: V pointer, H hand, D doc, C connection, N post-it, Enter focus, Esc close, Space toggle
-  node size, ⌘K launcher.
+- Tools: V pointer, H hand, D doc, C connection, N post-it, Enter focus, Esc close, and ⌘K launcher.
+- Tap Space to toggle node size or hold Space to pan.
 - Each interaction (select, drag, resize, connect, edit, ⌘K) is an XState v5 machine (see
   [architecture.md](architecture.md)); design new interactions as states first.
 - Concurrency is visible, not blocking: "Session B editing" marker on a block, a conflict card

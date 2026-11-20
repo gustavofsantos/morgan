@@ -1,5 +1,5 @@
 import { assign, emit, setup } from 'xstate'
-import type { NodeKind } from './model'
+import { NODE_SIZES, type BoardNode, type NodeKind, type NodeMode, type NodeSize } from './model'
 
 type Point = { x: number; y: number }
 type Pointer = { screen: Point; world: Point }
@@ -8,27 +8,35 @@ type NodeBounds = Bounds & { id: string }
 
 type NodePress = { type: 'PRESS_NODE'; point: Pointer; id: string; shift: boolean }
 type CanvasPress = { type: 'PRESS_CANVAS'; point: Pointer; nodes?: readonly NodeBounds[] }
+type ResizePress = {
+  type: 'PRESS_RESIZE'
+  point: Pointer
+  node: Pick<BoardNode, 'id' | 'kind' | 'mode' | 'w' | 'h'>
+}
 type Motion = { type: 'MOVE' | 'RELEASE'; point: Pointer }
 type Event =
   | NodePress
   | CanvasPress
+  | ResizePress
   | Motion
   | { type: 'NUDGE'; delta: Point }
   | { type: 'CANCEL' }
   | { type: 'NODE_CREATED'; id: string; kind: NodeKind }
   | { type: 'EDIT_POSTIT'; id: string }
+  | { type: 'CLEAR_NODES' }
   | { type: 'FINISH_EDIT' }
 
 type Selection = {
   ids: readonly string[]
   editingId: string | null
-  press: NodePress | CanvasPress | null
+  press: NodePress | CanvasPress | ResizePress | null
   offset: Point
   marquee: { bounds: Bounds; ids: readonly string[] } | null
+  resizePreview: (NodeSize & { id: string }) | null
 }
 
 const NO_OFFSET: Point = { x: 0, y: 0 }
-const FINISHED = { press: null, offset: NO_OFFSET, marquee: null }
+const FINISHED = { press: null, offset: NO_OFFSET, marquee: null, resizePreview: null }
 const DRAG_THRESHOLD = 3
 
 function difference(from: Point, to: Point): Point {
@@ -40,9 +48,9 @@ function selectedForDrag(ids: readonly string[], press: NodePress): readonly str
   return press.shift ? [...ids, press.id] : [press.id]
 }
 
-function selectedForClick(ids: readonly string[], press: NodePress): readonly string[] {
-  if (!press.shift) return ids.length === 1 && ids[0] === press.id ? ids : [press.id]
-  return ids.includes(press.id) ? ids.filter((id) => id !== press.id) : [...ids, press.id]
+function selectedForClick(ids: readonly string[], id: string, shift = false): readonly string[] {
+  if (!shift) return ids.length === 1 && ids[0] === id ? ids : [id]
+  return ids.includes(id) ? ids.filter((selected) => selected !== id) : [...ids, id]
 }
 
 function marqueeBetween(from: Point, to: Point): Bounds {
@@ -65,13 +73,23 @@ function marqueeAt(context: Selection, point: Pointer) {
   return { bounds, ids: ids.length === previous.length && ids.every((id, i) => id === previous[i]) ? previous : ids }
 }
 
+function resizeAt(press: ResizePress, point: Pointer): NodeSize {
+  const { x, y } = difference(press.point.world, point.world)
+  const { kind, w, h } = press.node
+  if (x === 0 && y === 0) return { w, h }
+  const minimum = NODE_SIZES[kind].minimum
+  return { w: Math.max(minimum.w, w + x), h: Math.max(minimum.h, h + y) }
+}
+
 const isMotion = (event: Event): event is Motion => event.type === 'MOVE' || event.type === 'RELEASE'
 
 export const selectionMachine = setup({
   types: {
     context: {} as Selection,
     events: {} as Event,
-    emitted: {} as { type: 'moveNodes'; ids: readonly string[]; delta: Point },
+    emitted: {} as
+      | { type: 'moveNodes'; ids: readonly string[]; delta: Point }
+      | { type: 'resizeNode'; id: string; mode: NodeMode; size: NodeSize },
   },
   guards: {
     movedPastThreshold: ({ context, event }) => {
@@ -84,14 +102,34 @@ export const selectionMachine = setup({
       const { x, y } = difference(context.press.point.world, event.point.world)
       return x !== 0 || y !== 0
     },
+    changedSize: ({ context, event }) => {
+      const press = context.press
+      if (press?.type !== 'PRESS_RESIZE' || !isMotion(event)) return false
+      const size = resizeAt(press, event.point)
+      return size.w !== press.node.w || size.h !== press.node.h
+    },
   },
   actions: {
     beginPress: assign(({ event }) => event.type === 'PRESS_NODE' || event.type === 'PRESS_CANVAS' ? { press: event } : {}),
+    beginResize: assign(({ context, event }) => {
+      if (event.type !== 'PRESS_RESIZE') return {}
+      const { id, w, h } = event.node
+      return {
+        press: event,
+        ids: selectedForClick(context.ids, id),
+        resizePreview: { id, w, h },
+      }
+    }),
+    resize: assign(({ context, event }) => {
+      const press = context.press
+      if (press?.type !== 'PRESS_RESIZE' || !isMotion(event)) return {}
+      return { resizePreview: { id: press.node.id, ...resizeAt(press, event.point) } }
+    }),
     beginDrag: assign(({ context }) => context.press?.type === 'PRESS_NODE' ? { ids: selectedForDrag(context.ids, context.press) } : {}),
     drag: assign(({ context, event }) => context.press && isMotion(event)
       ? { offset: difference(context.press.point.world, event.point.world) } : {}),
     clickNode: assign(({ context }) => context.press?.type === 'PRESS_NODE'
-      ? { ids: selectedForClick(context.ids, context.press) } : {}),
+      ? { ids: selectedForClick(context.ids, context.press.id, context.press.shift) } : {}),
     updateMarquee: assign(({ context, event }) => isMotion(event) ? { marquee: marqueeAt(context, event.point) } : {}),
     finishMarquee: assign(({ context, event }) => isMotion(event) ? { ids: marqueeAt(context, event.point)?.ids ?? [] } : {}),
     clearSelection: assign(({ context }) => context.ids.length > 0 ? { ids: [] } : {}),
@@ -99,6 +137,11 @@ export const selectionMachine = setup({
     moveNodes: emit(({ context, event }) => {
       if (!context.press || !isMotion(event)) throw new Error('Moving nodes requires a pointer gesture')
       return { type: 'moveNodes', ids: context.ids, delta: difference(context.press.point.world, event.point.world) }
+    }),
+    resizeNode: emit(({ context, event }) => {
+      const press = context.press
+      if (press?.type !== 'PRESS_RESIZE' || !isMotion(event)) throw new Error('Resizing requires a pointer gesture')
+      return { type: 'resizeNode', id: press.node.id, mode: press.node.mode, size: resizeAt(press, event.point) }
     }),
     nudge: emit(({ context, event }) => {
       if (event.type !== 'NUDGE') throw new Error('Nudging nodes requires a direction')
@@ -114,6 +157,7 @@ export const selectionMachine = setup({
       editingId: event.kind === 'postit' ? event.id : null,
     })) },
     EDIT_POSTIT: { actions: assign(({ event }) => ({ ids: [event.id], editingId: event.id })) },
+    CLEAR_NODES: { actions: ['clearSelection', assign({ editingId: null })] },
     FINISH_EDIT: { actions: assign({ editingId: null }) },
     CANCEL: { target: '.idle', actions: 'finishGesture' },
   },
@@ -121,6 +165,7 @@ export const selectionMachine = setup({
     idle: {
       on: {
         PRESS_NODE: { target: 'nodePressed', actions: 'beginPress' },
+        PRESS_RESIZE: { target: 'resizing', actions: 'beginResize' },
         PRESS_CANVAS: [
           { guard: ({ event }) => event.nodes !== undefined, target: 'marquee', actions: 'beginPress' },
           { target: 'canvasPressed', actions: 'beginPress' },
@@ -142,6 +187,15 @@ export const selectionMachine = setup({
         MOVE: { actions: 'drag' },
         RELEASE: [
           { guard: 'movedInWorld', target: 'idle', actions: ['moveNodes', 'finishGesture'] },
+          { target: 'idle', actions: 'finishGesture' },
+        ],
+      },
+    },
+    resizing: {
+      on: {
+        MOVE: { actions: 'resize' },
+        RELEASE: [
+          { guard: 'changedSize', target: 'idle', actions: ['resizeNode', 'finishGesture'] },
           { target: 'idle', actions: 'finishGesture' },
         ],
       },

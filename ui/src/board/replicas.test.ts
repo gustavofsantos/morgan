@@ -2,11 +2,46 @@ import * as A from '@automerge/automerge/slim'
 import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { fromBase64, toBase64 } from './base64'
-import { contentKind, postitText, readString, scalar, type BoardDoc, type ContentDoc } from './model'
+import { contentKind, postitText, readNode, readString, scalar, type BoardDoc, type ContentDoc } from './model'
 import { BoardReplicas } from './replicas'
 import { uuidv7 } from './uuid'
 
 beforeAll(() => A.initializeBase64Wasm(automergeWasmBase64))
+
+it('toggles the default sizes and remembers each mode’s custom dimensions across reopen', () => {
+  const { replicas } = loaded()
+  const id = replicas.createNode('doc', 10, 20)
+  const node = () => readNode(replicas.snapshot().doc, id)
+  expect(node()).toMatchObject({ mode: 'minimized', w: 290, h: 230 })
+  replicas.toggleNodeMode(id)
+  expect(node()).toMatchObject({ mode: 'expanded', w: 760, h: 600 })
+
+  const publishes = vi.fn()
+  replicas.subscribe(publishes)
+  replicas.resizeNode(id, 'expanded', { w: 701, h: 510 })
+  expect(publishes).toHaveBeenCalledTimes(1)
+  expect(node()).toMatchObject({ mode: 'expanded', w: 701, h: 510 })
+
+  replicas.toggleNodeMode(id)
+  replicas.resizeNode(id, 'minimized', { w: 260, h: 200 })
+  const snapshot = replicas.snapshot()
+  const reopened = new BoardReplicas({ ...snapshot, doc: A.load<BoardDoc>(A.save(snapshot.doc)) })
+  const reopenedNode = () => readNode(reopened.snapshot().doc, id)
+  reopened.toggleNodeMode(id)
+  expect(reopenedNode()).toMatchObject({ mode: 'expanded', w: 701, h: 510 })
+  reopened.toggleNodeMode(id)
+  expect(reopenedNode()).toMatchObject({ mode: 'minimized', w: 260, h: 200 })
+})
+
+it('keeps the current mode if the gesture was started in a mode that a peer switched away from', () => {
+  const { replicas } = loaded()
+  replicas.toggleNodeMode('n1')
+  expect(readNode(replicas.snapshot().doc, 'n1')).toMatchObject({ mode: 'expanded', w: 360, h: 300 })
+  replicas.resizeNode('n1', 'minimized', { w: 250, h: 200 })
+  expect(readNode(replicas.snapshot().doc, 'n1')).toMatchObject({ mode: 'expanded', w: 360, h: 300 })
+  replicas.toggleNodeMode('n1')
+  expect(readNode(replicas.snapshot().doc, 'n1')).toMatchObject({ mode: 'minimized', w: 250, h: 200 })
+})
 
 function loaded() {
   const contentId = uuidv7()

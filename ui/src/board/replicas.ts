@@ -2,7 +2,10 @@
 // core has acknowledged. Edits apply here first and show at once; `pending()`
 // says what to send and `ack()` records what the core stored.
 import * as A from '@automerge/automerge/slim'
-import { scalar, stackKey, type BoardDoc, type ContentDoc, type NodeKind } from './model'
+import {
+  NODE_SIZES, nodeModeSize, readNode, scalar, stackKey,
+  type BoardDoc, type ContentDoc, type NodeKind, type NodeMode, type NodeSize,
+} from './model'
 import { uuidv7 } from './uuid'
 
 export type LoadedBoard = {
@@ -53,13 +56,44 @@ export class BoardReplicas {
     this.changeContent(contentId, (doc) => A.updateText(doc, ['text'], text))
   }
 
+  resizeNode(id: string, mode: NodeMode, size: NodeSize): void {
+    this.changeBoard((doc) => {
+      const node = readNode(doc, id)
+      if (!node) return
+      const draft = doc.nodes[id]
+      draft[`${mode}_size`] = { ...size }
+      // A peer may have toggled the mode while the user was dragging.
+      if (node.mode === mode) {
+        draft.w = size.w
+        draft.h = size.h
+      }
+    })
+  }
+
+  toggleNodeMode(id: string): void {
+    this.changeBoard((doc) => {
+      const node = readNode(doc, id)
+      if (!node) return
+      const draft = doc.nodes[id]
+      const next = node.mode === 'minimized' ? 'expanded' : 'minimized'
+      const size = nodeModeSize(draft, node.kind, next)
+      const current = nodeModeSize(draft, node.kind, node.mode)
+      if (node.w !== current.w || node.h !== current.h) {
+        draft[`${node.mode}_size`] = { w: node.w, h: node.h }
+      }
+      draft.mode = scalar(next)
+      draft.w = size.w
+      draft.h = size.h
+    })
+  }
+
   /** Creates the content and its placement together, with a single optimistic publish. */
   createNode(kind: NodeKind, x: number, y: number): string {
     const createdAt = Date.now()
     const id = uuidv7(createdAt)
     const contentId = uuidv7(createdAt)
     const content = newContent(kind, '', createdAt)
-    const [w, h] = kind === 'doc' ? [290, 230] : [180, 150]
+    const { w, h } = NODE_SIZES[kind].minimized
     const z = stackKey(this.board.doc, true)
     const doc = A.change(this.board.doc, (draft) => {
       draft.nodes[id] = {
@@ -69,6 +103,22 @@ export class BoardReplicas {
     })
     this.publish({ ...this.board, doc, contents: new Map(this.board.contents).set(contentId, content) })
     return id
+  }
+
+  createConnection(from: string, to: string): void {
+    if (from === to || !this.board.doc.nodes[from] || !this.board.doc.nodes[to]) return
+    const id = uuidv7()
+    this.changeBoard((doc) => {
+      doc.connections[id] = { from_node: scalar(from), to_node: scalar(to) }
+    })
+  }
+
+  labelConnection(id: string, value: string): void {
+    if (!this.board.doc.connections[id]) return
+    this.changeBoard((doc) => {
+      if (value) doc.connections[id].label = scalar(value)
+      else delete doc.connections[id].label
+    })
   }
 
   /**

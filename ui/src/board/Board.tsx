@@ -1,12 +1,14 @@
 import { useActorRef, useSelector } from '@xstate/react'
 import { useEffect } from 'react'
+import { ConnectionLayer } from './ConnectionLayer'
+import { connectionsMachine } from './connections'
 import { moveBoardNodes, selectionMachine } from './selection'
-import { boardTitle, contentTitle, postitText, readNodes, type BoardNode } from './model'
+import { boardTitle, contentTitle, postitText, readConnections, readNodes, type BoardNode } from './model'
 import type { BoardReplicas } from './replicas'
 import { useBoardSession, type LoadedBoard } from './useBoard'
 import { useViewport } from './useViewport'
 import { Toolbar, ZoomLabel } from './Toolbar'
-import { FileIcon } from '../icons'
+import { ExpandIcon, FileIcon, MinimizeIcon } from '../icons'
 import './board.css'
 
 type NodeViewProps = {
@@ -16,19 +18,36 @@ type NodeViewProps = {
   editing: boolean
   onEdit: (text: string) => void
   onFinishEdit: () => void
+  onToggleMode: () => void
 }
 
-function NodeView({ node, board, selected, editing, onEdit, onFinishEdit }: NodeViewProps) {
+function ResizeGrip() {
+  return (
+    <span className="node__resize-grip" data-resize-handle aria-hidden="true">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <path d="M11 4L4 11M11 8L8 11" />
+      </svg>
+    </span>
+  )
+}
+
+function NodeView({ node, board, selected, editing, onEdit, onFinishEdit, onToggleMode }: NodeViewProps) {
   const content = board.contents.get(node.contentId)
-  const style = { transform: `translate(${node.x}px, ${node.y}px)`, width: node.w, height: node.h }
+  const style = {
+    transform: `translate(${node.x}px, ${node.y}px)`,
+    width: `var(--node-preview-w, ${node.w}px)`,
+    height: `var(--node-preview-h, ${node.h}px)`,
+  }
+  const expanded = node.mode === 'expanded'
   if (node.kind === 'postit') {
     return (
-      <div className="node node--postit" style={style} data-node-id={node.id} data-selected={selected || undefined}>
+      <div className="node node--postit" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined}>
         {editing ? (
           <textarea
             aria-label="Post-it text"
             className="node__postit-input"
             data-board-chrome
+            data-node-scroll
             autoFocus
             value={postitText(content)}
             placeholder="Empty note"
@@ -41,22 +60,38 @@ function NodeView({ node, board, selected, editing, onEdit, onFinishEdit }: Node
               }
             }}
           />
-        ) : postitText(content) || <span className="node__placeholder">Empty note</span>}
+        ) : (
+          <div className="node__postit-text" data-node-scroll={expanded || undefined}>
+            {postitText(content) || <span className="node__placeholder">Empty note</span>}
+          </div>
+        )}
+        <ResizeGrip />
       </div>
     )
   }
   const title = contentTitle(content)
   return (
-    <article className="node node--doc" style={style} data-node-id={node.id} data-selected={selected || undefined} aria-label={title || 'Untitled document'}>
+    <article className="node node--doc" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined} aria-label={title || 'Untitled document'}>
       <header className="node__header">
         <FileIcon size={14} />
         <span className="node__title">{title || 'Untitled'}</span>
+        <button
+          type="button"
+          className="node__mode-button"
+          aria-label={expanded ? 'Minimize document' : 'Expand document'}
+          title={expanded ? 'Minimize (Space)' : 'Expand (Space)'}
+          data-board-chrome
+          onClick={onToggleMode}
+        >
+          {expanded ? <MinimizeIcon size={12} /> : <ExpandIcon size={12} />}
+        </button>
       </header>
       <div className="node__preview" aria-hidden="true">
         <span style={{ width: '62%' }} />
         <span style={{ width: '78%' }} />
         <span style={{ width: '48%' }} />
       </div>
+      <ResizeGrip />
     </article>
   )
 }
@@ -65,25 +100,45 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
   const { board, saveError } = useBoardSession(replicas)
   const nodes = readNodes(board.doc)
   const selection = useActorRef(selectionMachine)
-  const { actor, boardRef, worldRef, marqueeRef } = useViewport(selection, replicas)
+  const connections = useActorRef(connectionsMachine)
+  const { actor, boardRef, worldRef, marqueeRef } = useViewport(selection, connections, replicas)
+  const edges = readConnections(board.doc, nodes)
   const ids = useSelector(selection, ({ context }) => context.marquee?.ids ?? context.ids)
   const editingId = useSelector(selection, ({ context }) => context.editingId)
   useEffect(() => {
     const create = actor.on('placeNode', ({ kind, x, y }) => {
       const id = replicas.createNode(kind, x, y)
+      connections.send({ type: 'CLEAR' })
       selection.send({ type: 'NODE_CREATED', id, kind })
     })
     const move = selection.on('moveNodes', ({ ids, delta }) => {
       replicas.changeBoard((doc) => moveBoardNodes(doc.nodes, ids, delta))
     })
+    const connect = connections.on('createConnection', ({ from, to }) => replicas.createConnection(from, to))
+    const resize = selection.on('resizeNode', ({ id, mode, size }) => replicas.resizeNode(id, mode, size))
+    const space = actor.on('spaceTap', () => {
+      const snapshot = selection.getSnapshot()
+      const { ids, editingId } = snapshot.context
+      if (snapshot.matches('idle') && ids.length === 1 && !editingId) replicas.toggleNodeMode(ids[0])
+    })
     return () => {
+      connect.unsubscribe()
       create.unsubscribe()
       move.unsubscribe()
+      resize.unsubscribe()
+      space.unsubscribe()
     }
-  }, [actor, replicas, selection])
+  }, [actor, connections, replicas, selection])
+  const selectEdge = (id: string, edit: boolean) => {
+    const { tool, spaceHeld } = actor.getSnapshot().context
+    if (tool !== 'pointer' || spaceHeld) return
+    selection.send({ type: 'CLEAR_NODES' })
+    connections.send({ type: edit ? 'EDIT' : 'SELECT', id })
+  }
   const editPostit = (id: string) => {
     const node = nodes.find((item) => item.id === id)
     if (node?.kind === 'postit' && board.contents.has(node.contentId)) {
+      connections.send({ type: 'CLEAR' })
       selection.send({ type: 'EDIT_POSTIT', id })
     }
   }
@@ -91,17 +146,24 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
     const onEnter = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' || event.repeat || event.metaKey || event.ctrlKey || event.altKey ||
         (event.target instanceof Element && event.target.closest('input, textarea, select, button, a, [contenteditable]'))) return
+      const { selectedId } = connections.getSnapshot().context
+      const board = replicas.snapshot()
+      const nodes = readNodes(board.doc)
+      if (selectedId && readConnections(board.doc, nodes).some((edge) => edge.id === selectedId)) {
+        event.preventDefault()
+        connections.send({ type: 'EDIT', id: selectedId })
+        return
+      }
       const { ids, editingId } = selection.getSnapshot().context
       if (ids.length !== 1 || editingId) return
-      const board = replicas.snapshot()
-      const node = readNodes(board.doc).find((item) => item.id === ids[0])
+      const node = nodes.find((item) => item.id === ids[0])
       if (node?.kind !== 'postit' || !board.contents.has(node.contentId)) return
       event.preventDefault()
       selection.send({ type: 'EDIT_POSTIT', id: node.id })
     }
     window.addEventListener('keydown', onEnter)
     return () => window.removeEventListener('keydown', onEnter)
-  }, [replicas, selection])
+  }, [connections, replicas, selection])
   const title = boardTitle(board.doc) || 'Board'
   return (
     <main
@@ -109,6 +171,8 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
       className="board"
       aria-label={title}
       onPointerDownCapture={(event) => {
+        const active = document.activeElement
+        if (active instanceof HTMLInputElement && active.matches('.board__edge-input') && event.target !== active) active.blur()
         if (editingId && !(event.target instanceof Element && event.target.closest('.node__postit-input'))) {
           selection.send({ type: 'FINISH_EDIT' })
         }
@@ -116,11 +180,15 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
       onDoubleClick={(event) => {
         const { tool, spaceHeld } = actor.getSnapshot().context
         if (tool !== 'pointer' || spaceHeld || !(event.target instanceof Element)) return
+        if (event.target.closest('[data-board-chrome], [data-resize-handle]')) return
         const id = event.target.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId
-        if (id) editPostit(id)
+        if (!id) return
+        if (event.target.closest('.node--doc .node__header')) replicas.toggleNodeMode(id)
+        else editPostit(id)
       }}
     >
       <div ref={worldRef} className="board__world">
+        <ConnectionLayer actor={connections} board={board} nodes={nodes} edges={edges} replicas={replicas} focusedNodes={ids} selectEdge={selectEdge} />
         {nodes.map((node) => (
           <NodeView
             key={node.id}
@@ -130,6 +198,7 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
             editing={editingId === node.id && board.contents.has(node.contentId)}
             onEdit={(text) => replicas.updatePostit(node.contentId, text)}
             onFinishEdit={() => selection.send({ type: 'FINISH_EDIT' })}
+            onToggleMode={() => replicas.toggleNodeMode(node.id)}
           />
         ))}
         <div ref={marqueeRef} className="board__marquee" aria-hidden="true" hidden />

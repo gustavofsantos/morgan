@@ -42,6 +42,9 @@ doc or post-it, so content is never copied. Items reference tags by id, so renam
 touches only the tags doc. (Tag storage is still an open decision before M1.3; the above is the
 current leaning.)
 
+A node's `w` and `h` are its current dimensions. Optional `minimized_size` and `expanded_size` maps
+keep custom dimensions for each mode. Older nodes fall back to the defaults when toggled.
+
 Doc body shape:
 
 ```

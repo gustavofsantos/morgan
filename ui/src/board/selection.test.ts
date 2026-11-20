@@ -121,3 +121,42 @@ test('starts editing when a post-it is placed or chosen and keeps selection on e
   selection.send({ type: 'EDIT_POSTIT', id: 'existing' })
   expect(selection.getSnapshot().context).toMatchObject({ ids: ['existing'], editingId: 'existing' })
 })
+
+test('previews resize in world units, clamps at the minimum, and commits once on release', () => {
+  const { actor, moves } = start()
+  const resizes: unknown[] = []
+  actor.on('resizeNode', (event) => resizes.push(event))
+  actor.send({
+    type: 'PRESS_RESIZE',
+    node: { id: 'doc', kind: 'doc', mode: 'minimized', w: 290, h: 230 },
+    point: point(400, 400, 2),
+  })
+  actor.send({ type: 'MOVE', point: point(460, 440, 2) })
+  expect(actor.getSnapshot().context.resizePreview).toEqual({ id: 'doc', w: 320, h: 250 })
+  actor.send({ type: 'MOVE', point: point(0, 0, 2) })
+  expect(actor.getSnapshot().context.resizePreview).toEqual({ id: 'doc', w: 160, h: 100 })
+  expect(resizes).toEqual([])
+  actor.send({ type: 'RELEASE', point: point(380, 340, 2) })
+  expect(resizes).toEqual([{ type: 'resizeNode', id: 'doc', mode: 'minimized', size: { w: 280, h: 200 } }])
+  expect(moves).toEqual([])
+  expect(ids(actor)).toEqual(['doc'])
+  expect(actor.getSnapshot().context.resizePreview).toBeNull()
+})
+
+test('cancels a resize without persisting and leaves a stationary grip press unchanged', () => {
+  const { actor } = start()
+  const resizes: unknown[] = []
+  actor.on('resizeNode', (event) => resizes.push(event))
+  const press = {
+    type: 'PRESS_RESIZE', point: point(0, 0),
+    node: { id: 'note', kind: 'postit', mode: 'expanded', w: 360, h: 300 },
+  } as const
+  actor.send(press)
+  actor.send({ type: 'MOVE', point: point(-500, -400) })
+  expect(actor.getSnapshot().context.resizePreview).toEqual({ id: 'note', w: 100, h: 80 })
+  actor.send({ type: 'CANCEL' })
+  expect(actor.getSnapshot().context.resizePreview).toBeNull()
+  actor.send(press)
+  actor.send({ type: 'RELEASE', point: press.point })
+  expect(resizes).toEqual([])
+})
