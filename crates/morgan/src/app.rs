@@ -1,15 +1,15 @@
 //! The desktop app: a Tauri window around the web UI in `ui/`.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use std::collections::HashMap;
 
 use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
-use morgan_core::Store;
-use serde::Serialize;
+use morgan_core::{DocChanges, Store};
+use serde::{Deserialize, Serialize};
 
 struct AppState {
-    store: Mutex<Store>,
+    store: Arc<Mutex<Store>>,
 }
 
 #[derive(Serialize)]
@@ -58,11 +58,37 @@ fn open_default_board(state: tauri::State<'_, AppState>) -> Result<BoardSnapshot
     })
 }
 
+#[derive(Deserialize)]
+struct ReplicaChanges {
+    id: String,
+    kind: String,
+    bytes: String,
+}
+
+#[tauri::command]
+async fn save_changes(state: tauri::State<'_, AppState>, changes: Vec<ReplicaChanges>) -> Result<(), String> {
+    let changes = changes
+        .into_iter()
+        .map(|change| {
+            Ok(DocChanges {
+                id: change.id,
+                kind: change.kind,
+                bytes: BASE64.decode(change.bytes).map_err(|e| e.to_string())?,
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let store = Arc::clone(&state.store);
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut store = store.lock().map_err(|_| "store lock poisoned".to_owned())?;
+        store.apply_changes(&changes).map_err(|e| e.to_string())
+    }).await.map_err(|e| e.to_string())?
+}
+
 pub fn run() -> anyhow::Result<()> {
     let store = Store::open_default()?;
     tauri::Builder::default()
-        .manage(AppState { store: Mutex::new(store) })
-        .invoke_handler(tauri::generate_handler![health, open_default_board])
+        .manage(AppState { store: Arc::new(Mutex::new(store)) })
+        .invoke_handler(tauri::generate_handler![health, open_default_board, save_changes])
         .run(tauri::generate_context!())?;
     Ok(())
 }

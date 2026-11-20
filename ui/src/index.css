@@ -9,3 +9,17 @@ body { margin: 0; background: #fafaf8; color: var(--fg); }
 .shell { max-width: 640px; margin: 0 auto; padding: 48px 24px; }
 .shell h1 { margin: 0 0 8px; font-size: 20px; }
 .shell__error { color: var(--error); margin: 0; overflow-wrap: anywhere; }
+.save-error {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 10;
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: #fff;
+  color: #842d2d;
+  border: 1px solid #d5a5a5;
+  border-radius: 0.5rem;
+}

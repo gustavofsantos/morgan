@@ -83,7 +83,7 @@ pub struct Node {
 /// so a save appends only what is new.
 pub struct TrackedDoc {
     id: String,
-    doc: AutoCommit,
+    pub(crate) doc: AutoCommit,
     saved_heads: Vec<ChangeHash>,
     is_new: bool,
 }
@@ -290,6 +290,7 @@ fn get_str(doc: &AutoCommit, obj: &ObjId, key: &str) -> Option<String> {
             ScalarValue::Str(text) => Some(text.to_string()),
             _ => None,
         },
+        (Value::Object(ObjType::Text), obj) => doc.text(&obj).ok(),
         _ => None,
     }
 }

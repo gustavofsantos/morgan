@@ -42,7 +42,7 @@ function NodeView({ node, board }: { node: BoardNode; board: LoadedBoard }) {
 export function Board({ board }: { board: LoadedBoard }) {
   const nodes = readNodes(board.doc)
   const { actor, boardRef, worldRef } = useViewport()
-  const title = board.doc.meta?.title || 'Board'
+  const title = String(board.doc.meta?.title || 'Board')
   return (
     <main ref={boardRef} className="board" aria-label={title}>
       <div ref={worldRef} className="board__world">

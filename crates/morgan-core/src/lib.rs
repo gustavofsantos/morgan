@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 
 pub mod board;
 
@@ -40,6 +40,12 @@ pub enum Error {
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+pub struct DocChanges {
+    pub id: String,
+    pub kind: String,
+    pub bytes: Vec<u8>,
+}
 
 /// Resolves the app data folder, creating it if missing.
 pub fn data_dir() -> Result<PathBuf> {
@@ -149,19 +155,74 @@ impl Store {
     }
 
     fn load_doc(&self, doc_id: &str) -> Result<TrackedDoc> {
-        let mut statement = self.conn.prepare_cached("SELECT bytes FROM doc_changes WHERE doc_id = ?1 ORDER BY seq")?;
-        let mut rows = statement.query([doc_id])?;
-        let mut doc = automerge::AutoCommit::new();
-        let mut found = false;
-        while let Some(row) = rows.next()? {
-            let bytes: Vec<u8> = row.get(0)?;
-            doc.load_incremental(&bytes)?;
-            found = true;
+        load_doc(&self.conn, doc_id)
+    }
+
+    /// Applies a batch of replica changes atomically, registering new content before the board.
+    pub fn apply_changes(&mut self, changes: &[DocChanges]) -> Result<()> {
+        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let mut ordered: Vec<_> = changes.iter().collect();
+        ordered.sort_by_key(|change| change.kind == "board");
+        for change in ordered {
+            if !matches!(change.kind.as_str(), "board" | "doc" | "postit") {
+                return Err(Error::MalformedDoc("invalid document kind".into()));
+            }
+            let existing: Option<String> = tx
+                .query_row("SELECT kind FROM docs WHERE id = ?1", [&change.id], |row| row.get(0))
+                .optional()?;
+            if existing.as_deref().is_some_and(|kind| kind != change.kind) {
+                return Err(Error::MalformedDoc("document kind mismatch".into()));
+            }
+            let mut doc = if existing.is_some() {
+                load_doc(&tx, &change.id)?.doc
+            } else {
+                if change.kind == "board" {
+                    return Err(Error::DocMissing(change.id.clone()));
+                }
+                automerge::AutoCommit::new()
+            };
+            let heads = doc.get_heads();
+            if change.bytes.is_empty() {
+                return Err(Error::MalformedDoc("empty change data".into()));
+            }
+            // Incremental loading tolerates truncated input; validate the entire batch first.
+            let mut combined = doc.save();
+            combined.extend_from_slice(&change.bytes);
+            let validated = automerge::Automerge::load(&combined)?;
+            if !automerge::ReadDoc::get_missing_deps(&validated, &[]).is_empty() {
+                return Err(Error::MalformedDoc("missing change dependencies".into()));
+            }
+            doc.load_incremental(&change.bytes)?;
+            if !doc.get_missing_deps(&[]).is_empty() {
+                return Err(Error::MalformedDoc("missing change dependencies".into()));
+            }
+            let bytes = doc.save_after(&heads);
+            if existing.is_none() {
+                let content = Content { tracked: TrackedDoc::loaded(change.id.clone(), doc.clone()) };
+                if content.kind().map(NodeKind::as_str) != Some(change.kind.as_str()) || bytes.is_empty() {
+                    return Err(Error::MalformedDoc("invalid content document".into()));
+                }
+                tx.execute("INSERT INTO docs (id, kind) VALUES (?1, ?2)", params![change.id, change.kind])?;
+            }
+            if change.kind == "board" {
+                let board = Board { tracked: TrackedDoc::loaded(change.id.clone(), doc) };
+                for node in board.nodes() {
+                    let exists: bool = tx.query_row(
+                        "SELECT EXISTS(SELECT 1 FROM docs WHERE id = ?1 AND kind = ?2)",
+                        params![node.content_id, node.kind.as_str()],
+                        |row| row.get(0),
+                    )?;
+                    if !exists {
+                        return Err(Error::DocMissing(node.content_id));
+                    }
+                }
+            }
+            if !bytes.is_empty() {
+                tx.execute("INSERT INTO doc_changes (doc_id, bytes) VALUES (?1, ?2)", params![change.id, bytes])?;
+            }
         }
-        if !found {
-            return Err(Error::DocMissing(doc_id.to_owned()));
-        }
-        Ok(TrackedDoc::loaded(doc_id.to_owned(), doc))
+        tx.commit()?;
+        Ok(())
     }
 
     /// Appends every unsaved change of the board and its content docs, atomically.
@@ -197,6 +258,22 @@ impl Store {
             schema_version: self.conn.pragma_query_value(None, "user_version", |row| row.get(0))?,
         })
     }
+}
+
+fn load_doc(conn: &Connection, doc_id: &str) -> Result<TrackedDoc> {
+    let mut statement = conn.prepare_cached("SELECT bytes FROM doc_changes WHERE doc_id = ?1 ORDER BY seq")?;
+    let mut rows = statement.query([doc_id])?;
+    let mut doc = automerge::AutoCommit::new();
+    let mut found = false;
+    while let Some(row) = rows.next()? {
+        let bytes: Vec<u8> = row.get(0)?;
+        doc.load_incremental(&bytes)?;
+        found = true;
+    }
+    if !found {
+        return Err(Error::DocMissing(doc_id.to_owned()));
+    }
+    Ok(TrackedDoc::loaded(doc_id.to_owned(), doc))
 }
 
 fn append_changes(tx: &rusqlite::Transaction<'_>, doc: &mut TrackedDoc, kind: &str) -> Result<()> {

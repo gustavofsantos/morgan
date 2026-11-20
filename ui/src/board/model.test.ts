@@ -32,6 +32,12 @@ describe('readNodes', () => {
     const doc = boardWith({ ok: node(), bad: node({ kind: 'spaceship' }), worse: { x: 1 } })
     expect(readNodes(doc).map((n) => n.id)).toEqual(['ok'])
   })
+
+  it('reads scalar strings from core-created replicas', () => {
+    const scalar = (value: string) => new A.ImmutableString(value)
+    const doc = boardWith({ node: node({ kind: scalar('postit'), content_id: scalar('c1'), mode: scalar('minimized'), z: scalar('a0') }) })
+    expect(readNodes(doc)[0]).toMatchObject({ kind: 'postit', contentId: 'c1', mode: 'minimized', z: 'a0' })
+  })
 })
 
 describe('contentTitle', () => {
@@ -40,5 +46,10 @@ describe('contentTitle', () => {
     const postit = A.from<ContentDoc>({ kind: 'postit', text: 'First line\nsecond' })
     expect(contentTitle(doc)).toBe('Getting started')
     expect(contentTitle(postit)).toBe('First line')
+  })
+
+  it('reads scalar kinds from core-created content', () => {
+    const doc = A.from({ kind: new A.ImmutableString('doc'), title: 'Title' }) as unknown as A.Doc<ContentDoc>
+    expect(contentTitle(doc)).toBe('Title')
   })
 })
