@@ -65,6 +65,8 @@
 }
 .node__mode-button:focus-visible { outline: 2px solid var(--board-accent); outline-offset: 2px; }
 .node__preview { display: flex; flex-direction: column; gap: 7px; }
+.node__preview--text { gap: 4px; overflow: hidden; }
+.node__preview--text p { margin: 0; font-size: 12px; line-height: 1.45; color: var(--node-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .node__preview span { height: 6px; border-radius: 3px; background: var(--node-line); }
 .node--doc[data-mode='expanded'] { border-color: var(--node-border-strong); border-radius: 12px; padding: 0; }
 .node--doc[data-mode='expanded'] .node__header { padding: 12px 16px; border-bottom: 1px solid var(--node-line); }

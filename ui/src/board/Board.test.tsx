@@ -53,6 +53,19 @@ describe('Board', () => {
     expect(screen.getByRole('button', { name: 'Pointer' }).getAttribute('aria-pressed')).toBe('true')
   })
 
+  it('shows the first blocks of a minimized doc as read-only text', () => {
+    const replicas = emptyBoard()
+    const id = replicas.createNode('doc', 100, 100)
+    const contentId = nodesOf(replicas).find((node) => node.id === id)!.contentId
+    replicas.changeContent(contentId, (doc) => {
+      doc.blocks!.a = { order: scalar('a0'), type: scalar('heading'), text: 'Plan', attrs: { level: 1 } }
+      doc.blocks!.b = { order: scalar('a1'), type: scalar('paragraph'), text: 'First thought' }
+    })
+    render(<Board replicas={replicas} />)
+    expect(screen.getByText('Plan')).toBeTruthy()
+    expect(screen.getByText('First thought')).toBeTruthy()
+  })
+
   it('switches tool from the toolbar', () => {
     render(<Board replicas={emptyBoard()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Connection' }))

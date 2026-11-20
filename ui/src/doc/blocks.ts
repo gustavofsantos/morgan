@@ -44,3 +44,20 @@ export function readBlocks(doc: ContentDoc | undefined): Block[] {
   }
   return blocks.toSorted((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : a.id < b.id ? -1 : 1))
 }
+
+const PREVIEW_PREFIX: Partial<Record<BlockType, (block: Block) => string>> = {
+  list_item: (block) => (block.attrs.list === 'check' ? (block.attrs.checked === true ? '☑ ' : '☐ ') : block.attrs.list === 'ordered' ? '– ' : '• '),
+  quote: () => '“ ',
+}
+
+/** One line per block for the minimized node: the first `max` blocks that have text. Tables show as a label. */
+export function previewLines(doc: ContentDoc | undefined, max = 3): string[] {
+  const lines: string[] = []
+  for (const block of readBlocks(doc)) {
+    const text = block.type === 'table' ? 'Table' : block.text.trim()
+    if (!text) continue
+    lines.push((PREVIEW_PREFIX[block.type]?.(block) ?? '') + text)
+    if (lines.length === max) break
+  }
+  return lines
+}

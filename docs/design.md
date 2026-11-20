@@ -189,7 +189,9 @@ toggle its mode. Hold Space to pan, including when you start a drag immediately 
 
 - **Doc node, minimized:** `surface`, 1 px `border`, radius 10, padding 14/16, gap 10. Header: 14 px
   doc icon + 13/600 title (ellipsis) + optional expand button (24 px, `surface-active`, radius 6).
-  Preview: 6 px skeleton bars (`line`, first bar `border`), varying widths. Footer pushed down: 11 px
+  Preview: the first three blocks that have text as 12 px `fg-muted` single lines (ellipsis; lists and
+  quotes get a `• ` / `☐ ` / `“ ` marker, a table shows as "Table"); a doc with no text yet shows 6 px
+  skeleton bars (`line`), varying widths. Footer pushed down: 11 px
   `fg-muted` tag (`#area/topic`) and `· N comments`.
 - **Doc node, expanded:** radius 12, `border-strong` (selected: 1.5 px `accent`), header row with
   bottom divider, body padding 16–20, footer with top divider showing `#tag · saved`. The block

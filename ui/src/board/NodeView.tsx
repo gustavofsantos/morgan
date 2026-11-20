@@ -3,6 +3,7 @@ import type { ActorRefFrom } from 'xstate'
 import { contentTitle, postitText, type BoardNode, type ContentDoc } from './model'
 import type { BoardReplicas } from './replicas'
 import type { selectionMachine } from './selection'
+import { previewLines } from '../doc/blocks'
 import { ExpandIcon, FileIcon, MinimizeIcon } from '../icons'
 
 type NodeViewProps = {
@@ -21,6 +22,27 @@ function ResizeGrip() {
         <path d="M11 4L4 11M11 8L8 11" />
       </svg>
     </span>
+  )
+}
+
+/** Read-only first blocks of a minimized doc; skeleton bars while the doc has no text yet. */
+function DocPreview({ content }: { content: ContentDoc | undefined }) {
+  const lines = previewLines(content)
+  if (lines.length === 0) {
+    return (
+      <div className="node__preview" aria-hidden="true">
+        <span style={{ width: '62%' }} />
+        <span style={{ width: '78%' }} />
+        <span style={{ width: '48%' }} />
+      </div>
+    )
+  }
+  return (
+    <div className="node__preview node__preview--text">
+      {lines.map((line, index) => (
+        <p key={index}>{line}</p>
+      ))}
+    </div>
   )
 }
 
@@ -85,11 +107,7 @@ export const NodeView = memo(function NodeView({ node, content, selected, editin
           {expanded ? <MinimizeIcon size={12} /> : <ExpandIcon size={12} />}
         </button>
       </header>
-      <div className="node__preview" aria-hidden="true">
-        <span style={{ width: '62%' }} />
-        <span style={{ width: '78%' }} />
-        <span style={{ width: '48%' }} />
-      </div>
+      <DocPreview content={content} />
       <ResizeGrip />
     </article>
   )

@@ -1,7 +1,7 @@
 import * as A from '@automerge/automerge'
 import { describe, expect, it } from 'vitest'
 import { scalar, type ContentDoc } from '../board/model'
-import { readBlocks } from './blocks'
+import { previewLines, readBlocks } from './blocks'
 
 const block = (over: Record<string, unknown> = {}) => ({ order: scalar('a0'), type: scalar('paragraph'), text: 'hi', ...over })
 const docWith = (blocks: Record<string, unknown>) => A.from<ContentDoc>({ kind: scalar('doc'), title: 't', blocks })
@@ -39,5 +39,23 @@ describe('readBlocks', () => {
   it('keeps tables as blocks with no text', () => {
     const doc = docWith({ t: { order: scalar('a0'), type: scalar('table'), rows: {} } })
     expect(readBlocks(doc)).toMatchObject([{ id: 't', type: 'table', text: '' }])
+  })
+})
+
+describe('previewLines', () => {
+  it('gives the first blocks that have text, with a marker for lists and quotes', () => {
+    const doc = docWith({
+      a: block({ order: scalar('a0'), text: '  ' }),
+      b: block({ order: scalar('a1'), type: scalar('heading'), text: 'Title' }),
+      c: block({ order: scalar('a2'), type: scalar('list_item'), text: 'one', attrs: { list: scalar('check'), checked: true } }),
+      d: block({ order: scalar('a3'), type: scalar('quote'), text: 'said' }),
+      e: block({ order: scalar('a4'), text: 'dropped' }),
+    })
+    expect(previewLines(doc)).toEqual(['Title', '☑ one', '“ said'])
+    expect(previewLines(doc, 1)).toEqual(['Title'])
+  })
+
+  it('is empty for a doc without text', () => {
+    expect(previewLines(docWith({}))).toEqual([])
   })
 })
