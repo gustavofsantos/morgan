@@ -11,7 +11,8 @@ import { useElementBinding } from './elementBinding'
 import { viewportMachine } from './viewport'
 import { Toolbar, ZoomLabel } from './Toolbar'
 import { NodeView } from './NodeView'
-import { bindArchiveKeys, bindEnterKey, bindPlacement } from './commands'
+import { applyCommand, bindCommandKeys, bindPlacement, boardState } from './commands'
+import { doubleClickAction } from './commandRules'
 import './board.css'
 
 export function Board({ replicas }: { replicas: BoardReplicas }) {
@@ -20,9 +21,9 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
   const selection = useActorRef(selectionMachine)
   const connections = useActorRef(connectionsMachine)
   const actor = useActorRef(viewportMachine, { input: { view: INITIAL_VIEW } })
+  const machines = { actor, selection, connections, replicas }
   const boardRef = useElementBinding((board) => {
-    const machines = { actor, selection, connections, replicas }
-    const stops = [bindViewport(board, machines), bindPlacement(machines), bindEnterKey(machines), bindArchiveKeys(machines)]
+    const stops = [bindViewport(board, machines), bindPlacement(machines), bindCommandKeys(machines)]
     return () => stops.forEach((stop) => stop())
   })
   const edges = useMemo(() => readConnections(board.doc, nodes), [board.doc, nodes])
@@ -34,13 +35,6 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
     if (tool !== 'pointer' || spaceHeld) return
     selection.send({ type: 'CLEAR_NODES' })
     connections.send({ type: edit ? 'EDIT' : 'SELECT', id })
-  }
-  const editPostit = (id: string) => {
-    const node = nodes.find((item) => item.id === id)
-    if (node?.kind === 'postit' && board.contents.has(node.contentId)) {
-      connections.send({ type: 'CLEAR' })
-      selection.send({ type: 'EDIT_POSTIT', id })
-    }
   }
   const title = boardTitle(board.doc) || 'Board'
   return (
@@ -56,13 +50,17 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
         }
       }}
       onDoubleClick={(event) => {
-        const { tool, spaceHeld } = actor.getSnapshot().context
-        if (tool !== 'pointer' || spaceHeld || !(event.target instanceof Element)) return
-        if (event.target.closest('[data-board-chrome], [data-resize-handle]')) return
-        const id = event.target.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId
-        if (!id) return
-        if (event.target.closest('.node--doc .node__header')) replicas.toggleNodeMode(id)
-        else editPostit(id)
+        if (!(event.target instanceof Element)) return
+        const action = doubleClickAction(
+          {
+            onChrome: !!event.target.closest('[data-board-chrome], [data-resize-handle]'),
+            nodeId: event.target.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId,
+            onDocHeader: !!event.target.closest('.node--doc .node__header'),
+          },
+          boardState(machines),
+        )
+        if (action?.type === 'TOGGLE_MODE') replicas.toggleNodeMode(action.id)
+        else if (action) applyCommand(action, machines)
       }}
     >
       <div className="board__world">

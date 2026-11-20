@@ -34,30 +34,30 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">76.47% </span>
+                <span class="strong">87.8% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>39/51</span>
+                <span class='fraction'>36/41</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">66.66% </span>
+                <span class="strong">75.75% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>28/42</span>
+                <span class='fraction'>25/33</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">86.66% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>13/15</span>
+                <span class='fraction'>13/13</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">83.78% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>31/37</span>
+                <span class='fraction'>29/29</span>
             </div>
         
             
@@ -72,7 +72,7 @@
             </div>
         </template>
     </div>
-    <div class='status-line medium'></div>
+    <div class='status-line high'></div>
     <pre><table class="coverage">
 <tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
 <a name='L2'></a><a href='#L2'>2</a>
@@ -168,9 +168,7 @@
 <a name='L92'></a><a href='#L92'>92</a>
 <a name='L93'></a><a href='#L93'>93</a>
 <a name='L94'></a><a href='#L94'>94</a>
-<a name='L95'></a><a href='#L95'>95</a>
-<a name='L96'></a><a href='#L96'>96</a>
-<a name='L97'></a><a href='#L97'>97</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L95'></a><a href='#L95'>95</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -187,6 +185,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">38x</span>
 <span class="cline-any cline-yes">38x</span>
 <span class="cline-any cline-yes">38x</span>
 <span class="cline-any cline-yes">38x</span>
@@ -194,8 +194,7 @@
 <span class="cline-any cline-yes">38x</span>
 <span class="cline-any cline-yes">38x</span>
 <span class="cline-any cline-yes">12x</span>
-<span class="cline-any cline-yes">12x</span>
-<span class="cline-any cline-yes">48x</span>
+<span class="cline-any cline-yes">36x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">38x</span>
 <span class="cline-any cline-yes">64x</span>
@@ -208,13 +207,6 @@
 <span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">38x</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">38x</span>
 <span class="cline-any cline-yes">38x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -230,11 +222,15 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -279,7 +275,8 @@ import { useElementBinding } from './elementBinding'
 import { viewportMachine } from './viewport'
 import { Toolbar, ZoomLabel } from './Toolbar'
 import { NodeView } from './NodeView'
-import { bindArchiveKeys, bindEnterKey, bindPlacement } from './commands'
+import { applyCommand, bindCommandKeys, bindPlacement, boardState } from './commands'
+import { doubleClickAction } from './commandRules'
 import './board.css'
 &nbsp;
 export function Board({ replicas }: { replicas: BoardReplicas }) {
@@ -288,9 +285,9 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
   const selection = useActorRef(selectionMachine)
   const connections = useActorRef(connectionsMachine)
   const actor = useActorRef(viewportMachine, { input: { view: INITIAL_VIEW } })
+  const machines = { actor, selection, connections, replicas }
   const boardRef = useElementBinding((board) =&gt; {
-    const machines = { actor, selection, connections, replicas }
-    const stops = [bindViewport(board, machines), bindPlacement(machines), bindEnterKey(machines), bindArchiveKeys(machines)]
+    const stops = [bindViewport(board, machines), bindPlacement(machines), bindCommandKeys(machines)]
     return () =&gt; stops.forEach((stop) =&gt; stop())
   })
   const edges = useMemo(() =&gt; readConnections(board.doc, nodes), [board.doc, nodes])
@@ -302,13 +299,6 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
     <span class="missing-if-branch" title="if path not taken" >I</span>if (tool !== 'pointer' || spaceHeld) <span class="cstat-no" title="statement not covered" >return</span>
     selection.send({ type: 'CLEAR_NODES' })
     connections.send({ type: edit ? 'EDIT' : 'SELECT', id })
-  }
-  const <span class="fstat-no" title="function not covered" >editPostit = (i</span>d: string) =&gt; {
-    const node = <span class="cstat-no" title="statement not covered" >nodes.<span class="fstat-no" title="function not covered" >find((i</span>tem) =&gt; <span class="cstat-no" title="statement not covered" >item.id === id)</span></span>
-<span class="cstat-no" title="statement not covered" >    if (node?.kind === 'postit' &amp;&amp; board.contents.has(node.contentId)) {</span>
-<span class="cstat-no" title="statement not covered" >      connections.send({ type: 'CLEAR' })</span>
-<span class="cstat-no" title="statement not covered" >      selection.send({ type: 'EDIT_POSTIT', id })</span>
-    }
   }
   const title = boardTitle(board.doc) || <span class="branch-1 cbranch-no" title="branch not covered" >'Board'</span>
   return (
@@ -324,13 +314,17 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
         }
       }}
       onDoubleClick={(event) =&gt; {
-        const { tool, spaceHeld } = actor.getSnapshot().context
-        <span class="missing-if-branch" title="if path not taken" >I</span>if (tool !== 'pointer' || spaceHeld || !(event.target instanceof Element)) <span class="cstat-no" title="statement not covered" >return</span>
-        <span class="missing-if-branch" title="if path not taken" >I</span>if (event.target.closest('[data-board-chrome], [data-resize-handle]')) <span class="cstat-no" title="statement not covered" >return</span>
-        const id = event.target.closest&lt;HTMLElement&gt;('[data-node-id]')?.dataset.nodeId
-        <span class="missing-if-branch" title="else path not taken" >E</span>if (!id) return
-<span class="cstat-no" title="statement not covered" >        if (event.target.closest('.node--doc .node__header')) <span class="cstat-no" title="statement not covered" >replicas.toggleNodeMode(id)</span></span>
-        else <span class="cstat-no" title="statement not covered" >editPostit(id)</span>
+        <span class="missing-if-branch" title="if path not taken" >I</span>if (!(event.target instanceof Element)) <span class="cstat-no" title="statement not covered" >return</span>
+        const action = doubleClickAction(
+          {
+            onChrome: !!event.target.closest('[data-board-chrome], [data-resize-handle]'),
+            nodeId: event.target.closest&lt;HTMLElement&gt;('[data-node-id]')?.dataset.nodeId,
+            onDocHeader: !!event.target.closest('.node--doc .node__header'),
+          },
+          boardState(machines),
+        )
+        <span class="missing-if-branch" title="if path not taken" >I</span>if (action?.type === 'TOGGLE_MODE') <span class="cstat-no" title="statement not covered" >replicas.toggleNodeMode(action.id)</span>
+        else <span class="missing-if-branch" title="if path not taken" >I</span>if (action) <span class="cstat-no" title="statement not covered" >applyCommand(action, machines)</span>
       }}
     &gt;
       &lt;div className="board__world"&gt;
@@ -369,7 +363,7 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://vitest.dev/" target="_blank" rel="noopener noreferrer">Vitest</a>
-                at 2026-11-20T21:17:04.184Z
+                at 2026-11-20T21:22:15.873Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

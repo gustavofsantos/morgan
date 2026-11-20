@@ -1,5 +1,6 @@
 import { moveBoardNodes } from './selection'
-import { readConnections, readNodes } from './model'
+import { readConnections, readNode, readNodes } from './model'
+import { archiveCommand, enterCommand, type BoardState, type Command, type KeyFacts } from './commandRules'
 import type { Machines } from './gestures'
 
 export function bindPlacement({ actor, selection, connections, replicas }: Machines): () => void {
@@ -27,51 +28,71 @@ export function bindPlacement({ actor, selection, connections, replicas }: Machi
   }
 }
 
-export function bindEnterKey({ selection, connections, replicas }: Machines): () => void {
-  const onEnter = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter' || event.repeat || event.metaKey || event.ctrlKey || event.altKey ||
-      (event.target instanceof Element && event.target.closest('input, textarea, select, button, a, [contenteditable]'))) return
-    const { selectedId } = connections.getSnapshot().context
-    const board = replicas.snapshot()
-    const nodes = readNodes(board.doc)
-    if (selectedId && readConnections(board.doc, nodes).some((edge) => edge.id === selectedId)) {
-      event.preventDefault()
-      connections.send({ type: 'EDIT', id: selectedId })
-      return
-    }
-    const { ids, editingId } = selection.getSnapshot().context
-    if (ids.length !== 1 || editingId) return
-    const node = nodes.find((item) => item.id === ids[0])
-    if (node?.kind !== 'postit' || !board.contents.has(node.contentId)) return
-    event.preventDefault()
-    selection.send({ type: 'EDIT_POSTIT', id: node.id })
+const TEXT_FIELD = 'input, textarea, select, [contenteditable]'
+const CONTROL = 'input, textarea, select, button, a, [contenteditable]'
+
+function keyFacts(event: KeyboardEvent): KeyFacts {
+  const target = event.target instanceof Element ? event.target : null
+  return {
+    key: event.key, repeat: event.repeat, meta: event.metaKey, ctrl: event.ctrlKey, alt: event.altKey, shift: event.shiftKey,
+    defaultPrevented: event.defaultPrevented,
+    inTextField: !!target?.closest(TEXT_FIELD),
+    inControl: !!target?.closest(CONTROL),
   }
-  window.addEventListener('keydown', onEnter)
-  return () => window.removeEventListener('keydown', onEnter)
 }
 
-export function bindArchiveKeys({ selection, connections, replicas }: Machines): () => void {
-  const onArchiveKeys = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.repeat || event.altKey ||
-      (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]'))) return
-    const undo = (event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'z'
-    if (undo) {
-      if (replicas.undoArchive()) event.preventDefault()
-      return
-    }
-    if ((event.key !== 'Delete' && event.key !== 'Backspace') || event.metaKey || event.ctrlKey) return
-    const nodeContext = selection.getSnapshot()
-    if (!nodeContext.matches('idle') || nodeContext.context.editingId) return
-    const { selectedId, editingId } = connections.getSnapshot().context
-    if (editingId) return
-    const nodeIds = nodeContext.context.ids
-    const connectionIds = selectedId ? [selectedId] : []
-    if (nodeIds.length === 0 && connectionIds.length === 0) return
-    event.preventDefault()
-    replicas.archive(nodeIds, connectionIds)
-    selection.send({ type: 'CLEAR_NODES' })
-    connections.send({ type: 'CLEAR' })
+/** Reads the current state of the machines and replicas for the rules in commandRules.ts. */
+export function boardState({ actor, selection, connections, replicas }: Machines): BoardState {
+  const { tool, spaceHeld } = actor.getSnapshot().context
+  const nodes = selection.getSnapshot()
+  const edges = connections.getSnapshot().context
+  const doc = replicas.snapshot()
+  return {
+    tool,
+    spaceHeld,
+    nodeIds: nodes.context.ids,
+    nodesIdle: nodes.matches('idle'),
+    editingNodeId: nodes.context.editingId,
+    selectedEdgeId: edges.selectedId,
+    editingEdgeId: edges.editingId,
+    get edgeExists() {
+      return !!edges.selectedId && readConnections(doc.doc, readNodes(doc.doc)).some((edge) => edge.id === edges.selectedId)
+    },
+    node: (id) => {
+      const node = readNode(doc.doc, id)
+      return node ? { ...node, contentLoaded: doc.contents.has(node.contentId) } : undefined
+    },
   }
-  window.addEventListener('keydown', onArchiveKeys)
-  return () => window.removeEventListener('keydown', onArchiveKeys)
+}
+
+/** Applies a decision from commandRules.ts. Returns whether the event should be consumed. */
+export function applyCommand(command: Command, { selection, connections, replicas }: Machines): boolean {
+  switch (command.type) {
+    case 'EDIT_EDGE':
+      connections.send({ type: 'EDIT', id: command.id })
+      return true
+    case 'EDIT_POSTIT':
+      connections.send({ type: 'CLEAR' })
+      selection.send({ type: 'EDIT_POSTIT', id: command.id })
+      return true
+    case 'UNDO_ARCHIVE':
+      return replicas.undoArchive()
+    case 'ARCHIVE':
+      replicas.archive(command.nodeIds, command.connectionIds)
+      selection.send({ type: 'CLEAR_NODES' })
+      connections.send({ type: 'CLEAR' })
+      return true
+  }
+}
+
+/** One window keydown listener for Enter, Delete/Backspace and undo; the rules are in commandRules.ts. */
+export function bindCommandKeys(machines: Machines): () => void {
+  const onKeyDown = (event: KeyboardEvent) => {
+    const keys = keyFacts(event)
+    const state = boardState(machines)
+    const command = enterCommand(keys, state) ?? archiveCommand(keys, state)
+    if (command && applyCommand(command, machines)) event.preventDefault()
+  }
+  window.addEventListener('keydown', onKeyDown)
+  return () => window.removeEventListener('keydown', onKeyDown)
 }

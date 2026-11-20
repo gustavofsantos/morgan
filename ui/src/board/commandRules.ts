@@ -1,0 +1,73 @@
+// What a key press or double-click means for the board, as pure decisions. No DOM and
+// no machines here: callers read the state, ask, then apply the answer. Keeping the
+// rules pure makes them testable without a DOM and keeps pointer-move hot paths
+// (gestures.ts) free of this logic.
+import type { BoardNode } from './model'
+
+export type KeyFacts = {
+  key: string
+  repeat: boolean
+  meta: boolean
+  ctrl: boolean
+  alt: boolean
+  shift: boolean
+  defaultPrevented: boolean
+  /** Target is a text field (input, textarea, select, contenteditable). */
+  inTextField: boolean
+  /** Target is any control that owns Enter (text field, button or link). */
+  inControl: boolean
+}
+
+export type BoardState = {
+  tool: string
+  spaceHeld: boolean
+  nodeIds: readonly string[]
+  nodesIdle: boolean
+  editingNodeId: string | null
+  selectedEdgeId: string | null
+  editingEdgeId: string | null
+  /** The selected edge still exists on the board. */
+  edgeExists: boolean
+  /** Nodes by id, with whether their content is loaded. */
+  node: (id: string) => (BoardNode & { contentLoaded: boolean }) | undefined
+}
+
+export type Command =
+  | { type: 'EDIT_EDGE'; id: string }
+  | { type: 'EDIT_POSTIT'; id: string }
+  | { type: 'UNDO_ARCHIVE' }
+  | { type: 'ARCHIVE'; nodeIds: readonly string[]; connectionIds: readonly string[] }
+
+export function enterCommand(keys: KeyFacts, state: BoardState): Command | null {
+  if (keys.key !== 'Enter' || keys.repeat || keys.meta || keys.ctrl || keys.alt || keys.inControl) return null
+  if (state.selectedEdgeId && state.edgeExists) return { type: 'EDIT_EDGE', id: state.selectedEdgeId }
+  if (state.nodeIds.length !== 1 || state.editingNodeId) return null
+  const node = state.node(state.nodeIds[0])
+  return node?.kind === 'postit' && node.contentLoaded ? { type: 'EDIT_POSTIT', id: node.id } : null
+}
+
+export function archiveCommand(keys: KeyFacts, state: BoardState): Command | null {
+  if (keys.defaultPrevented || keys.repeat || keys.alt || keys.inTextField) return null
+  if ((keys.meta || keys.ctrl) && !keys.shift && keys.key.toLowerCase() === 'z') return { type: 'UNDO_ARCHIVE' }
+  if ((keys.key !== 'Delete' && keys.key !== 'Backspace') || keys.meta || keys.ctrl) return null
+  if (!state.nodesIdle || state.editingNodeId || state.editingEdgeId) return null
+  const connectionIds = state.selectedEdgeId ? [state.selectedEdgeId] : []
+  if (state.nodeIds.length === 0 && connectionIds.length === 0) return null
+  return { type: 'ARCHIVE', nodeIds: state.nodeIds, connectionIds }
+}
+
+export type DoubleClickFacts = {
+  /** Inside board chrome or a resize handle. */
+  onChrome: boolean
+  nodeId: string | undefined
+  onDocHeader: boolean
+}
+
+export type DoubleClickAction = { type: 'TOGGLE_MODE'; id: string } | { type: 'EDIT_POSTIT'; id: string }
+
+export function doubleClickAction(facts: DoubleClickFacts, state: Pick<BoardState, 'tool' | 'spaceHeld' | 'node'>): DoubleClickAction | null {
+  if (state.tool !== 'pointer' || state.spaceHeld || facts.onChrome || !facts.nodeId) return null
+  if (facts.onDocHeader) return { type: 'TOGGLE_MODE', id: facts.nodeId }
+  const node = state.node(facts.nodeId)
+  return node?.kind === 'postit' && node.contentLoaded ? { type: 'EDIT_POSTIT', id: node.id } : null
+}

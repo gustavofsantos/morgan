@@ -63,9 +63,10 @@ its cursor, applies them to its replicas and redraws. The indexer follows the sa
 ## UI conventions (`ui/src/board/`)
 
 - **Machines** hold interaction state, one per concern (`selection`, `viewport`, `connections`, `labelEditor`, `saveMachine`, `boardLoader`), named `<concern>.ts` with a `<concern>.test.ts` that runs without the DOM. Side effects are machine actions or actors, never `useEffect`.
-- **Components** (`.tsx`) render and wire events to machines. Domain rules and CRDT writes live in plain `.ts` files: `commands.ts` (keyboard and placement rules), `gestures.ts` (pointer/DOM routing, `bindViewport`), `replicas.ts` (writes).
+- **Components** (`.tsx`) render and wire events to machines. Domain rules and CRDT writes live in plain `.ts` files: `commandRules.ts` (pure decisions for Enter, Delete, undo, double-click: no DOM, unit-tested), `commands.ts` (reads state, applies the decision), `gestures.ts` (pointer/DOM routing, `bindViewport`), `replicas.ts` (writes).
 - **Replica is the data source.** Components derive nodes and edges from the replica snapshot (`useMemo` on `board.doc`); no second copy in React state.
 - **One way to the core:** `core.ts` is the only module that calls `invoke` for board data. A new transport replaces it.
+- **Hot paths stay imperative.** Pointer-move, wheel and rAF painting live in `gestures.ts` and write straight to the DOM; routing them through React or machine-per-event indirection would cost frames. Discrete commands (keys, double-click) go through the pure rules instead.
 - **Re-render budget:** per-node components are `memo`ized with stable props (actors, replicas) so editing one node does not re-render the rest; set lookups instead of `includes` in render paths.
 
 ## Not built yet
