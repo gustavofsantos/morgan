@@ -39,7 +39,7 @@ Neutrals are a warm grey ramp (zinc text on a stone ground).
 | `border-strong`  | `#D4D4CF` | Expanded nodes, launcher, menus, inputs                    |
 | `connector`      | `#A1A1A6` | Connection lines, resize grip, breadcrumb `/`, `#` prefix  |
 | `fg`             | `#18181B` | Primary text; primary button fill                          |
-| `fg-body`        | `#3F3F46` | Body copy in docs; icon strokes                            |
+| `fg-body`        | `#3F3F46` | Body copy in docs; icon fill                               |
 | `fg-muted`       | `#52525B` | Meta text, labels, counts (passes 4.5:1 on `bg`)           |
 | `postit-bg`      | `#FFF4C2` | Post-it fill                                               |
 | `postit-border`  | `#E8D98A` | Post-it border                                             |
@@ -92,11 +92,55 @@ tinted card left-borders or emoji.
 
 ### Icons
 
-Inline stroke SVG on a 24 px viewBox, `fill="none"`, stroke 2 (2.5 for 12 px glyphs), stroke colour
-`fg-body` or `fg-muted`. Sizes 12/14/16/18. Shapes in use: document (page with folded corner),
-pointer, hand, connection (two dots + diagonal), post-it (square with folded corner), expand /
-minimize (diagonal arrows), locate (crosshair), full screen (corners), close (×), search
-(magnifier), resize grip (two diagonal strokes, `connector`, bottom-right 5 px inset).
+Use [Phosphor](https://phosphoricons.com) for every icon. Do not draw new icons or mix in another set.
+Phosphor is MIT licensed (© 2020-2024 Phosphor Icons). Keep the licence comment at the top of
+[`ui/src/icons.tsx`](../ui/src/icons.tsx).
+
+- **Markup:** the flat (fill-based) SVGs, `viewBox="0 0 256 256"`, colour set through `fill`
+  (`fill="currentColor"` in React, `fill="#hex"` on an artboard). Copy the elements inside `<svg>`
+  verbatim, never redraw or retouch a path.
+- **Weight:** `regular` at 14/16/18/20 px; `bold` for 12 px glyphs (carets, in-node buttons, small
+  plus). No other weights.
+- **Colour:** `fg-body` or `fg-muted`; `fg` for the active tool; white on filled buttons.
+- **Inline only what is used.** The UI keeps one component per icon in `ui/src/icons.tsx`; artboards
+  inline the SVG. Do not add `@phosphor-icons/react` or vendor the whole set.
+
+**Where to get an icon.** Both sources hold the same files (phosphor-icons/core, package version 2.1.1, commit `2b75f3a`):
+
+- Owner's machine: `~/Downloads/phosphor-icons/SVGs Flat/<weight>/<name>[-<weight>].svg`. Use
+  `SVGs Flat/`, not `SVGs/`: `SVGs/` holds stroke-based markup that differs from the cloud copy.
+- Cloud environments (no local copy): download from GitHub, pinned to the commit the local copy
+  matches:
+  `https://raw.githubusercontent.com/phosphor-icons/core/2b75f3ad12b420c9504ef05df8d2564a28f8500e/assets/<weight>/<name>[-<weight>].svg`.
+  The `regular` weight has no suffix (`regular/file.svg`); other weights do (`bold/plus-bold.svg`).
+  Browse names at https://phosphoricons.com.
+
+**Icons in use.** Reuse these names for these meanings; add a row when you add an icon.
+
+| Meaning                              | Phosphor name       |
+| ------------------------------------ | ------------------- |
+| Document (node, kind, tool)          | `file`              |
+| Post-it / note                       | `note-blank`        |
+| Pointer tool                         | `cursor`            |
+| Hand tool                            | `hand`              |
+| Connection tool                      | `line-segment`      |
+| Diagram (kind)                       | `tree-structure`    |
+| Session record (kind)                | `clipboard-text`    |
+| Whiteboard (launcher result)         | `layout`            |
+| New whiteboard (launcher command)    | `plus-square`       |
+| New / add                            | `plus`              |
+| Expand node / minimize node          | `arrows-out-simple` / `arrows-in-simple` |
+| Locate                               | `crosshair`         |
+| Full screen                          | `corners-out`       |
+| Close                                | `x`                 |
+| Search / open launcher               | `magnifying-glass`  |
+| Tree row collapsed / expanded        | `caret-right` / `caret-down` |
+| Go to / send                         | `arrow-right`       |
+| More options                         | `dots-three`        |
+
+**Not icons, so not Phosphor:** the node resize grip (two diagonal strokes on a 12 px viewBox,
+`connector`, bottom-right 5 px inset), connection lines between nodes, and annotation arrows on the
+artboards.
 
 ## Components
 

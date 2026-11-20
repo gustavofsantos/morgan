@@ -3,16 +3,8 @@ import type { BoardReplicas } from './replicas'
 import { useBoardSession, type LoadedBoard } from './useBoard'
 import { useViewport } from './useViewport'
 import { Toolbar, ZoomLabel } from './Toolbar'
+import { FileIcon } from '../icons'
 import './board.css'
-
-function DocIcon() {
-  return (
-    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" />
-      <path d="M14 3v5h5" />
-    </svg>
-  )
-}
 
 function NodeView({ node, board }: { node: BoardNode; board: LoadedBoard }) {
   const content = board.contents.get(node.contentId)
@@ -28,7 +20,7 @@ function NodeView({ node, board }: { node: BoardNode; board: LoadedBoard }) {
   return (
     <article className="node node--doc" style={style} data-node-id={node.id} aria-label={title || 'Untitled document'}>
       <header className="node__header">
-        <DocIcon />
+        <FileIcon size={14} />
         <span className="node__title">{title || 'Untitled'}</span>
       </header>
       <div className="node__preview" aria-hidden="true">
