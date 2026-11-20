@@ -34,9 +34,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">89.65% </span>
+                <span class="strong">89.28% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>52/58</span>
+                <span class='fraction'>50/56</span>
             </div>
         
             
@@ -48,16 +48,16 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">93.75% </span>
+                <span class="strong">93.33% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>15/16</span>
+                <span class='fraction'>14/15</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">100% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>46/46</span>
+                <span class='fraction'>45/45</span>
             </div>
         
             
@@ -182,10 +182,7 @@
 <a name='L106'></a><a href='#L106'>106</a>
 <a name='L107'></a><a href='#L107'>107</a>
 <a name='L108'></a><a href='#L108'>108</a>
-<a name='L109'></a><a href='#L109'>109</a>
-<a name='L110'></a><a href='#L110'>110</a>
-<a name='L111'></a><a href='#L111'>111</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L109'></a><a href='#L109'>109</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -225,7 +222,6 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-yes">2x</span>
-<span class="cline-any cline-yes">4x</span>
 <span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -294,13 +290,14 @@
 <span class="cline-any cline-yes">51x</span>
 <span class="cline-any cline-yes">38x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import { invoke, isTauri } from '@tauri-apps/api/core'
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import { isTauri } from '@tauri-apps/api/core'
+import { openDefaultBoard, pollBoardChanges, saveChanges } from './core'
 import { useActorRef, useSelector } from '@xstate/react'
 import { useSyncExternalStore } from 'react'
 import { fromCallback, fromPromise } from 'xstate'
 import { boardLoaderMachine } from './boardLoader'
 import { A, automergeReady } from './automerge'
-import { fromBase64, toBase64 } from './base64'
+import { fromBase64 } from './base64'
 import type { BoardDoc, ContentDoc } from './model'
 import { BoardReplicas, type LoadedBoard } from './replicas'
 import { saveMachine } from './saveMachine'
@@ -308,8 +305,6 @@ import { reportEvent, startFrameMetrics } from '../telemetry'
 &nbsp;
 export type { LoadedBoard } from './replicas'
 &nbsp;
-type BoardSnapshot = { boardId: string; board: string; contents: Record&lt;string, string&gt;; cursor: number }
-type BoardUpdates = { cursor: number; docs: { docId: string; changes: string }[] }
 const POLL_INTERVAL_MS = 250
 &nbsp;
 export type BoardState =
@@ -319,7 +314,7 @@ export type BoardState =
 &nbsp;
 async function loadDefaultBoard(): Promise&lt;{ replicas: BoardReplicas; cursor: number }&gt; {
   const started = performance.now()
-  const [snapshot] = await Promise.all([invoke&lt;BoardSnapshot&gt;('open_default_board'), automergeReady])
+  const [snapshot] = await Promise.all([openDefaultBoard(), automergeReady])
   const contents = new Map&lt;string, A.Doc&lt;ContentDoc&gt;&gt;()
   for (const [id, bytes] of Object.entries(snapshot.contents)) <span class="cstat-no" title="statement not covered" >contents.set(id, A.load&lt;ContentDoc&gt;(fromBase64(bytes)))</span>
   const replicas = new BoardReplicas({ id: snapshot.boardId, doc: A.load&lt;BoardDoc&gt;(fromBase64(snapshot.board)), contents })
@@ -335,8 +330,7 @@ async function loadDefaultBoard(): Promise&lt;{ replicas: BoardReplicas; cursor:
 async function flush(replicas: BoardReplicas): Promise&lt;void&gt; {
   const pending = replicas.pending()
   <span class="missing-if-branch" title="if path not taken" >I</span>if (pending.length === 0) <span class="cstat-no" title="statement not covered" >return</span>
-  const docs = pending.map(({ docId, bytes }) =&gt; ({ docId, changes: toBase64(bytes) }))
-  await invoke('save_changes', { docs })
+  await saveChanges(pending)
   replicas.ack(pending)
 }
 &nbsp;
@@ -355,7 +349,7 @@ const boardLoader = boardLoaderMachine.provide({
         <span class="missing-if-branch" title="if path not taken" >I</span>if (polling) <span class="cstat-no" title="statement not covered" >return</span>
         polling = true
         try {
-          const update = await invoke&lt;BoardUpdates&gt;('poll_board_changes', { boardId, cursor })
+          const update = await pollBoardChanges(boardId, cursor)
           <span class="missing-if-branch" title="if path not taken" >I</span>if (stopped) <span class="cstat-no" title="statement not covered" >return</span>
           replicas.receive(update.docs.<span class="fstat-no" title="function not covered" >map(({</span> docId, changes }) =&gt; (<span class="cstat-no" title="statement not covered" >{ docId, bytes: fromBase64(changes) }))</span>)
           cursor = update.cursor
@@ -411,7 +405,7 @@ export function useBoardSession(replicas: BoardReplicas): BoardSession {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://vitest.dev/" target="_blank" rel="noopener noreferrer">Vitest</a>
-                at 2026-11-20T21:01:31.763Z
+                at 2026-11-20T21:17:04.184Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

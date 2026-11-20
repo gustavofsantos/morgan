@@ -60,6 +60,14 @@ app polls the highest `doc_changes.seq` every 250 ms; when it moved, the app loa
 its cursor, applies them to its replicas and redraws. The indexer follows the same log from
 `meta.indexed_seq`. See [data-model.md](data-model.md).
 
+## UI conventions (`ui/src/board/`)
+
+- **Machines** hold interaction state, one per concern (`selection`, `viewport`, `connections`, `labelEditor`, `saveMachine`, `boardLoader`), named `<concern>.ts` with a `<concern>.test.ts` that runs without the DOM. Side effects are machine actions or actors, never `useEffect`.
+- **Components** (`.tsx`) render and wire events to machines. Domain rules and CRDT writes live in plain `.ts` files: `commands.ts` (keyboard and placement rules), `gestures.ts` (pointer/DOM routing, `bindViewport`), `replicas.ts` (writes).
+- **Replica is the data source.** Components derive nodes and edges from the replica snapshot (`useMemo` on `board.doc`); no second copy in React state.
+- **One way to the core:** `core.ts` is the only module that calls `invoke` for board data. A new transport replaces it.
+- **Re-render budget:** per-node components are `memo`ized with stable props (actors, replicas) so editing one node does not re-render the rest; set lookups instead of `includes` in render paths.
+
 ## Not built yet
 
 - Markdown export: when built, `.md` files are written from the CRDT and never read back.
