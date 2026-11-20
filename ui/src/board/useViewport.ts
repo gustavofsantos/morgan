@@ -5,7 +5,7 @@ import { viewportMachine, type PressTarget, type Tool } from './viewport'
 const INITIAL_VIEW = { x: 120, y: 120, scale: 1 }
 const GRID = 24
 const LINE_HEIGHT = 16
-const TOOL_KEYS: Record<string, Tool> = { v: 'pointer', h: 'hand' }
+const TOOL_KEYS: Record<string, Tool> = { v: 'pointer', h: 'hand', d: 'doc', n: 'postit' }
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
@@ -62,12 +62,18 @@ export function useViewport() {
         board.setPointerCapture(event.pointerId)
       }
     }
+    const onClick = (event: MouseEvent) => {
+      if (!(event.target instanceof Element) || event.target.closest('[data-board-chrome], [data-node-id]')) return
+      actor.send({ type: 'CANVAS_CLICK', ...local(event) })
+    }
     const onPointerMove = (event: PointerEvent) => actor.send({ type: 'POINTER_MOVE', ...local(event) })
     const onPointerUp = () => actor.send({ type: 'POINTER_UP' })
     const onPointerCancel = () => actor.send({ type: 'POINTER_CANCEL' })
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.key === 'Escape') actor.send({ type: 'ESCAPE' })
       if (event.code === 'Space') {
+        if (event.target instanceof Element && event.target.closest('button, a')) return
         event.preventDefault()
         if (!event.repeat) actor.send({ type: 'SPACE_DOWN' })
         return
@@ -84,6 +90,7 @@ export function useViewport() {
     }
 
     board.addEventListener('wheel', onWheel, { passive: false })
+    board.addEventListener('click', onClick)
     board.addEventListener('pointerdown', onPointerDown)
     board.addEventListener('pointermove', onPointerMove)
     board.addEventListener('pointerup', onPointerUp)
@@ -95,6 +102,7 @@ export function useViewport() {
       subscription.unsubscribe()
       cancelAnimationFrame(frame)
       board.removeEventListener('wheel', onWheel)
+      board.removeEventListener('click', onClick)
       board.removeEventListener('pointerdown', onPointerDown)
       board.removeEventListener('pointermove', onPointerMove)
       board.removeEventListener('pointerup', onPointerUp)

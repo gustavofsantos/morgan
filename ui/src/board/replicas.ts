@@ -2,7 +2,7 @@
 // core has acknowledged. Edits apply here first and show at once; `pending()`
 // says what to send and `ack()` records what the core stored.
 import * as A from '@automerge/automerge/slim'
-import { scalar, type BoardDoc, type ContentDoc, type NodeKind } from './model'
+import { scalar, stackKey, type BoardDoc, type ContentDoc, type NodeKind } from './model'
 import { uuidv7 } from './uuid'
 
 export type LoadedBoard = {
@@ -54,15 +54,31 @@ export class BoardReplicas {
     this.publish({ ...this.board, contents: new Map(this.board.contents).set(contentId, doc) })
   }
 
+  /** Creates the content and its placement together, with a single optimistic publish. */
+  createNode(kind: NodeKind, x: number, y: number): string {
+    const createdAt = Date.now()
+    const id = uuidv7(createdAt)
+    const contentId = uuidv7(createdAt)
+    const content = newContent(kind, '', createdAt)
+    const [w, h] = kind === 'doc' ? [290, 230] : [180, 150]
+    const z = stackKey(this.board.doc, true)
+    const doc = A.change(this.board.doc, (draft) => {
+      draft.nodes[id] = {
+        kind: scalar(kind), content_id: scalar(contentId), x, y, w, h,
+        mode: scalar('minimized'), z: scalar(z), created_at: createdAt,
+      }
+    })
+    this.publish({ ...this.board, doc, contents: new Map(this.board.contents).set(contentId, content) })
+    return id
+  }
+
   /**
    * Adds a content doc and returns its id. Point a board node at it afterwards;
    * both go out in the same save, and the core registers the doc first.
    */
   createContent(kind: NodeKind, text = ''): string {
     const id = uuidv7()
-    // Mirrors Content::create in board.rs: scalar `kind`, Text `title` or `text`.
-    const fields = kind === 'doc' ? { title: text } : { text }
-    const doc = A.from<ContentDoc>({ kind: scalar(kind), ...fields })
+    const doc = newContent(kind, text, Date.now())
     this.publish({ ...this.board, contents: new Map(this.board.contents).set(id, doc) })
     return id
   }
@@ -94,4 +110,9 @@ export class BoardReplicas {
 
 function sameHeads(a: A.Heads, b: A.Heads): boolean {
   return a.length === b.length && a.every((hash) => b.includes(hash))
+}
+
+function newContent(kind: NodeKind, text: string, createdAt: number): A.Doc<ContentDoc> {
+  const fields = kind === 'doc' ? { title: text } : { text }
+  return A.from<ContentDoc>({ kind: scalar(kind), created_at: createdAt, ...fields })
 }

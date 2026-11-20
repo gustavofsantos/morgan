@@ -1,6 +1,7 @@
+import { Fragment } from 'react'
 import { useSelector } from '@xstate/react'
 import type { ActorRefFrom } from 'xstate'
-import { CursorIcon, HandIcon } from '../icons'
+import { CursorIcon, FileIcon, HandIcon, NoteIcon } from '../icons'
 import type { Tool, viewportMachine } from './viewport'
 
 type ViewportActor = ActorRefFrom<typeof viewportMachine>
@@ -8,6 +9,8 @@ type ViewportActor = ActorRefFrom<typeof viewportMachine>
 const TOOLS: { tool: Tool; label: string; key: string; icon: React.ReactNode }[] = [
   { tool: 'pointer', label: 'Pointer', key: 'V', icon: <CursorIcon size={18} /> },
   { tool: 'hand', label: 'Hand, navigate only', key: 'H', icon: <HandIcon size={18} /> },
+  { tool: 'doc', label: 'Document', key: 'D', icon: <FileIcon size={18} /> },
+  { tool: 'postit', label: 'Post-it', key: 'N', icon: <NoteIcon size={18} /> },
 ]
 
 export function Toolbar({ actor }: { actor: ViewportActor }) {
@@ -15,17 +18,19 @@ export function Toolbar({ actor }: { actor: ViewportActor }) {
   return (
     <div role="toolbar" aria-label="Canvas tools" className="toolbar" data-board-chrome>
       {TOOLS.map(({ tool, label, key, icon }) => (
-        <button
-          key={tool}
-          type="button"
-          className="toolbar__button"
-          aria-label={label}
-          aria-pressed={active === tool}
-          title={`${label.split(',')[0]} (${key})`}
-          onClick={() => actor.send({ type: 'SELECT_TOOL', tool })}
-        >
-          {icon}
-        </button>
+        <Fragment key={tool}>
+          {tool === 'doc' && <span className="toolbar__divider" role="separator" />}
+          <button
+            type="button"
+            className="toolbar__button"
+            aria-label={label}
+            aria-pressed={active === tool}
+            title={`${label.split(',')[0]} (${key})`}
+            onClick={() => actor.send({ type: 'SELECT_TOOL', tool })}
+          >
+            {icon}
+          </button>
+        </Fragment>
       ))}
     </div>
   )

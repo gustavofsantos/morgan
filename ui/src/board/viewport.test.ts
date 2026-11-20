@@ -89,3 +89,27 @@ describe('viewport machine', () => {
     expect(view(actor)).toMatchObject({ x: 10 })
   })
 })
+
+it('places one node in world coordinates and returns to the pointer', () => {
+  const actor = start({ x: 30, y: -10, scale: 2 })
+  const placements: unknown[] = []
+  actor.on('placeNode', (event) => placements.push(event))
+  actor.send({ type: 'SELECT_TOOL', tool: 'postit' })
+  actor.send({ type: 'CANVAS_CLICK', px: 90, py: 70 })
+  actor.send({ type: 'CANVAS_CLICK', px: 100, py: 80 })
+  expect(placements).toEqual([{ type: 'placeNode', kind: 'postit', x: 30, y: 40 }])
+  expect(actor.getSnapshot().context.tool).toBe('pointer')
+})
+
+it('cancels placement with Escape and does not place while holding Space', () => {
+  const actor = start()
+  const placements: unknown[] = []
+  actor.on('placeNode', (event) => placements.push(event))
+  actor.send({ type: 'SELECT_TOOL', tool: 'doc' })
+  actor.send({ type: 'SPACE_DOWN' })
+  actor.send({ type: 'CANVAS_CLICK', px: 0, py: 0 })
+  actor.send({ type: 'SPACE_UP' })
+  actor.send({ type: 'ESCAPE' })
+  actor.send({ type: 'CANVAS_CLICK', px: 0, py: 0 })
+  expect(placements).toEqual([])
+})

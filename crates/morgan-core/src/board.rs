@@ -177,6 +177,7 @@ impl Board {
         let doc = &mut self.tracked.doc;
         let node = doc.put_object(&nodes, id.as_str(), ObjType::Map)?;
         doc.put(&node, "kind", kind.as_str())?;
+        doc.put(&node, "created_at", now_ms())?;
         doc.put(&node, "content_id", content_id)?;
         doc.put(&node, "x", x)?;
         doc.put(&node, "y", y)?;
@@ -254,6 +255,7 @@ impl Content {
     pub(crate) fn create(kind: NodeKind, text: &str) -> Result<Self> {
         let mut doc = AutoCommit::new();
         doc.put(ROOT, "kind", kind.as_str())?;
+        doc.put(ROOT, "created_at", now_ms())?;
         let field = Self::text_field(kind);
         let text_obj = doc.put_object(ROOT, field, ObjType::Text)?;
         doc.splice_text(&text_obj, 0, 0, text)?;
@@ -325,6 +327,13 @@ impl OpenedBoard {
         self.contents.insert(content.id().to_owned(), content);
         Ok(node_id)
     }
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as i64
 }
 
 pub(crate) fn new_id() -> String {

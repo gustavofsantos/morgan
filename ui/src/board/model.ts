@@ -42,6 +42,7 @@ type RawNode = {
   h?: unknown
   mode?: unknown
   z?: unknown
+  created_at?: number
 }
 
 export type BoardDoc = {
@@ -51,7 +52,7 @@ export type BoardDoc = {
 }
 
 /** `kind` is a scalar (`scalar('doc')`); `title` (doc) and `text` (post-it) are Text. */
-export type ContentDoc = { kind?: unknown; title?: string; text?: string }
+export type ContentDoc = { kind?: unknown; title?: string; text?: string; created_at?: number }
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const isKind = (v: unknown): v is NodeKind => v === 'doc' || v === 'postit'

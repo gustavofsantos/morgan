@@ -1,9 +1,9 @@
 // Viewport: which part of the infinite board is on screen, and the gestures that move it.
 // screen = world * scale + (x, y). The machine owns only the view; the DOM applies it.
-import { assign, setup } from 'xstate'
+import { assign, emit, setup } from 'xstate'
 
 export type View = { x: number; y: number; scale: number }
-export type Tool = 'pointer' | 'hand'
+export type Tool = 'pointer' | 'hand' | 'doc' | 'postit'
 /** What the press landed on: empty canvas, or something on the board. */
 export type PressTarget = 'canvas' | 'node'
 
@@ -26,6 +26,8 @@ type Events =
   | { type: 'WHEEL'; dx: number; dy: number; zoom: boolean; px: number; py: number }
   | { type: 'POINTER_DOWN'; px: number; py: number; button: number; target: PressTarget }
   | { type: 'POINTER_MOVE'; px: number; py: number }
+  | { type: 'CANVAS_CLICK'; px: number; py: number }
+  | { type: 'ESCAPE' }
   | { type: 'POINTER_UP' }
   | { type: 'POINTER_CANCEL' }
   | { type: 'SELECT_TOOL'; tool: Tool }
@@ -40,6 +42,7 @@ export const viewportMachine = setup({
   types: {
     context: {} as Context,
     events: {} as Events,
+    emitted: {} as { type: 'placeNode'; kind: 'doc' | 'postit'; x: number; y: number },
     input: {} as { view: View },
   },
   guards: {
@@ -47,10 +50,16 @@ export const viewportMachine = setup({
       if (event.type !== 'POINTER_DOWN') return false
       if (event.button === MIDDLE_BUTTON) return true
       if (event.button !== 0) return false
-      return context.tool === 'hand' || context.spaceHeld || event.target === 'canvas'
+      return context.tool === 'hand' || context.spaceHeld || (context.tool === 'pointer' && event.target === 'canvas')
     },
   },
   actions: {
+    placeNode: emit(({ context, event }) => {
+      if (event.type !== 'CANVAS_CLICK' || (context.tool !== 'doc' && context.tool !== 'postit')) {
+        throw new Error('Node placement requires a creation tool and a canvas click')
+      }
+      return { type: 'placeNode', kind: context.tool, ...screenToWorld(context.view, event.px, event.py) }
+    }),
     wheel: assign(({ context, event }) => {
       if (event.type !== 'WHEEL') return {}
       const view = event.zoom
@@ -76,6 +85,11 @@ export const viewportMachine = setup({
   on: {
     WHEEL: { actions: 'wheel' },
     SELECT_TOOL: { actions: 'selectTool' },
+    ESCAPE: { actions: assign({ tool: 'pointer' }) },
+    CANVAS_CLICK: {
+      guard: ({ context }) => !context.spaceHeld && (context.tool === 'doc' || context.tool === 'postit'),
+      actions: ['placeNode', assign({ tool: 'pointer' })],
+    },
     SPACE_DOWN: { actions: assign({ spaceHeld: true }) },
     SPACE_UP: { actions: assign({ spaceHeld: false }) },
   },

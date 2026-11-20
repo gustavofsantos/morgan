@@ -1,3 +1,7 @@
+import { useActorRef, useSelector } from '@xstate/react'
+import { useEffect } from 'react'
+import { A } from './automerge'
+import { selectionMachine } from './selection'
 import { boardTitle, contentTitle, postitText, readNodes, type BoardNode } from './model'
 import type { BoardReplicas } from './replicas'
 import { useBoardSession, type LoadedBoard } from './useBoard'
@@ -6,19 +10,45 @@ import { Toolbar, ZoomLabel } from './Toolbar'
 import { FileIcon } from '../icons'
 import './board.css'
 
-function NodeView({ node, board }: { node: BoardNode; board: LoadedBoard }) {
+type NodeViewProps = {
+  node: BoardNode
+  board: LoadedBoard
+  selected: boolean
+  editing: boolean
+  onEdit: (text: string) => void
+  onFinishEdit: () => void
+}
+
+function NodeView({ node, board, selected, editing, onEdit, onFinishEdit }: NodeViewProps) {
   const content = board.contents.get(node.contentId)
   const style = { transform: `translate(${node.x}px, ${node.y}px)`, width: node.w, height: node.h }
   if (node.kind === 'postit') {
     return (
-      <div className="node node--postit" style={style} data-node-id={node.id}>
-        {postitText(content) || <span className="node__placeholder">Empty note</span>}
+      <div className="node node--postit" style={style} data-node-id={node.id} data-selected={selected || undefined}>
+        {editing ? (
+          <textarea
+            aria-label="Post-it text"
+            className="node__postit-input"
+            data-board-chrome
+            autoFocus
+            value={postitText(content)}
+            placeholder="Empty note"
+            onChange={(event) => onEdit(event.currentTarget.value)}
+            onBlur={onFinishEdit}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.stopPropagation()
+                onFinishEdit()
+              }
+            }}
+          />
+        ) : postitText(content) || <span className="node__placeholder">Empty note</span>}
       </div>
     )
   }
   const title = contentTitle(content)
   return (
-    <article className="node node--doc" style={style} data-node-id={node.id} aria-label={title || 'Untitled document'}>
+    <article className="node node--doc" style={style} data-node-id={node.id} data-selected={selected || undefined} aria-label={title || 'Untitled document'}>
       <header className="node__header">
         <FileIcon size={14} />
         <span className="node__title">{title || 'Untitled'}</span>
@@ -36,12 +66,29 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
   const { board, saveError } = useBoardSession(replicas)
   const nodes = readNodes(board.doc)
   const { actor, boardRef, worldRef } = useViewport()
+  const selection = useActorRef(selectionMachine)
+  const { ids, editingId } = useSelector(selection, (snapshot) => snapshot.context)
+  useEffect(() => {
+    const subscription = actor.on('placeNode', ({ kind, x, y }) => {
+      const id = replicas.createNode(kind, x, y)
+      selection.send({ type: 'NODE_CREATED', id, kind })
+    })
+    return () => subscription.unsubscribe()
+  }, [actor, replicas, selection])
   const title = boardTitle(board.doc) || 'Board'
   return (
     <main ref={boardRef} className="board" aria-label={title}>
       <div ref={worldRef} className="board__world">
         {nodes.map((node) => (
-          <NodeView key={node.id} node={node} board={board} />
+          <NodeView
+            key={node.id}
+            node={node}
+            board={board}
+            selected={ids.includes(node.id)}
+            editing={editingId === node.id}
+            onEdit={(text) => replicas.changeContent(node.contentId, (doc) => A.updateText(doc, ['text'], text))}
+            onFinishEdit={() => selection.send({ type: 'FINISH_EDIT' })}
+          />
         ))}
       </div>
       {nodes.length === 0 && <p className="board__empty">Empty board. Press D for a document or N for a post-it.</p>}

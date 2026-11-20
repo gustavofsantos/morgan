@@ -2,7 +2,7 @@ import * as A from '@automerge/automerge/slim'
 import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { fromBase64, toBase64 } from './base64'
-import { contentKind, postitText, scalar, type BoardDoc, type ContentDoc } from './model'
+import { contentKind, postitText, readString, scalar, type BoardDoc, type ContentDoc } from './model'
 import { BoardReplicas } from './replicas'
 import { uuidv7 } from './uuid'
 
@@ -97,4 +97,20 @@ describe('board replicas', () => {
     const bytes = Uint8Array.from({ length: 300_000 }, (_, i) => i % 256)
     expect(fromBase64(toBase64(bytes))).toEqual(bytes)
   })
+})
+
+it('creates and registers a minimized document node in one optimistic publish', () => {
+  const { replicas } = loaded()
+  const snapshots: ReturnType<BoardReplicas['snapshot']>[] = []
+  replicas.subscribe(() => snapshots.push(replicas.snapshot()))
+  const id = replicas.createNode('doc', 42, -18)
+  const snapshot = replicas.snapshot()
+  const node = snapshot.doc.nodes[id]
+  const contentId = readString(node.content_id)!
+  expect(snapshots).toEqual([snapshot])
+  expect(node).toMatchObject({ x: 42, y: -18, w: 290, h: 230 })
+  expect(readString(node.z)! > 'a0').toBe(true)
+  expect(node.created_at).toBe(snapshot.contents.get(contentId)?.created_at)
+  expect(snapshot.contents.get(contentId)?.title).toBe('')
+  expect(replicas.pending().map((change) => change.docId)).toEqual([contentId, snapshot.id])
 })
