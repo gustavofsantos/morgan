@@ -1,7 +1,22 @@
 # Morgan
 
-Local-first desktop app for boards, documents and tags, with an MCP server so Claude Code can work on them.
+Local-first, AI-native desktop app for boards, documents and tags.
 Design: see the engineering doc linked in `AGENTS.md`.
+
+## AI-native
+
+Morgan treats AI agents as first-class users, not as an add-on feature. Agents and people work on the
+same data, through the same store:
+
+- **Parity:** what you can do in the app, an agent can do through the MCP server (`morgan mcp`), and the
+  reverse. A capability that exists only in the UI is a gap to close.
+- **Shared state:** agent writes land in the same SQLite store and show up live in the app; there is no
+  separate "AI copy" of your boards and documents.
+- **Machine-readable surface:** the capabilities are explicit, typed MCP tools (`board_read`, `node_create`,
+  `connection_create`, ...) that an agent can discover and compose.
+- **Transparent and controllable:** you see what an agent changed, and can undo or correct it like any
+  other edit.
+- **Local-first:** your data stays on your machine; agents reach it through your own Claude Code session.
 
 ## Install the MCP server
 
