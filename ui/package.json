@@ -13,8 +13,10 @@
   "dependencies": {
     "@automerge/automerge": "3.5.0",
     "@tauri-apps/api": "^2.12.5",
+    "@xstate/react": "^6.1.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "xstate": "^5.33.4"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",

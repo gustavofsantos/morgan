@@ -1,9 +1,8 @@
 import { contentTitle, postitText, readNodes, type BoardNode } from './model'
 import type { LoadedBoard } from './useBoard'
+import { useViewport } from './useViewport'
+import { Toolbar, ZoomLabel } from './Toolbar'
 import './board.css'
-
-// Fixed until the viewport machine lands (slice 2): world origin sits here on screen.
-const ORIGIN = { x: 120, y: 120 }
 
 function DocIcon() {
   return (
@@ -42,14 +41,21 @@ function NodeView({ node, board }: { node: BoardNode; board: LoadedBoard }) {
 
 export function Board({ board }: { board: LoadedBoard }) {
   const nodes = readNodes(board.doc)
+  const { actor, boardRef, worldRef } = useViewport()
+  const title = board.doc.meta?.title || 'Board'
   return (
-    <main className="board" aria-label={board.doc.meta?.title || 'Board'}>
-      <div className="board__world" style={{ transform: `translate(${ORIGIN.x}px, ${ORIGIN.y}px)` }}>
+    <main ref={boardRef} className="board" aria-label={title}>
+      <div ref={worldRef} className="board__world">
         {nodes.map((node) => (
           <NodeView key={node.id} node={node} board={board} />
         ))}
       </div>
       {nodes.length === 0 && <p className="board__empty">Empty board. Press D for a document or N for a post-it.</p>}
+      <div className="board__chip board__title" data-board-chrome>
+        {title}
+      </div>
+      <ZoomLabel actor={actor} />
+      <Toolbar actor={actor} />
     </main>
   )
 }
