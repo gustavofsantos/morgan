@@ -35,6 +35,13 @@ describe('App', () => {
     expect(tauri.invoke).not.toHaveBeenCalled()
   })
 
+  it('paints a quiet shell, with no spinner, while the board loads', () => {
+    tauri.invoke.mockReturnValue(new Promise(() => undefined))
+    render(<App />)
+    expect(screen.getByRole('main', { name: 'Opening board' }).getAttribute('aria-busy')).toBe('true')
+    expect(screen.queryByRole('progressbar')).toBeNull()
+  })
+
   it('shows the error when the board fails to load', async () => {
     tauri.invoke.mockRejectedValue(new Error('disk gone'))
     render(<App />)

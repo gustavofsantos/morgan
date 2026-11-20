@@ -48,7 +48,7 @@
 }
 .node__header { display: flex; align-items: center; gap: 8px; color: var(--node-muted); }
 .node__header svg { flex: none; }
-.node__title { font-size: 13px; font-weight: 600; color: var(--node-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.node__title { min-width: 0; font-size: 13px; font-weight: 600; color: var(--node-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .node__mode-button {
   display: grid;
   place-items: center;
@@ -117,8 +117,9 @@
   border-radius: 10px;
   font-size: 13px;
 }
-.board__title { left: 24px; font-weight: 600; }
-.board__save-error { left: 50%; transform: translateX(-50%); color: var(--error); }
+.board__title { left: 24px; max-width: min(40vw, 420px); font-weight: 600; }
+.board__title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board__save-error { left: 50%; transform: translateX(-50%); max-width: 40vw; color: var(--error); }
 .board__zoom { right: 24px; padding: 0 12px; font: 12px/1 'JetBrains Mono', ui-monospace, monospace; color: #3f3f46; font-variant-numeric: tabular-nums; }
 .toolbar {
   position: absolute;

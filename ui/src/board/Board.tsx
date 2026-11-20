@@ -77,8 +77,8 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
         <div className="board__marquee" aria-hidden="true" hidden />
       </div>
       {nodes.length === 0 && <p className="board__empty">Empty board. Press D for a document or N for a post-it.</p>}
-      <div className="board__chip board__title" data-board-chrome>
-        {title}
+      <div className="board__chip board__title" data-board-chrome title={title}>
+        <span>{title}</span>
       </div>
       {saveError ? (
         <div className="board__chip board__save-error" role="status" data-board-chrome title={saveError}>

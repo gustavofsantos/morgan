@@ -15,6 +15,8 @@
   },
   "dependencies": {
     "@automerge/automerge": "3.5.0",
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
     "@tauri-apps/api": "^2.12.5",
     "@xstate/react": "^6.1.0",
     "react": "^19.3.1",

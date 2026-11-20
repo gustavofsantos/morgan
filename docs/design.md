@@ -59,8 +59,14 @@ Rules: blue means *selected / focused / yours*; orange means *contention or in p
 *verified*. Colours that must be told apart also differ in lightness. Don't introduce gradients,
 tinted card left-borders or emoji.
 
+### Dark mode
+
+**Deferred (decided for M1.1).** Light only. Tokens stay plain CSS variables so a dark set can be
+added later without touching components; revisit after M1.4.
+
 ### Typography
 
+- Fonts are bundled locally with `@fontsource/inter` and `@fontsource/jetbrains-mono` (latin subset); no network font loads.
 - **Inter** 400/500/600 for all UI and content; `system-ui, sans-serif` fallback.
 - **JetBrains Mono** 400/500 for zoom %, key caps (`⌘K`), file names, inline code, ids.
 - No serif. Weight 600 is the only "bold".
@@ -162,6 +168,11 @@ artboards.
 - With Pointer active, Shift-drag on empty canvas draws a selection marquee with a 1 px
   `accent` border and 10% `accent` fill. Nodes that touch the marquee show the usual selection ring.
 - Empty board: centred 13 px `fg-muted` hint.
+- Loading: no spinner. Until the snapshot arrives the window shows the board ground (`bg` + dot
+  grid), so the board appears in place. Open failure: centred `Board could not open`, the error
+  text in `danger`, and a one-line hint.
+- Long content: the board title chip truncates with an ellipsis (full title in the tooltip); node
+  titles truncate; post-it text wraps anywhere and is clipped by the node.
 
 ### Nodes
 
