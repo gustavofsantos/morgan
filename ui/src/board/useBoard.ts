@@ -1,10 +1,11 @@
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { isTauri } from '@tauri-apps/api/core'
+import { openDefaultBoard, pollBoardChanges, saveChanges } from './core'
 import { useActorRef, useSelector } from '@xstate/react'
 import { useSyncExternalStore } from 'react'
 import { fromCallback, fromPromise } from 'xstate'
 import { boardLoaderMachine } from './boardLoader'
 import { A, automergeReady } from './automerge'
-import { fromBase64, toBase64 } from './base64'
+import { fromBase64 } from './base64'
 import type { BoardDoc, ContentDoc } from './model'
 import { BoardReplicas, type LoadedBoard } from './replicas'
 import { saveMachine } from './saveMachine'
@@ -12,8 +13,6 @@ import { reportEvent, startFrameMetrics } from '../telemetry'
 
 export type { LoadedBoard } from './replicas'
 
-type BoardSnapshot = { boardId: string; board: string; contents: Record<string, string>; cursor: number }
-type BoardUpdates = { cursor: number; docs: { docId: string; changes: string }[] }
 const POLL_INTERVAL_MS = 250
 
 export type BoardState =
@@ -23,7 +22,7 @@ export type BoardState =
 
 async function loadDefaultBoard(): Promise<{ replicas: BoardReplicas; cursor: number }> {
   const started = performance.now()
-  const [snapshot] = await Promise.all([invoke<BoardSnapshot>('open_default_board'), automergeReady])
+  const [snapshot] = await Promise.all([openDefaultBoard(), automergeReady])
   const contents = new Map<string, A.Doc<ContentDoc>>()
   for (const [id, bytes] of Object.entries(snapshot.contents)) contents.set(id, A.load<ContentDoc>(fromBase64(bytes)))
   const replicas = new BoardReplicas({ id: snapshot.boardId, doc: A.load<BoardDoc>(fromBase64(snapshot.board)), contents })
@@ -39,8 +38,7 @@ async function loadDefaultBoard(): Promise<{ replicas: BoardReplicas; cursor: nu
 async function flush(replicas: BoardReplicas): Promise<void> {
   const pending = replicas.pending()
   if (pending.length === 0) return
-  const docs = pending.map(({ docId, bytes }) => ({ docId, changes: toBase64(bytes) }))
-  await invoke('save_changes', { docs })
+  await saveChanges(pending)
   replicas.ack(pending)
 }
 
@@ -59,7 +57,7 @@ const boardLoader = boardLoaderMachine.provide({
         if (polling) return
         polling = true
         try {
-          const update = await invoke<BoardUpdates>('poll_board_changes', { boardId, cursor })
+          const update = await pollBoardChanges(boardId, cursor)
           if (stopped) return
           replicas.receive(update.docs.map(({ docId, changes }) => ({ docId, bytes: fromBase64(changes) })))
           cursor = update.cursor

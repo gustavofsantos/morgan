@@ -81,3 +81,18 @@ export function connectionGeometry(from: NodeRect, to: NodeRect) {
   const end = anchor(to, center(from))
   return { start, end, middle: { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 } }
 }
+
+/** Box covering the origin and every node, used to size the connection SVG. */
+export function nodesBounds(nodes: readonly NodeRect[]) {
+  let left = 0
+  let top = 0
+  let right = 1
+  let bottom = 1
+  for (const node of nodes) {
+    left = Math.min(left, node.x)
+    top = Math.min(top, node.y)
+    right = Math.max(right, node.x + node.w)
+    bottom = Math.max(bottom, node.y + node.h)
+  }
+  return { left, top, width: right - left, height: bottom - top }
+}

@@ -1,7 +1,7 @@
 import { useSelector } from '@xstate/react'
 import { useRef, useState } from 'react'
 import type { ActorRefFrom } from 'xstate'
-import { connectionGeometry, type connectionsMachine } from './connections'
+import { connectionGeometry, nodesBounds, type connectionsMachine } from './connections'
 import { contentTitle, type BoardConnection, type BoardNode } from './model'
 import type { BoardReplicas, LoadedBoard } from './replicas'
 
@@ -60,18 +60,7 @@ export function ConnectionLayer({ actor, board, nodes, edges, replicas, focusedN
     const to = nodesById.get(edge.to)!
     return { edge, aria: edge.label || `Connection from ${name(from)} to ${name(to)}`, ...connectionGeometry(from, to) }
   })
-  let left = 0
-  let top = 0
-  let right = 1
-  let bottom = 1
-  for (const node of nodes) {
-    left = Math.min(left, node.x)
-    top = Math.min(top, node.y)
-    right = Math.max(right, node.x + node.w)
-    bottom = Math.max(bottom, node.y + node.h)
-  }
-  const width = right - left
-  const height = bottom - top
+  const { left, top, width, height } = nodesBounds(nodes)
   return (
     <div className="board__connections">
       <svg

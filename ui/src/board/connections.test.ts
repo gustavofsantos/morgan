@@ -1,6 +1,6 @@
 import { createActor } from 'xstate'
 import { expect, test } from 'vitest'
-import { connectionGeometry, connectionsMachine } from './connections'
+import { connectionGeometry, connectionsMachine, nodesBounds } from './connections'
 import { readConnections, readNodes, scalar, type BoardDoc } from './model'
 
 test('connects different endpoints and drops transient state', () => {
@@ -49,4 +49,11 @@ test('reads MCP scalar labels and skips edges whose endpoints are absent', () =>
     },
   }
   expect(readConnections(doc, readNodes(doc))).toEqual([{ id: 'valid', from: 'a', to: 'b', label: 'uses' }])
+})
+
+test('nodesBounds always includes the origin and every node', () => {
+  expect(nodesBounds([])).toEqual({ left: 0, top: 0, width: 1, height: 1 })
+  expect(nodesBounds([{ x: -50, y: 20, w: 100, h: 40 }, { x: 300, y: 10, w: 80, h: 200 }])).toEqual({
+    left: -50, top: 0, width: 430, height: 210,
+  })
 })
