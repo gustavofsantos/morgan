@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { archiveCommand, doubleClickAction, enterCommand, type BoardState, type KeyFacts } from './commandRules'
+import { archiveCommand, doubleClickAction, edgeSelectCommand, enterCommand, type BoardState, type KeyFacts } from './commandRules'
 
 const key = (over: Partial<KeyFacts>): KeyFacts => ({
   key: 'Enter', repeat: false, meta: false, ctrl: false, alt: false, shift: false,
@@ -60,4 +60,11 @@ test('double-click is ignored on chrome, other tools and while space is held', (
   expect(doubleClickAction(facts, state({ tool: 'hand' }))).toBeNull()
   expect(doubleClickAction(facts, state({ spaceHeld: true }))).toBeNull()
   expect(doubleClickAction({ ...facts, nodeId: undefined }, state())).toBeNull()
+})
+
+test('edges are selected or edited only with the pointer tool and no space pan', () => {
+  expect(edgeSelectCommand('e', false, state())).toEqual({ type: 'SELECT_EDGE', id: 'e', edit: false })
+  expect(edgeSelectCommand('e', true, state())).toEqual({ type: 'SELECT_EDGE', id: 'e', edit: true })
+  expect(edgeSelectCommand('e', false, state({ tool: 'connection' }))).toBeNull()
+  expect(edgeSelectCommand('e', false, state({ spaceHeld: true }))).toBeNull()
 })

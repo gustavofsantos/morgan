@@ -33,6 +33,7 @@ export type BoardState = {
 }
 
 export type Command =
+  | { type: 'SELECT_EDGE'; id: string; edit: boolean }
   | { type: 'EDIT_EDGE'; id: string }
   | { type: 'EDIT_POSTIT'; id: string }
   | { type: 'UNDO_ARCHIVE' }
@@ -70,4 +71,9 @@ export function doubleClickAction(facts: DoubleClickFacts, state: Pick<BoardStat
   if (facts.onDocHeader) return { type: 'TOGGLE_MODE', id: facts.nodeId }
   const node = state.node(facts.nodeId)
   return node?.kind === 'postit' && node.contentLoaded ? { type: 'EDIT_POSTIT', id: node.id } : null
+}
+
+/** Clicking an edge selects it (or edits its label); only the pointer tool does, and not while space pans. */
+export function edgeSelectCommand(id: string, edit: boolean, state: Pick<BoardState, 'tool' | 'spaceHeld'>): Command | null {
+  return state.tool !== 'pointer' || state.spaceHeld ? null : { type: 'SELECT_EDGE', id, edit }
 }

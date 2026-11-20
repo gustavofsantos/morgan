@@ -12,7 +12,7 @@ import { viewportMachine } from './viewport'
 import { Toolbar, ZoomLabel } from './Toolbar'
 import { NodeView } from './NodeView'
 import { applyCommand, bindCommandKeys, bindPlacement, boardState } from './commands'
-import { doubleClickAction } from './commandRules'
+import { doubleClickAction, edgeSelectCommand } from './commandRules'
 import './board.css'
 
 export function Board({ replicas }: { replicas: BoardReplicas }) {
@@ -31,10 +31,8 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
   const selectedIds = useMemo(() => new Set(ids), [ids])
   const editingId = useSelector(selection, ({ context }) => context.editingId)
   const selectEdge = (id: string, edit: boolean) => {
-    const { tool, spaceHeld } = actor.getSnapshot().context
-    if (tool !== 'pointer' || spaceHeld) return
-    selection.send({ type: 'CLEAR_NODES' })
-    connections.send({ type: edit ? 'EDIT' : 'SELECT', id })
+    const command = edgeSelectCommand(id, edit, boardState(machines))
+    if (command) applyCommand(command, machines)
   }
   const title = boardTitle(board.doc) || 'Board'
   return (

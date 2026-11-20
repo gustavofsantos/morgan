@@ -68,6 +68,10 @@ export function boardState({ actor, selection, connections, replicas }: Machines
 /** Applies a decision from commandRules.ts. Returns whether the event should be consumed. */
 export function applyCommand(command: Command, { selection, connections, replicas }: Machines): boolean {
   switch (command.type) {
+    case 'SELECT_EDGE':
+      selection.send({ type: 'CLEAR_NODES' })
+      connections.send({ type: command.edit ? 'EDIT' : 'SELECT', id: command.id })
+      return true
     case 'EDIT_EDGE':
       connections.send({ type: 'EDIT', id: command.id })
       return true
