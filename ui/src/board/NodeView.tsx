@@ -1,0 +1,88 @@
+import { contentTitle, postitText, type BoardNode } from './model'
+import type { LoadedBoard } from './replicas'
+import { ExpandIcon, FileIcon, MinimizeIcon } from '../icons'
+
+type NodeViewProps = {
+  node: BoardNode
+  board: LoadedBoard
+  selected: boolean
+  editing: boolean
+  onEdit: (text: string) => void
+  onFinishEdit: () => void
+  onToggleMode: () => void
+}
+
+function ResizeGrip() {
+  return (
+    <span className="node__resize-grip" data-resize-handle aria-hidden="true">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <path d="M11 4L4 11M11 8L8 11" />
+      </svg>
+    </span>
+  )
+}
+
+export function NodeView({ node, board, selected, editing, onEdit, onFinishEdit, onToggleMode }: NodeViewProps) {
+  const content = board.contents.get(node.contentId)
+  const style = {
+    transform: `translate(${node.x}px, ${node.y}px)`,
+    width: `var(--node-preview-w, ${node.w}px)`,
+    height: `var(--node-preview-h, ${node.h}px)`,
+  }
+  const expanded = node.mode === 'expanded'
+  if (node.kind === 'postit') {
+    return (
+      <div className="node node--postit" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined}>
+        {editing ? (
+          <textarea
+            aria-label="Post-it text"
+            className="node__postit-input"
+            data-board-chrome
+            data-node-scroll
+            autoFocus
+            value={postitText(content)}
+            placeholder="Empty note"
+            onChange={(event) => onEdit(event.currentTarget.value)}
+            onBlur={onFinishEdit}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.stopPropagation()
+                onFinishEdit()
+              }
+            }}
+          />
+        ) : (
+          <div className="node__postit-text" data-node-scroll={expanded || undefined}>
+            {postitText(content) || <span className="node__placeholder">Empty note</span>}
+          </div>
+        )}
+        <ResizeGrip />
+      </div>
+    )
+  }
+  const title = contentTitle(content)
+  return (
+    <article className="node node--doc" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined} aria-label={title || 'Untitled document'}>
+      <header className="node__header">
+        <FileIcon size={14} />
+        <span className="node__title">{title || 'Untitled'}</span>
+        <button
+          type="button"
+          className="node__mode-button"
+          aria-label={expanded ? 'Minimize document' : 'Expand document'}
+          title={expanded ? 'Minimize (Space)' : 'Expand (Space)'}
+          data-board-chrome
+          onClick={onToggleMode}
+        >
+          {expanded ? <MinimizeIcon size={12} /> : <ExpandIcon size={12} />}
+        </button>
+      </header>
+      <div className="node__preview" aria-hidden="true">
+        <span style={{ width: '62%' }} />
+        <span style={{ width: '78%' }} />
+        <span style={{ width: '48%' }} />
+      </div>
+      <ResizeGrip />
+    </article>
+  )
+}
