@@ -25,6 +25,7 @@ export function keyBetween(lower: string | null, upper: string | null): string |
     if (highIndex - lowIndex > 1) return prefix + digits[Math.floor((lowIndex + highIndex) / 2)]
     return prefix + low + after(start.slice(index + 1))
   }
+  return undefined
 }
 
 function after(key: string): string {

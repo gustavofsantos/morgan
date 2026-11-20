@@ -8,7 +8,10 @@
     "build": "tauri build",
     "build:ui": "pnpm --filter morgan-ui build",
     "design": "browser-sync start --server docs/design --files \"docs/design/**/*\" --index Main.dc.html --no-open --no-ui --no-notify --no-ghost-mode --no-online --host localhost --listen localhost",
-    "telemetry": "node tools/telemetry/cli.mjs"
+    "telemetry": "node tools/telemetry/cli.mjs",
+    "prepare": "git config core.hooksPath .githooks",
+    "lint": "pnpm --filter morgan-ui lint",
+    "typecheck": "pnpm --filter morgan-ui typecheck"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.12.6",

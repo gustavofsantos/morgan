@@ -94,7 +94,7 @@ export function readNodes(doc: BoardDoc): BoardNode[] {
     const node = typeof raw === 'object' && raw !== null ? toNode(id, raw) : null
     if (node) nodes.push(node)
   }
-  return nodes.sort((a, b) => (a.z < b.z ? -1 : a.z > b.z ? 1 : a.id < b.id ? -1 : 1))
+  return nodes.toSorted((a, b) => (a.z < b.z ? -1 : a.z > b.z ? 1 : a.id < b.id ? -1 : 1))
 }
 
 /** Edges with both endpoints present in the board's visible nodes. */
@@ -135,12 +135,12 @@ export function contentTitle(doc: ContentDoc | undefined): string {
   const kind = contentKind(doc)
   if (!doc || !kind) return ''
   const text = kind === 'doc' ? doc.title : doc.text
-  return String(text ?? '').split('\n', 1)[0]
+  return (text ?? '').split('\n', 1)[0]
 }
 
 /** Full post-it text (empty for docs). */
 export function postitText(doc: ContentDoc | undefined): string {
-  return contentKind(doc) === 'postit' ? String(doc?.text ?? '') : ''
+  return contentKind(doc) === 'postit' ? (doc?.text ?? '') : ''
 }
 
 export function boardTitle(doc: BoardDoc): string {

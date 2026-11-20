@@ -19,6 +19,11 @@ Keep work on the branch `develop`. Do not switch from branches. If you are on a 
 
 Commit using conventional commits pattern.
 
+Static analysis (front-end): `pnpm lint` (oxlint, type-aware, config in `ui/.oxlintrc.json`) and
+`pnpm typecheck` (strict `tsc`). Both run in CI and in the `.githooks/pre-commit` git hook (installed by
+`pnpm install`). A Claude Code `PostToolUse` hook (`tools/hooks/lint-edited.mjs`) lints each edited
+`ui/src` file and reports errors back immediately. Fix findings; do not disable rules to get green.
+
 ## Where the work is
 
 All planned work lives as GitHub issues in `gustavofsantos/morgan`, grouped by milestone:

@@ -7,7 +7,7 @@ type Bounds = Point & { w: number; h: number }
 type NodeBounds = Bounds & { id: string }
 
 type NodePress = { type: 'PRESS_NODE'; point: Pointer; id: string; shift: boolean }
-type CanvasPress = { type: 'PRESS_CANVAS'; point: Pointer; nodes?: readonly NodeBounds[] }
+type CanvasPress = { type: 'PRESS_CANVAS'; point: Pointer; nodes?: readonly NodeBounds[] | undefined }
 type ResizePress = {
   type: 'PRESS_RESIZE'
   point: Pointer

@@ -81,7 +81,7 @@ function nodeFields(contentId: string, z: string) {
   return {
     kind: scalar('postit'),
     content_id: scalar(contentId),
-    ...{ x: 0, y: 0, w: 180, h: 150 },
+    x: 0, y: 0, w: 180, h: 150,
     mode: scalar('minimized'),
     z: scalar(z),
   }

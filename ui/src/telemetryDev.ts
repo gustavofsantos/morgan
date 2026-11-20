@@ -32,7 +32,7 @@ const round = (value: number) => Math.round(value * 100) / 100
 
 export function summarizeFrames(deltas: number[]): FrameSummary | null {
   if (deltas.length === 0) return null
-  const sorted = [...deltas].sort((a, b) => a - b)
+  const sorted = deltas.toSorted((a, b) => a - b)
   const at = (fraction: number) => sorted[Math.min(sorted.length - 1, Math.floor(fraction * sorted.length))]
   const over = deltas.filter((delta) => delta > FRAME_BUDGET_MS).length
   return {

@@ -63,6 +63,7 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter morgan-ui lint
+      - run: pnpm --filter morgan-ui typecheck
       - run: pnpm --filter morgan-ui test
       - run: pnpm --filter morgan-ui build
 

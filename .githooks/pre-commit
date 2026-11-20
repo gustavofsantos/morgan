@@ -1,0 +1,6 @@
+#!/bin/sh
+# Front-end static analysis on commit. Enabled by `pnpm install` (see "prepare" in package.json).
+# Runs only when UI files are staged.
+if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^ui/.*\.(ts|tsx|json)$'; then
+  pnpm --filter morgan-ui lint && pnpm --filter morgan-ui typecheck
+fi
