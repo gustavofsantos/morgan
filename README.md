@@ -10,20 +10,19 @@ Needs Rust (stable) and Claude Code. From a checkout:
 ```sh
 git clone git@github.com:gustavofsantos/morgan.git
 cd morgan
-./install.sh
+make install
 ```
 
-It builds the headless `morgan` binary (no GUI libraries needed), puts it in `~/.local/bin`, and
-registers it with Claude Code for all your projects (`claude mcp add --scope user morgan -- ~/.local/bin/morgan mcp`).
+It builds the headless `morgan` binary (no GUI libraries needed), installs it to `~/.cargo/bin`, and
+registers it with Claude Code for all your projects (`claude mcp add --scope user morgan -- ~/.cargo/bin/morgan mcp`).
 Run it again to upgrade. Start a new Claude Code session and check with `claude mcp list`.
 
-| Option | What |
+| Variable | What |
 | --- | --- |
-| `--dir DIR` | Where to put the binary (default: `~/.local/bin`) |
-| `--scope SCOPE` | Claude Code scope: `user`, `local` or `project` (default: `user`) |
-| `--no-register` | Only install the binary; skip `claude mcp add` |
+| `PREFIX` | Install root; the binary goes in `PREFIX/bin` (default: `$CARGO_INSTALL_ROOT`, else `~/.cargo`) |
+| `SCOPE` | Claude Code scope: `user`, `local` or `project` (default: `user`) |
 
-Remove it with `claude mcp remove --scope user morgan && rm ~/.local/bin/morgan`.
+For example, `make install PREFIX=~/.local`. Remove it with `make uninstall` (same `PREFIX` and `SCOPE`).
 
 ## Layout
 
@@ -54,4 +53,4 @@ cargo build -p morgan --no-default-features   # headless build: MCP server only,
 ```
 
 Register a development build with Claude Code: `claude mcp add morgan -- /path/to/morgan mcp`
-(or use `./install.sh`, above).
+(or use `make install`, above).

@@ -14,6 +14,8 @@ https://claude.ai/artifact/XjPCwmyxfwtkEWKxqzdnhC#page-dcb81aee8d83
 
 Keep work on the branch `develop`. Do not switch from branches. If you are on a Git branch that is not `develop`, switch to `develop` and pull from origin before write any code.
 
+Commit using conventional commits pattern.
+
 ## Where the work is
 
 All planned work lives as GitHub issues in `gustavofsantos/morgan`, grouped by milestone:
