@@ -98,6 +98,11 @@ impl TrackedDoc {
         Self { id, doc, saved_heads, is_new: false }
     }
 
+    /// An independent copy, for staging changes that may be rejected.
+    pub(crate) fn clone_of(other: &Self) -> Self {
+        Self { id: other.id.clone(), doc: other.doc.clone(), saved_heads: other.saved_heads.clone(), is_new: other.is_new }
+    }
+
     pub fn id(&self) -> &str {
         &self.id
     }
@@ -114,6 +119,21 @@ impl TrackedDoc {
     /// Changes not yet in the store; empty when there are none.
     pub(crate) fn unsaved_changes(&mut self) -> Vec<u8> {
         self.doc.save_after(&self.saved_heads)
+    }
+
+    /// Applies change blobs from another replica (the UI, another peer) without
+    /// storing them. Nothing changes if the blob is malformed or depends on
+    /// changes this replica lacks: Automerge would queue such changes silently,
+    /// and a later save would then report success without writing them.
+    pub(crate) fn apply_incremental(&mut self, bytes: &[u8]) -> Result<()> {
+        let mut candidate = self.doc.clone();
+        candidate.load_incremental(bytes)?;
+        let missing = candidate.get_missing_deps(&[]);
+        if !missing.is_empty() {
+            return Err(Error::MissingDeps { doc_id: self.id.clone(), count: missing.len() });
+        }
+        self.doc = candidate;
+        Ok(())
     }
 
     pub(crate) fn mark_saved(&mut self) {
@@ -227,6 +247,22 @@ impl Content {
             NodeKind::Doc => "title",
             NodeKind::PostIt => "text",
         }
+    }
+
+    /// A content doc another replica created, known to the core only by its changes.
+    /// Its id must be a UUIDv7 and its root must name a known kind.
+    pub(crate) fn from_incoming(id: &str, bytes: &[u8]) -> Result<Self> {
+        let is_v7 = uuid::Uuid::parse_str(id).is_ok_and(|uuid| uuid.get_version_num() == 7);
+        if !is_v7 {
+            return Err(Error::MalformedDoc(format!("doc id `{id}` is not a UUIDv7")));
+        }
+        let mut tracked = TrackedDoc::created(id.to_owned(), AutoCommit::new());
+        tracked.apply_incremental(bytes)?;
+        let content = Self { tracked };
+        if content.kind().is_none() {
+            return Err(Error::MalformedDoc(format!("new doc `{id}` has no known `kind`")));
+        }
+        Ok(content)
     }
 
     pub fn id(&self) -> &str {

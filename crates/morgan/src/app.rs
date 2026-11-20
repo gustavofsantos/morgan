@@ -6,10 +6,22 @@ use std::collections::HashMap;
 
 use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use morgan_core::Store;
-use serde::Serialize;
+use morgan_core::board::OpenedBoard;
+use serde::{Deserialize, Serialize};
 
+/// The store and the core's copy of the open board share one lock, so a save
+/// never sees a board from a different open.
 struct AppState {
-    store: Mutex<Store>,
+    core: Mutex<Core>,
+}
+
+struct Core {
+    store: Store,
+    opened: Option<OpenedBoard>,
+}
+
+fn lock(state: &AppState) -> Result<std::sync::MutexGuard<'_, Core>, String> {
+    state.core.lock().map_err(|_| "store lock poisoned".to_owned())
 }
 
 #[derive(Serialize)]
@@ -22,8 +34,8 @@ struct Health {
 
 #[tauri::command]
 fn health(state: tauri::State<'_, AppState>) -> Result<Health, String> {
-    let store = state.store.lock().map_err(|_| "store lock poisoned".to_owned())?;
-    let status = store.status().map_err(|e| e.to_string())?;
+    let core = lock(&state)?;
+    let status = core.store.status().map_err(|e| e.to_string())?;
     Ok(Health {
         version: morgan_core::VERSION.to_owned(),
         store_path: status.path.display().to_string(),
@@ -44,25 +56,53 @@ struct BoardSnapshot {
 
 #[tauri::command]
 fn open_default_board(state: tauri::State<'_, AppState>) -> Result<BoardSnapshot, String> {
-    let mut store = state.store.lock().map_err(|_| "store lock poisoned".to_owned())?;
-    let mut opened = store.open_default_board().map_err(|e| e.to_string())?;
+    let mut core = lock(&state)?;
+    // Reload on every open so a webview reload never pairs with a stale core copy.
+    let mut opened = core.store.open_default_board().map_err(|e| e.to_string())?;
     let contents = opened
         .contents
         .iter_mut()
         .map(|(id, content)| (id.clone(), BASE64.encode(content.tracked_mut().save_full())))
         .collect();
-    Ok(BoardSnapshot {
+    let snapshot = BoardSnapshot {
         board_id: opened.board.id().to_owned(),
         board: BASE64.encode(opened.board.tracked_mut().save_full()),
         contents,
-    })
+    };
+    core.opened = Some(opened);
+    Ok(snapshot)
+}
+
+/// New Automerge changes from the UI replica for one doc, base64-encoded
+/// incremental bytes (`saveSince`).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DocChanges {
+    doc_id: String,
+    changes: String,
+}
+
+/// Applies the UI's new changes to the core's copy and stores them in one
+/// transaction. Async so Tauri runs it off the main thread: the store may wait
+/// up to its busy timeout while `morgan mcp` writes.
+#[tauri::command]
+async fn save_changes(state: tauri::State<'_, AppState>, docs: Vec<DocChanges>) -> Result<(), String> {
+    let mut changes = Vec::with_capacity(docs.len());
+    for doc in docs {
+        let bytes = BASE64.decode(&doc.changes).map_err(|e| format!("doc {}: {e}", doc.doc_id))?;
+        changes.push((doc.doc_id, bytes));
+    }
+    let mut core = lock(&state)?;
+    let Core { store, opened } = &mut *core;
+    let opened = opened.as_mut().ok_or("no board is open")?;
+    store.apply_changes(opened, &changes).map_err(|e| e.to_string())
 }
 
 pub fn run() -> anyhow::Result<()> {
     let store = Store::open_default()?;
     tauri::Builder::default()
-        .manage(AppState { store: Mutex::new(store) })
-        .invoke_handler(tauri::generate_handler![health, open_default_board])
+        .manage(AppState { core: Mutex::new(Core { store, opened: None }) })
+        .invoke_handler(tauri::generate_handler![health, open_default_board, save_changes])
         .run(tauri::generate_context!())?;
     Ok(())
 }

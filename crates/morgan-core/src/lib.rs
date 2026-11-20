@@ -37,6 +37,8 @@ pub enum Error {
     MalformedDoc(String),
     #[error("document {0} is not in the store")]
     DocMissing(String),
+    #[error("changes to document {doc_id} depend on {count} change(s) the core does not have")]
+    MissingDeps { doc_id: String, count: usize },
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -162,6 +164,52 @@ impl Store {
             return Err(Error::DocMissing(doc_id.to_owned()));
         }
         Ok(TrackedDoc::loaded(doc_id.to_owned(), doc))
+    }
+
+    /// Applies change blobs from the UI replica to the core's copy of an opened
+    /// board, then stores what is new, all in one transaction.
+    ///
+    /// `changes` maps a doc id (the board or a content doc) to Automerge
+    /// incremental bytes (`saveSince` in JS). A content doc the core has never
+    /// seen is registered in `docs` before the board change that points at it.
+    /// Sending the same blob again stores nothing, so the UI can retry freely.
+    /// On error nothing is stored and the opened board is unchanged.
+    pub fn apply_changes(&mut self, opened: &mut OpenedBoard, changes: &[(String, Vec<u8>)]) -> Result<()> {
+        // Validate every doc on a copy first, so one bad blob changes nothing.
+        let mut board = None;
+        let mut contents: Vec<Content> = Vec::new();
+        for (doc_id, bytes) in changes {
+            if doc_id == opened.board.id() {
+                let tracked = board.get_or_insert_with(|| TrackedDoc::clone_of(&opened.board.tracked));
+                tracked.apply_incremental(bytes)?;
+            } else if let Some(index) = contents.iter().position(|c| c.id() == doc_id) {
+                contents[index].tracked.apply_incremental(bytes)?;
+            } else if let Some(content) = opened.contents.get(doc_id) {
+                let mut copy = Content { tracked: TrackedDoc::clone_of(&content.tracked) };
+                copy.tracked.apply_incremental(bytes)?;
+                contents.push(copy);
+            } else if self.doc_exists(doc_id)? {
+                // Stored but not on this board (e.g. a write retried after the node was removed).
+                let mut loaded = Content { tracked: self.load_doc(doc_id)? };
+                loaded.tracked.apply_incremental(bytes)?;
+                contents.push(loaded);
+            } else {
+                contents.push(Content::from_incoming(doc_id, bytes)?);
+            }
+        }
+        // Save into a staged copy and swap it in only after the commit.
+        let mut staged = OpenedBoard {
+            board: Board { tracked: board.unwrap_or_else(|| TrackedDoc::clone_of(&opened.board.tracked)) },
+            contents: contents.into_iter().map(|c| (c.id().to_owned(), c)).collect(),
+        };
+        self.save_with(&mut staged, |_| Ok(()))?;
+        opened.board = staged.board;
+        opened.contents.extend(staged.contents);
+        Ok(())
+    }
+
+    fn doc_exists(&self, doc_id: &str) -> Result<bool> {
+        Ok(self.conn.query_row("SELECT EXISTS (SELECT 1 FROM docs WHERE id = ?1)", [doc_id], |row| row.get(0))?)
     }
 
     /// Appends every unsaved change of the board and its content docs, atomically.
