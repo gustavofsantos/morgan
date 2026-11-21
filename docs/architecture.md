@@ -69,6 +69,11 @@ app polls the highest `doc_changes.seq` every 250 ms; when it moved, the app loa
 its cursor, applies them to its replicas and redraws. The indexer follows the same log from
 `meta.indexed_seq`. See [data-model.md](data-model.md).
 
+**Which board is on screen is the person's choice.** Agents work on any board by passing `board_id` to
+board tools, and their edits show up live, but there is no MCP tool that opens or switches the app's
+board. This is a deliberate exception to parity (owner decision, #100). Opening a board in the UI sets
+`meta.default_board`, which board tools use when `board_id` is omitted.
+
 ## UI conventions (`ui/src/board/`)
 
 - **Machines** hold interaction state, one per concern (`selection`, `viewport`, `connections`, `labelEditor`, `saveMachine`, `boardLoader`, `boardSwitcher`), named `<concern>.ts` with a `<concern>.test.ts` that runs without the DOM. Side effects are machine actions or actors, never `useEffect`.
