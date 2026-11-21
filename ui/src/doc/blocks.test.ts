@@ -19,7 +19,7 @@ describe('readBlocks', () => {
     expect(blocks[2].attrs).toEqual({ list: 'check', checked: true })
   })
 
-  it('skips archived, malformed and unknown blocks like the core does', () => {
+  it('skips archived and malformed blocks, and renders unknown types as plain text', () => {
     const doc = docWith({
       ok: block(),
       archived: block({ archived_at: 5 }),
@@ -28,7 +28,8 @@ describe('readBlocks', () => {
       badOrder: block({ order: scalar('a0!') }),
       scalar: 7,
     })
-    expect(readBlocks(doc).map((b) => b.id)).toEqual(['ok'])
+    expect(readBlocks(doc).map((b) => b.id)).toEqual(['future', 'ok'])
+    expect(readBlocks(doc)[0]).toMatchObject({ type: 'paragraph', rawType: 'diagram', text: 'hi' })
   })
 
   it('reads a doc without a blocks map as empty', () => {

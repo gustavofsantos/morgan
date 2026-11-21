@@ -1,9 +1,9 @@
 import { useActorRef, useSelector } from '@xstate/react'
-import { useMemo } from 'react'
+import { useCallback, useMemo, useSyncExternalStore, type ComponentProps } from 'react'
 import { ConnectionLayer } from './ConnectionLayer'
 import { connectionsMachine } from './connections'
 import { selectionMachine } from './selection'
-import { boardTitle, readConnections, readNodes } from './model'
+import { boardTitle, contentTitle, readConnections, readNode, readNodes } from './model'
 import type { BoardReplicas } from './replicas'
 import { useBoardSession } from './useBoard'
 import { bindViewport, INITIAL_VIEW } from './gestures'
@@ -13,20 +13,67 @@ import { Toolbar, ZoomLabel } from './Toolbar'
 import { NodeView } from './NodeView'
 import { applyCommand, bindCommandKeys, bindPlacement, boardState } from './commands'
 import { doubleClickAction, edgeSelectCommand } from './commandRules'
+import { focusMachine } from './focus'
+import { FocusPanel } from './FocusPanel'
+import { draftForTarget } from './threads'
 import './board.css'
 
+function selectCommentTarget() {
+  window.dispatchEvent(new Event('morgan-comment-select'))
+}
+
 export function Board({ replicas }: { replicas: BoardReplicas }) {
-  const { board, saveError } = useBoardSession(replicas)
-  const nodes = useMemo(() => readNodes(board.doc), [board.doc])
+  const { doc, saveError } = useBoardSession(replicas)
+  const nodes = useMemo(() => readNodes(doc), [doc])
   const selection = useActorRef(selectionMachine)
   const connections = useActorRef(connectionsMachine)
+  const focus = useActorRef(focusMachine)
+  const focusState = useSelector(focus, ({ context }) => context)
+  const openFocus = useCallback((id: string) => focus.send({ type: 'OPEN', id }), [focus])
   const actor = useActorRef(viewportMachine, { input: { view: INITIAL_VIEW } })
   const machines = { actor, selection, connections, replicas }
   const boardRef = useElementBinding((board) => {
-    const stops = [bindViewport(board, machines), bindPlacement(machines), bindCommandKeys(machines)]
+    const onKey = (event: KeyboardEvent) => {
+      const state = focus.getSnapshot().context
+      const target = event.target instanceof Element ? event.target : null
+      if (event.key.toLowerCase() === 'm' && !event.metaKey && !event.ctrlKey && !event.altKey && !target?.closest('input, textarea, [contenteditable]')) {
+        if (state.id) selectCommentTarget()
+        else actor.send({ type: 'SELECT_TOOL', tool: 'comment' })
+        event.preventDefault()
+        return
+      }
+      if (state.id && event.key === 'Escape' && !event.defaultPrevented) {
+        if (document.querySelector('[data-comment-open]')) {
+          event.preventDefault()
+          event.stopImmediatePropagation()
+          window.dispatchEvent(new Event('morgan-comment-escape'))
+          return
+        }
+        if (target?.closest('[contenteditable], input, textarea')) {
+          event.preventDefault()
+          event.stopImmediatePropagation()
+          document.querySelector<HTMLElement>('.focus-panel__title')?.focus()
+          return
+        }
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        focus.send({ type: 'ESCAPE' })
+        if (!state.fullscreen) board.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(state.id)}"]`)?.focus()
+      } else if (!state.id && event.key === 'Enter' && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey && !target?.closest('button, a, input, textarea, select, [contenteditable]')) {
+        const ids = selection.getSnapshot().context.ids
+        const node = ids.length === 1 ? readNodes(replicas.snapshot().doc).find((item) => item.id === ids[0]) : undefined
+        if (node?.kind === 'doc' && replicas.snapshot().contents.has(node.contentId)) {
+          event.preventDefault()
+          event.stopImmediatePropagation()
+          openFocus(node.id)
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    const stops = [() => window.removeEventListener('keydown', onKey), bindViewport(board, machines), bindPlacement(machines), bindCommandKeys(machines)]
     return () => stops.forEach((stop) => stop())
   })
-  const edges = useMemo(() => readConnections(board.doc, nodes), [board.doc, nodes])
+  const edges = useMemo(() => readConnections(doc, nodes), [doc, nodes])
   const ids = useSelector(selection, ({ context }) => context.marquee?.ids ?? context.ids)
   const selectedIds = useMemo(() => new Set(ids), [ids])
   const editingId = useSelector(selection, ({ context }) => context.editingId)
@@ -34,11 +81,25 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
     const command = edgeSelectCommand(id, edit, boardState(machines))
     if (command) applyCommand(command, machines)
   }
-  const title = boardTitle(board.doc) || 'Board'
+  const title = boardTitle(doc) || 'Board'
+  const focusedNode = nodes.find((node) => node.id === focusState.id)
+  const closeFocus = () => {
+    const id = focus.getSnapshot().context.id
+    focus.send({ type: 'CLOSE' })
+    if (id) document.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(id)}"]`)?.focus()
+  }
+  const locate = (node: typeof nodes[number]) => {
+    const boardElement = document.querySelector<HTMLElement>('.board')
+    const view = actor.getSnapshot().context.view
+    actor.send({ type: 'SET_VIEW', view: { ...view, x: (boardElement?.clientWidth ?? 0) / 2 - (node.x + node.w / 2) * view.scale, y: (boardElement?.clientHeight ?? 0) / 2 - (node.y + node.h / 2) * view.scale } })
+    if (focus.getSnapshot().context.fullscreen) focus.send({ type: 'FULLSCREEN' })
+  }
   return (
+    <>
     <main
       ref={boardRef}
       className="board"
+      data-focus-open={!!focusedNode || undefined}
       aria-label={title}
       onPointerDownCapture={(event) => {
         const active = document.activeElement
@@ -46,6 +107,20 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
         if (editingId && !(event.target instanceof Element && event.target.closest('.node__postit-input'))) {
           selection.send({ type: 'FINISH_EDIT' })
         }
+      }}
+      onClickCapture={(event) => {
+        if (actor.getSnapshot().context.tool !== 'comment' || !(event.target instanceof Element)) return
+        if (event.target.closest('[data-board-chrome]')) return
+        const target = event.target.closest<HTMLElement>('[data-node-id]')
+        const snapshot = replicas.snapshot()
+        const node = target?.dataset.nodeId && readNode(snapshot.doc, target.dataset.nodeId)
+        if (!node || node.kind !== 'doc') return
+        const title = contentTitle(snapshot.contents.get(node.contentId)) || 'Untitled'
+        const comment = draftForTarget(node.contentId, title, event.target)
+        event.preventDefault()
+        event.stopPropagation()
+        actor.send({ type: 'SELECT_TOOL', tool: 'pointer' })
+        focus.send({ type: 'OPEN', id: node.id, comment })
       }}
       onDoubleClick={(event) => {
         if (!(event.target instanceof Element)) return
@@ -62,16 +137,16 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
       }}
     >
       <div className="board__world">
-        <ConnectionLayer actor={connections} board={board} nodes={nodes} edges={edges} replicas={replicas} focusedNodes={selectedIds} selectEdge={selectEdge} />
+        <ConnectionLayer actor={connections} nodes={nodes} edges={edges} replicas={replicas} focusedNodes={selectedIds} selectEdge={selectEdge} />
         {nodes.map((node) => (
           <NodeView
             key={node.id}
             node={node}
-            content={board.contents.get(node.contentId)}
             selected={selectedIds.has(node.id)}
-            editing={editingId === node.id && board.contents.has(node.contentId)}
+            editing={editingId === node.id}
             replicas={replicas}
             selection={selection}
+            openFocus={openFocus}
           />
         ))}
         <div className="board__marquee" aria-hidden="true" hidden />
@@ -86,7 +161,15 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
         </div>
       ) : null}
       <ZoomLabel actor={actor} />
-      <Toolbar actor={actor} />
+      <Toolbar actor={actor} selectComment={focusedNode ? selectCommentTarget : undefined} />
     </main>
+    {focusedNode && <LiveFocusPanel key={focusedNode.id} node={focusedNode} nodes={nodes} edges={edges} replicas={replicas} fullscreen={focusState.fullscreen} initialDraft={focusState.comment} close={closeFocus} toggleFullscreen={() => focus.send({ type: 'FULLSCREEN' })} locate={locate} />}
+    </>
   )
+}
+
+function LiveFocusPanel(props: Omit<ComponentProps<typeof FocusPanel>, 'content' | 'contents'>) {
+  const contents = useSyncExternalStore(props.replicas.subscribe, () => props.replicas.snapshot().contents)
+  const content = contents.get(props.node.contentId)
+  return content && <FocusPanel {...props} content={content} contents={contents} />
 }

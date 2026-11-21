@@ -15,7 +15,7 @@ test.afterEach(async ({}, info) => {
   }
 })
 
-async function mcpCreatePostit(text: string) {
+async function mcpCall(name: string, args: object) {
   const child = spawn('target/debug/morgan', ['mcp'], {
     env: { ...process.env, MORGAN_DATA_DIR: join(runDir, 'data'), MORGAN_TELEMETRY_DIR: join(runDir, 'telemetry') },
     stdio: ['pipe', 'pipe', 'inherit'],
@@ -27,9 +27,10 @@ async function mcpCreatePostit(text: string) {
     const init = JSON.parse((await lines.next()).value!)
     if (init.error) throw new Error(JSON.stringify(init))
     send({ jsonrpc: '2.0', method: 'notifications/initialized' })
-    send({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'postit.create', arguments: { x: 700, y: 400, text } } })
+    send({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name, arguments: args } })
     const result = JSON.parse((await lines.next()).value!)
     if (result.error || result.result?.isError) throw new Error(JSON.stringify(result))
+    return result.result.structuredContent
   } finally {
     child.stdin.end()
     await new Promise<void>((resolve) => child.once('exit', () => resolve()))
@@ -56,7 +57,7 @@ test('edits persist across reload and MCP writes reach the open board', async ({
   await page.reload()
   await expect(page.getByRole('article', { name: 'Post-it: Persisted note' })).toBeVisible()
   await expect(page.getByRole('article', { name: 'Untitled document' })).toBeVisible()
-  await mcpCreatePostit('From MCP')
+  await mcpCall('postit.create', { x: 700, y: 400, text: 'From MCP' })
   await expect(page.getByRole('article', { name: 'Post-it: From MCP' })).toBeVisible({ timeout: 5000 })
 })
 
@@ -103,4 +104,54 @@ test('a doc is edited in the live editor, split into blocks, and persists across
   const reopened = page.getByRole('article', { name: 'Untitled document' })
   await expect(reopened.getByText('Plan')).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Document body' }).locator('.pm-li__text')).toHaveText('bullet one!')
+})
+
+test('focus supports custom blocks, inline formatting, and document comments', async ({ page, request, baseURL }) => {
+  const reset = await request.post('/__morgan_dev/reset', { headers: { Origin: baseURL! }, data: { fixture: 'empty' } })
+  expect(reset.ok()).toBeTruthy()
+  await page.goto('/')
+  await expect(page.getByRole('main', { name: 'Empty board' })).toBeVisible()
+  await page.keyboard.press('d')
+  await page.mouse.click(300, 200)
+  await page.getByRole('article', { name: 'Untitled document' }).getByRole('button', { name: 'Open in focus' }).click()
+  const focus = page.getByRole('article', { name: 'Untitled, in focus' })
+  const editor = focus.getByRole('textbox', { name: 'Document body' })
+  await editor.click({ position: { x: 10, y: 9 } })
+  await page.keyboard.type('/decision')
+  await expect(page.getByRole('option', { name: 'Decision' })).toBeVisible()
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Pick a direction')
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Shift+End')
+  await page.keyboard.press('ControlOrMeta+b')
+  await expect(editor.locator('strong')).toHaveText('Pick a direction')
+  await focus.getByRole('button', { name: 'Comments · 0' }).click()
+  await focus.getByRole('button', { name: 'Comment on the whole document' }).click()
+  await focus.getByRole('textbox', { name: 'Comment' }).fill('Revisit next week')
+  const saved = page.waitForResponse((response) => response.url().endsWith('/commands/save_changes') && response.ok())
+  await focus.getByRole('button', { name: 'Post comment' }).click()
+  await expect(focus.getByText('Revisit next week')).toBeVisible()
+  await saved
+  await page.reload()
+  await page.getByRole('article', { name: 'Untitled document' }).getByRole('button', { name: 'Open in focus' }).click()
+  await expect(editor.locator('strong')).toHaveText('Pick a direction')
+  await expect(focus.getByRole('button', { name: 'Comments · 1' })).toBeVisible()
+})
+
+test('an MCP writer’s cursor appears in the open editor and expires', async ({ page, request, baseURL }) => {
+  const reset = await request.post('/__morgan_dev/reset', { headers: { Origin: baseURL! }, data: { fixture: 'small' } })
+  expect(reset.ok()).toBeTruthy()
+  await page.goto('/')
+  const listed = await mcpCall('board.read', {})
+  const docId = listed.nodes.find((node: { text: string }) => node.text === 'Project notes').content_id
+  const doc = await mcpCall('doc.read', { doc_id: docId })
+  const card = page.getByRole('article', { name: 'Project notes', exact: true })
+  await card.getByRole('button', { name: 'Open in focus' }).click()
+  await mcpCall('doc.set_presence', {
+    doc_id: docId, session_id: 'e2e-writer', writer_name: 'Test agent',
+    block_id: doc.blocks[0].id, anchor: 0, head: 7,
+  })
+  const cursor = page.getByLabel('Test agent editing')
+  await expect(cursor).toBeVisible()
+  await expect(cursor).toBeHidden({ timeout: 7000 })
 })

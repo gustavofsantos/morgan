@@ -9,12 +9,12 @@
 import * as A from '@automerge/automerge/slim'
 import type { Node } from 'prosemirror-model'
 import { Plugin, type EditorState, type Transaction } from 'prosemirror-state'
-import { ReplaceStep } from 'prosemirror-transform'
+import { AddMarkStep, RemoveMarkStep, ReplaceStep } from 'prosemirror-transform'
 import { keyBetween } from '../board/fractional'
 import { readString, scalar, type ContentDoc } from '../board/model'
 import { uuidv7 } from '../board/uuid'
 import { readBlocks, type AttrValue, type Block, type BlockType } from './blocks'
-import { isListKind, schema } from './schema'
+import { isListKind, safeLinkHref, schema } from './schema'
 
 export type DocIO = {
   read: () => ContentDoc
@@ -28,7 +28,7 @@ const REMOTE = 'morgan-remote'
 // ---------- Automerge -> ProseMirror ----------
 
 function blockToNode(block: Block): Node {
-  const text = block.text ? [schema.text(block.text)] : []
+  const text = markedText(block)
   const id = block.id
   switch (block.type) {
     case 'heading': {
@@ -43,11 +43,48 @@ function blockToNode(block: Block): Node {
       return schema.nodes.code.create({ id }, text)
     case 'quote':
       return schema.nodes.quote.create({ id }, text)
+    case 'callout':
+      return schema.nodes.callout.create({ id }, text)
+    case 'question':
+      return schema.nodes.question.create({ id }, text)
+    case 'decision':
+      return schema.nodes.decision.create({ id, status: block.attrs.status === 'accepted' ? 'accepted' : 'proposed' }, text)
+    case 'agent_note':
+      return schema.nodes.agent_note.create({ id, author: typeof block.attrs.author === 'string' ? block.attrs.author : 'You' }, text)
     case 'table':
       return schema.nodes.table.create({ id })
     case 'paragraph':
-      return schema.nodes.paragraph.create({ id }, text)
+      return schema.nodes.paragraph.create({
+        id,
+        rawType: block.rawType === 'paragraph' ? null : block.rawType,
+        rawAttrs: block.rawType === 'paragraph' ? null : block.attrs,
+      }, text)
   }
+}
+
+/** Builds PM text runs from the Automerge ranges without changing the underlying text. */
+function markedText(block: Block): Node[] {
+  if (!block.text) return []
+  const boundaries = new Set([0, block.text.length])
+  for (const mark of block.marks) {
+    boundaries.add(Math.max(0, Math.min(block.text.length, mark.start)))
+    boundaries.add(Math.max(0, Math.min(block.text.length, mark.end)))
+  }
+  const points = [...boundaries].toSorted((a, b) => a - b)
+  const nodes: Node[] = []
+  for (let i = 0; i < points.length - 1; i++) {
+    const start = points[i]
+    const end = points[i + 1]
+    if (start === end) continue
+    const marks = block.marks.flatMap((mark) => {
+      if (mark.start > start || mark.end < end) return []
+      if ((mark.name === 'bold' || mark.name === 'italic' || mark.name === 'code') && mark.value === true) return [schema.marks[mark.name === 'code' ? 'inline_code' : mark.name].create()]
+      if (mark.name === 'link' && safeLinkHref(mark.value)) return [schema.marks.link.create({ href: mark.value })]
+      return []
+    })
+    nodes.push(schema.text(block.text.slice(start, end), marks))
+  }
+  return nodes
 }
 
 /** The ProseMirror doc for a doc body; an empty body shows one empty paragraph that has no block yet. */
@@ -101,20 +138,35 @@ export function dispatchLocal(state: EditorState, tr: Transaction, io: DocIO): E
   const local = transactions.filter((t) => t.docChanged && !t.getMeta(REMOTE))
   if (local.length === 0) return next
   const am = io.read()
-  const edits = textEdits(local, am)
-  if (edits) io.write((draft) => applyTextEdits(draft, edits))
+  const edits = editorEdits(local, am)
+  if (edits) io.write((draft) => applyEditorEdits(draft, edits))
   else io.write((draft) => reconcile(draft, am, next.doc))
   return next
 }
 
 type TextEdit = { blockId: string; index: number; remove: number; insert: string }
+type MarkEdit = { blockId: string; start: number; end: number; name: string; value?: string | boolean; remove?: boolean }
+type EditorEdits = { text: TextEdit[]; marks: MarkEdit[] }
 
-/** The transactions as splices, or null if any step is not a text edit inside one block (or the doc disagrees). */
-function textEdits(transactions: readonly Transaction[], am: ContentDoc): TextEdit[] | null {
+/** Captures text and mark steps as range edits, or null when reconciliation is needed. */
+function editorEdits(transactions: readonly Transaction[], am: ContentDoc): EditorEdits | null {
   const lengths = new Map<string, number>()
   const edits: TextEdit[] = []
+  const markEdits: MarkEdit[] = []
   for (const tr of transactions) {
     for (const [i, step] of tr.steps.entries()) {
+      if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) {
+        const from = tr.docs[i].resolve(step.from)
+        const to = tr.docs[i].resolve(step.to)
+        if (!from.parent.isTextblock || !from.sameParent(to)) return null
+        const blockId = from.parent.attrs.id as string | null
+        const mark = step.mark
+        const name = mark.type === schema.marks.inline_code ? 'code' : mark.type.name
+        const value = mark.type === schema.marks.link ? mark.attrs.href : true
+        if (!blockId || !['bold', 'italic', 'code', 'link'].includes(name)) return null
+        markEdits.push({ blockId, start: from.parentOffset, end: to.parentOffset, name, value, ...(step instanceof RemoveMarkStep ? { remove: true } : {}) })
+        continue
+      }
       if (!(step instanceof ReplaceStep) || step.slice.openStart || step.slice.openEnd) return null
       const insert = step.slice.content
       if (!insert.content.every((node) => node.isText)) return null
@@ -126,10 +178,19 @@ function textEdits(transactions: readonly Transaction[], am: ContentDoc): TextEd
       if (known !== $from.parent.content.size) return null
       const text = insert.textBetween(0, insert.size)
       edits.push({ blockId, index: $from.parentOffset, remove: step.to - step.from, insert: text })
+      let offset = $from.parentOffset
+      insert.forEach((node) => {
+        for (const mark of node.marks) {
+          const name = mark.type === schema.marks.inline_code ? 'code' : mark.type.name
+          if (!['bold', 'italic', 'code', 'link'].includes(name)) continue
+          markEdits.push({ blockId, start: offset, end: offset + (node.text?.length ?? 0), name, value: mark.type === schema.marks.link ? mark.attrs.href : true })
+        }
+        offset += node.nodeSize
+      })
       lengths.set(blockId, known - (step.to - step.from) + text.length)
     }
   }
-  return edits
+  return { text: edits, marks: markEdits }
 }
 
 function amTextLength(am: ContentDoc, blockId: string): number | undefined {
@@ -137,18 +198,28 @@ function amTextLength(am: ContentDoc, blockId: string): number | undefined {
   return typeof text === 'string' ? text.length : undefined
 }
 
-function applyTextEdits(draft: ContentDoc, edits: readonly TextEdit[]) {
-  for (const { blockId, index, remove, insert } of edits) A.splice(draft, ['blocks', blockId, 'text'], index, remove, insert)
+function applyEditorEdits(draft: ContentDoc, edits: EditorEdits) {
+  for (const { blockId, index, remove, insert } of edits.text) A.splice(draft, ['blocks', blockId, 'text'], index, remove, insert)
+  for (const { blockId, start, end, name, value, remove } of edits.marks) {
+    if (remove) A.unmark(draft, ['blocks', blockId, 'text'], { start, end, expand: 'none' }, name)
+    else if (value !== undefined) A.mark(draft, ['blocks', blockId, 'text'], { start, end, expand: 'none' }, name, value)
+  }
 }
 
 type RawBlock = { order?: unknown; type?: unknown; text?: string; attrs?: Record<string, unknown>; archived_at?: unknown }
 
 function attrsOf(node: Node): Record<string, AttrValue> {
   switch (node.type.name) {
+    case 'paragraph':
+      return typeof node.attrs.rawType === 'string' && node.attrs.rawAttrs ? node.attrs.rawAttrs as Record<string, AttrValue> : {}
     case 'heading':
       return { level: node.attrs.level as number }
     case 'list_item':
       return node.attrs.list === 'check' ? { list: 'check', checked: node.attrs.checked as boolean } : { list: node.attrs.list as string }
+    case 'decision':
+      return { status: node.attrs.status as string }
+    case 'agent_note':
+      return { author: node.attrs.author as string }
     default:
       return {}
   }
@@ -179,12 +250,13 @@ function reconcile(draft: ContentDoc, am: ContentDoc, pm: Node) {
   const orders = planOrders([...visible.values()], wanted.map((node) => node.attrs.id as string))
   for (const node of wanted) {
     const id = node.attrs.id as string
-    const type = node.type.name as BlockType
+    const type = node.type === schema.nodes.paragraph && typeof node.attrs.rawType === 'string' ? node.attrs.rawType : node.type.name as BlockType
     const attrs = attrsOf(node)
     const text = node.textContent
     let entry = blocks[id]
     if (!entry) {
-      blocks[id] = { order: scalar(orders.get(id) ?? ''), type: scalar(type), ...(type === 'table' ? {} : { text }), ...(Object.keys(attrs).length ? { attrs: toRawAttrs(attrs) } : {}) }
+      blocks[id] = { order: scalar(orders.get(id) ?? ''), type: scalar(type), ...(type === 'table' ? { rows: {} } : { text }), ...(Object.keys(attrs).length ? { attrs: toRawAttrs(attrs) } : {}) }
+      if (type !== 'table') writeNodeMarks(draft, id, node)
       continue
     }
     entry = blocks[id]
@@ -193,6 +265,7 @@ function reconcile(draft: ContentDoc, am: ContentDoc, pm: Node) {
     if (order !== undefined) entry.order = scalar(order)
     if (readString(entry.type) !== type) entry.type = scalar(type)
     const known = visible.get(id)
+    if (type === 'agent_note' && typeof known?.attrs.author === 'string') attrs.author = known.attrs.author
     // A revived block (undo) is not in `visible`: rewrite its attrs rather than trust the old ones.
     if (!known || !sameAttrs(known.attrs, attrs)) {
       if (Object.keys(attrs).length) entry.attrs = toRawAttrs(attrs)
@@ -205,7 +278,24 @@ function reconcile(draft: ContentDoc, am: ContentDoc, pm: Node) {
       const { index, remove, insert } = diffText(current, text)
       A.splice(draft, ['blocks', id, 'text'], index, remove, insert)
     }
+    writeNodeMarks(draft, id, node)
   }
+}
+
+/** Structural edits use reconciliation, so restore marks carried by inserted or joined PM text runs. */
+function writeNodeMarks(draft: ContentDoc, blockId: string, node: Node) {
+  let offset = 0
+  node.forEach((child) => {
+    if (child.isText) {
+      for (const mark of child.marks) {
+        const name = mark.type === schema.marks.inline_code ? 'code' : mark.type.name
+        if (!['bold', 'italic', 'code', 'link'].includes(name)) continue
+        const value = mark.type === schema.marks.link ? mark.attrs.href : true
+        A.mark(draft, ['blocks', blockId, 'text'], { start: offset, end: offset + child.nodeSize, expand: 'none' }, name, value)
+      }
+      offset += child.nodeSize
+    }
+  })
 }
 
 /** New `order` keys for the blocks that need one: new, revived and moved ones. Blocks on the longest increasing run keep theirs. */

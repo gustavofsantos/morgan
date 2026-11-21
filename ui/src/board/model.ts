@@ -72,6 +72,7 @@ export type ContentDoc = {
   /** Doc body, keyed by block id; see doc/blocks.ts. Absent on docs from before blocks existed. */
   blocks?: Record<string, unknown>
   tag_ids?: string[]
+  threads?: Record<string, unknown>
 }
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)

@@ -6,6 +6,10 @@ import { EditorView } from 'prosemirror-view'
 import type { BoardReplicas } from '../board/replicas'
 import { dispatchLocal, remoteTransaction, toPMDoc, type DocIO } from './binding'
 import { editorPlugins } from './commands'
+import { commentDecorations } from './commentDecorations'
+import { TableNodeView } from './TableNodeView'
+import { bindPresence, presencePlugin } from './presence'
+import './tables.css'
 
 export type EditorMount = { element: HTMLElement; replicas: BoardReplicas; contentId: string }
 
@@ -13,6 +17,7 @@ export function mountEditor({ element, replicas, contentId }: EditorMount): () =
   const read = () => replicas.snapshot().contents.get(contentId)
   let seen = read()
   let writing = false
+  let activeThread: string | null = null
   const io: DocIO = {
     read: () => read() ?? {},
     write: (change) => {
@@ -27,20 +32,28 @@ export function mountEditor({ element, replicas, contentId }: EditorMount): () =
     },
   }
   const view = new EditorView(element, {
-    state: EditorState.create({ doc: toPMDoc(seen), plugins: editorPlugins() }),
+    state: EditorState.create({ doc: toPMDoc(seen), plugins: [...editorPlugins(), presencePlugin(), commentDecorations(read, () => activeThread)] }),
     dispatchTransaction: (tr) => view.updateState(dispatchLocal(view.state, tr, io)),
+    nodeViews: { table: (node) => new TableNodeView(node, replicas, contentId) },
     attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Document body', spellcheck: 'true' },
   })
-  const unsubscribe = replicas.subscribe(() => {
+  const stopPresence = bindPresence(view, contentId)
+  const onCommentActive = (event: Event) => {
+    activeThread = (event as CustomEvent<string | null>).detail
+    view.dispatch(view.state.tr.setMeta('addToHistory', false))
+  }
+  window.addEventListener('morgan-comment-active', onCommentActive)
+  const unsubscribe = replicas.subscribeContent(contentId, () => {
     const doc = read()
-    // Board drags and edits to other docs also notify; only a new version of this doc matters.
     if (writing || doc === seen) return
     seen = doc
     const tr = remoteTransaction(view.state, doc)
-    if (tr) view.dispatch(tr)
+    view.dispatch(tr ?? view.state.tr.setMeta('addToHistory', false))
   })
   return () => {
     unsubscribe()
+    stopPresence()
+    window.removeEventListener('morgan-comment-active', onCommentActive)
     view.destroy()
   }
 }

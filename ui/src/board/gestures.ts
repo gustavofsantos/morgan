@@ -54,7 +54,7 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
     }
     const panning = snapshot.matches({ gesture: 'panning' })
     const { tool, spaceHeld } = snapshot.context
-    const cursor = panning ? 'grabbing' : tool === 'hand' || spaceHeld ? 'grab' : tool === 'connection' ? 'crosshair' : ''
+    const cursor = panning ? 'grabbing' : tool === 'hand' || spaceHeld ? 'grab' : (tool === 'connection' || tool === 'comment') ? 'crosshair' : ''
     if (board.dataset.cursor !== cursor) board.dataset.cursor = cursor
     if (board.dataset.tool !== snapshot.context.tool) board.dataset.tool = snapshot.context.tool
   }

@@ -5,15 +5,16 @@ import type { BoardReplicas } from './replicas'
 import type { selectionMachine } from './selection'
 import { previewLines } from '../doc/blocks'
 import { DocEditor } from '../doc/DocEditor'
+import { useContent } from './useBoard'
 import { ExpandIcon, FileIcon, MinimizeIcon } from '../icons'
 
 type NodeViewProps = {
   node: BoardNode
-  content: ContentDoc | undefined
   selected: boolean
   editing: boolean
   replicas: BoardReplicas
   selection: ActorRefFrom<typeof selectionMachine>
+  openFocus: (id: string) => void
 }
 
 function ResizeGrip() {
@@ -51,7 +52,8 @@ const sameNode = (a: BoardNode, b: BoardNode) =>
   a.id === b.id && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.mode === b.mode && a.kind === b.kind && a.contentId === b.contentId
 
 /** Memoized: a change to one node must not re-render the other 500. Props are stable except `node`, compared by value. */
-export const NodeView = memo(function NodeView({ node, content, selected, editing, replicas, selection }: NodeViewProps) {
+export const NodeView = memo(function NodeView({ node, selected, editing, replicas, selection, openFocus }: NodeViewProps) {
+  const content = useContent(replicas, node.contentId, (doc) => doc)
   const onEdit = (text: string) => replicas.updatePostit(node.contentId, text)
   const onFinishEdit = () => selection.send({ type: 'FINISH_EDIT' })
   const onToggleMode = () => replicas.toggleNodeMode(node.id)
@@ -64,7 +66,7 @@ export const NodeView = memo(function NodeView({ node, content, selected, editin
   if (node.kind === 'postit') {
     return (
       <article aria-label={postitText(content) ? `Post-it: ${postitText(content)}` : 'Empty post-it'} className="node node--postit" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined}>
-        {editing ? (
+        {editing && content ? (
           <textarea
             aria-label="Post-it text"
             className="node__postit-input"
@@ -87,16 +89,18 @@ export const NodeView = memo(function NodeView({ node, content, selected, editin
             {postitText(content) || <span className="node__placeholder">Empty note</span>}
           </div>
         )}
+        {selected && !editing && <button type="button" className="node__promote" data-board-chrome onClick={() => replicas.promotePostit(node.contentId)}>Convert to document</button>}
         <ResizeGrip />
       </article>
     )
   }
   const title = contentTitle(content)
   return (
-    <article className="node node--doc" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined} aria-label={title || 'Untitled document'}>
+    <article tabIndex={-1} className="node node--doc" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined} aria-label={title || 'Untitled document'}>
       <header className="node__header">
         <FileIcon size={14} />
         <span className="node__title">{title || 'Untitled'}</span>
+        <button type="button" className="node__mode-button" aria-label="Open in focus" title="Focus (Enter)" data-board-chrome onClick={() => openFocus(node.id)}><ExpandIcon size={12} /></button>
         <button
           type="button"
           className="node__mode-button"
@@ -112,4 +116,4 @@ export const NodeView = memo(function NodeView({ node, content, selected, editin
       <ResizeGrip />
     </article>
   )
-}, (prev, next) => sameNode(prev.node, next.node) && prev.content === next.content && prev.selected === next.selected && prev.editing === next.editing && prev.replicas === next.replicas && prev.selection === next.selection)
+}, (prev, next) => sameNode(prev.node, next.node) && prev.selected === next.selected && prev.editing === next.editing && prev.replicas === next.replicas && prev.selection === next.selection && prev.openFocus === next.openFocus)

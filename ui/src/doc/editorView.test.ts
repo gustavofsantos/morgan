@@ -58,4 +58,21 @@ describe('mountEditor', () => {
     replicas.changeContent(contentId, (doc) => A.splice(doc, ['blocks', 'b0', 'text'], 0, 0, 'late'))
     expect(element.querySelector('p')).toBeNull()
   })
+
+  it('mounts the editable table node view and writes row and cell changes to the replica', () => {
+    const { replicas, contentId, element } = setup()
+    replicas.changeContent(contentId, (doc) => {
+      doc.blocks!.table = { order: scalar('a2'), type: scalar('table'), rows: {} }
+    })
+    const table = element.querySelector('.pm-table-view')
+    expect(table).not.toBeNull()
+    table!.querySelector<HTMLButtonElement>('[aria-label="Add column"]')!.click()
+    table!.querySelector<HTMLButtonElement>('[aria-label="Add row"]')!.click()
+    const cell = table!.querySelector<HTMLInputElement>('.pm-table-view__cell')!
+    cell.value = 'cell text'
+    cell.dispatchEvent(new Event('input', { bubbles: true }))
+    const content = replicas.snapshot().contents.get(contentId)!
+    const row = Object.values((content.blocks!.table as { rows: Record<string, { cells: Record<string, string> }> }).rows)[0]
+    expect(Object.values(row.cells)).toEqual(['cell text'])
+  })
 })

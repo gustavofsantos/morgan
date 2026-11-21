@@ -151,3 +151,12 @@ and compare the same span's p95.
 - One event at the boundary that owns an outcome. No log-and-rethrow, no per-item logs in loops: summarise.
 - Ids, counts, sizes, durations only.
 - Add no telemetry tools to `morgan mcp`: agents read the data through `pnpm telemetry`.
+
+## Document typing on the stress fixture
+
+Measured with the production Vite bundle in headless Chromium. The test used the app's loopback
+bridge and the stress fixture with 500 board nodes, 300 connections and 500 blocks in the first
+document. For 104 typed characters in the expanded document, time from keydown to the next
+animation-frame callback was 3.7 ms median, 10.5 ms p95 and 24.1 ms maximum. 103 samples were
+below 16 ms. This measures the next browser frame callback. Native WebView paint still needs
+measurement. See [#86](https://github.com/gustavofsantos/morgan/issues/86).

@@ -1,13 +1,13 @@
 import { coreAvailable } from '../transport'
 import { openDefaultBoard, pollBoardChanges, saveChanges } from './core'
 import { useActorRef, useSelector } from '@xstate/react'
-import { useSyncExternalStore } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 import { fromCallback, fromPromise } from 'xstate'
 import { boardLoaderMachine } from './boardLoader'
 import { A, automergeReady } from './automerge'
 import { fromBase64 } from './base64'
 import type { BoardDoc, ContentDoc } from './model'
-import { BoardReplicas, type LoadedBoard } from './replicas'
+import { BoardReplicas } from './replicas'
 import { saveMachine } from './saveMachine'
 import { reportEvent, startFrameMetrics } from '../telemetry'
 
@@ -87,15 +87,14 @@ export function useDefaultBoard(): BoardState {
 }
 
 export type BoardSession = {
-  board: LoadedBoard
-  replicas: BoardReplicas
+  doc: BoardDoc
   /** Last save error; local changes are kept and retried. Null when saving works. */
   saveError: string | null
 }
 
 /** Live docs of an open board, saved to the core in the background. */
 export function useBoardSession(replicas: BoardReplicas): BoardSession {
-  const board = useSyncExternalStore(replicas.subscribe, replicas.snapshot)
+  const doc = useSyncExternalStore(replicas.subscribe, () => replicas.snapshot().doc)
   const saver = useActorRef(
     saveMachine.provide({
       actors: {
@@ -105,5 +104,11 @@ export function useBoardSession(replicas: BoardReplicas): BoardSession {
     }),
   )
   const saveError = useSelector(saver, (snapshot) => snapshot.context.error)
-  return { board, replicas, saveError }
+  return { doc, saveError }
+}
+
+/** Subscribe to one content document, optionally selecting a stable primitive value. */
+export function useContent<T>(replicas: BoardReplicas, id: string, select: (doc: ContentDoc | undefined) => T): T {
+  const subscribe = useCallback((listener: () => void) => replicas.subscribeContent(id, listener), [replicas, id])
+  return useSyncExternalStore(subscribe, () => select(replicas.snapshot().contents.get(id)))
 }

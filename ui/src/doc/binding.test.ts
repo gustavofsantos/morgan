@@ -115,6 +115,80 @@ describe('toPMDoc', () => {
     expect(empty.childCount).toBe(1)
     expect(empty.child(0).attrs.id).toBeNull()
   })
+
+  it('renders Automerge inline marks without changing block text', () => {
+    const doc = A.change(docOf([{ id: 'p', text: 'bold and link' }]), (draft) => {
+      A.mark(draft, ['blocks', 'p', 'text'], { start: 0, end: 4, expand: 'none' }, 'bold', true)
+      A.mark(draft, ['blocks', 'p', 'text'], { start: 9, end: 13, expand: 'none' }, 'link', 'https://example.com')
+    })
+    const paragraph = toPMDoc(doc).firstChild!
+    expect(paragraph.textContent).toBe('bold and link')
+    expect(paragraph.child(0).marks.map((mark) => mark.type.name)).toEqual(['bold'])
+    expect(paragraph.child(2).marks[0].attrs.href).toBe('https://example.com')
+  })
+
+  it('does not render executable link protocols from peer-written marks', () => {
+    const doc = A.change(docOf([{ id: 'p', text: 'link' }]), (draft) => {
+      A.mark(draft, ['blocks', 'p', 'text'], { start: 0, end: 4, expand: 'none' }, 'link', 'javascript:alert(1)')
+    })
+    expect(toPMDoc(doc).firstChild?.firstChild?.marks).toEqual([])
+  })
+
+  it('loads Morgan custom blocks and their author/status attributes', () => {
+    const doc = docOf([
+      { id: 'c', type: 'callout', text: 'Heads up' },
+      { id: 'q', type: 'question', text: 'Why?' },
+      { id: 'd', type: 'decision', text: 'Ship it', attrs: { status: 'accepted' } },
+      { id: 'a', type: 'agent_note', text: 'Reviewed', attrs: { author: 'Morgan' } },
+    ])
+    const pm = toPMDoc(doc)
+    expect(pm.children.map((node) => node.type.name)).toEqual(['callout', 'question', 'decision', 'agent_note'])
+    expect(pm.child(2).attrs.status).toBe('accepted')
+    expect(pm.child(3).attrs.author).toBe('Morgan')
+  })
+
+  it('creates a table block with an empty row map', () => {
+    const peer = new Peer(docOf([]))
+    const table = schema.nodes.table.create({ id: 'table-id' })
+    peer.dispatch(peer.state.tr.replaceWith(0, peer.state.doc.content.size, table))
+    expect(peer.am.blocks!['table-id']).toMatchObject({ rows: {} })
+  })
+})
+
+describe('inline marks', () => {
+  it('writes formatting ranges as Automerge marks and leaves text untouched', () => {
+    const peer = new Peer(docOf([{ id: 'a', text: 'hello' }]))
+    const before = A.getHeads(peer.am)
+    peer.dispatch(peer.state.tr.addMark(peer.pos(0, 1), peer.pos(0, 4), schema.marks.bold.create()))
+    expect(peer.texts).toEqual(['hello'])
+    expect(A.marks(peer.am, ['blocks', 'a', 'text'])).toMatchObject([{ name: 'bold', value: true, start: 1, end: 4 }])
+    expect(A.diff(peer.am, before, A.getHeads(peer.am)).every((patch) => patch.action === 'mark')).toBe(true)
+    expectInSync(peer)
+  })
+
+  it('preserves marked runs when a paragraph splits into two blocks', () => {
+    const peer = new Peer(docOf([{ id: 'a', text: 'hello' }]))
+    peer.dispatch(peer.state.tr.addMark(peer.pos(0, 0), peer.pos(0, 5), schema.marks.bold.create()))
+    peer.put(0, 3)
+    splitBlock(peer.state, (tr) => peer.dispatch(tr))
+    expect(peer.texts).toEqual(['hel', 'lo'])
+    expect(peer.state.doc.child(0).firstChild?.marks.map((mark) => mark.type.name)).toEqual(['bold'])
+    expect(peer.state.doc.child(1).firstChild?.marks.map((mark) => mark.type.name)).toEqual(['bold'])
+    expectInSync(peer)
+  })
+
+  it('converges a mark and a concurrent text insertion', () => {
+    const left = new Peer(docOf([{ id: 'a', text: 'hello' }]))
+    const right = left.fork()
+    left.dispatch(left.state.tr.addMark(left.pos(0, 0), left.pos(0, 5), schema.marks.italic.create()))
+    right.type(0, 5, '!')
+    left.receive(right)
+    right.receive(left)
+    expect(left.texts).toEqual(['hello!'])
+    expect(right.texts).toEqual(['hello!'])
+    expectInSync(left)
+    expectInSync(right)
+  })
 })
 
 describe('typing (the step path)', () => {
@@ -210,6 +284,16 @@ describe('structure (reconcile by id)', () => {
     expectInSync(peer)
   })
 
+  it('preserves an agent note author while reconciling another block edit', () => {
+    const peer = new Peer(docOf([
+      { id: 'a', text: 'alpha' },
+      { id: 'n', type: 'agent_note', text: 'Reviewed', attrs: { author: 'Morgan' } },
+    ]))
+    peer.put(0, 2)
+    splitBlock(peer.state, (tr) => peer.dispatch(tr))
+    expect(readString((peer.am.blocks!.n as { attrs: { author: unknown } }).attrs.author)).toBe('Morgan')
+  })
+
   it('writes only `order` when a block is moved inside the editor, and keeps a concurrent edit', () => {
     const left = three()
     const right = left.fork()
@@ -275,14 +359,17 @@ describe('structure (reconcile by id)', () => {
   })
 
   it('leaves blocks of an unknown type and tables alone', () => {
-    const doc = docOf([{ id: 'a', text: 'alpha' }, { id: 't', type: 'table' }, { id: 'f', text: 'future', extra: { type: scalar('diagram') } }, { id: 'c', text: 'gamma' }])
+    const doc = docOf([{ id: 'a', text: 'alpha' }, { id: 't', type: 'table' }, { id: 'f', text: 'future', attrs: { source: 'peer' }, extra: { type: scalar('diagram') } }, { id: 'c', text: 'gamma' }])
     const peer = new Peer(doc)
-    expect(peer.ids).toEqual(['a', 't', 'c'])
+    expect(peer.ids).toEqual(['a', 't', 'f', 'c'])
     peer.put(0, 2)
     splitBlock(peer.state, (tr) => peer.dispatch(tr))
     expect(peer.am.blocks!.f).toMatchObject({ text: 'future' })
+    expect(readString((peer.am.blocks!.f as { type: unknown }).type)).toBe('diagram')
+    expect(readString(((peer.am.blocks!.f as { attrs: { source: unknown } }).attrs.source))).toBe('peer')
     expect((peer.am.blocks!.f as { archived_at?: unknown }).archived_at).toBeUndefined()
     expect(peer.ids).toContain('t')
+    expect(peer.ids).toContain('f')
     expect(readString((peer.am.blocks!.t as { type: unknown }).type)).toBe('table')
   })
 })

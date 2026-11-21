@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import { useSelector } from '@xstate/react'
 import type { ActorRefFrom } from 'xstate'
-import { CursorIcon, FileIcon, HandIcon, LineSegmentIcon, NoteIcon } from '../icons'
+import { CommentIcon, CursorIcon, FileIcon, HandIcon, LineSegmentIcon, NoteIcon } from '../icons'
 import type { Tool, viewportMachine } from './viewport'
 
 type ViewportActor = ActorRefFrom<typeof viewportMachine>
@@ -12,9 +12,10 @@ const TOOLS: { tool: Tool; label: string; key: string; icon: React.ReactNode }[]
   { tool: 'doc', label: 'Document', key: 'D', icon: <FileIcon size={18} /> },
   { tool: 'connection', label: 'Connection', key: 'C', icon: <LineSegmentIcon size={18} /> },
   { tool: 'postit', label: 'Post-it', key: 'N', icon: <NoteIcon size={18} /> },
+  { tool: 'comment', label: 'Comment', key: 'M', icon: <CommentIcon size={18} /> },
 ]
 
-export function Toolbar({ actor }: { actor: ViewportActor }) {
+export function Toolbar({ actor, selectComment }: { actor: ViewportActor; selectComment: (() => void) | undefined }) {
   const active = useSelector(actor, (s) => s.context.tool)
   return (
     <div role="toolbar" aria-label="Canvas tools" className="toolbar" data-board-chrome>
@@ -27,7 +28,7 @@ export function Toolbar({ actor }: { actor: ViewportActor }) {
             aria-label={label}
             aria-pressed={active === tool}
             title={`${label.split(',')[0]} (${key})`}
-            onClick={() => actor.send({ type: 'SELECT_TOOL', tool })}
+            onClick={() => tool === 'comment' && selectComment ? selectComment() : actor.send({ type: 'SELECT_TOOL', tool })}
           >
             {icon}
           </button>

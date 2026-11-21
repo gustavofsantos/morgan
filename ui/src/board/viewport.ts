@@ -3,7 +3,7 @@
 import { assign, emit, setup } from 'xstate'
 
 export type View = { x: number; y: number; scale: number }
-export type Tool = 'pointer' | 'hand' | 'doc' | 'postit' | 'connection'
+export type Tool = 'pointer' | 'hand' | 'doc' | 'postit' | 'connection' | 'comment'
 /** What the press landed on: empty canvas, or something on the board. */
 export type PressTarget = 'canvas' | 'node' | 'connection'
 
@@ -28,6 +28,7 @@ type Events =
   | { type: 'POINTER_MOVE'; px: number; py: number }
   | { type: 'CANVAS_CLICK'; px: number; py: number }
   | { type: 'ESCAPE' }
+  | { type: 'SET_VIEW'; view: View }
   | { type: 'POINTER_UP' }
   | { type: 'POINTER_CANCEL' }
   | { type: 'SELECT_TOOL'; tool: Tool }
@@ -90,6 +91,7 @@ export const viewportMachine = setup({
   context: ({ input }) => ({ view: input.view, tool: 'pointer', spaceHeld: false, last: { px: 0, py: 0 } }),
   on: {
     WHEEL: { actions: 'wheel' },
+    SET_VIEW: { actions: assign(({ event }) => ({ view: event.view })) },
     SELECT_TOOL: { actions: 'selectTool' },
     ESCAPE: { actions: assign({ tool: 'pointer' }) },
     CANVAS_CLICK: {

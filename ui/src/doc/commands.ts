@@ -1,16 +1,27 @@
 // Editing commands, keymap and markdown-style input rules for the doc editor. Every command that changes
 // a block's type keeps its id (setNodeMarkup, never setBlockType): the id is what comments and agent
 // patches point at.
-import { baseKeymap, newlineInCode, splitBlockAs } from 'prosemirror-commands'
+import { baseKeymap, newlineInCode, splitBlockAs, toggleMark } from 'prosemirror-commands'
 import { history, redo, undo } from 'prosemirror-history'
 import { InputRule, inputRules } from 'prosemirror-inputrules'
 import { keymap } from 'prosemirror-keymap'
 import type { Attrs, NodeType } from 'prosemirror-model'
 import { Plugin, type Command, type EditorState } from 'prosemirror-state'
 import { blockIds } from './binding'
-import { schema, type ListKind } from './schema'
+import { safeLinkHref, schema, type ListKind } from './schema'
+import { slashMenuPlugin } from './slashMenu'
 
 const { paragraph, heading, list_item: listItem, code, quote } = schema.nodes
+const { bold, italic, inline_code: codeMark, link } = schema.marks
+
+const editLink: Command = (state, dispatch) => {
+  if (state.selection.empty) return false
+  const active = link.isInSet(state.selection.$from.marks())
+  const href = window.prompt('Link URL', active?.attrs.href ?? 'https://')
+  if (href === null || !safeLinkHref(href)) return true
+  if (dispatch) dispatch(state.tr.addMark(state.selection.from, state.selection.to, link.create({ href })).scrollIntoView())
+  return true
+}
 
 /** Changes the type and attrs of the block holding the cursor, keeping its id. */
 function setBlock(type: NodeType, attrs: Attrs = {}): Command {
@@ -85,15 +96,42 @@ const checkboxClicks = new Plugin({
   },
 })
 
+const decisionClicks = new Plugin({
+  props: {
+    handleDOMEvents: {
+      mousedown(view, event) {
+        const button = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-decision-status]') : null
+        const block = button?.closest<HTMLElement>('[data-block-id]')
+        if (!button || !block) return false
+        event.preventDefault()
+        const position = view.posAtDOM(block, 0)
+        const resolved = view.state.doc.resolve(position)
+        const nodePos = resolved.depth > 0 ? resolved.before() : -1
+        const node = nodePos >= 0 ? view.state.doc.nodeAt(nodePos) : null
+        if (node?.type === schema.nodes.decision) {
+          const status = node.attrs.status === 'accepted' ? 'proposed' : 'accepted'
+          view.dispatch(view.state.tr.setNodeMarkup(nodePos, undefined, { ...node.attrs, status }))
+        }
+        return true
+      },
+    },
+  },
+})
+
 export function editorPlugins(): Plugin[] {
   return [
     blockIds,
     history(),
     inputRules({ rules }),
+    slashMenuPlugin(),
     keymap({
       'Mod-z': undo,
       'Mod-y': redo,
       'Shift-Mod-z': redo,
+      'Mod-b': toggleMark(bold),
+      'Mod-i': toggleMark(italic),
+      'Mod-`': toggleMark(codeMark),
+      'Mod-k': editLink,
       Enter: (state, dispatch, view) => exitEmptyBlock(state, dispatch, view) || newlineInCode(state, dispatch, view) || splitBlock(state, dispatch, view),
       Backspace: backspaceToParagraph,
       'Mod-Alt-0': setBlock(paragraph),
@@ -103,6 +141,7 @@ export function editorPlugins(): Plugin[] {
     }),
     keymap(baseKeymap),
     checkboxClicks,
+    decisionClicks,
   ]
 }
 

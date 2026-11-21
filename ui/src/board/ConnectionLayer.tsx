@@ -3,7 +3,8 @@ import type { ActorRefFrom } from 'xstate'
 import { connectionGeometry, nodesBounds, type connectionsMachine } from './connections'
 import { labelEditorMachine } from './labelEditor'
 import { contentTitle, type BoardConnection, type BoardNode } from './model'
-import type { BoardReplicas, LoadedBoard } from './replicas'
+import type { BoardReplicas } from './replicas'
+import { useContent } from './useBoard'
 
 function LabelEditor({ label, save, close }: { label: string; save: (value: string) => void; close: () => void }) {
   const editor = useActorRef(
@@ -37,7 +38,6 @@ function LabelEditor({ label, save, close }: { label: string; save: (value: stri
 
 type Props = {
   actor: ActorRefFrom<typeof connectionsMachine>
-  board: LoadedBoard
   nodes: readonly BoardNode[]
   edges: readonly BoardConnection[]
   replicas: BoardReplicas
@@ -45,15 +45,14 @@ type Props = {
   selectEdge: (id: string, edit: boolean) => void
 }
 
-export function ConnectionLayer({ actor, board, nodes, edges, replicas, focusedNodes, selectEdge }: Props) {
+export function ConnectionLayer({ actor, nodes, edges, replicas, focusedNodes, selectEdge }: Props) {
   const selectedId = useSelector(actor, ({ context }) => context.selectedId)
   const editingId = useSelector(actor, ({ context }) => context.editingId)
   const nodesById = new Map(nodes.map((node) => [node.id, node]))
-  const name = (node: BoardNode) => contentTitle(board.contents.get(node.contentId)) || (node.kind === 'doc' ? 'Untitled document' : 'Post-it')
   const lines = edges.map((edge) => {
     const from = nodesById.get(edge.from)!
     const to = nodesById.get(edge.to)!
-    return { edge, aria: edge.label || `Connection from ${name(from)} to ${name(to)}`, ...connectionGeometry(from, to) }
+    return { edge, from, to, ...connectionGeometry(from, to) }
   })
   const { left, top, width, height } = nodesBounds(nodes)
   return (
@@ -66,34 +65,19 @@ export function ConnectionLayer({ actor, board, nodes, edges, replicas, focusedN
         className="board__edge-svg"
         aria-label="Connections"
       >
-        {lines.map(({ edge, aria, start, end }) => {
-          const geometry = { x1: start.x, y1: start.y, x2: end.x, y2: end.y }
-          const highlighted = selectedId === edge.id || focusedNodes.has(edge.from) || focusedNodes.has(edge.to)
-          return (
-            <g
-              key={edge.id}
-              role="button"
-              tabIndex={0}
-              aria-label={aria}
-              aria-pressed={selectedId === edge.id}
-              className="board__edge"
-              data-edge-id={edge.id}
-              data-highlighted={highlighted || undefined}
-              onClick={() => selectEdge(edge.id, false)}
-              onDoubleClick={() => selectEdge(edge.id, true)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.code === 'Space') {
-                  event.preventDefault()
-                  event.stopPropagation()
-                  selectEdge(edge.id, event.key === 'Enter')
-                }
-              }}
-            >
-              <line {...geometry} className="board__edge-line" aria-hidden="true" />
-              <line {...geometry} className="board__edge-hit" aria-hidden="true" />
-            </g>
-          )
-        })}
+        {lines.map(({ edge, from, to, start, end }) => (
+          <EdgeLine
+            key={edge.id}
+            edge={edge}
+            from={from}
+            to={to}
+            geometry={{ x1: start.x, y1: start.y, x2: end.x, y2: end.y }}
+            selected={selectedId === edge.id}
+            highlighted={selectedId === edge.id || focusedNodes.has(edge.from) || focusedNodes.has(edge.to)}
+            replicas={replicas}
+            selectEdge={selectEdge}
+          />
+        ))}
         <line className="board__edge-draft" data-edge-draft visibility="hidden" aria-hidden="true" />
       </svg>
       {lines.map(({ edge, middle }) => (
@@ -129,5 +113,42 @@ export function ConnectionLayer({ actor, board, nodes, edges, replicas, focusedN
         ) : null
       ))}
     </div>
+  )
+}
+
+function EdgeLine({ edge, from, to, geometry, selected, highlighted, replicas, selectEdge }: {
+  edge: BoardConnection
+  from: BoardNode
+  to: BoardNode
+  geometry: { x1: number; y1: number; x2: number; y2: number }
+  selected: boolean
+  highlighted: boolean
+  replicas: BoardReplicas
+  selectEdge: Props['selectEdge']
+}) {
+  const fromTitle = useContent(replicas, from.contentId, contentTitle) || (from.kind === 'doc' ? 'Untitled document' : 'Post-it')
+  const toTitle = useContent(replicas, to.contentId, contentTitle) || (to.kind === 'doc' ? 'Untitled document' : 'Post-it')
+  return (
+    <g
+      role="button"
+      tabIndex={0}
+      aria-label={edge.label || `Connection from ${fromTitle} to ${toTitle}`}
+      aria-pressed={selected}
+      className="board__edge"
+      data-edge-id={edge.id}
+      data-highlighted={highlighted || undefined}
+      onClick={() => selectEdge(edge.id, false)}
+      onDoubleClick={() => selectEdge(edge.id, true)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.code === 'Space') {
+          event.preventDefault()
+          event.stopPropagation()
+          selectEdge(edge.id, event.key === 'Enter')
+        }
+      }}
+    >
+      <line {...geometry} className="board__edge-line" aria-hidden="true" />
+      <line {...geometry} className="board__edge-hit" aria-hidden="true" />
+    </g>
   )
 }

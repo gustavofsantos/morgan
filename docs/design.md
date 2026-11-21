@@ -199,13 +199,22 @@ toggle its mode. Hold Space to pan, including when you start a drag immediately 
   padding 10/20. Body 14 px / 1.65 `fg-body`; headings 17 / 15 / 14 px, 600; quote with a 2 px
   `border-strong` left rule; code on `#f4f4f1`, JetBrains Mono 12.5 px; list markers are a 16 px
   column (`•`, `1.`, `☐` / `☑`; a checked item is `fg-muted` and struck through). An empty doc
-  shows "Start writing…" in `fg-muted`; a table shows as a dashed "Table" placeholder until #41.
+  shows "Start writing…" in `fg-muted`; tables show ordered rows with editable cells.
   Markdown triggers at the start of a paragraph: `# `, `## `, `### `, `- `, `1. `, `[] `, `> `,
   ` ``` `. Enter on an empty list item, quote or code block ends it; Backspace at the start of a
   heading, list item, quote or code block makes it a paragraph. ⌘/Ctrl+Alt+0–3 set paragraph and
-  heading levels. ⌘Z and ⇧⌘Z undo your own edits only, never a peer's.
+  heading levels. Select text and use ⌘/Ctrl+B for bold, ⌘/Ctrl+I for italic, ⌘/Ctrl+` for inline
+  code, and ⌘/Ctrl+K to set a link URL. These write marks over the selected range without rewriting
+  its text. ⌘Z and ⇧⌘Z undo your own edits only, never a peer's.
 - **Post-it:** `postit-*` colours, radius 4, padding 14, 14 px/1.45, pre-wrap. Empty post-it shows a
-  placeholder in `fg-muted`.
+  placeholder in `fg-muted`. When selected and not editing, "Convert to document" sits 8 px from
+  the bottom-left: 11 px text, 5 × 8 px padding, 6 px radius, `postit-border` and a `#FFF9DE` fill.
+  Promotion keeps the content and placements in place; the first line becomes the title and the
+  full note becomes the first paragraph. Every placement changes to a document while keeping
+  its connections and tags.
+- **Table:** a native grid with 1 px `border` rules, muted 11 px column headings, and editable 13 px
+  cells. The toolbar adds a column or row. Each row has Move up, Move down, and Archive controls.
+  An empty table tells the user to add a column or row. Focused cells use a 2 px `accent` outline.
 - The lower-right resize grip uses a 24 px target. The minimum sizes are 160 × 100 for a document
   and 100 × 80 for a post-it.
 - **Connection:** 1.5 px `connector` line (straight or orthogonal elbow); optional label pill (22 px,
@@ -245,22 +254,23 @@ A document edits like an agent workspace (same tokens as the Agent session proto
 - **Editing block:** the caret marks the editing position without a surrounding box or label.
   The Comment tool retains its distinct selection and thread highlights.
 - **Connections:** a fold pinned to the bottom of the body. The 32 px summary reads "Connected on this
-  board · N" with a chevron that turns 90° when closed; it is closed by default. Inside: a quiet
+  board · N" with a chevron that turns 90° when closed; it is open by default. Inside: a quiet
   list (38 px rows), then "Also on N other boards".
 - **Blocks:** every block is one `data-comment-block` with one editable element, so the Comment tool
   anchors to any of them. Basic: text, heading, bulleted list, checklist (16 px box, `accent` when
-  done, text struck through), quote, code (`sketch` ground, mono 12.5 px). Custom, Morgan's own:
+  done, text struck through), quote, code (`sketch` ground, mono 12.5 px) and table. Custom, Morgan's own:
   **Callout**, **Open question**, **Decision** and **Agent note** (a mini orb, the agent's name and an
   `agent` tag, so agent-written text is visible as such). Custom blocks are also the ones an agent
-  can create through `morgan mcp`; parity applies to every block type.
+  can create through `morgan mcp`; parity applies to every block type. The Decision chip toggles
+  between Proposed and Accepted. Agent notes keep the author's name during other block edits.
 - **Editing keys:** Enter splits a block (a list or checklist continues; Enter on an empty item turns
   it into text; in code, Enter is a newline and ⌘/Ctrl+Enter ends the block). Backspace at the start
   of a non-text block turns it into text; on an empty text block it removes the block. Markdown
   triggers on a text block: `# `, `- `, `[] `, `> `, ` ``` `. Threads follow their block through
   every one of these; a removed block leaves its thread "Target missing".
 - **Slash menu:** typing `/` in an empty text block opens a 288 px menu under the line (above it when
-  there is no room): `Basic` and `Custom` groups, 36 px rows with a 24 px glyph box, the label and the
-  markdown trigger. The query filters by name; ↑ ↓ move, Enter or Tab insert, Esc closes the menu
+  there is no room): `Basic` and `Custom` groups, 36 px rows with a 24 px glyph box, the label and an
+  optional markdown trigger. The query filters by name; ↑ ↓ move, Enter or Tab insert, Esc closes the menu
   only. A pointer press inserts too. It opens from typing, so it does not animate.
 - **Entrance:** the panel fades and slides 8 px over 150 ms; reduced motion turns it off.
 - **Escape**, one step per press: thread session → thread → idle → close the comment panel → leave the

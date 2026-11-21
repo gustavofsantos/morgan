@@ -87,6 +87,33 @@ function nodeFields(contentId: string, z: string) {
   }
 }
 
+it('promotes a post-it in place for every same-board placement and keeps tags and connections', () => {
+  const { replicas, contentId } = loaded()
+  replicas.changeContent(contentId, (content) => {
+    A.updateText(content, ['text'], 'Heading\nBody\ncontinued')
+    content.tag_ids = ['tag-1']
+  })
+  replicas.changeBoard((doc) => {
+    doc.nodes.n2 = nodeFields(contentId, 'a1')
+    doc.connections.edge = { from_node: scalar('n1'), to_node: scalar('n2'), label: scalar('related') }
+  })
+  replicas.promotePostit(contentId)
+  const snapshot = replicas.snapshot()
+  const content = snapshot.contents.get(contentId)!
+  expect(contentKind(content)).toBe('doc')
+  expect(content.title).toBe('Heading')
+  expect(content.text).toBeUndefined()
+  expect(content.tag_ids).toEqual(['tag-1'])
+  expect(content.threads).toEqual({})
+  expect(Object.values(content.blocks ?? {})).toMatchObject([
+    { type: scalar('paragraph'), text: 'Heading\nBody\ncontinued' },
+  ])
+  expect(readNodes(snapshot.doc).map((node) => node.kind)).toEqual(['doc', 'doc'])
+  expect(readConnections(snapshot.doc, readNodes(snapshot.doc))).toMatchObject([{ label: 'related' }])
+  expect(snapshot.doc.nodes.n1.content_id).toEqual(scalar(contentId))
+  expect(replicas.pending().map((change) => change.docId)).toEqual([contentId, snapshot.id])
+})
+
 const moveTo = (x: number) => (doc: BoardDoc) => {
   doc.nodes.n1.x = x
 }

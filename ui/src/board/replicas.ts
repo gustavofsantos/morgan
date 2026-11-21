@@ -7,6 +7,7 @@ import {
   type BoardDoc, type ContentDoc, type NodeKind, type NodeMode, type NodeSize,
 } from './model'
 import { uuidv7 } from './uuid'
+import { isOrderKey, keyBetween } from './fractional'
 
 export type LoadedBoard = {
   id: string
@@ -22,6 +23,7 @@ export class BoardReplicas {
   /** The persisted frontier, updated by both save acknowledgements and polls. */
   private stored = new Map<string, A.Doc<unknown>>()
   private listeners = new Set<() => void>()
+  private contentListeners = new Map<string, Set<() => void>>()
   /** What the last change archived, until anything else changes; one ⌘Z step. */
   private lastArchive: { nodes: string[]; connections: string[] } | null = null
 
@@ -39,6 +41,16 @@ export class BoardReplicas {
     return () => this.listeners.delete(listener)
   }
 
+  subscribeContent(contentId: string, listener: () => void): () => void {
+    const listeners = this.contentListeners.get(contentId) ?? new Set()
+    listeners.add(listener)
+    this.contentListeners.set(contentId, listeners)
+    return () => {
+      listeners.delete(listener)
+      if (listeners.size === 0) this.contentListeners.delete(contentId)
+    }
+  }
+
   changeBoard(fn: A.ChangeFn<BoardDoc>): void {
     this.lastArchive = null
     const doc = A.change(this.board.doc, fn)
@@ -52,12 +64,44 @@ export class BoardReplicas {
     if (!current) throw new Error(`content doc ${contentId} is not on this board`)
     const doc = A.change(current, fn)
     if (doc === current) return
-    this.publish({ ...this.board, contents: new Map(this.board.contents).set(contentId, doc) })
+    this.publish({ ...this.board, contents: new Map(this.board.contents).set(contentId, doc) }, [contentId])
   }
 
   updatePostit(contentId: string, text: string): void {
     // updateText converts the textarea diff to Automerge text splices.
     this.changeContent(contentId, (doc) => A.updateText(doc, ['text'], text))
+  }
+
+  /** Converts a post-it in place, keeping its content id and every placement on this board. */
+  promotePostit(contentId: string): void {
+    const current = this.board.contents.get(contentId)
+    if (!current || readScalarString(current.kind) !== 'postit') return
+    const body = current.text ?? ''
+    const title = (body.split('\n', 1)[0] ?? '').replace(/\r$/, '')
+    const lastOrder = Object.values(current.blocks ?? {}).reduce<string | null>((last, raw) => {
+      if (!raw || typeof raw !== 'object') return last
+      const order = readScalarString((raw as { order?: unknown }).order)
+      return order && isOrderKey(order) && (last === null || order > last) ? order : last
+    }, null)
+    const order = keyBetween(lastOrder, null)
+    if (!order) throw new Error('Could not order the promoted paragraph')
+    const blockId = uuidv7()
+    this.lastArchive = null
+    const content = A.change(current, (draft) => {
+      draft.kind = scalar('doc')
+      draft.title = title
+      delete draft.text
+      draft.blocks ??= {}
+      draft.blocks[blockId] = { order: scalar(order), type: scalar('paragraph'), text: body }
+      draft.tag_ids ??= []
+      draft.threads ??= {}
+    })
+    const doc = A.change(this.board.doc, (draft) => {
+      for (const node of Object.values(draft.nodes)) {
+        if (readScalarString(node.content_id) === contentId) node.kind = scalar('doc')
+      }
+    })
+    this.publish({ ...this.board, doc, contents: new Map(this.board.contents).set(contentId, content) }, [contentId])
   }
 
   /** Sets `archived_at` on nodes and connections in one change; content docs are untouched. */
@@ -129,7 +173,7 @@ export class BoardReplicas {
         mode: scalar('minimized'), z: scalar(z), created_at: createdAt,
       }
     })
-    this.publish({ ...this.board, doc, contents: new Map(this.board.contents).set(contentId, content) })
+    this.publish({ ...this.board, doc, contents: new Map(this.board.contents).set(contentId, content) }, [contentId])
     return id
   }
 
@@ -156,7 +200,7 @@ export class BoardReplicas {
   createContent(kind: NodeKind, text = ''): string {
     const id = uuidv7()
     const doc = newContent(kind, text, Date.now())
-    this.publish({ ...this.board, contents: new Map(this.board.contents).set(id, doc) })
+    this.publish({ ...this.board, contents: new Map(this.board.contents).set(id, doc) }, [id])
     return id
   }
 
@@ -183,6 +227,7 @@ export class BoardReplicas {
   receive(changes: readonly ReplicaChanges[]): void {
     let doc = this.board.doc
     let contents: Map<string, A.Doc<ContentDoc>> | undefined
+    const changedContents = new Set<string>()
     for (const { docId, bytes } of changes) {
       const stored = this.updateStored(docId, bytes)
       if (docId === this.board.id) {
@@ -194,11 +239,12 @@ export class BoardReplicas {
         if (merged !== current) {
           contents ??= new Map(this.board.contents)
           contents.set(docId, merged)
+          changedContents.add(docId)
         }
       }
     }
     if (doc !== this.board.doc || contents) {
-      this.publish({ ...this.board, doc, contents: contents ?? this.board.contents })
+      this.publish({ ...this.board, doc, contents: contents ?? this.board.contents }, changedContents)
     }
   }
 
@@ -208,9 +254,12 @@ export class BoardReplicas {
     return stored
   }
 
-  private publish(board: LoadedBoard) {
+  private publish(board: LoadedBoard, changedContents: Iterable<string> = []) {
     this.board = board
     for (const listener of this.listeners) listener()
+    for (const id of changedContents) {
+      for (const listener of this.contentListeners.get(id) ?? []) listener()
+    }
   }
 }
 
@@ -223,9 +272,14 @@ function sameHeads(a: A.Heads, b: A.Heads): boolean {
   return a.length === b.length && a.every((hash) => b.includes(hash))
 }
 
+function readScalarString(value: unknown): string | undefined {
+  if (typeof value === 'string') return value
+  return A.isImmutableString(value) ? value.val : undefined
+}
+
 function newContent(kind: NodeKind, text: string, createdAt: number): A.Doc<ContentDoc> {
   // A doc starts with its `blocks` map and `tag_ids` list, like the core's, so two peers never both
   // create `blocks` lazily (Automerge would keep only one of the two maps).
-  const fields = kind === 'doc' ? { title: text, blocks: {}, tag_ids: [] } : { text }
+  const fields = kind === 'doc' ? { title: text, blocks: {}, threads: {}, tag_ids: [] } : { text }
   return A.from<ContentDoc>({ kind: scalar(kind), created_at: createdAt, ...fields })
 }
