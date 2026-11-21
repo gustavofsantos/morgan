@@ -576,6 +576,21 @@ impl MorganMcp {
     }
 
     #[tool(
+        name = "boards.duplicate",
+        description = "Copy a board: its nodes, their content docs, positions, sizes, stacking order and tags. The copy gets a new board_id and the title \"<title> copy\"; it is not pinned or archived. The original is unchanged"
+    )]
+    fn boards_duplicate(
+        &self,
+        Parameters(args): Parameters<BoardIdArgs>,
+    ) -> Result<Json<BoardInfo>, ErrorData> {
+        traced("boards.duplicate", || {
+            let mut store = self.store()?;
+            let summary = store.duplicate_board(&args.board_id).map_err(tool_error)?;
+            Ok(Json(BoardInfo::from(summary)))
+        })
+    }
+
+    #[tool(
         name = "settings.read",
         description = "Read Morgan's settings from its config file (~/.config/morgan/config.toml): values, the file path, any parse error, and where the data folder is now and after restart"
     )]

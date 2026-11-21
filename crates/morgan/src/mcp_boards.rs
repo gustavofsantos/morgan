@@ -1,4 +1,4 @@
-//! Board tools for `morgan mcp`: list, create, rename, pin, archive and open boards.
+//! Board tools for `morgan mcp`: list, create, rename, pin, archive and duplicate boards.
 //! The app's board switcher does the same things through the same core calls.
 
 use morgan_core::BoardSummary;

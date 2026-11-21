@@ -225,6 +225,7 @@ macro_rules! app_commands {
             rename_board(board_id: String, title: String) -> BoardInfo,
             set_board_pinned(board_id: String, pinned: bool) -> BoardInfo,
             set_board_archived(board_id: String, archived: bool) -> BoardInfo,
+            duplicate_board(board_id: String) -> BoardInfo,
             save_changes(docs: Vec<DocChanges>) -> (),
             poll_board_changes(board_id: String, cursor: i64) -> BoardUpdates,
             latest_change_seq() -> i64,
@@ -303,6 +304,14 @@ impl AppState {
         archived: bool,
     ) -> Result<BoardInfo, String> {
         edit_board_info(self, &board_id, |board| board.set_archived(archived))
+    }
+    pub(crate) fn duplicate_board(&self, board_id: String) -> Result<BoardInfo, String> {
+        let mut core = lock(self)?;
+        let summary = core
+            .store
+            .duplicate_board(&board_id)
+            .map_err(|e| e.to_string())?;
+        Ok(BoardInfo::from(summary))
     }
     pub(crate) fn save_changes(&self, docs: Vec<DocChanges>) -> Result<(), String> {
         save(self, docs)

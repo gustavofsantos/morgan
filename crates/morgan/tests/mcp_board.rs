@@ -403,6 +403,46 @@ fn agents_read_and_update_the_same_settings_file_people_edit() {
 }
 
 #[test]
+fn agents_duplicate_a_board_and_keep_the_original() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut mcp = Mcp::spawn(dir.path());
+    let original = mcp.tool("board.read", json!({}));
+    let original_id = original["board_id"].as_str().unwrap().to_owned();
+    mcp.tool(
+        "boards.pin",
+        json!({"board_id": original_id, "pinned": true}),
+    );
+
+    let copy = mcp.tool("boards.duplicate", json!({"board_id": original_id}));
+    let copy_id = copy["board_id"].as_str().unwrap().to_owned();
+    assert_ne!(copy_id, original_id);
+    assert_eq!(copy["title"], "My board copy");
+    assert_eq!(copy["node_count"], 2);
+    assert_eq!(copy["pinned"], false);
+    assert!(copy["archived_at"].is_null());
+
+    let copied = mcp.tool("board.read", json!({"board_id": copy_id}));
+    let copied_nodes = copied["nodes"].as_array().unwrap();
+    let original_nodes = original["nodes"].as_array().unwrap();
+    assert_eq!(copied_nodes.len(), original_nodes.len());
+    for (old, new) in original_nodes.iter().zip(copied_nodes) {
+        assert_ne!(new["id"], old["id"]);
+        assert_eq!(new["content_id"], old["content_id"]);
+        assert_eq!(new["x"], old["x"]);
+        assert_eq!(new["y"], old["y"]);
+    }
+
+    let unchanged = mcp.tool("board.read", json!({"board_id": original_id}));
+    assert_eq!(unchanged["title"], "My board");
+    assert_eq!(unchanged["nodes"], original["nodes"]);
+    let listed = mcp.tool("boards.list", json!({}));
+    assert_eq!(listed["boards"].as_array().unwrap().len(), 2);
+
+    let missing = mcp.tool_refused("boards.duplicate", json!({"board_id": "not-a-board"}));
+    assert!(missing.contains("not-a-board"), "{missing}");
+}
+
+#[test]
 fn agents_list_create_rename_pin_and_archive_boards() {
     let dir = tempfile::tempdir().unwrap();
     let mut mcp = Mcp::spawn(dir.path());
