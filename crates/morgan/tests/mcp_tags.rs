@@ -304,3 +304,26 @@ fn tags_survive_a_restart_of_the_server() {
     let items = mcp.tool("tags.items", json!({"path":"kept"}));
     assert_eq!(items["items"][0]["target_id"], doc.as_str());
 }
+
+#[test]
+fn untagged_lists_items_until_they_get_an_active_tag() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut mcp = Mcp::spawn(dir.path());
+    let doc = new_doc(&mut mcp, "Loose note");
+    let untagged_ids = |mcp: &mut Mcp| -> Vec<String> {
+        mcp.tool("tags.untagged", json!({}))["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item["target_id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert!(untagged_ids(&mut mcp).contains(&doc));
+
+    let tag = tag_id(&mcp.tool("tag.create", json!({"name":"ideas"})));
+    mcp.tool("tag.apply", json!({"target_id":doc,"tag_id":tag}));
+    assert!(!untagged_ids(&mut mcp).contains(&doc));
+
+    mcp.tool("tag.archive", json!({"tag_id":tag}));
+    assert!(untagged_ids(&mut mcp).contains(&doc));
+}

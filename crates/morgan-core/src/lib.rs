@@ -23,6 +23,7 @@ pub mod settings;
 mod tables;
 pub mod tags;
 pub mod threads;
+mod untagged;
 
 pub use boards::BoardSummary;
 pub use live_log::BoardChanges;
@@ -680,3 +681,6 @@ mod boards_tests;
 
 #[cfg(test)]
 mod tags_tests;
+
+#[cfg(test)]
+mod untagged_tests;

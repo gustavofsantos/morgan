@@ -243,6 +243,7 @@ macro_rules! app_commands {
             remove_tag(target_id: String, tag_id: String) -> (),
             tag_items(tag_id: String) -> Vec<TaggedItem>,
             tags_of(target_id: String) -> Vec<TagRef>,
+            untagged_items() -> Vec<TaggedItem>,
         }
     };
 }

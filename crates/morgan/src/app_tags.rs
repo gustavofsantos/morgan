@@ -67,4 +67,8 @@ impl AppState {
     pub(crate) fn tags_of(&self, target_id: String) -> Result<Vec<TagRef>, String> {
         lock(self)?.store.tags_of(&target_id).map_err(text)
     }
+
+    pub(crate) fn untagged_items(&self) -> Result<Vec<TaggedItem>, String> {
+        lock(self)?.store.untagged_items().map_err(text)
+    }
 }

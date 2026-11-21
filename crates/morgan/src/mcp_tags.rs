@@ -156,6 +156,11 @@ pub(crate) struct TagItemsView {
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
+pub(crate) struct UntaggedView {
+    items: Vec<TaggedItemView>,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
 pub(crate) struct TargetTagsView {
     target_id: String,
     tags: Vec<TagView>,
@@ -334,6 +339,19 @@ impl MorganMcp {
             let items = store.tag_items(&tag_id).map_err(tool_error)?;
             Ok(Json(TagItemsView {
                 tag_id,
+                items: items.into_iter().map(TaggedItemView::from).collect(),
+            }))
+        })
+    }
+
+    #[tool(
+        name = "tags.untagged",
+        description = "List the active boards, docs and post-its that have no active tag (archived items are left out). Boards come first"
+    )]
+    fn tags_untagged(&self) -> Result<Json<UntaggedView>, ErrorData> {
+        traced("tags.untagged", || {
+            let items = self.store()?.untagged_items().map_err(tool_error)?;
+            Ok(Json(UntaggedView {
                 items: items.into_iter().map(TaggedItemView::from).collect(),
             }))
         })

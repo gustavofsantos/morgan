@@ -29,6 +29,9 @@ describe('tags core wrappers', () => {
 
     await tags.tagsOf('doc')
     expect(invokeCore).toHaveBeenLastCalledWith('tags_of', { targetId: 'doc' })
+
+    await tags.untaggedItems()
+    expect(invokeCore).toHaveBeenLastCalledWith('untagged_items')
   })
 
   it('returns what the core returns', async () => {

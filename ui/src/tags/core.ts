@@ -30,3 +30,5 @@ export const applyTag = (targetId: string, tagId: string) => invokeCore<void>('a
 export const removeTag = (targetId: string, tagId: string) => invokeCore<void>('remove_tag', { targetId, tagId })
 export const tagItems = (tagId: string) => invokeCore<TaggedItem[]>('tag_items', { tagId })
 export const tagsOf = (targetId: string) => invokeCore<TagRef[]>('tags_of', { targetId })
+/** Active boards, docs and post-its with no active tag. Boards come first. */
+export const untaggedItems = () => invokeCore<TaggedItem[]>('untagged_items')
