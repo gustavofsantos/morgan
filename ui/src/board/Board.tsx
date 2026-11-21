@@ -18,6 +18,8 @@ import { boardCountFor, tagsFor, useTagIndex } from '../tags/useTagIndex'
 import { applyCommand, bindCommandKeys, bindPlacement, boardState } from './commands'
 import { doubleClickAction, edgeSelectCommand } from './commandRules'
 import { focusMachine } from './focus'
+import { contextMenuMachine, type MenuAction } from './contextMenu'
+import { ContextMenu } from './ContextMenu'
 import { FocusPanel } from './FocusPanel'
 import { draftForTarget } from './threads'
 import './board.css'
@@ -53,6 +55,8 @@ export function Board({
   const connections = useActorRef(connectionsMachine)
   const focus = useActorRef(focusMachine)
   const focusState = useSelector(focus, ({ context }) => context)
+  const menu = useActorRef(contextMenuMachine)
+  const menuState = useSelector(menu, (state) => state)
   const openFocus = useCallback((id: string, animate = false) => focus.send({ type: 'OPEN', id, animate }), [focus])
 
   const actor = useActorRef(viewportMachine, { input: { view: leftView(boardId) ?? INITIAL_VIEW } })
@@ -79,6 +83,13 @@ export function Board({
     (id: string) => applyCommand({ type: 'ARCHIVE', nodeIds: [id], connectionIds: [] }, { actor, selection, connections, replicas, removals }),
     [actor, selection, connections, replicas, removals],
   )
+  const runMenuAction = (action: MenuAction, id: string, contentId: string) => {
+    if (action === 'open-focus') openFocus(id, true)
+    else if (action === 'toggle-mode') replicas.toggleNodeMode(id)
+    else if (action === 'edit') applyCommand({ type: 'EDIT_POSTIT', id }, machines)
+    else if (action === 'convert') replicas.promotePostit(contentId)
+    else removeNode(id)
+  }
   const boardRef = useElementBinding((board) => {
     const onKey = (event: KeyboardEvent) => {
       const state = focus.getSnapshot().context
@@ -180,8 +191,19 @@ export function Board({
           },
           boardState(machines),
         )
-        if (action?.type === 'TOGGLE_MODE') replicas.toggleNodeMode(action.id)
+        if (action?.type === 'OPEN_FOCUS') openFocus(action.id, true)
         else if (action) applyCommand(action, machines)
+      }}
+      onContextMenu={(event) => {
+        if (!(event.target instanceof Element)) return
+        event.preventDefault() // never the webview's own menu on the board
+        const node = event.target.closest('[data-board-chrome]') ? undefined : event.target.closest<HTMLElement>('[data-node-id]')
+        const found = node?.dataset.nodeId ? nodes.find((item) => item.id === node.dataset.nodeId) : undefined
+        if (!found || actor.getSnapshot().context.tool !== 'pointer') return
+        // The context-menu key reports no pointer position: open at the node instead.
+        const rect = node?.getBoundingClientRect()
+        const keyboard = event.clientX === 0 && event.clientY === 0 && rect
+        menu.send({ type: 'OPEN', x: keyboard ? rect.left + 16 : event.clientX, y: keyboard ? rect.top + 16 : event.clientY, target: { nodeId: found.id, kind: found.kind, mode: found.mode } })
       }}
     >
       <div className="board__world">
@@ -194,11 +216,9 @@ export function Board({
             editing={editingId === node.id}
             replicas={replicas}
             selection={selection}
-            openFocus={openFocus}
             tags={tagsFor(tagIndex, node.contentId)}
             allTags={tagIndex.tags}
             boards={boardCountFor(tagIndex, node.contentId)}
-            onRemove={removeNode}
           />
         ))}
         <div className="board__marquee" aria-hidden="true" hidden />
@@ -221,6 +241,20 @@ export function Board({
           Not saved yet. Your changes are kept; retrying.
         </div>
       ) : null}
+      {menuState.matches('open') && menuState.context.target && (
+        <ContextMenu
+          x={menuState.context.x}
+          y={menuState.context.y}
+          target={menuState.context.target}
+          onClose={() => menu.send({ type: 'CLOSE' })}
+          onChoose={(action) => {
+            const target = menuState.context.target
+            menu.send({ type: 'CLOSE' })
+            const node = target && nodes.find((item) => item.id === target.nodeId)
+            if (node) runMenuAction(action, node.id, node.contentId)
+          }}
+        />
+      )}
       <ZoomLabel actor={actor} />
       <Toolbar actor={actor} selectComment={focusedNode ? selectCommentTarget : undefined} />
     </main>

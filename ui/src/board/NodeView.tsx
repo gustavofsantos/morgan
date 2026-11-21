@@ -8,7 +8,7 @@ import type { selectionMachine } from './selection'
 import { previewLines } from '../doc/blocks'
 import { DocEditor, DocLoading } from '../doc/DocEditor'
 import { useContent } from './useBoard'
-import { ExpandIcon, FileIcon, MinimizeIcon } from '../icons'
+import { FileIcon } from '../icons'
 
 type NodeViewProps = {
   node: BoardNode
@@ -16,13 +16,10 @@ type NodeViewProps = {
   editing: boolean
   replicas: BoardReplicas
   selection: ActorRefFrom<typeof selectionMachine>
-  openFocus: (id: string, animate: boolean) => void
   /** The active tags of this node's content. */
   tags: readonly TagRef[]
   /** How many boards this node's content sits on. */
   boards: number
-  /** Deletes a note, or removes a document from the board, with an undo toast. */
-  onRemove: (id: string) => void
   /** Every active tag, for autocomplete and merge. */
   allTags: readonly TagRef[]
 }
@@ -64,11 +61,10 @@ const sameNode = (a: BoardNode, b: BoardNode) =>
   a.id === b.id && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.mode === b.mode && a.kind === b.kind && a.contentId === b.contentId
 
 /** Memoized: a change to one node must not re-render the other 500. Props are stable except `node`, compared by value. */
-export const NodeView = memo(function NodeView({ node, selected, editing, replicas, selection, openFocus, tags, allTags, boards, onRemove }: NodeViewProps) {
+export const NodeView = memo(function NodeView({ node, selected, editing, replicas, selection, tags, allTags, boards }: NodeViewProps) {
   const content = useContent(replicas, node.contentId, (doc) => doc)
     const onEdit = (text: string) => replicas.updatePostit(node.contentId, text)
   const onFinishEdit = () => selection.send({ type: 'FINISH_EDIT' })
-  const onToggleMode = () => replicas.toggleNodeMode(node.id)
   const style = {
     transform: `translate(${node.x}px, ${node.y}px)`,
     width: `var(--node-preview-w, ${node.w}px)`,
@@ -101,12 +97,6 @@ export const NodeView = memo(function NodeView({ node, selected, editing, replic
             {postitText(content) || <span className="node__placeholder">Empty note</span>}
           </div>
         )}
-        {selected && !editing && (
-          <div className="node__actions" data-board-chrome>
-            <button type="button" className="node__promote" data-board-chrome onClick={() => replicas.promotePostit(node.contentId)}>Convert to document</button>
-            <button type="button" className="node__promote node__remove" data-board-chrome onClick={() => onRemove(node.id)}>Delete note</button>
-          </div>
-        )}
         <NodeTags contentId={node.contentId} title="post-it" tags={tags} allTags={allTags} boards={boards} />
         <ResizeGrip />
       </article>
@@ -118,20 +108,6 @@ export const NodeView = memo(function NodeView({ node, selected, editing, replic
       <header className="node__header">
         <FileIcon size={14} />
         <span className="node__title">{title || 'Untitled'}</span>
-        {selected && (
-          <button type="button" className="node__mode-button node__remove-doc" aria-label="Remove from board" title="Remove from board (Delete). The document stays in Knowledge." data-board-chrome onClick={() => onRemove(node.id)}>×</button>
-        )}
-        <button type="button" className="node__mode-button" aria-label="Open in focus" title="Focus (Enter)" data-board-chrome onClick={(event) => openFocus(node.id, event.detail > 0)}><ExpandIcon size={12} /></button>
-        <button
-          type="button"
-          className="node__mode-button"
-          aria-label={expanded ? 'Minimize document' : 'Expand document'}
-          title={expanded ? 'Minimize (Space)' : 'Expand (Space)'}
-          data-board-chrome
-          onClick={onToggleMode}
-        >
-          {expanded ? <MinimizeIcon size={12} /> : <ExpandIcon size={12} />}
-        </button>
       </header>
       {expanded
         ? content ? <DocEditor replicas={replicas} contentId={node.contentId} /> : <DocLoading />
@@ -140,4 +116,4 @@ export const NodeView = memo(function NodeView({ node, selected, editing, replic
       <ResizeGrip />
     </article>
   )
-}, (prev, next) => sameNode(prev.node, next.node) && prev.selected === next.selected && prev.editing === next.editing && prev.replicas === next.replicas && prev.selection === next.selection && prev.openFocus === next.openFocus && prev.tags === next.tags && prev.allTags === next.allTags && prev.boards === next.boards && prev.onRemove === next.onRemove)
+}, (prev, next) => sameNode(prev.node, next.node) && prev.selected === next.selected && prev.editing === next.editing && prev.replicas === next.replicas && prev.selection === next.selection && prev.tags === next.tags && prev.allTags === next.allTags && prev.boards === next.boards)

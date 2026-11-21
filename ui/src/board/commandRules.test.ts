@@ -47,11 +47,13 @@ test('Cmd/Ctrl+Z undoes an archive; Shift+Z does not', () => {
   expect(archiveCommand(key({ key: 'z', ctrl: true, shift: true }), state())).toBeNull()
 })
 
-test('double-click toggles a doc from its header and edits a post-it', () => {
-  const facts = { onChrome: false, nodeId: 'd', onDocHeader: true }
-  expect(doubleClickAction(facts, state())).toEqual({ type: 'TOGGLE_MODE', id: 'd' })
-  expect(doubleClickAction({ ...facts, nodeId: 'p', onDocHeader: false }, state())).toEqual({ type: 'EDIT_POSTIT', id: 'p' })
-  expect(doubleClickAction({ ...facts, nodeId: 'd', onDocHeader: false }, state())).toBeNull()
+test('double-click opens a minimized doc from anywhere, an expanded one from its header, and edits a post-it', () => {
+  const facts = { onChrome: false, nodeId: 'd', onDocHeader: false }
+  expect(doubleClickAction(facts, state())).toEqual({ type: 'OPEN_FOCUS', id: 'd' })
+  const expanded = state({ node: (id) => (id === 'd' ? { ...doc, mode: 'expanded' as const } : undefined) })
+  expect(doubleClickAction(facts, expanded)).toBeNull()
+  expect(doubleClickAction({ ...facts, onDocHeader: true }, expanded)).toEqual({ type: 'OPEN_FOCUS', id: 'd' })
+  expect(doubleClickAction({ ...facts, nodeId: 'p' }, state())).toEqual({ type: 'EDIT_POSTIT', id: 'p' })
 })
 
 test('double-click is ignored on chrome, other tools and while space is held', () => {

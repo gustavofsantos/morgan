@@ -6,6 +6,7 @@ import { Board } from './Board'
 import { readConnections, readNodes, scalar, type BoardDoc, type ContentDoc } from './model'
 import { BoardReplicas } from './replicas'
 import { uuidv7 } from './uuid'
+import { rememberLeftView } from './viewport'
 
 vi.mock('./automerge', () => import('../test/automergeMock'))
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => undefined), isTauri: () => true }))
@@ -30,6 +31,18 @@ beforeEach(() => {
 })
 
 const press = (key: string, init: KeyboardEventInit = {}) => act(() => { fireEvent.keyDown(window, { key, ...init }) })
+
+/** Right-click a node, as the pointer does: press (selects it), then the contextmenu event. */
+function openMenu(element: Element) {
+  act(() => { fireEvent.pointerDown(element, { pointerId: 1, button: 2, clientX: 120, clientY: 120 }) })
+  act(() => { fireEvent.pointerUp(element, { pointerId: 1, button: 2, clientX: 120, clientY: 120 }) })
+  act(() => { fireEvent.contextMenu(element, { clientX: 120, clientY: 120 }) })
+}
+const chooseFromMenu = (element: Element, name: string) => {
+  openMenu(element)
+  act(() => { fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(`^${name}`) })) })
+}
+const nodeElement = (container: HTMLElement, id: string) => container.querySelector(`[data-node-id="${id}"]`)!
 
 function placeNode(tool: 'd' | 'n', x: number, y: number) {
   press(tool)
@@ -73,14 +86,14 @@ describe('Board', () => {
     replicas.changeContent(contentId, (doc) => {
       doc.blocks!.a = { order: scalar('a0'), type: scalar('paragraph'), text: 'Live text' }
     })
-    render(<Board replicas={replicas} />)
+    const { container } = render(<Board replicas={replicas} />)
     expect(document.querySelector('.ProseMirror')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Expand document' }))
+    chooseFromMenu(nodeElement(container, id), 'Expand')
     expect(document.querySelector('.ProseMirror')?.textContent).toBe('Live text')
     // An edit made elsewhere (MCP, a poll) shows in the open editor.
     act(() => replicas.changeContent(contentId, (doc) => A.splice(doc, ['blocks', 'a', 'text'], 0, 0, 'MCP: ')))
     expect(document.querySelector('.ProseMirror')?.textContent).toBe('MCP: Live text')
-    fireEvent.click(screen.getByRole('button', { name: 'Minimize document' }))
+    chooseFromMenu(nodeElement(container, id), 'Minimize')
     expect(document.querySelector('.ProseMirror')).toBeNull()
   })
 
@@ -91,8 +104,8 @@ describe('Board', () => {
     const [node] = nodesOf(source)
     const content = source.snapshot().contents.get(node.contentId)!
     const replicas = new BoardReplicas({ ...source.snapshot(), contents: new Map() })
-    render(<Board replicas={replicas} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Open in focus' }))
+    const { container } = render(<Board replicas={replicas} />)
+    fireEvent.doubleClick(nodeElement(container, node.id).querySelector('.node__header')!)
     expect(screen.getAllByText('Loading document…')).toHaveLength(2)
     expect(screen.queryByRole('textbox', { name: 'Document body' })).toBeNull()
     act(() => replicas.receive([{ docId: node.contentId, bytes: A.save(content) }]))
@@ -140,7 +153,7 @@ describe('Board', () => {
     expect(screen.queryByText(/removed from board/)).toBeNull()
   })
 
-  it('deletes a selected note with its button, and Undo in the toast brings it back with its text', () => {
+  it('deletes a note from its context menu, and Undo in the toast brings it back with its text', () => {
     const replicas = emptyBoard()
     const { container } = render(<Board replicas={replicas} />)
     placeNode('n', 100, 100)
@@ -148,10 +161,7 @@ describe('Board', () => {
     act(() => { replicas.updatePostit(note.contentId, 'call bank') })
     press('Escape')
     const element = container.querySelector(`[data-node-id="${note.id}"]`)!
-    act(() => { fireEvent.pointerDown(element, { pointerId: 1, button: 0, clientX: 120, clientY: 120 }) })
-    act(() => { fireEvent.pointerUp(element, { pointerId: 1, button: 0, clientX: 120, clientY: 120 }) })
-
-    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Delete note' })) })
+    chooseFromMenu(element, 'Delete note')
     expect(nodesOf(replicas)).toHaveLength(0)
     expect(replicas.snapshot().contents.get(note.contentId)?.archived_at).toBeTypeOf('number')
     const toast = screen.getByText(/Note deleted/).closest<HTMLElement>('[role="status"]')!
@@ -163,15 +173,13 @@ describe('Board', () => {
     expect(screen.getByText('call bank')).toBeTruthy()
   })
 
-  it('removes a selected document with its header button', () => {
+  it('removes a document from the board with its context menu', () => {
     const replicas = emptyBoard()
     const { container } = render(<Board replicas={replicas} />)
     placeNode('d', 100, 100)
     const [doc] = nodesOf(replicas)
     const element = container.querySelector(`[data-node-id="${doc.id}"]`)!
-    act(() => { fireEvent.pointerDown(element, { pointerId: 1, button: 0, clientX: 120, clientY: 120 }) })
-    act(() => { fireEvent.pointerUp(element, { pointerId: 1, button: 0, clientX: 120, clientY: 120 }) })
-    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Remove from board' })) })
+    chooseFromMenu(element, 'Remove from board')
     expect(nodesOf(replicas)).toHaveLength(0)
     expect(replicas.snapshot().contents.get(doc.contentId)?.archived_at).toBeUndefined()
   })
@@ -200,14 +208,63 @@ describe('Board', () => {
     expect(nodesOf(replicas)[0]).toMatchObject({ w: node.w + 40, h: node.h + 30 })
   })
 
-  it('toggles a doc between minimized and expanded with the header button and Space', () => {
+  it('toggles a doc between minimized and expanded from the context menu', () => {
     const replicas = emptyBoard()
-    render(<Board replicas={replicas} />)
+    const { container } = render(<Board replicas={replicas} />)
     placeNode('d', 100, 100)
-    fireEvent.click(screen.getByRole('button', { name: 'Expand document' }))
+    const element = nodeElement(container, nodesOf(replicas)[0].id)
+    chooseFromMenu(element, 'Expand')
     expect(nodesOf(replicas)[0].mode).toBe('expanded')
-    fireEvent.click(screen.getByRole('button', { name: 'Minimize document' }))
+    chooseFromMenu(element, 'Minimize')
     expect(nodesOf(replicas)[0].mode).toBe('minimized')
+  })
+
+  it('opens a minimized document in focus on double-click, and leaves an expanded editor alone', () => {
+    const replicas = emptyBoard()
+    const { container } = render(<Board replicas={replicas} />)
+    placeNode('d', 100, 100)
+    const element = nodeElement(container, nodesOf(replicas)[0].id)
+    fireEvent.doubleClick(element.querySelector('.node__preview')!)
+    expect(document.querySelector('.focus-panel')).toBeTruthy()
+    cleanup()
+    const expanded = emptyBoard()
+    expanded.toggleNodeMode(expanded.createNode('doc', 100, 100))
+    const second = render(<Board replicas={expanded} />)
+    fireEvent.doubleClick(second.container.querySelector('.ProseMirror')!)
+    expect(document.querySelector('.focus-panel')).toBeNull()
+  })
+
+  it('offers each node kind its own actions and closes on Escape or an outside press', () => {
+    const replicas = emptyBoard()
+    const { container } = render(<Board replicas={replicas} />)
+    placeNode('d', 100, 100)
+    placeNode('n', 500, 100)
+    const [doc, note] = nodesOf(replicas)
+    openMenu(nodeElement(container, doc.id))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Open in focusEnter', 'ExpandSpace', 'Remove from boardDel'])
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    expect(screen.queryByRole('menu')).toBeNull()
+    openMenu(nodeElement(container, note.id))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['EditEnter', 'Convert to document', 'Delete noteDel'])
+    fireEvent.pointerDown(container.querySelector('.context-menu__backdrop')!)
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('converts a note to a document from its context menu', () => {
+    const replicas = emptyBoard()
+    const { container } = render(<Board replicas={replicas} />)
+    placeNode('n', 100, 100)
+    chooseFromMenu(nodeElement(container, nodesOf(replicas)[0].id), 'Convert to document')
+    expect(container.querySelector('.node--doc')).toBeTruthy()
+  })
+
+  it('resets the zoom to 100% when the zoom chip is double-clicked', () => {
+    const replicas = emptyBoard()
+    rememberLeftView(replicas.snapshot().id, { x: 0, y: 0, scale: 2.5 })
+    render(<Board replicas={replicas} />)
+    expect(screen.getByLabelText('Zoom').textContent).toBe('250%')
+    act(() => { fireEvent.doubleClick(screen.getByLabelText('Zoom')) })
+    expect(screen.getByLabelText('Zoom').textContent).toBe('100%')
   })
 
   it('connects two nodes with the Connection tool and edits the label', () => {

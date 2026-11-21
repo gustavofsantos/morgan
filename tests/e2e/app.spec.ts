@@ -80,7 +80,8 @@ test('a doc is edited in the live editor, split into blocks, and persists across
   await page.keyboard.press('d')
   await page.mouse.click(300, 200)
   const doc = page.getByRole('article', { name: 'Untitled document' })
-  await doc.getByRole('button', { name: 'Expand document' }).click()
+  await doc.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /^Expand/ }).click()
   const editor = page.getByRole('textbox', { name: 'Document body' })
   await editor.click()
   // Zoom the canvas away from 100% so click-to-cursor placement is checked under the CSS transform.
@@ -114,7 +115,7 @@ test('focus supports custom blocks, inline formatting, and document comments', a
   await page.keyboard.press('d')
   await page.mouse.click(300, 200)
   const card = page.getByRole('article', { name: 'Untitled document' })
-  await card.getByRole('button', { name: 'Open in focus' }).click()
+  await card.locator('.node__header').dblclick()
   const focus = page.getByRole('article', { name: 'Untitled, in focus' })
   await expect(focus).toHaveCSS('animation-name', 'focus-enter')
   const revision = focus.getByText(/^Rev [a-f0-9]{7}/)
@@ -141,7 +142,7 @@ test('focus supports custom blocks, inline formatting, and document comments', a
   await expect(focus.getByText('Revisit next week')).toBeVisible()
   await expect.poll(async () => (await mcpCall('doc.read', { doc_id: docId })).threads.length).toBe(1)
   await page.reload()
-  await page.getByRole('article', { name: 'Untitled document' }).getByRole('button', { name: 'Open in focus' }).click()
+  await page.getByRole('article', { name: 'Untitled document' }).locator('.node__header').dblclick()
   await expect(editor.locator('strong')).toHaveText('Pick a direction')
   await expect(focus.getByRole('button', { name: 'Comments · 1' })).toBeVisible()
 })
@@ -158,8 +159,8 @@ test('a long document keeps the slash menu inside the focus scroll area', async 
     ops: Array.from({ length: 80 }, (_, index) => ({ op: 'insert', block_type: 'paragraph', text: `Paragraph ${index + 1}` })),
   })
   await page.goto('/')
-  const openFocus = page.getByRole('article', { name: 'Project notes', exact: true }).getByRole('button', { name: 'Open in focus' })
-  await openFocus.press('Enter')
+  await page.getByRole('article', { name: 'Project notes', exact: true }).click()
+  await page.keyboard.press('Enter')
   const focus = page.getByRole('article', { name: 'Project notes, in focus' })
   await expect(focus).toHaveCSS('animation-name', 'none')
   const editor = focus.getByRole('textbox', { name: 'Document body' })
@@ -187,7 +188,7 @@ test('a long document keeps the slash menu inside the focus scroll area', async 
   await expect(focus.locator('.focus-panel__title')).toHaveCSS('outline-color', 'rgb(47, 91, 234)')
   await focus.getByRole('button', { name: 'Close focus' }).click()
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await openFocus.click()
+  await page.getByRole('article', { name: 'Project notes', exact: true }).locator('.node__header').dblclick()
   await expect(focus).toHaveCSS('animation-name', 'none')
 })
 
@@ -199,7 +200,7 @@ test('an MCP writer’s cursor appears in the open editor and expires', async ({
   const docId = listed.nodes.find((node: { text: string }) => node.text === 'Project notes').content_id
   const doc = await mcpCall('doc.read', { doc_id: docId })
   const card = page.getByRole('article', { name: 'Project notes', exact: true })
-  await card.getByRole('button', { name: 'Open in focus' }).click()
+  await card.locator('.node__header').dblclick()
   await mcpCall('doc.set_presence', {
     doc_id: docId, session_id: 'e2e-writer', writer_name: 'Test agent',
     block_id: doc.blocks[0].id, anchor: 0, head: 7,
@@ -225,7 +226,8 @@ test('both editors move the same block and undo keeps an MCP edit and comment', 
     body: 'Keep this heading',
   })
   const card = page.getByRole('article', { name: 'Project notes', exact: true })
-  await card.getByRole('button', { name: 'Expand document' }).click()
+  await card.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /^Expand/ }).click()
   const expanded = card.getByRole('textbox', { name: 'Document body' })
   const ids = (editor: typeof expanded) => editor.locator(':scope > [data-block-id]').evaluateAll(
     (blocks) => blocks.map((block) => block.getAttribute('data-block-id')),
@@ -245,7 +247,7 @@ test('both editors move the same block and undo keeps an MCP edit and comment', 
   await expect(expanded.locator('h1')).toContainText(headingText)
   await expect(expanded.locator('h1').getByRole('button', { name: '1 comments' })).toBeVisible()
 
-  await card.getByRole('button', { name: 'Open in focus' }).click()
+  await card.locator('.node__header').dblclick()
   const focused = page.getByRole('article', { name: 'Project notes, in focus' }).getByRole('textbox', { name: 'Document body' })
   await focused.locator(`[data-block-id="${paragraph.id}"]`).click()
   await page.keyboard.press('Alt+Shift+ArrowUp')

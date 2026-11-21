@@ -64,12 +64,14 @@ export type DoubleClickFacts = {
   onDocHeader: boolean
 }
 
-export type DoubleClickAction = { type: 'TOGGLE_MODE'; id: string } | { type: 'EDIT_POSTIT'; id: string }
+export type DoubleClickAction = { type: 'OPEN_FOCUS'; id: string } | { type: 'EDIT_POSTIT'; id: string }
 
 export function doubleClickAction(facts: DoubleClickFacts, state: Pick<BoardState, 'tool' | 'spaceHeld' | 'node'>): DoubleClickAction | null {
   if (state.tool !== 'pointer' || state.spaceHeld || facts.onChrome || !facts.nodeId) return null
-  if (facts.onDocHeader) return { type: 'TOGGLE_MODE', id: facts.nodeId }
   const node = state.node(facts.nodeId)
+  // A minimized document opens from anywhere on it; an expanded one only from its header,
+  // since a double-click in its editor selects a word.
+  if (node?.kind === 'doc') return facts.onDocHeader || node.mode === 'minimized' ? { type: 'OPEN_FOCUS', id: node.id } : null
   return node?.kind === 'postit' && node.contentLoaded ? { type: 'EDIT_POSTIT', id: node.id } : null
 }
 

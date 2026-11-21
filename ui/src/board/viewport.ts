@@ -27,6 +27,7 @@ type Events =
   | { type: 'POINTER_DOWN'; px: number; py: number; button: number; target: PressTarget; shift?: boolean }
   | { type: 'POINTER_MOVE'; px: number; py: number }
   | { type: 'CANVAS_CLICK'; px: number; py: number }
+  | { type: 'RESET_ZOOM'; px: number; py: number }
   | { type: 'ESCAPE' }
   | { type: 'SET_VIEW'; view: View }
   | { type: 'POINTER_UP' }
@@ -91,6 +92,7 @@ export const viewportMachine = setup({
   context: ({ input }) => ({ view: input.view, tool: 'pointer', spaceHeld: false, last: { px: 0, py: 0 } }),
   on: {
     WHEEL: { actions: 'wheel' },
+    RESET_ZOOM: { actions: assign(({ context, event }) => (event.type === 'RESET_ZOOM' ? { view: zoomAt(context.view, 1 / context.view.scale, event.px, event.py) } : {})) },
     SET_VIEW: { actions: assign(({ event }) => ({ view: event.view })) },
     SELECT_TOOL: { actions: 'selectTool' },
     ESCAPE: { actions: assign({ tool: 'pointer' }) },

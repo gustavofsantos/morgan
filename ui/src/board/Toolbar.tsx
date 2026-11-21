@@ -41,7 +41,17 @@ export function Toolbar({ actor, selectComment }: { actor: ViewportActor; select
 export function ZoomLabel({ actor }: { actor: ViewportActor }) {
   const percent = useSelector(actor, (s) => Math.round(s.context.view.scale * 100))
   return (
-    <output className="board__chip board__zoom" aria-label="Zoom" data-board-chrome>
+    <output
+      className="board__chip board__zoom"
+      aria-label="Zoom"
+      title="Double-click to reset to 100%"
+      data-board-chrome
+      onDoubleClick={(event) => {
+        // Reset around the middle of the board, so what is in the centre stays there.
+        const board = event.currentTarget.closest('.board')
+        actor.send({ type: 'RESET_ZOOM', px: (board?.clientWidth ?? 0) / 2, py: (board?.clientHeight ?? 0) / 2 })
+      }}
+    >
       {percent}%
     </output>
   )

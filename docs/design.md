@@ -164,7 +164,8 @@ artboards.
   tags ›"), never on the title chip. Escape closes it. A `Whiteboards /` crumb in front of the chip
   leaves for Home (Ctrl or ⌘ with Shift and H does the same). The breadcrumb `Board / View` is not
   built: only the crumb to Home is.
-- **Zoom chip** top-right: mono 12 px percentage.
+- **Zoom chip** top-right: mono 12 px percentage. Double-click resets the zoom to 100% around the
+  centre of the board.
 - **Error chip** top-centre, `danger` text; only shown when a save fails.
 - **Toolbar** bottom-centre, 16 px from the bottom, 56 px tall, radius 14: Pointer (V), Hand (H) |
   Document (D), Connection (C), Post-it (N), then the launcher trigger `⌘K Find or run…` pushed
@@ -180,11 +181,28 @@ artboards.
 - Long content: the board title chip truncates with an ellipsis (full title in the tooltip); node
   titles truncate; post-it text wraps anywhere and is clipped by the node.
 
+### Context menu
+
+Right-click (or the context-menu key) on a node selects it and opens a menu at the pointer; this
+replaces buttons on nodes. 220 px wide, `surface`, 1 px `border-strong`, radius 12, shadow
+`0 8px 24px rgb(0 0 0 / 12%)`, padding 6. Rows 32 px, radius 8, 13 px text, the key hint in mono
+11 px `fg-muted` on the right; hover and focus use `surface-active`, focus-visible adds an inset
+2 px `accent`. The destructive row uses `#7A2A14`. The first row has focus; ↑ and ↓ move, Enter
+chooses, Escape or a press outside closes. On the board the webview's own menu never shows.
+
+| Target          | Rows                                                                |
+|-----------------|---------------------------------------------------------------------|
+| Document        | Open in focus (Enter), Expand or Minimize (Space), Remove from board (Del) |
+| Post-it         | Edit (Enter), Convert to document, Delete note (Del)                |
+
+Only the Pointer tool opens it. Board chrome (toolbar, chips, tags) keeps the default behaviour.
+
 ### Nodes
 
 Every node is minimized (preview) or expanded (live). A custom size replaces the default for
-that node's current mode. Double-click a document header or tap Space with one node selected to
-toggle its mode. Hold Space to pan, including when you start a drag immediately after pressing it.
+that node's current mode. Double-click a minimized document (anywhere on it) or an expanded one's
+header to open it in focus; tap Space with one node selected to toggle its mode. Right-click a node
+for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pan, including when you start a drag immediately after pressing it.
 
 | Node     | Minimized                          | Expanded                            |
 |----------|------------------------------------|-------------------------------------|
@@ -194,7 +212,7 @@ toggle its mode. Hold Space to pan, including when you start a drag immediately 
 | Record   | title + diff stats                 | Facts, claims, transcript (M4)      |
 
 - **Doc node, minimized:** `surface`, 1 px `border`, radius 10, padding 14/16, gap 10. Header: 14 px
-  doc icon + 13/600 title (ellipsis) + optional expand button (24 px, `surface-active`, radius 6).
+  doc icon + 13/600 title (ellipsis).
   Preview: the first three blocks that have text as 12 px `fg-muted` single lines (ellipsis; lists and
   quotes get a `• ` / `☐ ` / `“ ` marker, a table shows as "Table"); a doc with no text yet shows 6 px
   skeleton bars (`line`), varying widths. Footer pushed down: tag chips (`#area/topic`, 22 px,
@@ -219,15 +237,13 @@ toggle its mode. Hold Space to pan, including when you start a drag immediately 
 - **Post-it:** `postit-*` colours, radius 4, padding 14, 14 px/1.45, pre-wrap. Empty post-it shows a
   placeholder in `fg-muted`. Footer at the bottom: the same tag chips and `+ tag` as a document (see
   Document, minimized), so a post-it's tags read the same as a doc's. Autocomplete opens upward
-  inside the node. A failed add, remove or merge shows one `danger` line in the footer. When selected and not editing, "Convert to document" sits 8 px from
-  the bottom-left: 11 px text, 5 × 8 px padding, 6 px radius, `postit-border` and a `#FFF9DE` fill.
+  inside the node. A failed add, remove or merge shows one `danger` line in the footer.  "Convert to document" is in the context menu.
   Promotion keeps the content and placements in place; the first line becomes the title and the
   full note becomes the first paragraph. Every placement changes to a document while keeping
   its connections and tags.
 - **Removing (#106):** a note lives on its board; a document can sit on many boards or none.
-  Selecting a post-it shows "Delete note" next to "Convert to document" (same chip, `#FFF4F0` fill,
-  `#E8C4B8` border, `#7A2A14` text). Deleting a note archives its node and the note itself. A selected
-  document shows a `×` "Remove from board" button in its header; removing takes only the node off
+  The context menu offers "Delete note" on a post-it, which archives its node and the note itself, and
+  "Remove from board" on a document; removing takes only the node off
   this board, and the document stays in Knowledge. Delete or Backspace does the same for the
   selection. A toast (board chip, centred 88 px above the bottom, `Undo` button 28 px) says "Note
   deleted", "Document removed from board" or a count, for 8 s. Undo or ⌘Z restores exactly what that

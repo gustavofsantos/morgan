@@ -133,6 +133,12 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
     const selecting = primary && tool === 'pointer' && !edge
     const nodeId = node?.dataset.nodeId
     const connecting = primary && tool === 'connection' && !!nodeId
+    // A right-press on a node selects it, so the context menu acts on what it points at.
+    if (event.button === 2 && nodeId && !spaceHeld) {
+      const point = selectionPoint(position)
+      selection.send({ type: 'PRESS_NODE', point, id: nodeId, shift: false })
+      selection.send({ type: 'RELEASE', point })
+    }
     actor.send({
       type: 'POINTER_DOWN',
       button: event.button,

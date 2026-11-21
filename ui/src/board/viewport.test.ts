@@ -27,6 +27,16 @@ describe('viewport machine', () => {
     expect(after.y).toBeCloseTo(before.y)
   })
 
+  it('resets zoom to 100% around a point, keeping the world point under it', () => {
+    const actor = start({ x: 100, y: 50, scale: 2.5 })
+    const before = screenToWorld(view(actor), 400, 300)
+    actor.send({ type: 'RESET_ZOOM', px: 400, py: 300 })
+    expect(view(actor).scale).toBe(1)
+    const after = screenToWorld(view(actor), 400, 300)
+    expect(after.x).toBeCloseTo(before.x)
+    expect(after.y).toBeCloseTo(before.y)
+  })
+
   it('clamps zoom to 10%–400%', () => {
     const actor = start()
     for (let i = 0; i < 50; i++) actor.send({ type: 'WHEEL', dx: 0, dy: -500, zoom: true, px: 0, py: 0 })
