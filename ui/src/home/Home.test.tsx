@@ -102,7 +102,7 @@ describe('Home', () => {
 
     fireEvent.click(within(nav).getByRole('button', { name: /^billing\s*\d/ }))
     const list = screen.getByRole('list', { name: '#billing' })
-    expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(list).getAllByRole('button', { name: /^deep/ })).toHaveLength(1)
     expect(within(nav).getByRole('button', { name: /^billing\s*\d/ }).textContent).toContain('1')
     expect(within(nav).getByRole('button', { name: /^billing\s*\d/ }).getAttribute('aria-current')).toBe('page')
 
@@ -156,5 +156,18 @@ describe('Home', () => {
     render(<Home openBoard={vi.fn()} notice="That board could not open. You are in Whiteboards." />)
     expect(await screen.findByText('That board could not open. You are in Whiteboards.')).toBeTruthy()
     expect(await screen.findByRole('alert')).toBeTruthy()
+  })
+
+  it('shows a row\'s tags, and removes one from Edit tags', async () => {
+    const tagged = { b1: [{ id: 't1', path: 'billing' }] }
+    const tags = [tag('t1', 'billing')]
+    run.mockResolvedValue({ data: home([board('b1', { title: 'Roadmap' })], tagged, tags), createdId: null })
+    await show(home([board('b1', { title: 'Roadmap' })], tagged, tags))
+    expect(await screen.findByRole('list', { name: 'Tags of Roadmap' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Options for Roadmap' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Edit tags/ }))
+    expect(screen.getByRole('combobox', { name: 'Add tag to Roadmap' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove tag billing' }))
+    await waitFor(() => expect(run).toHaveBeenCalledWith({ kind: 'untag', boardId: 'b1', tagId: 't1' }))
   })
 })

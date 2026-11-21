@@ -48,6 +48,8 @@ describe('runHomeCommand', () => {
     [{ kind: 'rename', boardId: 'b1', title: 'Q3' } as const, 'rename_board', { boardId: 'b1', title: 'Q3' }],
     [{ kind: 'pin', boardId: 'b1', pinned: true } as const, 'set_board_pinned', { boardId: 'b1', pinned: true }],
     [{ kind: 'archive', boardId: 'b1', archived: true } as const, 'set_board_archived', { boardId: 'b1', archived: true }],
+    [{ kind: 'tag', boardId: 'b1', tagId: 't1' } as const, 'apply_tag', { targetId: 'b1', tagId: 't1' }],
+    [{ kind: 'untag', boardId: 'b1', tagId: 't1' } as const, 'remove_tag', { targetId: 'b1', tagId: 't1' }],
   ])('runs %j through the core and then lists the boards', async (command, name, args) => {
     call.mockImplementation(async () => [])
     const result = await runHomeCommand(command)

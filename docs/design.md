@@ -322,13 +322,13 @@ Wraps to a single column at phone width.
 Built (#27): the Organize nav has All whiteboards, Pinned, the tag tree (`#` + name + count of active
 boards under the tag, descendants included; parents collapse), Untagged and Archived. Rows are
 ordered pinned first, then by last change; "edited …" is relative to when the list was read.
-"New whiteboard" creates a board and opens it. The row menu has Rename, Pin or Unpin, and Archive or
-Unarchive. Home reloads while open when the store changes (MCP writes included). Leave Home from the
+"New whiteboard" creates a board and opens it. Each row shows its tags as chips (`TagChips`). The
+row menu has Rename, Edit tags ›, Pin or Unpin, and Archive or Unarchive; Edit tags shows the chips
+with a remove button each, and `TagInput` to add one (Escape ends it). Home reloads while open when the store changes (MCP writes included). Leave Home from the
 `Whiteboards /` crumb on a board, or Ctrl or ⌘ with Shift and H. The app still opens on the last
 board.
 Not built yet: the ⌘K trigger and the Knowledge tab; the Sort control (Recent, Name); the sketched
-thumbnail (a two-box placeholder stands in); row tag chips and "Edit tags ›" (waiting on the tag
-chip and input components, #28); Duplicate (follow-up issue).
+thumbnail (a two-box placeholder stands in); Duplicate (follow-up issue).
 States with no artboard: empty library, every board archived, and a filter with no results. Each is
 one line of `fg-muted` text under the title; the artboard shows only the populated grid.
 

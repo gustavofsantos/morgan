@@ -1,7 +1,7 @@
 // The core calls behind Home: load the boards and tags, run a board command, and watch the store's
 // change sequence. homeMachine takes these as actors; this file is what the app wires in.
 import { createBoard, latestChangeSeq, listBoards, renameBoard, setBoardArchived, setBoardPinned, type BoardInfo } from '../board/core'
-import { tagsOf, tagsTree, untaggedItems, type TagRef } from '../tags/core'
+import { applyTag, removeTag, tagsOf, tagsTree, untaggedItems, type TagRef } from '../tags/core'
 import { NEW_BOARD_TITLE, type HomeCommand } from './homeMachine'
 import type { HomeData } from './homeList'
 
@@ -20,10 +20,26 @@ export async function loadHome(): Promise<HomeData> {
 /** Runs one board command, then loads the list again. A create also reports the new board's id. */
 export async function runHomeCommand(command: HomeCommand): Promise<{ data: HomeData; createdId: string | null }> {
   let createdId: string | null = null
-  if (command.kind === 'create') createdId = (await createBoard(NEW_BOARD_TITLE)).board_id
-  else if (command.kind === 'rename') await renameBoard(command.boardId, command.title)
-  else if (command.kind === 'pin') await setBoardPinned(command.boardId, command.pinned)
-  else await setBoardArchived(command.boardId, command.archived)
+  switch (command.kind) {
+    case 'create':
+      createdId = (await createBoard(NEW_BOARD_TITLE)).board_id
+      break
+    case 'rename':
+      await renameBoard(command.boardId, command.title)
+      break
+    case 'pin':
+      await setBoardPinned(command.boardId, command.pinned)
+      break
+    case 'archive':
+      await setBoardArchived(command.boardId, command.archived)
+      break
+    case 'tag':
+      await applyTag(command.boardId, command.tagId)
+      break
+    case 'untag':
+      await removeTag(command.boardId, command.tagId)
+      break
+  }
   return { data: await loadHome(), createdId }
 }
 

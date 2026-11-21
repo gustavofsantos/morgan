@@ -12,6 +12,8 @@ export type HomeCommand =
   | { kind: 'rename'; boardId: string; title: string }
   | { kind: 'pin'; boardId: string; pinned: boolean }
   | { kind: 'archive'; boardId: string; archived: boolean }
+  | { kind: 'tag'; boardId: string; tagId: string }
+  | { kind: 'untag'; boardId: string; tagId: string }
 
 export type HomeContext = {
   data: HomeData
@@ -21,6 +23,8 @@ export type HomeContext = {
   /** The board whose row menu is open. */
   menuFor: string | null
   renamingId: string | null
+  /** The board whose tags are being edited on its row, if any. */
+  tagEditFor: string | null
   pending: HomeCommand | null
   /** A change arrived during a load, so the list is loaded again once it lands. */
   dirty: boolean
@@ -37,6 +41,8 @@ export type HomeEvent =
   | { type: 'MENU'; boardId: string | null }
   | { type: 'RENAME_START'; boardId: string }
   | { type: 'RENAME_CANCEL' }
+  | { type: 'TAGS_START'; boardId: string }
+  | { type: 'TAGS_CANCEL' }
 
 export const EMPTY_HOME: HomeData = { boards: [], tags: [], tagsByBoard: new Map(), untagged: new Set(), loadedAt: 0 }
 
@@ -65,6 +71,7 @@ export const homeMachine = setup({
     collapsed: [],
     menuFor: null,
     renamingId: null,
+    tagEditFor: null,
     pending: null,
     dirty: false,
     error: '',
@@ -85,6 +92,8 @@ export const homeMachine = setup({
     MENU: { actions: assign({ menuFor: ({ event }) => event.boardId }) },
     RENAME_START: { actions: assign({ renamingId: ({ event }) => event.boardId, menuFor: null, error: '' }) },
     RENAME_CANCEL: { actions: assign({ renamingId: null }) },
+    TAGS_START: { actions: assign({ tagEditFor: ({ event }) => event.boardId, menuFor: null, renamingId: null, error: '' }) },
+    TAGS_CANCEL: { actions: assign({ tagEditFor: null }) },
   },
   states: {
     loading: {

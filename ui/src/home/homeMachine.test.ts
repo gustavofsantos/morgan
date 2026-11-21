@@ -134,6 +134,28 @@ describe('home machine', () => {
     expect(actor.getSnapshot().context.renamingId).toBeNull()
   })
 
+  it('opens the tag editor for one row, and closes it', async () => {
+    const { actor } = start()
+    await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))
+    actor.send({ type: 'MENU', boardId: 'b1' })
+    actor.send({ type: 'TAGS_START', boardId: 'b1' })
+    expect(actor.getSnapshot().context.tagEditFor).toBe('b1')
+    expect(actor.getSnapshot().context.menuFor).toBeNull()
+    actor.send({ type: 'TAGS_CANCEL' })
+    expect(actor.getSnapshot().context.tagEditFor).toBeNull()
+  })
+
+  it('applies a tag through the command, and keeps the editor open', async () => {
+    const run = vi.fn<(command: HomeCommand) => Promise<{ data: HomeData; createdId: string | null }>>(async () => ({ data: data('Tagged'), createdId: null }))
+    const { actor } = start({ run })
+    await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))
+    actor.send({ type: 'TAGS_START', boardId: 'b1' })
+    actor.send({ type: 'COMMAND', command: { kind: 'tag', boardId: 'b1', tagId: 't1' } })
+    await vi.waitFor(() => expect(actor.getSnapshot().context.data.boards[0]?.title).toBe('Tagged'))
+    expect(run).toHaveBeenCalledWith({ kind: 'tag', boardId: 'b1', tagId: 't1' })
+    expect(actor.getSnapshot().context.tagEditFor).toBe('b1')
+  })
+
   it('stops watching the store when stopped', async () => {
     const stop = vi.fn()
     const { actor } = start({ watch: () => stop })

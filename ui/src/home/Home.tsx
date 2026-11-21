@@ -1,9 +1,13 @@
 // Whiteboards: every board, filtered from the Organize nav. The state is in homeMachine.ts and the
 // core calls in homeCore.ts; this file renders and sends events.
 import { useActorRef, useSelector } from '@xstate/react'
-import type { FormEvent } from 'react'
+import { useMemo, type FormEvent } from 'react'
 import { fromCallback, fromPromise } from 'xstate'
 import type { BoardInfo } from '../board/core'
+import { TagChips } from '../tags/TagChips'
+import { TagInput } from '../tags/TagInput'
+import type { TagRef } from '../tags/core'
+import { flattenTree } from '../tags/tagOptions'
 import { loadHome, runHomeCommand, watchChanges } from './homeCore'
 import { homeMachine, type HomeCommand, type HomeEvent } from './homeMachine'
 import { ALL_BOARDS, boardsFor, editedAgo, flattenTags, tagCount, type HomeData, type HomeFilter } from './homeList'
@@ -47,11 +51,13 @@ export function Home({ openBoard, notice = '' }: { openBoard: (boardId: string) 
   const menuFor = useSelector(actor, (state) => state.context.menuFor)
   const renamingId = useSelector(actor, (state) => state.context.renamingId)
   const error = useSelector(actor, (state) => state.context.error)
+  const tagEditFor = useSelector(actor, (state) => state.context.tagEditFor)
   const busy = useSelector(actor, (state) => state.matches('running'))
   const send = (event: HomeEvent) => actor.send(event)
 
   const shown = boardsFor(data, filter)
   const now = data.loadedAt
+  const allTags = useMemo(() => flattenTree(data.tags), [data.tags])
   const navItem = (target: HomeFilter, label: string, count: number) => (
     <button
       type="button"
@@ -129,12 +135,17 @@ export function Home({ openBoard, notice = '' }: { openBoard: (boardId: string) 
                   key={board.board_id}
                   board={board}
                   now={now}
+                  tags={data.tagsByBoard.get(board.board_id) ?? []}
+                  allTags={allTags}
+                  editingTags={tagEditFor === board.board_id}
                   menuOpen={menuFor === board.board_id}
                   renaming={renamingId === board.board_id}
                   busy={busy}
                   onOpen={() => openBoard(board.board_id)}
                   onMenu={(open) => send({ type: 'MENU', boardId: open ? board.board_id : null })}
                   onRename={() => send({ type: 'RENAME_START', boardId: board.board_id })}
+                  onEditTags={() => send({ type: 'TAGS_START', boardId: board.board_id })}
+                  onTagsDone={() => send({ type: 'TAGS_CANCEL' })}
                   onCancelRename={() => send({ type: 'RENAME_CANCEL' })}
                   onCommand={(command) => send({ type: 'COMMAND', command })}
                 />
@@ -150,23 +161,35 @@ export function Home({ openBoard, notice = '' }: { openBoard: (boardId: string) 
 function BoardRow({
   board,
   now,
+  tags,
+  allTags,
+  editingTags,
   menuOpen,
   renaming,
   busy,
   onOpen,
   onMenu,
   onRename,
+  onEditTags,
+  onTagsDone,
   onCancelRename,
   onCommand,
 }: {
   board: BoardInfo
   now: number
+  /** The board's direct tags. */
+  tags: readonly TagRef[]
+  /** Every active tag, flattened, for the tag input. */
+  allTags: readonly TagRef[]
+  editingTags: boolean
   menuOpen: boolean
   renaming: boolean
   busy: boolean
   onOpen: () => void
   onMenu: (open: boolean) => void
   onRename: () => void
+  onEditTags: () => void
+  onTagsDone: () => void
   onCancelRename: () => void
   onCommand: (command: HomeCommand) => void
 }) {
@@ -235,6 +258,9 @@ function BoardRow({
                 }}
               >
                 <button type="button" role="menuitem" onClick={onRename}>Rename</button>
+                <button type="button" role="menuitem" disabled={busy} onClick={onEditTags}>
+                  Edit tags <span aria-hidden="true">›</span>
+                </button>
                 <button
                   type="button"
                   role="menuitem"
@@ -254,6 +280,24 @@ function BoardRow({
                 </button>
               </div>
             </>
+          ) : null}
+        </div>
+      )}
+      {renaming ? null : (
+        <div className="home-row__tags">
+          <TagChips
+            tags={tags}
+            label={`Tags of ${board.title}`}
+            {...(editingTags ? { onRemove: (tag: TagRef) => onCommand({ kind: 'untag', boardId: board.board_id, tagId: tag.id }) } : {})}
+          />
+          {editingTags ? (
+            <TagInput
+              tags={allTags}
+              applied={tags}
+              label={`Add tag to ${board.title}`}
+              onChoose={(tag) => onCommand({ kind: 'tag', boardId: board.board_id, tagId: tag.id })}
+              onCancel={onTagsDone}
+            />
           ) : null}
         </div>
       )}

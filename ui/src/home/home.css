@@ -117,6 +117,7 @@
 .home-row {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -165,6 +166,9 @@
 }
 .home-row__meta { color: var(--fg-muted); font-size: 12px; }
 .home-row__menu-wrap { position: relative; flex: none; padding: 8px 8px 0 0; }
+/* Full-width line under the name: chips, and the tag input while editing. Hidden when empty. */
+.home-row__tags { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; }
+.home-row__tags:empty { display: none; }
 .home-row__menu {
   width: 32px;
   height: 32px;
