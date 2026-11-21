@@ -54,6 +54,21 @@ function Message({ prompt, tag }: { prompt: Prompt; tag?: 'queued' | 'cancelled'
   )
 }
 
+/**
+ * Keys for a list that only grows at its end, where a position names an entry for good. A queue
+ * shrinks at its head, so there the key is the text and how many equal messages came before it.
+ */
+function keyed<T>(list: readonly T[], kind: 'item' | 'queued' | 'cancelled') {
+  const seen = new Map<string, number>()
+  return list.map((item, index) => {
+    if (kind === 'item') return { key: `${kind}-${index}`, item, index }
+    const text = (item as Prompt).text
+    const count = seen.get(text) ?? 0
+    seen.set(text, count + 1)
+    return { key: `${kind}-${count}-${text}`, item, index }
+  })
+}
+
 function Transcript({ view, name }: { view: SessionView; name: string }) {
   const streaming = Object.entries(view.partial)
   const empty = view.items.length === 0 && streaming.length === 0 && view.queued.length === 0 && view.cancelled.length === 0
@@ -67,22 +82,22 @@ function Transcript({ view, name }: { view: SessionView; name: string }) {
   }
   return (
     <>
-      {view.items.map((item, index) => {
-        if ('User' in item) return <Message key={index} prompt={item.User} />
+      {keyed(view.items, 'item').map(({ key, item, index }) => {
+        if ('User' in item) return <Message key={key} prompt={item.User} />
         if ('Assistant' in item) {
           if ('ToolCall' in item.Assistant) {
             const call = item.Assistant.ToolCall
             const status = toolStatus(view, call.id, index)
             return (
-              <div key={index} className="agent-tool">
+              <div key={key} className="agent-tool">
                 <code>{call.name}</code>
                 <span data-outcome={status}>{status === 'running' ? 'Running' : status === 'error' ? 'Failed' : 'Done'}</span>
               </div>
             )
           }
-          return <Assistant key={index} item={item.Assistant} name={name} />
+          return <Assistant key={key} item={item.Assistant} name={name} />
         }
-        if ('Notice' in item) return <p key={index} className="agent-notice">{item.Notice}</p>
+        if ('Notice' in item) return <p key={key} className="agent-notice">{item.Notice}</p>
         return null
       })}
       {streaming.map(([id, text]) => (
@@ -91,8 +106,8 @@ function Transcript({ view, name }: { view: SessionView; name: string }) {
           <p className="agent-streaming">{text}</p>
         </article>
       ))}
-      {view.queued.map((prompt, index) => <Message key={`q${index}`} prompt={prompt} tag="queued" />)}
-      {view.cancelled.map((prompt, index) => <Message key={`c${index}`} prompt={prompt} tag="cancelled" />)}
+      {keyed(view.queued, 'queued').map(({ key, item }) => <Message key={key} prompt={item} tag="queued" />)}
+      {keyed(view.cancelled, 'cancelled').map(({ key, item }) => <Message key={key} prompt={item} tag="cancelled" />)}
     </>
   )
 }
@@ -143,10 +158,10 @@ export function SessionWorkspace({ title, stream, composer, onCollapse, orbRef }
       <header className="agent-header">
         <span className="agent-mark" aria-hidden="true" />
         <h1 id={headingId} tabIndex={-1} ref={headingRef}>{title}</h1>
-        <span className="agent-run-status" role="status">
+        <output className="agent-run-status">
           <i className="agent-status-dot" aria-hidden="true" />
           <span>{RUN_LABEL[state]}</span>
-        </span>
+        </output>
         <button type="button" className="agent-icon-button" aria-label="Collapse session" title="Collapse session (Esc)" onClick={() => { onCollapse(); orbRef.current?.focus() }}>
           <MinimizeIcon size={16} />
         </button>
