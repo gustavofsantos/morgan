@@ -2,6 +2,7 @@
 
 pub mod agent;
 pub mod chatgpt;
+pub mod credentials;
 pub mod responses;
 pub mod scripted;
 

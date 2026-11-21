@@ -18,6 +18,9 @@ thiserror = "2"
 tracing = "0.1"
 tokio = { version = "1.54.1", features = ["net", "sync", "time", "macros"] }
 
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs", "process"] }
+
 [dev-dependencies]
 anyhow = "1.0.104"
 open = "5"
