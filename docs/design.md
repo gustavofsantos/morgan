@@ -334,8 +334,26 @@ with a remove button each, and `TagInput` to add one (Escape ends it). Home relo
 board.
 Not built yet: the ⌘K trigger and the Knowledge tab; the Sort control (Recent, Name); the sketched
 thumbnail (a two-box placeholder stands in).
-States with no artboard: empty library, every board archived, and a filter with no results. Each is
-one line of `fg-muted` text under the title; the artboard shows only the populated grid.
+States (the state frames below the Home artboard, in `Home.dc.html`; the preview stacks them under
+it). Each list state is one `fg-muted` 13 px line with one outlined 32 px action (`surface` fill,
+`border-strong`, radius 8), in place of the list:
+- **Empty library** (no boards): "No whiteboards yet. Start with an empty canvas." + `New whiteboard`.
+- **Every board archived** (All is empty, Archived is not): "Every whiteboard is archived." + `View archived`.
+- **Filter with no results** (a tag, Pinned or Untagged): "No whiteboards tagged #path." / "Nothing
+  pinned yet. Pin a whiteboard from its menu." / "Every whiteboard has a tag." + `Show all`. Archived
+  with none: "No archived whiteboards." with `Show all`.
+- **Load error** (the list never loaded): `danger` alert, "Whiteboards could not be read.", the error
+  detail in `danger` 12 px, and `Try again` (outlined) under it. Replaces the list and the empty line.
+- **Command error** (a rename, tag or board command failed on a loaded list): one `danger` line under
+  the title; the list stays.
+- **Many boards, long names:** a board name is one line with an ellipsis; its full name is the title.
+  Its tag chips wrap, and a long chip path shows its last two segments (`…/subsystem/leaf-name`), with
+  the full path in the title.
+
+Tag tree (left nav): a row indents 14 px per level, capped at three levels (42 px), so deep rows keep
+their width. A name ellipsizes and its title is the full path (`a/b/c/d/e`); the `#` count stays
+right-aligned and never shrinks. The same shortened chip and full title appear on board rows, and
+autocomplete rows show the full path with an ellipsis and title.
 
 ### Knowledge library
 

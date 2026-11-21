@@ -86,8 +86,10 @@
 .home-nav__count { margin-left: auto; font-size: 12px; color: var(--fg-muted); }
 .home-nav__heading { margin: 0; padding: 18px 10px 6px; color: var(--fg-muted); font-size: 11px; font-weight: 600; }
 .home-nav__tags { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
-.home-nav__tag { display: flex; align-items: center; gap: 2px; }
-.home-nav__tag .home-nav__item { flex: 1; height: 32px; font-size: 13px; }
+.home-nav__tag { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.home-nav__tag .home-nav__item { flex: 1; min-width: 0; height: 32px; font-size: 13px; }
+.home-nav__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-nav__tag .home-nav__count, .home-nav__item .home-nav__count { flex: none; }
 .home-nav__twist {
   width: 20px;
   height: 24px;
@@ -104,7 +106,31 @@
 .home__title { margin: 0 0 16px; font-size: 20px; font-weight: 600; }
 .home__notice { display: block; margin: 0 0 12px; color: var(--fg-muted); font-size: 13px; }
 .home__error { margin: 0 0 12px; color: var(--danger); font-size: 13px; }
-.home__empty { margin: 24px 0; color: var(--fg-muted); font-size: 13px; }
+.home-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 24px 0;
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+.home-empty__text { margin: 0; }
+.home-empty__detail { flex: 1 1 100%; margin: 0; overflow-wrap: anywhere; font-size: 12px; }
+.home-empty__action {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg);
+  font-weight: 500;
+  cursor: pointer;
+}
+.home-empty__action:hover { background: var(--surface-hover); }
+.home-empty__action:disabled { color: var(--connector); cursor: default; }
+.home-empty--error { color: var(--danger); }
+.home-empty--error .home-empty__text { color: var(--fg); font-weight: 600; }
 
 .home-list {
   display: grid;
@@ -154,7 +180,8 @@
 .home-row__shape--a { left: 14%; top: 18%; width: 34%; height: 30%; }
 .home-row__shape--b { left: 52%; top: 52%; width: 28%; height: 24%; }
 .home-row__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.home-row__name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.home-row__name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; }
+.home-row__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-row__pin {
   flex: none;
   padding: 0 6px;

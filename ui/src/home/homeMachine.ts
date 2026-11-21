@@ -44,6 +44,7 @@ export type HomeEvent =
   | { type: 'RENAME_CANCEL' }
   | { type: 'TAGS_START'; boardId: string }
   | { type: 'TAGS_CANCEL' }
+  | { type: 'RETRY' }
 
 export const EMPTY_HOME: HomeData = { boards: [], tags: [], tagsByBoard: new Map(), untagged: new Set(), loadedAt: 0 }
 
@@ -112,6 +113,8 @@ export const homeMachine = setup({
       on: {
         CHANGED: { target: 'refreshing', actions: assign({ dirty: false }) },
         COMMAND: { target: 'running', actions: assign({ pending: ({ event }) => event.command, error: '' }) },
+        // Reloads the list after a load that failed. The error stays until the next load lands.
+        RETRY: { target: 'loading' },
       },
     },
     refreshing: {

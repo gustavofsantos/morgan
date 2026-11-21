@@ -41,6 +41,17 @@ describe('home machine', () => {
     expect(actor.getSnapshot().context.data.boards).toEqual([])
   })
 
+  it('retries a failed load, and clears the error when it lands', async () => {
+    let fail = true
+    const { actor } = start({ load: async () => { if (fail) throw new Error('store locked'); return data('Back') } })
+    await vi.waitFor(() => expect(actor.getSnapshot().context.error).toContain('store locked'))
+    fail = false
+    actor.send({ type: 'RETRY' })
+    await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))
+    expect(actor.getSnapshot().context.data.boards[0]?.title).toBe('Back')
+    expect(actor.getSnapshot().context.error).toBe('')
+  })
+
   it('reloads when the store changes while Home is open', async () => {
     let calls = 0
     let fire: () => void = () => undefined

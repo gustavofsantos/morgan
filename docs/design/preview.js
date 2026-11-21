@@ -33,12 +33,19 @@ bar.append(
 );
 artboard.before(bar, viewport);
 viewport.append(artboard);
+// State frames (`[data-state-frames]`) sit under the artboard, stacked, at the artboard's scale.
+const stateFrames = document.querySelector('[data-state-frames]');
+if (stateFrames) {
+  viewport.classList.add('preview-viewport--stacked');
+  viewport.append(stateFrames);
+}
 
 function fit() {
   const width = viewport.clientWidth - 24;
   const height = viewport.clientHeight - 24;
   const scale = Math.max(.01, Math.min(1, width / artboard.dataset.width, height / artboard.dataset.height));
   artboard.style.zoom = sizing.value === 'actual' ? '1' : String(scale);
+  if (stateFrames) stateFrames.style.zoom = artboard.style.zoom;
 }
 
 new ResizeObserver(fit).observe(viewport);

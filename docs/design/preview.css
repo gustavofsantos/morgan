@@ -65,6 +65,8 @@ button:disabled { cursor: default; opacity: .5; }
 .preview-bar button:last-child { margin-left: auto; }
 .preview-viewport { flex: 1; min-height: 0; overflow: auto; display: flex; padding: 12px; }
 .preview-viewport > #artboard { flex: none; margin: auto; }
+.preview-viewport--stacked { flex-direction: column; align-items: center; }
+.preview-viewport--stacked > #artboard { margin: 0; }
 body:has(.preview-bar) { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 #artboard { isolation: isolate; overflow: hidden; }
 dialog {

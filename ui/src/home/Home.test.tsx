@@ -64,20 +64,61 @@ describe('Home', () => {
     expect(openBoard).toHaveBeenCalledWith('b1')
   })
 
-  it('shows the empty state when there are no boards', async () => {
+  it('shows the empty library with a New whiteboard action when there are no boards', async () => {
     await show(home([]))
-    expect(await screen.findByText('No whiteboards yet. Start one with New whiteboard.')).toBeTruthy()
+    expect(await screen.findByText('No whiteboards yet. Start with an empty canvas.')).toBeTruthy()
+    expect(within(screen.getByRole('main')).getByRole('button', { name: 'New whiteboard' })).toBeTruthy()
   })
 
-  it('says every board is archived when all of them are', async () => {
-    await show(home([board('old', { archived_at: 5 })]))
-    expect(await screen.findByText('Every whiteboard is archived. Open Archived to restore one.')).toBeTruthy()
+  it('says every board is archived, and View archived shows them', async () => {
+    await show(home([board('old', { title: 'Old plan', archived_at: 5 })]))
+    expect(await screen.findByText('Every whiteboard is archived.')).toBeTruthy()
+    expect(screen.queryByRole('list', { name: 'All whiteboards' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'View archived' }))
+    expect(within(screen.getByRole('list', { name: 'Archived' })).getByRole('button', { name: /^Old plan/ })).toBeTruthy()
+  })
+
+  it('offers Show all from an empty tag, pinned or untagged filter', async () => {
+    await show(home([board('a')], {}, [tag('t1', 'research')]))
+    const nav = await screen.findByRole('navigation', { name: 'Organize' })
+    fireEvent.click(within(nav).getByRole('button', { name: /^Pinned/ }))
+    expect(await screen.findByText('Nothing pinned yet. Pin a whiteboard from its menu.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }))
+    expect(screen.getByRole('list', { name: 'All whiteboards' })).toBeTruthy()
+    fireEvent.click(within(nav).getByRole('button', { name: /research/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }))
+    expect(screen.getByRole('list', { name: 'All whiteboards' })).toBeTruthy()
+  })
+
+  it('says when the load failed, and Try again loads the list', async () => {
+    load.mockRejectedValueOnce(new Error('store locked'))
+    render(<Home openBoard={vi.fn()} />)
+    expect(await screen.findByText('Whiteboards could not be read.')).toBeTruthy()
+    expect(screen.getByText('store locked')).toBeTruthy()
+    load.mockResolvedValue(home([board('b1', { title: 'Roadmap' })]))
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('button', { name: /^Roadmap/ })).toBeTruthy()
+    expect(screen.queryByText('Whiteboards could not be read.')).toBeNull()
+  })
+
+  it('keeps long board names to one line, with the full name as the title', async () => {
+    const long = 'Quarterly ledger reconciliation for every subsidiary in the group, draft 7 (final-final)'
+    await show(home([board(long, { title: long })]))
+    const name = await screen.findByTitle(long)
+    expect(name.textContent).toBe(long)
+  })
+
+  it('shows the full tag path as the title of a deep tag in the nav', async () => {
+    const deep = [tag('d1', 'a/b/c/d/e', [])]
+    const tree = [tag('a', 'a', [tag('b', 'a/b', [tag('c', 'a/b/c', [tag('d', 'a/b/c/d', deep)])])])]
+    await show(home([board('x')], {}, tree))
+    expect(await screen.findByTitle('a/b/c/d/e')).toBeTruthy()
   })
 
   it('creates a whiteboard and opens it', async () => {
     run.mockResolvedValue({ data: home([board('new-id', { title: 'New whiteboard' })]), createdId: 'new-id' })
     const { openBoard } = await show(home([]))
-    fireEvent.click(await screen.findByRole('button', { name: 'New whiteboard' }))
+    fireEvent.click(within(await screen.findByRole('main')).getByRole('button', { name: 'New whiteboard' }))
     await waitFor(() => expect(openBoard).toHaveBeenCalledWith('new-id'))
     expect(run).toHaveBeenCalledWith({ kind: 'create' })
   })

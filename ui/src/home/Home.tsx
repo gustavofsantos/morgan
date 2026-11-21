@@ -8,6 +8,7 @@ import { TagChips } from '../tags/TagChips'
 import { TagInput } from '../tags/TagInput'
 import type { TagRef } from '../tags/core'
 import { flattenTree } from '../tags/tagOptions'
+import { navIndentPx } from '../tags/tagLabel'
 import { loadHome, runHomeCommand, watchChanges } from './homeCore'
 import { homeMachine, type HomeCommand, type HomeEvent } from './homeMachine'
 import { ALL_BOARDS, boardsFor, editedAgo, flattenTags, tagCount, type HomeData, type HomeFilter } from './homeList'
@@ -31,15 +32,25 @@ function titleOf(filter: HomeFilter): string {
   return 'All whiteboards'
 }
 
-/** The line shown when a filter lists nothing. Plain text, no illustration. */
-function emptyText(filter: HomeFilter, data: HomeData): string {
-  if (filter.kind === 'archived') return 'No archived whiteboards.'
-  if (filter.kind === 'pinned') return 'Nothing pinned yet. Pin a whiteboard from its menu.'
-  if (filter.kind === 'untagged') return 'Every whiteboard has a tag.'
-  if (filter.kind === 'tag') return `No whiteboards tagged #${filter.path}.`
-  if (data.boards.length > 0) return 'Every whiteboard is archived. Open Archived to restore one.'
-  return 'No whiteboards yet. Start one with New whiteboard.'
+/** What an empty list says, with the one action that fixes it. Plain text, no illustration. */
+export type EmptyAction = { kind: 'filter'; label: string; filter: HomeFilter } | { kind: 'create'; label: 'New whiteboard' }
+export type EmptyNote = { text: string; action: EmptyAction }
+
+const SHOW_ALL: EmptyAction = { kind: 'filter', label: 'Show all', filter: ALL_BOARDS }
+
+function emptyNote(filter: HomeFilter, data: HomeData): EmptyNote {
+  if (filter.kind === 'archived') return { text: 'No archived whiteboards.', action: SHOW_ALL }
+  if (filter.kind === 'pinned') return { text: 'Nothing pinned yet. Pin a whiteboard from its menu.', action: SHOW_ALL }
+  if (filter.kind === 'untagged') return { text: 'Every whiteboard has a tag.', action: SHOW_ALL }
+  if (filter.kind === 'tag') return { text: `No whiteboards tagged #${filter.path}.`, action: SHOW_ALL }
+  if (data.boards.length > 0) {
+    return { text: 'Every whiteboard is archived.', action: { kind: 'filter', label: 'View archived', filter: { kind: 'archived' } } }
+  }
+  return { text: 'No whiteboards yet. Start with an empty canvas.', action: { kind: 'create', label: 'New whiteboard' } }
 }
+
+/** The error text without the `Error: ` prefix that `String(error)` adds. */
+const plainError = (message: string) => message.replace(/^Error: /, '')
 
 const plural = (count: number, word: string) => `${count} ${count === 1 ? word : `${word}s`}`
 
@@ -51,6 +62,8 @@ export function Home({ openBoard, notice = '' }: { openBoard: (boardId: string) 
   const menuFor = useSelector(actor, (state) => state.context.menuFor)
   const renamingId = useSelector(actor, (state) => state.context.renamingId)
   const error = useSelector(actor, (state) => state.context.error)
+  // A list that never loaded has no data to show, so the load failure replaces the list.
+  const neverLoaded = data.loadedAt === 0 && error !== ''
   const tagEditFor = useSelector(actor, (state) => state.context.tagEditFor)
   const busy = useSelector(actor, (state) => state.matches('running'))
   const send = (event: HomeEvent) => actor.send(event)
@@ -90,7 +103,7 @@ export function Home({ openBoard, notice = '' }: { openBoard: (boardId: string) 
             {flattenTags(data.tags, new Set(collapsed)).map(({ node, depth, expanded }) => {
               const target: HomeFilter = { kind: 'tag', tagId: node.id, path: node.path }
               return (
-                <li key={node.id} className="home-nav__tag" style={{ paddingLeft: depth * 14 }}>
+                <li key={node.id} className="home-nav__tag" style={{ paddingLeft: navIndentPx(depth) }}>
                   {node.children.length > 0 ? (
                     <button
                       type="button"
@@ -111,7 +124,7 @@ export function Home({ openBoard, notice = '' }: { openBoard: (boardId: string) 
                     onClick={() => send({ type: 'FILTER', filter: target })}
                   >
                     <span className="home-nav__hash" aria-hidden="true">#</span>
-                    {node.name}
+                    <span className="home-nav__name" title={node.path}>{node.name}</span>
                     <span className="home-nav__count">{tagCount(data, node.path)}</span>
                   </button>
                 </li>
@@ -125,9 +138,22 @@ export function Home({ openBoard, notice = '' }: { openBoard: (boardId: string) 
         <main className="home__main">
           <h1 className="home__title">{titleOf(filter)}</h1>
           {notice ? <output className="home__notice">{notice}</output> : null}
-          {error ? <p className="home__error" role="alert">{error}</p> : null}
-          {shown.length === 0 ? (
-            <p className="home__empty">{emptyText(filter, data)}</p>
+          {error && !neverLoaded ? <p className="home__error" role="alert">{plainError(error)}</p> : null}
+          {neverLoaded ? (
+            <div className="home-empty home-empty--error" role="alert">
+              <p className="home-empty__text">Whiteboards could not be read.</p>
+              <p className="home-empty__detail">{plainError(error)}</p>
+              <button type="button" className="home-empty__action" onClick={() => send({ type: 'RETRY' })}>
+                Try again
+              </button>
+            </div>
+          ) : shown.length === 0 ? (
+            <EmptyList
+              note={emptyNote(filter, data)}
+              busy={busy}
+              onFilter={(target) => send({ type: 'FILTER', filter: target })}
+              onCreate={() => send({ type: 'COMMAND', command: { kind: 'create' } })}
+            />
           ) : (
             <ul className="home-list" aria-label={titleOf(filter)}>
               {shown.map((board) => (
@@ -154,6 +180,34 @@ export function Home({ openBoard, notice = '' }: { openBoard: (boardId: string) 
           )}
         </main>
       </div>
+    </div>
+  )
+}
+
+function EmptyList({
+  note,
+  busy,
+  onFilter,
+  onCreate,
+}: {
+  note: EmptyNote
+  busy: boolean
+  onFilter: (filter: HomeFilter) => void
+  onCreate: () => void
+}) {
+  const { action } = note
+  return (
+    <div className="home-empty">
+      <p className="home-empty__text">{note.text}</p>
+      {action.kind === 'create' ? (
+        <button type="button" className="home-empty__action" disabled={busy} onClick={onCreate}>
+          New whiteboard
+        </button>
+      ) : (
+        <button type="button" className="home-empty__action" onClick={() => onFilter(action.filter)}>
+          {action.label}
+        </button>
+      )}
     </div>
   )
 }
@@ -223,7 +277,7 @@ function BoardRow({
           </span>
           <span className="home-row__text">
             <span className="home-row__name">
-              {board.title}
+              <span className="home-row__title" title={board.title}>{board.title}</span>
               {board.pinned ? <span className="home-row__pin">Pinned</span> : null}
               {archived ? <span className="home-row__pin">Archived</span> : null}
             </span>
