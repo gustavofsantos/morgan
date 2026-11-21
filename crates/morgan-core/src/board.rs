@@ -9,7 +9,7 @@ use std::collections::HashMap;
 
 use automerge::{
     AutoCommit, ChangeHash, ObjId, ObjType, ROOT, ReadDoc, ScalarValue, Value,
-    transaction::Transactable,
+    transaction::{CommitOptions, Transactable},
 };
 
 use crate::fractional::{is_order_key, key_between};
@@ -181,6 +181,14 @@ impl TrackedDoc {
         Ok(())
     }
 
+    /// Commits local ops that are still pending, stamped with the current time, so the
+    /// change's timestamp (which `updated_at` reads) is when the core wrote it. Automerge
+    /// stamps 0 otherwise. A no-op when nothing is pending.
+    pub(crate) fn stamp_pending(&mut self) {
+        self.doc
+            .commit_with(CommitOptions::default().with_time(now_ms()));
+    }
+
     pub(crate) fn mark_saved(&mut self) {
         self.saved_heads = self.doc.get_heads();
         self.is_new = false;
@@ -193,6 +201,7 @@ pub struct Board {
 
 impl Board {
     pub(crate) fn create(title: &str) -> Result<Self> {
+        let title = clean_title(title)?;
         let mut doc = AutoCommit::new();
         let meta = doc.put_object(ROOT, "meta", ObjType::Map)?;
         doc.put(&meta, "title", title)?;
@@ -246,6 +255,59 @@ impl Board {
             .ok()
             .and_then(|meta| get_str(doc, &meta, "title"))
             .unwrap_or_default()
+    }
+
+    /// Renames the board. Titles are trimmed; an empty title is refused.
+    pub fn set_title(&mut self, title: &str) -> Result<()> {
+        let title = clean_title(title)?;
+        let meta = self.meta()?;
+        if get_str(&self.tracked.doc, &meta, "title").as_deref() != Some(title) {
+            self.tracked.doc.put(&meta, "title", title)?;
+        }
+        Ok(())
+    }
+
+    /// Pinned boards are listed first on Home. A board is unpinned until pinned.
+    pub fn pinned(&self) -> bool {
+        self.meta()
+            .ok()
+            .and_then(|meta| get_bool(&self.tracked.doc, &meta, "pinned"))
+            .unwrap_or(false)
+    }
+
+    pub fn set_pinned(&mut self, pinned: bool) -> Result<()> {
+        let meta = self.meta()?;
+        if self.pinned() != pinned {
+            self.tracked.doc.put(&meta, "pinned", pinned)?;
+        }
+        Ok(())
+    }
+
+    /// When the board was archived, in ms since the Unix epoch; `None` while active.
+    pub fn archived_at(&self) -> Option<i64> {
+        self.meta()
+            .ok()
+            .and_then(|meta| get_i64(&self.tracked.doc, &meta, "archived_at"))
+    }
+
+    /// Archives the board, or restores it. Archiving keeps every node and content doc.
+    pub fn set_archived(&mut self, archived: bool) -> Result<()> {
+        let meta = self.meta()?;
+        match (archived, self.archived_at()) {
+            (true, None) => self.tracked.doc.put(&meta, "archived_at", now_ms())?,
+            (false, Some(_)) => self.tracked.doc.delete(&meta, "archived_at")?,
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Active nodes on the board.
+    pub fn node_count(&self) -> usize {
+        self.nodes().len()
+    }
+
+    fn meta(&self) -> Result<ObjId> {
+        map_at(&self.tracked.doc, &ROOT, "meta")
     }
 
     pub fn move_node(&mut self, id: &str, x: f64, y: f64) -> Result<()> {
@@ -393,6 +455,15 @@ pub(crate) fn is_archived(doc: &AutoCommit, obj: &ObjId) -> bool {
     doc.get(obj, "archived_at").ok().flatten().is_some_and(|(value, _)| {
         !matches!(value, Value::Scalar(value) if matches!(value.as_ref(), ScalarValue::Null))
     })
+}
+
+/// Trims a board title; a title must have text.
+pub(crate) fn clean_title(title: &str) -> Result<&str> {
+    let title = title.trim();
+    if title.is_empty() {
+        return Err(Error::InvalidBoardEdit("a board needs a title".to_owned()));
+    }
+    Ok(title)
 }
 
 fn validate_position(x: f64, y: f64) -> Result<()> {
@@ -603,6 +674,27 @@ fn get_f64(doc: &AutoCommit, obj: &ObjId, key: &str) -> Option<f64> {
             ScalarValue::F64(v) => Some(*v),
             ScalarValue::Int(v) => Some(*v as f64),
             ScalarValue::Uint(v) => Some(*v as f64),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn get_bool(doc: &AutoCommit, obj: &ObjId, key: &str) -> Option<bool> {
+    match doc.get(obj, key).ok()?? {
+        (Value::Scalar(s), _) => match s.as_ref() {
+            ScalarValue::Boolean(v) => Some(*v),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn get_i64(doc: &AutoCommit, obj: &ObjId, key: &str) -> Option<i64> {
+    match doc.get(obj, key).ok()?? {
+        (Value::Scalar(s), _) => match s.as_ref() {
+            ScalarValue::Int(v) => Some(*v),
+            ScalarValue::Uint(v) => i64::try_from(*v).ok(),
             _ => None,
         },
         _ => None,

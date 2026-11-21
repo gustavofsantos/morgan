@@ -401,3 +401,58 @@ fn agents_read_and_update_the_same_settings_file_people_edit() {
     assert!(refused.contains("fix it by hand"), "{refused}");
     assert_eq!(std::fs::read_to_string(&config).unwrap(), "[canvas\n");
 }
+
+#[test]
+fn agents_list_create_rename_pin_archive_and_open_boards() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut mcp = Mcp::spawn(dir.path());
+    // The first read seeds the launch board.
+    let launch_id = mcp.tool("board.read", json!({}))["board_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    let listed = mcp.tool("boards.list", json!({}));
+    let launch = &listed["boards"][0];
+    assert_eq!(listed["boards"].as_array().unwrap().len(), 1);
+    assert_eq!(launch["board_id"], launch_id.as_str());
+    assert_eq!(launch["node_count"], 2);
+    assert_eq!(launch["pinned"], false);
+    assert!(launch["archived_at"].is_null());
+    assert!(launch["updated_at"].as_i64().unwrap() > 0);
+
+    let created = mcp.tool("boards.create", json!({"title": "  Roadmap "}));
+    let id = created["board_id"].as_str().unwrap().to_owned();
+    assert_eq!(created["title"], "Roadmap");
+    assert_eq!(created["node_count"], 0);
+    let untitled = mcp.tool("boards.create", json!({}));
+    assert_eq!(untitled["title"], "Untitled board");
+
+    let renamed = mcp.tool("boards.rename", json!({"board_id": id, "title": "Q3 plan"}));
+    assert_eq!(renamed["title"], "Q3 plan");
+    let pinned = mcp.tool("boards.pin", json!({"board_id": id, "pinned": true}));
+    assert_eq!(pinned["pinned"], true);
+    let archived = mcp.tool("boards.archive", json!({"board_id": id}));
+    assert!(archived["archived_at"].as_i64().unwrap() > 0);
+    let restored = mcp.tool("boards.unarchive", json!({"board_id": id}));
+    assert!(restored["archived_at"].is_null());
+    assert_eq!(restored["pinned"], true);
+
+    // Opening a board makes it the one board tools use when board_id is omitted.
+    assert_eq!(
+        mcp.tool("board.read", json!({}))["board_id"],
+        launch_id.as_str()
+    );
+    mcp.tool("boards.open", json!({"board_id": id}));
+    let read = mcp.tool("board.read", json!({}));
+    assert_eq!(read["board_id"], id.as_str());
+    assert_eq!(read["title"], "Q3 plan");
+
+    let blank = mcp.tool_refused("boards.rename", json!({"board_id": id, "title": "  "}));
+    assert!(blank.contains("a board needs a title"), "{blank}");
+    let missing = mcp.tool_refused(
+        "boards.pin",
+        json!({"board_id": "not-a-board", "pinned": true}),
+    );
+    assert!(missing.contains("not-a-board"), "{missing}");
+}

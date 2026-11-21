@@ -5,7 +5,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use morgan_core::{
     Error, Store,
-    board::{Connection, NodeKind, OpenedBoard},
+    board::{Board, Connection, NodeKind, OpenedBoard},
 };
 use rmcp::{
     ErrorData, ServerHandler, ServiceExt,
@@ -15,6 +15,9 @@ use rmcp::{
 use serde::{Deserialize, Serialize};
 
 use crate::doc_presence::{DocPresence, PublishPresence};
+use crate::mcp_boards::{
+    BoardIdArgs, BoardInfo, BoardList, CreateBoardArgs, PinBoardArgs, RenameBoardArgs,
+};
 use crate::mcp_doc::{CommentArgs, Commented, DocArgs, DocView, PatchArgs, ReplyArgs, ResolveArgs};
 use crate::mcp_settings::{SettingsUpdateArgs, SettingsView};
 
@@ -490,6 +493,104 @@ impl MorganMcp {
     }
 
     #[tool(
+        name = "boards.list",
+        description = "List every board with its title, pinned and archived state, node count and last change time"
+    )]
+    fn boards_list(&self) -> Result<Json<BoardList>, ErrorData> {
+        traced("boards.list", || {
+            let boards = self.store()?.list_boards().map_err(tool_error)?;
+            Ok(Json(BoardList {
+                boards: boards.into_iter().map(BoardInfo::from).collect(),
+            }))
+        })
+    }
+
+    #[tool(
+        name = "boards.create",
+        description = "Create an empty board. It is not opened; use boards.open to make it the launch board"
+    )]
+    fn boards_create(
+        &self,
+        Parameters(args): Parameters<CreateBoardArgs>,
+    ) -> Result<Json<BoardInfo>, ErrorData> {
+        traced("boards.create", || {
+            let title = args.title.as_deref().unwrap_or("Untitled board");
+            let mut store = self.store()?;
+            let board_id = store
+                .create_board(title)
+                .map_err(tool_error)?
+                .board
+                .id()
+                .to_owned();
+            board_info(&store, &board_id)
+        })
+    }
+
+    #[tool(name = "boards.rename", description = "Change a board's title")]
+    fn boards_rename(
+        &self,
+        Parameters(args): Parameters<RenameBoardArgs>,
+    ) -> Result<Json<BoardInfo>, ErrorData> {
+        traced("boards.rename", || {
+            self.edit_board(&args.board_id, |board| board.set_title(&args.title))
+        })
+    }
+
+    #[tool(
+        name = "boards.pin",
+        description = "Pin or unpin a board. Pinned boards are listed first on Home"
+    )]
+    fn boards_pin(
+        &self,
+        Parameters(args): Parameters<PinBoardArgs>,
+    ) -> Result<Json<BoardInfo>, ErrorData> {
+        traced("boards.pin", || {
+            self.edit_board(&args.board_id, |board| board.set_pinned(args.pinned))
+        })
+    }
+
+    #[tool(
+        name = "boards.archive",
+        description = "Archive a board. Its nodes and documents are kept; it is hidden from the active list"
+    )]
+    fn boards_archive(
+        &self,
+        Parameters(args): Parameters<BoardIdArgs>,
+    ) -> Result<Json<BoardInfo>, ErrorData> {
+        traced("boards.archive", || {
+            self.edit_board(&args.board_id, |board| board.set_archived(true))
+        })
+    }
+
+    #[tool(
+        name = "boards.unarchive",
+        description = "Restore an archived board to the active list"
+    )]
+    fn boards_unarchive(
+        &self,
+        Parameters(args): Parameters<BoardIdArgs>,
+    ) -> Result<Json<BoardInfo>, ErrorData> {
+        traced("boards.unarchive", || {
+            self.edit_board(&args.board_id, |board| board.set_archived(false))
+        })
+    }
+
+    #[tool(
+        name = "boards.open",
+        description = "Make a board the one Morgan opens at launch and by default for board tools that omit board_id"
+    )]
+    fn boards_open(
+        &self,
+        Parameters(args): Parameters<BoardIdArgs>,
+    ) -> Result<Json<BoardInfo>, ErrorData> {
+        traced("boards.open", || {
+            let mut store = self.store()?;
+            store.set_last_opened(&args.board_id).map_err(tool_error)?;
+            board_info(&store, &args.board_id)
+        })
+    }
+
+    #[tool(
         name = "settings.read",
         description = "Read Morgan's settings from its config file (~/.config/morgan/config.toml): values, the file path, any parse error, and where the data folder is now and after restart"
     )]
@@ -516,6 +617,17 @@ impl MorganMcp {
     fn data_dir(&self) -> Result<std::path::PathBuf, ErrorData> {
         let status = self.store()?.status().map_err(tool_error)?;
         Ok(status.path.parent().unwrap_or(&status.path).to_owned())
+    }
+
+    /// Applies one board edit and reports the board as it is afterwards.
+    fn edit_board(
+        &self,
+        board_id: &str,
+        edit: impl FnOnce(&mut Board) -> Result<(), Error>,
+    ) -> Result<Json<BoardInfo>, ErrorData> {
+        let mut store = self.store()?;
+        store.edit_board(board_id, edit).map_err(tool_error)?;
+        board_info(&store, board_id)
     }
 
     fn store(&self) -> Result<MutexGuard<'_, Store>, ErrorData> {
@@ -560,6 +672,13 @@ fn traced<T>(
         },
     );
     result
+}
+
+fn board_info(store: &Store, board_id: &str) -> Result<Json<BoardInfo>, ErrorData> {
+    store
+        .board_summary(board_id)
+        .map(|summary| Json(BoardInfo::from(summary)))
+        .map_err(tool_error)
 }
 
 fn open_board(store: &mut Store, board_id: Option<&str>) -> Result<OpenedBoard, ErrorData> {

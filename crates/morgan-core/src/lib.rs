@@ -14,6 +14,7 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 
 pub mod blocks;
 pub mod board;
+pub mod boards;
 pub mod fractional;
 mod indexer;
 mod live_log;
@@ -23,6 +24,7 @@ mod tables;
 pub mod tags;
 pub mod threads;
 
+pub use boards::BoardSummary;
 pub use live_log::BoardChanges;
 
 use board::{Board, Content, NodeKind, OpenedBoard, TrackedDoc};
@@ -106,7 +108,7 @@ const MIGRATIONS: &[&str] = &[
 ];
 
 const COMPACTION_THRESHOLD: i64 = 500;
-const DEFAULT_BOARD_KEY: &str = "default_board";
+pub(crate) const DEFAULT_BOARD_KEY: &str = "default_board";
 const DEFAULT_BOARD_TITLE: &str = "My board";
 const SEED_DOC_TITLE: &str = "Getting started";
 const SEED_POSTIT_TEXT: &str =
@@ -536,7 +538,7 @@ fn sync_content_placements(tx: &rusqlite::Transaction<'_>, content_id: &str) -> 
     Ok(())
 }
 
-fn replay_doc(conn: &Connection, doc_id: &str) -> Result<automerge::AutoCommit> {
+pub(crate) fn replay_doc(conn: &Connection, doc_id: &str) -> Result<automerge::AutoCommit> {
     let mut statement =
         conn.prepare_cached("SELECT bytes FROM doc_changes WHERE doc_id = ?1 ORDER BY seq")?;
     let mut rows = statement.query([doc_id])?;
@@ -555,14 +557,14 @@ fn replay_doc(conn: &Connection, doc_id: &str) -> Result<automerge::AutoCommit> 
 
 /// What one write transaction appended to `doc_changes`.
 #[derive(Default)]
-struct Appended {
+pub(crate) struct Appended {
     docs: usize,
     bytes: usize,
     /// Lowest and highest `seq` written.
     seq: Option<(i64, i64)>,
 }
 
-fn append_changes(
+pub(crate) fn append_changes(
     tx: &Transaction<'_>,
     doc: &mut TrackedDoc,
     kind: &str,
@@ -575,6 +577,7 @@ fn append_changes(
             params![doc.id(), kind],
         )?;
     }
+    doc.stamp_pending();
     let bytes = doc.unsaved_changes();
     if !bytes.is_empty() {
         tx.execute(
@@ -671,3 +674,6 @@ mod presence_tests;
 
 #[cfg(test)]
 mod indexer_tests;
+
+#[cfg(test)]
+mod boards_tests;

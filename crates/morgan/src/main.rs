@@ -7,6 +7,7 @@ mod app;
 mod dev_server;
 mod doc_presence;
 mod mcp;
+mod mcp_boards;
 mod mcp_doc;
 mod mcp_settings;
 mod telemetry;
