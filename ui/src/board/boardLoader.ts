@@ -22,7 +22,7 @@ export const HOME_OPEN_FAILED = 'That board could not open. You are in Whiteboar
 export const boardLoaderMachine = setup({
   types: {
     context: {} as LoaderContext,
-    events: {} as { type: 'SWITCH'; boardId: string } | { type: 'HOME' },
+    events: {} as { type: 'SWITCH'; boardId: string } | { type: 'HOME' } | { type: 'KNOWLEDGE' },
   },
   guards: {
     insideApp: () => true,
@@ -94,6 +94,15 @@ export const boardLoaderMachine = setup({
     home: {
       on: {
         SWITCH: { target: 'loading', actions: assign(({ event }) => ({ boardId: event.boardId, error: '', fromHome: true })) },
+        KNOWLEDGE: { target: 'knowledge', actions: assign({ error: '' }) },
+      },
+    },
+    // Knowledge: like Whiteboards, nothing syncs. A board opened from here that fails to open
+    // returns to Whiteboards with the notice.
+    knowledge: {
+      on: {
+        SWITCH: { target: 'loading', actions: assign(({ event }) => ({ boardId: event.boardId, error: '', fromHome: true })) },
+        HOME: { target: 'home', actions: assign({ error: '' }) },
       },
     },
     failed: {},

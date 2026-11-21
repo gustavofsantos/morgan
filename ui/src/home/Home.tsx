@@ -12,6 +12,7 @@ import { navIndentPx } from '../tags/tagLabel'
 import { loadHome, runHomeCommand, watchChanges } from './homeCore'
 import { homeMachine, type HomeCommand, type HomeEvent } from './homeMachine'
 import { ALL_BOARDS, boardsFor, editedAgo, flattenTags, tagCount, type HomeData, type HomeFilter } from './homeList'
+import { SectionNav } from './SectionNav'
 import './home.css'
 
 const homeLogic = homeMachine.provide({
@@ -54,7 +55,16 @@ const plainError = (message: string) => message.replace(/^Error: /, '')
 
 const plural = (count: number, word: string) => `${count} ${count === 1 ? word : `${word}s`}`
 
-export function Home({ openBoard, notice = '' }: { openBoard: (boardId: string) => void; notice?: string }) {
+export function Home({
+  openBoard,
+  openKnowledge,
+  notice = '',
+}: {
+  openBoard: (boardId: string) => void
+  /** Shows Knowledge. */
+  openKnowledge?: () => void
+  notice?: string
+}) {
   const actor = useActorRef(homeLogic, { input: { openBoard } })
   const data = useSelector(actor, (state) => state.context.data)
   const filter = useSelector(actor, (state) => state.context.filter)
@@ -86,9 +96,7 @@ export function Home({ openBoard, notice = '' }: { openBoard: (boardId: string) 
   return (
     <div className="home" data-home>
       <header className="home__header">
-        <nav aria-label="Sections">
-          <span className="home__section" aria-current="page">Whiteboards</span>
-        </nav>
+        <SectionNav current="whiteboards" onNavigate={() => openKnowledge?.()} />
         <button type="button" className="home__create" disabled={busy} onClick={() => send({ type: 'COMMAND', command: { kind: 'create' } })}>
           New whiteboard
         </button>

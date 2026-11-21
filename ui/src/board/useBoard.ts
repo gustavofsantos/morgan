@@ -19,6 +19,7 @@ export type BoardState =
   | { kind: 'loading' }
   | { kind: 'ready'; replicas: BoardReplicas }
   | { kind: 'home' }
+  | { kind: 'knowledge' }
   | { kind: 'error'; message: string }
 
 /** Ctrl+Shift+H or ⌘⇧H: from a board, back to Whiteboards. Capture phase, so the editor never sees it. */
@@ -99,6 +100,8 @@ export type BoardLoader = {
   switchTo: (boardId: string) => void
   /** Stores this board's unsaved edits, then shows Whiteboards. */
   goHome: () => void
+  /** Shows Knowledge, from Whiteboards. */
+  goKnowledge: () => void
   /** Why the last switch or trip home did not happen; empty when there is none. */
   notice: string
 }
@@ -109,11 +112,14 @@ export function useBoardLoader(): BoardLoader {
   const { replicas, error } = snapshot.context
   const switchTo = (boardId: string) => loader.send({ type: 'SWITCH', boardId })
   const goHome = () => loader.send({ type: 'HOME' })
+  const goKnowledge = () => loader.send({ type: 'KNOWLEDGE' })
+  const nav = { switchTo, goHome, goKnowledge }
   const notice = snapshot.matches('ready') || snapshot.matches('home') ? error : ''
-  if (snapshot.matches('ready') && replicas) return { state: { kind: 'ready', replicas }, switchTo, goHome, notice }
-  if (snapshot.matches('home')) return { state: { kind: 'home' }, switchTo, goHome, notice }
-  if (snapshot.matches('failed')) return { state: { kind: 'error', message: error }, switchTo, goHome, notice }
-  return { state: { kind: 'loading' }, switchTo, goHome, notice }
+  if (snapshot.matches('ready') && replicas) return { state: { kind: 'ready', replicas }, ...nav, notice }
+  if (snapshot.matches('home')) return { state: { kind: 'home' }, ...nav, notice }
+  if (snapshot.matches('knowledge')) return { state: { kind: 'knowledge' }, ...nav, notice }
+  if (snapshot.matches('failed')) return { state: { kind: 'error', message: error }, ...nav, notice }
+  return { state: { kind: 'loading' }, ...nav, notice }
 }
 
 export type BoardSession = {

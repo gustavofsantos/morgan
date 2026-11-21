@@ -154,6 +154,30 @@ describe('board loader machine', () => {
     expect(actor.getSnapshot().context.replicas).toBe(first)
   })
 
+  it('moves between Whiteboards and Knowledge, and opens a board from Knowledge', async () => {
+    const first = { id: 'first' } as unknown as BoardReplicas
+    const actor = createActor(boardLoaderMachine.provide({
+      actors: {
+        load: fromPromise(async (): Promise<Loaded> => ({ replicas: first, cursor: 1 })),
+        flush: fromPromise(async (): Promise<void> => undefined),
+        sync: fromCallback(() => undefined),
+      },
+    })).start()
+    await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))
+    actor.send({ type: 'HOME' })
+    await vi.waitFor(() => expect(actor.getSnapshot().matches('home')).toBe(true))
+
+    actor.send({ type: 'KNOWLEDGE' })
+    expect(actor.getSnapshot().matches('knowledge')).toBe(true)
+    actor.send({ type: 'HOME' })
+    expect(actor.getSnapshot().matches('home')).toBe(true)
+    actor.send({ type: 'KNOWLEDGE' })
+    actor.send({ type: 'SWITCH', boardId: 'roadmap' })
+
+    await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))
+    expect(actor.getSnapshot().context.fromHome).toBe(false)
+  })
+
   it('opens a board from Home, and comes back to Home with a notice when it fails', async () => {
     const first = { id: 'first' } as unknown as BoardReplicas
     const actor = createActor(boardLoaderMachine.provide({

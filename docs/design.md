@@ -332,7 +332,7 @@ row menu has Rename, Edit tags ›, Pin or Unpin, Duplicate, and Archive or Unar
 with a remove button each, and `TagInput` to add one (Escape ends it). Home reloads while open when the store changes (MCP writes included). Leave Home from the
 `Whiteboards /` crumb on a board, or Ctrl or ⌘ with Shift and H. The app still opens on the last
 board.
-Not built yet: the ⌘K trigger and the Knowledge tab; the Sort control (Recent, Name); the sketched
+Not built yet: the ⌘K trigger; the Sort control (Recent, Name); the sketched
 thumbnail (a two-box placeholder stands in).
 States (the state frames below the Home artboard, in `Home.dc.html`; the preview stacks them under
 it). Each list state is one `fg-muted` 13 px line with one outlined 32 px action (`surface` fill,
@@ -361,6 +361,22 @@ Three columns: filters (240 px: Everything, nested tags, Kind, Placement "Not on
 table (Title, Tags, Last edit), and a 380 px preview aside (kind + version, document outline, tags
 with "+ tag", "On boards: …", actions "Open and edit", "Place on a board…"). One doc can live on many
 boards.
+
+Built (#31): the header's section nav switches between Whiteboards and Knowledge (the current one
+has `aria-current`); a search box takes the launcher trigger's place until ⌘K exists. The filters
+combine: Everything (clears all but the search text), the tag tree (a tag includes its
+descendants; counts are active docs and post-its, each once), Kind (Notes = post-its, Documents =
+docs; there is no Diagram kind), Placement ("Not on any board", and an "On board" select), and
+Archived. A second click turns a filter off. Typing searches after a 150 ms pause, over titles,
+doc blocks, table cells and post-it text (prefix words, accents ignored). The table has Title (kind
+icon), Tags, Boards and Last edit columns. Clicking a row opens the preview aside: kind (and
+"Archived"), title, tags, and its boards as buttons that open the board. It reloads while open when
+the store changes (MCP writes included). The query is the core's `knowledge`, the same one
+`knowledge.search` calls.
+Not built yet: the preview's outline and version, "+ tag", "Open and edit", "Place on a board…"
+(#32), "New note" and the "New tag" button. Designed empty, many-items and no-results states are
+#34; today an empty library says "No notes or documents yet. Add them on a whiteboard.", and a
+filter with no results says "Nothing matches." with `Show everything`.
 
 ### Primary button and inputs
 

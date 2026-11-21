@@ -220,4 +220,13 @@ describe('Home', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove tag billing' }))
     await waitFor(() => expect(run).toHaveBeenCalledWith({ kind: 'untag', boardId: 'b1', tagId: 't1' }))
   })
+
+  it('opens Knowledge from the section nav', async () => {
+    load.mockResolvedValue(home([]))
+    const openKnowledge = vi.fn()
+    render(<Home openBoard={vi.fn()} openKnowledge={openKnowledge} />)
+    await waitFor(() => expect(load).toHaveBeenCalled())
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('button', { name: 'Knowledge' }))
+    expect(openKnowledge).toHaveBeenCalled()
+  })
 })

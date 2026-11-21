@@ -43,6 +43,15 @@
   background: var(--nav-active);
   font-weight: 600;
 }
+.home__sections { display: flex; gap: 4px; }
+.home__section--link {
+  border: 0;
+  background: transparent;
+  color: var(--fg-body);
+  font-weight: 400;
+  cursor: pointer;
+}
+.home__section--link:hover { background: var(--surface-hover); }
 .home__create {
   margin-left: auto;
   height: 40px;

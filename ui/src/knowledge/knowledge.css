@@ -1,0 +1,143 @@
+/* Knowledge. Shares the Home tokens, header, nav and empty states (home.css); this adds the
+   search box, the table and the preview. */
+.knowledge .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.knowledge__search { flex: 1 1 260px; max-width: 520px; margin: 0 auto; }
+.knowledge__search input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px Inter, system-ui, sans-serif;
+}
+.knowledge select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.knowledge__board-filter select {
+  width: 100%;
+  height: 36px;
+  margin-top: 2px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg-body);
+  font: 13px Inter, system-ui, sans-serif;
+}
+
+.knowledge__main { overflow-x: auto; }
+.knowledge-table { width: 100%; border-collapse: separate; border-spacing: 0 6px; table-layout: fixed; }
+.knowledge-table th {
+  padding: 0 12px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+}
+.knowledge-table th:nth-child(1) { width: auto; }
+.knowledge-table th:nth-child(2) { width: 220px; }
+.knowledge-table th:nth-child(3) { width: 180px; }
+.knowledge-table th:nth-child(4) { width: 130px; }
+.knowledge-row td {
+  height: 52px;
+  padding: 0 12px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  vertical-align: middle;
+}
+.knowledge-row td:first-child { border-left: 1px solid var(--border); border-radius: 10px 0 0 10px; padding: 0; }
+.knowledge-row td:last-child { border-right: 1px solid var(--border); border-radius: 0 10px 10px 0; }
+.knowledge-row--selected td { background: var(--surface-active); }
+.knowledge-row__open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 50px;
+  min-width: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px 0 0 10px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.knowledge-row__kind {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--surface-active);
+  color: var(--fg-body);
+}
+.knowledge-row__title { min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.knowledge-row__tags > * { flex-wrap: nowrap; overflow: hidden; }
+.knowledge-row__boards, .knowledge-row__edited {
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.knowledge-preview {
+  display: flex;
+  flex: 0 0 380px;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  padding: 24px;
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+}
+.knowledge-preview__top { display: flex; align-items: center; gap: 8px; }
+.knowledge-preview__kind { color: var(--fg-muted); font-size: 12px; }
+.knowledge-preview__close {
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-body);
+  font-size: 16px;
+  cursor: pointer;
+}
+.knowledge-preview__close:hover { background: var(--surface-active); }
+.knowledge-preview__title { margin: 0; overflow-wrap: anywhere; font-size: 20px; font-weight: 600; }
+.knowledge-preview__section { display: flex; flex-direction: column; gap: 8px; }
+.knowledge-preview__heading { color: var(--fg-muted); font-size: 12px; font-weight: 600; }
+.knowledge-preview__muted { color: var(--fg-muted); font-size: 12px; }
+.knowledge-preview__boards { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.knowledge-preview__boards button {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.knowledge-preview__boards button:hover { background: var(--surface-hover); }
+
+@media (max-width: 1100px) {
+  .knowledge-preview { flex-basis: 100%; border-top: 1px solid var(--line); border-left: 0; }
+}
+@media (max-width: 720px) {
+  .knowledge-table th:nth-child(3), .knowledge-row__boards { display: none; }
+}
