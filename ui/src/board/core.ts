@@ -21,6 +21,8 @@ export const publishPresence = (docId: string, cursor: DocPresence) =>
 /** A board as the core lists it (`boards.list` in MCP; same fields). */
 export type BoardInfo = { board_id: string; title: string; pinned: boolean; archived_at: number | null; node_count: number; updated_at: number }
 
+/** The newest change sequence in the store. It moves on every write, from any board, doc or tag, MCP included. */
+export const latestChangeSeq = () => invokeCore<number>('latest_change_seq')
 export const openBoard = (boardId: string) => invokeCore<BoardSnapshot>('open_board', { boardId })
 export const listBoards = () => invokeCore<BoardInfo[]>('list_boards')
 export const createBoard = (title: string) => invokeCore<BoardInfo>('create_board', { title })

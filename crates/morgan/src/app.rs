@@ -226,6 +226,7 @@ macro_rules! app_commands {
             set_board_archived(board_id: String, archived: bool) -> BoardInfo,
             save_changes(docs: Vec<DocChanges>) -> (),
             poll_board_changes(board_id: String, cursor: i64) -> BoardUpdates,
+            latest_change_seq() -> i64,
             other_board_count(doc_id: String, board_id: String) -> usize,
             read_doc_presence(doc_id: String) -> Vec<DocPresence>,
             publish_doc_presence(cursor: PublishPresence) -> (),
@@ -303,6 +304,13 @@ impl AppState {
     }
     pub(crate) fn save_changes(&self, docs: Vec<DocChanges>) -> Result<(), String> {
         save(self, docs)
+    }
+    /// The newest `doc_changes` sequence. Home polls it: a change from any writer, MCP included, moves it.
+    pub(crate) fn latest_change_seq(&self) -> Result<i64, String> {
+        lock(self)?
+            .store
+            .latest_change_seq()
+            .map_err(|error| error.to_string())
     }
     pub(crate) fn poll_board_changes(
         &self,

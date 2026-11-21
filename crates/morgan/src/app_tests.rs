@@ -166,3 +166,18 @@ fn the_switcher_creates_edits_and_opens_boards_and_the_last_opened_one_comes_bac
             .is_err()
     );
 }
+
+#[test]
+fn the_change_seq_moves_on_board_writes_and_not_on_reads() {
+    let (_dir, state) = state();
+    let before = state.latest_change_seq().unwrap();
+    let board = state.create_board("Roadmap".to_owned()).unwrap();
+    let after_create = state.latest_change_seq().unwrap();
+    assert!(after_create > before);
+
+    state.list_boards().unwrap();
+    assert_eq!(state.latest_change_seq().unwrap(), after_create);
+
+    state.set_board_pinned(board.board_id, true).unwrap();
+    assert!(state.latest_change_seq().unwrap() > after_create);
+}
