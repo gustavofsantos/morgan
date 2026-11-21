@@ -8,7 +8,7 @@ import { createInterface } from 'node:readline'
 const token = randomBytes(32).toString('hex')
 const telemetryDir = process.env.MORGAN_TELEMETRY_DIR || mkdtempSync(join(tmpdir(), 'morgan-browser-telemetry-'))
 const env = { ...process.env, MORGAN_BROWSER_TOKEN: token, MORGAN_TELEMETRY_DIR: telemetryDir }
-const bridge = spawn('cargo', ['run', '-p', 'morgan', '--no-default-features', '--features', 'dev-browser', '--', 'dev-server', ...process.argv.slice(2)], { env, stdio: ['ignore', 'pipe', 'inherit'] })
+const bridge = spawn('cargo', ['run', '-p', 'morgan', '--no-default-features', '--features', 'dev-browser', '--', 'dev-server', ...process.argv.slice(2).filter((arg, i) => !(i === 0 && arg === '--'))], { env, stdio: ['ignore', 'pipe', 'inherit'] })
 let vite
 let stopping = false
 function stop(code = 0) {
