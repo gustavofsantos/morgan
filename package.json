@@ -14,6 +14,7 @@
     "typecheck": "pnpm --filter morgan-ui typecheck",
     "coverage:rust": "cargo llvm-cov --workspace --locked --ignore-filename-regex '(_tests|/tests)\\.rs$|/tests/' --fail-under-lines 80",
     "app:browser": "node tools/browser/start.mjs",
+    "bench:typing": "node tools/browser/typing-bench.mjs",
     "e2e": "playwright test",
     "e2e:setup": "playwright install chromium"
   },

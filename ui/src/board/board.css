@@ -106,7 +106,9 @@
 .board { touch-action: none; -webkit-user-select: none; user-select: none; }
 .board[data-cursor='grab'] { cursor: grab; }
 .board[data-cursor='grabbing'] { cursor: grabbing; }
-.board__world { will-change: transform; }
+/* No will-change: a promoted world made Chromium re-layerize every node, and promote ~45 overlapping
+   nodes and labels, on each repaint inside it, so a keystroke in a doc cost ~8 ms on the 500-node
+   stress board (#86). Pan and zoom held 60 fps without it, zoomed out to 10% too. */
 .board__chip {
   position: absolute;
   top: 24px;

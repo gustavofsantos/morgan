@@ -154,9 +154,28 @@ and compare the same span's p95.
 
 ## Document typing on the stress fixture
 
-Measured with the production Vite bundle in headless Chromium. The test used the app's loopback
-bridge and the stress fixture with 500 board nodes, 300 connections and 500 blocks in the first
-document. For 104 typed characters in the expanded document, time from keydown to the next
-animation-frame callback was 3.7 ms median, 10.5 ms p95 and 24.1 ms maximum. 103 samples were
-below 16 ms. This measures the next browser frame callback. Native WebView paint still needs
-measurement. See [#86](https://github.com/gustavofsantos/morgan/issues/86).
+`pnpm bench:typing` builds the production UI bundle, serves it behind the loopback bridge with the
+stress fixture (500 nodes, 300 connections, 500 blocks in Document 1), shims the Tauri IPC, and
+types into the expanded first document in headless Chromium. It reports keydown to the committed
+frame (rAF, then a task after it), Event Timing (input to next paint, rounded to 8 ms, reported from
+16 ms), and frame intervals while panning and zooming, also zoomed out to 10%. `--trace` prints main-thread
+time per trace event per keystroke, `--layers` lists composited layers and why, and `--css '<rule>'`
+injects a rule to test a hypothesis. `--browser webkit` needs `pnpm exec playwright install-deps webkit`.
+
+Measured in Chromium, production bundle, 600 keystrokes over three runs
+([#86](https://github.com/gustavofsantos/morgan/issues/86)):
+
+| | Before | After |
+| --- | --- | --- |
+| Keydown to committed frame, median | 12.7 ms | 4.8 ms |
+| Keydown to committed frame, p95 | 18 to 21 ms | 14.6 to 15.8 ms |
+| Event Timing entries at 24 ms or more | 10 to 19 per 150 keys | 0 |
+| Layerize per keystroke | 8.3 ms | 0.3 ms |
+| Composited layers while typing | 55 | 9 |
+| Dropped frames: pan, zoom, pan at 10% | 0, 2, not measured | 0, 0, 0 |
+
+The cost was `will-change: transform` on `.board__world`. While the world was its own layer, any
+repaint inside it (a keystroke) made Chromium re-layerize every painted node and promote about 45
+nodes and edge labels that overlap the editor's composited scroller and caret. Removing the hint
+fixed typing and did not cost pan or zoom frames. Native WebView (WebKitGTK, WKWebView) is not
+measured yet.
