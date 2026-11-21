@@ -403,7 +403,7 @@ fn agents_read_and_update_the_same_settings_file_people_edit() {
 }
 
 #[test]
-fn agents_list_create_rename_pin_archive_and_open_boards() {
+fn agents_list_create_rename_pin_and_archive_boards() {
     let dir = tempfile::tempdir().unwrap();
     let mut mcp = Mcp::spawn(dir.path());
     // The first read seeds the launch board.
@@ -438,15 +438,14 @@ fn agents_list_create_rename_pin_archive_and_open_boards() {
     assert!(restored["archived_at"].is_null());
     assert_eq!(restored["pinned"], true);
 
-    // Opening a board makes it the one board tools use when board_id is omitted.
+    // Board tools take an explicit board_id; omitting it keeps the board the person last opened.
+    let read = mcp.tool("board.read", json!({"board_id": id}));
+    assert_eq!(read["board_id"], id.as_str());
+    assert_eq!(read["title"], "Q3 plan");
     assert_eq!(
         mcp.tool("board.read", json!({}))["board_id"],
         launch_id.as_str()
     );
-    mcp.tool("boards.open", json!({"board_id": id}));
-    let read = mcp.tool("board.read", json!({}));
-    assert_eq!(read["board_id"], id.as_str());
-    assert_eq!(read["title"], "Q3 plan");
 
     let blank = mcp.tool_refused("boards.rename", json!({"board_id": id, "title": "  "}));
     assert!(blank.contains("a board needs a title"), "{blank}");

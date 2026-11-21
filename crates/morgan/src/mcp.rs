@@ -507,7 +507,7 @@ impl MorganMcp {
 
     #[tool(
         name = "boards.create",
-        description = "Create an empty board. It is not opened; use boards.open to make it the launch board"
+        description = "Create an empty board. Pass its board_id to board tools to work on it; the app keeps showing the board the person has open"
     )]
     fn boards_create(
         &self,
@@ -572,21 +572,6 @@ impl MorganMcp {
     ) -> Result<Json<BoardInfo>, ErrorData> {
         traced("boards.unarchive", || {
             self.edit_board(&args.board_id, |board| board.set_archived(false))
-        })
-    }
-
-    #[tool(
-        name = "boards.open",
-        description = "Make a board the one Morgan opens at launch and by default for board tools that omit board_id"
-    )]
-    fn boards_open(
-        &self,
-        Parameters(args): Parameters<BoardIdArgs>,
-    ) -> Result<Json<BoardInfo>, ErrorData> {
-        traced("boards.open", || {
-            let mut store = self.store()?;
-            store.set_last_opened(&args.board_id).map_err(tool_error)?;
-            board_info(&store, &args.board_id)
         })
     }
 
