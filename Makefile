@@ -1,7 +1,7 @@
 # Cargo's build output: ./target, or the directory CARGO_TARGET_DIR names.
 TARGET_DIR := $(or $(CARGO_TARGET_DIR),target)
 
-.PHONY: build run install uninstall test lint fmt check clean
+.PHONY: build run install uninstall install-app uninstall-app test lint fmt check clean
 
 # The desktop app, as a release bundle.
 build:
@@ -35,6 +35,33 @@ install:
 uninstall:
 	-claude mcp remove --scope '$(SCOPE)' morgan
 	cargo uninstall morgan --root '$(ROOT)'
+
+# `make install-app` builds and installs the desktop app (needs the Tauri system
+# libraries and pnpm), with its icons and desktop entry, then registers its
+# `morgan mcp` with Claude Code. APP_PREFIX is where bin/morgan and share/ go
+# (default ~/.local), the same layout install.sh gives a release. It replaces the
+# headless binary from `make install` in Claude Code's registration.
+APP_PREFIX ?= $(HOME)/.local
+
+install-app:
+	pnpm install --frozen-lockfile
+	pnpm tauri build --no-bundle
+	rm -rf '$(TARGET_DIR)/app-stage'
+	scripts/stage-release.sh '$(TARGET_DIR)/release/morgan' '$(TARGET_DIR)/app-stage'
+	install -Dm755 '$(TARGET_DIR)/app-stage/morgan' '$(APP_PREFIX)/bin/morgan'
+	mkdir -p '$(APP_PREFIX)/share'
+	cp -R '$(TARGET_DIR)/app-stage/share/.' '$(APP_PREFIX)/share/'
+	sed -i 's|^Exec=.*|Exec=$(APP_PREFIX)/bin/morgan|' '$(APP_PREFIX)/share/applications/morgan.desktop'
+	@if command -v claude >/dev/null 2>&1; then \
+		claude mcp remove --scope '$(SCOPE)' morgan >/dev/null 2>&1 || true; \
+		claude mcp add --scope '$(SCOPE)' morgan -- '$(APP_PREFIX)/bin/morgan' mcp >/dev/null && \
+		echo "Registered the morgan MCP server with Claude Code ($(SCOPE) scope)"; \
+	fi
+
+uninstall-app:
+	-claude mcp remove --scope '$(SCOPE)' morgan
+	rm -f '$(APP_PREFIX)/bin/morgan' '$(APP_PREFIX)/share/applications/morgan.desktop'
+	find '$(APP_PREFIX)/share/icons/hicolor' -name morgan.png -delete 2>/dev/null || true
 
 test:
 	cargo test --workspace

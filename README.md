@@ -29,6 +29,10 @@ and `morgan.desktop` under `~/.local/share`. Needs WebKitGTK (`libwebkit2gtk-4.1
 Run it again to upgrade; `--version v0.1.0` and `--dir DIR` pick a release and a folder. The same binary
 is the MCP server: `claude mcp add --scope user morgan -- ~/.local/bin/morgan mcp`.
 
+From a checkout, `make install-app` builds the app and installs the same layout (plus the Claude Code
+registration) under `APP_PREFIX` (default `~/.local`); it needs Rust, pnpm and the Tauri system libraries.
+`make uninstall-app` removes it.
+
 Releases are built by `.github/workflows/release.yml` when a `v*` tag is pushed. The app icon sources
 are in `assets/icons/svg/`.
 
