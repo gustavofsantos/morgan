@@ -1,0 +1,266 @@
+//! Starting, queueing and stopping agent runs for the app. One run per session at a time: a message
+//! sent while a run is active waits in that run's queue and starts when the run completes normally.
+//!
+//! A run uses its own store connection, so it never holds the app's store lock while it waits for
+//! the model. The queue lives in memory (sessions run only while the app is open); every
+//! subscriber reads it from the run hub, so a reopened workspace shows the same Queued messages.
+
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    sync::{Arc, Mutex, MutexGuard},
+};
+
+use futures_util::future::BoxFuture;
+use morgan_agent::{
+    agent::{
+        AgentEvent, Prompt, Provider, ProviderError, ProviderErrorKind, RunControl, RunError,
+        RunState, ToolCall, ToolDefinition, ToolExecutor, ToolOutcome,
+    },
+    events::RunHub,
+    session::run_session_turn_with_control,
+};
+use morgan_core::{Store, sessions::SessionState};
+
+use super::{AppState, lock};
+
+/// Where a run gets its model from. The app uses the selected connection; tests and the dev
+/// browser use a scripted model.
+pub(crate) trait RunDriver: Send + Sync + 'static {
+    /// Checks the connection can run a session (not signed out, plan usage on) and names the
+    /// model a session with no model yet should use.
+    fn preflight(&self) -> BoxFuture<'_, Result<Option<String>, ProviderError>>;
+    /// The provider for one run, answering `prompt`.
+    fn provider(&self, prompt: &Prompt) -> Result<Box<dyn Provider + '_>, ProviderError>;
+}
+
+/// The driver when no connection is available.
+pub(crate) struct Unavailable;
+
+fn unavailable() -> ProviderError {
+    ProviderError {
+        kind: ProviderErrorKind::SignedOut,
+        ..ProviderError::new("No model connection is available. Connect one in Settings.")
+    }
+}
+
+impl RunDriver for Unavailable {
+    fn preflight(&self) -> BoxFuture<'_, Result<Option<String>, ProviderError>> {
+        Box::pin(async { Err(unavailable()) })
+    }
+    fn provider(&self, _: &Prompt) -> Result<Box<dyn Provider + '_>, ProviderError> {
+        Err(unavailable())
+    }
+}
+
+struct NoTools;
+
+impl ToolExecutor for NoTools {
+    fn definitions(&self) -> &[ToolDefinition] {
+        &[]
+    }
+    fn execute<'a>(&'a mut self, _: &'a ToolCall) -> BoxFuture<'a, ToolOutcome> {
+        Box::pin(async { ToolOutcome::Error("No tools in this session yet.".into()) })
+    }
+}
+
+pub(crate) struct RunManager {
+    hub: Arc<RunHub>,
+    driver: Arc<dyn RunDriver>,
+    /// The sessions with a run in flight, and how to stop it.
+    active: Mutex<HashMap<String, RunControl>>,
+    runtime: Option<tokio::runtime::Runtime>,
+}
+
+impl RunManager {
+    pub(crate) fn new(hub: Arc<RunHub>, driver: Arc<dyn RunDriver>) -> Arc<Self> {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("morgan-runs")
+            .enable_all()
+            .build()
+            .expect("run runtime");
+        Arc::new(Self {
+            hub,
+            driver,
+            active: Mutex::default(),
+            runtime: Some(runtime),
+        })
+    }
+
+    fn active(&self) -> MutexGuard<'_, HashMap<String, RunControl>> {
+        self.active
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Starts a run of `session_id`, or queues `prompt` behind the run in flight.
+    pub(crate) fn send(
+        self: &Arc<Self>,
+        store_path: PathBuf,
+        session_id: &str,
+        prompt: Prompt,
+    ) -> Result<(), String> {
+        let mut active = self.active();
+        if let Some(control) = active.get(session_id) {
+            // Queue and announce under the lock, so the run cannot start this prompt first.
+            control.enqueue(prompt.clone());
+            self.hub
+                .publish(session_id, AgentEvent::FollowUpQueued { prompt });
+            return Ok(());
+        }
+        let control = RunControl::new();
+        active.insert(session_id.to_owned(), control.clone());
+        drop(active);
+        let manager = Arc::clone(self);
+        let session_id = session_id.to_owned();
+        self.runtime
+            .as_ref()
+            .expect("run runtime")
+            .spawn(async move { manager.drive(store_path, session_id, prompt, control).await });
+        Ok(())
+    }
+
+    /// Stops the run in flight and cancels what is queued behind it. Nothing happens when idle.
+    pub(crate) fn stop(&self, session_id: &str) {
+        if let Some(control) = self.active().get(session_id) {
+            control.stop();
+        }
+    }
+
+    async fn drive(
+        self: Arc<Self>,
+        store_path: PathBuf,
+        session_id: String,
+        first: Prompt,
+        control: RunControl,
+    ) {
+        let mut next = Some(first);
+        let mut store = Store::open(&store_path);
+        while let Some(prompt) = next.take() {
+            let succeeded = match store.as_mut() {
+                Ok(store) => self.run_once(store, &session_id, prompt, &control).await,
+                Err(error) => {
+                    tracing::warn!(%error, "could not open the store for a run");
+                    false
+                }
+            };
+            let mut active = self.active();
+            if succeeded {
+                next = control.next_follow_up();
+            } else {
+                control.cancel_queued(&mut self.hub.sink(&session_id));
+            }
+            if next.is_some() {
+                self.hub.publish(&session_id, AgentEvent::FollowUpStarted);
+            } else {
+                active.remove(&session_id);
+            }
+        }
+    }
+
+    /// One turn. A run that cannot get a provider ends as `failed` with the reason on the stream.
+    async fn run_once(
+        &self,
+        store: &mut Store,
+        session_id: &str,
+        prompt: Prompt,
+        control: &RunControl,
+    ) -> bool {
+        let mut sink = self.hub.sink(session_id);
+        let mut provider = match self.prepare(store, session_id, &prompt).await {
+            Ok(provider) => provider,
+            Err(error) => {
+                fail(store, session_id, RunError::Provider(error), &mut sink);
+                return false;
+            }
+        };
+        run_session_turn_with_control(
+            store,
+            session_id,
+            provider.as_mut(),
+            &mut NoTools,
+            prompt,
+            control,
+            sink,
+        )
+        .await
+        .inspect_err(|error| tracing::debug!(%error, "run ended"))
+        .is_ok()
+    }
+}
+
+impl RunManager {
+    async fn prepare(
+        &self,
+        store: &mut Store,
+        session_id: &str,
+        prompt: &Prompt,
+    ) -> Result<Box<dyn Provider + '_>, ProviderError> {
+        let model = self.driver.preflight().await?;
+        let storage = |error: morgan_core::Error| ProviderError::new(error.to_string());
+        let mut session = store.session(session_id).map_err(storage)?;
+        // A new session names no model; it takes the one the connection offers first.
+        if let (Some(model), true) = (model, session.agent_settings["model"] == "default") {
+            session.agent_settings["model"] = model.into();
+            store.update_session(&session).map_err(storage)?;
+        }
+        self.driver.provider(prompt)
+    }
+}
+
+fn fail(store: &mut Store, session_id: &str, error: RunError, emit: &mut impl FnMut(AgentEvent)) {
+    if let Ok(mut session) = store.session(session_id) {
+        session.state = SessionState::Failed;
+        let _ = store.update_session(&session);
+    }
+    emit(AgentEvent::Error(error));
+    emit(AgentEvent::State(RunState::Failed));
+}
+
+impl Drop for RunManager {
+    fn drop(&mut self) {
+        if let Some(runtime) = self.runtime.take() {
+            runtime.shutdown_background();
+        }
+    }
+}
+
+impl AppState {
+    /// Sends `text` to the session: starts a run, or queues it behind the one in flight.
+    pub(crate) fn send_session_message(
+        &self,
+        session_id: String,
+        text: String,
+    ) -> Result<(), String> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Err("Write a message first.".to_owned());
+        }
+        let path = {
+            let core = lock(self)?;
+            core.store
+                .session(&session_id)
+                .map_err(|error| error.to_string())?;
+            core.store.status().map_err(|error| error.to_string())?.path
+        };
+        self.runs.send(
+            path,
+            &session_id,
+            Prompt {
+                text: text.to_owned(),
+                attachments: Vec::new(),
+            },
+        )
+    }
+
+    /// Stops the session's run and cancels its queued messages.
+    pub(crate) fn stop_session(&self, session_id: String) -> Result<(), String> {
+        self.runs.stop(&session_id);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+#[path = "app_runs_tests.rs"]
+mod tests;

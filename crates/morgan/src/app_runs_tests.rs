@@ -1,0 +1,214 @@
+use std::{collections::VecDeque, sync::Mutex, time::Duration};
+
+use morgan_agent::{
+    agent::{AssistantItem, ProviderEvent},
+    events::Subscription,
+    scripted::ScriptedProvider,
+};
+use serde_json::{Value, json};
+
+use super::*;
+use crate::app::{app_state_with, settings};
+
+/// Hands out one scripted provider per run, in order.
+struct Scripted(Mutex<VecDeque<ScriptedProvider>>);
+
+impl RunDriver for Scripted {
+    fn preflight(&self) -> BoxFuture<'_, Result<Option<String>, ProviderError>> {
+        Box::pin(async { Ok(Some("scripted".to_owned())) })
+    }
+    fn provider(&self, _: &Prompt) -> Result<Box<dyn Provider + '_>, ProviderError> {
+        Ok(Box::new(
+            self.0
+                .lock()
+                .unwrap()
+                .pop_front()
+                .expect("a provider per run"),
+        ))
+    }
+}
+
+fn reply(text: &str) -> ScriptedProvider {
+    ScriptedProvider::new(
+        "scripted",
+        [vec![
+            Ok(ProviderEvent::TextDelta {
+                item_id: "r".into(),
+                text: text.into(),
+            }),
+            Ok(ProviderEvent::Item(AssistantItem::Text {
+                item_id: "r".into(),
+                text: text.into(),
+            })),
+            Ok(ProviderEvent::Completed),
+        ]],
+    )
+    .paced(Duration::from_millis(5))
+}
+
+/// Says a word, then waits for ever, as a model that is still thinking.
+fn stalled() -> ScriptedProvider {
+    ScriptedProvider::new(
+        "scripted",
+        [vec![Ok(ProviderEvent::TextDelta {
+            item_id: "r".into(),
+            text: "so".into(),
+        })]],
+    )
+    .hanging()
+}
+
+fn setup(driver: impl RunDriver) -> (tempfile::TempDir, AppState, String) {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("morgan.sqlite3")).unwrap();
+    let env = settings::Env {
+        config: Some(dir.path().join("config.toml").into()),
+        ..settings::Env::default()
+    };
+    let state = app_state_with(store, env, Arc::new(driver));
+    let id = state.create_session("Agent".to_owned()).unwrap().id;
+    (dir, state, id)
+}
+
+fn scripted(providers: impl IntoIterator<Item = ScriptedProvider>) -> Scripted {
+    Scripted(Mutex::new(providers.into_iter().collect()))
+}
+
+fn runtime() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+}
+
+/// Reads events until one matches, with a deadline, and returns every event seen.
+async fn until(subscription: &mut Subscription, done: impl Fn(&Value) -> bool) -> Vec<Value> {
+    let mut seen = Vec::new();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while let Some(event) = subscription.recv().await {
+            let json = serde_json::to_value(&event).unwrap();
+            let stop = done(&json);
+            seen.push(json);
+            if stop {
+                break;
+            }
+        }
+    })
+    .await
+    .expect("the expected event arrives");
+    seen
+}
+
+fn state_is(event: &Value, state: &str) -> bool {
+    event["type"] == "state" && event["state"] == state
+}
+
+fn types(events: &[Value]) -> Vec<&str> {
+    events
+        .iter()
+        .map(|event| event["type"].as_str().unwrap())
+        .collect()
+}
+
+#[test]
+fn a_message_starts_a_run_that_streams_and_completes() {
+    let (_dir, state, id) = setup(scripted([reply("hello")]));
+    runtime().block_on(async {
+        let mut subscription = state.join_session(&id).unwrap();
+        state
+            .send_session_message(id.clone(), "  hi  ".into())
+            .unwrap();
+        let events = until(&mut subscription, |e| state_is(e, "completed")).await;
+        assert!(types(&events).contains(&"text_delta"));
+        assert_eq!(
+            events.last().unwrap(),
+            &json!({"type": "state", "state": "completed"})
+        );
+    });
+    let snapshot = serde_json::to_value(&state.join_session(&id).unwrap().snapshot).unwrap();
+    assert_eq!(snapshot["items"][0]["User"]["text"], "hi");
+}
+
+#[test]
+fn a_message_sent_during_a_run_is_queued_then_runs_on_its_own() {
+    let (_dir, state, id) = setup(scripted([reply("one"), reply("two")]));
+    runtime().block_on(async {
+        let mut subscription = state.join_session(&id).unwrap();
+        state
+            .send_session_message(id.clone(), "first".into())
+            .unwrap();
+        state
+            .send_session_message(id.clone(), "second".into())
+            .unwrap();
+        let late = serde_json::to_value(&state.join_session(&id).unwrap().snapshot).unwrap();
+        assert_eq!(late["queued"][0]["text"], "second");
+
+        let events = until(&mut subscription, |e| state_is(e, "completed")).await;
+        assert!(types(&events).contains(&"follow_up_queued"));
+        // The second prompt runs next, and only then does the queue empty.
+        let events = until(&mut subscription, |e| state_is(e, "completed")).await;
+        assert_eq!(types(&events).first(), Some(&"follow_up_started"));
+    });
+    let snapshot = serde_json::to_value(&state.join_session(&id).unwrap().snapshot).unwrap();
+    assert_eq!(snapshot["queued"], json!([]));
+    assert_eq!(snapshot["items"].as_array().unwrap().len(), 4);
+}
+
+#[test]
+fn stop_ends_the_run_cancels_the_queue_and_a_new_message_starts_again() {
+    let (_dir, state, id) = setup(scripted([stalled(), reply("again")]));
+    runtime().block_on(async {
+        let mut subscription = state.join_session(&id).unwrap();
+        state
+            .send_session_message(id.clone(), "think".into())
+            .unwrap();
+        until(&mut subscription, |e| e["type"] == "text_delta").await;
+        state
+            .send_session_message(id.clone(), "later".into())
+            .unwrap();
+        state.stop_session(id.clone()).unwrap();
+        let events = until(&mut subscription, |e| state_is(e, "stopped")).await;
+        let cancelled = events
+            .iter()
+            .find(|e| e["type"] == "follow_up_cancelled")
+            .unwrap();
+        assert_eq!(cancelled["prompt"]["text"], "later");
+
+        // The run's entry goes away once it ends; wait for it so the next message is not queued.
+        for _ in 0..200 {
+            if state.runs.active().is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        state
+            .send_session_message(id.clone(), "again".into())
+            .unwrap();
+        until(&mut subscription, |e| state_is(e, "completed")).await;
+    });
+}
+
+#[test]
+fn a_session_without_a_usable_connection_fails_with_the_reason_on_the_stream() {
+    let (_dir, state, id) = setup(Unavailable);
+    runtime().block_on(async {
+        let mut subscription = state.join_session(&id).unwrap();
+        state.send_session_message(id.clone(), "hi".into()).unwrap();
+        let events = until(&mut subscription, |e| state_is(e, "failed")).await;
+        let error = events.iter().find(|e| e["type"] == "error").unwrap();
+        assert_eq!(error["kind"], "signed_out");
+    });
+    let summary = serde_json::to_value(&state.session_summaries(vec![id]).unwrap()[0]).unwrap();
+    assert_eq!(summary["state"], "failed");
+}
+
+#[test]
+fn an_empty_message_or_an_unknown_session_is_refused() {
+    let (_dir, state, id) = setup(Unavailable);
+    assert!(state.send_session_message(id, "   ".into()).is_err());
+    assert!(
+        state
+            .send_session_message("missing".into(), "hi".into())
+            .is_err()
+    );
+}

@@ -108,8 +108,8 @@ pub(crate) mod scripted {
     use futures_util::future::BoxFuture;
     use morgan_agent::{
         agent::{
-            AssistantItem, Prompt, ProviderEvent, RunControl, ToolCall, ToolDefinition,
-            ToolExecutor, ToolOutcome,
+            AssistantItem, Prompt, Provider, ProviderError, ProviderErrorKind, ProviderEvent,
+            RunControl, ToolCall, ToolDefinition, ToolExecutor, ToolOutcome,
         },
         scripted::ScriptedProvider,
         session::run_session_turn_with_control,
@@ -204,6 +204,41 @@ pub(crate) mod scripted {
                 }
             });
             Ok(())
+        }
+    }
+
+    /// The model behind `MORGAN_AGENT_PROVIDER=fake`: echoes the prompt, streamed slowly enough
+    /// to press Stop. A prompt that starts with `fail:` ends the run in a usage-limit error.
+    pub(crate) struct FakeDriver;
+
+    impl crate::app::runs::RunDriver for FakeDriver {
+        fn preflight(&self) -> BoxFuture<'_, Result<Option<String>, ProviderError>> {
+            Box::pin(async { Ok(Some("fake".to_owned())) })
+        }
+
+        fn provider(&self, prompt: &Prompt) -> Result<Box<dyn Provider + '_>, ProviderError> {
+            if prompt.text.starts_with("fail:") {
+                return Err(ProviderError {
+                    kind: ProviderErrorKind::UsageLimit,
+                    ..ProviderError::new("Your ChatGPT plan usage limit was reached.")
+                });
+            }
+            let text = format!("You said: {}", prompt.text);
+            let mut script = Vec::new();
+            for piece in text.chars().collect::<Vec<_>>().chunks(4) {
+                script.push(Ok(ProviderEvent::TextDelta {
+                    item_id: "reply".to_owned(),
+                    text: piece.iter().collect(),
+                }));
+            }
+            script.push(Ok(ProviderEvent::Item(AssistantItem::Text {
+                item_id: "reply".to_owned(),
+                text,
+            })));
+            script.push(Ok(ProviderEvent::Completed));
+            Ok(Box::new(
+                ScriptedProvider::new("fake", [script]).paced(Duration::from_millis(40)),
+            ))
         }
     }
 }

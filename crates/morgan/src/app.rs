@@ -24,6 +24,8 @@ mod connections;
 mod knowledge;
 #[path = "app_run_stream.rs"]
 pub(crate) mod run_stream;
+#[path = "app_runs.rs"]
+pub(crate) mod runs;
 #[path = "app_sessions.rs"]
 mod sessions;
 #[path = "app_tags.rs"]
@@ -40,6 +42,8 @@ pub(crate) struct AppState {
     core: Mutex<Core>,
     /// Fans the run events of every session out to the UI.
     hub: std::sync::Arc<morgan_agent::events::RunHub>,
+    /// Starts, queues and stops the runs of sessions.
+    runs: std::sync::Arc<runs::RunManager>,
     /// Where the settings file is; captured once so tests and the dev server can point elsewhere.
     settings_env: morgan_core::settings::Env,
 }
@@ -272,6 +276,8 @@ macro_rules! app_commands {
             restore_node(board_id: String, node_id: String) -> (),
             create_session(title: String) -> SessionInfo,
             session_summaries(ids: Vec<String>) -> Vec<SessionInfo>,
+            send_session_message(session_id: String, text: String) -> (),
+            stop_session(session_id: String) -> (),
         }
     };
 }
@@ -470,9 +476,39 @@ fn edit_board_info(
 }
 
 fn app_state(store: Store, settings_env: settings::Env) -> AppState {
+    let driver = default_driver(&store);
+    app_state_with(store, settings_env, driver)
+}
+
+/// Where runs get their model: the scripted one when `MORGAN_AGENT_PROVIDER=fake` in a dev
+/// build, otherwise the selected ChatGPT connection.
+fn default_driver(store: &Store) -> std::sync::Arc<dyn runs::RunDriver> {
+    #[cfg(all(debug_assertions, feature = "dev-browser"))]
+    if std::env::var("MORGAN_AGENT_PROVIDER").as_deref() == Ok("fake") {
+        return std::sync::Arc::new(run_stream::scripted::FakeDriver);
+    }
+    #[cfg(all(feature = "gui", unix))]
+    if let Some(dir) = store
+        .status()
+        .ok()
+        .and_then(|s| s.path.parent().map(std::path::Path::to_path_buf))
+    {
+        return std::sync::Arc::new(connections::ChatGptDriver::new(&dir));
+    }
+    let _ = store;
+    std::sync::Arc::new(runs::Unavailable)
+}
+
+fn app_state_with(
+    store: Store,
+    settings_env: settings::Env,
+    driver: std::sync::Arc<dyn runs::RunDriver>,
+) -> AppState {
+    let hub = morgan_agent::events::RunHub::new();
     AppState {
         settings_env,
-        hub: morgan_agent::events::RunHub::new(),
+        runs: runs::RunManager::new(hub.clone(), driver),
+        hub,
         core: Mutex::new(Core {
             store,
             opened: None,

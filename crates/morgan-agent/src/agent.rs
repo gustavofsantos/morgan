@@ -248,7 +248,8 @@ impl RunControl {
         }
     }
 
-    fn cancel_queued(&self, emit: &mut impl FnMut(AgentEvent)) {
+    /// Drops every queued follow-up, telling `emit` about each.
+    pub fn cancel_queued(&self, emit: &mut impl FnMut(AgentEvent)) {
         let cancelled: Vec<_> = self.queue.lock().unwrap().drain(..).collect();
         for prompt in cancelled {
             emit(AgentEvent::FollowUpCancelled { prompt });

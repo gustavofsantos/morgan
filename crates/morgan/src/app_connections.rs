@@ -7,7 +7,7 @@ use std::path::Path;
 #[cfg(unix)]
 use morgan_agent::{
     Error,
-    agent::ProviderErrorKind,
+    agent::{Provider, ProviderError, ProviderErrorKind},
     chatgpt::{
         ChatGptConnection, ChatGptSignIn, ConnectionStatus, Revocation, SignInError, SignInRequest,
     },
@@ -272,5 +272,90 @@ fn plan_link(url: &'static str) -> UsageLink {
     UsageLink {
         label: "Using ChatGPT plan",
         url,
+    }
+}
+
+/// Runs sessions against the selected ChatGPT connection. Built per run, so a sign-out or a
+/// refreshed token is picked up by the next message.
+#[cfg(unix)]
+pub(super) struct ChatGptDriver {
+    path: std::path::PathBuf,
+    store: FileCredentialStore,
+}
+
+#[cfg(unix)]
+impl ChatGptDriver {
+    pub(super) fn new(data_dir: &Path) -> Self {
+        Self {
+            path: data_dir.join("chatgpt-connection.json"),
+            store: FileCredentialStore::new(data_dir),
+        }
+    }
+}
+
+#[cfg(unix)]
+fn failure(kind: ProviderErrorKind, message: &str) -> ProviderError {
+    ProviderError {
+        kind,
+        ..ProviderError::new(message)
+    }
+}
+
+#[cfg(unix)]
+impl ChatGptDriver {
+    fn connection(&self) -> Result<ChatGptConnection<'_>, ProviderError> {
+        let signed_out = || {
+            failure(
+                ProviderErrorKind::SignedOut,
+                "Sign in with ChatGPT in Settings to run a session.",
+            )
+        };
+        let key = std::fs::read(&self.path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Preferences>(&bytes).ok())
+            .and_then(|preferences| preferences.account)
+            .ok_or_else(signed_out)?;
+        let connection = ChatGptConnection::new(key, &self.store)
+            .map_err(|error| ProviderError::new(error.to_string()))?;
+        match connection.account() {
+            Ok(Some(account)) => match account.status {
+                ConnectionStatus::Ready => Ok(connection),
+                ConnectionStatus::PlanDisabled => Err(failure(
+                    ProviderErrorKind::PlanDisabled,
+                    "ChatGPT plan usage is off. Enable it in Settings.",
+                )),
+                ConnectionStatus::SignedOut => Err(signed_out()),
+            },
+            Ok(None) => Err(signed_out()),
+            Err(error) => Err(ProviderError::new(error.to_string())),
+        }
+    }
+}
+
+#[cfg(unix)]
+impl super::runs::RunDriver for ChatGptDriver {
+    fn preflight(
+        &self,
+    ) -> futures_util::future::BoxFuture<'_, Result<Option<String>, ProviderError>> {
+        Box::pin(async move {
+            let provider = OpenAiResponses::new(self.connection()?)
+                .map_err(|error| ProviderError::new(error.to_string()))?;
+            let model = provider.models().await?.into_iter().next().ok_or_else(|| {
+                failure(
+                    ProviderErrorKind::NotEligible,
+                    "This ChatGPT account lists no models.",
+                )
+            })?;
+            Ok(Some(model.id))
+        })
+    }
+
+    fn provider(
+        &self,
+        _: &morgan_agent::agent::Prompt,
+    ) -> Result<Box<dyn Provider + '_>, ProviderError> {
+        let provider = OpenAiResponses::new(self.connection()?)
+            .map_err(|error| ProviderError::new(error.to_string()))?;
+        Ok(Box::new(provider))
     }
 }
