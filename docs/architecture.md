@@ -67,7 +67,8 @@ unit-tested without the DOM.
 There is no push channel between the two processes. Every write appends rows to `doc_changes`. The
 app polls the highest `doc_changes.seq` every 250 ms; when it moved, the app loads only the rows past
 its cursor, applies them to its replicas and redraws. The indexer follows the same log from
-`meta.indexed_seq`. See [data-model.md](data-model.md).
+`meta.indexed_seq`. See [data-model.md](data-model.md). Whiteboards (Home) has no board replica: while
+it is open it polls only the highest seq (`latest_change_seq`) and reloads its list when the seq moves.
 
 **Which board is on screen is the person's choice.** Agents work on any board by passing `board_id` to
 board tools, and their edits show up live, but there is no MCP tool that opens or switches the app's

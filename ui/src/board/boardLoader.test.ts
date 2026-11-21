@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createActor, fromCallback, fromPromise } from 'xstate'
-import { boardLoaderMachine, NOT_IN_TAURI, SWITCH_FAILED, type Loaded } from './boardLoader'
+import { boardLoaderMachine, HOME_FAILED, HOME_OPEN_FAILED, NOT_IN_TAURI, SWITCH_FAILED, type Loaded } from './boardLoader'
 import type { BoardReplicas } from './replicas'
 
 const loaded: Loaded = { replicas: {} as BoardReplicas, cursor: 7 }
@@ -111,5 +111,73 @@ describe('board loader machine', () => {
     await vi.waitFor(() => expect(actor.getSnapshot().context.error).toBe(SWITCH_FAILED))
     expect(load).toHaveBeenCalledTimes(1)
     expect(actor.getSnapshot().context.replicas).toBe(first)
+  })
+
+  it('stores the board, stops syncing it, and shows Home', async () => {
+    const first = { id: 'first' } as unknown as BoardReplicas
+    const stopSync = vi.fn()
+    const flush = vi.fn()
+    const actor = createActor(boardLoaderMachine.provide({
+      actors: {
+        load: fromPromise(async (): Promise<Loaded> => ({ replicas: first, cursor: 1 })),
+        flush: fromPromise(async ({ input }): Promise<void> => {
+          flush((input.replicas as unknown as { id: string }).id)
+        }),
+        sync: fromCallback(() => stopSync),
+      },
+    })).start()
+    await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))
+
+    actor.send({ type: 'HOME' })
+
+    await vi.waitFor(() => expect(actor.getSnapshot().matches('home')).toBe(true))
+    expect(flush).toHaveBeenCalledWith('first')
+    expect(stopSync).toHaveBeenCalledTimes(1)
+    expect(actor.getSnapshot().context.error).toBe('')
+  })
+
+  it('stays on the board when the edits cannot be stored on the way to Home', async () => {
+    const first = { id: 'first' } as unknown as BoardReplicas
+    const actor = createActor(boardLoaderMachine.provide({
+      actors: {
+        load: fromPromise(async (): Promise<Loaded> => ({ replicas: first, cursor: 1 })),
+        flush: fromPromise(async (): Promise<void> => { throw new Error('store busy') }),
+        sync: fromCallback(() => undefined),
+      },
+    })).start()
+    await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))
+
+    actor.send({ type: 'HOME' })
+
+    await vi.waitFor(() => expect(actor.getSnapshot().context.error).toBe(HOME_FAILED))
+    expect(actor.getSnapshot().matches('ready')).toBe(true)
+    expect(actor.getSnapshot().context.replicas).toBe(first)
+  })
+
+  it('opens a board from Home, and comes back to Home with a notice when it fails', async () => {
+    const first = { id: 'first' } as unknown as BoardReplicas
+    const actor = createActor(boardLoaderMachine.provide({
+      actors: {
+        load: fromPromise(async ({ input }): Promise<Loaded> => {
+          if (input.boardId === 'gone') throw new Error('gone')
+          return { replicas: first, cursor: 1 }
+        }),
+        flush: fromPromise(async (): Promise<void> => undefined),
+        sync: fromCallback(() => undefined),
+      },
+    })).start()
+    await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))
+    actor.send({ type: 'HOME' })
+    await vi.waitFor(() => expect(actor.getSnapshot().matches('home')).toBe(true))
+
+    actor.send({ type: 'SWITCH', boardId: 'gone' })
+
+    await vi.waitFor(() => expect(actor.getSnapshot().matches('home')).toBe(true))
+    expect(actor.getSnapshot().context.error).toBe(HOME_OPEN_FAILED)
+
+    actor.send({ type: 'SWITCH', boardId: 'roadmap' })
+
+    await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))
+    expect(actor.getSnapshot().context.error).toBe('')
   })
 })

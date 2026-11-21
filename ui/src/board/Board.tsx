@@ -30,12 +30,15 @@ export function Board({
   replicas,
   grid = true,
   onSwitchBoard = keepBoard,
+  onGoHome,
   notice = '',
 }: {
   replicas: BoardReplicas
   grid?: boolean
   /** Opens another board in place of this one. */
   onSwitchBoard?: (boardId: string) => void
+  /** Leaves for Whiteboards. Without it the crumb is not shown. */
+  onGoHome?: (() => void) | undefined
   /** Why the last switch did not happen. */
   notice?: string
 }) {
@@ -185,7 +188,7 @@ export function Board({
         <div className="board__marquee" aria-hidden="true" hidden />
       </div>
       {nodes.length === 0 && <p className="board__empty">Empty board. Press D for a document or N for a post-it.</p>}
-      <BoardSwitcher currentId={boardId} title={title} onOpen={onSwitchBoard} />
+      <BoardSwitcher currentId={boardId} title={title} onOpen={onSwitchBoard} onHome={onGoHome} />
       {notice ? (
         <div className="board__chip board__save-error" role="status" data-board-chrome>
           {notice}

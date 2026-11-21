@@ -18,7 +18,12 @@ const POLL_INTERVAL_MS = 250
 export type BoardState =
   | { kind: 'loading' }
   | { kind: 'ready'; replicas: BoardReplicas }
+  | { kind: 'home' }
   | { kind: 'error'; message: string }
+
+/** Ctrl+Shift+H or ⌘⇧H: from a board, back to Whiteboards. Capture phase, so the editor never sees it. */
+export const isHomeShortcut = (event: KeyboardEvent) =>
+  event.key.toLowerCase() === 'h' && (event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey
 
 /** Loads the named board, or the launch board when `boardId` is null. */
 async function loadBoard(boardId: string | null): Promise<{ replicas: BoardReplicas; cursor: number }> {
@@ -75,6 +80,15 @@ const boardLoader = boardLoaderMachine.provide({
         window.clearInterval(interval)
       }
     }),
+    shortcut: fromCallback(({ sendBack }) => {
+      const onKey = (event: KeyboardEvent) => {
+        if (!isHomeShortcut(event)) return
+        event.preventDefault()
+        sendBack({ type: 'HOME' })
+      }
+      window.addEventListener('keydown', onKey, true)
+      return () => window.removeEventListener('keydown', onKey, true)
+    }),
     frameMetrics: fromCallback(() => startFrameMetrics()),
   },
 })
@@ -83,7 +97,9 @@ export type BoardLoader = {
   state: BoardState
   /** Opens another board, storing this one's unsaved edits first. */
   switchTo: (boardId: string) => void
-  /** Why the last switch did not happen; empty when there is none. */
+  /** Stores this board's unsaved edits, then shows Whiteboards. */
+  goHome: () => void
+  /** Why the last switch or trip home did not happen; empty when there is none. */
   notice: string
 }
 
@@ -92,10 +108,12 @@ export function useBoardLoader(): BoardLoader {
   const snapshot = useSelector(loader, (state) => state)
   const { replicas, error } = snapshot.context
   const switchTo = (boardId: string) => loader.send({ type: 'SWITCH', boardId })
-  const notice = snapshot.matches('ready') ? error : ''
-  if (snapshot.matches('ready') && replicas) return { state: { kind: 'ready', replicas }, switchTo, notice }
-  if (snapshot.matches('failed')) return { state: { kind: 'error', message: error }, switchTo, notice }
-  return { state: { kind: 'loading' }, switchTo, notice }
+  const goHome = () => loader.send({ type: 'HOME' })
+  const notice = snapshot.matches('ready') || snapshot.matches('home') ? error : ''
+  if (snapshot.matches('ready') && replicas) return { state: { kind: 'ready', replicas }, switchTo, goHome, notice }
+  if (snapshot.matches('home')) return { state: { kind: 'home' }, switchTo, goHome, notice }
+  if (snapshot.matches('failed')) return { state: { kind: 'error', message: error }, switchTo, goHome, notice }
+  return { state: { kind: 'loading' }, switchTo, goHome, notice }
 }
 
 export type BoardSession = {

@@ -29,7 +29,18 @@ const switcherLogic = boardSwitcherMachine.provide({
   },
 })
 
-export function BoardSwitcher({ currentId, title, onOpen }: { currentId: string; title: string; onOpen: (boardId: string) => void }) {
+export function BoardSwitcher({
+  currentId,
+  title,
+  onOpen,
+  onHome,
+}: {
+  currentId: string
+  title: string
+  onOpen: (boardId: string) => void
+  /** Shows the `Whiteboards /` crumb in front of the title, which leaves for Home. */
+  onHome?: (() => void) | undefined
+}) {
   const actor = useActorRef(switcherLogic)
   const open = useSelector(actor, (state) => !state.matches('closed'))
   const boards = useSelector(actor, (state) => state.context.boards)
@@ -47,17 +58,27 @@ export function BoardSwitcher({ currentId, title, onOpen }: { currentId: string;
 
   return (
     <>
-      <button
-        type="button"
-        className="board__chip board__title"
-        data-board-chrome
-        title={title}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => actor.send({ type: open ? 'CLOSE' : 'OPEN' })}
-      >
-        <span>{title}</span>
-      </button>
+      <div className="board__crumbs" data-board-chrome>
+        {onHome ? (
+          <>
+            <button type="button" className="board__chip board__home" data-board-chrome onClick={onHome}>
+              Whiteboards
+            </button>
+            <span className="board__crumb-sep" aria-hidden="true">/</span>
+          </>
+        ) : null}
+        <button
+          type="button"
+          className="board__chip board__title"
+          data-board-chrome
+          title={title}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => actor.send({ type: open ? 'CLOSE' : 'OPEN' })}
+        >
+          <span>{title}</span>
+        </button>
+      </div>
       {open && (
         <div
           role="dialog"

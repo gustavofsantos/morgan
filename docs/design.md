@@ -160,8 +160,9 @@ artboards.
 - **Title chip** top-left (24, 24): board name 600. It is also the board switcher: a click opens a
   panel (360 px, radius 12) under the chip with every board (pinned first; the open board marked with
   `aria-current`), each with Rename, Pin or Unpin, and Archive or Unarchive, and a "New board" field.
-  Archived boards carry "(archived)". Escape closes it. Until Home (#27) exists, this is the only
-  list of boards in the app. The breadcrumb `Board / View` is not built yet.
+  Archived boards carry "(archived)". Escape closes it. A `Whiteboards /` crumb in front of the chip
+  leaves for Home (Ctrl or ⌘ with Shift and H does the same). The breadcrumb `Board / View` is not
+  built: only the crumb to Home is.
 - **Zoom chip** top-right: mono 12 px percentage.
 - **Error chip** top-centre, `danger` text; only shown when a save fails.
 - **Toolbar** bottom-centre, 16 px from the bottom, 56 px tall, radius 14: Pointer (V), Hand (H) |
@@ -317,6 +318,19 @@ whiteboards, Pinned, a nested tag tree (`#` + name + count), Archived. Main: tit
 boards with a sketched thumbnail, name, tag, node count and "edited …"; row menu (200 px, radius
 10): Rename, Edit tags ›, Pin, Duplicate, Archive. No folders: tags, pinned and saved views only.
 Wraps to a single column at phone width.
+
+Built (#27): the Organize nav has All whiteboards, Pinned, the tag tree (`#` + name + count of active
+boards under the tag, descendants included; parents collapse), Untagged and Archived. Rows are
+ordered pinned first, then by last change; "edited …" is relative to when the list was read.
+"New whiteboard" creates a board and opens it. The row menu has Rename, Pin or Unpin, and Archive or
+Unarchive. Home reloads while open when the store changes (MCP writes included). Leave Home from the
+`Whiteboards /` crumb on a board, or Ctrl or ⌘ with Shift and H. The app still opens on the last
+board.
+Not built yet: the ⌘K trigger and the Knowledge tab; the Sort control (Recent, Name); the sketched
+thumbnail (a two-box placeholder stands in); row tag chips and "Edit tags ›" (waiting on the tag
+chip and input components, #28); Duplicate (follow-up issue).
+States with no artboard: empty library, every board archived, and a filter with no results. Each is
+one line of `fg-muted` text under the title; the artboard shows only the populated grid.
 
 ### Knowledge library
 

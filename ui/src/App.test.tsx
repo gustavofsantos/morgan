@@ -129,4 +129,39 @@ describe('App', () => {
       await act(async () => undefined)
     })
   })
+
+  describe('whiteboards', () => {
+    const listed = [{ board_id: 'b1', title: 'Loaded board', pinned: false, archived_at: null, node_count: 0, updated_at: Date.now() }]
+    const opened = () =>
+      tauri.invoke.mockImplementation(async (command: string) => {
+        if (command === 'open_default_board') return snapshot()
+        if (command === 'open_board') return snapshot()
+        if (command === 'poll_board_changes') return { cursor: 3, docs: [] }
+        if (command === 'list_boards') return listed
+        if (command === 'tags_tree') return []
+        if (command === 'untagged_items') return []
+        if (command === 'latest_change_seq') return 3
+        return undefined
+      })
+
+    it('goes to Whiteboards from the crumb, and back to the board from a row', async () => {
+      opened()
+      render(<App />)
+      await screen.findByText('Loaded board')
+      fireEvent.click(screen.getByRole('button', { name: 'Whiteboards' }))
+      expect(await screen.findByRole('heading', { name: 'All whiteboards' })).toBeTruthy()
+      fireEvent.click(await screen.findByRole('button', { name: /^Loaded board/ }))
+      await waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith('open_board', { boardId: 'b1' }))
+      expect(await screen.findByText('Loaded board')).toBeTruthy()
+      expect(screen.queryByRole('heading', { name: 'All whiteboards' })).toBeNull()
+    })
+
+    it('goes to Whiteboards with Ctrl+Shift+H', async () => {
+      opened()
+      render(<App />)
+      await screen.findByText('Loaded board')
+      fireEvent.keyDown(window, { key: 'H', ctrlKey: true, shiftKey: true })
+      expect(await screen.findByRole('heading', { name: 'All whiteboards' })).toBeTruthy()
+    })
+  })
 })
