@@ -160,7 +160,8 @@ artboards.
 - **Title chip** top-left (24, 24): board name 600. It is also the board switcher: a click opens a
   panel (360 px, radius 12) under the chip with every board (pinned first; the open board marked with
   `aria-current`), each with Rename, Pin or Unpin, and Archive or Unarchive, and a "New board" field.
-  Archived boards carry "(archived)". Escape closes it. A `Whiteboards /` crumb in front of the chip
+  Archived boards carry "(archived)". A board's own tags are edited on Home only (row menu, "Edit
+  tags ›"), never on the title chip. Escape closes it. A `Whiteboards /` crumb in front of the chip
   leaves for Home (Ctrl or ⌘ with Shift and H does the same). The breadcrumb `Board / View` is not
   built: only the crumb to Home is.
 - **Zoom chip** top-right: mono 12 px percentage.
@@ -196,8 +197,10 @@ toggle its mode. Hold Space to pan, including when you start a drag immediately 
   doc icon + 13/600 title (ellipsis) + optional expand button (24 px, `surface-active`, radius 6).
   Preview: the first three blocks that have text as 12 px `fg-muted` single lines (ellipsis; lists and
   quotes get a `• ` / `☐ ` / `“ ` marker, a table shows as "Table"); a doc with no text yet shows 6 px
-  skeleton bars (`line`), varying widths. Footer pushed down: 11 px
-  `fg-muted` tag (`#area/topic`) and `· N comments` (all threads on the document).
+  skeleton bars (`line`), varying widths. Footer pushed down: tag chips (`#area/topic`, 22 px,
+  `surface-active`, radius 6, `#` in `connector`; `⋯` opens Merge into…, `×` removes) and a dashed
+  `+ tag` button; `· N comments` is not shown yet. Add, remove or merge failures show one `danger`
+  line in the footer. Long tag lists wrap.
 - **Doc node, expanded:** radius 12, `border-strong` (selected: 1.5 px `accent`), header row with
   bottom divider, body padding 16–20, footer with top divider showing the word count. The caret identifies the block being edited; comment anchors keep their own visual treatment. No comment input: comments go through the Comment tool (see Comment Tool prototype).
 - **Doc editor (expanded node):** a ProseMirror editor over the doc's blocks, in a scroll area with
@@ -214,7 +217,9 @@ toggle its mode. Hold Space to pan, including when you start a drag immediately 
   In either editor, Alt+Shift+Up and Alt+Shift+Down move the block containing the caret or the
   selected table. Undo restores the block's previous position and keeps peer edits.
 - **Post-it:** `postit-*` colours, radius 4, padding 14, 14 px/1.45, pre-wrap. Empty post-it shows a
-  placeholder in `fg-muted`. When selected and not editing, "Convert to document" sits 8 px from
+  placeholder in `fg-muted`. Footer at the bottom: the same tag chips and `+ tag` as a document (see
+  Document, minimized), so a post-it's tags read the same as a doc's. Autocomplete opens upward
+  inside the node. A failed add, remove or merge shows one `danger` line in the footer. When selected and not editing, "Convert to document" sits 8 px from
   the bottom-left: 11 px text, 5 × 8 px padding, 6 px radius, `postit-border` and a `#FFF9DE` fill.
   Promotion keeps the content and placements in place; the first line becomes the title and the
   full note becomes the first paragraph. Every placement changes to a document while keeping
