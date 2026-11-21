@@ -36,6 +36,8 @@ pub enum SessionEvent {
         state: SessionState,
         items: Vec<Item>,
         partial: Vec<PartialText>,
+        /// Follow-ups waiting behind the active run, oldest first.
+        queued: Vec<Prompt>,
     },
     State {
         state: SessionState,
@@ -58,6 +60,10 @@ pub enum SessionEvent {
     Usage {
         usage: Usage,
     },
+    FollowUpQueued {
+        prompt: Prompt,
+    },
+    FollowUpStarted,
     FollowUpCancelled {
         prompt: Prompt,
     },
@@ -107,6 +113,8 @@ impl From<AgentEvent> for SessionEvent {
                 Self::ToolFinished { call_id, succeeded }
             }
             AgentEvent::Usage(usage) => Self::Usage { usage },
+            AgentEvent::FollowUpQueued { prompt } => Self::FollowUpQueued { prompt },
+            AgentEvent::FollowUpStarted => Self::FollowUpStarted,
             AgentEvent::FollowUpCancelled { prompt } => Self::FollowUpCancelled { prompt },
             AgentEvent::Error(error) => Self::Error {
                 kind: match &error {
@@ -122,6 +130,7 @@ impl From<AgentEvent> for SessionEvent {
 #[derive(Default)]
 struct Live {
     partial: Vec<PartialText>,
+    queued: Vec<Prompt>,
     subscribers: Vec<UnboundedSender<SessionEvent>>,
 }
 
@@ -185,11 +194,17 @@ impl RunHub {
             SessionEvent::State { state } if *state != SessionState::Running => {
                 live.partial.clear();
             }
+            SessionEvent::FollowUpQueued { prompt } => live.queued.push(prompt.clone()),
+            SessionEvent::FollowUpStarted | SessionEvent::FollowUpCancelled { .. }
+                if !live.queued.is_empty() =>
+            {
+                live.queued.remove(0);
+            }
             _ => {}
         }
         live.subscribers
             .retain(|subscriber| subscriber.send(event.clone()).is_ok());
-        if live.subscribers.is_empty() && live.partial.is_empty() {
+        if live.subscribers.is_empty() && live.partial.is_empty() && live.queued.is_empty() {
             sessions.remove(session_id);
         }
     }
@@ -212,11 +227,11 @@ impl RunHub {
     /// persisted and published in between shows up in both and the repeat is dropped.
     pub fn join(&self, store: &Store, session_id: &str) -> Result<Subscription, RunError> {
         let (sender, events) = unbounded_channel();
-        let mut partial = {
+        let (mut partial, queued) = {
             let mut sessions = self.sessions();
             let live = sessions.entry(session_id.to_owned()).or_default();
             live.subscribers.push(sender);
-            live.partial.clone()
+            (live.partial.clone(), live.queued.clone())
         };
         let session = store.session(session_id).map_err(|_| RunError::Storage)?;
         let items: Vec<Item> = load_transcript(store, session_id)?
@@ -235,6 +250,7 @@ impl RunHub {
                 state: session.state,
                 items,
                 partial,
+                queued,
             },
             events,
             known_items,

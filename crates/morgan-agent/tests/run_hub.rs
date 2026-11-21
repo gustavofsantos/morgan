@@ -131,10 +131,15 @@ fn the_wire_shape_is_pinned_for_the_ui() {
                 item_id: "a".into(),
                 text: "t".into()
             }],
+            queued: vec![Prompt {
+                text: "next".into(),
+                attachments: vec![]
+            }],
         }),
         json!({
             "type": "snapshot", "state": "stopped", "items": [{"Notice": "n"}],
-            "partial": [{"item_id": "a", "text": "t"}]
+            "partial": [{"item_id": "a", "text": "t"}],
+            "queued": [{"text": "next", "attachments": []}]
         })
     );
 }
@@ -204,6 +209,7 @@ async fn joining_mid_stream_replays_the_partial_text_then_continues_without_repe
         state,
         items,
         partial,
+        ..
     } = subscription.snapshot.clone()
     else {
         panic!("first event is a snapshot");
@@ -391,4 +397,62 @@ async fn drain_two(subscription: &mut Subscription) -> Vec<SessionEvent> {
 fn joining_a_session_that_does_not_exist_fails() {
     let (_dir, _store, reader, _id, hub) = setup();
     assert!(hub.join(&reader, "missing").is_err());
+}
+
+fn queued_of(hub: &RunHub, reader: &Store, id: &str) -> Vec<String> {
+    let SessionEvent::Snapshot { queued, .. } = hub.join(reader, id).unwrap().snapshot else {
+        panic!("first event is a snapshot");
+    };
+    queued.into_iter().map(|prompt| prompt.text).collect()
+}
+
+fn queued(text: &str) -> Prompt {
+    Prompt {
+        text: text.into(),
+        attachments: vec![],
+    }
+}
+
+#[test]
+fn queued_follow_ups_reach_a_late_joiner_until_they_start_or_are_cancelled() {
+    let (_dir, _store, reader, id, hub) = setup();
+    hub.publish(
+        &id,
+        AgentEvent::FollowUpQueued {
+            prompt: queued("one"),
+        },
+    );
+    hub.publish(
+        &id,
+        AgentEvent::FollowUpQueued {
+            prompt: queued("two"),
+        },
+    );
+    assert_eq!(queued_of(&hub, &reader, &id), ["one", "two"]);
+
+    hub.publish(&id, AgentEvent::FollowUpStarted);
+    assert_eq!(queued_of(&hub, &reader, &id), ["two"]);
+
+    hub.publish(
+        &id,
+        AgentEvent::FollowUpCancelled {
+            prompt: queued("two"),
+        },
+    );
+    assert!(queued_of(&hub, &reader, &id).is_empty());
+}
+
+#[test]
+fn queued_follow_up_events_have_a_stable_json_shape() {
+    assert_eq!(
+        serde_json::to_value(SessionEvent::FollowUpQueued {
+            prompt: queued("q")
+        })
+        .unwrap(),
+        json!({"type": "follow_up_queued", "prompt": {"text": "q", "attachments": []}})
+    );
+    assert_eq!(
+        serde_json::to_value(SessionEvent::FollowUpStarted).unwrap(),
+        json!({"type": "follow_up_started"})
+    );
 }

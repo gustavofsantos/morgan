@@ -282,6 +282,12 @@ pub enum AgentEvent {
         succeeded: bool,
     },
     Usage(Usage),
+    /// A follow-up was queued behind the active run.
+    FollowUpQueued {
+        prompt: Prompt,
+    },
+    /// The oldest queued follow-up left the queue because its own run is starting.
+    FollowUpStarted,
     /// A queued follow-up was dropped because the run was stopped.
     FollowUpCancelled {
         prompt: Prompt,
