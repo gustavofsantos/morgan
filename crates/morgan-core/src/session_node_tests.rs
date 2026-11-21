@@ -49,7 +49,7 @@ fn a_session_node_opens_moves_and_resizes_like_any_node() {
     assert_eq!(nodes[0].kind, NodeKind::Session);
     assert_eq!(nodes[0].content_id, session);
     assert_eq!((nodes[0].x, nodes[0].y), (50.0, 60.0));
-    assert_eq!((nodes[0].w, nodes[0].h), (82.0, 82.0));
+    assert_eq!((nodes[0].w, nodes[0].h), (148.0, 136.0));
     assert!(opened.contents.is_empty());
 }
 

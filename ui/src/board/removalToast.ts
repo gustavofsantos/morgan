@@ -48,8 +48,10 @@ export const removalToastMachine = setup({
 
 /** What the toast says about a removal, given the kinds of the removed nodes. */
 export function removalMessage(kinds: readonly NodeKind[], connections: number): string {
+  const sessions = kinds.filter((kind) => kind === 'session').length
+  if (sessions > 0 && sessions === kinds.length) return sessions === 1 ? 'Session removed from board' : `${sessions} sessions removed from board`
   const notes = kinds.filter((kind) => kind === 'postit').length
-  const docs = kinds.length - notes
+  const docs = kinds.length - notes - sessions
   if (kinds.length === 0) return connections === 1 ? 'Connection removed' : `${connections} connections removed`
   if (docs === 0) return notes === 1 ? 'Note deleted' : `${notes} notes deleted`
   if (notes === 0) return docs === 1 ? 'Document removed from board' : `${docs} documents removed from board`

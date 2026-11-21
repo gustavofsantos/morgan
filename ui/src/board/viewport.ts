@@ -3,7 +3,9 @@
 import { assign, emit, setup } from 'xstate'
 
 export type View = { x: number; y: number; scale: number }
-export type Tool = 'pointer' | 'hand' | 'doc' | 'postit' | 'connection' | 'comment'
+export type Tool = 'pointer' | 'hand' | 'doc' | 'postit' | 'session' | 'connection' | 'comment'
+/** The tools that place a node on a canvas click. */
+export const isCreationTool = (tool: Tool): tool is 'doc' | 'postit' | 'session' => tool === 'doc' || tool === 'postit' || tool === 'session'
 /** What the press landed on: empty canvas, or something on the board. */
 export type PressTarget = 'canvas' | 'node' | 'connection'
 
@@ -47,7 +49,7 @@ export const viewportMachine = setup({
     context: {} as Context,
     events: {} as Events,
     emitted: {} as
-      | { type: 'placeNode'; kind: 'doc' | 'postit'; x: number; y: number }
+      | { type: 'placeNode'; kind: 'doc' | 'postit' | 'session'; x: number; y: number }
       | { type: 'spaceTap' },
     input: {} as { view: View },
   },
@@ -62,7 +64,7 @@ export const viewportMachine = setup({
   },
   actions: {
     placeNode: emit(({ context, event }) => {
-      if (event.type !== 'CANVAS_CLICK' || (context.tool !== 'doc' && context.tool !== 'postit')) {
+      if (event.type !== 'CANVAS_CLICK' || !isCreationTool(context.tool)) {
         throw new Error('Node placement requires a creation tool and a canvas click')
       }
       return { type: 'placeNode', kind: context.tool, ...screenToWorld(context.view, event.px, event.py) }
@@ -97,7 +99,7 @@ export const viewportMachine = setup({
     SELECT_TOOL: { actions: 'selectTool' },
     ESCAPE: { actions: assign({ tool: 'pointer' }) },
     CANVAS_CLICK: {
-      guard: ({ context }) => !context.spaceHeld && (context.tool === 'doc' || context.tool === 'postit'),
+      guard: ({ context }) => !context.spaceHeld && isCreationTool(context.tool),
       actions: ['placeNode', assign({ tool: 'pointer' })],
     },
   },

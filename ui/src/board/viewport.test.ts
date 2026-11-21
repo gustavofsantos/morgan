@@ -161,3 +161,15 @@ it('emits a mode toggle intent only for a quick Space tap without a pan', () => 
   expect(taps).toHaveLength(1)
   expect(actor.getSnapshot().context.spaceHeld).toBe(false)
 })
+
+describe('session tool', () => {
+  it('places a session node on a canvas click, then returns to the pointer', () => {
+    const actor = start()
+    const placed: unknown[] = []
+    actor.on('placeNode', (event) => placed.push(event))
+    actor.send({ type: 'SELECT_TOOL', tool: 'session' })
+    actor.send({ type: 'CANVAS_CLICK', px: 50, py: 40 })
+    expect(placed).toEqual([{ type: 'placeNode', kind: 'session', x: 50, y: 40 }])
+    expect(actor.getSnapshot().context.tool).toBe('pointer')
+  })
+})

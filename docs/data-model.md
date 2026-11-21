@@ -12,7 +12,7 @@ tree.
 | Entity     | Stored as                          | Key fields                                                        | Notes |
 |------------|------------------------------------|-------------------------------------------------------------------|-------|
 | Board      | CRDT doc                           | id, title, pinned, archived_at, tag_ids, nodes map, connections map | Agents and MCP can move and connect nodes safely |
-| Node       | Entry in a board's nodes map       | id, kind (`doc` \| `postit` \| `session`), content_id, x, y, w, h, z, mode, archived_at | `mode` = minimized or expanded; `z` is a fractional order. A `session` node's `content_id` is a session id (no content doc; 82 px sphere). Archiving it archives only the node: the session and its transcript stay. Readers skip a node of an unknown kind, so older builds keep working |
+| Node       | Entry in a board's nodes map       | id, kind (`doc` \| `postit` \| `session`), content_id, x, y, w, h, z, mode, archived_at | `mode` = minimized or expanded; `z` is a fractional order. A `session` node's `content_id` is a session id (no content doc; 148 × 136 box around an 82 px sphere and its caption). Archiving it archives only the node: the session and its transcript stay. Readers skip a node of an unknown kind, so older builds keep working |
 | Connection | Entry in a board's connections map | id, from_node, to_node, label, archived_at                        | Belongs to the board, not the content |
 | Doc        | CRDT doc                           | id, title, archived_at, tag_ids, blocks map, comments map         | |
 | Block      | Map inside a doc                   | id, order, type, attrs, text or rows                              | Stable ids; tables hold rows → cells |

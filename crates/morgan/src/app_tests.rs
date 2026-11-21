@@ -245,3 +245,35 @@ fn removed_items_and_restore_go_through_the_core() {
     );
     assert!(state.removed_items("nope".to_owned()).is_err());
 }
+
+#[test]
+fn sessions_are_created_and_summarized_through_the_core() {
+    let (_dir, state) = state();
+    let created = state.create_session("  Ledger retry ".to_owned()).unwrap();
+    let blank = state.create_session("  ".to_owned()).unwrap();
+    let json = serde_json::to_value(&created).unwrap();
+    assert_eq!(json["title"], "Ledger retry");
+    assert_eq!(json["state"], "idle");
+    assert_eq!(
+        serde_json::to_value(&blank).unwrap()["title"],
+        "New session"
+    );
+
+    let summaries = state
+        .session_summaries(vec![
+            blank.id.clone(),
+            "missing".to_owned(),
+            created.id.clone(),
+        ])
+        .unwrap();
+    let ids: Vec<_> = summaries
+        .iter()
+        .map(|s| {
+            serde_json::to_value(s).unwrap()["id"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        })
+        .collect();
+    assert_eq!(ids, [blank.id, created.id]);
+}

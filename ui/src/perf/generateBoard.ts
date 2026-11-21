@@ -1,10 +1,10 @@
 // Dev-only synthetic board for perf runs. The plan is pure and seeded, so runs repeat.
 // Loading goes through BoardReplicas.createNode and createConnection, so ids (UUIDv7) and
 // order keys (fractional `z`) are made exactly as the app makes them.
-import type { NodeKind } from '../board/model'
+import type { ContentKind } from '../board/model'
 import type { BoardReplicas } from '../board/replicas'
 
-export type GeneratedNode = { kind: NodeKind; x: number; y: number }
+export type GeneratedNode = { kind: ContentKind; x: number; y: number }
 /** Indexes into the plan's `nodes`. Every pair appears once. */
 export type GeneratedConnection = { from: number; to: number }
 export type GeneratedBoard = { nodes: GeneratedNode[]; connections: GeneratedConnection[] }

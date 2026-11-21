@@ -46,7 +46,7 @@ impl NodeKind {
         match self {
             NodeKind::Doc => (290.0, 230.0),
             NodeKind::PostIt => (180.0, 150.0),
-            NodeKind::Session => (82.0, 82.0),
+            NodeKind::Session => (148.0, 136.0),
         }
     }
 }

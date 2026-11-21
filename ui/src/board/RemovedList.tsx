@@ -1,7 +1,7 @@
 // The "Removed" chip on a board and its list. The machine is in removedList.ts.
 import { useActorRef, useSelector } from '@xstate/react'
 import { fromPromise } from 'xstate'
-import { removedItems, restoreNode } from './core'
+import { removedItems, restoreNode, type RemovedItem } from './core'
 import { removedListMachine } from './removedList'
 
 const removedLogic = removedListMachine.provide({
@@ -47,9 +47,9 @@ export function RemovedList({ boardId }: { boardId: string }) {
           <ul>
             {items.map((item) => (
               <li key={item.node_id}>
-                <span className="board-removed__kind">{item.kind === 'postit' ? 'Note' : 'Document'}</span>
+                <span className="board-removed__kind">{kindLabel(item.kind)}</span>
                 <span className="board-removed__title" title={item.title}>
-                  {item.title.trim() || (item.kind === 'postit' ? 'Empty note' : 'Untitled document')}
+                  {item.title.trim() || emptyTitle(item.kind)}
                 </span>
                 <button type="button" disabled={restoring !== null} onClick={() => actor.send({ type: 'RESTORE', nodeId: item.node_id })}>
                   Restore
@@ -63,3 +63,6 @@ export function RemovedList({ boardId }: { boardId: string }) {
     </>
   )
 }
+
+const kindLabel = (kind: RemovedItem['kind']) => (kind === 'postit' ? 'Note' : kind === 'session' ? 'Session' : 'Document')
+const emptyTitle = (kind: RemovedItem['kind']) => (kind === 'postit' ? 'Empty note' : kind === 'session' ? 'Untitled session' : 'Untitled document')

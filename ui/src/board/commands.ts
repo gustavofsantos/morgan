@@ -1,3 +1,4 @@
+import { createSession } from './core'
 import { moveBoardNodes } from './selection'
 import { readConnections, readNode, readNodes } from './model'
 import { archiveCommand, enterCommand, renameCommand, type BoardState, type Command, type KeyFacts } from './commandRules'
@@ -6,6 +7,18 @@ import { removalMessage } from './removalToast'
 
 export function bindPlacement({ actor, selection, connections, replicas }: Machines): () => void {
   const create = actor.on('placeNode', ({ kind, x, y }) => {
+    if (kind === 'session') {
+      // The session is created in the store first; its node goes through the board doc like any node.
+      void createSession('').then(
+        (session) => {
+          const id = replicas.createSessionNode(session.id, x, y)
+          connections.send({ type: 'CLEAR' })
+          selection.send({ type: 'NODE_CREATED', id, kind })
+        },
+        () => undefined,
+      )
+      return
+    }
     const id = replicas.createNode(kind, x, y)
     connections.send({ type: 'CLEAR' })
     selection.send({ type: 'NODE_CREATED', id, kind })

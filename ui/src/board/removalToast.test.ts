@@ -40,3 +40,10 @@ describe('removal toast', () => {
     expect(removalMessage([], 2)).toBe('2 connections removed')
   })
 })
+
+describe('removal messages for sessions', () => {
+  it('says a session left the board', () => {
+    expect(removalMessage(['session'], 0)).toBe('Session removed from board')
+    expect(removalMessage(['session', 'session'], 0)).toBe('2 sessions removed from board')
+  })
+})

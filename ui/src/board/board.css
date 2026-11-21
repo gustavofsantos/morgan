@@ -400,3 +400,91 @@ button.board__title:focus-visible { outline: 2px solid var(--accent); outline-of
 .node__title-input { flex: 1; min-width: 0; height: 22px; padding: 0 4px; margin: 0 -4px; border: 1px solid var(--board-accent); border-radius: 4px; background: var(--node-bg); color: var(--node-fg); font: 600 13px 'Inter Variable', Inter, system-ui, sans-serif; outline: 0; box-shadow: 0 0 0 3px #dce4fb; }
 .node--doc[data-mode='expanded'] .node__title-input { font-size: 14px; }
 .focus-panel:focus { outline: 0; }
+
+/* Session node: the orb, its name and run status (docs/design/session.css). The node is the button. */
+.board {
+  --board-accent-ring: #dce4fb;
+  --board-accent-wash: #f5f7fe;
+  --board-warn: #9a3412;
+  --board-warn-dot: #c2410c;
+}
+.node--session {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 4px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+}
+.node--session[data-selected] { border-color: transparent; box-shadow: none; }
+.node--session:focus-visible { outline: 0; }
+.node--session .agent-orb {
+  --orb-ink: var(--node-muted);
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: 82px;
+  height: 82px;
+  margin-bottom: 8px;
+  border: 1px solid var(--node-border-strong);
+  border-radius: 50%;
+  background: var(--node-bg);
+}
+.node--session:hover .agent-orb { border-color: var(--board-accent); }
+.node--session[data-selected] .agent-orb {
+  --orb-ink: var(--board-accent);
+  border-color: var(--board-accent);
+  background: var(--board-accent-wash);
+  box-shadow: 0 0 0 4px var(--board-accent-ring);
+}
+.node--session:focus-visible .agent-orb { outline: 2px solid var(--board-accent); outline-offset: 3px; }
+.node--session .agent-orb-body {
+  position: absolute;
+  inset: 9%;
+  border: 1px solid color-mix(in srgb, var(--orb-ink) 43%, transparent);
+  border-radius: 47% 53% 59% 41% / 54% 39% 61% 46%;
+  background: color-mix(in srgb, var(--orb-ink) 12%, var(--node-bg));
+}
+.node--session .agent-orb-body::before,
+.node--session .agent-orb-body::after {
+  content: '';
+  position: absolute;
+  border: 1px solid color-mix(in srgb, var(--orb-ink) 36%, transparent);
+}
+.node--session .agent-orb-body::before {
+  inset: 17% 20% 11% 14%;
+  border-radius: 63% 37% 45% 55% / 45% 59% 41% 55%;
+  background: color-mix(in srgb, var(--orb-ink) 16%, transparent);
+}
+.node--session .agent-orb-body::after {
+  inset: 34% 27% 23% 33%;
+  border-radius: 39% 61% 57% 43% / 60% 46% 54% 40%;
+  background: color-mix(in srgb, var(--orb-ink) 31%, transparent);
+}
+/* The layers move only while a run is active, and never with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .node--session[data-run='running'] .agent-orb-body { animation: agent-orb-breathe 5s ease-in-out infinite; }
+  .node--session[data-run='running'] .agent-orb-body::before { animation: agent-orb-drift 7s ease-in-out infinite; }
+  .node--session[data-run='running'] .agent-orb-body::after { animation: agent-orb-drift 6s ease-in-out -2s infinite reverse; }
+}
+@keyframes agent-orb-breathe {
+  0%, 100% { transform: rotate(-10deg) scale(.96, 1); }
+  43% { transform: rotate(12deg) scale(1.06, 1.03); }
+  72% { transform: rotate(3deg) scale(1.01, .96); }
+}
+@keyframes agent-orb-drift {
+  0%, 100% { transform: translate(-7%, 2%) rotate(14deg); }
+  44% { transform: translate(8%, -8%) rotate(-20deg) scale(1.08, .94); }
+  76% { transform: translate(0, 7%) rotate(4deg) scale(.92, 1.06); }
+}
+.node--session > * { flex: none; }
+.session-node__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.session-node__status { display: inline-flex; align-items: center; gap: 6px; color: var(--node-muted); font-size: 11px; }
+.session-node__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--node-connector); }
+.node--session[data-run='running'] .session-node__dot { background: var(--board-warn-dot); }
+.node--session[data-run='running'] .session-node__status { color: var(--board-warn); }

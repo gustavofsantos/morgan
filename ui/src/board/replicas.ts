@@ -4,7 +4,7 @@
 import * as A from '@automerge/automerge/slim'
 import {
   NODE_SIZES, nodeModeSize, readNode, readNodes, scalar, stackKey,
-  type BoardDoc, type ContentDoc, type NodeKind, type NodeMode, type NodeSize,
+  type BoardDoc, type ContentDoc, type ContentKind, type NodeMode, type NodeSize,
 } from './model'
 import { uuidv7 } from './uuid'
 import { isOrderKey, keyBetween } from './fractional'
@@ -179,7 +179,8 @@ export class BoardReplicas {
   toggleNodeMode(id: string): void {
     this.changeBoard((doc) => {
       const node = readNode(doc, id)
-      if (!node) return
+      // A session node has one size until its workspace exists.
+      if (!node || node.kind === 'session') return
       const draft = doc.nodes[id]
       const next = node.mode === 'minimized' ? 'expanded' : 'minimized'
       const size = nodeModeSize(draft, node.kind, next)
@@ -194,7 +195,7 @@ export class BoardReplicas {
   }
 
   /** Creates the content and its placement together, with a single optimistic publish. */
-  createNode(kind: NodeKind, x: number, y: number): string {
+  createNode(kind: ContentKind, x: number, y: number): string {
     const createdAt = Date.now()
     const id = uuidv7(createdAt)
     const contentId = uuidv7(createdAt)
@@ -208,6 +209,22 @@ export class BoardReplicas {
       }
     })
     this.publish({ ...this.board, doc, contents: new Map(this.board.contents).set(contentId, content) }, [contentId])
+    return id
+  }
+
+  /** Places an existing session on the board. A session node has no content doc. */
+  createSessionNode(sessionId: string, x: number, y: number): string {
+    const createdAt = Date.now()
+    const id = uuidv7(createdAt)
+    const { w, h } = NODE_SIZES.session.minimized
+    const z = stackKey(this.board.doc, true)
+    const doc = A.change(this.board.doc, (draft) => {
+      draft.nodes[id] = {
+        kind: scalar('session'), content_id: scalar(sessionId), x, y, w, h,
+        mode: scalar('minimized'), z: scalar(z), created_at: createdAt,
+      }
+    })
+    this.publish({ ...this.board, doc }, [])
     return id
   }
 
@@ -231,7 +248,7 @@ export class BoardReplicas {
    * Adds a content doc and returns its id. Point a board node at it afterwards;
    * both go out in the same save, and the core registers the doc first.
    */
-  createContent(kind: NodeKind, text = ''): string {
+  createContent(kind: ContentKind, text = ''): string {
     const id = uuidv7()
     const doc = newContent(kind, text, Date.now())
     this.publish({ ...this.board, contents: new Map(this.board.contents).set(id, doc) }, [id])
@@ -311,7 +328,7 @@ function readScalarString(value: unknown): string | undefined {
   return A.isImmutableString(value) ? value.val : undefined
 }
 
-function newContent(kind: NodeKind, text: string, createdAt: number): A.Doc<ContentDoc> {
+function newContent(kind: ContentKind, text: string, createdAt: number): A.Doc<ContentDoc> {
   // A doc starts with its `blocks` map and `tag_ids` list, like the core's, so two peers never both
   // create `blocks` lazily (Automerge would keep only one of the two maps).
   const fields = kind === 'doc' ? { title: text, blocks: {}, threads: {}, tag_ids: [] } : { text }

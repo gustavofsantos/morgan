@@ -33,8 +33,15 @@ export const setBoardArchived = (boardId: string, archived: boolean) => invokeCo
 export const duplicateBoard = (boardId: string) => invokeCore<BoardInfo>('duplicate_board', { boardId })
 
 /** A node removed from a board, as its "Removed" list shows it. */
-export type RemovedItem = { node_id: string; content_id: string; kind: 'doc' | 'postit'; title: string; removed_at: number }
+export type RemovedItem = { node_id: string; content_id: string; kind: 'doc' | 'postit' | 'session'; title: string; removed_at: number }
 /** The board's removed notes and documents, newest first. */
 export const removedItems = (boardId: string) => invokeCore<RemovedItem[]>('removed_items', { boardId })
 /** Puts a removed node back; a note's content comes back with it. The board poll shows it. */
 export const restoreNode = (boardId: string, nodeId: string) => invokeCore<void>('restore_node', { boardId, nodeId })
+
+/** An agent session as the board shows it. `state` is the run state the core stores. */
+export type SessionState = 'idle' | 'running' | 'completed' | 'failed' | 'stopped'
+export type SessionSummary = { id: string; title: string; state: SessionState }
+export const createSession = (title: string) => invokeCore<SessionSummary>('create_session', { title })
+/** The named sessions that exist; unknown ids are left out. */
+export const sessionSummaries = (ids: string[]) => invokeCore<SessionSummary[]>('session_summaries', { ids })

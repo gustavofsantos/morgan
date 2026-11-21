@@ -9,6 +9,8 @@ import { previewLines } from '../doc/blocks'
 import { DocEditor, DocLoading } from '../doc/DocEditor'
 import { useContent } from './useBoard'
 import { FileIcon } from '../icons'
+import type { SessionSummary } from './core'
+import { SessionOrb } from './SessionOrb'
 
 type NodeViewProps = {
   node: BoardNode
@@ -22,6 +24,8 @@ type NodeViewProps = {
   boards: number
   /** Every active tag, for autocomplete and merge. */
   allTags: readonly TagRef[]
+  /** The session a session node shows, once read. */
+  session?: SessionSummary | undefined
 }
 
 function ResizeGrip() {
@@ -61,7 +65,7 @@ const sameNode = (a: BoardNode, b: BoardNode) =>
   a.id === b.id && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.mode === b.mode && a.kind === b.kind && a.contentId === b.contentId
 
 /** Memoized: a change to one node must not re-render the other 500. Props are stable except `node`, compared by value. */
-export const NodeView = memo(function NodeView({ node, selected, editing, replicas, selection, tags, allTags, boards }: NodeViewProps) {
+export const NodeView = memo(function NodeView({ node, selected, editing, replicas, selection, tags, allTags, boards, session }: NodeViewProps) {
   const content = useContent(replicas, node.contentId, (doc) => doc)
     const onEdit = (text: string) => replicas.updatePostit(node.contentId, text)
   const onFinishEdit = () => selection.send({ type: 'FINISH_EDIT' })
@@ -71,6 +75,7 @@ export const NodeView = memo(function NodeView({ node, selected, editing, replic
     height: `var(--node-preview-h, ${node.h}px)`,
   }
   const expanded = node.mode === 'expanded'
+  if (node.kind === 'session') return <SessionOrb nodeId={node.id} selected={selected} style={style} session={session} />
   if (node.kind === 'postit') {
     return (
       <article aria-label={postitText(content) ? `Post-it: ${postitText(content)}` : 'Empty post-it'} className="node node--postit" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined}>
@@ -137,4 +142,4 @@ export const NodeView = memo(function NodeView({ node, selected, editing, replic
       <ResizeGrip />
     </article>
   )
-}, (prev, next) => sameNode(prev.node, next.node) && prev.selected === next.selected && prev.editing === next.editing && prev.replicas === next.replicas && prev.selection === next.selection && prev.tags === next.tags && prev.allTags === next.allTags && prev.boards === next.boards)
+}, (prev, next) => sameNode(prev.node, next.node) && prev.selected === next.selected && prev.editing === next.editing && prev.replicas === next.replicas && prev.selection === next.selection && prev.tags === next.tags && prev.allTags === next.allTags && prev.boards === next.boards && prev.session === next.session)

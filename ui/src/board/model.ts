@@ -18,13 +18,17 @@ export function readString(value: unknown): string | undefined {
   return undefined
 }
 
-export type NodeKind = 'doc' | 'postit'
+/** What a content doc is. A session node has no content doc, so content code takes this type. */
+export type ContentKind = 'doc' | 'postit'
+export type NodeKind = ContentKind | 'session'
 export type NodeMode = 'minimized' | 'expanded'
 export type NodeSize = { w: number; h: number }
 
 export const NODE_SIZES: Record<NodeKind, Record<NodeMode | 'minimum', NodeSize>> = {
   doc: { minimized: { w: 290, h: 230 }, expanded: { w: 760, h: 600 }, minimum: { w: 160, h: 100 } },
   postit: { minimized: { w: 180, h: 150 }, expanded: { w: 360, h: 300 }, minimum: { w: 100, h: 80 } },
+  // The 82 px orb and its caption; keep in sync with `NodeKind::Session.default_size` in the core.
+  session: { minimized: { w: 148, h: 136 }, expanded: { w: 148, h: 136 }, minimum: { w: 148, h: 136 } },
 }
 
 export type BoardNode = {
@@ -78,7 +82,8 @@ export type ContentDoc = {
 }
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
-const isKind = (v: unknown): v is NodeKind => v === 'doc' || v === 'postit'
+const isContentKind = (v: unknown): v is ContentKind => v === 'doc' || v === 'postit'
+const isKind = (v: unknown): v is NodeKind => isContentKind(v) || v === 'session'
 const isMode = (v: unknown): v is NodeMode => v === 'minimized' || v === 'expanded'
 
 function toNode(id: string, raw: RawNode): BoardNode | null {
@@ -136,9 +141,9 @@ export function stackKey(doc: BoardDoc, toFront: boolean): string {
   return key
 }
 
-export function contentKind(doc: ContentDoc | undefined): NodeKind | undefined {
+export function contentKind(doc: ContentDoc | undefined): ContentKind | undefined {
   const kind = readString(doc?.kind)
-  return isKind(kind) ? kind : undefined
+  return isContentKind(kind) ? kind : undefined
 }
 
 /** Doc title, or a post-it's first line. */

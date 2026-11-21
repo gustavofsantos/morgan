@@ -130,6 +130,7 @@ Phosphor is MIT licensed (© 2020-2024 Phosphor Icons). Keep the licence comment
 | Pointer tool                         | `cursor`            |
 | Hand tool                            | `hand`              |
 | Connection tool                      | `line-segment`      |
+| Agent session tool                   | `robot`             |
 | Diagram (kind)                       | `tree-structure`    |
 | Session record (kind)                | `clipboard-text`    |
 | Whiteboard (launcher result)         | `layout`            |
@@ -278,6 +279,16 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
 - Nodes unrelated to the focused one fade to 45 % opacity.
 
 ### Agent session prototype
+
+- **Session tool (S):** the toolbar's Agent session button (`robot`, between Post-it and Comment).
+  Clicking the canvas with it active creates a session in the store and places its node: a
+  148 × 136 box holding the 82 px orb, the session name (13/600, ellipsis) and the run status
+  (11 px). A new session is called "New session". The node is a real `button` with
+  `aria-expanded="false"` until the workspace exists; it selects, drags and takes focus like other
+  nodes, and the selection ring sits on the orb. The status polls the store once a second:
+  Running (`warn-dot`), Ready (idle or completed), Stopped, Failed. Space does nothing on a
+  session, and its context menu offers only Remove from board. If the session cannot be created,
+  nothing is placed.
 
 - The sphere stays at its board position in both views. Its selection uses the `accent` border
   and halo. A caption gives the session name and run state. Running uses the `warn-dot` and
@@ -441,8 +452,8 @@ Three.js is for scenes only, loaded lazily where used.
 
 Give canvas elements stable accessible names or roles for people and agents. Use `data-testid` only when no role fits.
 
-- Tools: V pointer, H hand, D doc, C connection, N post-it, M comment, Enter focus, Esc close, and
-  ⌘K launcher.
+- Tools: V pointer, H hand, D doc, C connection, N post-it, S agent session, M comment, Enter focus,
+  Esc close, and ⌘K launcher.
 - Tap Space to toggle node size or hold Space to pan.
 - Each interaction (select, drag, resize, connect, edit, ⌘K) is an XState v5 machine (see
   [architecture.md](architecture.md)); design new interactions as states first.
@@ -588,7 +599,7 @@ composition visible. **Actual size** shows the original pixel dimensions with sc
 **Reset demo** restores the sample data. Edits persist in browser storage for the preview's
 origin, including its port. The preview runs without Tauri, SQLite, or an agent connection.
 
-- **Board:** choose a tool with V / H / D / C / N / M. Wheel to zoom, drag with Hand to pan, and click
+- **Board:** choose a tool with V / H / D / C / N / S / M. Wheel to zoom, drag with Hand to pan, and click
   the zoom chip to reset the view. Move nodes with Pointer, drag a corner to resize, double-click
   or press Space to change size, and press Enter on a document to open focus. With Connection
   active, click the source and destination nodes in order.

@@ -5,12 +5,12 @@ import { NODE_SIZES, readNode, readNodes } from './model'
 import type { BoardReplicas } from './replicas'
 import type { removalToastMachine } from './removalToast'
 import type { selectionMachine } from './selection'
-import { screenToWorld, type viewportMachine, type Tool } from './viewport'
+import { isCreationTool, screenToWorld, type viewportMachine, type Tool } from './viewport'
 
 export const INITIAL_VIEW = { x: 120, y: 120, scale: 1 }
 const GRID = 24
 const LINE_HEIGHT = 16
-const TOOL_KEYS: Record<string, Tool> = { v: 'pointer', h: 'hand', d: 'doc', c: 'connection', n: 'postit' }
+const TOOL_KEYS: Record<string, Tool> = { v: 'pointer', h: 'hand', d: 'doc', c: 'connection', n: 'postit', s: 'session' }
 const ARROWS: Record<string, { x: number; y: number }> = {
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 },
@@ -49,7 +49,7 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
   const paintGhost = () => {
     if (!ghost) return
     const { tool, view, spaceHeld } = actor.getSnapshot().context
-    const kind = tool === 'doc' || tool === 'postit' ? tool : null
+    const kind = isCreationTool(tool) ? tool : null
     ghost.hidden = !kind || !hover || spaceHeld
     if (ghost.hidden || !kind || !hover) return
     const { w, h } = NODE_SIZES[kind].minimized

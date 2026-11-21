@@ -1,0 +1,67 @@
+//! Agent session commands for the board: create a session and read its run state.
+//! Sessions live in the store the agent loop and `morgan mcp` share; the board node that shows
+//! one is an ordinary node written through the board doc.
+
+use morgan_core::sessions::{Session, SessionState};
+use serde::Serialize;
+
+use super::{AppState, lock};
+
+/// Title a new session gets until the user names it.
+const DEFAULT_TITLE: &str = "New session";
+
+/// A session as the board shows it. `state` is `idle`, `running`, `completed`, `failed` or
+/// `stopped`.
+#[derive(Debug, Serialize)]
+pub(crate) struct SessionInfo {
+    pub(crate) id: String,
+    title: String,
+    state: &'static str,
+}
+
+impl From<Session> for SessionInfo {
+    fn from(session: Session) -> Self {
+        Self {
+            state: match session.state {
+                SessionState::Idle => "idle",
+                SessionState::Running => "running",
+                SessionState::Completed => "completed",
+                SessionState::Failed => "failed",
+                SessionState::Stopped => "stopped",
+            },
+            id: session.id,
+            title: session.title,
+        }
+    }
+}
+
+impl AppState {
+    /// Creates an idle session. The model is chosen when a run starts, so settings hold a
+    /// placeholder until then.
+    pub(crate) fn create_session(&self, title: String) -> Result<SessionInfo, String> {
+        let title = match title.trim() {
+            "" => DEFAULT_TITLE,
+            trimmed => trimmed,
+        };
+        let settings = serde_json::json!({
+            "model": "default",
+            "instructions": null,
+            "reasoning_effort": null,
+        });
+        lock(self)?
+            .store
+            .create_session(title, settings)
+            .map(SessionInfo::from)
+            .map_err(|error| error.to_string())
+    }
+
+    /// The named sessions that exist, in the order asked. Unknown ids are left out.
+    pub(crate) fn session_summaries(&self, ids: Vec<String>) -> Result<Vec<SessionInfo>, String> {
+        let core = lock(self)?;
+        Ok(ids
+            .iter()
+            .filter_map(|id| core.store.session(id).ok())
+            .map(SessionInfo::from)
+            .collect())
+    }
+}

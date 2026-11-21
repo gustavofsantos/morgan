@@ -14,6 +14,7 @@ import { RemovedList } from './RemovedList'
 import { removalToastMachine } from './removalToast'
 import { Toolbar, ZoomLabel } from './Toolbar'
 import { NodeView } from './NodeView'
+import { useSessionSummaries } from './useSessionSummaries'
 import { boardCountFor, tagsFor, useTagIndex } from '../tags/useTagIndex'
 import { applyCommand, bindCommandKeys, bindPlacement, boardState } from './commands'
 import { doubleClickAction, edgeSelectCommand } from './commandRules'
@@ -51,6 +52,7 @@ export function Board({
   const boardId = replicas.snapshot().id
   const nodes = useMemo(() => readNodes(doc), [doc])
   const tagIndex = useTagIndex()
+  const sessions = useSessionSummaries(replicas)
   const selection = useActorRef(selectionMachine)
   const connections = useActorRef(connectionsMachine)
   const focus = useActorRef(focusMachine)
@@ -220,6 +222,7 @@ export function Board({
             tags={tagsFor(tagIndex, node.contentId)}
             allTags={tagIndex.tags}
             boards={boardCountFor(tagIndex, node.contentId)}
+            session={node.kind === 'session' ? sessions[node.contentId] : undefined}
           />
         ))}
         <div className="board__marquee" aria-hidden="true" hidden />

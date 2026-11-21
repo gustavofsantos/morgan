@@ -7,6 +7,7 @@ import { readConnections, readNodes, scalar, type BoardDoc, type ContentDoc } fr
 import { BoardReplicas } from './replicas'
 import { uuidv7 } from './uuid'
 import { rememberLeftView } from './viewport'
+import { invoke } from '@tauri-apps/api/core'
 
 vi.mock('./automerge', () => import('../test/automergeMock'))
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => undefined), isTauri: () => true }))
@@ -117,6 +118,45 @@ describe('Board', () => {
     render(<Board replicas={emptyBoard()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Connection' }))
     expect(screen.getByRole('button', { name: 'Connection' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('places a session with the S tool: creates it in the store, shows the orb and selects it', async () => {
+    vi.mocked(invoke).mockImplementation(async (command) => {
+      if (command === 'create_session') return { id: 'session-1', title: 'New session', state: 'idle' }
+      if (command === 'session_summaries') return [{ id: 'session-1', title: 'New session', state: 'running' }]
+      return undefined
+    })
+    const replicas = emptyBoard()
+    const { container } = render(<Board replicas={replicas} />)
+    expect(screen.getByRole('button', { name: 'Agent session' })).toBeTruthy()
+    press('s')
+    await act(async () => { fireEvent.click(board(), { clientX: 200, clientY: 200 }) })
+    const [node] = nodesOf(replicas)
+    expect(node).toMatchObject({ kind: 'session', contentId: 'session-1' })
+    expect(replicas.snapshot().contents.size).toBe(0)
+    const orb = await screen.findByRole('button', { name: 'New session, Running' })
+    expect(orb.getAttribute('aria-expanded')).toBe('false')
+    expect(nodeElement(container, node.id)).toBe(orb)
+    expect(orb.hasAttribute('data-selected')).toBe(true)
+    // Space leaves a session at its one size; the context menu offers only removal.
+    press(' ')
+    expect(nodesOf(replicas)[0]).toMatchObject({ mode: 'minimized', w: 148, h: 136 })
+    openMenu(orb)
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([expect.stringMatching(/^Remove from board/)])
+    vi.mocked(invoke).mockImplementation(async () => undefined)
+  })
+
+  it('places nothing when the session cannot be created', async () => {
+    vi.mocked(invoke).mockImplementation(async (command) => {
+      if (command === 'create_session') throw new Error('store is locked')
+      return undefined
+    })
+    const replicas = emptyBoard()
+    render(<Board replicas={replicas} />)
+    press('s')
+    await act(async () => { fireEvent.click(board(), { clientX: 200, clientY: 200 }) })
+    expect(nodesOf(replicas)).toHaveLength(0)
+    vi.mocked(invoke).mockImplementation(async () => undefined)
   })
 
   it('edits a new post-it and stores its text', () => {

@@ -290,3 +290,27 @@ it('merges a post-it textarea edit with a concurrent edit to the same text objec
   const merged = A.loadIncremental(remote, bytes)
   expect(postitText(merged)).toBe('MCP says hello from UI')
 })
+
+describe('session nodes', () => {
+  it('places a session without a content doc, and a size toggle leaves it alone', () => {
+    const { replicas } = loaded()
+    const contents = replicas.snapshot().contents.size
+    const id = replicas.createSessionNode('session-1', 30, 40)
+    const node = () => readNode(replicas.snapshot().doc, id)
+    expect(node()).toMatchObject({ kind: 'session', contentId: 'session-1', x: 30, y: 40, w: 148, h: 136, mode: 'minimized' })
+    expect(replicas.snapshot().contents.size).toBe(contents)
+    replicas.toggleNodeMode(id)
+    expect(node()).toMatchObject({ mode: 'minimized', w: 148, h: 136 })
+    expect(replicas.pending().map((change) => change.docId)).toEqual([replicas.snapshot().id])
+  })
+
+  it('removes a session node and restores it, leaving no content to archive', () => {
+    const { replicas } = loaded()
+    const id = replicas.createSessionNode('session-1', 0, 0)
+    const removal = replicas.archive([id], [])
+    expect(removal).toMatchObject({ nodes: [id], notes: [] })
+    expect(readNode(replicas.snapshot().doc, id)).toBeNull()
+    replicas.restore(removal!)
+    expect(readNode(replicas.snapshot().doc, id)?.kind).toBe('session')
+  })
+})

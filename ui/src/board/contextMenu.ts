@@ -15,6 +15,7 @@ export function menuItems({ kind, mode }: MenuTarget): readonly MenuItem[] {
       { action: 'remove', label: 'Delete note', hint: 'Del', danger: true },
     ]
   }
+  if (kind === 'session') return [{ action: 'remove', label: 'Remove from board', hint: 'Del', danger: true }]
   return [
     { action: 'open-focus', label: 'Open in focus', hint: 'Enter' },
     { action: 'rename', label: 'Rename', hint: 'F2' },
