@@ -277,3 +277,73 @@ fn sessions_are_created_and_summarized_through_the_core() {
         .collect();
     assert_eq!(ids, [blank.id, created.id]);
 }
+
+#[cfg(all(debug_assertions, feature = "dev-browser"))]
+fn runtime() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+}
+
+#[test]
+fn joining_a_session_gives_its_stored_snapshot_first() {
+    let (_dir, state) = state();
+    let session = state.create_session("Agent".to_owned()).unwrap();
+    let subscription = state.join_session(&session.id).unwrap();
+    let snapshot = serde_json::to_value(&subscription.snapshot).unwrap();
+    assert_eq!(snapshot["type"], "snapshot");
+    assert_eq!(snapshot["state"], "idle");
+    assert_eq!(snapshot["items"], serde_json::json!([]));
+    assert!(state.join_session("missing").is_err());
+}
+
+#[cfg(all(debug_assertions, feature = "dev-browser"))]
+#[test]
+fn a_scripted_run_streams_to_a_joined_subscriber_in_order_and_is_stored() {
+    use crate::app::run_stream::scripted::ScriptedRun;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("morgan.sqlite3")).unwrap();
+    let state = app_state(store, settings::Env::default());
+    let session = state.create_session("Agent".to_owned()).unwrap();
+    runtime().block_on(async {
+        let mut subscription = state.join_session(&session.id).unwrap();
+        state
+            .start_scripted_run(
+                session.id.clone(),
+                ScriptedRun {
+                    text: "abcdef".to_owned(),
+                    chunk_chars: 2,
+                    delay_ms: 0,
+                    ..ScriptedRun::default()
+                },
+            )
+            .unwrap();
+        let mut kinds = Vec::new();
+        let mut text = String::new();
+        while let Some(event) = subscription.recv().await {
+            let json = serde_json::to_value(&event).unwrap();
+            kinds.push(json["type"].as_str().unwrap().to_owned());
+            if let Some(delta) = json["text"].as_str() {
+                text.push_str(delta);
+            }
+            if json["type"] == "state" && json["state"] == "completed" {
+                break;
+            }
+        }
+        assert_eq!(text, "abcdef");
+        assert_eq!(kinds.first().map(String::as_str), Some("state"));
+        assert_eq!(
+            kinds
+                .iter()
+                .filter(|kind| *kind == "item_completed")
+                .count(),
+            2
+        );
+        assert_eq!(kinds.last().map(String::as_str), Some("state"));
+    });
+    let again = state.join_session(&session.id).unwrap();
+    let snapshot = serde_json::to_value(&again.snapshot).unwrap();
+    assert_eq!(snapshot["state"], "completed");
+    assert_eq!(snapshot["items"].as_array().unwrap().len(), 2);
+}

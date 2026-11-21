@@ -1,12 +1,24 @@
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { act, cleanup, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { subscribeSession, type SessionEvent, type SessionSummary } from '../session/sessionCore'
 import { SessionOrb } from './SessionOrb'
-import type { SessionSummary } from './core'
 
-afterEach(cleanup)
+vi.mock('../session/sessionCore', () => ({ subscribeSession: vi.fn(() => () => {}) }))
+
+let frames: FrameRequestCallback[] = []
+const nextFrame = () => act(() => { const due = frames; frames = []; due.forEach((callback) => callback(0)) })
+beforeEach(() => {
+  frames = []
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => { frames.push(callback); return frames.length })
+  vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 const orb = (session: SessionSummary | undefined, selected = false) =>
-  render(<SessionOrb nodeId="n1" selected={selected} style={{ width: 148 }} session={session} />)
+  render(<SessionOrb nodeId="n1" sessionId="s1" selected={selected} style={{ width: 148 }} session={session} />)
 
 describe('session orb', () => {
   it('is a button that reports it is not expanded, named for the session and its status', () => {
@@ -34,5 +46,28 @@ describe('session orb', () => {
     orb(undefined, true)
     const button = screen.getByRole('button', { name: 'Session, Ready' })
     expect(button.hasAttribute('data-selected')).toBe(true)
+  })
+
+  it('follows the run stream: running at once, and Ready when the run completes', () => {
+    let emit: (event: SessionEvent) => void = () => {}
+    vi.mocked(subscribeSession).mockImplementation((_id, onEvent) => { emit = onEvent; return () => {} })
+    orb({ id: 's1', title: 'Agent', state: 'idle' })
+    expect(screen.getByRole('button').getAttribute('data-run')).toBe('idle')
+    act(() => emit({ type: 'snapshot', state: 'idle', items: [], partial: [] }))
+    act(() => emit({ type: 'state', state: 'running' }))
+    nextFrame()
+    expect(screen.getByRole('button', { name: 'Agent, Running' }).getAttribute('data-run')).toBe('running')
+    act(() => emit({ type: 'state', state: 'completed' }))
+    nextFrame()
+    expect(screen.getByRole('button', { name: 'Agent, Ready' }).getAttribute('data-run')).toBe('idle')
+  })
+
+  it('listens to its own session, and stops listening when it goes', () => {
+    const unsubscribe = vi.fn()
+    vi.mocked(subscribeSession).mockImplementation(() => unsubscribe)
+    const { unmount } = orb(undefined)
+    expect(subscribeSession).toHaveBeenCalledWith('s1', expect.any(Function), expect.any(Function))
+    unmount()
+    expect(unsubscribe).toHaveBeenCalled()
   })
 })

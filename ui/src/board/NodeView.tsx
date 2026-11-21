@@ -9,7 +9,7 @@ import { previewLines } from '../doc/blocks'
 import { DocEditor, DocLoading } from '../doc/DocEditor'
 import { useContent } from './useBoard'
 import { FileIcon } from '../icons'
-import type { SessionSummary } from './core'
+import type { SessionSummary } from '../session/sessionCore'
 import { SessionOrb } from './SessionOrb'
 
 type NodeViewProps = {
@@ -75,7 +75,7 @@ export const NodeView = memo(function NodeView({ node, selected, editing, replic
     height: `var(--node-preview-h, ${node.h}px)`,
   }
   const expanded = node.mode === 'expanded'
-  if (node.kind === 'session') return <SessionOrb nodeId={node.id} selected={selected} style={style} session={session} />
+  if (node.kind === 'session') return <SessionOrb nodeId={node.id} sessionId={node.contentId} selected={selected} style={style} session={session} />
   if (node.kind === 'postit') {
     return (
       <article aria-label={postitText(content) ? `Post-it: ${postitText(content)}` : 'Empty post-it'} className="node node--postit" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined}>

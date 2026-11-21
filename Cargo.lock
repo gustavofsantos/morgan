@@ -2340,6 +2340,7 @@ dependencies = [
  "automerge",
  "axum",
  "base64 0.23.1",
+ "futures-util",
  "morgan-agent",
  "morgan-core",
  "open",

@@ -1,6 +1,6 @@
 import { createActor } from 'xstate'
 import { describe, expect, it, vi } from 'vitest'
-import type { SessionSummary } from './core'
+import type { SessionSummary } from '../session/sessionCore'
 import { mergeSummaries, runLabel, sessionSummariesMachine } from './sessionSummaries'
 
 const summary = (id: string, state: SessionSummary['state'] = 'idle', title = id): SessionSummary => ({ id, title, state })

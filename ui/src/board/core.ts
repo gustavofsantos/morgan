@@ -38,10 +38,3 @@ export type RemovedItem = { node_id: string; content_id: string; kind: 'doc' | '
 export const removedItems = (boardId: string) => invokeCore<RemovedItem[]>('removed_items', { boardId })
 /** Puts a removed node back; a note's content comes back with it. The board poll shows it. */
 export const restoreNode = (boardId: string, nodeId: string) => invokeCore<void>('restore_node', { boardId, nodeId })
-
-/** An agent session as the board shows it. `state` is the run state the core stores. */
-export type SessionState = 'idle' | 'running' | 'completed' | 'failed' | 'stopped'
-export type SessionSummary = { id: string; title: string; state: SessionState }
-export const createSession = (title: string) => invokeCore<SessionSummary>('create_session', { title })
-/** The named sessions that exist; unknown ids are left out. */
-export const sessionSummaries = (ids: string[]) => invokeCore<SessionSummary[]>('session_summaries', { ids })

@@ -22,6 +22,8 @@ mod connections;
 
 #[path = "app_knowledge.rs"]
 mod knowledge;
+#[path = "app_run_stream.rs"]
+pub(crate) mod run_stream;
 #[path = "app_sessions.rs"]
 mod sessions;
 #[path = "app_tags.rs"]
@@ -36,6 +38,8 @@ pub(crate) use sessions::SessionInfo;
 /// never sees a board from a different open.
 pub(crate) struct AppState {
     core: Mutex<Core>,
+    /// Fans the run events of every session out to the UI.
+    hub: std::sync::Arc<morgan_agent::events::RunHub>,
     /// Where the settings file is; captured once so tests and the dev server can point elsewhere.
     settings_env: morgan_core::settings::Env,
 }
@@ -420,7 +424,7 @@ macro_rules! register_commands {
             state.$name($($arg),*)
         })*
         fn register(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
-            builder.invoke_handler(tauri::generate_handler![$($name,)* connections::chatgpt_connection])
+            builder.invoke_handler(tauri::generate_handler![$($name,)* connections::chatgpt_connection, run_stream::channel::subscribe_session, run_stream::channel::unsubscribe_session])
         }
     };
 }
@@ -468,6 +472,7 @@ fn edit_board_info(
 fn app_state(store: Store, settings_env: settings::Env) -> AppState {
     AppState {
         settings_env,
+        hub: morgan_agent::events::RunHub::new(),
         core: Mutex::new(Core {
             store,
             opened: None,
@@ -485,6 +490,7 @@ pub fn run() -> anyhow::Result<()> {
         .ok_or_else(|| anyhow::anyhow!("Morgan data folder is unavailable"))?;
     register(tauri::Builder::default())
         .manage(connections::Connections::new(data_dir))
+        .manage(run_stream::channel::Subscriptions::default())
         .manage(app_state(store, settings::Env::from_process()))
         .run(tauri::generate_context!())?;
     Ok(())

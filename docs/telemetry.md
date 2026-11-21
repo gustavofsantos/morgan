@@ -49,6 +49,8 @@ never document or post-it text.
 | `ui.board_open`, `ui.automerge_wasm_init` | event | `duration_ms`, `board_id`, `docs` (UI events carry their fields as JSON in `fields`) |
 | `ui.frames` | event | `fields`: `frames`, `median_ms`, `p95_ms`, `over_budget_pct`, `window_ms` |
 | `ui.board_first_frame` | event | `fields`: `duration_ms`, `source` (`open` \| `generate`), `nodes`, `connections`. Time to the second painted frame after the board is in React |
+| `agent.publish` | span | none: one run event fanned out to the session's subscribers (about 0.03 ms) |
+| `ui.session_first_paint` | event | `fields`: `duration_ms`. From a run's first streamed delta arriving in the UI to the frame that shows it |
 
 The indexer catch-up span lands with the indexer; it should be named `indexer.catch_up` with `rows`,
 `from_seq`, `to_seq`.

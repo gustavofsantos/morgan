@@ -141,6 +141,13 @@ same tools as `morgan mcp`. Issues: milestones M3.0 to M3.6 on GitHub. Decisions
   it has one writer. The session node lives on the board with `content_id` = session id; readers
   skip unknown node kinds. Streaming deltas are in memory and reach the UI over a Tauri channel, not
   the 250 ms poll; items persist when they complete.
+- **Run events.** The run loop publishes to an in-process hub (`morgan-agent::events::RunHub`). A UI
+  joins a session by registering for live events first and then reading the stored transcript, so
+  the snapshot (items plus text still streaming) and the live events meet with no gap and no repeat
+  (items below the snapshot length are dropped). Subscribers get one ordered queue each; the webview
+  never sees provider continuation bytes. The desktop app delivers them over a Tauri channel
+  (`subscribe_session`); the dev bridge serves the same events as server-sent events. The UI applies
+  each frame's events together and keeps one update per frame.
 - **Attribution and undo.** Agent writes are CRDT changes tagged with session and turn, with doc
   heads recorded before and after each turn. That feeds the Changes tab and **Revert turn** (approach
   chosen by spike #43).

@@ -1,6 +1,6 @@
 import { useActorRef, useSelector } from '@xstate/react'
 import { readNodes } from './model'
-import { sessionSummaries } from './core'
+import { sessionSummaries } from '../session/sessionCore'
 import type { BoardReplicas } from './replicas'
 import { sessionSummariesMachine } from './sessionSummaries'
 

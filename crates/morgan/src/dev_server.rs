@@ -1,6 +1,7 @@
 //! Loopback-only HTTP transport for the dev Vite server.
 
 use std::{
+    convert::Infallible,
     env,
     io::{Write, stdout},
     net::Ipv4Addr,
@@ -14,9 +15,13 @@ use axum::{
     extract::{DefaultBodyLimit, Path, Request, State},
     http::{HeaderValue, StatusCode, header},
     middleware::{self, Next},
-    response::{IntoResponse, Response},
+    response::{
+        IntoResponse, Response,
+        sse::{Event, KeepAlive, Sse},
+    },
     routing::post,
 };
+use futures_util::Stream;
 use morgan_core::{DATA_DIR_ENV, Store, dev_fixture::Fixture};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -26,6 +31,8 @@ use crate::app::*;
 const TOKEN_ENV: &str = "MORGAN_BROWSER_TOKEN";
 const COMMANDS_PREFIX: &str = "/__morgan_dev/commands/{name}";
 const RESET_PATH: &str = "/__morgan_dev/reset";
+const STREAMS_PATH: &str = "/__morgan_dev/streams/{name}";
+const SCRIPTED_RUN_PATH: &str = "/__morgan_dev/sessions/{id}/scripted-run";
 
 struct Bridge {
     app: AppState,
@@ -78,6 +85,8 @@ pub(crate) fn run() -> anyhow::Result<()> {
         let router = Router::new()
             .route(COMMANDS_PREFIX, post(command))
             .route(RESET_PATH, post(reset))
+            .route(STREAMS_PATH, post(stream))
+            .route(SCRIPTED_RUN_PATH, post(scripted_run))
             .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
             .route_layer(middleware::from_fn_with_state(state.clone(), authorize))
             .with_state(state);
@@ -124,6 +133,62 @@ async fn command(
         .await
         .map_err(BridgeError::internal)?
         .map(Json)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SubscribeArgs {
+    session_id: String,
+}
+
+/// A stream command, mirroring the desktop app's channel commands as server-sent events.
+/// `subscribe_session` sends the snapshot first, then live run events in order. A POST, because the
+/// browser's `EventSource` cannot send the bridge's bearer token.
+async fn stream(
+    State(state): State<Arc<Bridge>>,
+    Path(name): Path<String>,
+    Json(args): Json<Value>,
+) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, BridgeError> {
+    if name != "subscribe_session" {
+        return Err(BridgeError(
+            StatusCode::NOT_FOUND,
+            "unknown core stream".to_owned(),
+        ));
+    }
+    let SubscribeArgs { session_id } = serde_json::from_value(args)
+        .map_err(|error| BridgeError(StatusCode::BAD_REQUEST, error.to_string()))?;
+    let subscription = state
+        .app
+        .join_session(&session_id)
+        .map_err(BridgeError::internal)?;
+    let snapshot = subscription.snapshot.clone();
+    let events = futures_util::stream::unfold(
+        (Some(snapshot), subscription),
+        |(first, mut subscription)| async move {
+            let event = match first {
+                Some(snapshot) => snapshot,
+                None => subscription.recv().await?,
+            };
+            let data = Event::default()
+                .json_data(&event)
+                .unwrap_or_else(|_| Event::default().comment("unserializable event"));
+            Some((Ok(data), (None, subscription)))
+        },
+    );
+    Ok(Sse::new(events).keep_alive(KeepAlive::default()))
+}
+
+/// Starts a scripted model run of the session; it streams to whoever is subscribed.
+async fn scripted_run(
+    State(state): State<Arc<Bridge>>,
+    Path(id): Path<String>,
+    Json(run): Json<crate::app::run_stream::scripted::ScriptedRun>,
+) -> Result<StatusCode, BridgeError> {
+    state
+        .app
+        .start_scripted_run(id, run)
+        .map_err(BridgeError::internal)?;
+    Ok(StatusCode::ACCEPTED)
 }
 
 macro_rules! dispatch_commands {

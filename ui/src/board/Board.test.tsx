@@ -10,7 +10,11 @@ import { rememberLeftView } from './viewport'
 import { invoke } from '@tauri-apps/api/core'
 
 vi.mock('./automerge', () => import('../test/automergeMock'))
-vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => undefined), isTauri: () => true }))
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: vi.fn(async () => undefined),
+  isTauri: () => true,
+  Channel: class { onmessage: (message: unknown) => void = () => {} },
+}))
 
 beforeAll(() => A.initializeBase64Wasm(automergeWasmBase64))
 afterEach(cleanup)

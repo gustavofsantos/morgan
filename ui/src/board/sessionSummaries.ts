@@ -2,7 +2,7 @@
 // lives in the store, not in the board doc, so a machine polls it for the sessions on screen.
 // The read is injected, so the machine runs without the core in tests.
 import { assign, fromCallback, setup } from 'xstate'
-import type { SessionState, SessionSummary } from './core'
+import type { SessionState, SessionSummary } from '../session/sessionCore'
 
 export type SessionLabel = 'Ready' | 'Running' | 'Stopped' | 'Failed'
 

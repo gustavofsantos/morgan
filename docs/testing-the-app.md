@@ -29,3 +29,13 @@ For a bug: reproduce it in the browser, add a failing `pnpm e2e` test, fix it, r
 and inspect the telemetry. Failed tests retain screenshots, traces, and telemetry in the printed
 `test-results` folder. `MORGAN_TELEMETRY_DIR` controls the telemetry location; the browser launcher
 uses a temporary directory by default. Use `pnpm telemetry` with that directory to query events.
+
+## Driving a session run
+
+No app path starts a model run yet, so the dev bridge has a scripted one. With a session on the board
+(press S and click), `POST /__morgan_dev/sessions/<session id>/scripted-run` starts a run of that
+session and streams to whoever is subscribed. The orb carries the id in `data-session-id`. The JSON
+body is optional: `text` (the reply), `chunk_chars` (default 4), `delay_ms` between chunks (default
+30) and `prompt`. The bridge also serves the run stream the app gets over a Tauri channel: `POST
+/__morgan_dev/streams/subscribe_session` with `{ "sessionId": ... }` returns server-sent events
+(a `snapshot`, then live events). `tests/e2e/session-stream.spec.ts` shows both.

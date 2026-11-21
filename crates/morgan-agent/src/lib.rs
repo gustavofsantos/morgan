@@ -3,6 +3,7 @@
 pub mod agent;
 pub mod chatgpt;
 pub mod credentials;
+pub mod events;
 pub mod responses;
 pub mod scripted;
 pub mod session;

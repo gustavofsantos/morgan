@@ -1,4 +1,4 @@
-import { createSession } from './core'
+import { createSession } from '../session/sessionCore'
 import { moveBoardNodes } from './selection'
 import { readConnections, readNode, readNodes } from './model'
 import { archiveCommand, enterCommand, renameCommand, type BoardState, type Command, type KeyFacts } from './commandRules'
