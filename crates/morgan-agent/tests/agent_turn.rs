@@ -239,9 +239,7 @@ async fn reasoning_replays_only_to_its_connection_and_events_hide_opaque_data() 
 
 #[tokio::test]
 async fn incomplete_or_invalid_provider_output_never_dispatches_tools() {
-    let upstream_error = ProviderError {
-        message: "Provider unavailable.".into(),
-    };
+    let upstream_error = ProviderError::new("Provider unavailable.");
     for (script, expected) in [
         (
             vec![Ok(call("call-1", "report_number", 7))],

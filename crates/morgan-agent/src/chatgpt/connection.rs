@@ -70,6 +70,10 @@ impl<'a> ChatGptConnection<'a> {
         })
     }
 
+    pub(crate) fn key(&self) -> &CredentialKey {
+        &self.key
+    }
+
     pub fn account(&self) -> Result<Option<ConnectionAccount>, CredentialError> {
         Ok(self.store.get(&self.key)?.map(|record| ConnectionAccount {
             status: connection_status(&record),
@@ -81,7 +85,7 @@ impl<'a> ChatGptConnection<'a> {
     /// Retry one HTTP 401 before the response starts. The returned body is owned by the caller.
     pub async fn request<'request, T>(
         &self,
-        mut send: impl FnMut(String) -> BoxFuture<'request, Result<T, Error>>,
+        mut send: impl FnMut(String) -> BoxFuture<'request, Result<T, Error>> + Send,
     ) -> Result<T, ConnectionError> {
         let access = self.access_token(None).await?;
         match send(access.clone()).await {
@@ -118,7 +122,8 @@ impl<'a> ChatGptConnection<'a> {
             self.clear_tokens(record)?;
             return Err(ConnectionError::SignedOut);
         };
-        match retry_transient(|| self.oauth.refresh_tokens(&record.key.client_id, previous)).await {
+        let client_id = record.key.client_id.as_str();
+        match retry_transient(move || self.oauth.refresh_tokens(client_id, previous)).await {
             Ok(renewed) => {
                 let now = timestamp().map_err(ConnectionError::Refresh)?;
                 record.expires_at = now.checked_add(renewed.expires_in).ok_or_else(|| {
@@ -149,9 +154,10 @@ impl<'a> ChatGptConnection<'a> {
             .store
             .get(&self.key)?
             .ok_or(ConnectionError::SignedOut)?;
+        let client_id = record.key.client_id.as_str();
         let revocation = match record.refresh_token.as_deref() {
             Some(token)
-                if retry_transient(|| self.revoke(&record.key.client_id, token))
+                if retry_transient(move || self.revoke(client_id, token))
                     .await
                     .is_err() =>
             {
@@ -261,7 +267,10 @@ fn terminal_refresh(error: &Error) -> bool {
     ))
 }
 
-async fn retry_transient<T>(mut action: impl AsyncFnMut() -> Result<T, Error>) -> Result<T, Error> {
+async fn retry_transient<T, F>(mut action: impl FnMut() -> F + Send) -> Result<T, Error>
+where
+    F: Future<Output = Result<T, Error>> + Send,
+{
     for delay in BACKOFF {
         match action().await {
             Err(Error::Http { status, .. }) if status.is_server_error() => {}

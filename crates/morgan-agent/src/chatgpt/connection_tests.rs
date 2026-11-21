@@ -156,6 +156,7 @@ fn unauthorized() -> Error {
     Error::Http {
         status: StatusCode::UNAUTHORIZED,
         code: None,
+        param: None,
         request_id: None,
     }
 }

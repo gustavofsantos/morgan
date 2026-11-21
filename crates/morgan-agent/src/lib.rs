@@ -21,6 +21,7 @@ pub enum Error {
     Http {
         status: StatusCode,
         code: Option<String>,
+        param: Option<String>,
         request_id: Option<String>,
     },
     #[error("ChatGPT authorization was declined")]
@@ -47,20 +48,23 @@ async fn success(response: Response) -> Result<Response, Error> {
     if status.is_success() {
         return Ok(response);
     }
-    let request_id = response
-        .headers()
-        .get("x-request-id")
-        .and_then(|value| value.to_str().ok())
-        .map(str::to_owned);
-    let code = response.json::<Value>().await.ok().and_then(|body| {
-        body.pointer("/error/code")
-            .or_else(|| body.get("error"))
-            .and_then(Value::as_str)
-            .map(str::to_owned)
-    });
+    let request_id = request_id(&response);
+    let body = response.json::<Value>().await.unwrap_or_default();
+    let field = |value: Option<&Value>| value.and_then(Value::as_str).map(str::to_owned);
+    let code = field(body.pointer("/error/code").or_else(|| body.get("error")));
+    let param = field(body.pointer("/error/param"));
     Err(Error::Http {
         status,
         code,
+        param,
         request_id,
     })
+}
+
+fn request_id(response: &Response) -> Option<String> {
+    response
+        .headers()
+        .get("x-request-id")
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned)
 }

@@ -1,8 +1,11 @@
 //! Stateless HTTP streaming for the OpenAI Responses wire protocol.
 
-use crate::{Error, client, success, transport};
+use crate::{Error, client, request_id, success, transport};
+
+mod provider;
 use eventsource_stream::Eventsource;
 use futures_util::{Stream, StreamExt};
+pub use provider::{CHATGPT_USAGE_URL, OpenAiResponses};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -30,9 +33,11 @@ pub struct Model {
 }
 
 /// Input and tools are Responses wire items. Keep provider-neutral transcript types upstream.
-#[derive(Serialize)]
+#[derive(Clone, Copy, Serialize)]
 pub struct Request<'a> {
     pub model: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub instructions: Option<&'a str>,
     pub input: &'a [Value],
     #[serde(skip_serializing_if = "slice_is_empty")]
     pub tools: &'a [Value],
@@ -103,7 +108,10 @@ impl Responses {
             .await
             .map_err(transport)?;
         let response = success(response).await?;
-        Ok(ResponseStream::from_bytes(response.bytes_stream()))
+        let id = request_id(&response);
+        let mut stream = ResponseStream::from_bytes(response.bytes_stream());
+        stream.request_id = id;
+        Ok(stream)
     }
 }
 
@@ -136,6 +144,7 @@ impl Event {
 }
 
 pub struct ResponseStream {
+    request_id: Option<String>,
     events: Pin<Box<dyn Stream<Item = Result<Event, Error>> + Send>>,
     done: bool,
 }
@@ -153,6 +162,7 @@ impl ResponseStream {
                 .map_err(|_| Error::Protocol("Invalid Responses SSE event data"))
         });
         Self {
+            request_id: None,
             events: Box::pin(events),
             done: false,
         }

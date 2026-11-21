@@ -82,6 +82,7 @@ pub struct ModelCapabilities {
     pub tool_calling: bool,
 }
 
+#[derive(Serialize)]
 pub struct Model {
     pub id: String,
     pub display_name: String,
@@ -137,6 +138,45 @@ pub struct Usage {
 pub struct ProviderError {
     /// A display-safe description supplied by the adapter.
     pub message: String,
+    #[serde(default)]
+    pub kind: ProviderErrorKind,
+    pub failure: Option<ProviderFailure>,
+    pub usage_url: Option<String>,
+}
+
+impl ProviderError {
+    pub fn new(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            kind: ProviderErrorKind::Other,
+            failure: None,
+            usage_url: None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProviderErrorKind {
+    SignedOut,
+    PlanDisabled,
+    UsageLimit,
+    Retryable,
+    UnsupportedCapability,
+    NotEligible,
+    StreamFailed,
+    StreamIncomplete,
+    StreamInterrupted,
+    #[default]
+    Other,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct ProviderFailure {
+    pub status: Option<u16>,
+    pub code: Option<String>,
+    pub param: Option<String>,
+    pub request_id: Option<String>,
 }
 
 #[derive(Clone, Debug, Error, PartialEq, Eq)]

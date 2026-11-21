@@ -40,8 +40,8 @@ impl Provider for ScriptedProvider {
         self.requests
             .push(request.history.iter().map(|item| (*item).clone()).collect());
         Box::pin(async move {
-            let script = script.ok_or_else(|| ProviderError {
-                message: "scripted provider has no response for this request".into(),
+            let script = script.ok_or_else(|| {
+                ProviderError::new("scripted provider has no response for this request")
             })?;
             Ok(stream::iter(script).boxed())
         })

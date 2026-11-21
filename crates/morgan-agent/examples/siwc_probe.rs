@@ -141,6 +141,7 @@ impl Probe<'_> {
         };
         let initial = Request {
             model: self.model,
+            instructions: None,
             input: &history,
             tools: &tools,
             tool_choice: Some(if parallel { "auto" } else { "required" }),
@@ -202,6 +203,7 @@ impl Probe<'_> {
 
         let continuation = Request {
             model: self.model,
+            instructions: None,
             input: &history,
             tools: &tools,
             tool_choice: Some("none"),
@@ -246,6 +248,7 @@ async fn run_stream(
         status,
         code,
         request_id,
+        ..
     }) = &opening
     {
         eprintln!("{label} HTTP failure ({status}), code {code:?}, request ID {request_id:?}.");

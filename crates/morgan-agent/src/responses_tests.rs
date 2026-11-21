@@ -49,6 +49,7 @@ async fn requests_use_the_selected_credential_and_send_complete_stateless_histor
     let mut history = vec![json!({"role":"user","content":"Report 7."})];
     let request = Request {
         model: &models[0].slug,
+        instructions: None,
         input: &[],
         tools: &[],
         tool_choice: None,
@@ -121,6 +122,7 @@ async fn quota_rejection_keeps_its_http_status_code_and_request_id() {
             "fixture-access",
             Request {
                 model: "fixture-model",
+                instructions: None,
                 input: &[],
                 tools: &[],
                 tool_choice: None,
@@ -130,7 +132,7 @@ async fn quota_rejection_keeps_its_http_status_code_and_request_id() {
         )
         .await;
     assert!(
-        matches!(result, Err(Error::Http { status, code: Some(code), request_id: Some(id) })
+        matches!(result, Err(Error::Http { status, code: Some(code), request_id: Some(id), .. })
         if status == StatusCode::TOO_MANY_REQUESTS && code == "subscription_sharing_usage_limit_exceeded" && id == "req_fixture")
     );
     server.abort();
