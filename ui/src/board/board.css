@@ -22,6 +22,7 @@
   color: var(--node-fg);
   font-family: 'Inter Variable', Inter, system-ui, sans-serif;
 }
+.board[data-grid='off'] { background-image: none; }
 .board__world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .board__marquee {
   position: absolute;

@@ -22,7 +22,7 @@ function selectCommentTarget() {
   window.dispatchEvent(new Event('morgan-comment-select'))
 }
 
-export function Board({ replicas }: { replicas: BoardReplicas }) {
+export function Board({ replicas, grid = true }: { replicas: BoardReplicas; grid?: boolean }) {
   const { doc, saveError } = useBoardSession(replicas)
   const nodes = useMemo(() => readNodes(doc), [doc])
   const selection = useActorRef(selectionMachine)
@@ -99,6 +99,7 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
     <main
       ref={boardRef}
       className="board"
+      data-grid={grid ? undefined : 'off'}
       data-focus-open={!!focusedNode || undefined}
       aria-label={title}
       onPointerDownCapture={(event) => {

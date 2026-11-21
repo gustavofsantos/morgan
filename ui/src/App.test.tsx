@@ -1,10 +1,11 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as A from '@automerge/automerge/slim'
 import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
 import App from './App'
 import { toBase64 } from './board/base64'
 import { scalar, type BoardDoc } from './board/model'
+import { settingsState } from './settings/fixtures'
 
 const tauri = vi.hoisted(() => ({ inside: true, invoke: vi.fn() }))
 vi.mock('./board/automerge', () => import('./test/automergeMock'))
@@ -74,5 +75,58 @@ describe('App', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n' }))
     screen.getByRole('main').click()
     expect(await screen.findByText(/Not saved yet/, {}, { timeout: 2000 })).toBeTruthy()
+  })
+
+  describe('settings', () => {
+    const opened = (settings = settingsState(), polled: unknown = null) =>
+      tauri.invoke.mockImplementation(async (command: string) => {
+        if (command === 'open_default_board') return snapshot()
+        if (command === 'poll_board_changes') return { cursor: 3, docs: [] }
+        if (command === 'read_settings') return settings
+        if (command === 'poll_settings') return polled
+        return undefined
+      })
+
+    it('opens with Ctrl+, even from a text field, and closes with Escape', async () => {
+      opened()
+      render(<App />)
+      await screen.findByText('Loaded board')
+      await waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith('read_settings', {}))
+      const field = document.body.appendChild(document.createElement('input'))
+      field.focus()
+      fireEvent.keyDown(field, { key: ',', ctrlKey: true })
+      expect(await screen.findByRole('dialog', { name: 'Settings' })).toBeTruthy()
+      fireEvent.keyDown(screen.getByRole('switch'), { key: 'Escape' })
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      fireEvent.keyDown(field, { key: ',', metaKey: true })
+      expect(await screen.findByRole('dialog')).toBeTruthy()
+      field.remove()
+    })
+
+    it('draws no dot grid while the file turns it off', async () => {
+      opened(settingsState({ settings: { data_dir: null, canvas: { grid: false } } }))
+      render(<App />)
+      await screen.findByText('Loaded board')
+      await waitFor(() => expect(screen.getByRole('main').dataset.grid).toBe('off'))
+    })
+
+    it('saves a switch change through the core', async () => {
+      opened()
+      render(<App />)
+      await screen.findByText('Loaded board')
+      await waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith('read_settings', {}))
+      fireEvent.keyDown(window, { key: ',', ctrlKey: true })
+      fireEvent.click(await screen.findByRole('switch'))
+      await waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith('update_settings', { update: { canvas_grid: false } }))
+    })
+
+    it('applies a hand edit of the file while the app is open', async () => {
+      opened(settingsState(), settingsState({ settings: { data_dir: null, canvas: { grid: false } }, revision: 'r2' }))
+      render(<App />)
+      await screen.findByText('Loaded board')
+      await waitFor(() => expect(screen.getByRole('main').dataset.grid).toBe('off'), { timeout: 3000 })
+      expect(tauri.invoke).toHaveBeenCalledWith('poll_settings', { revision: 'r1' })
+      await act(async () => undefined)
+    })
   })
 })

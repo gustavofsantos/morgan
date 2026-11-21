@@ -1,0 +1,264 @@
+
+<!doctype html>
+<html lang="en">
+
+<head>
+    <title>Code coverage report for src/board/CommentPanel.tsx</title>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../../prettify.css" />
+    <link rel="stylesheet" href="../../base.css" />
+    <link rel="shortcut icon" type="image/x-icon" href="../../favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="../../theme.js"></script>
+    <style type='text/css'>
+        .coverage-summary .sorter {
+            background-image: url(../../sort-arrow-sprite.png);
+        }
+    </style>
+</head>
+    
+<body>
+<div class='wrapper'>
+    <div class='pad1'>
+        
+        <label class="theme-select quiet">
+            Theme
+            <select id="themeSelect" autocomplete="off">
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+                <option value="legacy">Legacy</option>
+            </select>
+        </label>
+
+        <h1><a href="../../index.html">All files</a> / <a href="index.html">src/board</a> CommentPanel.tsx</h1>
+        <div class='clearfix'>
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">92.18% </span>
+                <span class="quiet">Statements</span>
+                <span class='fraction'>59/64</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">87.5% </span>
+                <span class="quiet">Branches</span>
+                <span class='fraction'>35/40</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">88.46% </span>
+                <span class="quiet">Functions</span>
+                <span class='fraction'>23/26</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">97.36% </span>
+                <span class="quiet">Lines</span>
+                <span class='fraction'>37/38</span>
+            </div>
+        
+            
+        </div>
+        <p class="quiet">
+            Press <em>n</em> or <em>j</em> to go to the next uncovered block, <em>b</em>, <em>p</em> or <em>k</em> for the previous block.
+        </p>
+        <template id="filterTemplate">
+            <div class="quiet">
+                Filter:
+                <input type="search" id="fileSearch">
+            </div>
+        </template>
+    </div>
+    <div class='status-line high'></div>
+    <pre><table class="coverage">
+<tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
+<a name='L2'></a><a href='#L2'>2</a>
+<a name='L3'></a><a href='#L3'>3</a>
+<a name='L4'></a><a href='#L4'>4</a>
+<a name='L5'></a><a href='#L5'>5</a>
+<a name='L6'></a><a href='#L6'>6</a>
+<a name='L7'></a><a href='#L7'>7</a>
+<a name='L8'></a><a href='#L8'>8</a>
+<a name='L9'></a><a href='#L9'>9</a>
+<a name='L10'></a><a href='#L10'>10</a>
+<a name='L11'></a><a href='#L11'>11</a>
+<a name='L12'></a><a href='#L12'>12</a>
+<a name='L13'></a><a href='#L13'>13</a>
+<a name='L14'></a><a href='#L14'>14</a>
+<a name='L15'></a><a href='#L15'>15</a>
+<a name='L16'></a><a href='#L16'>16</a>
+<a name='L17'></a><a href='#L17'>17</a>
+<a name='L18'></a><a href='#L18'>18</a>
+<a name='L19'></a><a href='#L19'>19</a>
+<a name='L20'></a><a href='#L20'>20</a>
+<a name='L21'></a><a href='#L21'>21</a>
+<a name='L22'></a><a href='#L22'>22</a>
+<a name='L23'></a><a href='#L23'>23</a>
+<a name='L24'></a><a href='#L24'>24</a>
+<a name='L25'></a><a href='#L25'>25</a>
+<a name='L26'></a><a href='#L26'>26</a>
+<a name='L27'></a><a href='#L27'>27</a>
+<a name='L28'></a><a href='#L28'>28</a>
+<a name='L29'></a><a href='#L29'>29</a>
+<a name='L30'></a><a href='#L30'>30</a>
+<a name='L31'></a><a href='#L31'>31</a>
+<a name='L32'></a><a href='#L32'>32</a>
+<a name='L33'></a><a href='#L33'>33</a>
+<a name='L34'></a><a href='#L34'>34</a>
+<a name='L35'></a><a href='#L35'>35</a>
+<a name='L36'></a><a href='#L36'>36</a>
+<a name='L37'></a><a href='#L37'>37</a>
+<a name='L38'></a><a href='#L38'>38</a>
+<a name='L39'></a><a href='#L39'>39</a>
+<a name='L40'></a><a href='#L40'>40</a>
+<a name='L41'></a><a href='#L41'>41</a>
+<a name='L42'></a><a href='#L42'>42</a>
+<a name='L43'></a><a href='#L43'>43</a>
+<a name='L44'></a><a href='#L44'>44</a>
+<a name='L45'></a><a href='#L45'>45</a>
+<a name='L46'></a><a href='#L46'>46</a>
+<a name='L47'></a><a href='#L47'>47</a>
+<a name='L48'></a><a href='#L48'>48</a>
+<a name='L49'></a><a href='#L49'>49</a>
+<a name='L50'></a><a href='#L50'>50</a>
+<a name='L51'></a><a href='#L51'>51</a>
+<a name='L52'></a><a href='#L52'>52</a>
+<a name='L53'></a><a href='#L53'>53</a>
+<a name='L54'></a><a href='#L54'>54</a>
+<a name='L55'></a><a href='#L55'>55</a>
+<a name='L56'></a><a href='#L56'>56</a>
+<a name='L57'></a><a href='#L57'>57</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">26x</span>
+<span class="cline-any cline-yes">37x</span>
+<span class="cline-any cline-yes">26x</span>
+<span class="cline-any cline-yes">26x</span>
+<span class="cline-any cline-yes">26x</span>
+<span class="cline-any cline-yes">26x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">26x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">26x</span>
+<span class="cline-any cline-yes">26x</span>
+<span class="cline-any cline-yes">17x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import { useActorRef, useSelector } from '@xstate/react'
+import { useElementBinding } from './elementBinding'
+import { addThread, commentMachine, readThreads, replyThread, resolveThread, type Anchor, type ThreadContext, type ThreadDraft } from './threads'
+import type { ContentDoc } from './model'
+import type { BoardReplicas } from './replicas'
+&nbsp;
+type Props = { content: ContentDoc; contentId: string; title: string; replicas: BoardReplicas; initialDraft?: ThreadDraft | null }
+&nbsp;
+export function Comments({ content, contentId, title, replicas, initialDraft }: Props) {
+  const actor = useActorRef(commentMachine)
+  const snapshot = useSelector(actor, (state) =&gt; state)
+  const open = !snapshot.matches('closed')
+  const threads = readThreads(content)
+  const current = threads.find((thread) =&gt; thread.id === snapshot.context.id)
+  const bind = useElementBinding(() =&gt; {
+    const subscription = actor.subscribe((state) =&gt; window.dispatchEvent(new CustomEvent('morgan-comment-active', { detail: state.matches('thread') ? state.context.id : null })))
+    const <span class="fstat-no" title="function not covered" >onEscape = () =&gt; <span class="cstat-no" title="statement not covered" >a</span>ctor.send({ type: 'ESCAPE' })</span>
+    const <span class="fstat-no" title="function not covered" >onSelect = () =&gt; <span class="cstat-no" title="statement not covered" >a</span>ctor.send({ type: 'SELECT' })</span>
+    const onThread = (event: Event) =&gt; actor.send({ type: 'THREAD', id: (event as CustomEvent&lt;string&gt;).detail })
+    const onCompose = (event: Event) =&gt; {
+      const detail = (event as CustomEvent&lt;{ anchor: Anchor; context: ThreadContext }&gt;).detail
+      actor.send({ type: 'COMPOSE', ...detail })
+    }
+    window.addEventListener('morgan-comment-escape', onEscape)
+    window.addEventListener('morgan-comment-select', onSelect)
+    window.addEventListener('morgan-comment-thread', onThread)
+    window.addEventListener('morgan-comment-compose', onCompose)
+    <span class="missing-if-branch" title="if path not taken" >I</span>if (initialDraft) <span class="cstat-no" title="statement not covered" >actor.send({ type: 'COMPOSE', ...initialDraft })</span>
+    return () =&gt; { subscription.unsubscribe(); window.dispatchEvent(new CustomEvent('morgan-comment-active', { detail: null })); window.removeEventListener('morgan-comment-escape', onEscape); window.removeEventListener('morgan-comment-select', onSelect); window.removeEventListener('morgan-comment-thread', onThread); window.removeEventListener('morgan-comment-compose', onCompose) }
+  })
+  const submit = (event: React.SubmitEvent&lt;HTMLFormElement&gt;) =&gt; {
+    event.preventDefault()
+    const form = event.currentTarget
+    const value = new FormData(form).get('body')
+    const body = typeof value === 'string' ? value.trim() : <span class="branch-1 cbranch-no" title="branch not covered" >''</span>
+    <span class="missing-if-branch" title="if path not taken" >I</span>if (!body) <span class="cstat-no" title="statement not covered" >return</span>
+    if (snapshot.matches('composing') &amp;&amp; snapshot.context.anchor &amp;&amp; snapshot.context.captured) {
+      let id = ''
+      const { anchor, captured } = snapshot.context
+      replicas.changeContent(contentId, (doc) =&gt; { id = addThread(doc, anchor, captured, body) })
+      actor.send({ type: 'THREAD', id })
+    } else <span class="missing-if-branch" title="else path not taken" >E</span>if (current) replicas.changeContent(contentId, (doc) =&gt; replyThread(doc, current.id, body))
+    form.reset()
+  }
+  const composeDocument = () =&gt; actor.send({ type: 'COMPOSE', anchor: { document: contentId }, context: { label: 'Document', location: title, excerpt: title } })
+  return &lt;div ref={bind} className="comments-control" data-comment-open={open || undefined} data-comment-selecting={snapshot.matches('selecting') || undefined}&gt;
+    &lt;button type="button" className="focus-panel__comments" onClick={() =&gt; actor.send({ type: open ? <span class="branch-0 cbranch-no" title="branch not covered" >'CLOSE' : '</span>OPEN' })}&gt;Comments · {threads.filter((thread) =&gt; !thread.resolved).length}&lt;/button&gt;
+    {open &amp;&amp; &lt;aside className="comment-panel" aria-label="Comments"&gt;
+      &lt;header&gt;&lt;strong&gt;Comments&lt;/strong&gt;&lt;button type="button" aria-label="Close comments" <span class="fstat-no" title="function not covered" >onClick={() =&gt; <span class="cstat-no" title="statement not covered" >a</span>ctor.send({ type: 'CLOSE' })}&gt;×</span>&lt;/button&gt;&lt;/header&gt;
+      {snapshot.matches('idle') &amp;&amp; &lt;&gt;&lt;button type="button" onClick={composeDocument}&gt;Comment on the whole document&lt;/button&gt;&lt;button type="button" onClick={() =&gt; actor.send({ type: 'SELECT' })}&gt;Select a target&lt;/button&gt;&lt;button type="button" onClick={() =&gt; actor.send({ type: 'TOGGLE_RESOLVED' })}&gt;{snapshot.context.showResolved ? 'Hide resolved' : 'Show resolved'}&lt;/button&gt;{threads.filter((thread) =&gt; !thread.resolved || snapshot.context.showResolved).map((thread) =&gt; &lt;button type="button" key={thread.id} onClick={() =&gt; actor.send({ type: 'THREAD', id: thread.id })}&gt;{thread.context.label} · {thread.messages[0]?.body}&lt;/button&gt;)}&lt;/&gt;}
+      {snapshot.matches('selecting') &amp;&amp; &lt;p&gt;Click the title or a block, or select text to comment.&lt;/p&gt;}
+      {snapshot.matches('composing') &amp;&amp; &lt;&gt;&lt;p&gt;{snapshot.context.captured?.label} · {snapshot.context.captured?.excerpt}&lt;/p&gt;&lt;form onSubmit={submit}&gt;&lt;label&gt;Comment&lt;textarea name="body" required /&gt;&lt;/label&gt;&lt;button type="submit"&gt;Post comment&lt;/button&gt;&lt;/form&gt;&lt;/&gt;}
+      {snapshot.matches('thread') &amp;&amp; current &amp;&amp; &lt;&gt;&lt;button type="button" onClick={() =&gt; actor.send({ type: 'ESCAPE' })}&gt;Back&lt;/button&gt;&lt;p&gt;{current.context.label} · {current.context.location}&lt;/p&gt;{current.targetMissing &amp;&amp; &lt;p className="comment-panel__missing"&gt;Target missing&lt;/p&gt;}&lt;blockquote&gt;{current.context.excerpt}&lt;/blockquote&gt;{current.messages.map((message) =&gt; &lt;p key={message.id}&gt;{message.body}&lt;/p&gt;)}&lt;button type="button" onClick={() =&gt; replicas.changeContent(contentId, (doc) =&gt; resolveThread(doc, current.id, !current.resolved))}&gt;{current.resolved ? 'Reopen' : 'Resolve'}&lt;/button&gt;&lt;form onSubmit={submit}&gt;&lt;label&gt;Reply&lt;textarea name="body" required /&gt;&lt;/label&gt;&lt;button type="submit"&gt;Reply&lt;/button&gt;&lt;/form&gt;&lt;/&gt;}
+    &lt;/aside&gt;}
+  &lt;/div&gt;
+}
+&nbsp;</pre></td></tr></table></pre>
+
+                <div class='push'></div><!-- for sticky footer -->
+            </div><!-- /wrapper -->
+            <div class='footer quiet pad2 space-top1 center small'>
+                Code coverage generated by
+                <a href="https://vitest.dev/" target="_blank" rel="noopener noreferrer">Vitest</a>
+                at 2026-11-21T13:38:29.115Z
+            </div>
+        <script src="../../prettify.js"></script>
+        <script>
+            window.onload = function () {
+                prettyPrint();
+            };
+        </script>
+        <script src="../../sorter.js"></script>
+        <script src="../../block-navigation.js"></script>
+    </body>
+</html>
+    
