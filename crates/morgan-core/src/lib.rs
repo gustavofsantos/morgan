@@ -17,6 +17,7 @@ pub mod board;
 pub mod fractional;
 mod live_log;
 pub mod presence;
+pub mod settings;
 mod tables;
 pub mod threads;
 
@@ -60,12 +61,18 @@ pub enum Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// Resolves the app data folder, creating it if missing.
+/// Resolves the app data folder (`MORGAN_DATA_DIR`, then the config file's `data_dir`,
+/// then the platform default), creating it if missing.
 pub fn data_dir() -> Result<PathBuf> {
-    let dir = match std::env::var_os(DATA_DIR_ENV) {
-        Some(custom) => PathBuf::from(custom),
-        None => dirs::data_dir().ok_or(Error::NoDataDir)?.join(APP_DIR_NAME),
-    };
+    let env = settings::Env::from_process();
+    let loaded = settings::config_path(&env)
+        .map(|path| settings::load(&path))
+        .ok();
+    if let Some(error) = loaded.as_ref().and_then(|l| l.error.as_deref()) {
+        tracing::warn!(%error, "settings.invalid; using defaults");
+    }
+    let (dir, _) =
+        settings::resolve_data_dir(&env, &loaded.map(|l| l.settings).unwrap_or_default())?;
     std::fs::create_dir_all(&dir).map_err(|source| Error::CreateDataDir {
         path: dir.clone(),
         source,
