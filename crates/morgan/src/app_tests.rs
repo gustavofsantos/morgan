@@ -181,3 +181,28 @@ fn the_change_seq_moves_on_board_writes_and_not_on_reads() {
     state.set_board_pinned(board.board_id, true).unwrap();
     assert!(state.latest_change_seq().unwrap() > after_create);
 }
+
+#[test]
+fn knowledge_lists_filters_and_refuses_bad_filters() {
+    let (_dir, state) = state();
+    let board = open_board_snapshot(&state, None).unwrap().board_id;
+
+    let all = state.knowledge(KnowledgeArgs::default()).unwrap();
+    assert_eq!(all.len(), 2, "the seeded doc and post-it");
+    assert!(all.iter().all(|item| item.placements[0].board_id == board));
+    let postits: KnowledgeArgs =
+        serde_json::from_value(serde_json::json!({"kind": "postit"})).unwrap();
+    let postits = state.knowledge(postits).unwrap();
+    assert_eq!(postits.len(), 1);
+    assert_eq!(postits[0].kind, "postit");
+    let unplaced: KnowledgeArgs =
+        serde_json::from_value(serde_json::json!({"unplaced": true})).unwrap();
+    assert!(state.knowledge(unplaced).unwrap().is_empty());
+
+    let bad_kind: KnowledgeArgs =
+        serde_json::from_value(serde_json::json!({"kind": "board"})).unwrap();
+    assert!(state.knowledge(bad_kind).unwrap_err().contains("kind"));
+    let both: KnowledgeArgs =
+        serde_json::from_value(serde_json::json!({"board_id": board, "unplaced": true})).unwrap();
+    assert!(state.knowledge(both).unwrap_err().contains("not both"));
+}

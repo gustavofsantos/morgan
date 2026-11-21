@@ -16,8 +16,12 @@ use serde::{Deserialize, Serialize};
 pub(crate) use crate::doc_presence::{DocPresence, PublishPresence};
 pub(crate) use crate::mcp_boards::BoardInfo;
 
+#[path = "app_knowledge.rs"]
+mod knowledge;
 #[path = "app_tags.rs"]
 mod tags;
+pub(crate) use knowledge::KnowledgeArgs;
+pub(crate) use morgan_core::knowledge::KnowledgeItem;
 
 /// The store and the core's copy of the open board share one lock, so a save
 /// never sees a board from a different open.
@@ -248,6 +252,7 @@ macro_rules! app_commands {
             tags_of(target_id: String) -> Vec<TagRef>,
             untagged_items() -> Vec<TaggedItem>,
             item_tags() -> Vec<ItemTag>,
+            knowledge(query: KnowledgeArgs) -> Vec<KnowledgeItem>,
         }
     };
 }
