@@ -1,9 +1,20 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { subscribeSession, type SessionEvent, type SessionSummary } from '../session/sessionCore'
+import { sendSessionMessage, stopSession, subscribeSession, type SessionEvent, type SessionSummary } from '../session/sessionCore'
+import type { connectionMachine, ConnectionAction, ConnectionView } from '../settings/connectionMachine'
 import { SessionOrb } from './SessionOrb'
 
-vi.mock('../session/sessionCore', () => ({ subscribeSession: vi.fn(() => () => {}) }))
+vi.mock('../session/sessionCore', () => ({
+  subscribeSession: vi.fn(() => () => {}),
+  sendSessionMessage: vi.fn(() => Promise.resolve(null)),
+  stopSession: vi.fn(() => Promise.resolve(null)),
+}))
+vi.mock('../settings/connectionMachine', async (importOriginal) => {
+  const original = await importOriginal<{ connectionMachine: typeof connectionMachine }>()
+  const { fromPromise } = await import('xstate')
+  const view: ConnectionView = { status: 'ready', email: null, connected: true, models: [], message: null, show_notice: false, usage: { label: 'Using ChatGPT plan', url: 'https://example.test/usage' } }
+  return { ...original, connectionMachine: original.connectionMachine.provide({ actors: { request: fromPromise<ConnectionView | null, ConnectionAction>(async () => view) } }) }
+})
 
 let frames: FrameRequestCallback[] = []
 const nextFrame = () => act(() => { const due = frames; frames = []; due.forEach((callback) => callback(0)) })
@@ -53,7 +64,7 @@ describe('session orb', () => {
     vi.mocked(subscribeSession).mockImplementation((_id, onEvent) => { emit = onEvent; return () => {} })
     orb({ id: 's1', title: 'Agent', state: 'idle' })
     expect(screen.getByRole('button').getAttribute('data-run')).toBe('idle')
-    act(() => emit({ type: 'snapshot', state: 'idle', items: [], partial: [] }))
+    act(() => emit({ type: 'snapshot', state: 'idle', items: [], partial: [], queued: [] }))
     act(() => emit({ type: 'state', state: 'running' }))
     nextFrame()
     expect(screen.getByRole('button', { name: 'Agent, Running' }).getAttribute('data-run')).toBe('running')
@@ -69,5 +80,162 @@ describe('session orb', () => {
     expect(subscribeSession).toHaveBeenCalledWith('s1', expect.any(Function), expect.any(Function))
     unmount()
     expect(unsubscribe).toHaveBeenCalled()
+  })
+
+  describe('workspace', () => {
+    let emit: (event: SessionEvent) => void = () => {}
+    const summary: SessionSummary = { id: 's1', title: 'Ledger retry', state: 'idle' }
+    const events = (...list: SessionEvent[]) => { act(() => list.forEach(emit)); nextFrame() }
+    const snapshot = (over: Partial<Extract<SessionEvent, { type: 'snapshot' }>> = {}): SessionEvent => ({ type: 'snapshot', state: 'idle', items: [], partial: [], queued: [], ...over })
+    const open = async () => {
+      render(<SessionOrb nodeId="n1" sessionId="s1" selected={false} style={{}} session={summary} />)
+      fireEvent.click(screen.getByRole('button', { name: /Ledger retry/ }))
+      await screen.findByRole('log', { name: 'Transcript' })
+    }
+    const type = (text: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value: text } })
+    beforeEach(() => {
+      vi.mocked(subscribeSession).mockImplementation((_id, onEvent) => { emit = onEvent; return () => {} })
+      vi.mocked(sendSessionMessage).mockClear()
+      vi.mocked(stopSession).mockClear()
+    })
+
+    it('opens when the orb is activated and collapses on Escape with focus back on the orb, and the board never sees the key', async () => {
+      const board = vi.fn()
+      window.addEventListener('keydown', board)
+      await open()
+      const orb = screen.getByRole('button', { name: /Ledger retry/ })
+      expect(orb.getAttribute('aria-expanded')).toBe('true')
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Ledger retry' }))
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' })
+      expect(screen.queryByRole('log')).toBeNull()
+      expect(orb.getAttribute('aria-expanded')).toBe('false')
+      expect(document.activeElement).toBe(orb)
+      expect(board).not.toHaveBeenCalled()
+      window.removeEventListener('keydown', board)
+    })
+
+    it('collapses with its button, and a plain key typed in it stays out of the board while a shortcut passes', async () => {
+      const board = vi.fn()
+      window.addEventListener('keydown', board)
+      await open()
+      fireEvent.keyDown(screen.getByRole('heading'), { key: 'd' })
+      expect(board).not.toHaveBeenCalled()
+      fireEvent.keyDown(screen.getByRole('heading'), { key: 'k', metaKey: true })
+      expect(board).toHaveBeenCalledTimes(1)
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse session' }))
+      expect(screen.queryByRole('log')).toBeNull()
+      window.removeEventListener('keydown', board)
+    })
+
+    it('shows the empty state, then streams text and finishes it as a message', async () => {
+      await open()
+      events(snapshot())
+      expect(screen.getByText('Ask Ledger retry to work on this board')).toBeTruthy()
+      events({ type: 'state', state: 'running' }, { type: 'text_delta', item_id: 'a', text: 'Looking' })
+      expect(screen.getByText('Looking')).toBeTruthy()
+      expect(screen.getByRole('status').textContent).toContain('Running')
+      events({ type: 'text_delta', item_id: 'a', text: ' now' })
+      expect(screen.getByText('Looking now')).toBeTruthy()
+      events({ type: 'item_completed', index: 0, item: { Assistant: { Text: { item_id: 'a', text: 'Looking now' } } } }, { type: 'state', state: 'completed' })
+      expect(screen.getByText('Looking now')).toBeTruthy()
+      expect(screen.getByRole('status').textContent).toContain('Ready')
+      expect(screen.queryByRole('button', { name: /Stop run/ })).toBeNull()
+    })
+
+    it('sends with Ctrl+Enter and with the Send button, and the Send button is off for an empty draft', async () => {
+      await open()
+      const send = screen.getByRole<HTMLButtonElement>('button', { name: 'Send message' })
+      expect(send.disabled).toBe(true)
+      type('first')
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter', ctrlKey: true })
+      expect(sendSessionMessage).toHaveBeenLastCalledWith('s1', 'first')
+      await act(async () => {})
+      type('second')
+      fireEvent.click(send)
+      expect(sendSessionMessage).toHaveBeenLastCalledWith('s1', 'second')
+      await act(async () => {})
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
+      expect(sendSessionMessage).toHaveBeenCalledTimes(2)
+    })
+
+    it('shows follow-ups as Queued while a run is active; Stop marks them Cancelled and a new message can start a run', async () => {
+      await open()
+      events(snapshot({ state: 'running', queued: [{ text: 'then this', attachments: [] }] }))
+      expect(screen.getByText('Follow-ups are queued while the agent runs.')).toBeTruthy()
+      expect(screen.getByText('Queued')).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: /Stop run/ }))
+      expect(stopSession).toHaveBeenCalledWith('s1')
+      events({ type: 'follow_up_cancelled', prompt: { text: 'then this', attachments: [] } }, { type: 'state', state: 'stopped' })
+      expect(screen.queryByText('Queued')).toBeNull()
+      expect(screen.getByText('Cancelled')).toBeTruthy()
+      expect(screen.getByRole('status').textContent).toContain('Stopped')
+      expect(screen.queryByRole('button', { name: /Stop run/ })).toBeNull()
+      type('start again')
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+      expect(sendSessionMessage).toHaveBeenLastCalledWith('s1', 'start again')
+    })
+
+    it('keeps the draft, the run and the stream when collapsed and reopened', async () => {
+      await open()
+      type('half typed')
+      events({ type: 'state', state: 'running' })
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' })
+      events({ type: 'text_delta', item_id: 'a', text: 'while away' })
+      fireEvent.click(screen.getByRole('button', { name: /Ledger retry/ }))
+      expect((await screen.findByRole<HTMLTextAreaElement>('textbox')).value).toBe('half typed')
+      expect(screen.getByText('while away')).toBeTruthy()
+      expect(subscribeSession).toHaveBeenCalledTimes(1)
+    })
+
+    it('says a usage limit first, with Manage usage from the connection and the plan indicator', async () => {
+      await open()
+      events({ type: 'error', message: 'raw provider text', kind: 'usage_limit' }, { type: 'state', state: 'failed' })
+      const alert = screen.getByRole('alert')
+      expect(alert.textContent).toContain('Usage limit reached')
+      expect(alert.textContent).not.toContain('raw provider text')
+      const links = await screen.findAllByRole('link', { name: 'Manage usage' })
+      expect(links).toHaveLength(2)
+      expect(screen.getByText(/Using ChatGPT plan/)).toBeTruthy()
+    })
+
+    it('shows other errors as the provider worded them, and a lost stream', async () => {
+      await open()
+      events({ type: 'error', message: 'The model stopped responding.', kind: 'stream_interrupted' }, { type: 'state', state: 'failed' })
+      const alert = screen.getByRole('alert')
+      expect(alert.textContent).toContain('The model stopped responding.')
+      expect(within(alert).queryByRole('link')).toBeNull()
+    })
+
+    it('says so when the stream ends', async () => {
+      let close: (error?: unknown) => void = () => {}
+      vi.mocked(subscribeSession).mockImplementation((_id, onEvent, onClose) => { emit = onEvent; close = onClose; return () => {} })
+      await open()
+      act(() => close(new Error('gone')))
+      expect(screen.getByRole('alert').textContent).toContain('Lost the connection')
+    })
+
+    it('shows a long unbroken message without a layout blowout and a tool call with its outcome', async () => {
+      await open()
+      const long = 'x'.repeat(5000)
+      events(snapshot({
+        items: [
+          { User: { text: long, attachments: [] } },
+          { Assistant: { ToolCall: { id: 'c1', name: 'node_create', arguments: {} } } },
+          { ToolResult: { call_id: 'c1', outcome: { Error: 'nope' } } },
+        ],
+      }))
+      expect(screen.getByText(long)).toBeTruthy()
+      expect(screen.getByText('node_create')).toBeTruthy()
+      expect(screen.getByText('Failed')).toBeTruthy()
+    })
+
+    it('reports a send the core refused, with the message back in the box', async () => {
+      vi.mocked(sendSessionMessage).mockRejectedValueOnce('No model connection is available.')
+      await open()
+      type('hello')
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+      expect((await screen.findByRole('alert')).textContent).toContain('No model connection is available.')
+      expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('hello')
+    })
   })
 })

@@ -436,7 +436,7 @@ button.board__title:focus-visible { outline: 2px solid var(--accent); outline-of
   background: var(--node-bg);
 }
 .node--session:hover .agent-orb { border-color: var(--board-accent); }
-.node--session[data-selected] .agent-orb {
+.node--session:is([data-selected], [data-open]) .agent-orb {
   --orb-ink: var(--board-accent);
   border-color: var(--board-accent);
   background: var(--board-accent-wash);

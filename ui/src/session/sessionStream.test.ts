@@ -27,16 +27,29 @@ function fakeScheduler() {
 }
 
 describe('folding run events into a session view', () => {
+  it('tracks queued follow-ups from the snapshot, new ones, the one that starts and the ones a stop cancels', () => {
+    const prompt = (text: string) => ({ text, attachments: [] })
+    let view = applySessionEvents(emptySessionView, [{ type: 'snapshot', state: 'running', items: [], partial: [], queued: [prompt('a')] }])
+    expect(view.queued).toEqual([prompt('a')])
+    view = applySessionEvents(view, [{ type: 'follow_up_queued', prompt: prompt('b') }])
+    expect(view.queued).toEqual([prompt('a'), prompt('b')])
+    view = applySessionEvents(view, [{ type: 'follow_up_started' }])
+    expect(view.queued).toEqual([prompt('b')])
+    view = applySessionEvents(view, [{ type: 'follow_up_cancelled', prompt: prompt('b') }])
+    expect(view.queued).toEqual([])
+    expect(view.cancelled).toEqual([prompt('b')])
+  })
+
   it('starts from the snapshot: stored items and the text still streaming', () => {
     const view = applySessionEvents(emptySessionView, [
-      { type: 'snapshot', state: 'running', items: [user('hi')], partial: [{ item_id: 'a', text: 'hel' }] },
+      { type: 'snapshot', state: 'running', items: [user('hi')], partial: [{ item_id: 'a', text: 'hel' }], queued: [] },
     ])
     expect(view).toMatchObject({ state: 'running', items: [user('hi')], partial: { a: 'hel' }, closed: false })
   })
 
   it('streams text, then replaces it with the completed item', () => {
     let view = applySessionEvents(emptySessionView, [
-      { type: 'snapshot', state: 'idle', items: [user('hi')], partial: [] },
+      { type: 'snapshot', state: 'idle', items: [user('hi')], partial: [], queued: [] },
       { type: 'state', state: 'running' },
       delta('a', 'hel'), delta('a', 'lo'),
     ])
@@ -137,7 +150,7 @@ describe('session stream machine', () => {
     expect(subscribe).toHaveBeenCalledWith('s1', expect.any(Function), expect.any(Function))
     const seen: unknown[] = []
     actor.subscribe((snapshot) => seen.push(snapshot.context.view))
-    emit({ type: 'snapshot', state: 'running', items: [], partial: [] })
+    emit({ type: 'snapshot', state: 'running', items: [], partial: [], queued: [] })
     for (const piece of ['a', 'b', 'c', 'd']) emit(delta('x', piece))
     expect(actor.getSnapshot().context.view.state).toBeNull()
     const before = seen.length
@@ -149,7 +162,7 @@ describe('session stream machine', () => {
 
   it('marks the view closed after delivering what was queued, and says whether it failed', () => {
     const { actor, emit, close } = start()
-    emit({ type: 'snapshot', state: 'idle', items: [], partial: [] })
+    emit({ type: 'snapshot', state: 'idle', items: [], partial: [], queued: [] })
     emit({ type: 'state', state: 'running' })
     close(new Error('gone'))
     expect(actor.getSnapshot().context.view).toMatchObject({ state: 'running', closed: true })

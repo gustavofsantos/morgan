@@ -301,6 +301,12 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   with it. One frame loop runs only while an orb is on screen and moving; an idle, Ready or
   Stopped orb, a hidden tab and reduced motion draw one still frame. If WebGL 2 or three.js
   cannot load, the CSS orb of `session.css` stays.
+- **Built (M3.2):** the workspace is a fixed panel over the board (`session/SessionWorkspace.tsx`):
+  header (name, run status, collapse), transcript (`role="log"`, pinned to the bottom only while the
+  reader is there), composer with Stop run, Send and the plan indicator from the connection. A message
+  sent during a run shows **Queued**; Stop marks it **Cancelled**. Error states: usage limit (Manage
+  usage first), signed out, plan off, lost stream. The activity pane is not built yet (#65, #67).
+  Plain keys typed in the panel never reach the board; Escape collapses and focuses the orb.
 - The expanded workspace uses a 12 px radius, a `border-strong` edge and two panes. The transcript
   scrolls above a pinned composer. The 440 px activity pane shows Changes, Terminal or Context.
   Transcript tool events open the corresponding activity view. Diffs use line numbers and

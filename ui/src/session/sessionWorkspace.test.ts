@@ -1,0 +1,57 @@
+import { createActor } from 'xstate'
+import { describe, expect, it, vi } from 'vitest'
+import type { SessionEvent, SessionSubscribe } from './sessionCore'
+import { sessionWorkspaceMachine } from './sessionWorkspace'
+
+function start() {
+  let emit: (event: SessionEvent) => void = () => {}
+  const unsubscribe = vi.fn()
+  const subscribe = vi.fn<SessionSubscribe>((_id, onEvent) => { emit = onEvent; return unsubscribe })
+  const send = vi.fn(() => Promise.resolve(null))
+  const actor = createActor(sessionWorkspaceMachine, { input: { sessionId: 's1', subscribe, send, stop: () => Promise.resolve(null) } }).start()
+  return { actor, subscribe, unsubscribe, send, emit: (event: SessionEvent) => emit(event) }
+}
+
+describe('session workspace', () => {
+  it('starts collapsed, opens, and collapses by CLOSE or TOGGLE', () => {
+    const { actor } = start()
+    expect(actor.getSnapshot().value).toBe('collapsed')
+    actor.send({ type: 'OPEN' })
+    expect(actor.getSnapshot().value).toBe('open')
+    actor.send({ type: 'CLOSE' })
+    expect(actor.getSnapshot().value).toBe('collapsed')
+    actor.send({ type: 'TOGGLE' })
+    actor.send({ type: 'TOGGLE' })
+    expect(actor.getSnapshot().value).toBe('collapsed')
+  })
+
+  it('keeps one subscription and the draft across collapsing and reopening', () => {
+    const { actor, subscribe, unsubscribe } = start()
+    const composer = actor.getSnapshot().children['composer']
+    composer?.send({ type: 'TYPE', text: 'half-typed' })
+    actor.send({ type: 'OPEN' })
+    actor.send({ type: 'CLOSE' })
+    actor.send({ type: 'OPEN' })
+    expect(subscribe).toHaveBeenCalledTimes(1)
+    expect(unsubscribe).not.toHaveBeenCalled()
+    expect(actor.getSnapshot().children['composer']?.getSnapshot().context.draft).toBe('half-typed')
+  })
+
+  it('keeps following the run while collapsed', () => {
+    const { actor, emit } = start()
+    actor.send({ type: 'OPEN' })
+    actor.send({ type: 'CLOSE' })
+    emit({ type: 'snapshot', state: 'running', items: [], partial: [], queued: [] })
+    // The stream folds events once per frame; a hidden test environment flushes by timer.
+    return new Promise<void>((resolve) => setTimeout(() => {
+      expect(actor.getSnapshot().children['stream']?.getSnapshot().context.view.state).toBe('running')
+      resolve()
+    }, 400))
+  })
+
+  it('stops listening when the actor stops', () => {
+    const { actor, unsubscribe } = start()
+    actor.stop()
+    expect(unsubscribe).toHaveBeenCalled()
+  })
+})

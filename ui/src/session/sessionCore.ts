@@ -10,6 +10,10 @@ export type SessionSummary = { id: string; title: string; state: SessionState }
 export const createSession = (title: string) => invokeCore<SessionSummary>('create_session', { title })
 /** The named sessions that exist; unknown ids are left out. */
 export const sessionSummaries = (ids: string[]) => invokeCore<SessionSummary[]>('session_summaries', { ids })
+/** Starts a run of the session, or queues the message behind the run in flight. */
+export const sendSessionMessage = (sessionId: string, text: string) => invokeCore<null>('send_session_message', { sessionId, text })
+/** Stops the run in flight; what is queued behind it is cancelled. */
+export const stopSession = (sessionId: string) => invokeCore<null>('stop_session', { sessionId })
 
 // Transcript items, as the core serializes them (externally tagged).
 export type Attachment = { media_type: string; data: number[] }
@@ -25,20 +29,25 @@ export type TranscriptItem =
   | { ToolResult: { call_id: string; outcome: ToolOutcome } }
   | { Notice: string }
 
+/** `kind` of an `error` event: what the provider told us, so the UI can offer the right way out. */
+export type ErrorKind = 'signed_out' | 'plan_disabled' | 'usage_limit' | 'retryable' | 'unsupported_capability' | 'not_eligible' | 'stream_failed' | 'stream_incomplete' | 'stream_interrupted' | 'other'
+
 export type Usage = { input_tokens: number; output_tokens: number; cached_input_tokens: number | null; reasoning_tokens: number | null }
 export type PartialText = { item_id: string; text: string }
 
 /** One message on a session's event stream. The first one is always a `snapshot`. */
 export type SessionEvent =
-  | { type: 'snapshot'; state: SessionState; items: TranscriptItem[]; partial: PartialText[] }
+  | { type: 'snapshot'; state: SessionState; items: TranscriptItem[]; partial: PartialText[]; queued: Prompt[] }
   | { type: 'state'; state: SessionState }
   | { type: 'text_delta'; item_id: string; text: string }
   | { type: 'item_completed'; index: number; item: TranscriptItem }
   | { type: 'tool_started'; call_id: string }
   | { type: 'tool_finished'; call_id: string; succeeded: boolean }
   | { type: 'usage'; usage: Usage }
+  | { type: 'follow_up_queued'; prompt: Prompt }
+  | { type: 'follow_up_started' }
   | { type: 'follow_up_cancelled'; prompt: Prompt }
-  | { type: 'error'; message: string; kind: string | null }
+  | { type: 'error'; message: string; kind: ErrorKind | null }
 
 /** How a stream is opened. Injected in tests. */
 export type SessionSubscribe = (sessionId: string, onEvent: (event: SessionEvent) => void, onClose: (error?: unknown) => void) => Unsubscribe

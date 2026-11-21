@@ -107,3 +107,13 @@ export function WarningCircleIcon({ size }: IconProps) {
 export function ArrowClockwiseIcon({ size }: IconProps) {
   return <Phosphor size={size}><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z" /></Phosphor>
 }
+
+/** Phosphor `arrow-right`, regular. */
+export function ArrowRightIcon({ size }: IconProps) {
+  return <Phosphor size={size}><path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z" /></Phosphor>
+}
+
+/** Phosphor `stop`, regular. */
+export function StopIcon({ size }: IconProps) {
+  return <Phosphor size={size}><path d="M200,40H56A16,16,0,0,0,40,56V200a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm0,160H56V56H200V200Z" /></Phosphor>
+}

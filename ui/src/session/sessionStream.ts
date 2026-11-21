@@ -4,7 +4,7 @@
 // Events are queued and applied together once per frame, in order. Streaming deltas of one item are
 // merged while they wait, so a fast stream costs one update per frame, not one per token.
 import { assign, fromCallback, setup } from 'xstate'
-import type { PartialText, Prompt, SessionEvent, SessionState, SessionSubscribe, TranscriptItem, Usage } from './sessionCore'
+import type { ErrorKind, PartialText, Prompt, SessionEvent, SessionState, SessionSubscribe, TranscriptItem, Usage } from './sessionCore'
 
 export type SessionView = {
   /** Null until the snapshot arrives. */
@@ -15,21 +15,23 @@ export type SessionView = {
   /** Tool calls that have started and not finished. */
   tools: string[]
   usage: Usage | null
+  /** Follow-ups waiting behind the run, oldest first. */
+  queued: Prompt[]
   /** Queued follow-ups that a stop cancelled. */
   cancelled: Prompt[]
-  error: { message: string; kind: string | null } | null
+  error: { message: string; kind: ErrorKind | null } | null
   /** Set when the stream ended or could not start. */
   closed: boolean
 }
 
-export const emptySessionView: SessionView = { state: null, items: [], partial: {}, tools: [], usage: null, cancelled: [], error: null, closed: false }
+export const emptySessionView: SessionView = { state: null, items: [], partial: {}, tools: [], usage: null, queued: [], cancelled: [], error: null, closed: false }
 
 const partialRecord = (partial: readonly PartialText[]) => Object.fromEntries(partial.map((p) => [p.item_id, p.text]))
 
 export function applySessionEvent(view: SessionView, event: SessionEvent): SessionView {
   switch (event.type) {
     case 'snapshot':
-      return { ...emptySessionView, state: event.state, items: event.items, partial: partialRecord(event.partial) }
+      return { ...emptySessionView, state: event.state, items: event.items, partial: partialRecord(event.partial), queued: event.queued }
     case 'state': {
       // A new run starts clean; a finished one has nothing left streaming.
       if (event.state === 'running') return { ...view, state: 'running', error: null, cancelled: [], tools: [] }
@@ -51,8 +53,12 @@ export function applySessionEvent(view: SessionView, event: SessionEvent): Sessi
       return { ...view, tools: view.tools.filter((id) => id !== event.call_id) }
     case 'usage':
       return { ...view, usage: event.usage }
+    case 'follow_up_queued':
+      return { ...view, queued: [...view.queued, event.prompt] }
+    case 'follow_up_started':
+      return { ...view, queued: view.queued.slice(1) }
     case 'follow_up_cancelled':
-      return { ...view, cancelled: [...view.cancelled, event.prompt] }
+      return { ...view, queued: view.queued.slice(1), cancelled: [...view.cancelled, event.prompt] }
     case 'error':
       return { ...view, error: { message: event.message, kind: event.kind } }
   }

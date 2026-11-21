@@ -1,0 +1,71 @@
+import { createActor } from 'xstate'
+import { describe, expect, it, vi } from 'vitest'
+import { composerMachine } from './composer'
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+function start(overrides: { send?: (id: string, text: string) => Promise<unknown>; stop?: (id: string) => Promise<unknown> } = {}) {
+  const send = vi.fn(overrides.send ?? (() => Promise.resolve(null)))
+  const stop = vi.fn(overrides.stop ?? (() => Promise.resolve(null)))
+  const actor = createActor(composerMachine, { input: { sessionId: 's1', send, stop } }).start()
+  return { actor, send, stop }
+}
+
+describe('composer', () => {
+  it('keeps the draft as it is typed', () => {
+    const { actor } = start()
+    actor.send({ type: 'TYPE', text: 'hel' })
+    actor.send({ type: 'TYPE', text: 'hello' })
+    expect(actor.getSnapshot().context.draft).toBe('hello')
+  })
+
+  it('sends the trimmed draft, clears it at once and is ready again when the core answers', async () => {
+    const { actor, send } = start()
+    actor.send({ type: 'TYPE', text: '  hello  ' })
+    actor.send({ type: 'SEND' })
+    expect(send).toHaveBeenCalledWith('s1', 'hello')
+    expect(actor.getSnapshot().value).toBe('sending')
+    expect(actor.getSnapshot().context.draft).toBe('')
+    await flush()
+    expect(actor.getSnapshot().value).toBe('idle')
+  })
+
+  it('does not send an empty or blank draft, nor the same message twice', () => {
+    const { actor, send } = start()
+    actor.send({ type: 'SEND' })
+    actor.send({ type: 'TYPE', text: '   ' })
+    actor.send({ type: 'SEND' })
+    expect(send).not.toHaveBeenCalled()
+    actor.send({ type: 'TYPE', text: 'once' })
+    actor.send({ type: 'SEND' })
+    actor.send({ type: 'SEND' })
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives the message back with the reason when the core refuses it', async () => {
+    const { actor } = start({ send: () => Promise.reject('A session is archived.') })
+    actor.send({ type: 'TYPE', text: 'hello' })
+    actor.send({ type: 'SEND' })
+    await flush()
+    expect(actor.getSnapshot().context).toMatchObject({ draft: 'hello', error: 'A session is archived.' })
+    actor.send({ type: 'TYPE', text: 'hello again' })
+    expect(actor.getSnapshot().context.error).toBe('')
+  })
+
+  it('keeps what was typed while a send failed instead of overwriting it', async () => {
+    const { actor } = start({ send: () => new Promise((_, reject) => setTimeout(() => reject(new Error('boom')), 0)) })
+    actor.send({ type: 'TYPE', text: 'first' })
+    actor.send({ type: 'SEND' })
+    actor.send({ type: 'TYPE', text: 'second' })
+    await flush()
+    expect(actor.getSnapshot().context).toMatchObject({ draft: 'second', error: 'boom' })
+  })
+
+  it('stops the run in any state without changing state, and ignores a failed stop', async () => {
+    const { actor, stop } = start({ stop: () => Promise.reject(new Error('no run')) })
+    actor.send({ type: 'STOP' })
+    expect(stop).toHaveBeenCalledWith('s1')
+    await flush()
+    expect(actor.getSnapshot().value).toBe('idle')
+  })
+})
