@@ -110,7 +110,6 @@ mkdir -p "$data/applications" "$data/icons"
 cp -R "$tmp/stage/share/icons/hicolor" "$data/icons/"
 sed "s|^Exec=.*|Exec=$dir/morgan|" "$tmp/stage/share/applications/morgan.desktop" >"$data/applications/morgan.desktop"
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$data/applications" >/dev/null 2>&1 || true
-command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t "$data/icons/hicolor" >/dev/null 2>&1 || true
 echo "Installed the icons and desktop entry under $data" >&2
 
 # The app is a WebKitGTK window; the binary links it dynamically.
