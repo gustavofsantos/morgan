@@ -1,5 +1,6 @@
 import { $, $$, button, element } from './dom.js';
 import { boardCanvas, params, route, save, state } from './state.js';
+import { mountBlocks, seedBlocks } from './blocks.js';
 import { docThreads, quoteRange, sameAnchor, threadPanel } from './threads.js';
 
 function edit(view, label, update, value) {
@@ -21,9 +22,8 @@ function sections(view, doc) {
 
 // Comment tool inside the focused document: the whole document, a block, or a text selection.
 function documentComments(screen, panel, body, id, title) {
-  const blocks = $$('[data-comment-block]', body);
+  let blocks = $$('[data-comment-block]', body);
   const tool = $('[data-comment-tool]', screen);
-  const count = $('[data-comment-count]', panel);
   const sidebar = $('[data-focus-comments]', screen);
   const docTarget = $('[data-comment-doc]', panel);
   const bubble = element('button', null, { type: 'button', class: 'comment-bubble', hidden: '' });
@@ -71,11 +71,9 @@ function documentComments(screen, panel, body, id, title) {
     screen.toggleAttribute('data-selecting', view.mode === 'selecting');
     tool.setAttribute('aria-pressed', String(view.mode === 'selecting'));
     tool.style.background = view.mode === 'selecting' ? 'var(--accent-tint)' : 'transparent';
-    count.setAttribute('aria-pressed', String(panelOpen));
-    $('span', count).textContent = threadsOf().length ? `Comments · ${threadsOf().length}` : 'Comments';
     docTarget.setAttribute('aria-current', String(active?.kind === 'doc'));
 
-    $$('.comment-marker', body).forEach((marker) => marker.remove());
+    $$('.comment-marker, .doc-floating-comment', body).forEach((marker) => marker.remove());
     blocks.forEach((block, index) => {
       const onBlock = threadsOf().filter((thread) => thread.anchor.block === index);
       block.setAttribute('aria-current', String(active?.kind === 'block' && active.block === index));
@@ -88,6 +86,11 @@ function documentComments(screen, panel, body, id, title) {
       });
       marker.addEventListener('click', () => threads.open(onBlock[0]));
       block.append(marker);
+      for (const thread of onBlock) {
+        const card = element('div', null, { class: 'doc-floating-comment', 'aria-label': `Comment on ${blockName(index)}` });
+        for (const comment of thread.comments) card.append(element('span', comment.body));
+        block.append(card);
+      }
     });
 
     if (!('highlights' in CSS)) return;
@@ -114,7 +117,7 @@ function documentComments(screen, panel, body, id, title) {
     onClose: () => {
       panelOpen = false;
       threads.show({ mode: 'idle' });
-      count.focus();
+      tool.focus();
     },
   });
 
@@ -123,13 +126,21 @@ function documentComments(screen, panel, body, id, title) {
   }
 
   tool.addEventListener('click', toggleTool);
-  count.addEventListener('click', () => {
-    panelOpen = !panelOpen;
-    threads.show({ mode: 'idle' });
-  });
   bubble.addEventListener('pointerdown', (event) => event.preventDefault());
   bubble.addEventListener('click', () => compose(selectionAnchor()));
   body.addEventListener('input', renderDocument);
+  // Blocks were inserted, converted or dropped: re-read them and keep each thread on its block.
+  body.addEventListener('blockschange', ({ detail: { before, replaced } }) => {
+    blocks = $$('[data-comment-block]', body);
+    for (const { anchor } of threadsOf()) {
+      if (anchor.block == null) continue;
+      let moved = before[anchor.block];
+      if (replaced.has(moved)) moved = replaced.get(moved);
+      anchor.block = moved ? blocks.indexOf(moved) : -1;
+    }
+    save();
+    renderDocument();
+  });
   body.addEventListener('mouseup', (event) => {
     if (threads.view.mode !== 'selecting' || event.target.closest('.comment-marker')) return;
     if (event.target.closest('[data-comment-doc]')) compose({ kind: 'doc' });
@@ -175,22 +186,6 @@ function documentComments(screen, panel, body, id, title) {
   threads.show({ mode: 'idle' });
 }
 
-// Live word count in the footer, refreshed once typing settles.
-function wordCount(panel, body) {
-  const counter = $('[data-word-count]', panel);
-  let timer = 0;
-  const words = () => {
-    const text = $$('[data-comment-block]', body).map((block) => {
-      const copy = block.cloneNode(true);
-      $$('.comment-marker', copy).forEach((marker) => marker.remove());
-      return copy.textContent;
-    }).join(' ');
-    const count = text.split(/\s+/).filter(Boolean).length;
-    counter.textContent = `${count} ${count === 1 ? 'word' : 'words'}`;
-  };
-  return { words, dirty() { clearTimeout(timer); timer = setTimeout(words, 300); } };
-}
-
 function mountFocus(screen) {
   const id = params.get('item') || 'posting';
   const boardId = params.get('board') || 'finance';
@@ -207,13 +202,13 @@ function mountFocus(screen) {
   panel.setAttribute('aria-label', `${title}, in focus`);
   $('[data-board-title]', screen).textContent = board?.title || 'Platform finance';
   $('[data-focus-title]', screen).textContent = title;
-  $('[data-file]', panel).textContent = `${title.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.md`;
   heading.tabIndex = -1;
   const tags = $('[data-doc-tags]', panel);
   if (tags && item) tags.replaceChildren(...item.tags.map((tag) => element('span', `#${tag}`, { class: 'tag-pill' })));
 
   if (id === 'posting' && doc.body == null) {
     sections(body, doc);
+    if (id === 'posting') seedBlocks(body);
   } else {
     for (const child of [...body.children]) if (child !== heading && child !== tags) child.remove();
     const editor = element('div', null, { 'data-doc-editor': '', class: 'doc-editor' });
@@ -223,9 +218,7 @@ function mountFocus(screen) {
     body.append(block);
   }
   documentComments(screen, panel, body, id, title);
-  const count = wordCount(panel, body);
-  body.addEventListener('input', count.dirty);
-  count.words();
+  mountBlocks(panel, body);
 
   const close = $('[aria-label="Close focus"]', panel);
   const from = params.get('from');
@@ -239,7 +232,7 @@ function mountFocus(screen) {
     maximize.setAttribute('aria-label', full ? 'Exit full screen' : 'Full screen');
   });
   const toolKeys = ['v', 'h', 'd', 'c', 'n'];
-  $$('[role="toolbar"] button:not([data-comment-tool])', screen).forEach((control, index) => {
+  $$('[data-focus-board] [role="toolbar"] button:not([data-comment-tool])', screen).forEach((control, index) => {
     control.addEventListener('click', () => { location.href = route('Main', { board: boardId, tool: toolKeys[index] }); });
   });
   // Escape steps out of the text first, like the agent workspace returning focus to its heading.

@@ -132,7 +132,7 @@ dialog button[value="apply"] { background: var(--fg); color: var(--surface); }
 [data-outline], [data-placement] { overflow-wrap: anywhere; }
 [data-outline], [data-doc-editor] { white-space: pre-wrap; }
 [data-focus-panel][data-fullscreen] { left: 0 !important; width: 100% !important; }
-[data-focus-panel][data-fullscreen] > div:nth-child(2) { width: min(760px, 100%); align-self: center; }
+[data-focus-panel][data-fullscreen] [data-focus-body] { box-sizing: border-box; width: 100%; padding-left: max(48px, calc((100% - 760px) / 2)) !important; padding-right: max(48px, calc((100% - 760px) / 2)) !important; }
 .doc-editor { min-height: 160px; line-height: 1.65; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
 /* Comment tool: the thread panel (threads.js), shared by the board and the focus panel. */
 .comment-sidebar { background: var(--surface); border-left: 1px solid var(--border); min-height: 0; display: flex; flex-direction: column; }
@@ -184,7 +184,6 @@ dialog button[value="apply"] { background: var(--fg); color: var(--surface); }
 [data-tool="comment"] .edge-hit:hover { stroke: var(--accent-ring); }
 .comment-marker.node-comments { top: auto; right: 26px; bottom: 6px; z-index: 1; }
 [data-comment-block] { position: relative; border-radius: 6px; margin: -4px -8px; padding: 4px 8px; }
-[data-comment-block][data-has-thread] { box-shadow: inset 2px 0 0 var(--border-strong); }
 [data-comment-block][aria-current="true"], [data-comment-doc][aria-current="true"] { background: var(--accent-wash); box-shadow: inset 2px 0 0 var(--accent); }
 [data-selecting] :is([data-comment-block], [data-comment-doc]) { cursor: crosshair; }
 [data-selecting] :is([data-comment-block], [data-comment-doc]):hover { outline: 2px solid var(--accent); outline-offset: 2px; }

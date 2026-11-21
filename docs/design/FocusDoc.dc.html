@@ -81,18 +81,13 @@
 </div>
 
 <article data-focus-panel aria-label="Posting rules, in focus" style="position: absolute; left: 820px; top: 0; width: 620px; height: 900px; box-sizing: border-box; background: var(--surface); border-left: 1px solid var(--border); display: flex; flex-direction: column">
-<div class="doc-header">
-<span class="doc-mark" aria-hidden="true"><svg viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg></span>
-<div class="doc-identity"><strong>Document</strong><span><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z"/></svg><code data-file>posting-rules.md</code></span></div>
-<div class="doc-actions">
-<button type="button" class="comment-count" data-comment-count aria-pressed="false"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm0,192a87.87,87.87,0,0,1-44.06-11.81,8,8,0,0,0-6.54-.67L40,216,52.47,178.6a8,8,0,0,0-.66-6.54A88,88,0,1,1,128,216Z"/></svg><span>Comments</span></button>
+<div class="doc-actions" role="toolbar" aria-label="Document actions">
 <a href="Main.dc.html" class="doc-icon-button" aria-label="Locate on canvas" title="Locate on canvas"><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M232,120h-8.34A96.14,96.14,0,0,0,136,32.34V24a8,8,0,0,0-16,0v8.34A96.14,96.14,0,0,0,32.34,120H24a8,8,0,0,0,0,16h8.34A96.14,96.14,0,0,0,120,223.66V232a8,8,0,0,0,16,0v-8.34A96.14,96.14,0,0,0,223.66,136H232a8,8,0,0,0,0-16Zm-96,87.6V200a8,8,0,0,0-16,0v7.6A80.15,80.15,0,0,1,48.4,136H56a8,8,0,0,0,0-16H48.4A80.15,80.15,0,0,1,120,48.4V56a8,8,0,0,0,16,0V48.4A80.15,80.15,0,0,1,207.6,120H200a8,8,0,0,0,0,16h7.6A80.15,80.15,0,0,1,136,207.6ZM128,88a40,40,0,1,0,40,40A40,40,0,0,0,128,88Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,152Z"/></svg></a>
 <button type="button" class="doc-icon-button" aria-label="Full screen" title="Full screen"><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M216,48V88a8,8,0,0,1-16,0V56H168a8,8,0,0,1,0-16h40A8,8,0,0,1,216,48ZM88,200H56V168a8,8,0,0,0-16,0v40a8,8,0,0,0,8,8H88a8,8,0,0,0,0-16Zm120-40a8,8,0,0,0-8,8v32H168a8,8,0,0,0,0,16h40a8,8,0,0,0,8-8V168A8,8,0,0,0,208,160ZM88,40H48a8,8,0,0,0-8,8V88a8,8,0,0,0,16,0V56H88a8,8,0,0,0,0-16Z"/></svg></button>
 <a href="Main.dc.html" class="doc-icon-button" aria-label="Close focus" title="Close (Esc)"><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg></a>
 </div>
-</div>
 
-<div style="flex: 1; overflow: hidden; padding: 28px 48px 20px; display: flex; flex-direction: column; gap: 18px">
+<div data-focus-body style="flex: 1; overflow: hidden; padding: 80px 48px 20px; display: flex; flex-direction: column; gap: 18px">
 <h1 data-focus-heading data-comment-doc style="margin: 0; font-size: 26px; font-weight: 600; line-height: 1.25">Posting rules</h1>
 <div data-doc-tags style="display: flex; flex-wrap: wrap; gap: 6px">
 <span style="font-size: 12px; color: var(--fg-body); background: var(--surface-active); border-radius: 6px; padding: 3px 8px"><span style="color: var(--connector)">#</span>ledger/posting</span>
@@ -116,7 +111,7 @@
 <p style="margin: 0; font-size: 14px; line-height: 1.65; color: var(--fg-body)">Keys combine source system, event id and posting rule version.</p>
 </div>
 
-<details class="doc-connections" open>
+<details class="doc-connections">
 <summary><svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></svg>Connected on this board · 4</summary>
 <div class="doc-connections-body">
 <div class="doc-links">
@@ -129,7 +124,6 @@
 </div>
 </details>
 </div>
-<div class="doc-footer"><span data-word-count>0 words</span><span>v43</span><span><kbd>Esc</kbd> done editing · <kbd>M</kbd> comment</span></div>
 </article>
 
 <aside data-focus-comments class="comment-sidebar" aria-labelledby="comments-title" hidden>

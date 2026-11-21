@@ -194,8 +194,7 @@ toggle its mode. Hold Space to pan, including when you start a drag immediately 
   skeleton bars (`line`), varying widths. Footer pushed down: 11 px
   `fg-muted` tag (`#area/topic`) and `· N comments` (all threads on the document).
 - **Doc node, expanded:** radius 12, `border-strong` (selected: 1.5 px `accent`), header row with
-  bottom divider, body padding 16–20, footer with top divider showing the word count. The block being edited gets a 1.5 px `accent-ring` outline offset 6 and the caption "you are
-  editing this block". No comment input: comments go through the Comment tool (see Comment Tool prototype).
+  bottom divider, body padding 16–20, footer with top divider showing the word count. The caret identifies the block being edited; comment anchors keep their own visual treatment. No comment input: comments go through the Comment tool (see Comment Tool prototype).
 - **Doc editor (expanded node):** a ProseMirror editor over the doc's blocks, in a scroll area with
   padding 10/20. Body 14 px / 1.65 `fg-body`; headings 17 / 15 / 14 px, 600; quote with a 2 px
   `border-strong` left rule; code on `#f4f4f1`, JetBrains Mono 12.5 px; list markers are a 16 px
@@ -241,17 +240,28 @@ toggle its mode. Hold Space to pan, including when you start a drag immediately 
 A document edits like an agent workspace (same tokens as the Agent session prototype; styles in
 [document.css](design/document.css)):
 
-- **Header (72 px):** a 36 px mark (`accent-wash`, `accent-ring` border, radius 10, doc icon), "Document"
-  with the mono file name below it, then the `Comments · N` chip and 36 px bordered icon buttons
-  (Locate, Full screen, Close). Press feedback is `scale(.97)`. There is no save indicator: edits
-  persist as you type.
-- **Editing block:** the block with the caret gets `block-wash`, a 1.5 px `accent-ring` outline and a
-  "you are editing this block" legend on the outline. Hovering another block shows `surface-hover`.
-  The Comment tool's selecting mode replaces both.
+- **Floating toolbar:** Locate, Full screen and Close sit at the top right of the document.
+  Edits persist as you type.
+- **Editing block:** the caret marks the editing position without a surrounding box or label.
+  The Comment tool retains its distinct selection and thread highlights.
 - **Connections:** a fold pinned to the bottom of the body. The 32 px summary reads "Connected on this
-  board · N" with a chevron that turns 90° when closed; it opens by default. Inside: one bordered
-  list (radius 8, 38 px rows, `line` dividers), then "Also on N other boards".
-- **Footer (40 px):** word count, `vNN`, then the `Esc` and `M` hints.
+  board · N" with a chevron that turns 90° when closed; it is closed by default. Inside: a quiet
+  list (38 px rows), then "Also on N other boards".
+- **Blocks:** every block is one `data-comment-block` with one editable element, so the Comment tool
+  anchors to any of them. Basic: text, heading, bulleted list, checklist (16 px box, `accent` when
+  done, text struck through), quote, code (`sketch` ground, mono 12.5 px). Custom, Morgan's own:
+  **Callout**, **Open question**, **Decision** and **Agent note** (a mini orb, the agent's name and an
+  `agent` tag, so agent-written text is visible as such). Custom blocks are also the ones an agent
+  can create through `morgan mcp`; parity applies to every block type.
+- **Editing keys:** Enter splits a block (a list or checklist continues; Enter on an empty item turns
+  it into text; in code, Enter is a newline and ⌘/Ctrl+Enter ends the block). Backspace at the start
+  of a non-text block turns it into text; on an empty text block it removes the block. Markdown
+  triggers on a text block: `# `, `- `, `[] `, `> `, ` ``` `. Threads follow their block through
+  every one of these; a removed block leaves its thread "Target missing".
+- **Slash menu:** typing `/` in an empty text block opens a 288 px menu under the line (above it when
+  there is no room): `Basic` and `Custom` groups, 36 px rows with a 24 px glyph box, the label and the
+  markdown trigger. The query filters by name; ↑ ↓ move, Enter or Tab insert, Esc closes the menu
+  only. A pointer press inserts too. It opens from typing, so it does not animate.
 - **Entrance:** the panel fades and slides 8 px over 150 ms; reduced motion turns it off.
 - **Escape**, one step per press: thread session → thread → idle → close the comment panel → leave the
   text (focus returns to the title, as the agent workspace returns focus to its heading) → exit
@@ -262,10 +272,7 @@ A document edits like an agent workspace (same tokens as the Agent session proto
 Opened with Enter or the node's expand-to-focus button. The board shrinks to the left; a 620 px
 panel slides in on the right with a `border` left edge.
 
-- Header 72 px: see Document editing above (file name, save chip, then Locate on canvas, Full screen,
-  Close (Esc) as 36 px icon buttons).
-- Header also carries a `Comments · N` chip (36 px, `border`, radius 8; pressed: `accent-tint` +
-  `accent` border) that opens the thread panel.
+- A floating toolbar provides Locate on canvas, Full screen and Close (Esc).
 - Body padding 28/48: 26 px title, tag pills (`surface-active`, radius 6, `#` in `connector`),
   numbered sections. Comments never render inline in the body; they show as anchors (see
   Comment Tool prototype, "In a document").
@@ -361,14 +368,15 @@ It has three scopes, all in [FocusDoc](design/FocusDoc.dc.html):
 
 | Scope          | Start                                                          | Anchor shown in the body |
 |----------------|----------------------------------------------------------------|--------------------------|
-| Whole document | M, then click the title, or "Comment on the whole document"    | `Comments · N` header chip; title gets `accent-wash` while its thread is open |
-| Block          | M, then click a block; or ⌘⌥M with the caret in a block        | 2 px `border-strong` left rule and a marker (24 px, chat icon + count, top-right of the block) |
+| Whole document | M, then click the title, or "Comment on the whole document"    | title gets `accent-wash` while its thread is open |
+| Block          | M, then click a block; or ⌘⌥M with the caret in a block        | Comment button (24 px, chat icon + count, top-right of the block) |
 | Text           | M, then select text; or select text and use the bubble / ⌘⌥M   | Quote highlight: `postit-bg` with a 2 px `postit-border` underline |
 
 - **Selection bubble:** selecting text while editing shows a 32 px `fg` "Comment ⌘⌥M" bubble 40 px
   above the selection. It keeps the selection. It does not show while the tool is selecting.
 - **Open thread:** its block uses `accent-wash` with a 2 px `accent` left rule; its quote turns
   `accent-ring` with an `accent` underline; its marker is pressed (`accent-tint`, `accent`).
+- **Full screen:** anchored comments appear beside their blocks. The document scrolls at the screen edge.
 - **Panel in focus:** the 440 px thread panel docks right of the focus panel; the board shrinks to
   380 px and its toolbar drops the launcher. Full screen keeps the panel.
 - **Missing target:** when edits remove a quoted text (or its block), the thread shows the `warn`
@@ -420,8 +428,7 @@ origin, including its port. The preview runs without Tauri, SQLite, or an agent 
 - **Home and Knowledge:** create, organize, and open boards. Filter the library, edit a note, and
   place the same document on multiple boards. Use Ctrl/Cmd+K to open the launcher, arrow keys to
   pick a result, Enter to jump, and Escape to return.
-- **Documents:** edit document text in Focus or Node Sizes and watch the word count follow your
-  typing. Press Esc to leave the text. In Focus, comment with M on the
+- **Documents:** edit document text in Focus or Node Sizes. Type `/` in an empty block for the block menu, and press Esc to leave the text. In Focus, comment with M on the
   title, a block, or selected text, or select text and use the bubble. Edit a quoted phrase away to
   see the missing-target state. Review fixture transcript evidence in Record.
 - **Agent session:** collapse to the sphere and reopen it. Select the transcript’s file edit or
