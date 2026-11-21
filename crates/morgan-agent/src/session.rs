@@ -6,8 +6,8 @@ use morgan_core::{
 };
 
 use crate::agent::{
-    AgentEvent, AssistantItem, Item, Prompt, Provider, RunError, RunState, Settings, ToolExecutor,
-    run_turn_with_persistence,
+    AgentEvent, AssistantItem, Item, Prompt, Provider, RunControl, RunError, RunState, Settings,
+    ToolExecutor, run_turn_with_persistence,
 };
 
 /// Creates a session whose settings can be used by the agent loop after restart.
@@ -49,6 +49,20 @@ pub async fn run_session_turn(
     provider: &mut dyn Provider,
     tools: &mut dyn ToolExecutor,
     prompt: Prompt,
+    emit: impl FnMut(AgentEvent),
+) -> Result<(), RunError> {
+    run_session_turn_with_control(store, id, provider, tools, prompt, &RunControl::new(), emit)
+        .await
+}
+
+/// Like [`run_session_turn`], but the run can be stopped through `control`.
+pub async fn run_session_turn_with_control(
+    store: &mut Store,
+    id: &str,
+    provider: &mut dyn Provider,
+    tools: &mut dyn ToolExecutor,
+    prompt: Prompt,
+    control: &RunControl,
     mut emit: impl FnMut(AgentEvent),
 ) -> Result<(), RunError> {
     let mut session = store.session(id).map_err(|_| RunError::Storage)?;
@@ -69,15 +83,15 @@ pub async fn run_session_turn(
         &settings,
         &mut history,
         prompt,
-        |event| {
+        (control, |event| {
             // Publish the final state only after it has reached the store.
             if !matches!(
                 event,
-                AgentEvent::State(RunState::Completed | RunState::Failed)
+                AgentEvent::State(RunState::Completed | RunState::Failed | RunState::Stopped)
             ) {
                 emit(event);
             }
-        },
+        }),
         |index, item| {
             let payload = serde_json::to_value(item).map_err(|_| RunError::Storage)?;
             store
@@ -87,21 +101,18 @@ pub async fn run_session_turn(
     )
     .await;
 
-    session.state = if result.is_ok() {
-        SessionState::Completed
-    } else {
-        SessionState::Failed
+    let (session_state, run_state) = match &result {
+        Ok(()) => (SessionState::Completed, RunState::Completed),
+        Err(RunError::Stopped) => (SessionState::Stopped, RunState::Stopped),
+        Err(_) => (SessionState::Failed, RunState::Failed),
     };
+    session.state = session_state;
     if store.update_session(&session).is_err() {
         emit(AgentEvent::Error(RunError::Storage));
         emit(AgentEvent::State(RunState::Failed));
         return Err(RunError::Storage);
     }
-    emit(AgentEvent::State(if result.is_ok() {
-        RunState::Completed
-    } else {
-        RunState::Failed
-    }));
+    emit(AgentEvent::State(run_state));
     result
 }
 

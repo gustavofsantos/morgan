@@ -16,6 +16,7 @@ pub enum SessionState {
     Running,
     Completed,
     Failed,
+    Stopped,
 }
 
 impl SessionState {
@@ -25,6 +26,7 @@ impl SessionState {
             Self::Running => "running",
             Self::Completed => "completed",
             Self::Failed => "failed",
+            Self::Stopped => "stopped",
         }
     }
 
@@ -34,6 +36,7 @@ impl SessionState {
             "running" => Ok(Self::Running),
             "completed" => Ok(Self::Completed),
             "failed" => Ok(Self::Failed),
+            "stopped" => Ok(Self::Stopped),
             _ => Err(Error::InvalidSessionData),
         }
     }

@@ -3,8 +3,10 @@
 use futures_util::{StreamExt, future::BoxFuture, stream::BoxStream};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
+use std::sync::{Arc, Mutex};
 use thiserror::Error;
+use tokio::sync::watch;
 use tracing::{Instrument, info_span};
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
@@ -190,22 +192,100 @@ pub enum RunError {
     InvalidToolCallId,
     #[error("could not persist the session")]
     Storage,
+    #[error("the run was stopped")]
+    Stopped,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// Lets the user stop a run and holds follow-up prompts sent while it is active.
+#[derive(Clone)]
+pub struct RunControl {
+    stop: Arc<watch::Sender<bool>>,
+    queue: Arc<Mutex<VecDeque<Prompt>>>,
+}
+
+impl Default for RunControl {
+    fn default() -> Self {
+        Self {
+            stop: Arc::new(watch::channel(false).0),
+            queue: Arc::default(),
+        }
+    }
+}
+
+impl RunControl {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn stop(&self) {
+        self.stop.send_replace(true);
+    }
+
+    pub fn is_stopped(&self) -> bool {
+        *self.stop.borrow()
+    }
+
+    /// Queues a follow-up prompt behind the active run.
+    pub fn enqueue(&self, prompt: Prompt) {
+        self.queue.lock().unwrap().push_back(prompt);
+    }
+
+    /// Takes the next queued follow-up, if the run completed normally.
+    pub fn next_follow_up(&self) -> Option<Prompt> {
+        self.queue.lock().unwrap().pop_front()
+    }
+
+    async fn stopped(&self) {
+        let mut rx = self.stop.subscribe();
+        let _ = rx.wait_for(|stopped| *stopped).await;
+    }
+
+    fn check(&self) -> Result<(), RunError> {
+        if self.is_stopped() {
+            Err(RunError::Stopped)
+        } else {
+            Ok(())
+        }
+    }
+
+    fn cancel_queued(&self, emit: &mut impl FnMut(AgentEvent)) {
+        let cancelled: Vec<_> = self.queue.lock().unwrap().drain(..).collect();
+        for prompt in cancelled {
+            emit(AgentEvent::FollowUpCancelled { prompt });
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RunState {
     Running,
     Completed,
     Failed,
+    Stopped,
 }
 
 pub enum AgentEvent {
     State(RunState),
-    TextDelta { item_id: String, text: String },
-    ItemCompleted { index: usize, item: Item },
-    ToolStarted { call_id: String },
-    ToolFinished { call_id: String, succeeded: bool },
+    TextDelta {
+        item_id: String,
+        text: String,
+    },
+    ItemCompleted {
+        index: usize,
+        item: Item,
+    },
+    ToolStarted {
+        call_id: String,
+    },
+    ToolFinished {
+        call_id: String,
+        succeeded: bool,
+    },
     Usage(Usage),
+    /// A queued follow-up was dropped because the run was stopped.
+    FollowUpCancelled {
+        prompt: Prompt,
+    },
     Error(RunError),
 }
 
@@ -219,9 +299,15 @@ pub async fn run_turn(
     prompt: Prompt,
     emit: impl FnMut(AgentEvent),
 ) -> Result<(), RunError> {
-    run_turn_with_persistence(provider, tools, settings, history, prompt, emit, |_, _| {
-        Ok(())
-    })
+    run_turn_with_persistence(
+        provider,
+        tools,
+        settings,
+        history,
+        prompt,
+        (&RunControl::new(), emit),
+        |_, _| Ok(()),
+    )
     .await
 }
 
@@ -232,7 +318,7 @@ pub(crate) async fn run_turn_with_persistence(
     settings: &Settings,
     history: &mut Vec<Item>,
     prompt: Prompt,
-    mut emit: impl FnMut(AgentEvent),
+    (control, mut emit): (&RunControl, impl FnMut(AgentEvent)),
     mut persist: impl FnMut(usize, &Item) -> Result<(), RunError>,
 ) -> Result<(), RunError> {
     let span = info_span!(
@@ -245,9 +331,15 @@ pub(crate) async fn run_turn_with_persistence(
         .and_then(|()| append(history, Item::User(prompt), &mut emit, &mut persist));
     let mut result = match initial {
         Ok(()) => {
-            continue_turn(provider, tools, settings, history, &mut emit, &mut persist)
-                .instrument(span)
-                .await
+            // Dropping the turn future aborts the in-flight request and running tools.
+            tokio::select! {
+                biased;
+                () = control.stopped() => Err(RunError::Stopped),
+                result = continue_turn(
+                    provider, tools, settings, history, control, &mut emit, &mut persist,
+                )
+                .instrument(span) => result,
+            }
         }
         Err(error) => Err(error),
     };
@@ -256,6 +348,10 @@ pub(crate) async fn run_turn_with_persistence(
     }
     match &result {
         Ok(()) => emit(AgentEvent::State(RunState::Completed)),
+        Err(RunError::Stopped) => {
+            control.cancel_queued(&mut emit);
+            emit(AgentEvent::State(RunState::Stopped));
+        }
         Err(error) => {
             emit(AgentEvent::Error(error.clone()));
             emit(AgentEvent::State(RunState::Failed));
@@ -269,6 +365,7 @@ async fn continue_turn(
     tools: &mut dyn ToolExecutor,
     settings: &Settings,
     history: &mut Vec<Item>,
+    control: &RunControl,
     emit: &mut impl FnMut(AgentEvent),
     persist: &mut impl FnMut(usize, &Item) -> Result<(), RunError>,
 ) -> Result<(), RunError> {
@@ -280,6 +377,7 @@ async fn continue_turn(
         })
         .collect();
     loop {
+        control.check()?;
         let span = info_span!(
             "agent.request",
             history_items = history.len(),
@@ -300,6 +398,7 @@ async fn continue_turn(
             return Ok(());
         }
         for (index, call) in calls.into_iter().enumerate() {
+            control.check()?;
             emit(AgentEvent::ToolStarted {
                 call_id: call.id.clone(),
             });
@@ -346,14 +445,24 @@ async fn request_items(
     let mut events = {
         let replay: Vec<_> = history
             .iter()
-            .filter(|item| match item {
-                Item::Assistant(AssistantItem::Reasoning(reasoning)) => reasoning
-                    .replay
-                    .as_ref()
-                    .is_some_and(|data| data.connection_id == provider.connection_id()),
+            .enumerate()
+            .filter(|(index, item)| match item {
+                // A reasoning item must be followed by its output item, or the provider rejects it.
+                Item::Assistant(AssistantItem::Reasoning(reasoning)) => {
+                    matches!(
+                        history.get(index + 1),
+                        Some(Item::Assistant(
+                            AssistantItem::Text { .. } | AssistantItem::ToolCall(_)
+                        ))
+                    ) && reasoning
+                        .replay
+                        .as_ref()
+                        .is_some_and(|data| data.connection_id == provider.connection_id())
+                }
                 Item::Notice(_) => false,
                 _ => true,
             })
+            .map(|(_, item)| item)
             .collect();
         provider
             .stream(ProviderRequest {
