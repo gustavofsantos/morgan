@@ -193,7 +193,7 @@ impl Store {
                     "{content_id} is a note; a note lives on one board, only documents can be placed"
                 )));
             }
-            None => {
+            Some(NodeKind::Session) | None => {
                 return Err(Error::InvalidBoardEdit(format!(
                     "{content_id} is not a document"
                 )));
@@ -218,6 +218,53 @@ impl Store {
             board_id: board_id.to_owned(),
             node_id,
             content_id: content_id.to_owned(),
+            kind,
+            x,
+            y,
+        })
+    }
+
+    /// Puts an agent session on a board as a `session` node. The node holds the session id as
+    /// its `content_id`; the session and its transcript stay in their own tables.
+    pub fn place_session(
+        &mut self,
+        board_id: &str,
+        session_id: &str,
+        at: Option<(f64, f64)>,
+    ) -> Result<PlacedNode> {
+        let _span = tracing::info_span!("core.place_session", board_id, session_id).entered();
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        require_board(&tx, board_id)?;
+        let session_exists: bool = tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sessions WHERE id = ?1)",
+            [session_id],
+            |row| row.get(0),
+        )?;
+        if !session_exists {
+            return Err(Error::SessionMissing);
+        }
+        let mut board = Board {
+            tracked: TrackedDoc::loaded(board_id.to_owned(), replay_doc(&tx, board_id)?),
+        };
+        let (x, y) = match at {
+            Some((x, y)) if x.is_finite() && y.is_finite() => (x, y),
+            Some(_) => {
+                return Err(Error::InvalidBoardEdit(
+                    "node coordinates must be finite".to_owned(),
+                ));
+            }
+            None => free_spot(&board.nodes()),
+        };
+        let kind = NodeKind::Session;
+        let node_id = board.insert_node(kind, session_id, x, y)?;
+        append_changes(&tx, board.tracked_mut(), "board", &mut Appended::default())?;
+        tx.commit()?;
+        Ok(PlacedNode {
+            board_id: board_id.to_owned(),
+            node_id,
+            content_id: session_id.to_owned(),
             kind,
             x,
             y,

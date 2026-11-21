@@ -38,6 +38,18 @@ impl Store {
             if active.contains(&node.content_id) {
                 continue;
             }
+            if node.kind == NodeKind::Session {
+                if let Ok(session) = self.session(&node.content_id) {
+                    items.push(RemovedItem {
+                        node_id: node.id,
+                        content_id: node.content_id,
+                        kind: NodeKind::Session.as_str().to_owned(),
+                        title: session.title,
+                        removed_at,
+                    });
+                }
+                continue;
+            }
             let Ok(doc) = replay_doc(&self.conn, &node.content_id) else {
                 continue;
             };
@@ -84,6 +96,11 @@ impl Store {
             doc.delete(&entry, "archived_at")?;
         }
         let mut appended = Appended::default();
+        if node.kind == NodeKind::Session {
+            append_changes(&tx, board.tracked_mut(), "board", &mut appended)?;
+            tx.commit()?;
+            return Ok(());
+        }
         let mut content = Content {
             tracked: TrackedDoc::loaded(
                 node.content_id.clone(),

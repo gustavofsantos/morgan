@@ -257,7 +257,7 @@ impl Store {
         };
         let mut contents = std::collections::HashMap::new();
         for node in board.nodes() {
-            if contents.contains_key(&node.content_id) {
+            if node.kind == NodeKind::Session || contents.contains_key(&node.content_id) {
                 continue;
             }
             let content = Content {
@@ -720,3 +720,5 @@ mod knowledge_tests;
 
 #[cfg(test)]
 mod removal_tests;
+#[cfg(test)]
+mod session_node_tests;

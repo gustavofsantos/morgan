@@ -19,6 +19,8 @@ use crate::{Error, Result};
 pub enum NodeKind {
     Doc,
     PostIt,
+    /// An agent session; `content_id` is the session id and there is no content doc.
+    Session,
 }
 
 impl NodeKind {
@@ -26,6 +28,7 @@ impl NodeKind {
         match self {
             NodeKind::Doc => "doc",
             NodeKind::PostIt => "postit",
+            NodeKind::Session => "session",
         }
     }
 
@@ -33,6 +36,7 @@ impl NodeKind {
         match value {
             "doc" => Some(NodeKind::Doc),
             "postit" => Some(NodeKind::PostIt),
+            "session" => Some(NodeKind::Session),
             _ => None,
         }
     }
@@ -42,6 +46,7 @@ impl NodeKind {
         match self {
             NodeKind::Doc => (290.0, 230.0),
             NodeKind::PostIt => (180.0, 150.0),
+            NodeKind::Session => (82.0, 82.0),
         }
     }
 }
@@ -543,6 +548,11 @@ pub struct Content {
 
 impl Content {
     pub(crate) fn create(kind: NodeKind, text: &str) -> Result<Self> {
+        if kind == NodeKind::Session {
+            return Err(Error::InvalidBoardEdit(
+                "a session node has no content doc".to_owned(),
+            ));
+        }
         let mut doc = AutoCommit::new();
         doc.put(ROOT, "kind", kind.as_str())?;
         doc.put(ROOT, "created_at", now_ms())?;
@@ -562,7 +572,7 @@ impl Content {
     fn text_field(kind: NodeKind) -> &'static str {
         match kind {
             NodeKind::Doc => "title",
-            NodeKind::PostIt => "text",
+            NodeKind::PostIt | NodeKind::Session => "text",
         }
     }
 
@@ -604,6 +614,7 @@ impl Content {
 
     pub fn kind(&self) -> Option<NodeKind> {
         NodeKind::parse(&get_str(&self.tracked.doc, &ROOT, "kind")?)
+            .filter(|kind| *kind != NodeKind::Session)
     }
 
     /// Full text for a document title or a post-it.

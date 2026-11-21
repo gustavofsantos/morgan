@@ -12,7 +12,7 @@ tree.
 | Entity     | Stored as                          | Key fields                                                        | Notes |
 |------------|------------------------------------|-------------------------------------------------------------------|-------|
 | Board      | CRDT doc                           | id, title, pinned, archived_at, tag_ids, nodes map, connections map | Agents and MCP can move and connect nodes safely |
-| Node       | Entry in a board's nodes map       | id, kind (`doc` \| `postit`), content_id, x, y, w, h, z, mode, archived_at | `mode` = minimized or expanded; `z` is a fractional order |
+| Node       | Entry in a board's nodes map       | id, kind (`doc` \| `postit` \| `session`), content_id, x, y, w, h, z, mode, archived_at | `mode` = minimized or expanded; `z` is a fractional order. A `session` node's `content_id` is a session id (no content doc; 82 px sphere). Archiving it archives only the node: the session and its transcript stay. Readers skip a node of an unknown kind, so older builds keep working |
 | Connection | Entry in a board's connections map | id, from_node, to_node, label, archived_at                        | Belongs to the board, not the content |
 | Doc        | CRDT doc                           | id, title, archived_at, tag_ids, blocks map, comments map         | |
 | Block      | Map inside a doc                   | id, order, type, attrs, text or rows                              | Stable ids; tables hold rows → cells |
@@ -76,7 +76,7 @@ doc (Automerge)
 | `docs`        | id, kind (`board` \| `doc` \| `postit` \| `tags`), created_at, compacted_at |
 | `doc_changes` | seq (autoincrement), doc_id → docs, bytes (Automerge changes or a snapshot) |
 | `meta`        | key, value — `default_board` (the board opened last; the app opens it at launch), `indexed_seq` |
-| `sessions`    | id, title, state, agent_settings (JSON), created_at, archived_at |
+| `sessions`    | id, title, state (`idle` \| `running` \| `completed` \| `failed` \| `stopped`), agent_settings (JSON), created_at, archived_at |
 | `session_items` | session_id, seq, kind, payload (JSON); append-only completed transcript items |
 
 Sessions and their transcripts are source data, not derived indexes. The transcript has one writer;

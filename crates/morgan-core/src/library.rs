@@ -182,6 +182,7 @@ pub(crate) fn index_content(tx: &Transaction<'_>, id: &str, mut doc: AutoCommit)
 fn body_text(content: &Content, kind: NodeKind) -> String {
     match kind {
         NodeKind::PostIt => content.text(),
+        NodeKind::Session => String::new(),
         NodeKind::Doc => {
             let mut lines = Vec::new();
             for block in content.blocks() {

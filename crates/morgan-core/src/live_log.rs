@@ -79,6 +79,9 @@ impl Store {
         let mut contents = HashMap::new();
         if let Some(board) = &board {
             for node in board.nodes() {
+                if node.kind == crate::board::NodeKind::Session {
+                    continue;
+                }
                 let id = node.content_id;
                 if opened.contents.contains_key(&id) || contents.contains_key(&id) {
                     continue;
