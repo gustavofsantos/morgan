@@ -215,3 +215,53 @@ fn an_empty_message_or_an_unknown_session_is_refused() {
             .is_err()
     );
 }
+
+fn state_of(state: &AppState, id: &str) -> String {
+    let summary =
+        serde_json::to_value(&state.session_summaries(vec![id.to_owned()]).unwrap()[0]).unwrap();
+    summary["state"].as_str().unwrap().to_owned()
+}
+
+#[test]
+fn a_confirmed_quit_stops_the_runs_and_marks_their_sessions_interrupted() {
+    let (_dir, state, id) = setup(scripted([stalled()]));
+    assert_eq!(state.running_session_count().unwrap(), 0);
+    runtime().block_on(async {
+        let mut subscription = state.join_session(&id).unwrap();
+        state
+            .send_session_message(id.clone(), "think".into())
+            .unwrap();
+        until(&mut subscription, |e| e["type"] == "text_delta").await;
+    });
+    assert_eq!(state.running_session_count().unwrap(), 1);
+    assert_eq!(state.interrupt_runs_for_quit().unwrap(), 1);
+    assert_eq!(state.running_session_count().unwrap(), 0);
+    assert_eq!(state_of(&state, &id), "interrupted");
+}
+
+#[test]
+fn a_session_left_running_by_a_crash_is_interrupted_at_launch_and_can_be_resumed() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("morgan.sqlite3");
+    let mut store = Store::open(&path).unwrap();
+    let mut session = store.create_session("Crashed", serde_json::json!({"model": "scripted", "instructions": null, "reasoning_effort": null})).unwrap();
+    session.state = SessionState::Running;
+    store.update_session(&session).unwrap();
+    let env = settings::Env {
+        config: Some(dir.path().join("config.toml").into()),
+        ..settings::Env::default()
+    };
+    let state = app_state_with(store, env, Arc::new(scripted([reply("back")])));
+    assert_eq!(state_of(&state, &session.id), "interrupted");
+    // Nothing started by itself.
+    assert_eq!(state.running_session_count().unwrap(), 0);
+
+    runtime().block_on(async {
+        let mut subscription = state.join_session(&session.id).unwrap();
+        state
+            .send_session_message(session.id.clone(), "Continue.".into())
+            .unwrap();
+        until(&mut subscription, |e| state_is(e, "completed")).await;
+    });
+    assert_eq!(state_of(&state, &session.id), "completed");
+}

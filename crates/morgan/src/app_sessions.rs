@@ -10,8 +10,8 @@ use super::{AppState, lock};
 /// Title a new session gets until the user names it.
 const DEFAULT_TITLE: &str = "New session";
 
-/// A session as the board shows it. `state` is `idle`, `running`, `completed`, `failed` or
-/// `stopped`.
+/// A session as the board shows it. `state` is `idle`, `running`, `completed`, `failed`,
+/// `stopped` or `interrupted`.
 #[derive(Debug, Serialize)]
 pub(crate) struct SessionInfo {
     pub(crate) id: String,
@@ -28,6 +28,7 @@ impl From<Session> for SessionInfo {
                 SessionState::Completed => "completed",
                 SessionState::Failed => "failed",
                 SessionState::Stopped => "stopped",
+                SessionState::Interrupted => "interrupted",
             },
             id: session.id,
             title: session.title,

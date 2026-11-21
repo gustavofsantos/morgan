@@ -77,3 +77,29 @@ fn migration_adds_sessions_to_an_existing_store_without_disturbing_boards() {
         .unwrap();
     assert!(migrated.session_items(&session.id).unwrap().is_empty());
 }
+
+#[test]
+fn running_sessions_become_interrupted_and_only_those() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("morgan.sqlite3")).unwrap();
+    let mut running = store.create_session("Running", json!({})).unwrap();
+    running.state = SessionState::Running;
+    store.update_session(&running).unwrap();
+    let mut done = store.create_session("Done", json!({})).unwrap();
+    done.state = SessionState::Completed;
+    store.update_session(&done).unwrap();
+
+    assert_eq!(
+        store.interrupt_running_sessions().unwrap(),
+        [running.id.clone()]
+    );
+    assert_eq!(
+        store.session(&running.id).unwrap().state,
+        SessionState::Interrupted
+    );
+    assert_eq!(
+        store.session(&done.id).unwrap().state,
+        SessionState::Completed
+    );
+    assert!(store.interrupt_running_sessions().unwrap().is_empty());
+}

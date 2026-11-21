@@ -276,6 +276,7 @@ macro_rules! app_commands {
             restore_node(board_id: String, node_id: String) -> (),
             create_session(title: String) -> SessionInfo,
             session_summaries(ids: Vec<String>) -> Vec<SessionInfo>,
+            running_session_count() -> usize,
             send_session_message(session_id: String, text: String) -> (),
             stop_session(session_id: String) -> (),
         }
@@ -430,7 +431,7 @@ macro_rules! register_commands {
             state.$name($($arg),*)
         })*
         fn register(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
-            builder.invoke_handler(tauri::generate_handler![$($name,)* connections::chatgpt_connection, run_stream::channel::subscribe_session, run_stream::channel::unsubscribe_session])
+            builder.invoke_handler(tauri::generate_handler![$($name,)* connections::chatgpt_connection, quit_app, run_stream::channel::subscribe_session, run_stream::channel::unsubscribe_session])
         }
     };
 }
@@ -500,10 +501,15 @@ fn default_driver(store: &Store) -> std::sync::Arc<dyn runs::RunDriver> {
 }
 
 fn app_state_with(
-    store: Store,
+    mut store: Store,
     settings_env: settings::Env,
     driver: std::sync::Arc<dyn runs::RunDriver>,
 ) -> AppState {
+    // Runs live only while the app is open: a session still `running` lost its run to a quit or a
+    // crash. It is marked, never resumed; the user resumes it.
+    if let Err(error) = store.interrupt_running_sessions() {
+        tracing::warn!(%error, "could not mark interrupted sessions");
+    }
     let hub = morgan_agent::events::RunHub::new();
     AppState {
         settings_env,
@@ -528,7 +534,43 @@ pub fn run() -> anyhow::Result<()> {
         .manage(connections::Connections::new(data_dir))
         .manage(run_stream::channel::Subscriptions::default())
         .manage(app_state(store, settings::Env::from_process()))
-        .run(tauri::generate_context!())?;
+        .on_window_event(|window, event| {
+            // Closing the window while a run is active asks first; the UI answers with `quit_app`.
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                warn_before_quit(tauri::Manager::app_handle(window), || api.prevent_close());
+            }
+        })
+        .build(tauri::generate_context!())?
+        .run(|app, event| {
+            // The same for a quit that does not come from the window (Cmd+Q).
+            if let tauri::RunEvent::ExitRequested {
+                api, code: None, ..
+            } = event
+            {
+                warn_before_quit(app, || api.prevent_exit());
+            }
+        });
+    Ok(())
+}
+
+/// Holds back a quit while a session runs and tells the UI to ask. An explicit `quit_app` exits with
+/// a code, so it is never held back.
+#[cfg(feature = "gui")]
+fn warn_before_quit(app: &tauri::AppHandle, hold: impl FnOnce()) {
+    use tauri::{Emitter, Manager};
+    let running = app.state::<AppState>().runs.running().len();
+    if running > 0 {
+        hold();
+        let _ = app.emit("quit-while-running", running);
+    }
+}
+
+/// The quit the user confirmed: stops the runs, marks their sessions interrupted, and exits.
+#[cfg(feature = "gui")]
+#[tauri::command]
+async fn quit_app(app: tauri::AppHandle, state: tauri::State<'_, AppState>) -> Result<(), String> {
+    state.interrupt_runs_for_quit()?;
+    app.exit(0);
     Ok(())
 }
 

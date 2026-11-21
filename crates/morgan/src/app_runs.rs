@@ -133,6 +133,35 @@ impl RunManager {
         }
     }
 
+    /// The sessions with a run in flight.
+    pub(crate) fn running(&self) -> Vec<String> {
+        self.active().keys().cloned().collect()
+    }
+
+    /// Stops every run and waits (up to `wait`) for each to close its open tool calls, then marks
+    /// the sessions that were running as `interrupted`. Nothing resumes them by itself.
+    pub(crate) fn interrupt_all(
+        &self,
+        store: &mut Store,
+        wait: std::time::Duration,
+    ) -> Vec<String> {
+        let ids = self.running();
+        for id in &ids {
+            self.stop(id);
+        }
+        let deadline = std::time::Instant::now() + wait;
+        while !self.active().is_empty() && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        for id in &ids {
+            if let Ok(mut session) = store.session(id) {
+                session.state = SessionState::Interrupted;
+                let _ = store.update_session(&session);
+            }
+        }
+        ids
+    }
+
     async fn drive(
         self: Arc<Self>,
         store_path: PathBuf,
@@ -257,6 +286,25 @@ impl AppState {
                 attachments: Vec::new(),
             },
         )
+    }
+
+    /// How many sessions have a run in flight, for the quit warning.
+    pub(crate) fn running_session_count(&self) -> Result<usize, String> {
+        Ok(self.runs.running().len())
+    }
+
+    /// The quit the user confirmed: stops the runs and marks their sessions interrupted.
+    pub(crate) fn interrupt_runs_for_quit(&self) -> Result<usize, String> {
+        let path = lock(self)?
+            .store
+            .status()
+            .map_err(|error| error.to_string())?
+            .path;
+        let mut store = Store::open(&path).map_err(|error| error.to_string())?;
+        Ok(self
+            .runs
+            .interrupt_all(&mut store, std::time::Duration::from_secs(3))
+            .len())
     }
 
     /// Stops the session's run and cancels its queued messages.

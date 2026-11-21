@@ -17,6 +17,8 @@ pub enum SessionState {
     Completed,
     Failed,
     Stopped,
+    /// The app quit, or died, while a run was active. Nothing resumes it by itself.
+    Interrupted,
 }
 
 impl SessionState {
@@ -27,6 +29,7 @@ impl SessionState {
             Self::Completed => "completed",
             Self::Failed => "failed",
             Self::Stopped => "stopped",
+            Self::Interrupted => "interrupted",
         }
     }
 
@@ -37,6 +40,7 @@ impl SessionState {
             "completed" => Ok(Self::Completed),
             "failed" => Ok(Self::Failed),
             "stopped" => Ok(Self::Stopped),
+            "interrupted" => Ok(Self::Interrupted),
             _ => Err(Error::InvalidSessionData),
         }
     }
@@ -93,6 +97,26 @@ impl Store {
             created_at,
             archived_at,
         })
+    }
+
+    /// Marks every session still `running` as `interrupted` and returns their ids. Runs live only
+    /// while the app is open, so at launch such a session lost its run to a quit or a crash.
+    pub fn interrupt_running_sessions(&mut self) -> Result<Vec<String>> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let ids = {
+            let mut statement = tx.prepare("SELECT id FROM sessions WHERE state = 'running'")?;
+            statement
+                .query_map([], |row| row.get::<_, String>(0))?
+                .collect::<std::result::Result<Vec<_>, _>>()?
+        };
+        tx.execute(
+            "UPDATE sessions SET state = 'interrupted' WHERE state = 'running'",
+            [],
+        )?;
+        tx.commit()?;
+        Ok(ids)
     }
 
     pub fn update_session(&mut self, session: &Session) -> Result<()> {
