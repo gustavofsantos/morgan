@@ -91,7 +91,7 @@ export function TagInput({ tags, applied, label, onChoose, onCancel, allowCreate
               {option.kind === 'tag' ? (
                 <>
                   <span aria-hidden="true">#</span>
-                  {option.tag.path}
+                  <span className="tag-input__path" title={option.tag.path}>{option.tag.path}</span>
                 </>
               ) : (
                 <>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { TagRef } from './core'
 import { TagInput } from './TagInput'
+import { shortTagPath } from './tagLabel'
 import './tags.css'
 
 export type TagChipsProps = {
@@ -47,7 +48,11 @@ export function TagChips({ tags, label, onRemove, onMerge, allTags = NO_TAGS }: 
             <span className="tag-chip__hash" aria-hidden="true">
               #
             </span>
-            <span className="tag-chip__path">{tag.path}</span>
+            {/* Long paths show their last segments; the full path is the title and the accessible name. */}
+            <span className="tag-chip__path" title={tag.path} aria-hidden="true">
+              {shortTagPath(tag.path)}
+            </span>
+            <span className="tag-chip__full">{tag.path}</span>
             {onMerge && (
               <button
                 type="button"
