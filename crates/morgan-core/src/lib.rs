@@ -23,6 +23,7 @@ pub mod library;
 mod live_log;
 pub mod presence;
 pub mod removal;
+pub mod sessions;
 pub mod settings;
 mod tables;
 pub mod tags;
@@ -68,6 +69,12 @@ pub enum Error {
     DocMissing(String),
     #[error("changes to document {doc_id} depend on {count} change(s) the core does not have")]
     MissingDeps { doc_id: String, count: usize },
+    #[error("session not found")]
+    SessionMissing,
+    #[error("session transcript changed: expected sequence {expected}, found {actual}")]
+    SessionSequenceConflict { expected: i64, actual: i64 },
+    #[error("invalid session data")]
+    InvalidSessionData,
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -110,6 +117,19 @@ const MIGRATIONS: &[&str] = &[
        PRIMARY KEY (doc_id, session_id)
      );
      CREATE INDEX presence_expiry ON presence (updated_at);",
+    "CREATE TABLE sessions (
+       id TEXT PRIMARY KEY, title TEXT NOT NULL, state TEXT NOT NULL,
+       agent_settings TEXT NOT NULL, created_at INTEGER NOT NULL, archived_at INTEGER
+     );
+     CREATE TABLE session_items (
+       session_id TEXT NOT NULL REFERENCES sessions(id), seq INTEGER NOT NULL,
+       kind TEXT NOT NULL, payload TEXT NOT NULL,
+       PRIMARY KEY (session_id, seq)
+     );
+     CREATE TRIGGER session_items_no_update BEFORE UPDATE ON session_items
+       BEGIN SELECT RAISE(ABORT, 'session items are append-only'); END;
+     CREATE TRIGGER session_items_no_delete BEFORE DELETE ON session_items
+       BEGIN SELECT RAISE(ABORT, 'session items are append-only'); END;",
 ];
 
 const COMPACTION_THRESHOLD: i64 = 500;

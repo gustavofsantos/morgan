@@ -1,8 +1,8 @@
 # Data model
 
-Everything people or agents edit is an Automerge CRDT document. SQLite stores each doc's Automerge
-bytes plus derived indexes. This file is a short copy of the engineering doc, which stays the source
-for decisions.
+Boards and their editable content are Automerge CRDT documents. SQLite stores their Automerge
+bytes and derived indexes alongside source data for single-writer agent sessions. This file is a
+short copy of the engineering doc, which stays the source for decisions.
 
 ## Entities
 
@@ -76,6 +76,12 @@ doc (Automerge)
 | `docs`        | id, kind (`board` \| `doc` \| `postit` \| `tags`), created_at, compacted_at |
 | `doc_changes` | seq (autoincrement), doc_id → docs, bytes (Automerge changes or a snapshot) |
 | `meta`        | key, value — `default_board` (the board opened last; the app opens it at launch), `indexed_seq` |
+| `sessions`    | id, title, state, agent_settings (JSON), created_at, archived_at |
+| `session_items` | session_id, seq, kind, payload (JSON); append-only completed transcript items |
+
+Sessions and their transcripts are source data, not derived indexes. The transcript has one writer;
+the store rejects stale sequence positions and persists each completed item in its own transaction.
+Streaming deltas stay in memory. Rebuilding derived indexes leaves sessions untouched.
 
 **Derived** (rebuilt from the log, never edited directly):
 
@@ -99,7 +105,8 @@ Settings are a TOML file, `~/.config/morgan/config.toml`, shared by the app and 
 - **Fractional order.** Blocks, table rows and node `z` use a fractional-index string, never list
   position. Automerge has no native move; a move changes only `order`, so a concurrent edit inside
   the moved item is kept.
-- **One write path.** Every change is a CRDT change, from the UI, the MCP server or an agent.
+- **One write path for collaborative content.** Board and document changes are CRDT changes,
+  whether made by the UI, the MCP server or an agent. Session transcripts are single-writer data.
 - **Snapshot + change rows.** Writers only insert `doc_changes` rows; nobody reads, merges and
   rewrites a whole doc. A doc loads by replaying its rows in `seq` order. When a doc passes about
   500 rows, one transaction replaces them with a single snapshot row and sets `docs.compacted_at`.
