@@ -233,7 +233,14 @@ mod tests {
         assert!(native_source.contains("app_commands!(register_commands)"));
 
         let dir = tempfile::tempdir().unwrap();
-        let app = AppState::new(Store::open(&dir.path().join("morgan.sqlite3")).unwrap());
+        let settings_env = morgan_core::settings::Env {
+            config: Some(dir.path().join("config.toml").into()),
+            ..morgan_core::settings::Env::from_process()
+        };
+        let app = AppState::new(
+            Store::open(&dir.path().join("morgan.sqlite3")).unwrap(),
+            settings_env,
+        );
         for name in COMMAND_NAMES {
             if let Err(error) = dispatch(&app, name, json!({})) {
                 assert_ne!(
