@@ -5,13 +5,17 @@ import type { BoardReplicas } from '../board/replicas'
 import { docEditorMachine } from './docEditor'
 import { mountEditor } from './editorView'
 
-type DocEditorProps = { replicas: BoardReplicas; contentId: string }
+type DocEditorProps = { replicas: BoardReplicas; contentId: string; onEscape?: () => void }
+
+export function DocLoading() {
+  return <output className="doc-loading">Loading document…</output>
+}
 
 /** The live editor of an expanded doc node. */
-export function DocEditor({ replicas, contentId }: DocEditorProps) {
+export function DocEditor({ replicas, contentId, onEscape }: DocEditorProps) {
   const actor = useActorRef(
     docEditorMachine.provide({
-      actors: { view: fromCallback(({ input }) => mountEditor({ element: input.element, replicas, contentId })) },
+      actors: { view: fromCallback(({ input }) => mountEditor({ element: input.element, replicas, contentId, onEscape })) },
     }),
   )
   // Stable: a new ref callback would unmount and remount the view on every render.

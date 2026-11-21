@@ -29,7 +29,7 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
   const connections = useActorRef(connectionsMachine)
   const focus = useActorRef(focusMachine)
   const focusState = useSelector(focus, ({ context }) => context)
-  const openFocus = useCallback((id: string) => focus.send({ type: 'OPEN', id }), [focus])
+  const openFocus = useCallback((id: string, animate = false) => focus.send({ type: 'OPEN', id, animate }), [focus])
   const actor = useActorRef(viewportMachine, { input: { view: INITIAL_VIEW } })
   const machines = { actor, selection, connections, replicas }
   const boardRef = useElementBinding((board) => {
@@ -62,7 +62,7 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
       } else if (!state.id && event.key === 'Enter' && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey && !target?.closest('button, a, input, textarea, select, [contenteditable]')) {
         const ids = selection.getSnapshot().context.ids
         const node = ids.length === 1 ? readNodes(replicas.snapshot().doc).find((item) => item.id === ids[0]) : undefined
-        if (node?.kind === 'doc' && replicas.snapshot().contents.has(node.contentId)) {
+        if (node?.kind === 'doc') {
           event.preventDefault()
           event.stopImmediatePropagation()
           openFocus(node.id)
@@ -120,7 +120,7 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
         event.preventDefault()
         event.stopPropagation()
         actor.send({ type: 'SELECT_TOOL', tool: 'pointer' })
-        focus.send({ type: 'OPEN', id: node.id, comment })
+        focus.send({ type: 'OPEN', id: node.id, comment, animate: event.detail > 0 })
       }}
       onDoubleClick={(event) => {
         if (!(event.target instanceof Element)) return
@@ -163,7 +163,7 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
       <ZoomLabel actor={actor} />
       <Toolbar actor={actor} selectComment={focusedNode ? selectCommentTarget : undefined} />
     </main>
-    {focusedNode && <LiveFocusPanel key={focusedNode.id} node={focusedNode} nodes={nodes} edges={edges} replicas={replicas} fullscreen={focusState.fullscreen} initialDraft={focusState.comment} close={closeFocus} toggleFullscreen={() => focus.send({ type: 'FULLSCREEN' })} locate={locate} />}
+    {focusedNode && <LiveFocusPanel key={focusedNode.id} node={focusedNode} nodes={nodes} edges={edges} replicas={replicas} fullscreen={focusState.fullscreen} animate={focusState.animate} initialDraft={focusState.comment} close={closeFocus} toggleFullscreen={() => focus.send({ type: 'FULLSCREEN' })} locate={locate} />}
     </>
   )
 }
@@ -171,5 +171,5 @@ export function Board({ replicas }: { replicas: BoardReplicas }) {
 function LiveFocusPanel(props: Omit<ComponentProps<typeof FocusPanel>, 'content' | 'contents'>) {
   const contents = useSyncExternalStore(props.replicas.subscribe, () => props.replicas.snapshot().contents)
   const content = contents.get(props.node.contentId)
-  return content && <FocusPanel {...props} content={content} contents={contents} />
+  return <FocusPanel {...props} content={content} contents={contents} />
 }

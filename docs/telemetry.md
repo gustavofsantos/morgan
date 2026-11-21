@@ -80,8 +80,8 @@ Steps:
 isolates them yet: `MORGAN_TELEMETRY_DIR` only moves the telemetry folder. Run `clear()` afterwards.
 The generator is seeded, so the same call produces the same layout every time.
 
-The numbers that count are the ones from a real WebView: WebKitGTK on Linux and WKWebView on macOS.
-Cloud agents and headless browsers cannot produce them; a human run under `tauri dev` is needed.
+Use the Tauri app to measure native WebView frame times. It uses WebKitGTK on Linux and WKWebView on
+macOS. The headless browser benchmark measures a different rendering stack.
 
 ## Query
 
@@ -177,5 +177,17 @@ Measured in Chromium, production bundle, 600 keystrokes over three runs
 The cost was `will-change: transform` on `.board__world`. While the world was its own layer, any
 repaint inside it (a keystroke) made Chromium re-layerize every painted node and promote about 45
 nodes and edge labels that overlap the editor's composited scroller and caret. Removing the hint
-fixed typing and did not cost pan or zoom frames. Native WebView (WebKitGTK, WKWebView) is not
-measured yet.
+fixed typing and did not cost pan or zoom frames.
+
+[#22](https://github.com/gustavofsantos/morgan/issues/22) measured the production UI bundle inside
+Tauri's WebKitGTK 2.52.6 WebView on Linux. The run used Xvfb with software rendering and the stress
+fixture above. Each editor received 200 X11 keystrokes. The timer ran from keydown to a task after
+`requestAnimationFrame`, a proxy for frame commit.
+
+| Editor | Median | p95 |
+| --- | --- | --- |
+| Expanded node | 9 ms | 15 ms |
+| Focus panel | 12 ms | 21 ms |
+
+The expanded node met the 16 ms p95 target in this run. The focus panel exceeded it. WKWebView
+measurements are pending.

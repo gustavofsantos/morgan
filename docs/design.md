@@ -198,8 +198,8 @@ toggle its mode. Hold Space to pan, including when you start a drag immediately 
 - **Doc editor (expanded node):** a ProseMirror editor over the doc's blocks, in a scroll area with
   padding 10/20. Body 14 px / 1.65 `fg-body`; headings 17 / 15 / 14 px, 600; quote with a 2 px
   `border-strong` left rule; code on `#f4f4f1`, JetBrains Mono 12.5 px; list markers are a 16 px
-  column (`•`, `1.`, `☐` / `☑`; a checked item is `fg-muted` and struck through). An empty doc
-  shows "Start writing…" in `fg-muted`; tables show ordered rows with editable cells.
+  column (`•`, `1.`, `☐` / `☑`; a checked item is `fg-muted` and struck through). The trailing
+  empty paragraph shows "Type / for blocks" in `fg-muted`. Tables show ordered rows with editable cells.
   Markdown triggers at the start of a paragraph: `# `, `## `, `### `, `- `, `1. `, `[] `, `> `,
   ` ``` `. Enter on an empty list item, quote or code block ends it; Backspace at the start of a
   heading, list item, quote or code block makes it a paragraph. ⌘/Ctrl+Alt+0–3 set paragraph and
@@ -254,7 +254,12 @@ A document edits like an agent workspace (same tokens as the Agent session proto
 - **Floating toolbar:** Locate, Full screen and Close sit at the top right of the document.
   Edits persist as you type.
 - **Editing block:** the caret marks the editing position without a surrounding box or label.
-  The Comment tool retains its distinct selection and thread highlights.
+  Other blocks use `surface-hover` on fine pointers with hover. The Comment tool's accent outline
+  takes priority while choosing a target.
+- **Editor states:** the expanded node and focus panel show "Loading document…" below the header
+  until the content arrives. Long documents scroll inside the
+  editor or focus body, keeping the header in place. The focus footer shows "Merged changes" beside
+  the revision while the document has concurrent heads.
 - **Connections:** a fold pinned to the bottom of the body. The 32 px summary reads "Connected on this
   board · N" with a chevron that turns 90° when closed; it is open by default. Inside: a quiet
   list (38 px rows), then "Also on N other boards".
@@ -274,7 +279,9 @@ A document edits like an agent workspace (same tokens as the Agent session proto
   there is no room): `Basic` and `Custom` groups, 36 px rows with a 24 px glyph box, the label and an
   optional markdown trigger. The query filters by name; ↑ ↓ move, Enter or Tab insert, Esc closes the menu
   only. A pointer press inserts too. It opens from typing, so it does not animate.
-- **Entrance:** the panel fades and slides 8 px over 150 ms; reduced motion turns it off.
+- **Motion:** opening focus with the pointer fades and slides the panel 8 px over 150 ms with
+  `ease-out` (`cubic-bezier(.23, 1, .32, 1)`). Header controls scale to .97 on press.
+  Keyboard actions are immediate. Reduced motion turns off the entrance and press scaling.
 - **Escape**, one step per press: thread session → thread → idle → close the comment panel → leave the
   text (focus returns to the title, as the agent workspace returns focus to its heading) → exit
   full screen → close focus.

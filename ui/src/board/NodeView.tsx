@@ -4,7 +4,7 @@ import { contentTitle, postitText, type BoardNode, type ContentDoc } from './mod
 import type { BoardReplicas } from './replicas'
 import type { selectionMachine } from './selection'
 import { previewLines } from '../doc/blocks'
-import { DocEditor } from '../doc/DocEditor'
+import { DocEditor, DocLoading } from '../doc/DocEditor'
 import { useContent } from './useBoard'
 import { ExpandIcon, FileIcon, MinimizeIcon } from '../icons'
 
@@ -14,7 +14,7 @@ type NodeViewProps = {
   editing: boolean
   replicas: BoardReplicas
   selection: ActorRefFrom<typeof selectionMachine>
-  openFocus: (id: string) => void
+  openFocus: (id: string, animate: boolean) => void
 }
 
 function ResizeGrip() {
@@ -100,7 +100,7 @@ export const NodeView = memo(function NodeView({ node, selected, editing, replic
       <header className="node__header">
         <FileIcon size={14} />
         <span className="node__title">{title || 'Untitled'}</span>
-        <button type="button" className="node__mode-button" aria-label="Open in focus" title="Focus (Enter)" data-board-chrome onClick={() => openFocus(node.id)}><ExpandIcon size={12} /></button>
+        <button type="button" className="node__mode-button" aria-label="Open in focus" title="Focus (Enter)" data-board-chrome onClick={(event) => openFocus(node.id, event.detail > 0)}><ExpandIcon size={12} /></button>
         <button
           type="button"
           className="node__mode-button"
@@ -112,7 +112,9 @@ export const NodeView = memo(function NodeView({ node, selected, editing, replic
           {expanded ? <MinimizeIcon size={12} /> : <ExpandIcon size={12} />}
         </button>
       </header>
-      {expanded && content ? <DocEditor replicas={replicas} contentId={node.contentId} /> : <DocPreview content={content} />}
+      {expanded
+        ? content ? <DocEditor replicas={replicas} contentId={node.contentId} /> : <DocLoading />
+        : <DocPreview content={content} />}
       <ResizeGrip />
     </article>
   )

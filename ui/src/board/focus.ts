@@ -1,19 +1,21 @@
 import { assign, setup } from 'xstate'
 import type { ThreadDraft } from './threads'
 
-type Events = { type: 'OPEN'; id: string; comment?: ThreadDraft } | { type: 'CLOSE' } | { type: 'FULLSCREEN' } | { type: 'ESCAPE' }
+type Events = { type: 'OPEN'; id: string; animate?: boolean; comment?: ThreadDraft } | { type: 'CLOSE' } | { type: 'FULLSCREEN' } | { type: 'ESCAPE' }
+
+const closed = { id: null as string | null, fullscreen: false, animate: false, comment: null as ThreadDraft | null }
 
 export const focusMachine = setup({
-  types: { context: {} as { id: string | null; fullscreen: boolean; comment: ThreadDraft | null }, events: {} as Events },
+  types: { context: {} as typeof closed, events: {} as Events },
 }).createMachine({
-  context: { id: null, fullscreen: false, comment: null },
+  context: closed,
   on: {
-    OPEN: { actions: assign(({ event }) => ({ id: event.id, fullscreen: false, comment: event.comment ?? null })) },
-    CLOSE: { actions: assign({ id: null, fullscreen: false, comment: null }) },
+    OPEN: { actions: assign(({ event }) => ({ id: event.id, fullscreen: false, animate: event.animate ?? false, comment: event.comment ?? null })) },
+    CLOSE: { actions: assign(closed) },
     FULLSCREEN: { actions: assign(({ context }) => ({ fullscreen: !context.fullscreen })) },
     ESCAPE: [
       { guard: ({ context }) => context.fullscreen, actions: assign({ fullscreen: false }) },
-      { actions: assign({ id: null }) },
+      { actions: assign(closed) },
     ],
   },
 })

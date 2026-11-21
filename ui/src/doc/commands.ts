@@ -119,7 +119,7 @@ const decisionClicks = new Plugin({
   },
 })
 
-export function editorPlugins(): Plugin[] {
+export function editorPlugins(onEscape?: () => void): Plugin[] {
   return [
     blockIds,
     history(),
@@ -141,6 +141,7 @@ export function editorPlugins(): Plugin[] {
       'Mod-Alt-1': setBlock(heading, { level: 1 }),
       'Mod-Alt-2': setBlock(heading, { level: 2 }),
       'Mod-Alt-3': setBlock(heading, { level: 3 }),
+      ...(onEscape ? { Escape: () => { onEscape(); return true } } : {}),
     }),
     keymap(baseKeymap),
     checkboxClicks,

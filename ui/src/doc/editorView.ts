@@ -1,8 +1,8 @@
 // The only place the editor touches the DOM: mounts a ProseMirror view bound to one content doc and
 // returns the function that tears it down. The editor never owns the data; it writes through
 // `replicas.changeContent` and follows the replica for everyone else's changes.
-import { EditorState } from 'prosemirror-state'
-import { EditorView } from 'prosemirror-view'
+import { EditorState, Plugin } from 'prosemirror-state'
+import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
 import type { BoardReplicas } from '../board/replicas'
 import { dispatchLocal, remoteTransaction, toPMDoc, type DocIO } from './binding'
 import { editorPlugins } from './commands'
@@ -11,9 +11,20 @@ import { TableNodeView } from './TableNodeView'
 import { bindPresence, presencePlugin } from './presence'
 import './tables.css'
 
-export type EditorMount = { element: HTMLElement; replicas: BoardReplicas; contentId: string }
+export type EditorMount = { element: HTMLElement; replicas: BoardReplicas; contentId: string; onEscape?: (() => void) | undefined }
 
-export function mountEditor({ element, replicas, contentId }: EditorMount): () => void {
+const caretBlock = new Plugin({
+  props: {
+    decorations({ doc, selection }) {
+      const { $head } = selection
+      if (!$head.depth) return null
+      // The caret identifies its block. The class only suppresses pointer hover there.
+      return DecorationSet.create(doc, [Decoration.node($head.before(1), $head.after(1), { class: 'pm-caret-block' })])
+    },
+  },
+})
+
+export function mountEditor({ element, replicas, contentId, onEscape }: EditorMount): () => void {
   const read = () => replicas.snapshot().contents.get(contentId)
   let seen = read()
   let writing = false
@@ -32,7 +43,7 @@ export function mountEditor({ element, replicas, contentId }: EditorMount): () =
     },
   }
   const view = new EditorView(element, {
-    state: EditorState.create({ doc: toPMDoc(seen), plugins: [...editorPlugins(), presencePlugin(), commentDecorations(read, () => activeThread)] }),
+    state: EditorState.create({ doc: toPMDoc(seen), plugins: [...editorPlugins(onEscape), caretBlock, presencePlugin(), commentDecorations(read, () => activeThread)] }),
     dispatchTransaction: (tr) => view.updateState(dispatchLocal(view.state, tr, io)),
     nodeViews: { table: (node) => new TableNodeView(node, replicas, contentId) },
     attributes: {

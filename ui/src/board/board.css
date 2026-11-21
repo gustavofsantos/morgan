@@ -214,6 +214,8 @@
 
 /* Doc editor: the body of an expanded doc node. Flat blocks; list numbers come from CSS counters. */
 .doc-editor { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 20px 16px; cursor: text; }
+.doc-loading { display: block; padding: 16px 20px; color: #52525b; font-size: 14px; }
+.focus-panel .doc-loading { flex: 1; padding: 48px; }
 .doc-editor .ProseMirror { position: relative; outline: none; min-height: 100%; font-size: 14px; line-height: 1.65; color: #3f3f46; white-space: pre-wrap; overflow-wrap: anywhere; counter-reset: pm-ol; }
 .doc-editor .ProseMirror > * { margin: 0 0 6px; }
 .doc-editor h1, .doc-editor h2, .doc-editor h3 { font-weight: 600; line-height: 1.3; color: var(--node-fg); margin-top: 10px; }
@@ -259,10 +261,13 @@
 .doc-editor .ProseMirror > p:last-child:has(> br.ProseMirror-trailingBreak:only-child)::before { content: 'Type / for blocks'; color: var(--node-muted); pointer-events: none; }
 
 .board[data-focus-open] { right: min(620px, 55vw); }
-.focus-panel { position: fixed; inset: 0 0 0 auto; width: min(620px, 55vw); display: flex; flex-direction: column; box-sizing: border-box; background: #fff; border-left: 1px solid #e4e4e0; color: #18181b; font-family: 'Inter Variable', Inter, system-ui, sans-serif; animation: focus-enter 180ms cubic-bezier(.22, 1, .36, 1); }
+.focus-panel { position: fixed; inset: 0 0 0 auto; width: min(620px, 55vw); display: flex; flex-direction: column; box-sizing: border-box; background: #fff; border-left: 1px solid #e4e4e0; color: #18181b; font-family: 'Inter Variable', Inter, system-ui, sans-serif; }
 .focus-panel[data-fullscreen] { width: 100%; }
 @keyframes focus-enter { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: translateX(0); } }
-@media (prefers-reduced-motion: reduce) { .focus-panel { animation: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .focus-panel[data-animate] { animation: focus-enter 150ms cubic-bezier(.23, 1, .32, 1); }
+  .focus-panel__header button:active, .node__mode-button:active { transform: scale(.97); }
+}
 .focus-panel__header { box-sizing: border-box; height: 72px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 20px; border-bottom: 1px solid #edede9; }
 .focus-panel__mark { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid #e4e4e0; border-radius: 8px; }
 .focus-panel__identity { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; font-size: 13px; }
@@ -306,9 +311,12 @@ body:has([data-comment-open]) .board[data-focus-open] { right: auto; width: clam
 .doc-editor .pm-peer-cursor { position: relative; border-left: 2px solid #7c3ed0; pointer-events: none; }
 .doc-editor .pm-peer-cursor::after { content: attr(data-writer); position: absolute; left: -2px; bottom: 100%; padding: 2px 5px; border-radius: 3px 3px 3px 0; background: #7c3ed0; color: white; font-size: 10px; line-height: 1.4; white-space: nowrap; }
 
-@media (pointer: fine) {
-  .doc-editor .ProseMirror > [data-block-id]:hover:not(.comment-anchor--active) { background-color: #f6f6f3; }
+@media (hover: hover) and (pointer: fine) {
+  .doc-editor .ProseMirror > [data-block-id]:hover:not(.comment-anchor--active, :focus-within, .ProseMirror-focused > .pm-caret-block) { background-color: #f6f6f3; }
+  .focus-panel:has([data-comment-selecting]) :is(.focus-panel__title, .ProseMirror > [data-block-id]):hover {
+    background-color: #f5f7fe;
+    outline: 1px solid #2f5bea;
+    outline-offset: -1px;
+  }
 }
-.focus-panel__header button:active, .node__mode-button:active { transform: scale(.97); }
-[data-comment-selecting] ~ .focus-panel__body [data-block-id],
-.focus-panel:has([data-comment-selecting]) [data-block-id] { cursor: crosshair; }
+.focus-panel:has([data-comment-selecting]) :is(.focus-panel__title, [data-block-id]) { cursor: crosshair; }

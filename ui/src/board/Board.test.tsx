@@ -84,6 +84,22 @@ describe('Board', () => {
     expect(document.querySelector('.ProseMirror')).toBeNull()
   })
 
+  it('keeps the expanded and focus views open while document content arrives', () => {
+    const source = emptyBoard()
+    const id = source.createNode('doc', 100, 100)
+    source.toggleNodeMode(id)
+    const [node] = nodesOf(source)
+    const content = source.snapshot().contents.get(node.contentId)!
+    const replicas = new BoardReplicas({ ...source.snapshot(), contents: new Map() })
+    render(<Board replicas={replicas} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open in focus' }))
+    expect(screen.getAllByText('Loading document…')).toHaveLength(2)
+    expect(screen.queryByRole('textbox', { name: 'Document body' })).toBeNull()
+    act(() => replicas.receive([{ docId: node.contentId, bytes: A.save(content) }]))
+    expect(screen.queryByText('Loading document…')).toBeNull()
+    expect(screen.getAllByRole('textbox', { name: 'Document body' })).toHaveLength(2)
+  })
+
   it('switches tool from the toolbar', () => {
     render(<Board replicas={emptyBoard()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Connection' }))

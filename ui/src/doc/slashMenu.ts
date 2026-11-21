@@ -52,6 +52,8 @@ const nextIndex = (query: string, index: number, amount: number) => {
 const key = new PluginKey('morgan-doc-slash-menu')
 type SlashActor = ActorRefFrom<typeof slashMenuMachine>
 const widgetCleanup = new WeakMap<Node, () => void>()
+const menuHeight = 300
+const menuGap = 4
 
 function currentMenu(actor: SlashActor) {
   const snapshot = actor.getSnapshot()
@@ -68,9 +70,15 @@ function menuDom(view: EditorView, actor: SlashActor) {
   const context = currentMenu(actor)
   if (context) {
     const coords = view.coordsAtPos(Math.min(context.from + context.query.length + 1, view.state.doc.content.size))
-    const container = view.dom.closest('.doc-editor')?.getBoundingClientRect()
-    const bottom = container?.bottom ?? window.innerHeight
-    menu.dataset.placement = bottom - coords.bottom >= 300 ? 'below' : 'above'
+    const scroller = view.dom.closest<HTMLElement>('[data-doc-scroll]') ?? view.dom.closest<HTMLElement>('.doc-editor')
+    const bounds = scroller?.getBoundingClientRect()
+    const scale = bounds?.height && scroller?.offsetHeight ? bounds.height / scroller.offsetHeight : 1
+    const below = (Math.min(bounds?.bottom ?? window.innerHeight, window.innerHeight) - coords.bottom) / scale - menuGap
+    const above = (coords.top - Math.max(bounds?.top ?? 0, 0)) / scale - menuGap
+    const placeAbove = below < menuHeight && above > below
+    menu.dataset.placement = placeAbove ? 'above' : 'below'
+    const available = placeAbove ? above : below
+    menu.style.maxHeight = `${Math.min(menuHeight, Math.max(0, available))}px`
   }
   const render = () => {
     const context = currentMenu(actor)
