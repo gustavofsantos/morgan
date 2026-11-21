@@ -14,7 +14,7 @@
 .tag-input__list { position: absolute; top: 46px; left: 0; right: 0; z-index: 2; display: grid; margin: 0; padding: 4px; list-style: none; border: 1px solid #E4E4E0; border-radius: 10px; background: #FFFFFF; box-shadow: 0 8px 24px rgb(0 0 0 / 0.08); }
 .tag-input__option { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px; border-radius: 6px; font-size: 13px; cursor: pointer; }
 .tag-input__option[aria-selected="true"] { background: #EEF2FD; }
-.tag-input__option { min-width: 0; }
+.tag-input__option { min-width: 0; width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
 .tag-input__path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag-input__option code { font-size: 12px; }
 .tag-input__hint { margin: 0; color: #52525b; font-size: 11px; }
