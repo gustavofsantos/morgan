@@ -1,0 +1,57 @@
+// The "Note deleted · Undo" toast after a removal on the board, and what ⌘Z restores. It keeps the
+// last removal after the toast hides, so ⌘Z still restores it after other edits. Restoring is the
+// caller's job (replicas.restore); this machine only remembers what to restore and when to hide.
+import { assign, setup } from 'xstate'
+import type { NodeKind } from './model'
+import type { Removal } from './replicas'
+
+/** How long the toast stays up. */
+export const TOAST_MS = 8000
+
+export type RemovalToastContext = {
+  /** The last removal, until it is undone. */
+  last: Removal | null
+  message: string
+}
+
+export type RemovalToastEvent =
+  | { type: 'REMOVED'; removal: Removal; message: string }
+  | { type: 'UNDONE' }
+  | { type: 'DISMISS' }
+
+export const removalToastMachine = setup({
+  types: {
+    context: {} as RemovalToastContext,
+    events: {} as RemovalToastEvent,
+  },
+  delays: { toast: TOAST_MS },
+}).createMachine({
+  id: 'removalToast',
+  context: { last: null, message: '' },
+  initial: 'hidden',
+  on: {
+    REMOVED: {
+      target: '.shown',
+      reenter: true,
+      actions: assign(({ event }) => ({ last: event.removal, message: event.message })),
+    },
+    UNDONE: { target: '.hidden', actions: assign({ last: null, message: '' }) },
+  },
+  states: {
+    hidden: {},
+    shown: {
+      after: { toast: 'hidden' },
+      on: { DISMISS: 'hidden' },
+    },
+  },
+})
+
+/** What the toast says about a removal, given the kinds of the removed nodes. */
+export function removalMessage(kinds: readonly NodeKind[], connections: number): string {
+  const notes = kinds.filter((kind) => kind === 'postit').length
+  const docs = kinds.length - notes
+  if (kinds.length === 0) return connections === 1 ? 'Connection removed' : `${connections} connections removed`
+  if (docs === 0) return notes === 1 ? 'Note deleted' : `${notes} notes deleted`
+  if (notes === 0) return docs === 1 ? 'Document removed from board' : `${docs} documents removed from board`
+  return `${notes} ${notes === 1 ? 'note' : 'notes'} deleted, ${docs} ${docs === 1 ? 'document' : 'documents'} removed`
+}

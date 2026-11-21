@@ -1,7 +1,7 @@
 // The board title chip doubles as the board switcher: it lists boards and runs the board
 // commands. The machine is in boardSwitcher.ts; this file wires it to the core and the DOM.
 import { useActorRef, useSelector } from '@xstate/react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { fromPromise } from 'xstate'
 import { boardSwitcherMachine, sortBoards, type BoardCommand } from './boardSwitcher'
 import { createBoard, listBoards, renameBoard, setBoardArchived, setBoardPinned, type BoardInfo } from './core'
@@ -34,12 +34,15 @@ export function BoardSwitcher({
   title,
   onOpen,
   onHome,
+  extra,
 }: {
   currentId: string
   title: string
   onOpen: (boardId: string) => void
   /** Shows the `Whiteboards /` crumb in front of the title, which leaves for Home. */
   onHome?: (() => void) | undefined
+  /** More chips after the title (the board's "Removed" list). */
+  extra?: ReactNode
 }) {
   const actor = useActorRef(switcherLogic)
   const open = useSelector(actor, (state) => !state.matches('closed'))
@@ -78,6 +81,7 @@ export function BoardSwitcher({
         >
           <span>{title}</span>
         </button>
+        {extra}
       </div>
       {open && (
         <div

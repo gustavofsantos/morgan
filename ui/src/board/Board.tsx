@@ -10,6 +10,8 @@ import { bindViewport, INITIAL_VIEW } from './gestures'
 import { useElementBinding } from './elementBinding'
 import { leftView, rememberLeftView, viewportMachine } from './viewport'
 import { BoardSwitcher } from './BoardSwitcher'
+import { RemovedList } from './RemovedList'
+import { removalToastMachine } from './removalToast'
 import { Toolbar, ZoomLabel } from './Toolbar'
 import { NodeView } from './NodeView'
 import { boardCountFor, tagsFor, useTagIndex } from '../tags/useTagIndex'
@@ -52,6 +54,7 @@ export function Board({
   const focus = useActorRef(focusMachine)
   const focusState = useSelector(focus, ({ context }) => context)
   const openFocus = useCallback((id: string, animate = false) => focus.send({ type: 'OPEN', id, animate }), [focus])
+
   const actor = useActorRef(viewportMachine, { input: { view: leftView(boardId) ?? INITIAL_VIEW } })
   // Records the view on each change, so switching away and back lands where the board was left.
   // An external-store subscription, not an effect: the snapshot never changes, so nothing re-renders.
@@ -68,7 +71,14 @@ export function Board({
     ),
     () => null,
   )
-  const machines = { actor, selection, connections, replicas }
+  const removals = useActorRef(removalToastMachine)
+  const toast = useSelector(removals, (state) => (state.matches('shown') ? state.context.message : ''))
+  const machines = { actor, selection, connections, replicas, removals }
+  // Stable for memoized nodes: the actors are stable refs, and so is `replicas` for a board.
+  const removeNode = useCallback(
+    (id: string) => applyCommand({ type: 'ARCHIVE', nodeIds: [id], connectionIds: [] }, { actor, selection, connections, replicas, removals }),
+    [actor, selection, connections, replicas, removals],
+  )
   const boardRef = useElementBinding((board) => {
     const onKey = (event: KeyboardEvent) => {
       const state = focus.getSnapshot().context
@@ -188,12 +198,19 @@ export function Board({
             tags={tagsFor(tagIndex, node.contentId)}
             allTags={tagIndex.tags}
             boards={boardCountFor(tagIndex, node.contentId)}
+            onRemove={removeNode}
           />
         ))}
         <div className="board__marquee" aria-hidden="true" hidden />
       </div>
       {nodes.length === 0 && <p className="board__empty">Empty board. Press D for a document or N for a post-it.</p>}
-      <BoardSwitcher currentId={boardId} title={title} onOpen={onSwitchBoard} onHome={onGoHome} />
+      <BoardSwitcher currentId={boardId} title={title} onOpen={onSwitchBoard} onHome={onGoHome} extra={<RemovedList key={boardId} boardId={boardId} />} />
+      {toast ? (
+        <div className="board__chip board__toast" role="status" data-board-chrome>
+          {toast}
+          <button type="button" onClick={() => applyCommand({ type: 'UNDO_ARCHIVE' }, machines)}>Undo</button>
+        </div>
+      ) : null}
       {notice ? (
         <div className="board__chip board__save-error" role="status" data-board-chrome>
           {notice}

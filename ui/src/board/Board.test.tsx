@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as A from '@automerge/automerge/slim'
 import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
@@ -134,8 +134,46 @@ describe('Board', () => {
 
     press('Delete')
     expect(nodesOf(replicas)).toHaveLength(0)
+    expect(screen.getByText(/Document removed from board/)).toBeTruthy()
     press('z', { metaKey: true })
     expect(nodesOf(replicas)).toHaveLength(1)
+    expect(screen.queryByText(/removed from board/)).toBeNull()
+  })
+
+  it('deletes a selected note with its button, and Undo in the toast brings it back with its text', () => {
+    const replicas = emptyBoard()
+    const { container } = render(<Board replicas={replicas} />)
+    placeNode('n', 100, 100)
+    const [note] = nodesOf(replicas)
+    act(() => { replicas.updatePostit(note.contentId, 'call bank') })
+    press('Escape')
+    const element = container.querySelector(`[data-node-id="${note.id}"]`)!
+    act(() => { fireEvent.pointerDown(element, { pointerId: 1, button: 0, clientX: 120, clientY: 120 }) })
+    act(() => { fireEvent.pointerUp(element, { pointerId: 1, button: 0, clientX: 120, clientY: 120 }) })
+
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Delete note' })) })
+    expect(nodesOf(replicas)).toHaveLength(0)
+    expect(replicas.snapshot().contents.get(note.contentId)?.archived_at).toBeTypeOf('number')
+    const toast = screen.getByText(/Note deleted/).closest<HTMLElement>('[role="status"]')!
+    expect(toast.className).toContain('board__toast')
+
+    act(() => { fireEvent.click(within(toast).getByRole('button', { name: 'Undo' })) })
+    expect(nodesOf(replicas)).toHaveLength(1)
+    expect(replicas.snapshot().contents.get(note.contentId)?.archived_at).toBeUndefined()
+    expect(screen.getByText('call bank')).toBeTruthy()
+  })
+
+  it('removes a selected document with its header button', () => {
+    const replicas = emptyBoard()
+    const { container } = render(<Board replicas={replicas} />)
+    placeNode('d', 100, 100)
+    const [doc] = nodesOf(replicas)
+    const element = container.querySelector(`[data-node-id="${doc.id}"]`)!
+    act(() => { fireEvent.pointerDown(element, { pointerId: 1, button: 0, clientX: 120, clientY: 120 }) })
+    act(() => { fireEvent.pointerUp(element, { pointerId: 1, button: 0, clientX: 120, clientY: 120 }) })
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Remove from board' })) })
+    expect(nodesOf(replicas)).toHaveLength(0)
+    expect(replicas.snapshot().contents.get(doc.contentId)?.archived_at).toBeUndefined()
   })
 
   it('moves a node by dragging', () => {

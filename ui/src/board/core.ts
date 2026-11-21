@@ -31,3 +31,10 @@ export const setBoardPinned = (boardId: string, pinned: boolean) => invokeCore<B
 export const setBoardArchived = (boardId: string, archived: boolean) => invokeCore<BoardInfo>('set_board_archived', { boardId, archived })
 /** Copies a board (`boards.duplicate` in MCP). The copy is neither pinned nor archived. */
 export const duplicateBoard = (boardId: string) => invokeCore<BoardInfo>('duplicate_board', { boardId })
+
+/** A node removed from a board, as its "Removed" list shows it. */
+export type RemovedItem = { node_id: string; content_id: string; kind: 'doc' | 'postit'; title: string; removed_at: number }
+/** The board's removed notes and documents, newest first. */
+export const removedItems = (boardId: string) => invokeCore<RemovedItem[]>('removed_items', { boardId })
+/** Puts a removed node back; a note's content comes back with it. The board poll shows it. */
+export const restoreNode = (boardId: string, nodeId: string) => invokeCore<void>('restore_node', { boardId, nodeId })

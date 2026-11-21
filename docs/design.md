@@ -224,6 +224,17 @@ toggle its mode. Hold Space to pan, including when you start a drag immediately 
   Promotion keeps the content and placements in place; the first line becomes the title and the
   full note becomes the first paragraph. Every placement changes to a document while keeping
   its connections and tags.
+- **Removing (#106):** a note lives on its board; a document can sit on many boards or none.
+  Selecting a post-it shows "Delete note" next to "Convert to document" (same chip, `#FFF4F0` fill,
+  `#E8C4B8` border, `#7A2A14` text). Deleting a note archives its node and the note itself. A selected
+  document shows a `×` "Remove from board" button in its header; removing takes only the node off
+  this board, and the document stays in Knowledge. Delete or Backspace does the same for the
+  selection. A toast (board chip, centred 88 px above the bottom, `Undo` button 28 px) says "Note
+  deleted", "Document removed from board" or a count, for 8 s. Undo or ⌘Z restores exactly what that
+  removal archived, even after other edits. The "Removed" chip after the board title opens "Removed
+  from this board" (360 px panel like the board switcher): each removed note or document with its
+  kind and a `Restore` button; "Nothing removed." when empty. Duplicate copies a board's notes and
+  shares its documents; only documents can be placed on another board.
 - **Table:** a native grid with 1 px `border` rules, muted 11 px column headings, and editable 13 px
   cells. The toolbar adds a column or row. Each row has Move up, Move down, and Archive controls.
   An empty table tells the user to add a column or row. Focused cells use a 2 px `accent` outline.
@@ -365,21 +376,21 @@ boards.
 Built (#31): the header's section nav switches between Whiteboards and Knowledge (the current one
 has `aria-current`); a search box takes the launcher trigger's place until ⌘K exists. The filters
 combine: Everything (clears all but the search text), the tag tree (a tag includes its
-descendants; counts are active docs and post-its, each once), Kind (Notes = post-its, Documents =
-docs; there is no Diagram kind), Placement ("Not on any board", and an "On board" select), and
-Archived. A second click turns a filter off. Typing searches after a 150 ms pause, over titles,
-doc blocks, table cells and post-it text (prefix words, accents ignored). The table has Title (kind
-icon), Tags, Boards and Last edit columns. Clicking a row opens the preview aside: kind (and
+descendants; counts are active documents, each once), Placement ("Not on any board", and an "On
+board" select), and Archived. A second click turns a filter off. Knowledge lists documents only
+(#106): a note lives on its board, so the artboard's Kind section (Notes, Documents, Diagrams) is
+gone. Typing searches after a 150 ms pause, over titles, doc blocks and table cells (prefix words,
+accents ignored). The table has Title (doc icon), Tags, Boards and Last edit columns. Clicking a row opens the preview aside: kind (and
 "Archived"), title, tags, and its boards as buttons that open the board. It reloads while open when
 the store changes (MCP writes included). The query is the core's `knowledge`, the same one
 `knowledge.search` calls.
 "Place on a board…" (#32) is a select of the active boards the item is not on yet, with a `Place`
 button; it adds a node for the same content (never a copy) right of the board's nodes, and the
-list says "Placed on <board>". A doc or post-it node on more than one board shows "On N boards" in
+list says "Placed on <board>". A document node on more than one board shows "On N boards" in
 its footer (11 px `node-muted`, 1 px `node-border`, radius 6), right-aligned after the tags.
-Not built yet (#105): the preview's outline and version, "+ tag", "Open and edit", "New note" and
-the "New tag" button. Designed empty, many-items and no-results states are
-#34; today an empty library says "No notes or documents yet. Add them on a whiteboard.", and a
+Not built yet (#105): the preview's outline and version, "+ tag", "Open and edit", "New document"
+and the "New tag" button. Designed empty, many-items and no-results states are
+#34; today an empty library says "No documents yet. Add one on a whiteboard.", and a
 filter with no results says "Nothing matches." with `Show everything`.
 
 ### Primary button and inputs

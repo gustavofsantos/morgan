@@ -3,6 +3,7 @@ import { connectionPainter } from './connectionPreview'
 import type { connectionsMachine } from './connections'
 import { readNode, readNodes } from './model'
 import type { BoardReplicas } from './replicas'
+import type { removalToastMachine } from './removalToast'
 import type { selectionMachine } from './selection'
 import { screenToWorld, type viewportMachine, type Tool } from './viewport'
 
@@ -25,6 +26,8 @@ export type Machines = {
   selection: ActorRefFrom<typeof selectionMachine>
   connections: ActorRefFrom<typeof connectionsMachine>
   replicas: BoardReplicas
+  /** The undo toast and ⌘Z memory for removals. */
+  removals: ActorRefFrom<typeof removalToastMachine>
 }
 
 /** Routes board gestures and paints their intermediate positions directly to the DOM. Returns the cleanup. */

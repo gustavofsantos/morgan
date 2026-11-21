@@ -2,6 +2,7 @@ import { moveBoardNodes } from './selection'
 import { readConnections, readNode, readNodes } from './model'
 import { archiveCommand, enterCommand, type BoardState, type Command, type KeyFacts } from './commandRules'
 import type { Machines } from './gestures'
+import { removalMessage } from './removalToast'
 
 export function bindPlacement({ actor, selection, connections, replicas }: Machines): () => void {
   const create = actor.on('placeNode', ({ kind, x, y }) => {
@@ -66,7 +67,7 @@ export function boardState({ actor, selection, connections, replicas }: Machines
 }
 
 /** Applies a decision from commandRules.ts. Returns whether the event should be consumed. */
-export function applyCommand(command: Command, { selection, connections, replicas }: Machines): boolean {
+export function applyCommand(command: Command, { selection, connections, replicas, removals }: Machines): boolean {
   switch (command.type) {
     case 'SELECT_EDGE':
       selection.send({ type: 'CLEAR_NODES' })
@@ -79,13 +80,22 @@ export function applyCommand(command: Command, { selection, connections, replica
       connections.send({ type: 'CLEAR' })
       selection.send({ type: 'EDIT_POSTIT', id: command.id })
       return true
-    case 'UNDO_ARCHIVE':
-      return replicas.undoArchive()
-    case 'ARCHIVE':
-      replicas.archive(command.nodeIds, command.connectionIds)
+    case 'UNDO_ARCHIVE': {
+      const last = removals.getSnapshot().context.last
+      if (!last) return false
+      replicas.restore(last)
+      removals.send({ type: 'UNDONE' })
+      return true
+    }
+    case 'ARCHIVE': {
+      const doc = replicas.snapshot().doc
+      const kinds = command.nodeIds.flatMap((id) => readNode(doc, id)?.kind ?? [])
+      const removal = replicas.archive(command.nodeIds, command.connectionIds)
       selection.send({ type: 'CLEAR_NODES' })
       connections.send({ type: 'CLEAR' })
+      if (removal) removals.send({ type: 'REMOVED', removal, message: removalMessage(kinds, removal.connections.length) })
       return true
+    }
   }
 }
 

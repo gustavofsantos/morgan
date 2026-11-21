@@ -3,7 +3,7 @@
 // says what to send and `ack()` records what the core stored.
 import * as A from '@automerge/automerge/slim'
 import {
-  NODE_SIZES, nodeModeSize, readNode, scalar, stackKey,
+  NODE_SIZES, nodeModeSize, readNode, readNodes, scalar, stackKey,
   type BoardDoc, type ContentDoc, type NodeKind, type NodeMode, type NodeSize,
 } from './model'
 import { uuidv7 } from './uuid'
@@ -15,6 +15,9 @@ export type LoadedBoard = {
   contents: ReadonlyMap<string, A.Doc<ContentDoc>>
 }
 
+/** What one `archive` call removed: node and connection ids, and the note contents archived with them. */
+export type Removal = { nodes: string[]; connections: string[]; notes: string[] }
+
 /** Automerge incremental bytes, or a snapshot when opening newly referenced content. */
 export type ReplicaChanges = { docId: string; bytes: Uint8Array }
 
@@ -24,8 +27,6 @@ export class BoardReplicas {
   private stored = new Map<string, A.Doc<unknown>>()
   private listeners = new Set<() => void>()
   private contentListeners = new Map<string, Set<() => void>>()
-  /** What the last change archived, until anything else changes; one ⌘Z step. */
-  private lastArchive: { nodes: string[]; connections: string[] } | null = null
 
   constructor(board: LoadedBoard) {
     this.board = board
@@ -52,14 +53,12 @@ export class BoardReplicas {
   }
 
   changeBoard(fn: A.ChangeFn<BoardDoc>): void {
-    this.lastArchive = null
     const doc = A.change(this.board.doc, fn)
     if (doc === this.board.doc) return
     this.publish({ ...this.board, doc })
   }
 
   changeContent(contentId: string, fn: A.ChangeFn<ContentDoc>): void {
-    this.lastArchive = null
     const current = this.board.contents.get(contentId)
     if (!current) throw new Error(`content doc ${contentId} is not on this board`)
     const doc = A.change(current, fn)
@@ -86,7 +85,6 @@ export class BoardReplicas {
     const order = keyBetween(lastOrder, null)
     if (!order) throw new Error('Could not order the promoted paragraph')
     const blockId = uuidv7()
-    this.lastArchive = null
     const content = A.change(current, (draft) => {
       draft.kind = scalar('doc')
       draft.title = title
@@ -104,28 +102,59 @@ export class BoardReplicas {
     this.publish({ ...this.board, doc, contents: new Map(this.board.contents).set(contentId, content) }, [contentId])
   }
 
-  /** Sets `archived_at` on nodes and connections in one change; content docs are untouched. */
-  archive(nodeIds: readonly string[], connectionIds: readonly string[]): void {
-    const nodes = nodeIds.filter((id) => this.board.doc.nodes[id]?.archived_at == null && this.board.doc.nodes[id])
-    const connections = connectionIds.filter((id) => this.board.doc.connections[id] && this.board.doc.connections[id].archived_at == null)
-    if (nodes.length === 0 && connections.length === 0) return
-    const at = Date.now()
-    this.changeBoard((doc) => {
-      for (const id of nodes) doc.nodes[id].archived_at = at
-      for (const id of connections) doc.connections[id].archived_at = at
+  /**
+   * Removes nodes and connections from the board: sets `archived_at` on them in one change. A note
+   * lives on this board, so a removed note's content is archived too, unless another active node
+   * here still points at it. Documents are untouched: they stay in the library. Returns exactly
+   * what changed, for `restore`; null when nothing did.
+   */
+  archive(nodeIds: readonly string[], connectionIds: readonly string[]): Removal | null {
+    const doc = this.board.doc
+    const nodes = nodeIds.filter((id) => doc.nodes[id] && doc.nodes[id].archived_at == null)
+    const connections = connectionIds.filter((id) => doc.connections[id] && doc.connections[id].archived_at == null)
+    if (nodes.length === 0 && connections.length === 0) return null
+    const removed = new Set(nodes)
+    const stillShown = new Set(
+      readNodes(doc)
+        .filter((node) => !removed.has(node.id))
+        .map((node) => node.contentId),
+    )
+    const notes = [
+      ...new Set(
+        nodes
+          .map((id) => readNode(doc, id))
+          .filter((node) => node?.kind === 'postit' && !stillShown.has(node.contentId))
+          .map((node) => node?.contentId ?? ''),
+      ),
+    ].filter((id) => {
+      const content = this.board.contents.get(id)
+      return content !== undefined && content.archived_at == null
     })
-    this.lastArchive = { nodes, connections }
+    const at = Date.now()
+    this.changeBoard((draft) => {
+      for (const id of nodes) draft.nodes[id].archived_at = at
+      for (const id of connections) draft.connections[id].archived_at = at
+    })
+    for (const id of notes) {
+      this.changeContent(id, (draft) => {
+        draft.archived_at = at
+      })
+    }
+    return { nodes, connections, notes }
   }
 
-  /** Restores the last archive if nothing has changed since. Returns whether it did. */
-  undoArchive(): boolean {
-    const last = this.lastArchive
-    if (!last) return false
-    this.changeBoard((doc) => {
-      for (const id of last.nodes) delete doc.nodes[id]?.archived_at
-      for (const id of last.connections) delete doc.connections[id]?.archived_at
+  /** Puts back exactly what `archive` removed. Later edits elsewhere are kept. */
+  restore(removal: Removal): void {
+    this.changeBoard((draft) => {
+      for (const id of removal.nodes) delete draft.nodes[id]?.archived_at
+      for (const id of removal.connections) delete draft.connections[id]?.archived_at
     })
-    return true
+    for (const id of removal.notes) {
+      if (!this.board.contents.has(id)) continue
+      this.changeContent(id, (draft) => {
+        delete draft.archived_at
+      })
+    }
   }
 
   resizeNode(id: string, mode: NodeMode, size: NodeSize): void {

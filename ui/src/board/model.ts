@@ -73,6 +73,8 @@ export type ContentDoc = {
   blocks?: Record<string, unknown>
   tag_ids?: string[]
   threads?: Record<string, unknown>
+  /** Set when the content is archived (a deleted note); ms since the Unix epoch. */
+  archived_at?: number
 }
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)

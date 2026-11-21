@@ -43,27 +43,44 @@ it('keeps the current mode if the gesture was started in a mode that a peer swit
   expect(readNode(replicas.snapshot().doc, 'n1')).toMatchObject({ mode: 'minimized', w: 250, h: 200 })
 })
 
-it('archives nodes and their connections without touching content, and undoes only the last step', () => {
+it('deleting a note archives its node, connections and content, and restore puts back exactly that', () => {
   const { replicas, contentId } = loaded()
-  const other = replicas.createNode('doc', 0, 0)
-  replicas.createConnection('n1', other)
-  const edge = () => Object.keys(replicas.snapshot().doc.connections)[0]
+  const doc = replicas.createNode('doc', 0, 0)
+  replicas.createConnection('n1', doc)
   const visibleNodes = () => readNodes(replicas.snapshot().doc)
   const visibleEdges = () => readConnections(replicas.snapshot().doc, visibleNodes())
+  const noteArchived = () => replicas.snapshot().contents.get(contentId)?.archived_at
 
-  replicas.archive(['n1'], [])
-  expect(visibleNodes().map((node) => node.id)).toEqual([other])
+  const removal = replicas.archive(['n1'], [])
+  expect(removal).toEqual({ nodes: ['n1'], connections: [], notes: [contentId] })
+  expect(visibleNodes().map((node) => node.id)).toEqual([doc])
   expect(visibleEdges()).toEqual([])
-  expect(replicas.snapshot().contents.has(contentId)).toBe(true)
-  expect(replicas.undoArchive()).toBe(true)
+  expect(noteArchived()).toBeTypeOf('number')
+
+  // Later edits do not stop the restore.
+  replicas.toggleNodeMode(doc)
+  replicas.restore(removal!)
   expect(visibleNodes()).toHaveLength(2)
   expect(visibleEdges()).toHaveLength(1)
+  expect(noteArchived()).toBeUndefined()
+  expect(readNode(replicas.snapshot().doc, doc)?.mode).toBe('expanded')
+})
 
-  replicas.archive([], [edge()])
-  expect(visibleEdges()).toEqual([])
-  replicas.toggleNodeMode(other)
-  expect(replicas.undoArchive()).toBe(false)
-  expect(visibleEdges()).toEqual([])
+it('removing a document leaves its content alone, and a note still shown by another node keeps its content', () => {
+  const { replicas, contentId } = loaded()
+  const doc = replicas.createNode('doc', 0, 0)
+  const docContent = readNode(replicas.snapshot().doc, doc)?.contentId ?? ''
+  expect(replicas.archive([doc], [])).toEqual({ nodes: [doc], connections: [], notes: [] })
+  expect(replicas.snapshot().contents.get(docContent)?.archived_at).toBeUndefined()
+
+  replicas.changeBoard((draft) => {
+    draft.nodes.n2 = nodeFields(contentId, 'a1')
+  })
+  expect(replicas.archive(['n1'], [])?.notes).toEqual([])
+  expect(replicas.snapshot().contents.get(contentId)?.archived_at).toBeUndefined()
+  expect(replicas.archive(['n1'], [])).toBeNull()
+  const edgeOnly = replicas.archive([], [])
+  expect(edgeOnly).toBeNull()
 })
 
 function loaded() {
