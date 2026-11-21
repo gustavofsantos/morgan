@@ -8,6 +8,7 @@ import { keymap } from 'prosemirror-keymap'
 import type { Attrs, NodeType } from 'prosemirror-model'
 import { Plugin, type Command, type EditorState } from 'prosemirror-state'
 import { blockIds } from './binding'
+import { moveBlock } from './blockMove'
 import { safeLinkHref, schema, type ListKind } from './schema'
 import { slashMenuPlugin } from './slashMenu'
 
@@ -132,6 +133,8 @@ export function editorPlugins(): Plugin[] {
       'Mod-i': toggleMark(italic),
       'Mod-`': toggleMark(codeMark),
       'Mod-k': editLink,
+      'Shift-Alt-ArrowUp': moveBlock(-1),
+      'Shift-Alt-ArrowDown': moveBlock(1),
       Enter: (state, dispatch, view) => exitEmptyBlock(state, dispatch, view) || newlineInCode(state, dispatch, view) || splitBlock(state, dispatch, view),
       Backspace: backspaceToParagraph,
       'Mod-Alt-0': setBlock(paragraph),

@@ -206,6 +206,8 @@ toggle its mode. Hold Space to pan, including when you start a drag immediately 
   heading levels. Select text and use ⌘/Ctrl+B for bold, ⌘/Ctrl+I for italic, ⌘/Ctrl+` for inline
   code, and ⌘/Ctrl+K to set a link URL. These write marks over the selected range without rewriting
   its text. ⌘Z and ⇧⌘Z undo your own edits only, never a peer's.
+  In either editor, Alt+Shift+Up and Alt+Shift+Down move the block containing the caret or the
+  selected table. Undo restores the block's previous position and keeps peer edits.
 - **Post-it:** `postit-*` colours, radius 4, padding 14, 14 px/1.45, pre-wrap. Empty post-it shows a
   placeholder in `fg-muted`. When selected and not editing, "Convert to document" sits 8 px from
   the bottom-left: 11 px text, 5 × 8 px padding, 6 px radius, `postit-border` and a `#FFF9DE` fill.

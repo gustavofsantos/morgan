@@ -35,7 +35,13 @@ export function mountEditor({ element, replicas, contentId }: EditorMount): () =
     state: EditorState.create({ doc: toPMDoc(seen), plugins: [...editorPlugins(), presencePlugin(), commentDecorations(read, () => activeThread)] }),
     dispatchTransaction: (tr) => view.updateState(dispatchLocal(view.state, tr, io)),
     nodeViews: { table: (node) => new TableNodeView(node, replicas, contentId) },
-    attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Document body', spellcheck: 'true' },
+    attributes: {
+      role: 'textbox',
+      'aria-multiline': 'true',
+      'aria-label': 'Document body',
+      'aria-keyshortcuts': 'Alt+Shift+ArrowUp Alt+Shift+ArrowDown',
+      spellcheck: 'true',
+    },
   })
   const stopPresence = bindPresence(view, contentId)
   const onCommentActive = (event: Event) => {

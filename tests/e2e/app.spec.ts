@@ -155,3 +155,50 @@ test('an MCP writer’s cursor appears in the open editor and expires', async ({
   await expect(cursor).toBeVisible()
   await expect(cursor).toBeHidden({ timeout: 7000 })
 })
+
+test('both editors move the same block and undo keeps an MCP edit and comment', async ({ page, request, baseURL }) => {
+  const reset = await request.post('/__morgan_dev/reset', { headers: { Origin: baseURL! }, data: { fixture: 'small' } })
+  expect(reset.ok()).toBeTruthy()
+  await page.goto('/')
+  const board = await mcpCall('board.read', {})
+  const docId = board.nodes.find((node: { text: string }) => node.text === 'Project notes').content_id
+  const original = await mcpCall('doc.read', { doc_id: docId })
+  const [heading, paragraph] = original.blocks
+  const originalIds = original.blocks.map((block: { id: string }) => block.id)
+  const movedIds = [paragraph.id, heading.id, ...originalIds.slice(2)]
+  const headingText = `${heading.text} updated`
+  await mcpCall('doc.comment', {
+    anchor: { document: docId, block: heading.id, quote: 'Project notes' },
+    body: 'Keep this heading',
+  })
+  const card = page.getByRole('article', { name: 'Project notes', exact: true })
+  await card.getByRole('button', { name: 'Expand document' }).click()
+  const expanded = card.getByRole('textbox', { name: 'Document body' })
+  const ids = (editor: typeof expanded) => editor.locator(':scope > [data-block-id]').evaluateAll(
+    (blocks) => blocks.map((block) => block.getAttribute('data-block-id')),
+  )
+  await expanded.locator('h1').click()
+  await page.keyboard.press('Alt+Shift+ArrowDown')
+  await expect.poll(() => ids(expanded)).toEqual(movedIds)
+
+  await mcpCall('doc.patch', {
+    doc_id: docId,
+    base_heads: original.heads,
+    ops: [{ op: 'replace_text', block_id: heading.id, start: heading.text.length, end: heading.text.length, text: ' updated' }],
+  })
+  await expect(expanded.locator('h1')).toContainText(headingText)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => ids(expanded)).toEqual(originalIds)
+  await expect(expanded.locator('h1')).toContainText(headingText)
+  await expect(expanded.locator('h1').getByRole('button', { name: '1 comments' })).toBeVisible()
+
+  await card.getByRole('button', { name: 'Open in focus' }).click()
+  const focused = page.getByRole('article', { name: 'Project notes, in focus' }).getByRole('textbox', { name: 'Document body' })
+  await focused.locator(`[data-block-id="${paragraph.id}"]`).click()
+  await page.keyboard.press('Alt+Shift+ArrowUp')
+  await expect.poll(() => ids(focused)).toEqual(movedIds)
+  await expect.poll(async () => {
+    const stored = await mcpCall('doc.read', { doc_id: docId })
+    return stored.blocks.slice(0, 2).map(({ id, text }: { id: string; text: string }) => ({ id, text }))
+  }).toEqual([{ id: paragraph.id, text: paragraph.text }, { id: heading.id, text: headingText }])
+})

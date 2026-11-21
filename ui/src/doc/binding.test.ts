@@ -2,12 +2,14 @@ import * as A from '@automerge/automerge/slim'
 import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
 import { splitBlock, joinBackward } from 'prosemirror-commands'
 import { history, redo, undo } from 'prosemirror-history'
-import { EditorState, TextSelection, type Transaction } from 'prosemirror-state'
+import { EditorState, NodeSelection, TextSelection, type Transaction } from 'prosemirror-state'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { keyBetween } from '../board/fractional'
 import { readString, scalar, type ContentDoc } from '../board/model'
+import { addThread, readThreads } from '../board/threads'
 import { blockIds, diffText, dispatchLocal, remoteTransaction, toPMDoc, type DocIO } from './binding'
 import { readBlocks, type AttrValue, type BlockType } from './blocks'
+import { moveBlock } from './blockMove'
 import { schema } from './schema'
 
 beforeAll(() => A.initializeBase64Wasm(automergeWasmBase64))
@@ -249,6 +251,16 @@ describe('typing (the step path)', () => {
 })
 
 describe('structure (reconcile by id)', () => {
+  it('moves a selected table and keeps the table selected at its new position', () => {
+    const peer = new Peer(docOf([{ id: 'a', text: 'alpha' }, { id: 't', type: 'table', extra: { rows: {} } }]))
+    peer.dispatch(peer.state.tr.setSelection(NodeSelection.create(peer.state.doc, peer.pos(1) - 1)))
+    expect(moveBlock(-1)(peer.state, (tr) => peer.dispatch(tr))).toBe(true)
+    expect(peer.ids).toEqual(['t', 'a'])
+    expect(peer.state.selection).toEqual(NodeSelection.create(peer.state.doc, 0))
+    expect(moveBlock(-1)(peer.state, (tr) => peer.dispatch(tr))).toBe(false)
+    expect(peer.am.blocks?.t).toMatchObject({ rows: {} })
+  })
+
   it('split keeps the id on the first half and gives the second half a new id between its neighbours', () => {
     const peer = three()
     peer.put(1, 2)
@@ -375,6 +387,42 @@ describe('structure (reconcile by id)', () => {
 })
 
 describe('remote changes', () => {
+  it('moves only the selected block order and undoes the move with the peer edit and comment intact', () => {
+    const left = three()
+    left.am = A.change(left.am, (draft) => {
+      A.mark(draft, ['blocks', 'b', 'text'], { start: 0, end: 2, expand: 'none' }, 'bold', true)
+      addThread(draft, { document: 'doc', block: 'b', quote: 'be' }, { label: 'Text', location: 'Doc', excerpt: 'be' }, 'Review this')
+    })
+    left.sync()
+    const right = left.fork()
+    left.put(1, 2)
+    left.type(1, 2, 'L')
+    const before = A.getHeads(left.am)
+    expect(moveBlock(1)(left.state, (tr) => left.dispatch(tr))).toBe(true)
+    expect(left.ids).toEqual(['a', 'c', 'b'])
+    expect(A.diff(left.am, before, A.getHeads(left.am)).map((patch) => patch.path)).toEqual([['blocks', 'b', 'order']])
+
+    right.type(1, 0, 'R')
+    left.receive(right)
+    right.receive(left)
+    expect(right.ids).toEqual(['a', 'c', 'b'])
+    expect(right.texts).toEqual(['alpha', 'gamma', 'RbeLta'])
+    const marks = left.blocks[2].marks
+    expect(undo(left.state, (tr) => left.dispatch(tr))).toBe(true)
+    expect(left.ids).toEqual(['a', 'b', 'c'])
+    expect(left.texts).toEqual(['alpha', 'RbeLta', 'gamma'])
+    expect(left.blocks[1].marks).toEqual(marks)
+    expect(readThreads(left.am)).toMatchObject([{ anchor: { block: 'b', quote: 'be' }, targetMissing: false }])
+    expectInSync(left)
+
+    expect(redo(left.state, (tr) => left.dispatch(tr))).toBe(true)
+    expect(left.ids).toEqual(['a', 'c', 'b'])
+    expect(undo(left.state, (tr) => left.dispatch(tr))).toBe(true)
+    expect(undo(left.state, (tr) => left.dispatch(tr))).toBe(true)
+    expect(left.texts).toEqual(['alpha', 'Rbeta', 'gamma'])
+    expectInSync(left)
+  })
+
   it('shows a peer’s typing and moves the local cursor with it', () => {
     const left = three()
     const right = left.fork()

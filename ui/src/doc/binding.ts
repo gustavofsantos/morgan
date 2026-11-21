@@ -7,12 +7,14 @@
 // between their neighbours, moved blocks get a new `order` only, missing blocks are archived, reappearing
 // ones (undo) are unarchived. A move writes only `order`, so a peer's concurrent edit inside it is kept.
 import * as A from '@automerge/automerge/slim'
+import { closeHistory } from 'prosemirror-history'
 import type { Node } from 'prosemirror-model'
 import { Plugin, type EditorState, type Transaction } from 'prosemirror-state'
 import { AddMarkStep, RemoveMarkStep, ReplaceStep } from 'prosemirror-transform'
 import { keyBetween } from '../board/fractional'
 import { readString, scalar, type ContentDoc } from '../board/model'
 import { uuidv7 } from '../board/uuid'
+import { BlockMoveStep } from './blockMove'
 import { readBlocks, type AttrValue, type Block, type BlockType } from './blocks'
 import { isListKind, safeLinkHref, schema } from './schema'
 
@@ -138,6 +140,22 @@ export function dispatchLocal(state: EditorState, tr: Transaction, io: DocIO): E
   const local = transactions.filter((t) => t.docChanged && !t.getMeta(REMOTE))
   if (local.length === 0) return next
   const am = io.read()
+  const [step] = local[0].steps
+  if (local.length === 1 && local[0].steps.length === 1 && step instanceof BlockMoveStep) {
+    if (next.doc.eq(state.doc)) return next
+    const blocks = readBlocks(am, false)
+    if (!blocks.some(({ id }) => id === step.id)) return state
+    const others = blocks.filter(({ id }) => id !== step.id)
+    const anchor = step.after === null ? -1 : others.findIndex(({ id }) => id === step.after)
+    if (step.after !== null && anchor < 0) return state
+    const order = keyBetween(others[anchor]?.order ?? null, others[anchor + 1]?.order ?? null)
+    if (order === undefined) return state
+    io.write((draft) => {
+      const entry = draft.blocks?.[step.id] as RawBlock
+      entry.order = scalar(order)
+    })
+    return next.apply(closeHistory(next.tr))
+  }
   const edits = editorEdits(local, am)
   if (edits) io.write((draft) => applyEditorEdits(draft, edits))
   else io.write((draft) => reconcile(draft, am, next.doc))
