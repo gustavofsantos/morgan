@@ -27,9 +27,11 @@ use super::{AppState, lock};
 /// Where a run gets its model from. The app uses the selected connection; tests and the dev
 /// browser use a scripted model.
 pub(crate) trait RunDriver: Send + Sync + 'static {
-    /// Checks the connection can run a session (not signed out, plan usage on) and names the
-    /// model a session with no model yet should use.
-    fn preflight(&self) -> BoxFuture<'_, Result<Option<String>, ProviderError>>;
+    /// Checks the connection can run a session (not signed out, plan usage on). Never waits on
+    /// the network, so a message starts at once.
+    fn check(&self) -> Result<(), ProviderError>;
+    /// The model a session with no model yet should use. Asked only for such a session.
+    fn default_model(&self) -> BoxFuture<'_, Result<String, ProviderError>>;
     /// The provider for one run, answering `prompt`.
     fn provider(&self, prompt: &Prompt) -> Result<Box<dyn Provider + '_>, ProviderError>;
 }
@@ -45,7 +47,10 @@ fn unavailable() -> ProviderError {
 }
 
 impl RunDriver for Unavailable {
-    fn preflight(&self) -> BoxFuture<'_, Result<Option<String>, ProviderError>> {
+    fn check(&self) -> Result<(), ProviderError> {
+        Err(unavailable())
+    }
+    fn default_model(&self) -> BoxFuture<'_, Result<String, ProviderError>> {
         Box::pin(async { Err(unavailable()) })
     }
     fn provider(&self, _: &Prompt) -> Result<Box<dyn Provider + '_>, ProviderError> {
@@ -197,12 +202,12 @@ impl RunManager {
         session_id: &str,
         prompt: &Prompt,
     ) -> Result<Box<dyn Provider + '_>, ProviderError> {
-        let model = self.driver.preflight().await?;
+        self.driver.check()?;
         let storage = |error: morgan_core::Error| ProviderError::new(error.to_string());
         let mut session = store.session(session_id).map_err(storage)?;
         // A new session names no model; it takes the one the connection offers first.
-        if let (Some(model), true) = (model, session.agent_settings["model"] == "default") {
-            session.agent_settings["model"] = model.into();
+        if session.agent_settings["model"] == "default" {
+            session.agent_settings["model"] = self.driver.default_model().await?.into();
             store.update_session(&session).map_err(storage)?;
         }
         self.driver.provider(prompt)

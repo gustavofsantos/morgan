@@ -114,6 +114,19 @@ describe('session orb', () => {
       window.removeEventListener('keydown', board)
     })
 
+    it('does not open when the press was a drag, but opens on a still click and on the keyboard', () => {
+      render(<SessionOrb nodeId="n1" sessionId="s1" selected={false} style={{}} session={summary} />)
+      const orb = screen.getByRole('button', { name: /Ledger retry/ })
+      fireEvent.pointerDown(orb, { clientX: 10, clientY: 10 })
+      fireEvent.click(orb, { clientX: 90, clientY: 60 })
+      expect(orb.getAttribute('aria-expanded')).toBe('false')
+      fireEvent.pointerDown(orb, { clientX: 10, clientY: 10 })
+      fireEvent.click(orb, { clientX: 11, clientY: 10 })
+      expect(orb.getAttribute('aria-expanded')).toBe('true')
+      fireEvent.click(orb) // Enter or Space: a click with no pointer press before it
+      expect(orb.getAttribute('aria-expanded')).toBe('false')
+    })
+
     it('collapses with its button, and a plain key typed in it stays out of the board while a shortcut passes', async () => {
       const board = vi.fn()
       window.addEventListener('keydown', board)
@@ -191,11 +204,17 @@ describe('session orb', () => {
       await open()
       events({ type: 'error', message: 'raw provider text', kind: 'usage_limit' }, { type: 'state', state: 'failed' })
       const alert = screen.getByRole('alert')
-      expect(alert.textContent).toContain('Usage limit reached')
-      expect(alert.textContent).not.toContain('raw provider text')
+      expect(alert.textContent).toContain('raw provider text')
       const links = await screen.findAllByRole('link', { name: 'Manage usage' })
       expect(links).toHaveLength(2)
       expect(screen.getByText(/Using ChatGPT plan/)).toBeTruthy()
+    })
+
+    it('offers no Manage usage in an error when the connection supplies no usage link', async () => {
+      await open()
+      events({ type: 'error', message: 'Not signed in.', kind: 'signed_out' }, { type: 'state', state: 'failed' })
+      expect(within(screen.getByRole('alert')).queryByRole('link')).toBeNull()
+      expect(screen.getByRole('alert').textContent).toContain('Not signed in.')
     })
 
     it('shows other errors as the provider worded them, and a lost stream', async () => {

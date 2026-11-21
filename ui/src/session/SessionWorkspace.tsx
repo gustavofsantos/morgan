@@ -1,12 +1,12 @@
 import { useActorRef, useSelector } from '@xstate/react'
-import { useCallback, useRef, type KeyboardEvent, type RefObject } from 'react'
+import { useCallback, useId, useRef, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { ActorRefFrom } from 'xstate'
 import { ArrowRightIcon, MinimizeIcon, StopIcon } from '../icons'
 import { ConnectionUsageIndicator } from '../settings/ConnectionUsageIndicator'
 import { connectionMachine } from '../settings/connectionMachine'
 import type { composerMachine } from './composer'
-import type { AssistantItem, ErrorKind, Prompt, SessionState, TranscriptItem } from './sessionCore'
+import type { AssistantItem, Prompt, SessionState, TranscriptItem } from './sessionCore'
 import type { sessionStreamMachine, SessionView } from './sessionStream'
 import { transcriptScrollMachine } from './transcriptScroll'
 import './session.css'
@@ -21,14 +21,6 @@ type Props = {
   onCollapse: () => void
   /** Focus lands here when the workspace opens; the orb's button is the way back. */
   orbRef: RefObject<HTMLElement | null>
-}
-
-/** How an error from the run reads, and what the reader can do about it. */
-function describeError(kind: ErrorKind | null, message: string) {
-  if (kind === 'usage_limit') return { text: 'Usage limit reached. The session can continue when the limit resets.', manage: true }
-  if (kind === 'signed_out') return { text: 'Not signed in. Sign in with ChatGPT in Settings, then send again.', manage: false }
-  if (kind === 'plan_disabled') return { text: 'ChatGPT plan usage is off. Enable it in Settings, then send again.', manage: false }
-  return { text: message, manage: false }
 }
 
 function toolStatus(view: SessionView, callId: string, index: number): 'running' | 'error' | 'done' {
@@ -69,7 +61,7 @@ function Transcript({ view, name }: { view: SessionView; name: string }) {
     return (
       <div className="agent-empty">
         <strong>Ask {name} to work on this board</strong>
-        <p>It reads and edits your boards and documents. Every change can be undone. Press Ctrl or Cmd + Enter to send.</p>
+        <p>Write a message below. Press Ctrl or Cmd + Enter to send.</p>
       </div>
     )
   }
@@ -122,12 +114,16 @@ export function SessionWorkspace({ title, stream, composer, onCollapse, orbRef }
     scroll.send({ type: 'ATTACH', scroller })
     return () => scroll.send({ type: 'DETACH' })
   }, [scroll])
+  const headingId = useId()
+  const promptId = useId()
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const headingRef = useCallback((heading: HTMLElement | null) => heading?.focus({ preventScroll: true }), [])
 
   const state = view.state ?? 'idle'
   const running = state === 'running'
-  const error = view.error ? describeError(view.error.kind, view.error.message) : null
+  // The core words the error; the kind only chooses what to offer. Manage usage comes from the connection.
+  const error = view.error?.message ?? null
+  const offerUsage = view.error?.kind === 'usage_limit' && usage !== null
   const manage = () => connection.send({ type: 'REQUEST', action: 'manage_usage' })
   const send = () => composer.send({ type: 'SEND' })
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -143,10 +139,10 @@ export function SessionWorkspace({ title, stream, composer, onCollapse, orbRef }
   }
 
   return createPortal(
-    <section className="agent-workspace" aria-labelledby="agent-heading" data-run={state} onKeyDown={onKeyDown}>
+    <section className="agent-workspace" aria-labelledby={headingId} data-run={state} onKeyDown={onKeyDown}>
       <header className="agent-header">
         <span className="agent-mark" aria-hidden="true" />
-        <h1 id="agent-heading" tabIndex={-1} ref={headingRef}>{title}</h1>
+        <h1 id={headingId} tabIndex={-1} ref={headingRef}>{title}</h1>
         <span className="agent-run-status" role="status">
           <i className="agent-status-dot" aria-hidden="true" />
           <span>{RUN_LABEL[state]}</span>
@@ -159,20 +155,20 @@ export function SessionWorkspace({ title, stream, composer, onCollapse, orbRef }
         <div className="agent-transcript" ref={scrollerRef} role="log" aria-label="Transcript">
           <div>
             <Transcript view={view} name={title} />
-            {view.closed && <p className="agent-alert" role="alert" data-kind="failure">Lost the connection to this session. Collapse and reopen it to reconnect.</p>}
+            {view.closed && <p className="agent-alert" role="alert" data-kind="failure">Lost the connection to this session's updates. Close the app and open it again to reconnect.</p>}
             {error && (
               <p className="agent-alert" role="alert" data-kind={view.error?.kind === 'usage_limit' ? 'limit' : 'failure'}>
-                {error.manage && <a href={usage?.url ?? '#'} onClick={(event) => { event.preventDefault(); manage() }}>Manage usage</a>}
-                <span>{error.text}</span>
+                {offerUsage && <a href={usage.url} onClick={(event) => { event.preventDefault(); manage() }}>Manage usage</a>}
+                <span>{error}</span>
               </p>
             )}
           </div>
         </div>
-        <form className="agent-composer" onSubmit={(event) => { event.preventDefault(); send() }}>
+        <form className="agent-composer" onSubmit={(event) => { event.preventDefault(); send(); inputRef.current?.focus() }}>
           <div className="agent-composer-box">
-            <label className="agent-sr-only" htmlFor="agent-prompt">Message {title}</label>
+            <label className="agent-sr-only" htmlFor={promptId}>Message {title}</label>
             <textarea
-              id="agent-prompt"
+              id={promptId}
               ref={inputRef}
               rows={2}
               placeholder={`Message ${title}…`}

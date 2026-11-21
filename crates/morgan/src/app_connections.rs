@@ -334,9 +334,11 @@ impl ChatGptDriver {
 
 #[cfg(unix)]
 impl super::runs::RunDriver for ChatGptDriver {
-    fn preflight(
-        &self,
-    ) -> futures_util::future::BoxFuture<'_, Result<Option<String>, ProviderError>> {
+    fn check(&self) -> Result<(), ProviderError> {
+        self.connection().map(drop)
+    }
+
+    fn default_model(&self) -> futures_util::future::BoxFuture<'_, Result<String, ProviderError>> {
         Box::pin(async move {
             let provider = OpenAiResponses::new(self.connection()?)
                 .map_err(|error| ProviderError::new(error.to_string()))?;
@@ -346,7 +348,7 @@ impl super::runs::RunDriver for ChatGptDriver {
                     "This ChatGPT account lists no models.",
                 )
             })?;
-            Ok(Some(model.id))
+            Ok(model.id)
         })
     }
 

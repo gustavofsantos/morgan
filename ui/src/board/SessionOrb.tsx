@@ -19,6 +19,8 @@ type Props = {
   session: SessionSummary | undefined
 }
 
+/** A press that moves farther than this is a drag of the node. */
+const DRAG_SLOP = 4
 const ORB_INPUT = { hub: orbHub }
 
 /**
@@ -38,6 +40,8 @@ export function SessionOrb({ nodeId, sessionId, selected, style, session }: Prop
   const composer = useSelector(workspace, (snapshot) => snapshot.children['composer'])
   const streamed = useSelector(stream, (snapshot) => snapshot?.context.view.state)
   const buttonRef = useRef<HTMLButtonElement>(null)
+  // Where the pointer went down: a click that ends elsewhere is the end of a drag, not an open.
+  const downAt = useRef<{ x: number; y: number } | null>(null)
   const state = streamed ?? session?.state
   const label = runLabel(state)
   const title = session?.title ?? 'Session'
@@ -56,7 +60,13 @@ export function SessionOrb({ nodeId, sessionId, selected, style, session }: Prop
       className="node node--session"
       style={style}
       aria-expanded={open}
-      onClick={() => workspace.send({ type: 'TOGGLE' })}
+      onPointerDown={(event) => { downAt.current = { x: event.clientX, y: event.clientY } }}
+      onClick={(event) => {
+        const start = downAt.current
+        downAt.current = null
+        if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > DRAG_SLOP) return
+        workspace.send({ type: 'TOGGLE' })
+      }}
       aria-label={`${title}, ${label}`}
       data-node-id={nodeId}
       data-session-id={sessionId}

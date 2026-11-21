@@ -14,8 +14,11 @@ use crate::app::{app_state_with, settings};
 struct Scripted(Mutex<VecDeque<ScriptedProvider>>);
 
 impl RunDriver for Scripted {
-    fn preflight(&self) -> BoxFuture<'_, Result<Option<String>, ProviderError>> {
-        Box::pin(async { Ok(Some("scripted".to_owned())) })
+    fn check(&self) -> Result<(), ProviderError> {
+        Ok(())
+    }
+    fn default_model(&self) -> BoxFuture<'_, Result<String, ProviderError>> {
+        Box::pin(async { Ok("scripted".to_owned()) })
     }
     fn provider(&self, _: &Prompt) -> Result<Box<dyn Provider + '_>, ProviderError> {
         Ok(Box::new(

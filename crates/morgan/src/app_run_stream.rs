@@ -212,8 +212,12 @@ pub(crate) mod scripted {
     pub(crate) struct FakeDriver;
 
     impl crate::app::runs::RunDriver for FakeDriver {
-        fn preflight(&self) -> BoxFuture<'_, Result<Option<String>, ProviderError>> {
-            Box::pin(async { Ok(Some("fake".to_owned())) })
+        fn check(&self) -> Result<(), ProviderError> {
+            Ok(())
+        }
+
+        fn default_model(&self) -> BoxFuture<'_, Result<String, ProviderError>> {
+            Box::pin(async { Ok("fake".to_owned()) })
         }
 
         fn provider(&self, prompt: &Prompt) -> Result<Box<dyn Provider + '_>, ProviderError> {
