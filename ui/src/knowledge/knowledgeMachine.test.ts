@@ -73,7 +73,7 @@ describe('knowledge machine', () => {
     pending[0]?.()
     await ready(actor)
 
-    actor.send({ type: 'FILTER', filters: { kind: 'doc' } })
+    actor.send({ type: 'FILTER', filters: { archived: true } })
     await vi.waitFor(() => expect(pending).toHaveLength(2))
     actor.send({ type: 'TEXT', text: 'new' })
     await vi.waitFor(() => expect(pending).toHaveLength(3), { timeout: 1000 })
@@ -82,16 +82,15 @@ describe('knowledge machine', () => {
     pending[1]?.()
     await new Promise((resolve) => setTimeout(resolve, 10))
     expect(actor.getSnapshot().context.data.items[0]?.title).toBe('new')
-    expect(actor.getSnapshot().context.filters.kind).toBe('doc')
+    expect(actor.getSnapshot().context.filters.archived).toBe(true)
   })
 
   it('combines filters, and Everything clears them but keeps the text', async () => {
     const { actor, load } = start()
     await ready(actor)
-    actor.send({ type: 'FILTER', filters: { kind: 'postit' } })
     actor.send({ type: 'FILTER', filters: { tag: { id: 't1', path: 'billing' }, archived: true } })
     await ready(actor)
-    expect(actor.getSnapshot().context.filters).toEqual({ ...NO_FILTERS, kind: 'postit', tag: { id: 't1', path: 'billing' }, archived: true })
+    expect(actor.getSnapshot().context.filters).toEqual({ ...NO_FILTERS, tag: { id: 't1', path: 'billing' }, archived: true })
     expect(load).toHaveBeenLastCalledWith(actor.getSnapshot().context.filters)
 
     actor.send({ type: 'TEXT', text: 'plan' })

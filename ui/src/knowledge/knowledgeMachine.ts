@@ -1,4 +1,4 @@
-// Knowledge: every doc and post-it, filtered by tag, kind, placement, archive state and text. Typing
+// Knowledge: every document, filtered by tag, placement, archive state and text. Typing
 // waits a moment before it queries; each new query cancels the one in flight, so an older result
 // never lands over a newer one. It reloads when the store changes, from any writer (MCP included).
 // The core calls are actors (knowledgeCore.ts provides them), so this machine runs without the DOM.

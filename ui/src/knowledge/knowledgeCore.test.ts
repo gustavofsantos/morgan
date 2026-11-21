@@ -3,7 +3,6 @@ import { invokeCore } from '../transport'
 import {
   boardsOf,
   isFiltered,
-  kindCount,
   kindLabel,
   knowledge,
   loadKnowledge,
@@ -31,12 +30,12 @@ beforeEach(() => call.mockReset())
 
 describe('toQuery', () => {
   it('sends only the filters that narrow, in the MCP tool\'s shape', () => {
-    expect(toQuery(NO_FILTERS)).toEqual({})
-    expect(toQuery({ ...NO_FILTERS, text: '  ' })).toEqual({})
+    expect(toQuery(NO_FILTERS)).toEqual({ kind: 'doc' })
+    expect(toQuery({ ...NO_FILTERS, text: '  ' })).toEqual({ kind: 'doc' })
     expect(
-      toQuery({ text: 'ledger', tag: { id: 't1', path: 'billing' }, kind: 'postit', placement: { kind: 'board', boardId: 'b1' }, archived: true }),
-    ).toEqual({ text: 'ledger', tag_ids: ['t1'], kind: 'postit', board_id: 'b1', archived: true })
-    expect(toQuery({ ...NO_FILTERS, placement: { kind: 'unplaced' } })).toEqual({ unplaced: true })
+      toQuery({ text: 'ledger', tag: { id: 't1', path: 'billing' }, placement: { kind: 'board', boardId: 'b1' }, archived: true }),
+    ).toEqual({ kind: 'doc', text: 'ledger', tag_ids: ['t1'], board_id: 'b1', archived: true })
+    expect(toQuery({ ...NO_FILTERS, placement: { kind: 'unplaced' } })).toEqual({ kind: 'doc', unplaced: true })
   })
 
   it('knows when the list is narrowed', () => {
@@ -65,7 +64,7 @@ describe('loadKnowledge', () => {
     expect(data.boards).toHaveLength(1)
     expect(data.loadedAt).toBeGreaterThan(0)
     expect(used).toEqual(filters)
-    expect(call).toHaveBeenCalledWith('knowledge', { query: { text: 'mat', tag_ids: ['t1'], board_id: 'b1' } })
+    expect(call).toHaveBeenCalledWith('knowledge', { query: { kind: 'doc', text: 'mat', tag_ids: ['t1'], board_id: 'b1' } })
   })
 
   it('drops a tag or board filter whose target is gone, instead of failing every reload', async () => {
@@ -77,7 +76,7 @@ describe('loadKnowledge', () => {
     const { filters } = await loadKnowledge({ ...NO_FILTERS, tag: { id: 'gone', path: 'gone' }, placement: { kind: 'board', boardId: 'gone' } })
     expect(filters.tag).toBeNull()
     expect(filters.placement).toEqual({ kind: 'any' })
-    expect(call).toHaveBeenCalledWith('knowledge', { query: {} })
+    expect(call).toHaveBeenCalledWith('knowledge', { query: { kind: 'doc' } })
   })
 
   it('places content on a board through the core command', async () => {
@@ -105,9 +104,7 @@ describe('counts and labels', () => {
     expect(tagCount(all, 'billingual')).toBe(1)
   })
 
-  it('counts kinds and unplaced items', () => {
-    expect(kindCount(all, 'doc')).toBe(1)
-    expect(kindCount(all, 'postit')).toBe(1)
+  it('counts unplaced items and labels kinds', () => {
     expect(unplacedCount(all)).toBe(1)
     expect(kindLabel('doc')).toBe('Document')
     expect(kindLabel('postit')).toBe('Note')

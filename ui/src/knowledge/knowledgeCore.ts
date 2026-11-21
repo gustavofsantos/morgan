@@ -44,22 +44,26 @@ export const placeContent = (boardId: string, contentId: string) =>
 
 export type PlacementFilter = { kind: 'any' } | { kind: 'board'; boardId: string } | { kind: 'unplaced' }
 
-/** The screen's filters. They combine: one tag, one kind, one placement, archived, and text. */
+/**
+ * The screen's filters. They combine: one tag, one placement, archived, and text. Knowledge lists
+ * documents only: a note lives on its board (#106).
+ */
 export type KnowledgeFilters = {
   text: string
   tag: TagRef | null
-  kind: KnowledgeKind | null
   placement: PlacementFilter
   archived: boolean
 }
 
-export const NO_FILTERS: KnowledgeFilters = { text: '', tag: null, kind: null, placement: { kind: 'any' }, archived: false }
+export const NO_FILTERS: KnowledgeFilters = { text: '', tag: null, placement: { kind: 'any' }, archived: false }
+
+/** Every Knowledge query asks for documents only. */
+const DOCS: KnowledgeQuery = { kind: 'doc' }
 
 export function toQuery(filters: KnowledgeFilters): KnowledgeQuery {
-  const query: KnowledgeQuery = {}
+  const query: KnowledgeQuery = { ...DOCS }
   if (filters.text.trim() !== '') query.text = filters.text
   if (filters.tag) query.tag_ids = [filters.tag.id]
-  if (filters.kind) query.kind = filters.kind
   if (filters.placement.kind === 'board') query.board_id = filters.placement.boardId
   if (filters.placement.kind === 'unplaced') query.unplaced = true
   if (filters.archived) query.archived = true
@@ -68,12 +72,12 @@ export function toQuery(filters: KnowledgeFilters): KnowledgeQuery {
 
 /** Whether anything narrows the list besides nothing at all. */
 export const isFiltered = (filters: KnowledgeFilters) =>
-  filters.text.trim() !== '' || filters.tag !== null || filters.kind !== null || filters.placement.kind !== 'any' || filters.archived
+  filters.text.trim() !== '' || filters.tag !== null || filters.placement.kind !== 'any' || filters.archived
 
 export type KnowledgeData = {
   /** What the filters match, best match first with text, otherwise most recent first. */
   items: KnowledgeItem[]
-  /** Every active item, unfiltered, for the nav counts. */
+  /** Every active document, unfiltered, for the nav counts. */
   all: KnowledgeItem[]
   tags: TagNode[]
   boards: BoardInfo[]
@@ -96,7 +100,7 @@ export async function loadKnowledge(filters: KnowledgeFilters): Promise<{ data: 
   if (placement.kind === 'board' && !boards.some((board) => board.board_id === placement.boardId)) {
     effective = { ...effective, placement: { kind: 'any' } }
   }
-  const [items, all] = await Promise.all([knowledge(toQuery(effective)), knowledge({})])
+  const [items, all] = await Promise.all([knowledge(toQuery(effective)), knowledge(DOCS)])
   return { data: { items, all, tags, boards, loadedAt: Date.now() }, filters: effective }
 }
 
@@ -104,8 +108,6 @@ export async function loadKnowledge(filters: KnowledgeFilters): Promise<{ data: 
 export function tagCount(all: readonly KnowledgeItem[], path: string): number {
   return all.filter((item) => item.tags.some((tag) => tag.path === path || tag.path.startsWith(`${path}/`))).length
 }
-
-export const kindCount = (all: readonly KnowledgeItem[], kind: KnowledgeKind) => all.filter((item) => item.kind === kind).length
 
 export const unplacedCount = (all: readonly KnowledgeItem[]) => all.filter((item) => item.placements.length === 0).length
 

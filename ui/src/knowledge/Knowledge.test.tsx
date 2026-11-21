@@ -47,7 +47,7 @@ const posting = item('d1', {
     { board_id: 'b2', node_id: 'n2' },
   ],
 })
-const idea = item('p1', { kind: 'postit', title: 'call bank', updated_at: NOW - 2 * 60 * MINUTE })
+const idea = item('p1', { title: 'call bank', updated_at: NOW - 2 * 60 * MINUTE })
 const library = [posting, idea]
 const boards = [board('b1', 'Platform finance'), board('b2', 'Ledger design', { archived_at: 5 }), board('b3', 'Roadmap')]
 
@@ -70,7 +70,7 @@ async function show(openBoard = vi.fn(), goHome = vi.fn()) {
 }
 
 describe('Knowledge', () => {
-  it('lists every doc and note with kind, tags, boards and last change', async () => {
+  it('lists every document with tags, boards and last change', async () => {
     await show()
     const rows = within(screen.getByRole('table', { name: 'Everything' })).getAllByRole('row').slice(1)
     expect(rows).toHaveLength(2)
@@ -79,16 +79,15 @@ describe('Knowledge', () => {
     expect(rows[0]?.textContent).toContain('billing/sap')
     expect(rows[0]?.textContent).toContain('Platform finance, Ledger design')
     expect(rows[0]?.textContent).toContain('edited 4 min ago')
-    expect(rows[1]?.textContent).toContain('Note')
     expect(rows[1]?.textContent).toContain('No board')
   })
 
-  it('counts items in the nav: everything, tags with descendants, kinds and unplaced', async () => {
+  it('counts documents in the nav: everything, tags with descendants and unplaced', async () => {
     await show()
     const nav = screen.getByRole('navigation', { name: 'Filters' })
     expect(within(nav).getByRole('button', { name: /Everything/ }).textContent).toContain('2')
     expect(within(nav).getByRole('button', { name: /^billing/ }).textContent).toContain('1')
-    expect(within(nav).getByRole('button', { name: /Notes/ }).textContent).toContain('1')
+    expect(within(nav).queryByRole('button', { name: /Notes/ })).toBeNull()
     expect(within(nav).getByRole('button', { name: /Not on any board/ }).textContent).toContain('1')
     fireEvent.click(within(nav).getByRole('button', { name: 'Collapse billing' }))
     expect(within(nav).queryByRole('button', { name: /^sap/ })).toBeNull()
@@ -99,8 +98,6 @@ describe('Knowledge', () => {
     const nav = screen.getByRole('navigation', { name: 'Filters' })
     fireEvent.click(within(nav).getByRole('button', { name: /^sap/ }))
     await waitFor(() => expect(load).toHaveBeenLastCalledWith({ ...NO_FILTERS, tag: { id: 't2', path: 'billing/sap' } }))
-    fireEvent.click(within(nav).getByRole('button', { name: /Documents/ }))
-    await waitFor(() => expect(load.mock.lastCall?.[0].kind).toBe('doc'))
     fireEvent.click(within(nav).getByRole('button', { name: /Not on any board/ }))
     await waitFor(() => expect(load.mock.lastCall?.[0].placement).toEqual({ kind: 'unplaced' }))
     fireEvent.change(within(nav).getByRole('combobox', { name: 'On board' }), { target: { value: 'b1' } })
@@ -117,9 +114,9 @@ describe('Knowledge', () => {
   it('a second click on a filter turns it off', async () => {
     await show()
     const nav = screen.getByRole('navigation', { name: 'Filters' })
-    fireEvent.click(within(nav).getByRole('button', { name: /Notes/ }))
-    await screen.findByRole('heading', { name: 'Notes' })
-    fireEvent.click(within(nav).getByRole('button', { name: /Notes/ }))
+    fireEvent.click(within(nav).getByRole('button', { name: /Archived/ }))
+    await screen.findByRole('heading', { name: 'Archived' })
+    fireEvent.click(within(nav).getByRole('button', { name: /Archived/ }))
     await screen.findByRole('heading', { name: 'Everything' })
     fireEvent.click(within(nav).getByRole('button', { name: /Not on any board/ }))
     await screen.findByRole('heading', { name: 'Not on any board' })
@@ -133,7 +130,7 @@ describe('Knowledge', () => {
 
   it('searches the text typed in the box', async () => {
     await show()
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search notes and documents' }), { target: { value: 'posting' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search documents' }), { target: { value: 'posting' } })
     await waitFor(() => expect(load.mock.lastCall?.[0].text).toBe('posting'))
     expect(await screen.findByRole('heading', { name: 'Matching “posting”' })).toBeTruthy()
   })
@@ -151,12 +148,12 @@ describe('Knowledge', () => {
     expect(screen.queryByRole('complementary', { name: 'Preview' })).toBeNull()
   })
 
-  it('previews an unplaced, untagged, archived note', async () => {
+  it('previews an unplaced, untagged, archived document', async () => {
     load.mockImplementation(async (filters) => ({ data: data([{ ...idea, title: ' ', archived_at: 9 }]), filters }))
     await show()
-    fireEvent.click(screen.getByRole('button', { name: /Empty note/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Untitled document/ }))
     const preview = screen.getByRole('complementary', { name: 'Preview' })
-    expect(preview.textContent).toContain('Note · Archived')
+    expect(preview.textContent).toContain('Document · Archived')
     expect(preview.textContent).toContain('No tags')
     expect(preview.textContent).toContain('Not on any board')
   })
@@ -170,10 +167,10 @@ describe('Knowledge', () => {
   it('says when the library is empty, and when nothing matches', async () => {
     load.mockImplementation(async (filters) => ({ data: data([], { all: [] }), filters }))
     render(<Knowledge openBoard={vi.fn()} goHome={vi.fn()} />)
-    expect(await screen.findByText('No notes or documents yet. Add them on a whiteboard.')).toBeTruthy()
+    expect(await screen.findByText('No documents yet. Add one on a whiteboard.')).toBeTruthy()
     cleanup()
 
-    load.mockImplementation(async (filters) => ({ data: data([]), filters: { ...filters, kind: 'doc' } }))
+    load.mockImplementation(async (filters) => ({ data: data([]), filters: { ...filters, archived: true } }))
     render(<Knowledge openBoard={vi.fn()} goHome={vi.fn()} />)
     expect(await screen.findByText('Nothing matches.')).toBeTruthy()
     load.mockImplementation(async (filters) => ({ data: data(library), filters }))
@@ -185,7 +182,7 @@ describe('Knowledge', () => {
     load.mockRejectedValueOnce(new Error('store locked'))
     render(<Knowledge openBoard={vi.fn()} goHome={vi.fn()} />)
     const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toContain('Notes and documents could not be read.')
+    expect(alert.textContent).toContain('Documents could not be read.')
     expect(alert.textContent).toContain('store locked')
     fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('table', { name: 'Everything' })).toBeTruthy()
@@ -194,7 +191,7 @@ describe('Knowledge', () => {
   it('keeps the list and shows the error when a later load fails', async () => {
     await show()
     load.mockRejectedValueOnce(new Error('disk full'))
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Filters' })).getByRole('button', { name: /Notes/ }))
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Filters' })).getByRole('button', { name: /Archived/ }))
     expect((await screen.findByRole('alert')).textContent).toBe('disk full')
     expect(screen.getByRole('table')).toBeTruthy()
   })

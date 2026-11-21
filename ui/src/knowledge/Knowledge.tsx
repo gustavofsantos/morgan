@@ -1,4 +1,4 @@
-// Knowledge: every doc and post-it across boards, filtered from the left nav and the search box,
+// Knowledge: every document, on boards or on none, filtered from the left nav and the search box,
 // with a preview of the selected item. The state is in knowledgeMachine.ts and the core calls in
 // knowledgeCore.ts; this file renders and sends events.
 import { useActorRef, useSelector } from '@xstate/react'
@@ -11,7 +11,6 @@ import { navIndentPx } from '../tags/tagLabel'
 import {
   boardsOf,
   isFiltered,
-  kindCount,
   kindLabel,
   loadKnowledge,
   placeContent,
@@ -39,15 +38,9 @@ const knowledgeLogic = knowledgeMachine.provide({
 /** The error text without the `Error: ` prefix that `String(error)` adds. */
 const plainError = (message: string) => message.replace(/^Error: /, '')
 
-const KINDS: { kind: KnowledgeKind; label: string }[] = [
-  { kind: 'postit', label: 'Notes' },
-  { kind: 'doc', label: 'Documents' },
-]
-
 function titleOf(filters: KnowledgeFilters, data: KnowledgeData): string {
   if (filters.archived) return 'Archived'
   if (filters.tag) return `#${filters.tag.path}`
-  if (filters.kind) return filters.kind === 'doc' ? 'Documents' : 'Notes'
   const placement = filters.placement
   if (placement.kind === 'unplaced') return 'Not on any board'
   if (placement.kind === 'board') {
@@ -86,10 +79,10 @@ export function Knowledge({ openBoard, goHome }: { openBoard: (boardId: string) 
       <header className="home__header">
         <SectionNav current="knowledge" onNavigate={goHome} />
         <label className="knowledge__search">
-          <span className="visually-hidden">Search notes and documents</span>
+          <span className="visually-hidden">Search documents</span>
           <input
             type="search"
-            placeholder="Search notes and documents"
+            placeholder="Search documents"
             value={filters.text}
             onChange={(event) => send({ type: 'TEXT', text: event.currentTarget.value })}
           />
@@ -131,14 +124,6 @@ export function Knowledge({ openBoard, goHome }: { openBoard: (boardId: string) 
               </li>
             ))}
           </ul>
-          <p className="home-nav__heading">Kind</p>
-          {KINDS.map(({ kind, label }) => (
-            <div key={kind}>
-              {navItem(label, kindCount(data.all, kind), filters.kind === kind, () =>
-                send({ type: 'FILTER', filters: { kind: filters.kind === kind ? null : kind } }),
-              )}
-            </div>
-          ))}
           <p className="home-nav__heading">Placement</p>
           {navItem('Not on any board', unplacedCount(data.all), filters.placement.kind === 'unplaced', () =>
             send({ type: 'FILTER', filters: { placement: filters.placement.kind === 'unplaced' ? { kind: 'any' } : { kind: 'unplaced' } } }),
@@ -168,7 +153,7 @@ export function Knowledge({ openBoard, goHome }: { openBoard: (boardId: string) 
           {error && !neverLoaded ? <p className="home__error" role="alert">{plainError(error)}</p> : null}
           {neverLoaded ? (
             <div className="home-empty home-empty--error" role="alert">
-              <p className="home-empty__text">Notes and documents could not be read.</p>
+              <p className="home-empty__text">Documents could not be read.</p>
               <p className="home-empty__detail">{plainError(error)}</p>
               <button type="button" className="home-empty__action" onClick={() => send({ type: 'RETRY' })}>
                 Try again
@@ -220,7 +205,7 @@ function EmptyList({ library, filtered, onEverything }: { library: number; filte
   if (library === 0 && !filtered) {
     return (
       <div className="home-empty">
-        <p className="home-empty__text">No notes or documents yet. Add them on a whiteboard.</p>
+        <p className="home-empty__text">No documents yet. Add one on a whiteboard.</p>
       </div>
     )
   }
