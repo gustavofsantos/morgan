@@ -10,18 +10,21 @@
 
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
+use automerge::AutoCommit;
+
+use crate::library::{index_board, index_content};
 use crate::tags::{self, TagIndex};
 use crate::{Result, Store, replay_doc};
 
 /// Bump when a derived table's shape or the rules that fill it change. The next catch-up then
 /// drops every derived table and rebuilds from `seq` 0.
-pub(crate) const INDEX_VERSION: i64 = 1;
+pub(crate) const INDEX_VERSION: i64 = 2;
 
 const INDEX_VERSION_KEY: &str = "index_version";
 const INDEXED_SEQ_KEY: &str = "indexed_seq";
 
 /// Every derived table. A rebuild drops them all; add new ones here and in `DERIVED_SCHEMA`.
-const DERIVED_TABLES: &[&str] = &["taggings", "tag_paths"];
+const DERIVED_TABLES: &[&str] = &["taggings", "tag_paths", "library", "placements", "search"];
 
 const DERIVED_SCHEMA: &str = "
     CREATE TABLE tag_paths (
@@ -38,6 +41,25 @@ const DERIVED_SCHEMA: &str = "
       PRIMARY KEY (target_id, tag_id)
     );
     CREATE INDEX taggings_by_tag ON taggings (tag_id);
+    CREATE TABLE library (
+      content_id TEXT NOT NULL UNIQUE,
+      kind TEXT NOT NULL,
+      title TEXT NOT NULL,
+      updated_at INTEGER NOT NULL,
+      archived_at INTEGER
+    );
+    CREATE INDEX library_by_updated ON library (updated_at);
+    CREATE TABLE placements (
+      content_id TEXT NOT NULL,
+      board_id TEXT NOT NULL,
+      node_id TEXT NOT NULL,
+      PRIMARY KEY (board_id, node_id)
+    );
+    CREATE INDEX placements_by_content ON placements (content_id);
+    -- Rows share their rowid with `library`, so a doc's search row is found without a scan.
+    CREATE VIRTUAL TABLE search USING fts5 (
+      title, body, tokenize = 'unicode61 remove_diacritics 2'
+    );
 ";
 
 /// The kinds of doc that carry `tag_ids` and get taggings.
@@ -91,25 +113,33 @@ fn catch_up(tx: &Transaction<'_>) -> Result<()> {
             .collect::<std::result::Result<_, _>>()?
     };
     let index = tags::load_index(tx)?;
-    if touched.iter().any(|(_, kind)| kind == "tags") {
-        // A tag change (a merge, an archive, a move) can change the taggings of items whose docs
-        // were not touched, so the tree and every item are recomputed.
+    let tags_changed = touched.iter().any(|(_, kind)| kind == "tags");
+    // A tag change (a merge, an archive, a move) can change the taggings of items whose docs
+    // were not touched, so the tree and every item's taggings are recomputed. The library,
+    // placements and search rows depend only on the doc itself, so only touched docs redo them.
+    let items: Vec<(String, String)> = if tags_changed {
         tags::write_tag_paths(tx, &index)?;
         tx.execute("DELETE FROM taggings", [])?;
-        let items: Vec<(String, String)> = {
-            let mut statement = tx.prepare(&format!(
-                "SELECT id, kind FROM docs WHERE kind IN {ITEM_KINDS} ORDER BY id"
-            ))?;
-            statement
-                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
-                .collect::<std::result::Result<_, _>>()?
-        };
-        for (id, kind) in items {
-            index_item(tx, &index, &id, &kind)?;
-        }
+        let mut statement = tx.prepare(&format!(
+            "SELECT id, kind FROM docs WHERE kind IN {ITEM_KINDS} ORDER BY id"
+        ))?;
+        statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<std::result::Result<_, _>>()?
     } else {
-        for (id, kind) in touched.iter().filter(|(_, kind)| is_item_kind(kind)) {
-            index_item(tx, &index, id, kind)?;
+        touched
+            .iter()
+            .filter(|(_, kind)| is_item_kind(kind))
+            .cloned()
+            .collect()
+    };
+    let touched_ids: std::collections::HashSet<&str> =
+        touched.iter().map(|(id, _)| id.as_str()).collect();
+    for (id, kind) in &items {
+        let doc = replay_doc(tx, id)?;
+        index_taggings(tx, &index, id, kind, &doc)?;
+        if touched_ids.contains(id.as_str()) {
+            index_doc(tx, id, kind, doc)?;
         }
     }
     set_meta(tx, INDEXED_SEQ_KEY, &latest.to_string())?;
@@ -117,10 +147,15 @@ fn catch_up(tx: &Transaction<'_>) -> Result<()> {
 }
 
 /// Recomputes one item's taggings from its `tag_ids`, resolved through merges.
-fn index_item(tx: &Transaction<'_>, index: &TagIndex, id: &str, kind: &str) -> Result<()> {
+fn index_taggings(
+    tx: &Transaction<'_>,
+    index: &TagIndex,
+    id: &str,
+    kind: &str,
+    doc: &AutoCommit,
+) -> Result<()> {
     tx.execute("DELETE FROM taggings WHERE target_id = ?1", [id])?;
-    let doc = replay_doc(tx, id)?;
-    for tag_id in tags::read_item_tag_ids(&doc) {
+    for tag_id in tags::read_item_tag_ids(doc) {
         if let Some(resolved) = index.resolve(&tag_id) {
             tx.execute(
                 "INSERT OR IGNORE INTO taggings (target_id, target_kind, tag_id) VALUES (?1, ?2, ?3)",
@@ -129,6 +164,15 @@ fn index_item(tx: &Transaction<'_>, index: &TagIndex, id: &str, kind: &str) -> R
         }
     }
     Ok(())
+}
+
+/// Recomputes a touched item's own rows: placements for a board, library and search for content.
+fn index_doc(tx: &Transaction<'_>, id: &str, kind: &str, doc: AutoCommit) -> Result<()> {
+    if kind == "board" {
+        index_board(tx, id, doc)
+    } else {
+        index_content(tx, id, doc)
+    }
 }
 
 /// Rebuilds from scratch when the index version differs or a derived table is missing.

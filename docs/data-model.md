@@ -80,11 +80,11 @@ doc (Automerge)
 
 | Table        | Columns                                  |
 |--------------|------------------------------------------|
-| `placements` | content_id, board_id, node_id            |
-| `library`    | content_id, kind, title, updated_at, archived_at |
+| `placements` | content_id, board_id, node_id (active nodes, on any board, archived boards included) |
+| `library`    | content_id, kind, title, updated_at, archived_at (docs and post-its, archived included) |
 | `tag_paths`  | tag_id, parent_id, path (`billing/sap`)  |
 | `taggings`   | target_id, target_kind, tag_id           |
-| `search`     | FTS5: content_id, title, body text       |
+| `search`     | FTS5: title, body text; rowid = `library` rowid |
 
 ## Settings (not in SQLite)
 
@@ -114,6 +114,10 @@ Settings are a TOML file, `~/.config/morgan/config.toml`, shared by the app and 
   (or a tag under an archived one) drops out of the index but keeps its id in the item's `tag_ids`,
   so unarchiving restores it. Meta keys: `index_version`, `indexed_seq`, `tags_doc` (the id of the
   one tags doc).
+- **Library and search.** A touched doc or post-it rewrites its `library` and `search` rows; a
+  touched board rewrites its `placements`. A doc's body is its active blocks' text and table cells; a
+  post-it's is its whole text. Search uses `unicode61` with diacritics removed, and every query word
+  matches as a quoted prefix, so user input is never read as FTS5 syntax.
 - **Timestamps.** Each doc stores `created_at`; `updated_at` comes from its last Automerge change.
 
 Fractional keys use ASCII digits ordered as `!0–9A–Za–z`. Keys never end in `!`, which leaves

@@ -1,0 +1,315 @@
+use std::time::{Duration, Instant};
+
+use automerge::{ROOT, transaction::Transactable};
+
+use super::*;
+use crate::blocks::BlockType;
+use crate::board::{Board, Content, NodeKind, OpenedBoard, map_at};
+use crate::library::LibraryItem;
+
+fn open_store(dir: &tempfile::TempDir) -> Store {
+    Store::open(&dir.path().join("s.sqlite3")).unwrap()
+}
+
+/// A saved board holding one node of `kind`. Returns (board id, node id, content id).
+fn save_board_with(store: &mut Store, kind: NodeKind, text: &str) -> (String, String, String) {
+    let mut opened = OpenedBoard {
+        board: Board::create("Board").unwrap(),
+        contents: Default::default(),
+    };
+    let (node_id, content_id) = opened.create_node(kind, text, 0.0, 0.0).unwrap();
+    let board_id = opened.board.id().to_owned();
+    store.save(&mut opened).unwrap();
+    (board_id, node_id, content_id)
+}
+
+fn add_paragraph(store: &mut Store, doc_id: &str, text: &str) -> String {
+    store
+        .edit_doc(doc_id, None, |content| {
+            content.insert_block(None, BlockType::Paragraph, text)
+        })
+        .unwrap()
+        .0
+}
+
+fn ids(items: &[LibraryItem]) -> Vec<&str> {
+    items.iter().map(|item| item.content_id.as_str()).collect()
+}
+
+#[test]
+fn library_lists_docs_and_post_its_with_title_kind_and_change_time() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open_store(&dir);
+    let (_, _, doc) = save_board_with(&mut store, NodeKind::Doc, "Invoice runbook");
+    let (_, _, postit) = save_board_with(&mut store, NodeKind::PostIt, "call bank\nabout fees");
+
+    let items = store.library().unwrap();
+    assert_eq!(items.len(), 2, "boards are not library items");
+    let doc_item = items.iter().find(|item| item.content_id == doc).unwrap();
+    assert_eq!(doc_item.kind, "doc");
+    assert_eq!(doc_item.title, "Invoice runbook");
+    assert!(doc_item.updated_at > 0);
+    assert_eq!(doc_item.archived_at, None);
+    let postit_item = items.iter().find(|item| item.content_id == postit).unwrap();
+    assert_eq!(postit_item.kind, "postit");
+    assert_eq!(postit_item.title, "call bank");
+}
+
+#[test]
+fn search_matches_title_body_and_table_cells_by_word_prefix_ignoring_accents() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open_store(&dir);
+    let (_, _, doc) = save_board_with(&mut store, NodeKind::Doc, "Reunião de orçamento");
+    add_paragraph(&mut store, &doc, "Discuss the SAP ledger migration");
+    let (_, _, table_doc) = save_board_with(&mut store, NodeKind::Doc, "Vendors");
+    store
+        .edit_doc(&table_doc, None, |content| {
+            let table = content.insert_block(None, BlockType::Table, "")?;
+            let column = content.add_table_column(&table)?;
+            let row = content.insert_table_row(&table, None)?;
+            content.replace_table_cell(&table, &row, &column, 0, 0, "Acme Corporation")
+        })
+        .unwrap();
+    let (_, _, postit) = save_board_with(&mut store, NodeKind::PostIt, "todo\nreconcile ledger");
+
+    assert_eq!(ids(&store.search("reuniao", 10).unwrap()), [doc.as_str()]);
+    assert_eq!(ids(&store.search("ORÇA", 10).unwrap()), [doc.as_str()]);
+    assert_eq!(ids(&store.search("migra", 10).unwrap()), [doc.as_str()]);
+    assert_eq!(
+        ids(&store.search("acme", 10).unwrap()),
+        [table_doc.as_str()]
+    );
+    assert_eq!(
+        ids(&store.search("reconcile", 10).unwrap()),
+        [postit.as_str()]
+    );
+    // Every word must match.
+    assert_eq!(
+        ids(&store.search("ledger sap", 10).unwrap()),
+        [doc.as_str()]
+    );
+    let both = store.search("ledger", 10).unwrap();
+    assert_eq!(both.len(), 2);
+    assert_eq!(store.search("ledger", 1).unwrap().len(), 1);
+}
+
+#[test]
+fn a_title_match_ranks_above_a_body_match() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open_store(&dir);
+    let (_, _, body) = save_board_with(&mut store, NodeKind::Doc, "Notes");
+    add_paragraph(&mut store, &body, "the budget for next year");
+    let (_, _, title) = save_board_with(&mut store, NodeKind::Doc, "Budget");
+
+    assert_eq!(
+        ids(&store.search("budget", 10).unwrap()),
+        [title.as_str(), body.as_str()]
+    );
+}
+
+#[test]
+fn search_reads_query_syntax_as_plain_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open_store(&dir);
+    let (_, _, doc) = save_board_with(&mut store, NodeKind::Doc, "a:b \"quoted\" -x AND NOT");
+
+    for query in [
+        "foo\"",
+        "\"",
+        "-x",
+        "a:b",
+        "AND",
+        "NOT",
+        "OR",
+        "*",
+        "(",
+        "title:x",
+        "^a",
+        "NEAR(a b)",
+    ] {
+        store
+            .search(query, 10)
+            .unwrap_or_else(|err| panic!("query {query:?} failed: {err}"));
+    }
+    assert_eq!(
+        ids(&store.search("\"quoted\"", 10).unwrap()),
+        [doc.as_str()]
+    );
+    assert_eq!(ids(&store.search("AND NOT", 10).unwrap()), [doc.as_str()]);
+    assert!(store.search("", 10).unwrap().is_empty());
+    assert!(store.search("   ", 10).unwrap().is_empty());
+}
+
+#[test]
+fn an_edit_replaces_the_old_text_in_search() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open_store(&dir);
+    let (_, _, doc) = save_board_with(&mut store, NodeKind::Doc, "Plan");
+    let block = add_paragraph(&mut store, &doc, "draft");
+    assert_eq!(store.search("draft", 10).unwrap().len(), 1);
+
+    store
+        .edit_doc(&doc, None, |content| {
+            content.replace_text(&block, 0, 5, "final")
+        })
+        .unwrap();
+    assert!(store.search("draft", 10).unwrap().is_empty());
+    assert_eq!(ids(&store.search("final", 10).unwrap()), [doc.as_str()]);
+
+    store
+        .edit_doc(&doc, None, |content| content.archive_block(&block))
+        .unwrap();
+    assert!(store.search("final", 10).unwrap().is_empty());
+}
+
+#[test]
+fn archiving_a_doc_sets_archived_at_and_keeps_it_searchable() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open_store(&dir);
+    let (_, _, doc) = save_board_with(&mut store, NodeKind::Doc, "Old plan");
+
+    store
+        .edit_doc(&doc, None, |content| {
+            content
+                .tracked_mut()
+                .doc_mut()
+                .put(ROOT, "archived_at", 42)?;
+            Ok(())
+        })
+        .unwrap();
+    let hits = store.search("old", 10).unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].archived_at, Some(42));
+}
+
+#[test]
+fn placements_follow_nodes_across_boards() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open_store(&dir);
+    let (board, node, doc) = save_board_with(&mut store, NodeKind::Doc, "Shared");
+    let copy = store.duplicate_board(&board).unwrap();
+
+    let placements = store.placements_of(&doc).unwrap();
+    let boards: Vec<&str> = placements.iter().map(|p| p.board_id.as_str()).collect();
+    assert_eq!(boards, [board.as_str(), copy.id.as_str()]);
+    assert_eq!(placements[0].node_id, node);
+
+    store
+        .edit_board(&board, |b| {
+            let doc = b.tracked_mut().doc_mut();
+            let nodes = map_at(doc, &ROOT, "nodes")?;
+            let entry = map_at(doc, &nodes, &node)?;
+            doc.put(&entry, "archived_at", 1)?;
+            Ok(())
+        })
+        .unwrap();
+    let placements = store.placements_of(&doc).unwrap();
+    assert_eq!(placements.len(), 1);
+    assert_eq!(placements[0].board_id, copy.id);
+    // Archiving a node never removes the content from the library.
+    assert!(
+        store
+            .library()
+            .unwrap()
+            .iter()
+            .any(|item| item.content_id == doc)
+    );
+}
+
+#[test]
+fn a_promoted_post_it_becomes_a_doc_and_keeps_its_placements() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open_store(&dir);
+    let (board, _, postit) = save_board_with(&mut store, NodeKind::PostIt, "Idea\nmore detail");
+    assert_eq!(store.search("idea", 10).unwrap()[0].kind, "postit");
+
+    store.promote_postit(&postit).unwrap();
+    let hits = store.search("detail", 10).unwrap();
+    assert_eq!(ids(&hits), [postit.as_str()]);
+    assert_eq!(hits[0].kind, "doc");
+    assert_eq!(hits[0].title, "Idea");
+    let placements = store.placements_of(&postit).unwrap();
+    assert_eq!(placements.len(), 1);
+    assert_eq!(placements[0].board_id, board);
+}
+
+#[test]
+fn a_tag_change_and_a_doc_edit_in_one_catch_up_both_land() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open_store(&dir);
+    let (_, _, doc) = save_board_with(&mut store, NodeKind::Doc, "Runbook");
+    store.catch_up_index().unwrap();
+
+    let tag = store.create_tag(None, "ops").unwrap();
+    store.apply_tag(&doc, &tag).unwrap();
+    add_paragraph(&mut store, &doc, "restart the worker");
+    // Tag creation runs its own catch-up; make sure the pending rows mix a tags change too.
+    store.rename_tag(&tag, "operations").unwrap();
+    add_paragraph(&mut store, &doc, "then page oncall");
+
+    assert_eq!(
+        ids(&store.search("oncall worker", 10).unwrap()),
+        [doc.as_str()]
+    );
+    assert_eq!(store.tag_items(&tag).unwrap()[0].target_id, doc);
+}
+
+#[test]
+fn a_second_process_finds_new_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("s.sqlite3");
+    let mut writer = Store::open(&path).unwrap();
+    let mut reader = Store::open(&path).unwrap();
+    assert!(reader.search("hello", 10).unwrap().is_empty());
+
+    let (_, _, doc) = save_board_with(&mut writer, NodeKind::Doc, "Hello there");
+    assert_eq!(ids(&reader.search("hello", 10).unwrap()), [doc.as_str()]);
+}
+
+/// Target from ⌘K: under 50 ms on a library of a few thousand docs. The bound here is loose so
+/// coverage instrumentation does not make it flaky; release timings go in the issue.
+#[test]
+fn search_over_thousands_of_docs_is_fast() {
+    const DOCS: usize = 3000;
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open_store(&dir);
+    let words = [
+        "ledger", "invoice", "travel", "budget", "roadmap", "hiring", "vendor",
+    ];
+    // Content docs stored straight into the log in one transaction: placing thousands of nodes on
+    // a board is quadratic and far too slow for a test.
+    {
+        let tx = store.conn.transaction().unwrap();
+        let mut appended = crate::Appended::default();
+        for i in 0..DOCS {
+            let title = format!("{} note {i}", words[i % words.len()]);
+            let mut content = Content::create(NodeKind::Doc, &title).unwrap();
+            let body = format!(
+                "Paragraph about {} and {} with some filler text number {i}",
+                words[(i + 1) % words.len()],
+                words[(i + 3) % words.len()]
+            );
+            content
+                .insert_block(None, BlockType::Paragraph, &body)
+                .unwrap();
+            crate::append_changes(&tx, content.tracked_mut(), "doc", &mut appended).unwrap();
+        }
+        tx.commit().unwrap();
+    }
+    store.catch_up_index().unwrap();
+
+    let mut slowest = Duration::ZERO;
+    for query in ["ledger", "inv", "budget hiring", "note 2999", "nothing"] {
+        let started = Instant::now();
+        let hits = store.search(query, 50).unwrap();
+        slowest = slowest.max(started.elapsed());
+        if query != "nothing" {
+            assert!(!hits.is_empty(), "{query} found nothing");
+        }
+    }
+    eprintln!("slowest search over {DOCS} docs: {slowest:?}");
+    assert!(
+        slowest < Duration::from_millis(250),
+        "slowest search took {slowest:?}"
+    );
+}

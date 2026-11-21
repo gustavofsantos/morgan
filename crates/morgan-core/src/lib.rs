@@ -18,6 +18,7 @@ pub mod boards;
 pub mod fractional;
 mod indexer;
 pub mod item_tags;
+pub mod library;
 mod live_log;
 pub mod presence;
 pub mod settings;
@@ -688,3 +689,6 @@ mod untagged_tests;
 
 #[cfg(test)]
 mod item_tags_tests;
+
+#[cfg(test)]
+mod library_tests;

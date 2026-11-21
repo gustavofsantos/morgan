@@ -5,6 +5,17 @@ use automerge::{ROOT, transaction::Transactable};
 
 type TagPathRow = (String, Option<String>, String);
 type TaggingRow = (String, String, String);
+type LibraryRow = (String, String, String, i64, Option<i64>);
+type PlacementRow = (String, String, String);
+/// `(content_id, title, body)`, keyed by content id because rowids depend on indexing order.
+type SearchRow = (String, String, String);
+type DerivedRows = (
+    Vec<TagPathRow>,
+    Vec<TaggingRow>,
+    Vec<LibraryRow>,
+    Vec<PlacementRow>,
+    Vec<SearchRow>,
+);
 
 fn open_store(dir: &tempfile::TempDir) -> Store {
     Store::open(&dir.path().join("s.sqlite3")).unwrap()
@@ -22,7 +33,7 @@ fn save_doc(store: &mut Store, title: &str) -> String {
 }
 
 /// The derived rows, in a fixed order, as the indexer left them.
-fn derived_rows(store: &Store) -> (Vec<TagPathRow>, Vec<TaggingRow>) {
+fn derived_rows(store: &Store) -> DerivedRows {
     let paths: Vec<TagPathRow> = {
         let mut statement = store
             .conn
@@ -59,7 +70,53 @@ fn derived_rows(store: &Store) -> (Vec<TagPathRow>, Vec<TaggingRow>) {
             .map(|row| row.unwrap())
             .collect()
     };
-    (paths, taggings)
+    let library = query_rows(
+        store,
+        "SELECT content_id, kind, title, updated_at, archived_at FROM library ORDER BY content_id",
+        |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get(3)?,
+                row.get(4)?,
+            ))
+        },
+    );
+    let placements = query_rows(
+        store,
+        "SELECT content_id, board_id, node_id FROM placements ORDER BY board_id, node_id",
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+    );
+    let search = query_rows(
+        store,
+        "SELECT l.content_id, s.title, s.body FROM search s JOIN library l ON l.rowid = s.rowid
+         ORDER BY l.content_id",
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+    );
+    let search_count: i64 = store
+        .conn
+        .query_row("SELECT COUNT(*) FROM search", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(
+        search_count as usize,
+        search.len(),
+        "a search row has no library row"
+    );
+    (paths, taggings, library, placements, search)
+}
+
+fn query_rows<T>(
+    store: &Store,
+    sql: &str,
+    read: impl FnMut(&rusqlite::Row<'_>) -> rusqlite::Result<T>,
+) -> Vec<T> {
+    let mut statement = store.conn.prepare(sql).unwrap();
+    statement
+        .query_map([], read)
+        .unwrap()
+        .map(|row| row.unwrap())
+        .collect()
 }
 
 fn watermark(store: &Store) -> i64 {
@@ -95,7 +152,7 @@ fn watermark_follows_the_log_and_derived_rows_match_the_tree() {
     store.catch_up_index().unwrap();
     assert_eq!(watermark(&store), store.latest_change_seq().unwrap());
 
-    let (paths, taggings) = derived_rows(&store);
+    let (paths, taggings, ..) = derived_rows(&store);
     let path_of: Vec<&str> = paths.iter().map(|row| row.2.as_str()).collect();
     assert_eq!(
         path_of.len(),
@@ -140,7 +197,7 @@ fn dropped_derived_tables_are_rebuilt_from_zero() {
 
     store
         .conn
-        .execute_batch("DROP TABLE taggings; DROP TABLE tag_paths;")
+        .execute_batch("DROP TABLE taggings; DROP TABLE tag_paths; DROP TABLE search;")
         .unwrap();
     store.catch_up_index().unwrap();
     assert_eq!(derived_rows(&store), expected);
