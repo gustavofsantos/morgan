@@ -215,8 +215,9 @@ of three runs. WKWebView remains untested.
 
 ### Native viewport on Linux (#89)
 
-The production UI bundle ran in Tauri's WebKitGTK 2.52.6 on Linux on an i5-1135G7. It used a
-1280 × 800 app window on Xvfb with software rendering. Each gesture sent 120 X11 wheel steps
+The production UI bundle ran in a debug Tauri host with Rust telemetry enabled, using WebKitGTK
+2.52.6 on Linux on an i5-1135G7. It used a 1280 × 800 app window on Xvfb with software rendering.
+Each gesture sent 120 X11 wheel steps
 (Ctrl+wheel for zoom) about 17 ms apart, over bare canvas. At 10% the pan started with the full
 500-node, 300-connection board in view. The probe counted animation-frame intervals and checked
 that the world transform changed during each gesture.
@@ -233,5 +234,41 @@ physical presentation times. Restoring `will-change: transform` on the world did
 pan (p95 36 ms). Neither disabling the dot grid (p95 43 ms) nor removing the connection layer
 (p95 35 ms) fixed it. Hiding all card interiors and connection labels raised the callback rate to
 62 per second (p95 19 ms), but hiding only card text and icons was not enough. These were diagnostic
-runs; the viewport rendering is unchanged. Accelerated WebKitGTK and WKWebView measurements are
-pending.
+runs; the viewport rendering is unchanged.
+
+### Linux release retest with and without GPU acceleration (#89)
+
+`pnpm tauri build --no-bundle --ci -- --locked` built the release executable, but the stock build
+showed “Board could not open”: WebKitGTK's `script-src` blocked compilation of Automerge's
+WebAssembly. The benchmark used a release build of the same source with a temporary CSP override
+that allowed `'wasm-unsafe-eval'`. The product configuration was not changed. Rust and UI dev
+telemetry were off. A WebKit user script collected frame intervals without changing the UI bundle.
+
+The retest used the same i5-1135G7, WebKitGTK 2.52.6, 1280 × 800 window, and X11 input as above.
+The GPU runs used Xwayland on a headless 60 Hz Weston output with Mesa 26.0.8 and Intel Iris Xe.
+WebKit's DRM render counter advanced during both GPU runs. In the software control on the same
+Xwayland session, WebKit did no GPU rendering; Weston still used the GPU to composite the window.
+
+Each viewport run sent 120 wheel steps per gesture. The table shows mean animation callbacks per
+second and p95 callback interval. The first and last columns summarize two runs each; the middle
+column is one control run. Callback rates, including rates above 60, are not display FPS.
+
+| Gesture | Xvfb software | Xwayland WebView software | Xwayland WebView GPU |
+| --- | --- | --- | --- |
+| Pan at 100% | 76–77/s, 17 ms | 76/s, 17 ms | 60–61/s, 18–19 ms |
+| Zoom from 100% | 87–88/s, 19–20 ms | 89/s, 18 ms | 35–37/s, 94–96 ms |
+| Pan at 10% | 36–39/s, 35–40 ms | 36/s, 40 ms | 62/s, 17 ms |
+| Zoom from 10% | 56–58/s, 36–42 ms | 61/s, 34 ms | 41–49/s, 39–48 ms |
+
+One diagnostic run per Xwayland configuration reversed the zoom every wheel step rather than
+every three steps. From 100%, GPU zoom reached 60 callbacks/s at 19 ms p95 (software: 16 ms p95).
+From 10%, GPU zoom still ran at 42 callbacks/s and 46 ms p95 (software: 36 ms p95).
+
+Expanded editor typing used 200 verified X11 keystrokes per run in the same 500-block document.
+The timer measured keydown to a task after the next animation frame.
+
+| WebView configuration | Per-run median | Per-run p95 |
+| --- | --- | --- |
+| Xvfb software | 11 / 8 ms | 19 / 13 ms |
+| Xwayland WebView software | 9 ms | 14 ms |
+| Xwayland WebView GPU | 13 / 12 ms | 19 / 19 ms |
