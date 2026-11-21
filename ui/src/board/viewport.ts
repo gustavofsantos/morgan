@@ -137,3 +137,14 @@ export const viewportMachine = setup({
     },
   },
 })
+
+/** The view each board was last left at, kept in memory for this session. */
+const leftViews = new Map<string, View>()
+
+export function leftView(boardId: string): View | undefined {
+  return leftViews.get(boardId)
+}
+
+export function rememberLeftView(boardId: string, view: View): void {
+  leftViews.set(boardId, view)
+}

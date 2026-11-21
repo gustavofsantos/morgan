@@ -71,7 +71,7 @@ its cursor, applies them to its replicas and redraws. The indexer follows the sa
 
 ## UI conventions (`ui/src/board/`)
 
-- **Machines** hold interaction state, one per concern (`selection`, `viewport`, `connections`, `labelEditor`, `saveMachine`, `boardLoader`), named `<concern>.ts` with a `<concern>.test.ts` that runs without the DOM. Side effects are machine actions or actors, never `useEffect`.
+- **Machines** hold interaction state, one per concern (`selection`, `viewport`, `connections`, `labelEditor`, `saveMachine`, `boardLoader`, `boardSwitcher`), named `<concern>.ts` with a `<concern>.test.ts` that runs without the DOM. Side effects are machine actions or actors, never `useEffect`.
 - **Components** (`.tsx`) render and wire events to machines. Domain rules and CRDT writes live in plain `.ts` files: `commandRules.ts` (pure decisions for Enter, Delete, undo, double-click: no DOM, unit-tested), `commands.ts` (reads state, applies the decision), `gestures.ts` (pointer/DOM routing, `bindViewport`), `replicas.ts` (writes).
 - **Replica is the data source.** Components derive nodes and edges from the replica snapshot (`useMemo` on `board.doc`); no second copy in React state.
 - **One way to the core:** `core.ts` is the only module that calls `invoke` for board data. A new transport replaces it.

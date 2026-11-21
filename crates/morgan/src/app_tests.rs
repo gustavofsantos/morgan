@@ -38,7 +38,7 @@ fn saving_or_polling_before_a_board_is_open_is_refused() {
 #[test]
 fn a_change_saved_by_the_ui_is_stored_and_a_bad_payload_is_rejected() {
     let (_dir, state) = state();
-    let snapshot = open_board(&state).unwrap();
+    let snapshot = open_board_snapshot(&state, None).unwrap();
     let bytes = BASE64.decode(&snapshot.board).unwrap();
     let mut ui = AutoCommit::load(&bytes).unwrap();
     let before = ui.get_heads();
@@ -69,7 +69,7 @@ fn a_change_saved_by_the_ui_is_stored_and_a_bad_payload_is_rejected() {
 #[test]
 fn polling_returns_the_cursor_and_counts_ticks() {
     let (_dir, state) = state();
-    let snapshot = open_board(&state).unwrap();
+    let snapshot = open_board_snapshot(&state, None).unwrap();
     // The cursor is read before the first open creates the default board, so the
     // first poll may replay those rows; the next one, from the new cursor, is quiet.
     let first = poll(&state, &snapshot.board_id, snapshot.cursor).unwrap();
@@ -131,4 +131,38 @@ fn settings_follow_the_file_and_polling_reports_only_changes() {
     let polled = state.poll_settings(saved.revision).unwrap().unwrap();
     assert!(polled.view.error.is_some());
     assert!(state.update_settings(SettingsUpdate::default()).is_err());
+}
+
+#[test]
+fn the_switcher_creates_edits_and_opens_boards_and_the_last_opened_one_comes_back() {
+    let (_dir, state) = state();
+    let launch = open_board_snapshot(&state, None).unwrap().board_id;
+
+    let roadmap = state.create_board("Roadmap".to_owned()).unwrap();
+    let renamed = state
+        .rename_board(roadmap.board_id.clone(), "Q3".to_owned())
+        .unwrap();
+    let pinned = state
+        .set_board_pinned(roadmap.board_id.clone(), true)
+        .unwrap();
+    let archived = state
+        .set_board_archived(roadmap.board_id.clone(), true)
+        .unwrap();
+    assert_eq!(renamed.title, "Q3");
+    assert!(pinned.pinned);
+    assert!(archived.archived_at.is_some());
+    assert_eq!(state.list_boards().unwrap().len(), 2);
+
+    let opened = state.open_board(roadmap.board_id.clone()).unwrap();
+    assert_eq!(opened.board_id, roadmap.board_id);
+    assert_eq!(
+        state.open_default_board().unwrap().board_id,
+        roadmap.board_id
+    );
+    assert_ne!(launch, roadmap.board_id);
+    assert!(
+        state
+            .rename_board(roadmap.board_id, "  ".to_owned())
+            .is_err()
+    );
 }

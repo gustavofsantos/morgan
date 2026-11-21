@@ -8,7 +8,8 @@ import type { BoardReplicas } from './replicas'
 import { useBoardSession } from './useBoard'
 import { bindViewport, INITIAL_VIEW } from './gestures'
 import { useElementBinding } from './elementBinding'
-import { viewportMachine } from './viewport'
+import { leftView, rememberLeftView, viewportMachine } from './viewport'
+import { BoardSwitcher } from './BoardSwitcher'
 import { Toolbar, ZoomLabel } from './Toolbar'
 import { NodeView } from './NodeView'
 import { applyCommand, bindCommandKeys, bindPlacement, boardState } from './commands'
@@ -22,15 +23,46 @@ function selectCommentTarget() {
   window.dispatchEvent(new Event('morgan-comment-select'))
 }
 
-export function Board({ replicas, grid = true }: { replicas: BoardReplicas; grid?: boolean }) {
+/** Default for `onSwitchBoard`: without a loader, switching does nothing. */
+const keepBoard = () => undefined
+
+export function Board({
+  replicas,
+  grid = true,
+  onSwitchBoard = keepBoard,
+  notice = '',
+}: {
+  replicas: BoardReplicas
+  grid?: boolean
+  /** Opens another board in place of this one. */
+  onSwitchBoard?: (boardId: string) => void
+  /** Why the last switch did not happen. */
+  notice?: string
+}) {
   const { doc, saveError } = useBoardSession(replicas)
+  const boardId = replicas.snapshot().id
   const nodes = useMemo(() => readNodes(doc), [doc])
   const selection = useActorRef(selectionMachine)
   const connections = useActorRef(connectionsMachine)
   const focus = useActorRef(focusMachine)
   const focusState = useSelector(focus, ({ context }) => context)
   const openFocus = useCallback((id: string, animate = false) => focus.send({ type: 'OPEN', id, animate }), [focus])
-  const actor = useActorRef(viewportMachine, { input: { view: INITIAL_VIEW } })
+  const actor = useActorRef(viewportMachine, { input: { view: leftView(boardId) ?? INITIAL_VIEW } })
+  // Records the view on each change, so switching away and back lands where the board was left.
+  // An external-store subscription, not an effect: the snapshot never changes, so nothing re-renders.
+  useSyncExternalStore(
+    useCallback(
+      (notify: () => void) => {
+        const subscription = actor.subscribe((snapshot) => {
+          rememberLeftView(boardId, snapshot.context.view)
+          notify()
+        })
+        return () => subscription.unsubscribe()
+      },
+      [actor, boardId],
+    ),
+    () => null,
+  )
   const machines = { actor, selection, connections, replicas }
   const boardRef = useElementBinding((board) => {
     const onKey = (event: KeyboardEvent) => {
@@ -153,9 +185,12 @@ export function Board({ replicas, grid = true }: { replicas: BoardReplicas; grid
         <div className="board__marquee" aria-hidden="true" hidden />
       </div>
       {nodes.length === 0 && <p className="board__empty">Empty board. Press D for a document or N for a post-it.</p>}
-      <div className="board__chip board__title" data-board-chrome title={title}>
-        <span>{title}</span>
-      </div>
+      <BoardSwitcher currentId={boardId} title={title} onOpen={onSwitchBoard} />
+      {notice ? (
+        <div className="board__chip board__save-error" role="status" data-board-chrome>
+          {notice}
+        </div>
+      ) : null}
       {saveError ? (
         <div className="board__chip board__save-error" role="status" data-board-chrome title={saveError}>
           Not saved yet. Your changes are kept; retrying.

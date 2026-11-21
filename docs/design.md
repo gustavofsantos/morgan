@@ -157,7 +157,11 @@ artboards.
 ### Board (canvas)
 
 - Full-window `bg` with the dot grid; content in a transformed world layer.
-- **Title chip** top-left (24, 24): breadcrumb `Board / View`, board name 600 links to Home.
+- **Title chip** top-left (24, 24): board name 600. It is also the board switcher: a click opens a
+  panel (360 px, radius 12) under the chip with every board (pinned first; the open board marked with
+  `aria-current`), each with Rename, Pin or Unpin, and Archive or Unarchive, and a "New board" field.
+  Archived boards carry "(archived)". Escape closes it. Until Home (#27) exists, this is the only
+  list of boards in the app. The breadcrumb `Board / View` is not built yet.
 - **Zoom chip** top-right: mono 12 px percentage.
 - **Error chip** top-centre, `danger` text; only shown when a save fails.
 - **Toolbar** bottom-centre, 16 px from the bottom, 56 px tall, radius 14: Pointer (V), Hand (H) |

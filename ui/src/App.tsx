@@ -1,23 +1,23 @@
 import { Board } from './board/Board'
-import { useDefaultBoard } from './board/useBoard'
+import { useBoardLoader, type BoardState } from './board/useBoard'
 import { SettingsDialog } from './settings/SettingsDialog'
 import { useSettings } from './settings/useSettings'
 
 export default function App() {
-  const state = useDefaultBoard()
+  const { state, switchTo, notice } = useBoardLoader()
   const settings = useSettings()
   // Until the file is read, or outside the app, the defaults apply.
   const grid = settings.context.view?.settings.canvas.grid ?? true
   return (
     <>
-      <Screen state={state} grid={grid} />
+      <Screen state={state} grid={grid} switchTo={switchTo} notice={notice} />
       <SettingsDialog settings={settings} />
     </>
   )
 }
 
-function Screen({ state, grid }: { state: ReturnType<typeof useDefaultBoard>; grid: boolean }) {
-  if (state.kind === 'ready') return <Board replicas={state.replicas} grid={grid} />
+function Screen({ state, grid, switchTo, notice }: { state: BoardState; grid: boolean; switchTo: (boardId: string) => void; notice: string }) {
+  if (state.kind === 'ready') return <Board replicas={state.replicas} grid={grid} onSwitchBoard={switchTo} notice={notice} />
   if (state.kind === 'loading') return <main className="shell shell--loading" aria-busy="true" aria-label="Opening board" />
   return (
     <main className="shell shell--error" role="alert">

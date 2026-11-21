@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createActor, fromCallback, fromPromise } from 'xstate'
-import { boardLoaderMachine, NOT_IN_TAURI, type Loaded } from './boardLoader'
+import { boardLoaderMachine, NOT_IN_TAURI, SWITCH_FAILED, type Loaded } from './boardLoader'
 import type { BoardReplicas } from './replicas'
 
 const loaded: Loaded = { replicas: {} as BoardReplicas, cursor: 7 }
@@ -11,7 +11,7 @@ describe('board loader machine', () => {
     const sync = vi.fn<(input: { cursor: number }) => void>()
     const actor = createActor(boardLoaderMachine.provide({
       actors: {
-        load: fromPromise(async () => loaded),
+        load: fromPromise(async (): Promise<Loaded> => loaded),
         sync: fromCallback(({ input }) => {
           sync(input)
           return stopSync
@@ -27,7 +27,7 @@ describe('board loader machine', () => {
 
   it('fails with a message when the load fails', async () => {
     const actor = createActor(boardLoaderMachine.provide({
-      actors: { load: fromPromise<Loaded>(async () => { throw new Error('boom') }) },
+      actors: { load: fromPromise(async (): Promise<Loaded> => { throw new Error("boom") }) },
     })).start()
     await vi.waitFor(() => expect(actor.getSnapshot().matches('failed')).toBe(true))
     expect(actor.getSnapshot().context.error).toContain('boom')
@@ -37,10 +37,79 @@ describe('board loader machine', () => {
     const load = vi.fn()
     const actor = createActor(boardLoaderMachine.provide({
       guards: { insideApp: () => false },
-      actors: { load: fromPromise<Loaded>(async () => { load(); return loaded }) },
+      actors: { load: fromPromise(async (): Promise<Loaded> => { load(); return loaded }) },
     })).start()
     expect(actor.getSnapshot().matches('failed')).toBe(true)
     expect(actor.getSnapshot().context.error).toBe(NOT_IN_TAURI)
     expect(load).not.toHaveBeenCalled()
+  })
+
+  it('stores the current board, then loads the one switched to', async () => {
+    const first = { id: 'first' } as unknown as BoardReplicas
+    const second = { id: 'second' } as unknown as BoardReplicas
+    const order: string[] = []
+    const actor = createActor(boardLoaderMachine.provide({
+      actors: {
+        load: fromPromise(async ({ input }): Promise<Loaded> => {
+          order.push(`load ${input.boardId ?? 'launch'}`)
+          return { replicas: input.boardId ? second : first, cursor: 1 }
+        }),
+        flush: fromPromise(async ({ input }): Promise<void> => {
+          order.push(`flush ${(input.replicas as unknown as { id: string }).id}`)
+        }),
+        sync: fromCallback(() => undefined),
+      },
+    })).start()
+    await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))
+
+    actor.send({ type: 'SWITCH', boardId: 'roadmap' })
+
+    await vi.waitFor(() => expect(actor.getSnapshot().context.replicas).toBe(second))
+    expect(order).toEqual(['load launch', 'flush first', 'load roadmap'])
+    expect(actor.getSnapshot().matches('ready')).toBe(true)
+    expect(actor.getSnapshot().context.error).toBe('')
+  })
+
+  it('stays on the current board when the board to open fails', async () => {
+    const first = { id: 'first' } as unknown as BoardReplicas
+    const actor = createActor(boardLoaderMachine.provide({
+      actors: {
+        load: fromPromise(async ({ input }): Promise<Loaded> => {
+          if (input.boardId) throw new Error('gone')
+          return { replicas: first, cursor: 1 }
+        }),
+        flush: fromPromise(async (): Promise<void> => undefined),
+        sync: fromCallback(() => undefined),
+      },
+    })).start()
+    await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))
+
+    actor.send({ type: 'SWITCH', boardId: 'missing' })
+
+    await vi.waitFor(() => expect(actor.getSnapshot().context.error).toBe(SWITCH_FAILED))
+    expect(actor.getSnapshot().matches('ready')).toBe(true)
+    expect(actor.getSnapshot().context.replicas).toBe(first)
+  })
+
+  it('does not switch when unsaved edits cannot be stored first', async () => {
+    const first = { id: 'first' } as unknown as BoardReplicas
+    const load = vi.fn()
+    const actor = createActor(boardLoaderMachine.provide({
+      actors: {
+        load: fromPromise(async ({ input }): Promise<Loaded> => {
+          load(input.boardId)
+          return { replicas: first, cursor: 1 }
+        }),
+        flush: fromPromise(async (): Promise<void> => { throw new Error('store busy') }),
+        sync: fromCallback(() => undefined),
+      },
+    })).start()
+    await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))
+
+    actor.send({ type: 'SWITCH', boardId: 'roadmap' })
+
+    await vi.waitFor(() => expect(actor.getSnapshot().context.error).toBe(SWITCH_FAILED))
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(actor.getSnapshot().context.replicas).toBe(first)
   })
 })

@@ -17,3 +17,13 @@ export type DocPresence = { session_id: string; writer_name: string; block_id: s
 export const readPresence = (docId: string) => invokeCore<DocPresence[]>('read_doc_presence', { docId })
 export const publishPresence = (docId: string, cursor: DocPresence) =>
   invokeCore('publish_doc_presence', { cursor: { ...cursor, doc_id: docId } })
+
+/** A board as the core lists it (`boards.list` in MCP; same fields). */
+export type BoardInfo = { board_id: string; title: string; pinned: boolean; archived_at: number | null; node_count: number; updated_at: number }
+
+export const openBoard = (boardId: string) => invokeCore<BoardSnapshot>('open_board', { boardId })
+export const listBoards = () => invokeCore<BoardInfo[]>('list_boards')
+export const createBoard = (title: string) => invokeCore<BoardInfo>('create_board', { title })
+export const renameBoard = (boardId: string, title: string) => invokeCore<BoardInfo>('rename_board', { boardId, title })
+export const setBoardPinned = (boardId: string, pinned: boolean) => invokeCore<BoardInfo>('set_board_pinned', { boardId, pinned })
+export const setBoardArchived = (boardId: string, archived: boolean) => invokeCore<BoardInfo>('set_board_archived', { boardId, archived })

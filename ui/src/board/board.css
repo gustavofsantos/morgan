@@ -321,3 +321,31 @@ body:has([data-comment-open]) .board[data-focus-open] { right: auto; width: clam
   }
 }
 .focus-panel:has([data-comment-selecting]) :is(.focus-panel__title, [data-block-id]) { cursor: crosshair; }
+
+/* Title chip as a board switcher: the chip is a button, the list hangs below it. */
+button.board__title { cursor: pointer; font: inherit; color: inherit; background: var(--node-bg); }
+button.board__title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.board-switcher {
+  position: absolute;
+  top: 72px;
+  left: 24px;
+  width: min(360px, calc(100vw - 48px));
+  max-height: 60vh;
+  overflow: auto;
+  padding: 8px;
+  background: var(--node-bg);
+  border: 1px solid var(--node-border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  font-size: 13px;
+}
+.board-switcher ul { list-style: none; margin: 0; padding: 0; }
+.board-switcher li { display: flex; align-items: center; gap: 4px; }
+.board-switcher__open { flex: 1; min-width: 0; text-align: left; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.board-switcher__open:hover, .board-switcher__open[aria-current='true'] { background: var(--surface-active); }
+.board-switcher button { font: inherit; border: 0; background: transparent; color: inherit; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+.board-switcher button:hover { background: var(--surface-active); }
+.board-switcher__meta { color: #71717a; font-size: 12px; white-space: nowrap; }
+.board-switcher form { display: flex; gap: 6px; margin-top: 8px; }
+.board-switcher input { flex: 1; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--node-border); border-radius: 8px; font: inherit; background: transparent; color: inherit; }
+.board-switcher__error { color: var(--error); margin: 6px 0 0; }

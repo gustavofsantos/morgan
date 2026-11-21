@@ -74,7 +74,7 @@ doc (Automerge)
 |---------------|------------------------------------------------------------|
 | `docs`        | id, kind (`board` \| `doc` \| `postit` \| `tags`), created_at, compacted_at |
 | `doc_changes` | seq (autoincrement), doc_id → docs, bytes (Automerge changes or a snapshot) |
-| `meta`        | key, value — e.g. `default_board`, `indexed_seq`           |
+| `meta`        | key, value — `default_board` (the board opened last; the app opens it at launch), `indexed_seq` |
 
 **Derived** (rebuilt from the log, never edited directly):
 

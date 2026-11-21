@@ -1,5 +1,5 @@
 import { coreAvailable } from '../transport'
-import { openDefaultBoard, pollBoardChanges, saveChanges } from './core'
+import { openBoard, openDefaultBoard, pollBoardChanges, saveChanges } from './core'
 import { useActorRef, useSelector } from '@xstate/react'
 import { useCallback, useSyncExternalStore } from 'react'
 import { fromCallback, fromPromise } from 'xstate'
@@ -20,9 +20,10 @@ export type BoardState =
   | { kind: 'ready'; replicas: BoardReplicas }
   | { kind: 'error'; message: string }
 
-async function loadDefaultBoard(): Promise<{ replicas: BoardReplicas; cursor: number }> {
+/** Loads the named board, or the launch board when `boardId` is null. */
+async function loadBoard(boardId: string | null): Promise<{ replicas: BoardReplicas; cursor: number }> {
   const started = performance.now()
-  const [snapshot] = await Promise.all([openDefaultBoard(), automergeReady])
+  const [snapshot] = await Promise.all([boardId ? openBoard(boardId) : openDefaultBoard(), automergeReady])
   const contents = new Map<string, A.Doc<ContentDoc>>()
   for (const [id, bytes] of Object.entries(snapshot.contents)) contents.set(id, A.load<ContentDoc>(fromBase64(bytes)))
   const replicas = new BoardReplicas({ id: snapshot.boardId, doc: A.load<BoardDoc>(fromBase64(snapshot.board)), contents })
@@ -46,7 +47,8 @@ async function flush(replicas: BoardReplicas): Promise<void> {
 const boardLoader = boardLoaderMachine.provide({
   guards: { insideApp: coreAvailable },
   actors: {
-    load: fromPromise(loadDefaultBoard),
+    load: fromPromise(({ input }) => loadBoard(input.boardId)),
+    flush: fromPromise(({ input }) => (input.replicas ? flush(input.replicas) : Promise.resolve())),
     sync: fromCallback(({ input }) => {
       const { replicas } = input
       if (!replicas) return undefined
@@ -77,13 +79,23 @@ const boardLoader = boardLoaderMachine.provide({
   },
 })
 
-export function useDefaultBoard(): BoardState {
+export type BoardLoader = {
+  state: BoardState
+  /** Opens another board, storing this one's unsaved edits first. */
+  switchTo: (boardId: string) => void
+  /** Why the last switch did not happen; empty when there is none. */
+  notice: string
+}
+
+export function useBoardLoader(): BoardLoader {
   const loader = useActorRef(boardLoader)
   const snapshot = useSelector(loader, (state) => state)
   const { replicas, error } = snapshot.context
-  if (snapshot.matches('ready') && replicas) return { kind: 'ready', replicas }
-  if (snapshot.matches('failed')) return { kind: 'error', message: error }
-  return { kind: 'loading' }
+  const switchTo = (boardId: string) => loader.send({ type: 'SWITCH', boardId })
+  const notice = snapshot.matches('ready') ? error : ''
+  if (snapshot.matches('ready') && replicas) return { state: { kind: 'ready', replicas }, switchTo, notice }
+  if (snapshot.matches('failed')) return { state: { kind: 'error', message: error }, switchTo, notice }
+  return { state: { kind: 'loading' }, switchTo, notice }
 }
 
 export type BoardSession = {

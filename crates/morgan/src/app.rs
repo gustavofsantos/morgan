@@ -13,6 +13,7 @@ pub(crate) use morgan_core::tags::{TagNode, TagRef, TaggedItem};
 use serde::{Deserialize, Serialize};
 
 pub(crate) use crate::doc_presence::{DocPresence, PublishPresence};
+use crate::mcp_boards::BoardInfo;
 
 #[path = "app_tags.rs"]
 mod tags;
@@ -96,13 +97,22 @@ pub(crate) struct BoardSnapshot {
     cursor: i64,
 }
 
-fn open_board(state: &AppState) -> Result<BoardSnapshot, String> {
+/// Opens `board_id`, or the launch board when it is `None`. Opening a named board makes it the
+/// launch board next time (`meta.default_board`).
+fn open_board_snapshot(state: &AppState, board_id: Option<&str>) -> Result<BoardSnapshot, String> {
     let mut core = lock(state)?;
     // Read the cursor before loading. A concurrent write may then arrive
     // again in the first poll, but no change can fall between the two reads.
     let cursor = core.store.latest_change_seq().map_err(|e| e.to_string())?;
     // Reload on every open so a webview reload never pairs with a stale core copy.
-    let mut opened = core.store.open_default_board().map_err(|e| e.to_string())?;
+    let mut opened = match board_id {
+        Some(id) => {
+            core.store.set_last_opened(id).map_err(|e| e.to_string())?;
+            core.store.open_board(id)
+        }
+        None => core.store.open_default_board(),
+    }
+    .map_err(|e| e.to_string())?;
     let contents = opened
         .contents
         .iter_mut()
@@ -208,6 +218,12 @@ macro_rules! app_commands {
         $consumer! {
             health() -> Health,
             open_default_board() -> BoardSnapshot,
+            open_board(board_id: String) -> BoardSnapshot,
+            list_boards() -> Vec<BoardInfo>,
+            create_board(title: String) -> BoardInfo,
+            rename_board(board_id: String, title: String) -> BoardInfo,
+            set_board_pinned(board_id: String, pinned: bool) -> BoardInfo,
+            set_board_archived(board_id: String, archived: bool) -> BoardInfo,
             save_changes(docs: Vec<DocChanges>) -> (),
             poll_board_changes(board_id: String, cursor: i64) -> BoardUpdates,
             other_board_count(doc_id: String, board_id: String) -> usize,
@@ -242,7 +258,47 @@ impl AppState {
         health_of(self)
     }
     pub(crate) fn open_default_board(&self) -> Result<BoardSnapshot, String> {
-        open_board(self)
+        open_board_snapshot(self, None)
+    }
+    pub(crate) fn open_board(&self, board_id: String) -> Result<BoardSnapshot, String> {
+        open_board_snapshot(self, Some(&board_id))
+    }
+    pub(crate) fn list_boards(&self) -> Result<Vec<BoardInfo>, String> {
+        let core = lock(self)?;
+        let boards = core.store.list_boards().map_err(|e| e.to_string())?;
+        Ok(boards.into_iter().map(BoardInfo::from).collect())
+    }
+    pub(crate) fn create_board(&self, title: String) -> Result<BoardInfo, String> {
+        let mut core = lock(self)?;
+        let board_id = core
+            .store
+            .create_board(&title)
+            .map_err(|e| e.to_string())?
+            .board
+            .id()
+            .to_owned();
+        board_info(&core.store, &board_id)
+    }
+    pub(crate) fn rename_board(
+        &self,
+        board_id: String,
+        title: String,
+    ) -> Result<BoardInfo, String> {
+        edit_board_info(self, &board_id, |board| board.set_title(&title))
+    }
+    pub(crate) fn set_board_pinned(
+        &self,
+        board_id: String,
+        pinned: bool,
+    ) -> Result<BoardInfo, String> {
+        edit_board_info(self, &board_id, |board| board.set_pinned(pinned))
+    }
+    pub(crate) fn set_board_archived(
+        &self,
+        board_id: String,
+        archived: bool,
+    ) -> Result<BoardInfo, String> {
+        edit_board_info(self, &board_id, |board| board.set_archived(archived))
     }
     pub(crate) fn save_changes(&self, docs: Vec<DocChanges>) -> Result<(), String> {
         save(self, docs)
@@ -346,6 +402,27 @@ fn settings_state(state: &AppState) -> Result<SettingsState, String> {
     let view = settings::view(&state.settings_env, active).map_err(|e| e.to_string())?;
     let revision = settings::revision(&view.path);
     Ok(SettingsState { view, revision })
+}
+
+fn board_info(store: &Store, board_id: &str) -> Result<BoardInfo, String> {
+    store
+        .board_summary(board_id)
+        .map(BoardInfo::from)
+        .map_err(|e| e.to_string())
+}
+
+/// Applies one board edit and returns the board as it is now. The open board's copy in the
+/// core catches up through the change log on the next poll, like an `morgan mcp` edit.
+fn edit_board_info(
+    state: &AppState,
+    board_id: &str,
+    edit: impl FnOnce(&mut morgan_core::board::Board) -> morgan_core::Result<()>,
+) -> Result<BoardInfo, String> {
+    let mut core = lock(state)?;
+    core.store
+        .edit_board(board_id, edit)
+        .map_err(|e| e.to_string())?;
+    board_info(&core.store, board_id)
 }
 
 fn app_state(store: Store, settings_env: settings::Env) -> AppState {
