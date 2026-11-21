@@ -13,7 +13,6 @@ Architecture: [docs/architecture.md](docs/architecture.md) (processes, shared co
 Data model: [docs/data-model.md](docs/data-model.md) (entities, SQLite tables, storage rules).
 Both are short copies; the engineering doc (private) stays the source for decisions:
 https://claude.ai/artifact/YT3ntpWEpgeyZjYt6EnrXh#e0e08f7b-5572.mxk1r3cjdzz.6943
-Ideas (parked, not planned): [docs/ideas/](docs/ideas/embeds.md).
 Design: [docs/design.md](docs/design.md) (tokens, components, screens; artboards in `docs/design/`).
 Read it before any UI work and keep it true. `pnpm design` serves the artboards at
 http://localhost:3000 with live reload, so the owner watches design edits as you make them
