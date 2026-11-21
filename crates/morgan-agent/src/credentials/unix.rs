@@ -1,4 +1,4 @@
-use super::{CredentialError, CredentialKey, CredentialRecord, CredentialStore};
+use super::{CredentialError, CredentialKey, CredentialLock, CredentialRecord, CredentialStore};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use ring::{
     digest::{Context, SHA256},
@@ -6,7 +6,7 @@ use ring::{
 };
 use rustix::{
     fd::OwnedFd,
-    fs::{self, AtFlags, FileType, Mode, OFlags},
+    fs::{self, AtFlags, FileType, FlockOperation, Mode, OFlags},
     io::Errno,
     process::geteuid,
 };
@@ -66,6 +66,25 @@ impl FileCredentialStore {
 }
 
 impl CredentialStore for FileCredentialStore {
+    fn try_lock(&self, key: &CredentialKey) -> Result<Option<CredentialLock>, CredentialError> {
+        let directory = self
+            .open_directory(true)?
+            .ok_or(CredentialError::UnsafeStorage)?;
+        let file = fs::openat(
+            &directory,
+            format!("{}.lock", record_name(key)),
+            OFlags::RDWR | OFlags::CREATE | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
+            FILE_MODE,
+        )
+        .map_err(io_error)?;
+        check_private_file(&file)?;
+        match fs::flock(&file, FlockOperation::NonBlockingLockExclusive) {
+            Ok(()) => Ok(Some(Box::new(file))),
+            Err(Errno::WOULDBLOCK) => Ok(None),
+            Err(error) => Err(io_error(error)),
+        }
+    }
+
     fn get(&self, key: &CredentialKey) -> Result<Option<CredentialRecord>, CredentialError> {
         let Some(directory) = self.open_directory(false)? else {
             return Ok(None);
@@ -79,15 +98,7 @@ impl CredentialStore for FileCredentialStore {
         else {
             return Ok(None);
         };
-        let stat = fs::fstat(&file).map_err(io_error)?;
-        // An atomic replacement can unlink the previous file while a reader holds it open.
-        if stat.st_uid != geteuid().as_raw()
-            || stat.st_nlink > 1
-            || FileType::from_raw_mode(stat.st_mode) != FileType::RegularFile
-            || !FILE_MODE.contains(Mode::from_raw_mode(stat.st_mode))
-        {
-            return Err(CredentialError::UnsafeStorage);
-        }
+        check_private_file(&file)?;
 
         let mut decoder = serde_json::Deserializer::from_reader(BufReader::new(File::from(file)));
         let record =
@@ -143,6 +154,19 @@ impl CredentialStore for FileCredentialStore {
             Err(error) => Err(io_error(error)),
         }
     }
+}
+
+fn check_private_file(file: &OwnedFd) -> Result<(), CredentialError> {
+    let stat = fs::fstat(file).map_err(io_error)?;
+    // An atomic replacement can unlink the previous file while a reader holds it open.
+    if stat.st_uid != geteuid().as_raw()
+        || stat.st_nlink > 1
+        || FileType::from_raw_mode(stat.st_mode) != FileType::RegularFile
+        || !FILE_MODE.contains(Mode::from_raw_mode(stat.st_mode))
+    {
+        return Err(CredentialError::UnsafeStorage);
+    }
+    Ok(())
 }
 
 fn record_name(key: &CredentialKey) -> String {

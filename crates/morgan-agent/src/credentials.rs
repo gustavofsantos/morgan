@@ -31,7 +31,13 @@ pub trait Credential: Send + Sync {
     fn access_token(&self) -> Result<&str, crate::Error>;
 }
 
+/// Holds an exclusive registration lock until dropped.
+pub type CredentialLock = Box<dyn Send>;
+
 pub trait CredentialStore: Send + Sync {
+    /// A busy lock returns `None`. Implementations sharing storage across processes
+    /// must synchronize across those processes.
+    fn try_lock(&self, key: &CredentialKey) -> Result<Option<CredentialLock>, CredentialError>;
     fn get(&self, key: &CredentialKey) -> Result<Option<CredentialRecord>, CredentialError>;
     fn put(&self, record: &CredentialRecord) -> Result<(), CredentialError>;
     fn delete(&self, key: &CredentialKey) -> Result<(), CredentialError>;

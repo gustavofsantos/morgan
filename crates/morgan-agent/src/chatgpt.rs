@@ -22,6 +22,11 @@ use tokio::{net::TcpListener, sync::oneshot, time::timeout};
 
 use crate::{Error, client, credentials::Credential, success, transport};
 
+mod connection;
+pub use connection::{
+    ChatGptConnection, ConnectionAccount, ConnectionError, ConnectionStatus, Revocation,
+};
+
 mod sign_in;
 pub use sign_in::{
     ChatGptSignIn, PlanUsage, SignInError, SignInRequest, SignedInAccount, load_or_create_host_id,
@@ -237,12 +242,7 @@ impl ChatGptOAuth {
             .as_deref()
             .ok_or(Error::Protocol("Missing refresh token"))?;
         let mut renewed = self
-            .exchange(&[
-                ("grant_type", "refresh_token"),
-                ("client_id", &session.registration.client_id),
-                ("refresh_token", previous),
-                ("resource", RESOURCE),
-            ])
+            .refresh_tokens(&session.registration.client_id, previous)
             .await?;
         let rotated = renewed
             .refresh_token
@@ -259,6 +259,16 @@ impl ChatGptOAuth {
         session.tokens = renewed;
         session.received_at = SystemTime::now();
         Ok(rotated)
+    }
+
+    async fn refresh_tokens(&self, client_id: &str, previous: &str) -> Result<Tokens, Error> {
+        self.exchange(&[
+            ("grant_type", "refresh_token"),
+            ("client_id", client_id),
+            ("refresh_token", previous),
+            ("resource", RESOURCE),
+        ])
+        .await
     }
 
     async fn exchange(&self, form: &[(&str, &str)]) -> Result<Tokens, Error> {

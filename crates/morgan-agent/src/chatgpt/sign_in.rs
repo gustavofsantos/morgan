@@ -115,6 +115,7 @@ impl<'a> ChatGptSignIn<'a> {
             PlanUsage::Disabled
         };
         let record = credential_record(session, host_id)?;
+        let _lock = super::connection::lock_record(self.store, &record.key).await?;
         self.store.put(&record)?;
         Ok(SignedInAccount {
             key: record.key,
