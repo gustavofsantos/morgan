@@ -78,6 +78,26 @@ its cursor, applies them to its replicas and redraws. The indexer follows the sa
 - **Hot paths stay imperative.** Pointer-move, wheel and rAF painting live in `gestures.ts` and write straight to the DOM; routing them through React or machine-per-event indirection would cost frames. Discrete commands (keys, double-click) go through the pure rules instead.
 - **Re-render budget:** per-node components are `memo`ized with stable props (actors, replicas) so editing one node does not re-render the rest; set lookups instead of `includes` in render paths.
 
+## Settings
+
+User settings live in one TOML file, `~/.config/morgan/config.toml` (`$XDG_CONFIG_HOME/morgan/` when
+set, `$MORGAN_CONFIG` to point anywhere; same path on Linux and macOS). It is **not** in SQLite and not
+a CRDT, on purpose: people edit it by hand, and the app and `morgan mcp` read the same file.
+
+- `morgan-core::settings` owns it: load (missing file means defaults, an invalid file means defaults
+  plus an error and **no saving**), update through `toml_edit` (comments, order and unknown keys
+  survive; temp file then rename), and the data-folder order `MORGAN_DATA_DIR`, then `data_dir`, then
+  the platform default. `data_dir()` follows it, so the store and telemetry move together.
+- Agents use `settings.read` and `settings.update` (`morgan mcp`); the UI uses `read_settings`,
+  `update_settings` and `poll_settings`. The app polls the file's revision (mtime and size) once a
+  second, so hand edits and MCP writes show up live, like `doc_changes`.
+- Settings changes are **not undoable** like document edits; the file is the record. This is a
+  deliberate deviation from "transparent and reversible" for configuration.
+- A `data_dir` change applies at next start and never moves data; the UI and `settings.read` say so
+  and whether a store already exists at the target.
+- Tests and the dev server never touch the real file: harnesses set `MORGAN_CONFIG` (the dev server
+  uses `<data dir>/config.toml`).
+
 ## Agent sessions (M3, planned)
 
 Agents are users: a session is a node on the board, and its agent edits boards and docs through the

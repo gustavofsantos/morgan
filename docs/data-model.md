@@ -75,6 +75,11 @@ doc (Automerge)
 | `taggings`   | target_id, target_kind, tag_id           |
 | `search`     | FTS5: content_id, title, body text       |
 
+## Settings (not in SQLite)
+
+Settings are a TOML file, `~/.config/morgan/config.toml`, shared by the app and `morgan mcp`. See
+[architecture.md](architecture.md#settings). Keys: `data_dir` (absolute or `~/`), `[canvas] grid`.
+
 ## Rules
 
 - **Ids are UUIDv7**, so they sort by creation time and insert in order.

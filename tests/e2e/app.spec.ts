@@ -17,7 +17,7 @@ test.afterEach(async ({}, info) => {
 
 async function mcpCall(name: string, args: object) {
   const child = spawn('target/debug/morgan', ['mcp'], {
-    env: { ...process.env, MORGAN_DATA_DIR: join(runDir, 'data'), MORGAN_TELEMETRY_DIR: join(runDir, 'telemetry') },
+    env: { ...process.env, MORGAN_DATA_DIR: join(runDir, 'data'), MORGAN_CONFIG: join(runDir, 'data', 'config.toml'), MORGAN_TELEMETRY_DIR: join(runDir, 'telemetry') },
     stdio: ['pipe', 'pipe', 'inherit'],
   })
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()

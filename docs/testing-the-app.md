@@ -4,6 +4,8 @@ Install dependencies with `pnpm install` and Chromium with `pnpm e2e:setup`. Run
 `pnpm app:browser` and open the printed local URL. The app uses the real core and a fresh temporary
 store by default. To share a store with `morgan mcp`, start with
 `pnpm app:browser -- --data-dir /path/to/data`, and set `MORGAN_DATA_DIR` to that path for MCP.
+The bridge keeps its settings in `<data dir>/config.toml`, never in `~/.config/morgan`; set
+`MORGAN_CONFIG` the same way for `morgan mcp` runs that must not read your real settings.
 The bridge uses a random loopback port; pass `--port` to select one. `MORGAN_VITE_PORT` selects
 another UI port.
 
