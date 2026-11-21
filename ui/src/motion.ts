@@ -1,6 +1,6 @@
 // Shared motion vocabulary. Import from here, never from "motion/react" with ad hoc numbers.
 // Use `m` components with <LazyMotion>, so the animation bundle loads once.
-export { m, AnimatePresence, MotionConfig, LazyMotion, domAnimation, useReducedMotion } from 'motion/react'
+export { m, AnimatePresence, MotionConfig, LazyMotion, domAnimation, useReducedMotion, animate, motionValue } from 'motion/react'
 
 /** Durations in seconds. */
 export const duration = { fast: 0.12, base: 0.15, slow: 0.25 } as const

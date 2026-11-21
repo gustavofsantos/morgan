@@ -488,3 +488,9 @@ button.board__title:focus-visible { outline: 2px solid var(--accent); outline-of
 .session-node__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--node-connector); }
 .node--session[data-run='running'] .session-node__dot { background: var(--board-warn-dot); }
 .node--session[data-run='running'] .session-node__status { color: var(--board-warn); }
+
+/* The WebGL orb replaces the CSS layers once its scene is ready. */
+.agent-orb-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+.agent-orb[data-gl] .agent-orb-canvas { display: block; }
+.agent-orb[data-gl] .agent-orb-body { display: none; }
+.node--session .agent-orb { --orb-surface: var(--node-bg); --orb-wash: var(--board-accent-wash); }

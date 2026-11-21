@@ -293,8 +293,14 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
 - The sphere stays at its board position in both views. Its selection uses the `accent` border
   and halo. A caption gives the session name and run state. Running uses the `warn-dot` and
   the label “Running.” Ready and Stopped use their own labels.
-- While the agent runs, layers inside the orb slowly expand and drift. The motion pauses
-  when the run ends. With reduced motion enabled, the orb stays still.
+- While the agent runs, layers inside the orb slowly expand and drift. The motion eases to rest
+  when the run ends, rather than freezing. With reduced motion enabled, the orb stays still.
+  On the board the orb is a lazily loaded three.js scene (`board/orb/`): one shared WebGL
+  context draws every orb with a single fragment shader, and each orb copies its frame into its
+  own 2D canvas. Motion eases the orb's `energy` between 0 and 1 and the shader phase advances
+  with it. One frame loop runs only while an orb is on screen and moving; an idle, Ready or
+  Stopped orb, a hidden tab and reduced motion draw one still frame. If WebGL 2 or three.js
+  cannot load, the CSS orb of `session.css` stays.
 - The expanded workspace uses a 12 px radius, a `border-strong` edge and two panes. The transcript
   scrolls above a pinned composer. The 440 px activity pane shows Changes, Terminal or Context.
   Transcript tool events open the corresponding activity view. Diffs use line numbers and
@@ -446,7 +452,9 @@ Animations use [Motion](https://motion.dev) (`motion/react`). Import from `ui/sr
 holds the shared durations, easing curves and springs, and re-exports `m`, `AnimatePresence` and
 friends. `main.tsx` wraps the app in `<MotionConfig reducedMotion="user">` (reduced motion is honored
 everywhere) and `<LazyMotion strict>` (use the `m` components, not `motion`, to keep the bundle small).
-Three.js is for scenes only, loaded lazily where used.
+Three.js is for scenes only, loaded lazily where used: today the session orb
+(`ui/src/board/orb/`), its own ~130 kB gzip chunk. Use the shared `animate` and `motionValue`
+from `motion.ts` for imperative values.
 
 ## Interaction
 
