@@ -1,5 +1,6 @@
 //! Tag commands for the desktop app. Each one is the same core call that `morgan mcp` makes.
 
+use morgan_core::item_tags::ItemTag;
 use morgan_core::tags::{TagNode, TagRef, TaggedItem};
 
 use super::{AppState, lock};
@@ -70,5 +71,9 @@ impl AppState {
 
     pub(crate) fn untagged_items(&self) -> Result<Vec<TaggedItem>, String> {
         lock(self)?.store.untagged_items().map_err(text)
+    }
+
+    pub(crate) fn item_tags(&self) -> Result<Vec<ItemTag>, String> {
+        lock(self)?.store.item_tags().map_err(text)
     }
 }

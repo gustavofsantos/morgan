@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use morgan_core::Store;
 use morgan_core::board::OpenedBoard;
+pub(crate) use morgan_core::item_tags::ItemTag;
 pub(crate) use morgan_core::settings::SettingsUpdate;
 use morgan_core::settings::{self, SettingsView};
 pub(crate) use morgan_core::tags::{TagNode, TagRef, TaggedItem};
@@ -245,6 +246,7 @@ macro_rules! app_commands {
             tag_items(tag_id: String) -> Vec<TaggedItem>,
             tags_of(target_id: String) -> Vec<TagRef>,
             untagged_items() -> Vec<TaggedItem>,
+            item_tags() -> Vec<ItemTag>,
         }
     };
 }
