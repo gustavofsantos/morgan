@@ -1,0 +1,294 @@
+use std::{
+    io::{BufRead, BufReader, Write},
+    path::Path,
+    process::{Child, ChildStdin, Command, Stdio},
+    sync::mpsc::{self, Receiver},
+    thread,
+    time::{Duration, Instant},
+};
+
+use morgan_core::{DATA_DIR_ENV, settings::CONFIG_ENV};
+use serde_json::{Value, json};
+
+/// The real headless app process, with a response deadline and cleanup on failure.
+struct Mcp {
+    child: Child,
+    input: Option<ChildStdin>,
+    output: Receiver<Value>,
+    next_id: u32,
+}
+
+impl Mcp {
+    fn spawn(dir: &Path) -> Self {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_morgan"))
+            .arg("mcp")
+            .env(DATA_DIR_ENV, dir)
+            // Never read or write the developer's real ~/.config/morgan.
+            .env(CONFIG_ENV, dir.join("config.toml"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let input = child.stdin.take().unwrap();
+        let stdout = child.stdout.take().unwrap();
+        let (sender, output) = mpsc::channel();
+        thread::spawn(move || {
+            for line in BufReader::new(stdout).lines() {
+                let value = serde_json::from_str(&line.unwrap()).unwrap();
+                if sender.send(value).is_err() {
+                    return;
+                }
+            }
+        });
+
+        let mut client = Self {
+            child,
+            input: Some(input),
+            output,
+            next_id: 1,
+        };
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-11-25",
+                "clientInfo": {"name": "morgan-board-test", "version": "1"},
+                "capabilities": {},
+            }),
+        );
+        writeln!(
+            client.input.as_mut().unwrap(),
+            "{}",
+            json!({"jsonrpc":"2.0","method":"notifications/initialized"})
+        )
+        .unwrap();
+        client
+    }
+
+    fn send(&mut self, method: &str, params: Value) {
+        writeln!(
+            self.input.as_mut().unwrap(),
+            "{}",
+            json!({
+                "jsonrpc":"2.0","id":self.next_id,"method":method,"params":params,
+            })
+        )
+        .unwrap();
+    }
+
+    fn receive(&mut self) -> Value {
+        let response = self.receive_raw();
+        assert!(response.get("error").is_none(), "{response}");
+        assert_ne!(response["result"]["isError"], true, "{response}");
+        response["result"].clone()
+    }
+
+    fn receive_raw(&mut self) -> Value {
+        let response = self.output.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!(response["id"], self.next_id, "{response}");
+        self.next_id += 1;
+        response
+    }
+
+    /// Calls a tool that must fail and returns the JSON-RPC error message.
+    fn tool_refused(&mut self, name: &str, arguments: Value) -> String {
+        self.send("tools/call", json!({"name":name,"arguments":arguments}));
+        let response = self.receive_raw();
+        response["error"]["message"]
+            .as_str()
+            .unwrap_or_else(|| panic!("expected an error: {response}"))
+            .to_owned()
+    }
+
+    fn request(&mut self, method: &str, params: Value) -> Value {
+        self.send(method, params);
+        self.receive()
+    }
+
+    fn tool(&mut self, name: &str, arguments: Value) -> Value {
+        self.request("tools/call", json!({"name":name,"arguments":arguments}))["structuredContent"]
+            .clone()
+    }
+}
+
+impl Drop for Mcp {
+    fn drop(&mut self) {
+        // Closing stdin ends the server normally, so an instrumented build can write its
+        // coverage profile; kill only if it does not exit in time.
+        drop(self.input.take());
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            if matches!(self.child.try_wait(), Ok(Some(_))) {
+                return;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn tag_id(value: &Value) -> String {
+    value["tag_id"].as_str().unwrap().to_owned()
+}
+
+fn tree_names(tree: &Value) -> Vec<String> {
+    tree["tags"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|node| node["name"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+fn new_doc(mcp: &mut Mcp, title: &str) -> String {
+    let created = mcp.tool(
+        "node.create",
+        json!({"kind":"doc","x":0,"y":0,"text":title}),
+    );
+    created["content_id"].as_str().unwrap().to_owned()
+}
+
+#[test]
+fn tags_are_created_applied_and_listed_through_mcp() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut mcp = Mcp::spawn(dir.path());
+    let billing = tag_id(&mcp.tool("tag.create", json!({"name":"billing"})));
+    let sap = tag_id(&mcp.tool("tag.create", json!({"name":"sap","parent_id":billing})));
+    let doc = new_doc(&mut mcp, "Invoice review");
+
+    let applied = mcp.tool("tag.apply", json!({"target_id":doc,"tag_id":sap}));
+    assert_eq!(applied["tag_id"], sap.as_str());
+
+    let items = mcp.tool("tags.items", json!({"path":"billing"}));
+    assert_eq!(items["tag_id"], billing.as_str());
+    assert_eq!(items["items"][0]["target_id"], doc.as_str());
+    assert_eq!(items["items"][0]["title"], "Invoice review");
+
+    let of = mcp.tool("tags.of", json!({"target_id":doc}));
+    assert_eq!(of["tags"][0]["path"], "billing/sap");
+
+    let tree = mcp.tool("tags.tree", json!({}));
+    assert_eq!(tree_names(&tree), vec!["billing"]);
+    let billing_node = &tree["tags"][0];
+    assert_eq!(
+        (
+            billing_node["count"].as_u64(),
+            billing_node["total"].as_u64()
+        ),
+        (Some(0), Some(1))
+    );
+    assert_eq!(billing_node["children"][0]["count"], 1);
+}
+
+#[test]
+fn applying_by_path_creates_missing_tags_only_with_create() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut mcp = Mcp::spawn(dir.path());
+    let doc = new_doc(&mut mcp, "Posting");
+
+    let refused = mcp.tool_refused(
+        "tag.apply",
+        json!({"target_id":doc,"path":"ledger/posting"}),
+    );
+    assert!(refused.contains("no tag at ledger/posting"), "{refused}");
+    assert_eq!(mcp.tool("tags.tree", json!({}))["tags"], json!([]));
+
+    let applied = mcp.tool(
+        "tag.apply",
+        json!({"target_id":doc,"path":"ledger/posting","create":true}),
+    );
+    assert!(applied["tag_id"].is_string());
+    let tree = mcp.tool("tags.tree", json!({}));
+    assert_eq!(tree["tags"][0]["children"][0]["path"], "ledger/posting");
+    assert_eq!(
+        mcp.tool("tags.items", json!({"path":"ledger"}))["items"][0]["target_id"],
+        doc.as_str()
+    );
+}
+
+#[test]
+fn tag_tools_reject_invalid_requests_with_a_message() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut mcp = Mcp::spawn(dir.path());
+    let parent = tag_id(&mcp.tool("tag.create", json!({"name":"ops"})));
+    let child = tag_id(&mcp.tool("tag.create", json!({"name":"deploys","parent_id":parent})));
+
+    assert!(
+        mcp.tool_refused("tag.create", json!({"name":"a/b"}))
+            .contains("'/'")
+    );
+    assert!(
+        mcp.tool_refused("tag.create", json!({"name":"OPS"}))
+            .contains("already exists")
+    );
+    assert!(
+        mcp.tool_refused("tag.move", json!({"tag_id":parent,"parent_id":child}))
+            .contains("descendant")
+    );
+    assert!(
+        mcp.tool_refused("tags.items", json!({"tag_id":"nope"}))
+            .contains("missing")
+    );
+    assert!(
+        mcp.tool_refused("tags.items", json!({}))
+            .contains("exactly one")
+    );
+    assert!(
+        mcp.tool_refused("tags.items", json!({"tag_id":parent,"path":"ops"}))
+            .contains("exactly one")
+    );
+    assert!(
+        mcp.tool_refused("tag.apply", json!({"target_id":"nope","tag_id":parent}))
+            .contains("not a board")
+    );
+}
+
+#[test]
+fn rename_move_archive_and_merge_follow_the_alias_rules() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut mcp = Mcp::spawn(dir.path());
+    let billing = tag_id(&mcp.tool("tag.create", json!({"name":"billing"})));
+    let sap = tag_id(&mcp.tool("tag.create", json!({"name":"sap","parent_id":billing})));
+    let ledger = tag_id(&mcp.tool("tag.create", json!({"name":"ledger"})));
+    let doc = new_doc(&mut mcp, "Ledger");
+    mcp.tool("tag.apply", json!({"target_id":doc,"tag_id":sap}));
+
+    let renamed = mcp.tool("tag.rename", json!({"tag_id":billing,"name":"finance"}));
+    assert_eq!(renamed["path"], "finance");
+    let moved = mcp.tool("tag.move", json!({"tag_id":sap}));
+    assert_eq!(moved["path"], "sap");
+
+    let merged = mcp.tool("tag.merge", json!({"from_id":sap,"into_id":ledger}));
+    assert!(merged["path"].is_null());
+    let of = mcp.tool("tags.of", json!({"target_id":doc}));
+    assert_eq!(of["tags"][0]["id"], ledger.as_str());
+
+    let archived = mcp.tool("tag.archive", json!({"tag_id":ledger}));
+    assert!(archived["path"].is_null());
+    assert_eq!(
+        mcp.tool("tags.of", json!({"target_id":doc}))["tags"],
+        json!([])
+    );
+    assert_eq!(
+        tree_names(&mcp.tool("tags.tree", json!({}))),
+        vec!["finance"]
+    );
+
+    let removed = mcp.tool("tag.remove", json!({"target_id":doc,"tag_id":ledger}));
+    assert_eq!(removed["tag_id"], ledger.as_str());
+}
+
+#[test]
+fn tags_survive_a_restart_of_the_server() {
+    let dir = tempfile::tempdir().unwrap();
+    let doc = {
+        let mut mcp = Mcp::spawn(dir.path());
+        let tag = tag_id(&mcp.tool("tag.create", json!({"name":"kept"})));
+        let doc = new_doc(&mut mcp, "Persisted");
+        mcp.tool("tag.apply", json!({"target_id":doc,"tag_id":tag}));
+        doc
+    };
+    let mut mcp = Mcp::spawn(dir.path());
+    let items = mcp.tool("tags.items", json!({"path":"kept"}));
+    assert_eq!(items["items"][0]["target_id"], doc.as_str());
+}

@@ -10,6 +10,7 @@ mod mcp;
 mod mcp_boards;
 mod mcp_doc;
 mod mcp_settings;
+mod mcp_tags;
 mod telemetry;
 
 fn main() -> std::process::ExitCode {

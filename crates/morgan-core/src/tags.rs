@@ -475,6 +475,11 @@ impl Store {
         Ok(tags)
     }
 
+    /// The path of an active tag, read from the tags doc; `None` when archived, merged or missing.
+    pub fn tag_path(&self, tag_id: &str) -> Result<Option<String>> {
+        Ok(load_index(&self.conn)?.path(tag_id).map(str::to_owned))
+    }
+
     /// The id of the active tag at `path` (`billing/sap`). With `create`, missing segments are
     /// created in one write. Segments match case-insensitively.
     pub fn tag_id_for_path(&mut self, path: &str, create: bool) -> Result<String> {

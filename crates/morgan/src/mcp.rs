@@ -630,7 +630,7 @@ impl MorganMcp {
         board_info(&store, board_id)
     }
 
-    fn store(&self) -> Result<MutexGuard<'_, Store>, ErrorData> {
+    pub(crate) fn store(&self) -> Result<MutexGuard<'_, Store>, ErrorData> {
         self.store
             .lock()
             .map_err(|_| ErrorData::internal_error("store lock poisoned", None))
@@ -657,7 +657,7 @@ impl MorganMcp {
 }
 
 /// One span per tool call: tool name, duration and outcome (`ok`, `invalid_params`, `internal_error`).
-fn traced<T>(
+pub(crate) fn traced<T>(
     tool: &'static str,
     call: impl FnOnce() -> Result<T, ErrorData>,
 ) -> Result<T, ErrorData> {
@@ -689,9 +689,9 @@ fn open_board(store: &mut Store, board_id: Option<&str>) -> Result<OpenedBoard, 
     .map_err(tool_error)
 }
 
-fn tool_error(error: Error) -> ErrorData {
+pub(crate) fn tool_error(error: Error) -> ErrorData {
     match error {
-        Error::InvalidBoardEdit(_) | Error::DocMissing(_) => {
+        Error::InvalidBoardEdit(_) | Error::InvalidTag(_) | Error::DocMissing(_) => {
             ErrorData::invalid_params(error.to_string(), None)
         }
         _ => ErrorData::internal_error(error.to_string(), None),
@@ -699,6 +699,7 @@ fn tool_error(error: Error) -> ErrorData {
 }
 
 #[tool_handler(
+    router = (Self::tool_router() + Self::tags_router()),
     name = "morgan",
     instructions = "Morgan: local boards, documents and tags. Tools act on the same store as the desktop app."
 )]

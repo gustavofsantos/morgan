@@ -677,3 +677,6 @@ mod indexer_tests;
 
 #[cfg(test)]
 mod boards_tests;
+
+#[cfg(test)]
+mod tags_tests;

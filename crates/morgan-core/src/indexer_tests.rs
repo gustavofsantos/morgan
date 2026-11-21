@@ -1,6 +1,7 @@
 use super::*;
-use crate::board::{Board, NodeKind, OpenedBoard};
+use crate::board::{Board, NodeKind, OpenedBoard, TrackedDoc};
 use crate::indexer::meta;
+use automerge::{ROOT, transaction::Transactable};
 
 type TagPathRow = (String, Option<String>, String);
 type TaggingRow = (String, String, String);
@@ -200,12 +201,19 @@ fn compaction_keeps_the_index_correct() {
     let doc = save_doc(&mut store, "Busy");
     store.catch_up_index().unwrap();
 
-    // Each apply and remove appends one row to the doc, so this crosses the compaction threshold.
-    for _ in 0..260 {
-        store.apply_tag(&doc, &tag).unwrap();
-        store.remove_tag(&doc, &tag).unwrap();
-    }
     store.apply_tag(&doc, &tag).unwrap();
+    // One transaction, one change row per append: the compaction runs once the count passes the
+    // threshold. Separate writes would replay the whole doc per write, which is too slow under
+    // coverage instrumentation.
+    {
+        let tx = store.conn.transaction().unwrap();
+        let mut tracked = TrackedDoc::loaded(doc.clone(), replay_doc(&tx, &doc).unwrap());
+        for i in 0..520 {
+            tracked.doc_mut().put(ROOT, "touch", i as i64).unwrap();
+            crate::append_changes(&tx, &mut tracked, "doc", &mut Appended::default()).unwrap();
+        }
+        tx.commit().unwrap();
+    }
     let rows: i64 = store
         .conn
         .query_row(

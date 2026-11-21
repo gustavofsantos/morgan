@@ -9,9 +9,13 @@ use morgan_core::Store;
 use morgan_core::board::OpenedBoard;
 pub(crate) use morgan_core::settings::SettingsUpdate;
 use morgan_core::settings::{self, SettingsView};
+use morgan_core::tags::{TagNode, TagRef, TaggedItem};
 use serde::{Deserialize, Serialize};
 
 pub(crate) use crate::doc_presence::{DocPresence, PublishPresence};
+
+#[path = "app_tags.rs"]
+mod tags;
 
 /// The store and the core's copy of the open board share one lock, so a save
 /// never sees a board from a different open.
@@ -213,6 +217,16 @@ macro_rules! app_commands {
             read_settings() -> SettingsState,
             update_settings(update: SettingsUpdate) -> SettingsState,
             poll_settings(revision: String) -> Option<SettingsState>,
+            tags_tree() -> Vec<TagNode>,
+            create_tag(parent_id: Option<String>, name: String) -> String,
+            rename_tag(tag_id: String, name: String) -> (),
+            move_tag(tag_id: String, parent_id: Option<String>) -> (),
+            archive_tag(tag_id: String) -> (),
+            merge_tag(from_id: String, into_id: String) -> (),
+            apply_tag(target_id: String, tag_id: String) -> (),
+            remove_tag(target_id: String, tag_id: String) -> (),
+            tag_items(tag_id: String) -> Vec<TaggedItem>,
+            tags_of(target_id: String) -> Vec<TagRef>,
         }
     };
 }

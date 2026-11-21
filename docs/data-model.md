@@ -18,7 +18,7 @@ tree.
 | Block      | Map inside a doc                   | id, order, type, attrs, text or rows                              | Stable ids; tables hold rows → cells |
 | Comment    | Entry in a doc's comments map      | id, block_id, body, resolved, created_at                          | Anchored to a block |
 | Post-it    | Small CRDT doc                     | id, text, tag_ids, archived_at                                     | Promoted to a doc in place: same id, so placements, connections and tags stay |
-| Tag        | Entry in the tags doc              | id, name, parent_id, archived_at                                  | Nested tree |
+| Tag        | Entry in the tags doc              | id, name, parent_id, archived_at, merged_into                     | Nested tree; names unique among active siblings (case-insensitive); no `/` in names |
 
 ```mermaid
 erDiagram
