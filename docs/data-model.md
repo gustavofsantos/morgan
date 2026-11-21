@@ -103,8 +103,17 @@ Settings are a TOML file, `~/.config/morgan/config.toml`, shared by the app and 
   rewrites a whole doc. A doc loads by replaying its rows in `seq` order. When a doc passes about
   500 rows, one transaction replaces them with a single snapshot row and sets `docs.compacted_at`.
 - **Rebuildable indexes.** The indexer reads rows past `meta.indexed_seq`, updates the derived
-  tables, then moves the watermark. Dropping every derived table and replaying from zero gives the
-  same result; a change of index schema triggers a full rebuild.
+  tables, then moves the watermark, in one IMMEDIATE transaction. Readers catch up before they
+  query, so a write from the app or `morgan mcp` is visible to the other. A doc touched by the log
+  is recomputed from its full replay, so compaction (which gives the snapshot a new `seq`) needs no
+  special case. A change to the tags doc recomputes `tag_paths` and every item's taggings, because
+  merges and archives move taggings of items that were not touched. Dropping every derived table and
+  replaying from zero gives the same result; a change of `meta.index_version` (or a missing derived
+  table) triggers a full rebuild.
+- **Tag rules in the index.** Taggings hold only active tags, with merges resolved. An archived tag
+  (or a tag under an archived one) drops out of the index but keeps its id in the item's `tag_ids`,
+  so unarchiving restores it. Meta keys: `index_version`, `indexed_seq`, `tags_doc` (the id of the
+  one tags doc).
 - **Timestamps.** Each doc stores `created_at`; `updated_at` comes from its last Automerge change.
 
 Fractional keys use ASCII digits ordered as `!0–9A–Za–z`. Keys never end in `!`, which leaves

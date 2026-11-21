@@ -101,7 +101,7 @@ pub struct TrackedDoc {
 }
 
 impl TrackedDoc {
-    fn created(id: String, doc: AutoCommit) -> Self {
+    pub(crate) fn created(id: String, doc: AutoCommit) -> Self {
         Self {
             id,
             doc,

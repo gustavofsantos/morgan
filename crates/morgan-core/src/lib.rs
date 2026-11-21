@@ -15,10 +15,12 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 pub mod blocks;
 pub mod board;
 pub mod fractional;
+mod indexer;
 mod live_log;
 pub mod presence;
 pub mod settings;
 mod tables;
+pub mod tags;
 pub mod threads;
 
 pub use live_log::BoardChanges;
@@ -51,6 +53,8 @@ pub enum Error {
     Automerge(#[from] automerge::AutomergeError),
     #[error("invalid board edit: {0}")]
     InvalidBoardEdit(String),
+    #[error("invalid tag: {0}")]
+    InvalidTag(String),
     #[error("malformed document: {0}")]
     MalformedDoc(String),
     #[error("document {0} is not in the store")]
@@ -664,3 +668,6 @@ mod threads_tests;
 
 #[cfg(test)]
 mod presence_tests;
+
+#[cfg(test)]
+mod indexer_tests;
