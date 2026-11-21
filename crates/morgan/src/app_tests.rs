@@ -206,3 +206,29 @@ fn knowledge_lists_filters_and_refuses_bad_filters() {
         serde_json::from_value(serde_json::json!({"board_id": board, "unplaced": true})).unwrap();
     assert!(state.knowledge(both).unwrap_err().contains("not both"));
 }
+
+#[test]
+fn place_content_adds_a_node_for_the_same_content_and_counts_its_boards() {
+    let (_dir, state) = state();
+    let launch = open_board_snapshot(&state, None).unwrap().board_id;
+    let doc = state
+        .knowledge(serde_json::from_value(serde_json::json!({"kind": "doc"})).unwrap())
+        .unwrap()
+        .remove(0)
+        .content_id;
+    let other = state.create_board("Other".to_owned()).unwrap().board_id;
+
+    let placed = state.place_content(other.clone(), doc.clone()).unwrap();
+    assert_eq!(placed.content_id, doc);
+    assert_eq!(placed.board_id, other);
+    let counts = state.board_counts().unwrap();
+    assert_eq!(
+        counts
+            .iter()
+            .find(|count| count.content_id == doc)
+            .unwrap()
+            .boards,
+        2
+    );
+    assert!(state.place_content(launch, "missing".to_owned()).is_err());
+}

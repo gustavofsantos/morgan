@@ -51,13 +51,18 @@ enum NewNodeKind {
 struct CreateNodeArgs {
     /// Board UUID. Omit to use the board shown when the app launches.
     board_id: Option<String>,
-    kind: NewNodeKind,
+    /// Kind of new content. Required unless `content_id` is given; with it, must match the
+    /// content's kind when present.
+    kind: Option<NewNodeKind>,
     /// Horizontal world coordinate.
     x: f64,
     /// Vertical world coordinate.
     y: f64,
-    /// An optional title for a document or initial text for a post-it.
+    /// An optional title for a document or initial text for a post-it. Not with `content_id`.
     text: Option<String>,
+    /// An existing doc or post-it to place (from `knowledge.search`). The node points at the same
+    /// content, never a copy, so edits show on every board it sits on.
+    content_id: Option<String>,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -381,19 +386,62 @@ impl MorganMcp {
 
     #[tool(
         name = "node.create",
-        description = "Create a document or post-it node and its content"
+        description = "Create a document or post-it node with new content, or place existing content (content_id from knowledge.search) on a board as another node pointing at the same content"
     )]
     fn node_create(
         &self,
         Parameters(args): Parameters<CreateNodeArgs>,
     ) -> Result<Json<CreatedNode>, ErrorData> {
         traced("node.create", || {
-            let kind = match args.kind {
+            let kind = args.kind.map(|kind| match kind {
                 NewNodeKind::Doc => NodeKind::Doc,
                 NewNodeKind::Postit => NodeKind::PostIt,
+            });
+            let Some(content_id) = args.content_id else {
+                let kind = kind.ok_or_else(|| {
+                    ErrorData::invalid_params("give kind for new content, or content_id", None)
+                })?;
+                let text = args.text.as_deref().unwrap_or_default();
+                return self.create_node(args.board_id.as_deref(), kind, text, args.x, args.y);
             };
-            let text = args.text.as_deref().unwrap_or_default();
-            self.create_node(args.board_id.as_deref(), kind, text, args.x, args.y)
+            if args.text.is_some() {
+                return Err(ErrorData::invalid_params(
+                    "text is for new content; edit placed content with its own tools",
+                    None,
+                ));
+            }
+            let mut store = self.store()?;
+            let board_id = match args.board_id {
+                Some(id) => id,
+                None => store
+                    .open_default_board()
+                    .map_err(tool_error)?
+                    .board
+                    .id()
+                    .to_owned(),
+            };
+            let kind_of_content = store
+                .library()
+                .map_err(tool_error)?
+                .into_iter()
+                .find(|item| item.content_id == content_id)
+                .map(|item| item.kind);
+            if let (Some(kind), Some(found)) = (kind, kind_of_content.as_deref())
+                && kind.as_str() != found
+            {
+                return Err(ErrorData::invalid_params(
+                    format!("content {content_id} is a {found}, not a {}", kind.as_str()),
+                    None,
+                ));
+            }
+            let placed = store
+                .place_content(&board_id, &content_id, Some((args.x, args.y)))
+                .map_err(tool_error)?;
+            Ok(Json(CreatedNode {
+                board_id: placed.board_id,
+                node_id: placed.node_id,
+                content_id: placed.content_id,
+            }))
         })
     }
 

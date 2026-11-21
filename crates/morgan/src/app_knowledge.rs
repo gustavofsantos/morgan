@@ -3,7 +3,8 @@
 
 use morgan_core::board::NodeKind;
 use morgan_core::knowledge::{KnowledgeItem, KnowledgeQuery, PlacementFilter};
-use serde::Deserialize;
+use morgan_core::library::BoardCount;
+use serde::{Deserialize, Serialize};
 
 use super::{AppState, lock};
 
@@ -50,6 +51,41 @@ impl AppState {
                 archived: query.archived,
                 limit: query.limit,
             })
+            .map_err(|error| error.to_string())
+    }
+}
+
+/// A node `place_content` added, as the UI reads it.
+#[derive(Debug, Serialize)]
+pub(crate) struct PlacedNodeInfo {
+    pub(crate) board_id: String,
+    pub(crate) node_id: String,
+    pub(crate) content_id: String,
+}
+
+impl AppState {
+    /// Places an existing doc or post-it on a board, as `node.create` with `content_id` does.
+    pub(crate) fn place_content(
+        &self,
+        board_id: String,
+        content_id: String,
+    ) -> Result<PlacedNodeInfo, String> {
+        let placed = lock(self)?
+            .store
+            .place_content(&board_id, &content_id, None)
+            .map_err(|error| error.to_string())?;
+        Ok(PlacedNodeInfo {
+            board_id: placed.board_id,
+            node_id: placed.node_id,
+            content_id: placed.content_id,
+        })
+    }
+
+    /// How many boards each placed doc or post-it sits on.
+    pub(crate) fn board_counts(&self) -> Result<Vec<BoardCount>, String> {
+        lock(self)?
+            .store
+            .board_counts()
             .map_err(|error| error.to_string())
     }
 }

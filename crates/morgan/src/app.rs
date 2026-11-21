@@ -20,8 +20,9 @@ pub(crate) use crate::mcp_boards::BoardInfo;
 mod knowledge;
 #[path = "app_tags.rs"]
 mod tags;
-pub(crate) use knowledge::KnowledgeArgs;
+pub(crate) use knowledge::{KnowledgeArgs, PlacedNodeInfo};
 pub(crate) use morgan_core::knowledge::KnowledgeItem;
+pub(crate) use morgan_core::library::BoardCount;
 
 /// The store and the core's copy of the open board share one lock, so a save
 /// never sees a board from a different open.
@@ -253,6 +254,8 @@ macro_rules! app_commands {
             untagged_items() -> Vec<TaggedItem>,
             item_tags() -> Vec<ItemTag>,
             knowledge(query: KnowledgeArgs) -> Vec<KnowledgeItem>,
+            place_content(board_id: String, content_id: String) -> PlacedNodeInfo,
+            board_counts() -> Vec<BoardCount>,
         }
     };
 }

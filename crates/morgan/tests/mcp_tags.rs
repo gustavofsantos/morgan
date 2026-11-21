@@ -392,3 +392,42 @@ fn knowledge_search_finds_items_by_text_tags_kind_and_placement() {
     assert_eq!(boards["boards"][0]["tags"][0]["path"], "billing");
     assert!(boards["boards"][0]["pinned"].is_boolean());
 }
+
+#[test]
+fn node_create_places_existing_content_on_another_board() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut mcp = Mcp::spawn(dir.path());
+    let doc = new_doc(&mut mcp, "Shared spec");
+    let other = mcp.tool("boards.create", json!({"title":"Other"}))["board_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    let placed = mcp.tool(
+        "node.create",
+        json!({"board_id":other,"content_id":doc,"x":10,"y":20}),
+    );
+    assert_eq!(placed["content_id"], doc.as_str());
+    assert_eq!(placed["board_id"], other.as_str());
+    let found = mcp.tool("knowledge.search", json!({"query":"shared"}));
+    assert_eq!(found["items"].as_array().unwrap().len(), 1, "never a copy");
+    assert_eq!(found["items"][0]["placements"].as_array().unwrap().len(), 2);
+
+    let refused = mcp.tool_refused(
+        "node.create",
+        json!({"board_id":other,"content_id":doc,"kind":"postit","x":0,"y":0}),
+    );
+    assert!(refused.contains("is a doc"), "{refused}");
+    let refused = mcp.tool_refused(
+        "node.create",
+        json!({"board_id":other,"content_id":doc,"text":"x","x":0,"y":0}),
+    );
+    assert!(refused.contains("text is for new content"), "{refused}");
+    let refused = mcp.tool_refused("node.create", json!({"x":0,"y":0}));
+    assert!(refused.contains("give kind"), "{refused}");
+    let refused = mcp.tool_refused(
+        "node.create",
+        json!({"content_id":"01a1ff69-0000-7000-8000-000000000000","x":0,"y":0}),
+    );
+    assert!(refused.contains("not in the store"), "{refused}");
+}
