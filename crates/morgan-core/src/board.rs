@@ -256,6 +256,24 @@ impl Board {
         Ok(())
     }
 
+    /// Changes every active placement of the shared content to render as a document.
+    pub(crate) fn promote_content(&mut self, content_id: &str) -> Result<bool> {
+        let nodes = self.nodes_obj()?;
+        let matching: Vec<String> = self
+            .nodes()
+            .into_iter()
+            .filter(|node| node.content_id == content_id && node.kind == NodeKind::PostIt)
+            .map(|node| node.id)
+            .collect();
+        for id in &matching {
+            let node = map_at(&self.tracked.doc, &nodes, id)?;
+            self.tracked
+                .doc
+                .put(&node, "kind", NodeKind::Doc.as_str())?;
+        }
+        Ok(!matching.is_empty())
+    }
+
     pub fn add_connection(
         &mut self,
         from_node: &str,
@@ -420,6 +438,7 @@ impl Content {
         doc.splice_text(&text_obj, 0, 0, text)?;
         if kind == NodeKind::Doc {
             doc.put_object(ROOT, "blocks", ObjType::Map)?;
+            doc.put_object(ROOT, "threads", ObjType::Map)?;
             doc.put_object(ROOT, "tag_ids", ObjType::List)?;
         }
         Ok(Self {
@@ -489,6 +508,33 @@ impl Content {
     /// Doc title, or a post-it's first line.
     pub fn title(&self) -> String {
         self.text().lines().next().unwrap_or_default().to_owned()
+    }
+
+    /// Converts a post-it without changing its id; first line becomes title and remaining lines
+    /// become the first paragraph block.
+    pub fn promote_postit(&mut self) -> Result<bool> {
+        if self.kind() != Some(NodeKind::PostIt) {
+            return Ok(false);
+        }
+        let text = self.text();
+        let title = text.lines().next().unwrap_or_default();
+        let doc = &mut self.tracked.doc;
+        doc.put(ROOT, "kind", NodeKind::Doc.as_str())?;
+        doc.delete(ROOT, "text")?;
+        let title_obj = doc.put_object(ROOT, "title", ObjType::Text)?;
+        doc.splice_text(&title_obj, 0, 0, title)?;
+        if doc.get(ROOT, "blocks")?.is_none() {
+            doc.put_object(ROOT, "blocks", ObjType::Map)?;
+        }
+        if doc.get(ROOT, "tag_ids")?.is_none() {
+            doc.put_object(ROOT, "tag_ids", ObjType::List)?;
+        }
+        if doc.get(ROOT, "threads")?.is_none() {
+            doc.put_object(ROOT, "threads", ObjType::Map)?;
+        }
+        // Insert through the shared block API after establishing the doc kind and its maps.
+        self.insert_block(None, crate::blocks::BlockType::Paragraph, &text)?;
+        Ok(true)
     }
 }
 

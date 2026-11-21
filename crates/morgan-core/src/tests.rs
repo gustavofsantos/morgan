@@ -39,3 +39,104 @@ fn refuses_store_from_newer_build() {
         Err(Error::SchemaTooNew { found: 999, .. })
     ));
 }
+
+#[test]
+fn promotion_updates_shared_content_and_all_board_placements() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("s.sqlite3")).unwrap();
+    let mut first = OpenedBoard {
+        board: Board::create("First").unwrap(),
+        contents: Default::default(),
+    };
+    let (node_id, content_id) = first
+        .create_node(NodeKind::PostIt, "Heading\nBody\ncontinued", 1.0, 2.0)
+        .unwrap();
+    store.save(&mut first).unwrap();
+    let mut second = OpenedBoard {
+        board: Board::create("Second").unwrap(),
+        contents: Default::default(),
+    };
+    second
+        .board
+        .insert_node(NodeKind::PostIt, &content_id, 3.0, 4.0)
+        .unwrap();
+    store.save(&mut second).unwrap();
+
+    store.promote_postit(&content_id).unwrap();
+
+    let first = store.open_board(first.board.id()).unwrap();
+    let second = store.open_board(second.board.id()).unwrap();
+    assert_eq!(
+        first
+            .board
+            .nodes()
+            .iter()
+            .find(|node| node.id == node_id)
+            .unwrap()
+            .kind,
+        NodeKind::Doc
+    );
+    assert_eq!(second.board.nodes()[0].kind, NodeKind::Doc);
+    let content = &first.contents[&content_id];
+    assert_eq!(content.kind(), Some(NodeKind::Doc));
+    assert_eq!(content.title(), "Heading");
+    assert_eq!(content.blocks()[0].text, "Heading\nBody\ncontinued");
+    assert_eq!(content.id(), content_id);
+}
+
+#[test]
+fn applying_ui_promotion_propagates_to_other_boards() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("s.sqlite3")).unwrap();
+    let mut first = OpenedBoard {
+        board: Board::create("First").unwrap(),
+        contents: Default::default(),
+    };
+    let (_, content_id) = first
+        .create_node(NodeKind::PostIt, "Title\nBody", 1.0, 2.0)
+        .unwrap();
+    store.save(&mut first).unwrap();
+    let first_id = first.board.id().to_owned();
+    let mut second = OpenedBoard {
+        board: Board::create("Second").unwrap(),
+        contents: Default::default(),
+    };
+    second
+        .board
+        .insert_node(NodeKind::PostIt, &content_id, 3.0, 4.0)
+        .unwrap();
+    store.save(&mut second).unwrap();
+
+    let mut opened = store.open_board(&first_id).unwrap();
+    let mut ui = store.open_board(&first_id).unwrap();
+    ui.contents
+        .get_mut(&content_id)
+        .unwrap()
+        .promote_postit()
+        .unwrap();
+    ui.board.promote_content(&content_id).unwrap();
+    let content_changes = ui
+        .contents
+        .get_mut(&content_id)
+        .unwrap()
+        .tracked_mut()
+        .save_full();
+    let board_changes = ui.board.tracked_mut().save_full();
+    store
+        .apply_changes(
+            &mut opened,
+            &[
+                (content_id.clone(), content_changes),
+                (first_id, board_changes),
+            ],
+        )
+        .unwrap();
+
+    assert_eq!(
+        store.open_doc(&content_id).unwrap().kind(),
+        Some(NodeKind::Doc)
+    );
+    let second = store.open_board(second.board.id()).unwrap();
+    assert_eq!(second.board.nodes()[0].kind, NodeKind::Doc);
+    assert_eq!(second.contents[&content_id].title(), "Title");
+}

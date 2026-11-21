@@ -1,0 +1,501 @@
+use std::collections::BTreeMap;
+
+use morgan_core::{
+    Error, Result,
+    blocks::{Attr, BlockType},
+    board::Content,
+};
+use rmcp::schemars;
+use serde::{Deserialize, Serialize};
+
+#[derive(Deserialize, schemars::JsonSchema)]
+pub(crate) struct DocArgs {
+    pub(crate) doc_id: String,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+pub(crate) struct PatchArgs {
+    pub(crate) doc_id: String,
+    /// Revision returned by doc.read. More recent edits merge with this patch.
+    pub(crate) base_heads: Vec<String>,
+    pub(crate) ops: Vec<DocOp>,
+    /// Writer name shown in the editor. Defaults to "Agent".
+    pub(crate) author: Option<String>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum DocBlockType {
+    Paragraph,
+    Heading,
+    ListItem,
+    Code,
+    Quote,
+    Table,
+    Callout,
+    Question,
+    Decision,
+    AgentNote,
+}
+
+impl From<DocBlockType> for BlockType {
+    fn from(value: DocBlockType) -> Self {
+        match value {
+            DocBlockType::Paragraph => Self::Paragraph,
+            DocBlockType::Heading => Self::Heading,
+            DocBlockType::ListItem => Self::ListItem,
+            DocBlockType::Code => Self::Code,
+            DocBlockType::Quote => Self::Quote,
+            DocBlockType::Table => Self::Table,
+            DocBlockType::Callout => Self::Callout,
+            DocBlockType::Question => Self::Question,
+            DocBlockType::Decision => Self::Decision,
+            DocBlockType::AgentNote => Self::AgentNote,
+        }
+    }
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(untagged)]
+pub(crate) enum Attribute {
+    Bool(bool),
+    Int(i64),
+    Text(String),
+}
+
+impl From<Attribute> for Attr {
+    fn from(value: Attribute) -> Self {
+        match value {
+            Attribute::Bool(value) => Self::Bool(value),
+            Attribute::Int(value) => Self::Int(value),
+            Attribute::Text(value) => Self::Str(value),
+        }
+    }
+}
+
+impl From<Attr> for Attribute {
+    fn from(value: Attr) -> Self {
+        match value {
+            Attr::Bool(value) => Self::Bool(value),
+            Attr::Int(value) => Self::Int(value),
+            Attr::Str(value) => Self::Text(value),
+        }
+    }
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum MarkKind {
+    Bold,
+    Italic,
+    Code,
+    Link,
+}
+
+impl MarkKind {
+    fn as_str(&self) -> &'static str {
+        match self {
+            Self::Bold => "bold",
+            Self::Italic => "italic",
+            Self::Code => "code",
+            Self::Link => "link",
+        }
+    }
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub(crate) enum DocOp {
+    Insert {
+        after: Option<String>,
+        block_type: DocBlockType,
+        #[serde(default)]
+        text: String,
+        #[serde(default)]
+        attrs: BTreeMap<String, Attribute>,
+    },
+    ReplaceText {
+        block_id: String,
+        /// Unicode scalar offsets. The range is start-inclusive and end-exclusive.
+        start: usize,
+        end: usize,
+        text: String,
+    },
+    SetMark {
+        block_id: String,
+        /// Unicode scalar offsets. The range is start-inclusive and end-exclusive.
+        start: usize,
+        end: usize,
+        mark: MarkKind,
+        /// Remove the mark when true.
+        #[serde(default)]
+        remove: bool,
+        /// Required for a link unless removing it.
+        href: Option<String>,
+    },
+    Convert {
+        block_id: String,
+        block_type: DocBlockType,
+        #[serde(default)]
+        attrs: BTreeMap<String, Attribute>,
+    },
+    SetAttrs {
+        block_id: String,
+        attrs: BTreeMap<String, Attribute>,
+    },
+    Move {
+        block_id: String,
+        after: Option<String>,
+    },
+    Archive {
+        block_id: String,
+    },
+    AddColumn {
+        block_id: String,
+    },
+    InsertRow {
+        block_id: String,
+        after: Option<String>,
+    },
+    MoveRow {
+        block_id: String,
+        row_id: String,
+        after: Option<String>,
+    },
+    ArchiveRow {
+        block_id: String,
+        row_id: String,
+    },
+    ReplaceCell {
+        block_id: String,
+        row_id: String,
+        column: String,
+        start: usize,
+        end: usize,
+        text: String,
+    },
+}
+
+impl DocOp {
+    pub(crate) fn apply(self, content: &mut Content, author: &str) -> Result<()> {
+        match self {
+            Self::Insert {
+                after,
+                block_type,
+                text,
+                mut attrs,
+            } => {
+                let kind = BlockType::from(block_type);
+                let id = content.insert_block(after.as_deref(), kind, &text)?;
+                if kind == BlockType::Decision {
+                    attrs
+                        .entry("status".to_owned())
+                        .or_insert_with(|| Attribute::Text("proposed".to_owned()));
+                }
+                attrs.insert("author".to_owned(), Attribute::Text(author.to_owned()));
+                set_attrs(content, &id, attrs)
+            }
+            Self::ReplaceText {
+                block_id,
+                start,
+                end,
+                text,
+            } => content.replace_text(&block_id, start, end, &text),
+            Self::SetMark {
+                block_id,
+                start,
+                end,
+                mark,
+                remove,
+                href,
+            } => {
+                let value = match (remove, &mark, href) {
+                    (true, _, _) => None,
+                    (false, MarkKind::Link, Some(href)) if !href.trim().is_empty() => {
+                        Some(Attr::Str(href))
+                    }
+                    (false, MarkKind::Link, _) => {
+                        return Err(Error::InvalidBoardEdit(
+                            "link marks require an href".to_owned(),
+                        ));
+                    }
+                    _ => Some(Attr::Bool(true)),
+                };
+                content.set_block_mark(&block_id, start, end, mark.as_str(), value)
+            }
+            Self::Convert {
+                block_id,
+                block_type,
+                mut attrs,
+            } => {
+                let kind = BlockType::from(block_type);
+                content.convert_block(&block_id, kind)?;
+                if kind == BlockType::AgentNote {
+                    attrs
+                        .entry("author".to_owned())
+                        .or_insert_with(|| Attribute::Text(author.to_owned()));
+                }
+                if kind == BlockType::Decision {
+                    attrs
+                        .entry("status".to_owned())
+                        .or_insert_with(|| Attribute::Text("proposed".to_owned()));
+                }
+                set_attrs(content, &block_id, attrs)
+            }
+            Self::SetAttrs { block_id, attrs } => set_attrs(content, &block_id, attrs),
+            Self::Move { block_id, after } => content.move_block(&block_id, after.as_deref()),
+            Self::Archive { block_id } => content.archive_block(&block_id),
+            Self::AddColumn { block_id } => content.add_table_column(&block_id).map(|_| ()),
+            Self::InsertRow { block_id, after } => content
+                .insert_table_row(&block_id, after.as_deref())
+                .map(|_| ()),
+            Self::MoveRow {
+                block_id,
+                row_id,
+                after,
+            } => content.move_table_row(&block_id, &row_id, after.as_deref()),
+            Self::ArchiveRow { block_id, row_id } => content.archive_table_row(&block_id, &row_id),
+            Self::ReplaceCell {
+                block_id,
+                row_id,
+                column,
+                start,
+                end,
+                text,
+            } => content.replace_table_cell(&block_id, &row_id, &column, start, end, &text),
+        }
+    }
+}
+
+fn set_attrs(content: &mut Content, id: &str, attrs: BTreeMap<String, Attribute>) -> Result<()> {
+    for (key, value) in attrs {
+        if key == "status"
+            && !matches!(&value, Attribute::Text(status) if status == "proposed" || status == "accepted")
+        {
+            return Err(Error::InvalidBoardEdit(
+                "status must be proposed or accepted".to_owned(),
+            ));
+        }
+        content.set_attr(id, &key, value.into())?;
+    }
+    Ok(())
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub(crate) struct DocView {
+    doc_id: String,
+    title: String,
+    heads: Vec<String>,
+    blocks: Vec<BlockView>,
+    threads: Vec<ThreadView>,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+struct BlockView {
+    id: String,
+    #[serde(rename = "type")]
+    block_type: &'static str,
+    attrs: BTreeMap<String, Attribute>,
+    text: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    marks: Vec<MarkView>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    columns: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    rows: Vec<RowView>,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+struct MarkView {
+    name: String,
+    start: usize,
+    end: usize,
+    value: Attribute,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+struct RowView {
+    id: String,
+    cells: BTreeMap<String, String>,
+}
+
+impl DocView {
+    pub(crate) fn from_content(mut content: Content) -> Result<Self> {
+        let blocks = content
+            .blocks()
+            .into_iter()
+            .map(|block| {
+                let columns = if block.block_type == BlockType::Table {
+                    content.table_columns(&block.id)?
+                } else {
+                    Vec::new()
+                };
+                let marks = if block.text.is_empty() {
+                    Vec::new()
+                } else {
+                    content
+                        .block_marks(&block.id)?
+                        .into_iter()
+                        .map(|mark| MarkView {
+                            name: mark.name,
+                            start: mark.start,
+                            end: mark.end,
+                            value: mark.value.into(),
+                        })
+                        .collect()
+                };
+                Ok(BlockView {
+                    id: block.id,
+                    block_type: block.block_type.as_str(),
+                    attrs: block
+                        .attrs
+                        .into_iter()
+                        .map(|(key, value)| (key, value.into()))
+                        .collect(),
+                    text: block.text,
+                    marks,
+                    columns,
+                    rows: block
+                        .rows
+                        .into_iter()
+                        .map(|row| RowView {
+                            id: row.id,
+                            cells: row.cells.into_iter().collect(),
+                        })
+                        .collect(),
+                })
+            })
+            .collect::<Result<_>>()?;
+        Ok(Self {
+            doc_id: content.id().to_owned(),
+            title: content.text(),
+            heads: content.heads(),
+            blocks,
+            threads: content
+                .threads()
+                .into_iter()
+                .map(ThreadView::from)
+                .collect(),
+        })
+    }
+}
+
+#[derive(Serialize, Deserialize, schemars::JsonSchema)]
+pub(crate) struct Anchor {
+    pub(crate) document: String,
+    block: Option<String>,
+    quote: Option<String>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+pub(crate) struct CommentArgs {
+    pub(crate) anchor: Anchor,
+    pub(crate) body: String,
+}
+
+impl Anchor {
+    pub(crate) fn capture(
+        self,
+        content: &Content,
+    ) -> (
+        morgan_core::threads::ThreadAnchor,
+        morgan_core::threads::ThreadContext,
+    ) {
+        let block = self
+            .block
+            .as_ref()
+            .and_then(|id| content.blocks().into_iter().find(|block| &block.id == id));
+        let title = content.text();
+        let context = morgan_core::threads::ThreadContext {
+            label: if title.is_empty() {
+                "Untitled document".to_owned()
+            } else {
+                title
+            },
+            location: match (&self.block, &self.quote) {
+                (_, Some(_)) => "Selected text",
+                (Some(_), None) => "Block",
+                _ => "Document",
+            }
+            .to_owned(),
+            excerpt: self
+                .quote
+                .clone()
+                .or_else(|| block.map(|block| block.text))
+                .unwrap_or_default(),
+        };
+        let anchor = morgan_core::threads::ThreadAnchor {
+            document: self.document,
+            block: self.block,
+            quote: self.quote,
+        };
+        (anchor, context)
+    }
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+pub(crate) struct ReplyArgs {
+    pub(crate) doc_id: String,
+    pub(crate) thread_id: String,
+    pub(crate) body: String,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+pub(crate) struct ResolveArgs {
+    pub(crate) doc_id: String,
+    pub(crate) thread_id: String,
+    pub(crate) resolved: bool,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub(crate) struct Commented {
+    pub(crate) thread_id: String,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+struct ThreadView {
+    id: String,
+    anchor: Anchor,
+    label: String,
+    location: String,
+    excerpt: String,
+    messages: Vec<MessageView>,
+    resolved: bool,
+    created_at: i64,
+    target_missing: bool,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+struct MessageView {
+    id: String,
+    body: String,
+    created_at: i64,
+}
+
+impl From<morgan_core::threads::Thread> for ThreadView {
+    fn from(thread: morgan_core::threads::Thread) -> Self {
+        Self {
+            id: thread.id,
+            anchor: Anchor {
+                document: thread.anchor.document,
+                block: thread.anchor.block,
+                quote: thread.anchor.quote,
+            },
+            label: thread.context.label,
+            location: thread.context.location,
+            excerpt: thread.context.excerpt,
+            messages: thread
+                .messages
+                .into_iter()
+                .map(|message| MessageView {
+                    id: message.id,
+                    body: message.body,
+                    created_at: message.created_at,
+                })
+                .collect(),
+            resolved: thread.resolved,
+            created_at: thread.created_at,
+            target_missing: thread.target_missing,
+        }
+    }
+}

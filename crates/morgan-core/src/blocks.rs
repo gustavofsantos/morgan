@@ -10,13 +10,15 @@
 //! `order` and `type` are plain scalar strings here; the JS peer must write them as
 //! `ImmutableString`, or Automerge makes them Text and concurrent moves interleave characters.
 //! Archiving sets `archived_at`; nothing is deleted. Reads skip malformed blocks and block types
-//! from a newer schema instead of failing.
+//! with a missing type. Unrecognized types read as paragraphs.
 
 use std::collections::BTreeMap;
 
 use automerge::{
     ObjId, ObjType, ROOT, ReadDoc, ScalarValue, ScalarValueRef, Value, transaction::Transactable,
 };
+
+use automerge::marks::{ExpandMark, Mark};
 
 use crate::board::{Content, NodeKind, get_str, is_archived, map_at, new_id, now_ms};
 use crate::fractional::{is_order_key, key_between};
@@ -30,6 +32,10 @@ pub enum BlockType {
     Code,
     Quote,
     Table,
+    Callout,
+    Question,
+    Decision,
+    AgentNote,
 }
 
 impl BlockType {
@@ -41,6 +47,10 @@ impl BlockType {
             BlockType::Code => "code",
             BlockType::Quote => "quote",
             BlockType::Table => "table",
+            BlockType::Callout => "callout",
+            BlockType::Question => "question",
+            BlockType::Decision => "decision",
+            BlockType::AgentNote => "agent_note",
         }
     }
 
@@ -52,6 +62,10 @@ impl BlockType {
             "code" => BlockType::Code,
             "quote" => BlockType::Quote,
             "table" => BlockType::Table,
+            "callout" => BlockType::Callout,
+            "question" => BlockType::Question,
+            "decision" => BlockType::Decision,
+            "agent_note" => BlockType::AgentNote,
             _ => return None,
         })
     }
@@ -62,6 +76,14 @@ pub enum Attr {
     Str(String),
     Int(i64),
     Bool(bool),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BlockMark {
+    pub name: String,
+    pub start: usize,
+    pub end: usize,
+    pub value: Attr,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -85,6 +107,16 @@ pub struct Block {
 }
 
 impl Content {
+    /// The Automerge revision for clients that will submit a patch.
+    pub fn heads(&mut self) -> Vec<String> {
+        self.tracked
+            .doc_mut()
+            .get_heads()
+            .iter()
+            .map(ToString::to_string)
+            .collect()
+    }
+
     fn require_doc(&self) -> Result<()> {
         if self.kind() == Some(NodeKind::Doc) {
             Ok(())
@@ -103,8 +135,10 @@ impl Content {
         }
     }
 
-    fn active_block(&mut self, id: &str) -> Result<ObjId> {
-        let blocks = self.blocks_obj()?;
+    pub(crate) fn active_block(&self, id: &str) -> Result<ObjId> {
+        self.require_doc()?;
+        let blocks = map_at(self.tracked.doc(), &ROOT, "blocks")
+            .map_err(|_| Error::InvalidBoardEdit(format!("block {id} is missing or archived")))?;
         let doc = self.tracked.doc();
         map_at(doc, &blocks, id)
             .ok()
@@ -112,7 +146,7 @@ impl Content {
             .ok_or_else(|| Error::InvalidBoardEdit(format!("block {id} is missing or archived")))
     }
 
-    /// Active blocks in document order. Blocks that are malformed or of an unknown type are skipped.
+    /// Active blocks in document order. Unknown types read as paragraphs.
     pub fn blocks(&self) -> Vec<Block> {
         let doc = self.tracked.doc();
         let Ok(blocks) = map_at(doc, &ROOT, "blocks") else {
@@ -151,11 +185,29 @@ impl Content {
         doc.put(&block, "type", block_type.as_str())?;
         if block_type == BlockType::Table {
             doc.put_object(&block, "rows", ObjType::Map)?;
+            doc.put_object(&block, "columns", ObjType::Map)?;
         } else {
             let text_obj = doc.put_object(&block, "text", ObjType::Text)?;
             doc.splice_text(&text_obj, 0, 0, text)?;
         }
         Ok(id)
+    }
+
+    /// Changes a block's type in place, keeping its identity and existing content.
+    pub fn convert_block(&mut self, block_id: &str, block_type: BlockType) -> Result<()> {
+        let block = self.active_block(block_id)?;
+        let doc = self.tracked.doc_mut();
+        if block_type == BlockType::Table {
+            for field in ["rows", "columns"] {
+                if doc.get(&block, field)?.is_none() {
+                    doc.put_object(&block, field, ObjType::Map)?;
+                }
+            }
+        } else if doc.get(&block, "text")?.is_none() {
+            doc.put_object(&block, "text", ObjType::Text)?;
+        }
+        doc.put(&block, "type", block_type.as_str())?;
+        Ok(())
     }
 
     /// Replaces the characters `start..end` (Unicode scalar offsets) of a block's text.
@@ -166,26 +218,80 @@ impl Content {
         end: usize,
         insert: &str,
     ) -> Result<()> {
-        let block = self.active_block(block_id)?;
+        let text_obj = self.block_text(block_id)?;
         let doc = self.tracked.doc_mut();
-        let text_obj = match doc.get(&block, "text")? {
-            Some((Value::Object(ObjType::Text), obj)) => obj,
-            _ => {
-                return Err(Error::InvalidBoardEdit(format!(
-                    "block {block_id} has no text"
-                )));
-            }
-        };
-        let current = doc.text(&text_obj)?;
-        let char_count = current.chars().count();
-        if start > end || end > char_count {
-            return Err(Error::InvalidBoardEdit(format!(
-                "text range {start}..{end} is outside 0..{char_count}"
-            )));
-        }
-        // Automerge's default text encoding (no utf8/utf16-indexing feature) counts code points.
+        validate_text_range(doc, &text_obj, start, end)?;
+        // Automerge's default text encoding counts code points.
         doc.splice_text(&text_obj, start, (end - start) as isize, insert)?;
         Ok(())
+    }
+
+    pub fn block_marks(&self, block_id: &str) -> Result<Vec<BlockMark>> {
+        Ok(self
+            .tracked
+            .doc()
+            .marks(self.block_text(block_id)?)?
+            .into_iter()
+            .filter_map(|mark| {
+                let value = match mark.value {
+                    ScalarValue::Boolean(value) => Attr::Bool(value),
+                    ScalarValue::Str(value) => Attr::Str(value.to_string()),
+                    _ => return None,
+                };
+                Some(BlockMark {
+                    name: mark.name.to_string(),
+                    start: mark.start,
+                    end: mark.end,
+                    value,
+                })
+            })
+            .collect())
+    }
+
+    /// Sets or removes an Automerge mark without changing the underlying text.
+    pub fn set_block_mark(
+        &mut self,
+        block_id: &str,
+        start: usize,
+        end: usize,
+        name: &str,
+        value: Option<Attr>,
+    ) -> Result<()> {
+        let text = self.block_text(block_id)?;
+        let doc = self.tracked.doc_mut();
+        validate_text_range(doc, &text, start, end)?;
+        if start == end {
+            return Ok(());
+        }
+        match value {
+            Some(value) => doc.mark(
+                text,
+                Mark {
+                    start,
+                    end,
+                    name: name.into(),
+                    value: match value {
+                        Attr::Bool(value) => ScalarValue::Boolean(value),
+                        Attr::Str(value) => ScalarValue::from(value),
+                        Attr::Int(value) => ScalarValue::Int(value),
+                    },
+                },
+                ExpandMark::None,
+            )?,
+            None => doc.unmark(text, name, start, end, ExpandMark::None)?,
+        }
+        Ok(())
+    }
+
+    fn block_text(&self, block_id: &str) -> Result<ObjId> {
+        let block = self.active_block(block_id)?;
+        let doc = self.tracked.doc();
+        match doc.get(&block, "text")? {
+            Some((Value::Object(ObjType::Text), obj)) => Ok(obj),
+            _ => Err(Error::InvalidBoardEdit(format!(
+                "block {block_id} has no text"
+            ))),
+        }
     }
 
     pub fn set_attr(&mut self, block_id: &str, key: &str, value: Attr) -> Result<()> {
@@ -264,7 +370,7 @@ impl Content {
                 if is_archived(doc, &obj) {
                     return None;
                 }
-                BlockType::parse(&get_str(doc, &obj, "type")?)?;
+                get_str(doc, &obj, "type")?;
                 Some((item.key.to_string(), read_order(doc, &obj)?))
             })
             .collect();
@@ -299,14 +405,30 @@ impl Content {
     }
 }
 
-fn read_order(doc: &automerge::AutoCommit, obj: &ObjId) -> Option<String> {
+fn validate_text_range(
+    doc: &automerge::AutoCommit,
+    text: &ObjId,
+    start: usize,
+    end: usize,
+) -> Result<()> {
+    let len = doc.length(text);
+    if start > end || end > len {
+        Err(Error::InvalidBoardEdit(format!(
+            "text range {start}..{end} is outside 0..{len}"
+        )))
+    } else {
+        Ok(())
+    }
+}
+
+pub(crate) fn read_order(doc: &automerge::AutoCommit, obj: &ObjId) -> Option<String> {
     get_str(doc, obj, "order").filter(|order| is_order_key(order))
 }
 
 fn read_block(content: &Content, id: String, obj: &ObjId) -> Option<Block> {
     let doc = content.tracked.doc();
     let order = read_order(doc, obj)?;
-    let block_type = BlockType::parse(&get_str(doc, obj, "type")?)?;
+    let block_type = BlockType::parse(&get_str(doc, obj, "type")?).unwrap_or(BlockType::Paragraph);
     let text = match doc.get(obj, "text").ok()? {
         Some((Value::Object(ObjType::Text), text)) => doc.text(&text).ok()?,
         _ => String::new(),

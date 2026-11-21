@@ -210,3 +210,138 @@ fn stdio_tools_work_without_the_app_and_merge_with_a_concurrent_ui_edit() {
             .is_empty()
     );
 }
+
+#[test]
+fn postit_promote_is_available_through_mcp_and_keeps_the_content_id() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut mcp = Mcp::spawn(dir.path());
+    let board = mcp.tool("board.read", json!({}));
+    let board_id = board["board_id"].as_str().unwrap();
+    let created = mcp.tool(
+        "postit.create",
+        json!({"board_id":board_id,"x":20,"y":30,"text":"Title\nBody"}),
+    );
+    let node_id = created["node_id"].as_str().unwrap();
+    let content_id = created["content_id"].as_str().unwrap();
+    let promoted = mcp.tool(
+        "postit.promote",
+        json!({"board_id":board_id,"node_id":node_id}),
+    );
+    assert_eq!(promoted["content_id"], content_id);
+    let reread = mcp.tool("board.read", json!({"board_id":board_id}));
+    let node = reread["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["id"] == node_id)
+        .unwrap();
+    assert_eq!(node["kind"], "doc");
+    assert_eq!(node["content_id"], content_id);
+}
+
+#[test]
+fn doc_patch_from_older_heads_keeps_the_ui_edit_and_moves_the_requested_block() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut mcp = Mcp::spawn(dir.path());
+    let created = mcp.tool("node.create", json!({"kind":"doc","x":0,"y":0}));
+    let id = created["content_id"].as_str().unwrap();
+    let initial = mcp.tool("doc.read", json!({"doc_id":id}));
+    let base = mcp.tool(
+        "doc.patch",
+        json!({"doc_id":id,"base_heads":initial["heads"],"author":"Test writer","ops":[
+            {"op":"insert","block_type":"decision","text":"third"},
+            {"op":"insert","block_type":"callout","text":"second"},
+            {"op":"insert","block_type":"paragraph","text":"first"}
+        ]}),
+    );
+    let first = base["blocks"][0]["id"].as_str().unwrap();
+    let second = base["blocks"][1]["id"].as_str().unwrap();
+    let third = base["blocks"][2]["id"].as_str().unwrap();
+    let mut store = Store::open(&dir.path().join("morgan.sqlite3")).unwrap();
+    let mut opened = store.open_default_board().unwrap();
+    let mut ui = AutoCommit::load(
+        &opened
+            .contents
+            .get_mut(id)
+            .unwrap()
+            .tracked_mut()
+            .save_full(),
+    )
+    .unwrap();
+    let before = ui.get_heads();
+    let blocks = ui.get(ROOT, "blocks").unwrap().unwrap().1;
+    let block = ui.get(&blocks, first).unwrap().unwrap().1;
+    let text = ui.get(&block, "text").unwrap().unwrap().1;
+    ui.splice_text(&text, 5, 0, " from UI").unwrap();
+    store
+        .apply_changes(&mut opened, &[(id.to_owned(), ui.save_after(&before))])
+        .unwrap();
+
+    let patched = mcp.tool(
+        "doc.patch",
+        json!({"doc_id":id,"base_heads":base["heads"],"ops":[
+            {"op":"replace_text","block_id":second,"start":0,"end":6,"text":"MCP"},
+            {"op":"move","block_id":third,"after":null}
+        ]}),
+    );
+    assert_eq!(patched["blocks"][0]["id"], third);
+    assert_eq!(patched["blocks"][0]["attrs"]["status"], "proposed");
+    assert_eq!(patched["blocks"][0]["attrs"]["author"], "Test writer");
+    assert_eq!(patched["blocks"][1]["text"], "first from UI");
+    assert_eq!(patched["blocks"][2]["text"], "MCP");
+    assert_eq!(mcp.tool("doc.read", json!({"doc_id":id})), patched);
+}
+
+#[test]
+fn agents_can_format_comment_on_and_report_presence_in_a_document() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut mcp = Mcp::spawn(dir.path());
+    let created = mcp.tool("node.create", json!({"kind":"doc","x":0,"y":0}));
+    let id = created["content_id"].as_str().unwrap();
+    let initial = mcp.tool("doc.read", json!({"doc_id":id}));
+    let body = mcp.tool(
+        "doc.patch",
+        json!({"doc_id":id,"base_heads":initial["heads"],"ops":[
+            {"op":"insert","block_type":"paragraph","text":"A🦀 mark"}
+        ]}),
+    );
+    let block = body["blocks"][0]["id"].as_str().unwrap();
+    let formatted = mcp.tool(
+        "doc.patch",
+        json!({"doc_id":id,"base_heads":body["heads"],"ops":[
+            {"op":"set_mark","block_id":block,"mark":"bold","start":1,"end":2}
+        ]}),
+    );
+    assert_eq!(
+        formatted["blocks"][0]["marks"],
+        json!([{"name":"bold","value":true,"start":1,"end":2}])
+    );
+
+    let thread = mcp.tool(
+        "doc.comment",
+        json!({"anchor":{"document":id,"block":block,"quote":"🦀"},"body":"A note"}),
+    );
+    let thread_id = thread["thread_id"].as_str().unwrap();
+    mcp.tool(
+        "doc.reply",
+        json!({"doc_id":id,"thread_id":thread_id,"body":"A reply"}),
+    );
+    mcp.tool(
+        "doc.resolve",
+        json!({"doc_id":id,"thread_id":thread_id,"resolved":true}),
+    );
+    let read = mcp.tool("doc.read", json!({"doc_id":id}));
+    assert_eq!(read["threads"][0]["resolved"], true);
+    assert_eq!(read["threads"][0]["messages"][1]["body"], "A reply");
+    assert_eq!(read["threads"][0]["excerpt"], "🦀");
+
+    let presence = mcp.tool("doc.set_presence", json!({
+        "doc_id":id,"session_id":"agent-session","writer_name":"Test writer","block_id":block,"anchor":1,"head":2
+    }));
+    assert_eq!(presence["cursors"][0]["writer_name"], "Test writer");
+    assert_eq!(mcp.tool("doc.presence", json!({"doc_id":id})), presence);
+    assert_eq!(
+        mcp.tool("doc.read", json!({"doc_id":id}))["heads"],
+        read["heads"]
+    );
+}

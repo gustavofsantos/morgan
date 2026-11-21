@@ -9,12 +9,16 @@ pub mod dev_fixture;
 
 use std::path::{Path, PathBuf};
 
+use automerge::{ObjType, ROOT, ReadDoc, transaction::Transactable};
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
 pub mod blocks;
 pub mod board;
 pub mod fractional;
 mod live_log;
+pub mod presence;
+mod tables;
+pub mod threads;
 
 pub use live_log::BoardChanges;
 
@@ -81,6 +85,13 @@ const MIGRATIONS: &[&str] = &[
      );
      CREATE INDEX doc_changes_by_doc ON doc_changes (doc_id, seq);",
     "ALTER TABLE docs ADD COLUMN compacted_at INTEGER;",
+    "CREATE TABLE presence (
+       doc_id TEXT NOT NULL REFERENCES docs(id), session_id TEXT NOT NULL,
+       writer_name TEXT NOT NULL, block_id TEXT NOT NULL,
+       anchor INTEGER NOT NULL, head INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+       PRIMARY KEY (doc_id, session_id)
+     );
+     CREATE INDEX presence_expiry ON presence (updated_at);",
 ];
 
 const COMPACTION_THRESHOLD: i64 = 500;
@@ -133,6 +144,9 @@ impl Store {
         }
         for (index, sql) in MIGRATIONS.iter().enumerate().skip(found as usize) {
             tx.execute_batch(sql)?;
+            if index == 3 {
+                initialize_legacy_threads(&tx)?;
+            }
             tx.pragma_update(None, "user_version", index as i64 + 1)?;
         }
         tx.commit()?;
@@ -240,6 +254,7 @@ impl Store {
         // Validate every doc on a copy first, so one bad blob changes nothing.
         let mut board = None;
         let mut contents: Vec<Content> = Vec::new();
+        let mut existing_postits = std::collections::HashSet::new();
         for (doc_id, bytes) in changes {
             let _apply =
                 tracing::debug_span!("automerge.apply", doc_id, bytes = bytes.len()).entered();
@@ -250,6 +265,9 @@ impl Store {
             } else if let Some(index) = contents.iter().position(|c| c.id() == doc_id) {
                 contents[index].tracked.apply_incremental(bytes)?;
             } else if let Some(content) = opened.contents.get(doc_id) {
+                if content.kind() == Some(NodeKind::PostIt) {
+                    existing_postits.insert(doc_id.clone());
+                }
                 let mut copy = Content {
                     tracked: TrackedDoc::clone_of(&content.tracked),
                 };
@@ -260,6 +278,9 @@ impl Store {
                 let mut loaded = Content {
                     tracked: self.load_doc(doc_id)?,
                 };
+                if loaded.kind() == Some(NodeKind::PostIt) {
+                    existing_postits.insert(doc_id.clone());
+                }
                 loaded.tracked.apply_incremental(bytes)?;
                 contents.push(loaded);
             } else {
@@ -276,10 +297,109 @@ impl Store {
                 .map(|c| (c.id().to_owned(), c))
                 .collect(),
         };
-        self.save_with(&mut staged, |_| Ok(()))?;
+        let promoted: Vec<String> = existing_postits
+            .into_iter()
+            .filter(|id| {
+                staged
+                    .contents
+                    .get(id)
+                    .is_some_and(|content| content.kind() == Some(NodeKind::Doc))
+            })
+            .collect();
+        self.save_with(&mut staged, |tx| {
+            for id in &promoted {
+                sync_content_placements(tx, id)?;
+            }
+            Ok(())
+        })?;
         opened.board = staged.board;
         opened.contents.extend(staged.contents);
         Ok(())
+    }
+
+    /// Counts distinct boards other than the current board with an active placement.
+    pub fn other_board_count(&self, content_id: &str, current_board: &str) -> Result<usize> {
+        let mut statement = self
+            .conn
+            .prepare("SELECT id FROM docs WHERE kind = 'board' AND id != ?1")?;
+        let mut count = 0;
+        for id in statement.query_map([current_board], |row| row.get::<_, String>(0))? {
+            let board = Board {
+                tracked: self.load_doc(&id?)?,
+            };
+            count += usize::from(
+                board
+                    .nodes()
+                    .iter()
+                    .any(|node| node.content_id == content_id),
+            );
+        }
+        Ok(count)
+    }
+
+    /// Reads a document by content ID, independently of its board placements.
+    pub fn open_doc(&self, doc_id: &str) -> Result<Content> {
+        let content = Content {
+            tracked: self.load_doc(doc_id)?,
+        };
+        if content.kind() == Some(NodeKind::Doc) {
+            Ok(content)
+        } else {
+            Err(Error::InvalidBoardEdit(format!(
+                "{doc_id} is not a document"
+            )))
+        }
+    }
+
+    /// Applies a batch against the caller's revision, then merges it into the latest
+    /// store revision under the same write transaction. A failed batch is discarded.
+    pub fn edit_doc<T>(
+        &mut self,
+        doc_id: &str,
+        base_heads: Option<&[String]>,
+        edit: impl FnOnce(&mut Content) -> Result<T>,
+    ) -> Result<(T, Content)> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let mut latest = Content {
+            tracked: TrackedDoc::loaded(doc_id.to_owned(), replay_doc(&tx, doc_id)?),
+        };
+        if latest.kind() != Some(NodeKind::Doc) {
+            return Err(Error::InvalidBoardEdit(format!(
+                "{doc_id} is not a document"
+            )));
+        }
+        let result = if let Some(base_heads) = base_heads {
+            let invalid_heads = || {
+                Error::InvalidBoardEdit("base_heads must name a known document revision".to_owned())
+            };
+            if base_heads.is_empty() {
+                return Err(invalid_heads());
+            }
+            let heads = base_heads
+                .iter()
+                .map(|hash| hash.parse())
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(|_| invalid_heads())?;
+            let base = latest
+                .tracked
+                .doc_mut()
+                .fork_at(&heads)
+                .map_err(|_| invalid_heads())?;
+            let mut branch = Content {
+                tracked: TrackedDoc::loaded(doc_id.to_owned(), base),
+            };
+            let result = edit(&mut branch)?;
+            latest.tracked.doc_mut().merge(branch.tracked.doc_mut())?;
+            result
+        } else {
+            edit(&mut latest)?
+        };
+        append_changes(&tx, &mut latest.tracked, "doc", &mut Appended::default())?;
+        tx.commit()?;
+        latest.tracked.mark_saved();
+        Ok((result, latest))
     }
 
     fn doc_exists(&self, doc_id: &str) -> Result<bool> {
@@ -294,6 +414,27 @@ impl Store {
     pub fn save(&mut self, opened: &mut OpenedBoard) -> Result<()> {
         let _span = tracing::info_span!("core.save").entered();
         self.save_with(opened, |_| Ok(()))
+    }
+
+    /// Promotes a shared post-it and updates every active board placement that references it.
+    /// The content and all affected board changes are appended in one SQLite transaction.
+    pub fn promote_postit(&mut self, content_id: &str) -> Result<()> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let mut content = Content {
+            tracked: TrackedDoc::loaded(content_id.to_owned(), replay_doc(&tx, content_id)?),
+        };
+        if !content.promote_postit()? {
+            return Err(Error::InvalidBoardEdit(format!(
+                "{content_id} is not a post-it"
+            )));
+        }
+        let mut appended = Appended::default();
+        append_changes(&tx, content.tracked_mut(), "doc", &mut appended)?;
+        sync_content_placements(&tx, content_id)?;
+        tx.commit()?;
+        Ok(())
     }
 
     fn save_with(
@@ -346,6 +487,42 @@ impl Store {
                 .pragma_query_value(None, "user_version", |row| row.get(0))?,
         })
     }
+}
+
+fn initialize_legacy_threads(tx: &rusqlite::Transaction<'_>) -> Result<()> {
+    let mut statement = tx.prepare("SELECT id FROM docs WHERE kind IN ('doc', 'postit')")?;
+    let mut appended = Appended::default();
+    for id in statement.query_map([], |row| row.get::<_, String>(0))? {
+        let id = id?;
+        let mut content = Content {
+            tracked: TrackedDoc::loaded(id.clone(), replay_doc(tx, &id)?),
+        };
+        if content.kind() != Some(NodeKind::Doc) {
+            continue;
+        }
+        let doc = content.tracked.doc_mut();
+        if doc.get(ROOT, "threads")?.is_none() {
+            doc.put_object(ROOT, "threads", ObjType::Map)?;
+            append_changes(tx, content.tracked_mut(), "doc", &mut appended)?;
+        }
+    }
+    Ok(())
+}
+
+fn sync_content_placements(tx: &rusqlite::Transaction<'_>, content_id: &str) -> Result<()> {
+    tx.execute("UPDATE docs SET kind = 'doc' WHERE id = ?1", [content_id])?;
+    let mut statement = tx.prepare("SELECT id FROM docs WHERE kind = 'board' ORDER BY id")?;
+    let mut appended = Appended::default();
+    for id in statement.query_map([], |row| row.get::<_, String>(0))? {
+        let id = id?;
+        let mut board = Board {
+            tracked: TrackedDoc::loaded(id.clone(), replay_doc(tx, &id)?),
+        };
+        if board.promote_content(content_id)? {
+            append_changes(tx, board.tracked_mut(), "board", &mut appended)?;
+        }
+    }
+    Ok(())
 }
 
 fn replay_doc(conn: &Connection, doc_id: &str) -> Result<automerge::AutoCommit> {
@@ -474,3 +651,9 @@ mod blocks_tests;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod threads_tests;
+
+#[cfg(test)]
+mod presence_tests;

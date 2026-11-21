@@ -14,6 +14,9 @@ use rmcp::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::doc_presence::{DocPresence, PublishPresence};
+use crate::mcp_doc::{CommentArgs, Commented, DocArgs, DocView, PatchArgs, ReplyArgs, ResolveArgs};
+
 pub struct MorganMcp {
     store: Mutex<Store>,
 }
@@ -61,6 +64,13 @@ struct CreatePostitArgs {
     /// Vertical world coordinate.
     y: f64,
     text: String,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+struct PromotePostitArgs {
+    /// Board UUID. Omit to use the board shown when the app launches.
+    board_id: Option<String>,
+    node_id: String,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -145,9 +155,21 @@ struct MovedNode {
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
+struct PromotedPostit {
+    board_id: String,
+    node_id: String,
+    content_id: String,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
 struct CreatedConnection {
     board_id: String,
     connection_id: String,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+struct PresenceList {
+    cursors: Vec<DocPresence>,
 }
 
 #[tool_router]
@@ -161,6 +183,142 @@ impl MorganMcp {
                 store_path: status.path.display().to_string(),
                 journal_mode: status.journal_mode,
                 schema_version: status.schema_version,
+            }))
+        })
+    }
+
+    #[tool(
+        name = "doc.read",
+        description = "Read the active blocks and revision heads of a document by content ID"
+    )]
+    fn doc_read(&self, Parameters(args): Parameters<DocArgs>) -> Result<Json<DocView>, ErrorData> {
+        traced("doc.read", || {
+            let content = self.store()?.open_doc(&args.doc_id).map_err(tool_error)?;
+            DocView::from_content(content).map(Json).map_err(tool_error)
+        })
+    }
+
+    #[tool(
+        name = "doc.patch",
+        description = "Apply an atomic batch of ID-addressed document edits at base_heads and merge newer work"
+    )]
+    fn doc_patch(
+        &self,
+        Parameters(args): Parameters<PatchArgs>,
+    ) -> Result<Json<DocView>, ErrorData> {
+        traced("doc.patch", || {
+            let author = args
+                .author
+                .as_deref()
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+                .unwrap_or("Agent");
+            let (_, content) = self
+                .store()?
+                .edit_doc(&args.doc_id, Some(&args.base_heads), |content| {
+                    args.ops
+                        .into_iter()
+                        .try_for_each(|op| op.apply(content, author))
+                })
+                .map_err(tool_error)?;
+            DocView::from_content(content).map(Json).map_err(tool_error)
+        })
+    }
+
+    #[tool(
+        name = "doc.comment",
+        description = "Start a comment thread on a document, block, or exact quote"
+    )]
+    fn doc_comment(
+        &self,
+        Parameters(args): Parameters<CommentArgs>,
+    ) -> Result<Json<Commented>, ErrorData> {
+        traced("doc.comment", || {
+            let doc_id = args.anchor.document.clone();
+            let mut store = self.store()?;
+            let (thread_id, _) = store
+                .edit_doc(&doc_id, None, |content| {
+                    let (anchor, context) = args.anchor.capture(content);
+                    content.create_thread(anchor, context, &args.body)
+                })
+                .map_err(tool_error)?;
+            Ok(Json(Commented { thread_id }))
+        })
+    }
+
+    #[tool(
+        name = "doc.reply",
+        description = "Append a message to a document comment thread"
+    )]
+    fn doc_reply(
+        &self,
+        Parameters(args): Parameters<ReplyArgs>,
+    ) -> Result<Json<Commented>, ErrorData> {
+        traced("doc.reply", || {
+            let mut store = self.store()?;
+            store
+                .edit_doc(&args.doc_id, None, |content| {
+                    content.reply_thread(&args.thread_id, &args.body)
+                })
+                .map_err(tool_error)?;
+            Ok(Json(Commented {
+                thread_id: args.thread_id,
+            }))
+        })
+    }
+
+    #[tool(
+        name = "doc.resolve",
+        description = "Resolve or reopen a document comment thread"
+    )]
+    fn doc_resolve(
+        &self,
+        Parameters(args): Parameters<ResolveArgs>,
+    ) -> Result<Json<Commented>, ErrorData> {
+        traced("doc.resolve", || {
+            let mut store = self.store()?;
+            store
+                .edit_doc(&args.doc_id, None, |content| {
+                    content.resolve_thread(&args.thread_id, args.resolved)
+                })
+                .map_err(tool_error)?;
+            Ok(Json(Commented {
+                thread_id: args.thread_id,
+            }))
+        })
+    }
+
+    #[tool(
+        name = "doc.presence",
+        description = "Read active cursors and selections on a document; entries expire after five seconds"
+    )]
+    fn doc_presence(
+        &self,
+        Parameters(args): Parameters<DocArgs>,
+    ) -> Result<Json<PresenceList>, ErrorData> {
+        traced("doc.presence", || {
+            let cursors = self.store()?.presence(&args.doc_id).map_err(tool_error)?;
+            Ok(Json(PresenceList {
+                cursors: cursors.into_iter().map(DocPresence::from).collect(),
+            }))
+        })
+    }
+
+    #[tool(
+        name = "doc.set_presence",
+        description = "Report your cursor or selection for five seconds. Refresh while actively editing."
+    )]
+    fn doc_set_presence(
+        &self,
+        Parameters(args): Parameters<PublishPresence>,
+    ) -> Result<Json<PresenceList>, ErrorData> {
+        traced("doc.set_presence", || {
+            let cursor = args.into();
+            let store = self.store()?;
+            store.put_presence(&cursor).map_err(tool_error)?;
+            let cursors = store.presence(&cursor.doc_id).map_err(tool_error)?;
+            Ok(Json(PresenceList {
+                cursors: cursors.into_iter().map(DocPresence::from).collect(),
             }))
         })
     }
@@ -250,6 +408,37 @@ impl MorganMcp {
                 args.x,
                 args.y,
             )
+        })
+    }
+
+    #[tool(
+        name = "postit.promote",
+        description = "Promote a post-it to a document in place; every board placement keeps the same content id"
+    )]
+    fn postit_promote(
+        &self,
+        Parameters(args): Parameters<PromotePostitArgs>,
+    ) -> Result<Json<PromotedPostit>, ErrorData> {
+        traced("postit.promote", || {
+            let mut store = self.store()?;
+            let opened = open_board(&mut store, args.board_id.as_deref())?;
+            let node = opened
+                .board
+                .nodes()
+                .into_iter()
+                .find(|node| node.id == args.node_id)
+                .ok_or_else(|| ErrorData::invalid_params("post-it node is missing", None))?;
+            if node.kind != NodeKind::PostIt {
+                return Err(ErrorData::invalid_params("node is not a post-it", None));
+            }
+            let content_id = node.content_id;
+            let board_id = opened.board.id().to_owned();
+            store.promote_postit(&content_id).map_err(tool_error)?;
+            Ok(Json(PromotedPostit {
+                board_id,
+                node_id: args.node_id,
+                content_id,
+            }))
         })
     }
 

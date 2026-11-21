@@ -9,6 +9,8 @@ use morgan_core::Store;
 use morgan_core::board::OpenedBoard;
 use serde::{Deserialize, Serialize};
 
+pub(crate) use crate::doc_presence::{DocPresence, PublishPresence};
+
 /// The store and the core's copy of the open board share one lock, so a save
 /// never sees a board from a different open.
 pub(crate) struct AppState {
@@ -200,6 +202,9 @@ macro_rules! app_commands {
             open_default_board() -> BoardSnapshot,
             save_changes(docs: Vec<DocChanges>) -> (),
             poll_board_changes(board_id: String, cursor: i64) -> BoardUpdates,
+            other_board_count(doc_id: String, board_id: String) -> usize,
+            read_doc_presence(doc_id: String) -> Vec<DocPresence>,
+            publish_doc_presence(cursor: PublishPresence) -> (),
             telemetry_log(events: Vec<UiEvent>) -> (),
         }
     };
@@ -228,6 +233,31 @@ impl AppState {
     ) -> Result<BoardUpdates, String> {
         poll(self, &board_id, cursor)
     }
+    pub(crate) fn other_board_count(
+        &self,
+        doc_id: String,
+        board_id: String,
+    ) -> Result<usize, String> {
+        lock(self)?
+            .store
+            .other_board_count(&doc_id, &board_id)
+            .map_err(|error| error.to_string())
+    }
+    pub(crate) fn read_doc_presence(&self, doc_id: String) -> Result<Vec<DocPresence>, String> {
+        lock(self)?
+            .store
+            .presence(&doc_id)
+            .map(|cursors| cursors.into_iter().map(DocPresence::from).collect())
+            .map_err(|error| error.to_string())
+    }
+
+    pub(crate) fn publish_doc_presence(&self, cursor: PublishPresence) -> Result<(), String> {
+        lock(self)?
+            .store
+            .put_presence(&cursor.into())
+            .map_err(|error| error.to_string())
+    }
+
     pub(crate) fn telemetry_log(&self, events: Vec<UiEvent>) -> Result<(), String> {
         log_telemetry(self, events)
     }

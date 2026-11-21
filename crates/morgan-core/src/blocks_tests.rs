@@ -185,7 +185,7 @@ fn concurrent_inserts_after_the_same_block_both_survive_in_the_same_order() {
 }
 
 #[test]
-fn malformed_and_unknown_blocks_are_skipped_not_fatal() {
+fn malformed_blocks_are_skipped_and_unknown_blocks_read_as_paragraphs() {
     let mut content = doc();
     let good = content
         .insert_block(None, BlockType::Paragraph, "ok")
@@ -203,7 +203,8 @@ fn malformed_and_unknown_blocks_are_skipped_not_fatal() {
     doc.put(&bad_order, "type", "paragraph").unwrap();
     doc.put(&blocks, "scalar", 7).unwrap();
 
-    assert_eq!(ids(&content), vec![good]);
+    assert_eq!(ids(&content), vec![good, "future".to_owned()]);
+    assert_eq!(content.blocks()[1].block_type, BlockType::Paragraph);
 }
 
 #[test]
@@ -258,4 +259,60 @@ fn block_edits_are_refused_on_a_post_it() {
             .is_err()
     );
     assert!(postit.blocks().is_empty());
+}
+
+#[test]
+fn a_table_row_move_and_cell_edit_merge_without_changing_column_identity() {
+    let mut left = doc();
+    let table = left.insert_block(None, BlockType::Table, "").unwrap();
+    let first_column = left.add_table_column(&table).unwrap();
+    let second_column = left.add_table_column(&table).unwrap();
+    let first = left.insert_table_row(&table, None).unwrap();
+    let second = left.insert_table_row(&table, Some(&first)).unwrap();
+    left.replace_table_cell(&table, &first, &first_column, 0, 0, "a🦀b")
+        .unwrap();
+
+    let mut right = fork(&mut left);
+    left.move_table_row(&table, &first, Some(&second)).unwrap();
+    right
+        .replace_table_cell(&table, &first, &first_column, 1, 2, "!")
+        .unwrap();
+    merge(&mut left, &mut right);
+
+    assert_eq!(
+        left.table_columns(&table).unwrap(),
+        vec![first_column.clone(), second_column]
+    );
+    let block = &left.blocks()[0];
+    assert_eq!(block.rows[0].id, second);
+    assert_eq!(block.rows[1].id, first);
+    assert!(block.rows[1].cells.contains(&(first_column, "a!b".into())));
+    left.archive_table_row(&table, &first).unwrap();
+    assert_eq!(left.blocks()[0].rows.len(), 1);
+    assert!(left.insert_table_row(&table, Some(&first)).is_err());
+}
+
+#[test]
+fn adding_a_column_preserves_the_keys_and_text_in_a_legacy_table() {
+    let mut content = doc();
+    let id = content.insert_block(None, BlockType::Table, "").unwrap();
+    let row = content.insert_table_row(&id, None).unwrap();
+    let doc = content.tracked_mut().doc_mut();
+    let blocks = doc.get(ROOT, "blocks").unwrap().unwrap().1;
+    let table = doc.get(blocks, id.as_str()).unwrap().unwrap().1;
+    doc.delete(&table, "columns").unwrap();
+    let rows = doc.get(table, "rows").unwrap().unwrap().1;
+    let object = doc.get(rows, row.as_str()).unwrap().unwrap().1;
+    let cells = doc.get(object, "cells").unwrap().unwrap().1;
+    let text = doc.put_object(cells, "legacy", ObjType::Text).unwrap();
+    doc.splice_text(text, 0, 0, "kept").unwrap();
+
+    let added = content.add_table_column(&id).unwrap();
+    assert_eq!(content.table_columns(&id).unwrap(), vec!["legacy", &added]);
+    content
+        .replace_table_cell(&id, &row, &added, 0, 0, "new")
+        .unwrap();
+    let cells = &content.blocks()[0].rows[0].cells;
+    assert!(cells.contains(&("legacy".into(), "kept".into())));
+    assert!(cells.contains(&(added, "new".into())));
 }
