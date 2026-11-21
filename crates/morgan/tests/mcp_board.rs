@@ -8,7 +8,7 @@ use std::{
 };
 
 use automerge::{AutoCommit, ROOT, ReadDoc, transaction::Transactable};
-use morgan_core::{DATA_DIR_ENV, Store, board::Board};
+use morgan_core::{DATA_DIR_ENV, Store, board::Board, settings::CONFIG_ENV};
 use serde_json::{Value, json};
 
 /// The real headless app process, with a response deadline and cleanup on failure.
@@ -24,6 +24,8 @@ impl Mcp {
         let mut child = Command::new(env!("CARGO_BIN_EXE_morgan"))
             .arg("mcp")
             .env(DATA_DIR_ENV, dir)
+            // Never read or write the developer's real ~/.config/morgan.
+            .env(CONFIG_ENV, dir.join("config.toml"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -75,12 +77,27 @@ impl Mcp {
     }
 
     fn receive(&mut self) -> Value {
-        let response = self.output.recv_timeout(Duration::from_secs(10)).unwrap();
-        assert_eq!(response["id"], self.next_id, "{response}");
-        self.next_id += 1;
+        let response = self.receive_raw();
         assert!(response.get("error").is_none(), "{response}");
         assert_ne!(response["result"]["isError"], true, "{response}");
         response["result"].clone()
+    }
+
+    fn receive_raw(&mut self) -> Value {
+        let response = self.output.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!(response["id"], self.next_id, "{response}");
+        self.next_id += 1;
+        response
+    }
+
+    /// Calls a tool that must fail and returns the JSON-RPC error message.
+    fn tool_refused(&mut self, name: &str, arguments: Value) -> String {
+        self.send("tools/call", json!({"name":name,"arguments":arguments}));
+        let response = self.receive_raw();
+        response["error"]["message"]
+            .as_str()
+            .unwrap_or_else(|| panic!("expected an error: {response}"))
+            .to_owned()
     }
 
     fn request(&mut self, method: &str, params: Value) -> Value {
@@ -344,4 +361,43 @@ fn agents_can_format_comment_on_and_report_presence_in_a_document() {
         mcp.tool("doc.read", json!({"doc_id":id}))["heads"],
         read["heads"]
     );
+}
+
+#[test]
+fn agents_read_and_update_the_same_settings_file_people_edit() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("config.toml");
+    let mut mcp = Mcp::spawn(dir.path());
+
+    let defaults = mcp.tool("settings.read", json!({}));
+    assert_eq!(defaults["path"], config.display().to_string());
+    assert_eq!(defaults["canvas_grid"], true);
+    assert_eq!(defaults["error"], Value::Null);
+    assert_eq!(defaults["storage"]["source"], "env");
+    assert_eq!(defaults["storage"]["restart_required"], false);
+    assert!(!config.exists());
+
+    std::fs::write(&config, "# mine\n[canvas]\ngrid = true\n").unwrap();
+    let updated = mcp.tool(
+        "settings.update",
+        json!({"canvas_grid": false, "data_dir": "~/elsewhere"}),
+    );
+    assert_eq!(updated["canvas_grid"], false);
+    assert_eq!(updated["data_dir"], "~/elsewhere");
+    let text = std::fs::read_to_string(&config).unwrap();
+    assert!(text.starts_with("data_dir = \"~/elsewhere\""), "{text}");
+    assert!(text.contains("# mine\n[canvas]\ngrid = false\n"), "{text}");
+
+    let cleared = mcp.tool("settings.update", json!({"data_dir": ""}));
+    assert_eq!(cleared["data_dir"], Value::Null);
+
+    let refused = mcp.tool_refused("settings.update", json!({"data_dir": "relative"}));
+    assert!(refused.contains("data_dir"), "{refused}");
+
+    std::fs::write(&config, "[canvas\n").unwrap();
+    let broken = mcp.tool("settings.read", json!({}));
+    assert!(broken["error"].is_string(), "{broken}");
+    let refused = mcp.tool_refused("settings.update", json!({"canvas_grid": true}));
+    assert!(refused.contains("fix it by hand"), "{refused}");
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), "[canvas\n");
 }

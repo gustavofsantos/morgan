@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::doc_presence::{DocPresence, PublishPresence};
 use crate::mcp_doc::{CommentArgs, Commented, DocArgs, DocView, PatchArgs, ReplyArgs, ResolveArgs};
+use crate::mcp_settings::{SettingsUpdateArgs, SettingsView};
 
 pub struct MorganMcp {
     store: Mutex<Store>,
@@ -486,6 +487,35 @@ impl MorganMcp {
                 connection_id,
             }))
         })
+    }
+
+    #[tool(
+        name = "settings.read",
+        description = "Read Morgan's settings from its config file (~/.config/morgan/config.toml): values, the file path, any parse error, and where the data folder is now and after restart"
+    )]
+    fn settings_read(&self) -> Result<Json<SettingsView>, ErrorData> {
+        traced("settings.read", || {
+            crate::mcp_settings::read(&self.data_dir()?).map(Json)
+        })
+    }
+
+    #[tool(
+        name = "settings.update",
+        description = "Change Morgan's settings. Omitted fields stay as they are. Keeps the file's comments and unknown keys. Refused while the file is invalid. The open app applies canvas settings live; data_dir applies after restart and never moves data"
+    )]
+    fn settings_update(
+        &self,
+        Parameters(args): Parameters<SettingsUpdateArgs>,
+    ) -> Result<Json<SettingsView>, ErrorData> {
+        traced("settings.update", || {
+            crate::mcp_settings::update(&self.data_dir()?, args).map(Json)
+        })
+    }
+
+    /// The data folder of the open store.
+    fn data_dir(&self) -> Result<std::path::PathBuf, ErrorData> {
+        let status = self.store()?.status().map_err(tool_error)?;
+        Ok(status.path.parent().unwrap_or(&status.path).to_owned())
     }
 
     fn store(&self) -> Result<MutexGuard<'_, Store>, ErrorData> {

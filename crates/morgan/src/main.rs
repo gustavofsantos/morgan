@@ -8,6 +8,7 @@ mod dev_server;
 mod doc_presence;
 mod mcp;
 mod mcp_doc;
+mod mcp_settings;
 mod telemetry;
 
 fn main() -> std::process::ExitCode {
