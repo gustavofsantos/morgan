@@ -2,7 +2,15 @@
   "mcpServers": {
     "playwright": {
       "command": "pnpm",
-      "args": ["exec", "playwright-mcp", "--headless"]
+      "args": [
+        "exec",
+        "playwright-mcp",
+        "--headless"
+      ]
+    },
+    "motion": {
+      "type": "http",
+      "url": "https://mcp.motion.dev"
     }
   }
 }
