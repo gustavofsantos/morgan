@@ -1,0 +1,323 @@
+//! Provider-neutral transcript and turn execution.
+
+use futures_util::{StreamExt, future::BoxFuture, stream::BoxStream};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::HashSet;
+use thiserror::Error;
+use tracing::{Instrument, info_span};
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub enum Item {
+    User(Prompt),
+    Assistant(AssistantItem),
+    ToolResult {
+        call_id: String,
+        outcome: ToolOutcome,
+    },
+    Notice(String),
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub struct Prompt {
+    pub text: String,
+    pub attachments: Vec<Attachment>,
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub struct Attachment {
+    pub media_type: String,
+    pub data: Vec<u8>,
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub enum AssistantItem {
+    Text { text: String, item_id: String },
+    Reasoning(Reasoning),
+    ToolCall(ToolCall),
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub struct Reasoning {
+    pub summary: Option<String>,
+    pub replay: Option<ReasoningReplay>,
+}
+
+/// Opaque continuation data scoped to the provider and connection that emitted it.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReasoningReplay {
+    pub connection_id: String,
+    pub bytes: Vec<u8>,
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub struct ToolCall {
+    pub id: String,
+    pub name: String,
+    pub arguments: Value,
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub enum ToolOutcome {
+    Success(Value),
+    Error(String),
+}
+
+pub struct ToolDefinition {
+    pub name: String,
+    pub description: String,
+    pub input_schema: Value,
+}
+
+pub trait ToolExecutor: Send {
+    fn definitions(&self) -> &[ToolDefinition];
+    fn execute<'a>(&'a mut self, call: &'a ToolCall) -> BoxFuture<'a, ToolOutcome>;
+}
+
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ModelCapabilities {
+    pub context_window: Option<u64>,
+    pub reasoning_efforts: Vec<String>,
+    pub image_input: bool,
+    pub tool_calling: bool,
+}
+
+pub struct Model {
+    pub id: String,
+    pub display_name: String,
+    pub capabilities: ModelCapabilities,
+}
+
+pub struct Settings {
+    pub model: String,
+    pub instructions: Option<String>,
+    pub reasoning_effort: Option<String>,
+}
+
+pub struct ProviderRequest<'a> {
+    /// All replayable items in transcript order.
+    pub history: &'a [&'a Item],
+    pub tools: &'a [ToolDefinition],
+    pub settings: &'a Settings,
+}
+
+pub type ProviderStream = BoxStream<'static, Result<ProviderEvent, ProviderError>>;
+
+pub trait Provider: Send {
+    /// Identity of the wire protocol and account connection, for reasoning replay.
+    fn connection_id(&self) -> &str;
+    fn stream<'a>(
+        &'a mut self,
+        request: ProviderRequest<'a>,
+    ) -> BoxFuture<'a, Result<ProviderStream, ProviderError>>;
+}
+
+#[derive(Serialize, Deserialize)]
+pub enum ProviderEvent {
+    TextDelta {
+        item_id: String,
+        text: String,
+    },
+    Item(AssistantItem),
+    Usage(Usage),
+    /// The provider confirmed completion. The loop may now dispatch the tool calls.
+    Completed,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Usage {
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub cached_input_tokens: Option<u64>,
+    pub reasoning_tokens: Option<u64>,
+}
+
+#[derive(Clone, Debug, Error, PartialEq, Eq, Serialize, Deserialize)]
+#[error("{message}")]
+pub struct ProviderError {
+    /// A display-safe description supplied by the adapter.
+    pub message: String,
+}
+
+#[derive(Clone, Debug, Error, PartialEq, Eq)]
+pub enum RunError {
+    #[error(transparent)]
+    Provider(#[from] ProviderError),
+    #[error("the provider stream ended before completion")]
+    IncompleteStream,
+    #[error("the provider returned an empty or repeated tool call ID")]
+    InvalidToolCallId,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RunState {
+    Running,
+    Completed,
+    Failed,
+}
+
+pub enum AgentEvent {
+    State(RunState),
+    TextDelta { item_id: String, text: String },
+    ItemCompleted { index: usize, item: Item },
+    ToolStarted { call_id: String },
+    ToolFinished { call_id: String, succeeded: bool },
+    Usage(Usage),
+    Error(RunError),
+}
+
+/// Run one prompt with the caller's transcript and tool registry.
+pub async fn run_turn(
+    provider: &mut dyn Provider,
+    tools: &mut dyn ToolExecutor,
+    settings: &Settings,
+    history: &mut Vec<Item>,
+    prompt: Prompt,
+    mut emit: impl FnMut(AgentEvent),
+) -> Result<(), RunError> {
+    let span = info_span!(
+        "agent.run",
+        history_items = history.len(),
+        tools = tools.definitions().len()
+    );
+    emit(AgentEvent::State(RunState::Running));
+    append(history, Item::User(prompt), &mut emit);
+    let result = continue_turn(provider, tools, settings, history, &mut emit)
+        .instrument(span)
+        .await;
+    match &result {
+        Ok(()) => emit(AgentEvent::State(RunState::Completed)),
+        Err(error) => {
+            emit(AgentEvent::Error(error.clone()));
+            emit(AgentEvent::State(RunState::Failed));
+        }
+    }
+    result
+}
+
+async fn continue_turn(
+    provider: &mut dyn Provider,
+    tools: &mut dyn ToolExecutor,
+    settings: &Settings,
+    history: &mut Vec<Item>,
+    emit: &mut impl FnMut(AgentEvent),
+) -> Result<(), RunError> {
+    let mut call_ids: HashSet<_> = history
+        .iter()
+        .filter_map(|item| match item {
+            Item::Assistant(AssistantItem::ToolCall(call)) => Some(call.id.clone()),
+            _ => None,
+        })
+        .collect();
+    loop {
+        let replay: Vec<_> = history
+            .iter()
+            .filter(|item| match item {
+                Item::Assistant(AssistantItem::Reasoning(reasoning)) => reasoning
+                    .replay
+                    .as_ref()
+                    .is_some_and(|data| data.connection_id == provider.connection_id()),
+                Item::Notice(_) => false,
+                _ => true,
+            })
+            .collect();
+        let request = ProviderRequest {
+            history: &replay,
+            tools: tools.definitions(),
+            settings,
+        };
+        let span = info_span!(
+            "agent.request",
+            history_items = replay.len(),
+            tools = request.tools.len()
+        );
+        let output = request_items(provider, request, emit)
+            .instrument(span)
+            .await?;
+        let mut calls = Vec::new();
+        for item in &output {
+            if let AssistantItem::ToolCall(call) = item {
+                if call.id.is_empty() || !call_ids.insert(call.id.clone()) {
+                    return Err(RunError::InvalidToolCallId);
+                }
+                calls.push(call.clone());
+            }
+        }
+
+        for item in output {
+            append(history, Item::Assistant(item), emit);
+        }
+        if calls.is_empty() {
+            return Ok(());
+        }
+        for (index, call) in calls.into_iter().enumerate() {
+            emit(AgentEvent::ToolStarted {
+                call_id: call.id.clone(),
+            });
+            let outcome = if tools
+                .definitions()
+                .iter()
+                .any(|tool| tool.name == call.name)
+            {
+                tools
+                    .execute(&call)
+                    .instrument(info_span!("agent.tool", index))
+                    .await
+            } else {
+                ToolOutcome::Error("Tool is unavailable in this session.".into())
+            };
+            let succeeded = matches!(outcome, ToolOutcome::Success(_));
+            let id = call.id;
+            append(
+                history,
+                Item::ToolResult {
+                    call_id: id.clone(),
+                    outcome,
+                },
+                emit,
+            );
+            emit(AgentEvent::ToolFinished {
+                call_id: id,
+                succeeded,
+            });
+        }
+    }
+}
+
+async fn request_items(
+    provider: &mut dyn Provider,
+    request: ProviderRequest<'_>,
+    emit: &mut impl FnMut(AgentEvent),
+) -> Result<Vec<AssistantItem>, RunError> {
+    let mut events = provider.stream(request).await?;
+    let mut items = Vec::new();
+    while let Some(event) = events.next().await {
+        match event? {
+            ProviderEvent::TextDelta { item_id, text } => {
+                emit(AgentEvent::TextDelta { item_id, text })
+            }
+            ProviderEvent::Item(complete) => items.push(complete),
+            ProviderEvent::Usage(usage) => emit(AgentEvent::Usage(usage)),
+            ProviderEvent::Completed => return Ok(items),
+        }
+    }
+    Err(RunError::IncompleteStream)
+}
+
+fn append(history: &mut Vec<Item>, item: Item, emit: &mut impl FnMut(AgentEvent)) {
+    let index = history.len();
+    let visible_item = match &item {
+        Item::Assistant(AssistantItem::Reasoning(reasoning)) => {
+            Item::Assistant(AssistantItem::Reasoning(Reasoning {
+                summary: reasoning.summary.clone(),
+                replay: None,
+            }))
+        }
+        other => other.clone(),
+    };
+    history.push(item);
+    emit(AgentEvent::ItemCompleted {
+        index,
+        item: visible_item,
+    });
+}

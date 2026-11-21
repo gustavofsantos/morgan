@@ -1,7 +1,9 @@
 //! Rust-side connectors for Morgan. The caller owns browser launch. OAuth tokens remain in memory.
 
+pub mod agent;
 pub mod chatgpt;
 pub mod responses;
+pub mod scripted;
 
 use reqwest::{Client, Response, StatusCode};
 use serde_json::Value;
