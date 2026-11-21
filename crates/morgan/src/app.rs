@@ -475,7 +475,9 @@ fn app_state(store: Store, settings_env: settings::Env) -> AppState {
 pub fn run() -> anyhow::Result<()> {
     let store = Store::open_default()?;
     let path = store.status()?.path;
-    let data_dir = path.parent().ok_or_else(|| anyhow::anyhow!("Morgan data folder is unavailable"))?;
+    let data_dir = path
+        .parent()
+        .ok_or_else(|| anyhow::anyhow!("Morgan data folder is unavailable"))?;
     register(tauri::Builder::default())
         .manage(connections::Connections::new(data_dir))
         .manage(app_state(store, settings::Env::from_process()))
