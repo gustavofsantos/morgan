@@ -16,6 +16,10 @@ use serde::{Deserialize, Serialize};
 pub(crate) use crate::doc_presence::{DocPresence, PublishPresence};
 pub(crate) use crate::mcp_boards::BoardInfo;
 
+#[cfg(feature = "gui")]
+#[path = "app_connections.rs"]
+mod connections;
+
 #[path = "app_knowledge.rs"]
 mod knowledge;
 #[path = "app_tags.rs"]
@@ -411,7 +415,7 @@ macro_rules! register_commands {
             state.$name($($arg),*)
         })*
         fn register(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
-            builder.invoke_handler(tauri::generate_handler![$($name),*])
+            builder.invoke_handler(tauri::generate_handler![$($name,)* connections::chatgpt_connection])
         }
     };
 }
@@ -470,7 +474,10 @@ fn app_state(store: Store, settings_env: settings::Env) -> AppState {
 #[cfg(feature = "gui")]
 pub fn run() -> anyhow::Result<()> {
     let store = Store::open_default()?;
+    let path = store.status()?.path;
+    let data_dir = path.parent().ok_or_else(|| anyhow::anyhow!("Morgan data folder is unavailable"))?;
     register(tauri::Builder::default())
+        .manage(connections::Connections::new(data_dir))
         .manage(app_state(store, settings::Env::from_process()))
         .run(tauri::generate_context!())?;
     Ok(())

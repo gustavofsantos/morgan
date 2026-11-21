@@ -85,6 +85,7 @@ export function Board({
   )
   const runMenuAction = (action: MenuAction, id: string, contentId: string) => {
     if (action === 'open-focus') openFocus(id, true)
+    else if (action === 'rename') applyCommand({ type: 'EDIT_TITLE', id }, machines)
     else if (action === 'toggle-mode') replicas.toggleNodeMode(id)
     else if (action === 'edit') applyCommand({ type: 'EDIT_POSTIT', id }, machines)
     else if (action === 'convert') replicas.promotePostit(contentId)
@@ -107,10 +108,10 @@ export function Board({
           window.dispatchEvent(new Event('morgan-comment-escape'))
           return
         }
-        if (target?.closest('[contenteditable], input, textarea')) {
+        if (target?.closest('[contenteditable], input, textarea') && !target.closest('.focus-panel__title')) {
           event.preventDefault()
           event.stopImmediatePropagation()
-          document.querySelector<HTMLElement>('.focus-panel__title')?.focus()
+          document.querySelector<HTMLElement>('.focus-panel')?.focus()
           return
         }
         event.preventDefault()
@@ -163,7 +164,7 @@ export function Board({
       onPointerDownCapture={(event) => {
         const active = document.activeElement
         if (active instanceof HTMLInputElement && active.matches('.board__edge-input') && event.target !== active) active.blur()
-        if (editingId && !(event.target instanceof Element && event.target.closest('.node__postit-input'))) {
+        if (editingId && !(event.target instanceof Element && event.target.closest('.node__postit-input, .node__title-input'))) {
           selection.send({ type: 'FINISH_EDIT' })
         }
       }}
@@ -223,6 +224,7 @@ export function Board({
         ))}
         <div className="board__marquee" aria-hidden="true" hidden />
       </div>
+      <div className="board__ghost" aria-hidden="true" hidden />
       {nodes.length === 0 && <p className="board__empty">Empty board. Press D for a document or N for a post-it.</p>}
       <BoardSwitcher currentId={boardId} title={title} onOpen={onSwitchBoard} onHome={onGoHome} extra={<RemovedList key={boardId} boardId={boardId} />} />
       {toast ? (

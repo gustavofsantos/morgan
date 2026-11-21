@@ -71,6 +71,11 @@ export class BoardReplicas {
     this.changeContent(contentId, (doc) => A.updateText(doc, ['text'], text))
   }
 
+  /** Sets a document's title. updateText turns the input's diff into Automerge text splices. */
+  renameDoc(contentId: string, title: string): void {
+    this.changeContent(contentId, (doc) => A.updateText(doc, ['title'], title))
+  }
+
   /** Converts a post-it in place, keeping its content id and every placement on this board. */
   promotePostit(contentId: string): void {
     const current = this.board.contents.get(contentId)

@@ -181,6 +181,19 @@ artboards.
 - Long content: the board title chip truncates with an ellipsis (full title in the tooltip); node
   titles truncate; post-it text wraps anywhere and is clipped by the node.
 
+### Renaming and placing
+
+- **Rename:** a document's title is edited in place. F2 or the menu's Rename turns the node header's
+  title into an input (13/600, 14 on an expanded node, `accent` border and `accent-ring` halo) with
+  the text selected; Enter, Escape or a press elsewhere ends it. In focus the title is an input in
+  the 26 px heading style: click it to edit, Enter moves into the body. Escape in the body leaves the text for the panel
+  (so M and a second Escape work), and a second Escape closes focus. The title is the document's `title`, so every board and Knowledge show
+  the new name.
+- **Placement preview:** while the Document or Post-it tool is active, a dashed `accent` outline (a
+  post-it uses `postit-bg` at 70% and `postit-border`) follows the pointer over open canvas at the
+  size and spot a click would give the new node (top-left at the pointer, minimized size times the
+  zoom). It hides over nodes, chrome and edges, while space pans, and when the pointer leaves.
+
 ### Context menu
 
 Right-click (or the context-menu key) on a node selects it and opens a menu at the pointer; this
@@ -192,7 +205,7 @@ chooses, Escape or a press outside closes. On the board the webview's own menu n
 
 | Target          | Rows                                                                |
 |-----------------|---------------------------------------------------------------------|
-| Document        | Open in focus (Enter), Expand or Minimize (Space), Remove from board (Del) |
+| Document        | Open in focus (Enter), Rename (F2), Expand or Minimize (Space), Remove from board (Del) |
 | Post-it         | Edit (Enter), Convert to document, Delete note (Del)                |
 
 Only the Pointer tool opens it. Board chrome (toolbar, chips, tags) keeps the default behaviour.
@@ -503,7 +516,7 @@ native *Settings…* menu item. Esc or the close button returns to where you wer
   12 px line "Saved to `<path>`. Edits to the file apply here at once." (path in mono 11 px), a quiet
   `saved` text (aria-live) and a 32 px close button. Footer 40 px on `bg` with the key hint.
 - **Sections:** 24 px padding, 1 px `line` rule above each, 11 px uppercase `fg-muted` heading.
-  Order: Canvas, Storage. Connections (#51) is added as a further section.
+  Order: Canvas, Storage, Connections.
 - **Setting row:** 13 px / 500 label, 12 px `fg-muted` hint, control on the right. Toggles are 36 × 20
   switches (`accent` when on) with `role="switch"`. Every change saves at once; there is no Save button.
 - **Data folder:** a mono text field with **Apply** and **Use default**. Accepts an absolute path or one
@@ -517,7 +530,19 @@ native *Settings…* menu item. Esc or the close button returns to where you wer
   - *Invalid file:* a `danger` notice with the parse error and line; every control is disabled and
     Morgan uses defaults. It never overwrites the file.
   - *Edited on disk:* values update in place; no flash and no spinner.
-- Agents reach the same settings through the `settings.read` and `settings.update` MCP tools (parity).
+- **Connections:** a ChatGPT row shows the selected account and offers **Continue with ChatGPT**,
+  **Enable plan usage** or **Sign out** according to its state. Sign-in opens the system browser.
+  While waiting, keep the row in place and show a short status line.
+- **Ready:** place **Using ChatGPT plan · Manage usage** beside the expandable list of models.
+  On the first eligible connection, a small modal says **You're using your ChatGPT plan**,
+  explains eligible requests, and offers **Got it** and **Manage usage**.
+- **Recovery:** declined consent leaves the existing account visible and offers a retry. An expired
+  or revoked session offers sign-in again. A usage limit puts **Manage usage** first. An ineligible
+  account or a temporary model-list failure uses a short message under the account row.
+- **Session composer:** put the same plan indicator below the input when the selected connection
+  supplies plan usage information. The usage link opens the system browser.
+- Agents reach Canvas and Storage through `settings.read` and `settings.update`. The app handles
+  account authorization and consent.
 
 ## Screens and milestones
 

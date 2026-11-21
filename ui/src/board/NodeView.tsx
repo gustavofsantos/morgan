@@ -107,7 +107,28 @@ export const NodeView = memo(function NodeView({ node, selected, editing, replic
     <article tabIndex={-1} className="node node--doc" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined} aria-label={title || 'Untitled document'}>
       <header className="node__header">
         <FileIcon size={14} />
-        <span className="node__title">{title || 'Untitled'}</span>
+        {editing ? (
+          <input
+            aria-label="Document title"
+            className="node__title-input"
+            data-board-chrome
+            autoFocus
+            value={title}
+            placeholder="Untitled"
+            onFocus={(event) => event.currentTarget.select()}
+            onChange={(event) => replicas.renameDoc(node.contentId, event.currentTarget.value)}
+            onBlur={onFinishEdit}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === 'Escape') {
+                event.preventDefault()
+                event.stopPropagation()
+                onFinishEdit()
+              }
+            }}
+          />
+        ) : (
+          <span className="node__title">{title || 'Untitled'}</span>
+        )}
       </header>
       {expanded
         ? content ? <DocEditor replicas={replicas} contentId={node.contentId} /> : <DocLoading />

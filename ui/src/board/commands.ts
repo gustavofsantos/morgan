@@ -1,6 +1,6 @@
 import { moveBoardNodes } from './selection'
 import { readConnections, readNode, readNodes } from './model'
-import { archiveCommand, enterCommand, type BoardState, type Command, type KeyFacts } from './commandRules'
+import { archiveCommand, enterCommand, renameCommand, type BoardState, type Command, type KeyFacts } from './commandRules'
 import type { Machines } from './gestures'
 import { removalMessage } from './removalToast'
 
@@ -80,6 +80,11 @@ export function applyCommand(command: Command, { selection, connections, replica
       connections.send({ type: 'CLEAR' })
       selection.send({ type: 'EDIT_POSTIT', id: command.id })
       return true
+    case 'EDIT_TITLE':
+      // `editingId` is the node being edited in place: a post-it's text, a document's title.
+      connections.send({ type: 'CLEAR' })
+      selection.send({ type: 'EDIT_POSTIT', id: command.id })
+      return true
     case 'UNDO_ARCHIVE': {
       const last = removals.getSnapshot().context.last
       if (!last) return false
@@ -104,7 +109,7 @@ export function bindCommandKeys(machines: Machines): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     const keys = keyFacts(event)
     const state = boardState(machines)
-    const command = enterCommand(keys, state) ?? archiveCommand(keys, state)
+    const command = enterCommand(keys, state) ?? renameCommand(keys, state) ?? archiveCommand(keys, state)
     if (command && applyCommand(command, machines)) event.preventDefault()
   }
   window.addEventListener('keydown', onKeyDown)

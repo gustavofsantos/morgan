@@ -181,7 +181,7 @@ test('a long document keeps the slash menu inside the focus scroll area', async 
   await expect(menu).toHaveCount(0)
   await expect(editor).toBeFocused()
   await page.keyboard.press('Escape')
-  await expect(focus.locator('.focus-panel__title')).toBeFocused()
+  await expect(focus).toBeFocused()
   await page.keyboard.press('m')
   await expect(focus.getByText('Click the title or a block, or select text to comment.')).toBeVisible()
   await focus.locator('.focus-panel__title').hover()

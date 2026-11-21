@@ -268,7 +268,9 @@ button.board__home:focus-visible { outline: 2px solid var(--board-accent); outli
 .focus-panel__header button { border: 0; border-radius: 8px; background: transparent; width: 32px; height: 32px; font-size: 21px; cursor: pointer; color: #3f3f46; }
 .focus-panel__header button:hover { background: #f6f6f3; }
 .focus-panel__body { flex: 1; min-height: 0; overflow: auto; padding: 48px 48px 20px; display: flex; flex-direction: column; }
-.focus-panel__title { margin: 0 0 18px; font-size: 26px; line-height: 1.25; font-weight: 600; }
+.focus-panel__title { display: block; box-sizing: border-box; width: 100%; margin: 0 0 18px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; font-size: 26px; line-height: 1.25; font-weight: 600; }
+.focus-panel__title:focus-visible { outline: 2px solid var(--board-accent); outline-offset: 4px; }
+.focus-panel__title::placeholder { color: var(--node-muted); }
 .focus-panel .doc-editor { flex: 1 0 auto; min-height: 160px; overflow: visible; padding: 0; }
 .focus-panel__connections { border-top: 1px solid #edede9; color: #52525b; font-size: 12px; }
 .focus-panel__connections summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
@@ -388,3 +390,13 @@ button.board__title:focus-visible { outline: 2px solid var(--accent); outline-of
 .context-menu__item:focus-visible { box-shadow: inset 0 0 0 2px var(--board-accent); }
 .context-menu__item[data-danger] { color: #7a2a14; }
 .context-menu__item kbd { color: var(--node-muted); font: 11px 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace; }
+
+/* Placement preview: the node a click would create while the Document or Post-it tool is active. */
+.board__ghost { position: absolute; left: 0; top: 0; z-index: 3; box-sizing: border-box; pointer-events: none; border: 1.5px dashed var(--board-accent); border-radius: 10px; background: color-mix(in srgb, var(--board-accent) 6%, transparent); opacity: 0.85; }
+.board__ghost[data-kind='postit'] { border-radius: 4px; background: color-mix(in srgb, var(--postit-bg) 70%, transparent); border-color: #e8d98a; }
+.board__ghost[hidden] { display: none; }
+
+/* Inline rename of a document title in its node header. */
+.node__title-input { flex: 1; min-width: 0; height: 22px; padding: 0 4px; margin: 0 -4px; border: 1px solid var(--board-accent); border-radius: 4px; background: var(--node-bg); color: var(--node-fg); font: 600 13px 'Inter Variable', Inter, system-ui, sans-serif; outline: 0; box-shadow: 0 0 0 3px #dce4fb; }
+.node--doc[data-mode='expanded'] .node__title-input { font-size: 14px; }
+.focus-panel:focus { outline: 0; }

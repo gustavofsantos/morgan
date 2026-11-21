@@ -70,7 +70,49 @@ export function mount(screen) {
     render();
   }));
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') location.href = close.href;
+    if (event.key === 'Escape' && !$('[data-connection-welcome]', screen).open) location.href = close.href;
   });
   render();
+  mountConnections(screen);
+}
+
+function mountConnections(screen) {
+  const picker = $('[data-connection-demo]', screen);
+  const action = $('[data-connection-action]', screen);
+  const welcome = $('[data-connection-welcome]', screen);
+  const views = {
+    signedOut: ['Use your ChatGPT plan for eligible AI requests in Morgan.', 'Continue with ChatGPT'],
+    waiting: ['Finish sign-in in your browser…', 'Continue with ChatGPT'],
+    ready: ['person@example.com', 'Sign out'],
+    welcome: ['person@example.com', 'Sign out'],
+    disabled: ['Plan usage is disabled for this account.', 'Enable plan usage'],
+    declined: ['ChatGPT authorization was declined.', 'Continue with ChatGPT'],
+    revoked: ['Sign in again to reconnect your ChatGPT account.', 'Continue with ChatGPT'],
+    limit: ['Usage limit reached.', 'Manage usage'],
+    ineligible: ['This account can’t use its ChatGPT plan in Morgan.', 'Sign out'],
+    unavailable: ['Couldn’t load the model list. Try again.', 'Retry'],
+  };
+  function draw() {
+    const current = picker.value;
+    const [label, button] = views[current];
+    $('[data-connection-account]', screen).textContent = label;
+    action.textContent = button;
+    action.disabled = current === 'waiting';
+    action.classList.toggle('settings-button--primary', button !== 'Sign out');
+    const ready = current === 'ready' || current === 'welcome';
+    $('[data-connection-plan]', screen).hidden = !ready;
+    $('[data-connection-models]', screen).hidden = !ready;
+    if (current === 'welcome' && !welcome.open) welcome.showModal();
+    if (current !== 'welcome' && welcome.open) welcome.close();
+  }
+  picker.addEventListener('change', draw);
+  function dismiss() { picker.value = 'ready'; draw(); }
+  $('[data-connection-dismiss]', screen).addEventListener('click', dismiss);
+  welcome.addEventListener('cancel', (event) => { event.preventDefault(); dismiss(); });
+  action.addEventListener('click', () => {
+    if (picker.value === 'limit') { window.open('https://chatgpt.com/settings/usage', '_blank', 'noopener,noreferrer'); return; }
+    picker.value = ['ready', 'ineligible'].includes(picker.value) ? 'signedOut' : 'ready';
+    draw();
+  });
+  draw();
 }

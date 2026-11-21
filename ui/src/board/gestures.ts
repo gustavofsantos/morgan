@@ -1,7 +1,7 @@
 import type { ActorRefFrom } from 'xstate'
 import { connectionPainter } from './connectionPreview'
 import type { connectionsMachine } from './connections'
-import { readNode, readNodes } from './model'
+import { NODE_SIZES, readNode, readNodes } from './model'
 import type { BoardReplicas } from './replicas'
 import type { removalToastMachine } from './removalToast'
 import type { selectionMachine } from './selection'
@@ -33,6 +33,7 @@ export type Machines = {
 /** Routes board gestures and paints their intermediate positions directly to the DOM. Returns the cleanup. */
 export function bindViewport(board: HTMLElement, { actor, selection, connections, replicas }: Machines): () => void {
   const world = board.querySelector<HTMLElement>('.board__world')
+  const ghost = board.querySelector<HTMLElement>('.board__ghost')
   const marquee = board.querySelector<HTMLElement>('.board__marquee')
   if (!world || !marquee) return () => {}
 
@@ -42,6 +43,21 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
   let resizedId: string | undefined
   let resizedNode: HTMLElement | null = null
 
+  /** Where the pointer is over open canvas, in board pixels; null over a node, chrome or outside. */
+  let hover: { px: number; py: number } | null = null
+  // The placement preview: the node a click would create, at the size and spot it would get.
+  const paintGhost = () => {
+    if (!ghost) return
+    const { tool, view, spaceHeld } = actor.getSnapshot().context
+    const kind = tool === 'doc' || tool === 'postit' ? tool : null
+    ghost.hidden = !kind || !hover || spaceHeld
+    if (ghost.hidden || !kind || !hover) return
+    const { w, h } = NODE_SIZES[kind].minimized
+    ghost.dataset.kind = kind
+    ghost.style.transform = `translate(${hover.px}px, ${hover.py}px)`
+    ghost.style.width = `${w * view.scale}px`
+    ghost.style.height = `${h * view.scale}px`
+  }
   let frame = 0
   let paintedView: ReturnType<typeof actor.getSnapshot>['context']['view'] | null = null
   const paintViewport = () => {
@@ -60,6 +76,7 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
     const cursor = panning ? 'grabbing' : tool === 'hand' || spaceHeld ? 'grab' : (tool === 'connection' || tool === 'comment') ? 'crosshair' : ''
     if (board.dataset.cursor !== cursor) board.dataset.cursor = cursor
     if (board.dataset.tool !== snapshot.context.tool) board.dataset.tool = snapshot.context.tool
+    paintGhost()
   }
   const paintSelection = () => {
     const snapshot = selection.getSnapshot()
@@ -179,7 +196,17 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
       actor.send({ type: 'CANVAS_CLICK', ...local(event) })
     }
   }
+  const onHover = (event: PointerEvent) => {
+    const over = event.target instanceof Element && event.target.closest('[data-board-chrome], [data-node-id], [data-edge-id], [data-edge-chip]')
+    hover = over || event.pointerType === 'touch' ? null : local(event)
+    schedulePaint()
+  }
+  const onLeave = () => {
+    hover = null
+    schedulePaint()
+  }
   const onPointerMove = (event: PointerEvent) => {
+    onHover(event)
     if (event.pointerId !== capture?.id) return
     const position = local(event)
     const point = selectionPoint(position)
@@ -248,6 +275,7 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
   board.addEventListener('pointermove', onPointerMove)
   board.addEventListener('pointerup', onPointerUp)
   board.addEventListener('pointercancel', onPointerCancel)
+  board.addEventListener('pointerleave', onLeave)
   board.addEventListener('lostpointercapture', onPointerCancel)
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
@@ -263,6 +291,7 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
     board.removeEventListener('pointermove', onPointerMove)
     board.removeEventListener('pointerup', onPointerUp)
     board.removeEventListener('pointercancel', onPointerCancel)
+    board.removeEventListener('pointerleave', onLeave)
     board.removeEventListener('lostpointercapture', onPointerCancel)
     window.removeEventListener('keydown', onKeyDown)
     window.removeEventListener('keyup', onKeyUp)

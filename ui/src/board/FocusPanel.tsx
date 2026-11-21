@@ -33,7 +33,7 @@ const loadPlacements = fromPromise(async ({ input }: { input: { docId: string; b
 )
 
 export function FocusPanel({ node, content, nodes, edges, contents, replicas, fullscreen, animate, initialDraft, close, toggleFullscreen, locate }: Props) {
-  const titleRef = useRef<HTMLHeadingElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
   const title = contentTitle(content) || 'Untitled'
   const placements = useActorRef(loadPlacements, { input: { docId: node.contentId, boardId: replicas.snapshot().id } })
   const otherBoards = useSelector(placements, (state) => state.output)
@@ -47,7 +47,7 @@ export function FocusPanel({ node, content, nodes, edges, contents, replicas, fu
   ), [footerContent])
   const leaveEditor = () => {
     if (document.querySelector('[data-comment-open]')) window.dispatchEvent(new Event('morgan-comment-escape'))
-    else titleRef.current?.focus()
+    else panelRef.current?.focus()
   }
   const selectTarget = (target: EventTarget | null) => {
       if (!document.querySelector('[data-comment-selecting]') || !(target instanceof Element)) return
@@ -55,7 +55,7 @@ export function FocusPanel({ node, content, nodes, edges, contents, replicas, fu
       window.dispatchEvent(new CustomEvent('morgan-comment-compose', { detail: draftForTarget(node.contentId, title, target) }))
   }
   return (
-    <article onClick={(event) => selectTarget(event.target)} onKeyDown={(event) => { if (event.key === 'Enter' && document.querySelector('[data-comment-selecting]')) selectTarget(event.target) }} className="focus-panel" data-fullscreen={fullscreen || undefined} data-animate={animate || undefined} aria-label={content ? `${title}, in focus` : 'Document in focus'}>
+    <article ref={panelRef} tabIndex={-1} onClick={(event) => selectTarget(event.target)} onKeyDown={(event) => { if (event.key === 'Enter' && document.querySelector('[data-comment-selecting]')) selectTarget(event.target) }} className="focus-panel" data-fullscreen={fullscreen || undefined} data-animate={animate || undefined} aria-label={content ? `${title}, in focus` : 'Document in focus'}>
       <header className="focus-panel__header">
         <span className="focus-panel__mark"><FileIcon size={20} /></span>
         <span className="focus-panel__identity"><strong>Document</strong>{content && <small>{title}.md</small>}</span>
@@ -65,7 +65,20 @@ export function FocusPanel({ node, content, nodes, edges, contents, replicas, fu
         <button type="button" aria-label="Close focus" title="Close (Esc)" onClick={close}><CloseIcon size={18} /></button>
       </header>
       {content ? <div className="focus-panel__body" data-doc-scroll>
-        <h1 ref={titleRef} tabIndex={-1} className="focus-panel__title">{title}</h1>
+        <input
+          aria-label="Document title"
+          className="focus-panel__title"
+          value={contentTitle(content)}
+          placeholder="Untitled"
+          onChange={(event) => replicas.renameDoc(node.contentId, event.currentTarget.value)}
+          onKeyDown={(event) => {
+            // Enter moves into the body, like a document's title anywhere else.
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              document.querySelector<HTMLElement>('.focus-panel .ProseMirror')?.focus()
+            }
+          }}
+        />
         <DocEditor replicas={replicas} contentId={node.contentId} onEscape={leaveEditor} />
         <CommentBubble contentId={node.contentId} title={title} />
         <details className="focus-panel__connections" open>

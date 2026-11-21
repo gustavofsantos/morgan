@@ -241,13 +241,62 @@ describe('Board', () => {
     placeNode('n', 500, 100)
     const [doc, note] = nodesOf(replicas)
     openMenu(nodeElement(container, doc.id))
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Open in focusEnter', 'ExpandSpace', 'Remove from boardDel'])
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Open in focusEnter', 'RenameF2', 'ExpandSpace', 'Remove from boardDel'])
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
     expect(screen.queryByRole('menu')).toBeNull()
     openMenu(nodeElement(container, note.id))
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['EditEnter', 'Convert to document', 'Delete noteDel'])
     fireEvent.pointerDown(container.querySelector('.context-menu__backdrop')!)
     expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('renames a document in place from the menu or F2, and keeps the new title', () => {
+    const replicas = emptyBoard()
+    const { container } = render(<Board replicas={replicas} />)
+    placeNode('d', 100, 100)
+    const element = nodeElement(container, nodesOf(replicas)[0].id)
+    chooseFromMenu(element, 'Rename')
+    const input = screen.getByRole('textbox', { name: 'Document title' })
+    fireEvent.change(input, { target: { value: 'Budget plan' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(screen.queryByRole('textbox', { name: 'Document title' })).toBeNull()
+    expect(screen.getByRole('article', { name: 'Budget plan' })).toBeTruthy()
+    // F2 starts it again on the selected document.
+    press('F2')
+    expect(screen.getByRole('textbox', { name: 'Document title' })).toHaveProperty('value', 'Budget plan')
+  })
+
+  it('renames a document from the title in focus', () => {
+    const replicas = emptyBoard()
+    const { container } = render(<Board replicas={replicas} />)
+    placeNode('d', 100, 100)
+    fireEvent.doubleClick(nodeElement(container, nodesOf(replicas)[0].id).querySelector('.node__header')!)
+    const input = document.querySelector<HTMLInputElement>('.focus-panel__title')!
+    fireEvent.change(input, { target: { value: 'Roadmap' } })
+    expect(screen.getByRole('article', { name: 'Roadmap, in focus' })).toBeTruthy()
+    expect(screen.getByRole('article', { name: 'Roadmap' })).toBeTruthy()
+  })
+
+  it('shows a placement preview with the node tool active, at the size a click would create', () => {
+    // The board repaints in a frame; id 0 keeps its "frame pending" flag clear under a synchronous mock.
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+    const { container } = render(<Board replicas={emptyBoard()} />)
+    const ghost = container.querySelector<HTMLElement>('.board__ghost')!
+    expect(ghost.hidden).toBe(true)
+    press('d')
+    act(() => { fireEvent.pointerMove(board(), { pointerId: 1, clientX: 200, clientY: 150 }) })
+    expect(ghost.hidden).toBe(false)
+    expect(ghost.dataset.kind).toBe('doc')
+    expect(ghost.style.transform).toBe('translate(200px, 150px)')
+    expect(ghost.style.width).toBe('290px')
+    press('n')
+    expect(ghost.dataset.kind).toBe('postit')
+    expect(ghost.style.width).toBe('180px')
+    act(() => { fireEvent.pointerLeave(board()) })
+    expect(ghost.hidden).toBe(true)
+    press('v')
+    act(() => { fireEvent.pointerMove(board(), { pointerId: 1, clientX: 200, clientY: 150 }) })
+    expect(ghost.hidden).toBe(true)
   })
 
   it('converts a note to a document from its context menu', () => {

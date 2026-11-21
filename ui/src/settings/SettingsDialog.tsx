@@ -1,4 +1,5 @@
 import { ArrowClockwiseIcon, CloseIcon, WarningCircleIcon } from '../icons'
+import { ConnectionsSection } from './ConnectionsSection'
 import type { Settings } from './useSettings'
 import './settings.css'
 
@@ -122,6 +123,8 @@ export function SettingsDialog({ settings }: { settings: Settings }) {
             </output>
           )}
         </section>
+
+        <ConnectionsSection disabled={invalid} />
 
         <footer className="settings__footer">
           <span><kbd>{isMac() ? '⌘,' : 'Ctrl+,'}</kbd> open settings</span>

@@ -36,6 +36,7 @@ export type Command =
   | { type: 'SELECT_EDGE'; id: string; edit: boolean }
   | { type: 'EDIT_EDGE'; id: string }
   | { type: 'EDIT_POSTIT'; id: string }
+  | { type: 'EDIT_TITLE'; id: string }
   | { type: 'UNDO_ARCHIVE' }
   | { type: 'ARCHIVE'; nodeIds: readonly string[]; connectionIds: readonly string[] }
 
@@ -45,6 +46,13 @@ export function enterCommand(keys: KeyFacts, state: BoardState): Command | null 
   if (state.nodeIds.length !== 1 || state.editingNodeId) return null
   const node = state.node(state.nodeIds[0])
   return node?.kind === 'postit' && node.contentLoaded ? { type: 'EDIT_POSTIT', id: node.id } : null
+}
+
+/** F2 renames the single selected document in place. */
+export function renameCommand(keys: KeyFacts, state: BoardState): Command | null {
+  if (keys.key !== 'F2' || keys.repeat || keys.meta || keys.ctrl || keys.alt || keys.inTextField) return null
+  if (state.nodeIds.length !== 1 || state.editingNodeId) return null
+  return state.node(state.nodeIds[0])?.kind === 'doc' ? { type: 'EDIT_TITLE', id: state.nodeIds[0] } : null
 }
 
 export function archiveCommand(keys: KeyFacts, state: BoardState): Command | null {

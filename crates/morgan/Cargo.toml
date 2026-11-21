@@ -10,6 +10,8 @@ anyhow = "1.0.104"
 axum = { version = "0.8", optional = true, default-features = false, features = ["http1", "json", "tokio"] }
 tempfile = { version = "3.27.0", optional = true }
 base64 = "0.23.1"
+morgan-agent = { path = "../morgan-agent", optional = true }
+open = { version = "5", optional = true }
 morgan-core = { version = "0.1.0", path = "../morgan-core" }
 rmcp = { version = "3.11.0", features = ["server", "macros", "transport-io"] }
 serde = { version = "1.0.229", features = ["derive"] }
@@ -19,12 +21,12 @@ tracing-appender = { version = "0.2", optional = true }
 tracing-subscriber = { version = "0.3", optional = true, default-features = false, features = ["registry", "fmt", "env-filter", "std"] }
 uuid = { version = "1.29.3", optional = true, features = ["v7"] }
 tracing = "0.1"
-tokio = { version = "1.54.1", features = ["rt-multi-thread"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "sync"] }
 
 [features]
 # `gui` is the desktop app. Build with `--no-default-features` for a headless `morgan mcp`.
 default = ["gui"]
-gui = ["dep:tauri", "dep:tauri-build"]
+gui = ["dep:tauri", "dep:tauri-build", "dep:morgan-agent", "dep:open", "dep:serde_json", "dep:tempfile"]
 # Dev-only telemetry: JSON Lines spans and logs in a local file. Never enable in release builds.
 dev-browser = ["dep:axum", "dep:tempfile", "morgan-core/dev-fixtures", "dev-telemetry"]
 dev-telemetry = ["dep:tracing-subscriber", "dep:tracing-appender", "dep:serde_json", "dep:uuid"]

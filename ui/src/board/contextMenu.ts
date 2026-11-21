@@ -4,7 +4,7 @@ import { assign, setup } from 'xstate'
 import type { NodeKind, NodeMode } from './model'
 
 export type MenuTarget = { nodeId: string; kind: NodeKind; mode: NodeMode }
-export type MenuAction = 'open-focus' | 'toggle-mode' | 'edit' | 'convert' | 'remove'
+export type MenuAction = 'open-focus' | 'rename' | 'toggle-mode' | 'edit' | 'convert' | 'remove'
 export type MenuItem = { action: MenuAction; label: string; hint?: string; danger?: boolean }
 
 export function menuItems({ kind, mode }: MenuTarget): readonly MenuItem[] {
@@ -17,6 +17,7 @@ export function menuItems({ kind, mode }: MenuTarget): readonly MenuItem[] {
   }
   return [
     { action: 'open-focus', label: 'Open in focus', hint: 'Enter' },
+    { action: 'rename', label: 'Rename', hint: 'F2' },
     { action: 'toggle-mode', label: mode === 'expanded' ? 'Minimize' : 'Expand', hint: 'Space' },
     { action: 'remove', label: 'Remove from board', hint: 'Del', danger: true },
   ]
