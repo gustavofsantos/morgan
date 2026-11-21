@@ -31,6 +31,13 @@ pub struct Placement {
     pub node_id: String,
 }
 
+/// The number of distinct boards a doc or post-it sits on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BoardCount {
+    pub content_id: String,
+    pub boards: i64,
+}
+
 const ITEM_COLUMNS: &str = "l.content_id, l.kind, l.title, l.updated_at, l.archived_at";
 
 fn read_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<LibraryItem> {
@@ -76,6 +83,25 @@ impl Store {
             .query_map(params![fts_query, limit as i64], read_item)?
             .collect::<std::result::Result<_, _>>()?;
         Ok(items)
+    }
+
+    /// How many distinct boards each placed doc or post-it sits on, by content id. Content on no
+    /// board is left out. Archived boards count, as in `placements`.
+    pub fn board_counts(&mut self) -> Result<Vec<BoardCount>> {
+        self.catch_up_index()?;
+        let mut statement = self.conn.prepare_cached(
+            "SELECT content_id, COUNT(DISTINCT board_id) FROM placements
+             GROUP BY content_id ORDER BY content_id",
+        )?;
+        let counts = statement
+            .query_map([], |row| {
+                Ok(BoardCount {
+                    content_id: row.get(0)?,
+                    boards: row.get(1)?,
+                })
+            })?
+            .collect::<std::result::Result<_, _>>()?;
+        Ok(counts)
     }
 
     /// The active nodes that point at `content_id`, on any board, ordered by board then node.

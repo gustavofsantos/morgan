@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use rusqlite::{Connection, TransactionBehavior, params};
 
-use crate::board::{Board, OpenedBoard, TrackedDoc};
+use crate::board::{Board, Content, Node, NodeKind, OpenedBoard, TrackedDoc};
 use crate::tags::{read_item_tag_ids, write_item_tag_ids};
 use crate::{Appended, DEFAULT_BOARD_KEY, Error, Result, Store, append_changes, replay_doc};
 
@@ -23,6 +23,17 @@ pub struct BoardSummary {
     pub node_count: usize,
     /// Timestamp of the board's last change, in ms since the Unix epoch (0 if none).
     pub updated_at: i64,
+}
+
+/// A node `Store::place_content` added.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlacedNode {
+    pub board_id: String,
+    pub node_id: String,
+    pub content_id: String,
+    pub kind: NodeKind,
+    pub x: f64,
+    pub y: f64,
 }
 
 impl Store {
@@ -132,6 +143,52 @@ impl Store {
         self.board_summary(&copy_id)
     }
 
+    /// Places existing content (a doc or post-it) on a board: a new node that points at the same
+    /// content doc, never a copy, so an edit through either node shows on every board. `at` is
+    /// the node's position; `None` puts it right of the board's rightmost node, level with the
+    /// topmost one (the origin on an empty board). Content can sit on a board more than once.
+    pub fn place_content(
+        &mut self,
+        board_id: &str,
+        content_id: &str,
+        at: Option<(f64, f64)>,
+    ) -> Result<PlacedNode> {
+        let _span = tracing::info_span!("core.place_content", board_id, content_id).entered();
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        require_board(&tx, board_id)?;
+        let content = Content {
+            tracked: TrackedDoc::loaded(content_id.to_owned(), replay_doc(&tx, content_id)?),
+        };
+        let kind = content.kind().ok_or_else(|| {
+            Error::InvalidBoardEdit(format!("{content_id} is not a doc or post-it"))
+        })?;
+        let mut board = Board {
+            tracked: TrackedDoc::loaded(board_id.to_owned(), replay_doc(&tx, board_id)?),
+        };
+        let (x, y) = match at {
+            Some((x, y)) if x.is_finite() && y.is_finite() => (x, y),
+            Some(_) => {
+                return Err(Error::InvalidBoardEdit(
+                    "node coordinates must be finite".to_owned(),
+                ));
+            }
+            None => free_spot(&board.nodes()),
+        };
+        let node_id = board.insert_node(kind, content_id, x, y)?;
+        append_changes(&tx, board.tracked_mut(), "board", &mut Appended::default())?;
+        tx.commit()?;
+        Ok(PlacedNode {
+            board_id: board_id.to_owned(),
+            node_id,
+            content_id: content_id.to_owned(),
+            kind,
+            x,
+            y,
+        })
+    }
+
     /// Makes `board_id` the board `open_default_board` returns next (the app's launch board).
     pub fn set_last_opened(&mut self, board_id: &str) -> Result<()> {
         require_board(&self.conn, board_id)?;
@@ -141,6 +198,19 @@ impl Store {
             params![DEFAULT_BOARD_KEY, board_id],
         )?;
         Ok(())
+    }
+}
+
+/// Gap between a placed node and the rightmost node already on the board.
+const PLACE_GAP: f64 = 40.0;
+
+/// Right of the rightmost node, level with the topmost; the origin on an empty board.
+fn free_spot(nodes: &[Node]) -> (f64, f64) {
+    let right = nodes.iter().map(|node| node.x + node.w).reduce(f64::max);
+    let top = nodes.iter().map(|node| node.y).reduce(f64::min);
+    match (right, top) {
+        (Some(right), Some(top)) => (right + PLACE_GAP, top),
+        _ => (0.0, 0.0),
     }
 }
 

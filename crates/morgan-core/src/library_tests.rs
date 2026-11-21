@@ -313,3 +313,104 @@ fn search_over_thousands_of_docs_is_fast() {
         "slowest search took {slowest:?}"
     );
 }
+
+#[test]
+fn placing_content_adds_a_node_for_the_same_doc_and_edits_show_on_both_boards() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open_store(&dir);
+    let (first, _, doc) = save_board_with(&mut store, NodeKind::Doc, "Shared plan");
+    let second = store.create_board("Second").unwrap().board.id().to_owned();
+
+    let placed = store.place_content(&second, &doc, None).unwrap();
+    assert_eq!(placed.kind, NodeKind::Doc);
+    assert_eq!(
+        (placed.x, placed.y),
+        (0.0, 0.0),
+        "an empty board puts it at the origin"
+    );
+    let opened = store.open_board(&second).unwrap();
+    let node = opened
+        .board
+        .nodes()
+        .into_iter()
+        .find(|node| node.id == placed.node_id)
+        .unwrap();
+    assert_eq!(
+        node.content_id, doc,
+        "a node for the same content, never a copy"
+    );
+    assert_eq!(store.library().unwrap().len(), 1);
+
+    add_paragraph(&mut store, &doc, "edited once");
+    for board in [&first, &second] {
+        let opened = store.open_board(board).unwrap();
+        let content = &opened.contents[&doc];
+        assert_eq!(content.blocks()[0].text, "edited once");
+    }
+    assert_eq!(store.placements_of(&doc).unwrap().len(), 2);
+    assert_eq!(
+        store.board_counts().unwrap(),
+        vec![crate::library::BoardCount {
+            content_id: doc.clone(),
+            boards: 2
+        }]
+    );
+
+    // A second placement goes right of the first, level with it.
+    let again = store.place_content(&second, &doc, None).unwrap();
+    assert_eq!((again.x, again.y), (node.w + 40.0, 0.0));
+    let counts = store.board_counts().unwrap();
+    assert_eq!(counts[0].boards, 2, "boards are counted once");
+    let at = store
+        .place_content(&second, &doc, Some((5.0, -3.0)))
+        .unwrap();
+    assert_eq!((at.x, at.y), (5.0, -3.0));
+}
+
+#[test]
+fn placing_refuses_bad_targets_and_archiving_a_node_keeps_the_content() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open_store(&dir);
+    let (board, _, postit) = save_board_with(&mut store, NodeKind::PostIt, "idea");
+    let other = store.create_board("Other").unwrap().board.id().to_owned();
+
+    assert!(matches!(
+        store.place_content("nope", &postit, None),
+        Err(Error::DocMissing(_))
+    ));
+    assert!(matches!(
+        store.place_content(&other, "nope", None),
+        Err(Error::DocMissing(_))
+    ));
+    assert!(
+        store.place_content(&other, &board, None).is_err(),
+        "a board is not content"
+    );
+    assert!(matches!(
+        store.place_content(&other, &postit, Some((f64::NAN, 0.0))),
+        Err(Error::InvalidBoardEdit(_))
+    ));
+
+    let placed = store.place_content(&other, &postit, None).unwrap();
+    assert_eq!(placed.kind, NodeKind::PostIt);
+    store
+        .edit_board(&other, |b| {
+            let doc = b.tracked_mut().doc_mut();
+            let nodes = map_at(doc, &ROOT, "nodes")?;
+            let entry = map_at(doc, &nodes, &placed.node_id)?;
+            doc.put(&entry, "archived_at", 1)?;
+            Ok(())
+        })
+        .unwrap();
+    let item = store
+        .library()
+        .unwrap()
+        .into_iter()
+        .find(|item| item.content_id == postit)
+        .unwrap();
+    assert_eq!(
+        item.archived_at, None,
+        "archiving a node never archives the content"
+    );
+    assert_eq!(store.board_counts().unwrap()[0].boards, 1);
+}

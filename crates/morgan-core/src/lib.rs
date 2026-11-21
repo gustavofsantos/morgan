@@ -28,7 +28,7 @@ pub mod tags;
 pub mod threads;
 mod untagged;
 
-pub use boards::BoardSummary;
+pub use boards::{BoardSummary, PlacedNode};
 pub use live_log::BoardChanges;
 
 use board::{Board, Content, NodeKind, OpenedBoard, TrackedDoc};
