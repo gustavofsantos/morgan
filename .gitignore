@@ -4,6 +4,9 @@ node_modules/
 /crates/morgan/gen/
 .DS_Store
 .claude/settings.local.json
+.amp/
+.codex/
+.aws/
 
 /test-results/
 /playwright-report/
