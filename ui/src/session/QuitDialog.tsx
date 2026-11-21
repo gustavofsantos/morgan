@@ -1,0 +1,55 @@
+import { useActorRef, useSelector } from '@xstate/react'
+import { isTauri, invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
+import { quitGuardMachine, type QuitGuardInput } from './quitGuard'
+
+const shell: QuitGuardInput = {
+  listen: (handler) => {
+    if (!isTauri()) return () => {}
+    let stop = () => {}
+    let gone = false
+    void listen<number>('quit-while-running', (event) => handler(event.payload)).then((unlisten) => {
+      if (gone) unlisten()
+      else stop = unlisten
+    })
+    return () => {
+      gone = true
+      stop()
+    }
+  },
+  quit: () => invoke('quit_app'),
+}
+
+/** Asks before quitting while a session runs; mounted once for the app. */
+export function QuitDialog({ input = shell }: { input?: QuitGuardInput }) {
+  const guard = useActorRef(quitGuardMachine, { input })
+  const state = useSelector(guard, (snapshot) => snapshot)
+  if (state.matches('idle')) return null
+  const { running, error } = state.context
+  const busy = state.matches('quitting')
+  const plural = running === 1 ? 'A session is' : `${running} sessions are`
+  return (
+    <div
+      className="settings-backdrop"
+      role="presentation"
+      onKeyDown={(event) => {
+        event.stopPropagation()
+        if (event.key === 'Escape' && !busy) guard.send({ type: 'KEEP' })
+      }}
+    >
+      <dialog open className="settings quit-dialog" aria-modal="true" aria-labelledby="quit-title">
+        <header className="settings__header">
+          <div className="settings__heading">
+            <h1 id="quit-title">A session is running</h1>
+            <p>{plural} still working. Quitting stops {running === 1 ? 'it' : 'them'} and marks {running === 1 ? 'it' : 'them'} Interrupted. Nothing resumes by itself; you can resume a session when you open Morgan again.</p>
+          </div>
+        </header>
+        {error && <p className="settings-notice settings-notice--error" role="alert">{error}</p>}
+        <footer className="quit-dialog__actions">
+          <button type="button" className="settings__button" autoFocus disabled={busy} onClick={() => guard.send({ type: 'KEEP' })}>Keep running</button>
+          <button type="button" className="settings__button connection-primary" disabled={busy} onClick={() => guard.send({ type: 'QUIT' })}>Quit and interrupt</button>
+        </footer>
+      </dialog>
+    </div>
+  )
+}

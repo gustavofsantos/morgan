@@ -2,6 +2,7 @@ import { Board } from './board/Board'
 import { useBoardLoader, type BoardState } from './board/useBoard'
 import { Home } from './home/Home'
 import { Knowledge } from './knowledge/Knowledge'
+import { QuitDialog } from './session/QuitDialog'
 import { SettingsDialog } from './settings/SettingsDialog'
 import { useSettings } from './settings/useSettings'
 
@@ -14,6 +15,7 @@ export default function App() {
     <>
       <Screen state={state} grid={grid} switchTo={switchTo} goHome={goHome} goKnowledge={goKnowledge} notice={notice} />
       <SettingsDialog settings={settings} />
+      <QuitDialog />
     </>
   )
 }

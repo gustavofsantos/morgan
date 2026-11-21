@@ -1,6 +1,6 @@
 import { createActor } from 'xstate'
 import { describe, expect, it, vi } from 'vitest'
-import { composerMachine } from './composer'
+import { composerMachine, RESUME_TEXT } from './composer'
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -65,6 +65,16 @@ describe('composer', () => {
     const { actor, stop } = start({ stop: () => Promise.reject(new Error('no run')) })
     actor.send({ type: 'STOP' })
     expect(stop).toHaveBeenCalledWith('s1')
+    await flush()
+    expect(actor.getSnapshot().value).toBe('idle')
+  })
+
+  it('resumes by sending a message that asks the agent to carry on', async () => {
+    const { actor, send } = start()
+    actor.send({ type: 'TYPE', text: 'a draft stays' })
+    actor.send({ type: 'RESUME' })
+    expect(send).toHaveBeenCalledWith('s1', RESUME_TEXT)
+    expect(actor.getSnapshot().context.draft).toBe('a draft stays')
     await flush()
     expect(actor.getSnapshot().value).toBe('idle')
   })

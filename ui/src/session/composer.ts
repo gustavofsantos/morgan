@@ -19,7 +19,10 @@ type Context = ComposerInput & {
   pending: string
   error: string
 }
-type Events = { type: 'TYPE'; text: string } | { type: 'SEND' } | { type: 'STOP' }
+type Events = { type: 'TYPE'; text: string } | { type: 'SEND' } | { type: 'STOP' } | { type: 'RESUME' }
+
+/** What Resume sends: a run needs a message, and this one asks the agent to carry on. */
+export const RESUME_TEXT = 'Continue where you left off.'
 
 const reason = (error: unknown) => (error instanceof Error ? error.message : typeof error === 'string' && error !== '' ? error : 'The message was not sent.')
 
@@ -44,6 +47,8 @@ export const composerMachine = setup({
     idle: {
       on: {
         // The draft is cleared at once, so a second press cannot send it twice.
+        // Starts a new run on the saved history; the saved text is sent as the next message.
+        RESUME: { target: 'sending', actions: assign({ pending: RESUME_TEXT, error: '' }) },
         SEND: { guard: 'hasText', target: 'sending', actions: assign({ pending: ({ context }) => context.draft.trim(), draft: '', error: '' }) },
       },
     },

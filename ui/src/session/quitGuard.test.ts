@@ -1,0 +1,45 @@
+import { createActor } from 'xstate'
+import { describe, expect, it, vi } from 'vitest'
+import { quitGuardMachine } from './quitGuard'
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+function start(quit: () => Promise<unknown> = () => new Promise(() => {})) {
+  let hold: (running: number) => void = () => {}
+  const stop = vi.fn()
+  const actor = createActor(quitGuardMachine, { input: { listen: (handler) => { hold = handler; return stop }, quit: vi.fn(quit) } }).start()
+  return { actor, hold: (n: number) => hold(n), stop }
+}
+
+describe('quit guard', () => {
+  it('stays out of the way until the shell holds a quit back', () => {
+    expect(start().actor.getSnapshot().value).toBe('idle')
+  })
+
+  it('asks with the number of running sessions, and keeping closes the question', () => {
+    const { actor, hold } = start()
+    hold(2)
+    expect(actor.getSnapshot().value).toBe('asking')
+    expect(actor.getSnapshot().context.running).toBe(2)
+    actor.send({ type: 'KEEP' })
+    expect(actor.getSnapshot().value).toBe('idle')
+    hold(1)
+    expect(actor.getSnapshot().value).toBe('asking')
+  })
+
+  it('asks the shell to quit when confirmed, and asks again with the reason if that fails', async () => {
+    const { actor, hold } = start(() => Promise.reject('The session did not stop.'))
+    hold(1)
+    actor.send({ type: 'QUIT' })
+    expect(actor.getSnapshot().value).toBe('quitting')
+    await flush()
+    expect(actor.getSnapshot().value).toBe('asking')
+    expect(actor.getSnapshot().context.error).toBe('The session did not stop.')
+  })
+
+  it('stops listening when it is stopped', () => {
+    const { actor, stop } = start()
+    actor.stop()
+    expect(stop).toHaveBeenCalled()
+  })
+})

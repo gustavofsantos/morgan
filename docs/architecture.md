@@ -112,9 +112,12 @@ same tools as `morgan mcp`. Issues: milestones M3.0 to M3.6 on GitHub. Decisions
 - **Where the loop runs.** In Rust, in a new `morgan-agent` crate hosted by the app process. The
   webview renders events and never holds credentials. Sessions run only while the app is open: a
   quit mid-run marks the session *Interrupted* and it never resumes by itself (resuming spends the
-  user's plan). `morgan mcp` can create, read and queue sessions; a prompt queued while the app is
-  closed waits for a click on **Run** at next launch, and one sent while the app is open starts at
-  once. `morgan mcp` never reads credentials and never refreshes tokens.
+  user's plan). Closing the window while a run is active asks first; confirming stops the runs
+  (open tool calls are closed as in a stop) and marks them `interrupted`. A session found `running`
+  at launch (a crash) is marked the same way. The node offers **Resume**, which starts a new run on
+  the saved history. `morgan mcp` exposes no session tools: an agent that uses it is external to
+  Morgan and manages its own subagents; only Morgan's own agents drive other Morgan agents. It never
+  reads credentials and never refreshes tokens.
 - **Provider seam: two axes.** A provider is a **wire protocol** (`openai-responses` first; later
   `chat-completions`, `anthropic-messages`, `gemini`) plus a **credential** (`chatgpt-oauth`, `api-key`,
   later cloud credentials). OpenRouter and opencode are `chat-completions` with a base URL; Vertex is

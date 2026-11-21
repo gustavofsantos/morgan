@@ -4,7 +4,7 @@
 import { invokeCore, subscribeCore, type Unsubscribe } from '../transport'
 
 /** The run state the core stores for a session. */
-export type SessionState = 'idle' | 'running' | 'completed' | 'failed' | 'stopped'
+export type SessionState = 'idle' | 'running' | 'completed' | 'failed' | 'stopped' | 'interrupted'
 export type SessionSummary = { id: string; title: string; state: SessionState }
 
 export const createSession = (title: string) => invokeCore<SessionSummary>('create_session', { title })

@@ -248,6 +248,15 @@ describe('session orb', () => {
       expect(screen.getByText('Failed')).toBeTruthy()
     })
 
+    it('offers Resume for an interrupted session, and Resume sends a new run', async () => {
+      await open()
+      events(snapshot({ state: 'interrupted' }))
+      expect(screen.getByRole('status').textContent).toContain('Interrupted')
+      expect(screen.getByRole('button', { name: 'Ledger retry, Interrupted' })).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
+      expect(sendSessionMessage).toHaveBeenLastCalledWith('s1', 'Continue where you left off.')
+    })
+
     it('reports a send the core refused, with the message back in the box', async () => {
       vi.mocked(sendSessionMessage).mockRejectedValueOnce('No model connection is available.')
       await open()

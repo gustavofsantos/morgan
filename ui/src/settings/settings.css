@@ -58,3 +58,8 @@
 .connection-welcome h3 { margin: 0; font-size: 17px; line-height: 1.35; }
 .connection-welcome p { margin: 8px 0 16px; }
 .connection-welcome__actions { display: flex; align-items: center; gap: 12px; }
+
+.quit-dialog { width: min(480px, calc(100vw - 32px)); }
+.quit-dialog .settings__header { border-bottom: 0; }
+.quit-dialog .settings-notice { margin: 0 20px 12px; }
+.quit-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 20px; }

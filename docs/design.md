@@ -307,6 +307,9 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   sent during a run shows **Queued**; Stop marks it **Cancelled**. Error states: usage limit (Manage
   usage first), signed out, plan off, lost stream. The activity pane is not built yet (#65, #67).
   Plain keys typed in the panel never reach the board; Escape collapses and focuses the orb.
+- **Interrupted (M3.2):** closing the window while a run is active opens a dialog, "A session is
+  running" (**Keep running** / **Quit and interrupt**). A quit marks the session Interrupted; its
+  caption reads Interrupted and its workspace shows a notice with **Resume**. Nothing resumes by itself.
 - The expanded workspace uses a 12 px radius, a `border-strong` edge and two panes. The transcript
   scrolls above a pinned composer. The 440 px activity pane shows Changes, Terminal or Context.
   Transcript tool events open the corresponding activity view. Diffs use line numbers and

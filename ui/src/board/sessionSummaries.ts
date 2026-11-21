@@ -4,7 +4,7 @@
 import { assign, fromCallback, setup } from 'xstate'
 import type { SessionState, SessionSummary } from '../session/sessionCore'
 
-export type SessionLabel = 'Ready' | 'Running' | 'Stopped' | 'Failed'
+export type SessionLabel = 'Ready' | 'Running' | 'Stopped' | 'Failed' | 'Interrupted'
 
 /** The caption under the orb. An idle or completed session is ready for a message. */
 export function runLabel(state: SessionState | undefined): SessionLabel {
@@ -12,6 +12,7 @@ export function runLabel(state: SessionState | undefined): SessionLabel {
     case 'running': return 'Running'
     case 'stopped': return 'Stopped'
     case 'failed': return 'Failed'
+    case 'interrupted': return 'Interrupted'
     default: return 'Ready'
   }
 }

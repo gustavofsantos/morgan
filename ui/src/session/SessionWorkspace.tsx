@@ -11,7 +11,7 @@ import type { sessionStreamMachine, SessionView } from './sessionStream'
 import { transcriptScrollMachine } from './transcriptScroll'
 import './session.css'
 
-const RUN_LABEL: Record<SessionState, string> = { idle: 'Ready', completed: 'Ready', running: 'Running', stopped: 'Stopped', failed: 'Failed' }
+const RUN_LABEL: Record<SessionState, string> = { interrupted: 'Interrupted', idle: 'Ready', completed: 'Ready', running: 'Running', stopped: 'Stopped', failed: 'Failed' }
 
 type Props = {
   title: string
@@ -170,6 +170,12 @@ export function SessionWorkspace({ title, stream, composer, onCollapse, orbRef }
         <div className="agent-transcript" ref={scrollerRef} role="log" aria-label="Transcript">
           <div>
             <Transcript view={view} name={title} />
+            {state === 'interrupted' && (
+              <p className="agent-alert" data-kind="interrupted">
+                <span>Morgan closed while this session was running. It has not resumed.</span>
+                <button type="button" className="agent-secondary agent-resume" disabled={sending} onClick={() => composer.send({ type: 'RESUME' })}>Resume</button>
+              </p>
+            )}
             {view.closed && <p className="agent-alert" role="alert" data-kind="failure">Lost the connection to this session's updates. Close the app and open it again to reconnect.</p>}
             {error && (
               <p className="agent-alert" role="alert" data-kind={view.error?.kind === 'usage_limit' ? 'limit' : 'failure'}>
