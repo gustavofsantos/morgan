@@ -1,0 +1,17 @@
+/* Tag chips and the tag autocomplete. Tokens follow docs/design.md (surface, border, surface-active). */
+.tag-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.tag-chip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; height: 22px; padding: 0 4px 0 8px; border-radius: 6px; background: #F1F1EE; color: #52525b; font-size: 11px; }
+.tag-chip__hash { color: #a1a1aa; }
+.tag-chip__path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag-chip__remove { flex: none; width: 16px; height: 16px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; line-height: 1; cursor: pointer; }
+.tag-chip__remove:hover, .tag-chip__remove:focus-visible { background: #E4E4E0; }
+
+.tag-input { position: relative; display: grid; gap: 6px; min-width: 220px; }
+.tag-input__field { height: 40px; box-sizing: border-box; padding: 0 12px; border: 1px solid #E4E4E0; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 13px; color: #18181b; }
+.tag-input__field:focus-visible { outline: 2px solid #3b5bdb; outline-offset: 1px; }
+.tag-input__list { position: absolute; top: 46px; left: 0; right: 0; z-index: 2; display: grid; margin: 0; padding: 4px; list-style: none; border: 1px solid #E4E4E0; border-radius: 10px; background: #FFFFFF; box-shadow: 0 8px 24px rgb(0 0 0 / 0.08); }
+.tag-input__option { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+.tag-input__option[aria-selected="true"] { background: #EEF2FD; }
+.tag-input__option code { font-size: 12px; }
+.tag-input__hint { margin: 0; color: #52525b; font-size: 11px; }
+.tag-input__error { margin: 0; color: #B42318; font-size: 11px; }
