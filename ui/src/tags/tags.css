@@ -15,3 +15,9 @@
 .tag-input__option code { font-size: 12px; }
 .tag-input__hint { margin: 0; color: #52525b; font-size: 11px; }
 .tag-input__error { margin: 0; color: #B42318; font-size: 11px; }
+
+/* Chip options menu: "Merge into…" opens the same autocomplete with create turned off. */
+.tag-chip { position: relative; }
+.tag-menu { position: absolute; top: 26px; left: 0; z-index: 3; display: grid; gap: 6px; min-width: 240px; padding: 8px; border: 1px solid #E4E4E0; border-radius: 10px; background: #FFFFFF; box-shadow: 0 8px 24px rgb(0 0 0 / 0.08); }
+.tag-menu__item { height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.tag-menu__item:hover, .tag-menu__item:focus-visible { background: #F1F1EE; }

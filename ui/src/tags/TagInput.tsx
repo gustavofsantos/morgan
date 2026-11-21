@@ -19,6 +19,8 @@ export type TagInputProps = {
   onChoose: (tag: TagRef) => void
   /** Called on Escape, after the query is cleared. */
   onCancel?: () => void
+  /** False for a merge target: only existing tags can be chosen. Defaults to true. */
+  allowCreate?: boolean
 }
 
 /**
@@ -26,7 +28,7 @@ export type TagInputProps = {
  * (`Create tag x/y`) is the only way to make a new tag. Keyboard: arrows move, Enter chooses,
  * Escape cancels.
  */
-export function TagInput({ tags, applied, label, onChoose, onCancel }: TagInputProps) {
+export function TagInput({ tags, applied, label, onChoose, onCancel, allowCreate = true }: TagInputProps) {
   const actor = useActorRef(tagInputMachine, { input: TAG_INPUT })
   const query = useSelector(actor, (snapshot) => snapshot.context.query)
   const highlighted = useSelector(actor, (snapshot) => snapshot.context.highlighted)
@@ -34,7 +36,7 @@ export function TagInput({ tags, applied, label, onChoose, onCancel }: TagInputP
   const creating = useSelector(actor, (snapshot) => snapshot.matches('creating'))
 
   const appliedIds = useMemo(() => applied.map((tag) => tag.id), [applied])
-  const options = useMemo(() => tagOptions(query, tags, appliedIds), [query, tags, appliedIds])
+  const options = useMemo(() => tagOptions(query, tags, appliedIds, allowCreate), [query, tags, appliedIds, allowCreate])
   const active = Math.min(highlighted, Math.max(options.length - 1, 0))
   const listId = useId()
   const optionId = (index: number) => `${listId}-option-${index}`

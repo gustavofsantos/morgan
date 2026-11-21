@@ -85,3 +85,36 @@ describe('TagChips', () => {
     expect(empty.container.innerHTML).toBe('')
   })
 })
+
+describe('TagChips merge', () => {
+  it('merges a chip into a picked existing tag, without offering to create one', async () => {
+    const onMerge = vi.fn(async () => undefined)
+    render(<TagChips tags={[tags[1]]} allTags={tags} label="Tags" onMerge={onMerge} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Tag options for ledger/posting' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Merge into…' }))
+
+    const field = screen.getByRole('combobox', { name: 'Merge ledger/posting into' })
+    fireEvent.change(field, { target: { value: 'ledger/costs' } })
+    expect(screen.queryByRole('option', { name: /Create tag/ })).toBeNull()
+    fireEvent.change(field, { target: { value: 'ledger' } })
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['#ledger'])
+    fireEvent.keyDown(field, { key: 'Enter' })
+
+    await vi.waitFor(() => expect(onMerge).toHaveBeenCalledWith(tags[1], tags[0]))
+    await vi.waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
+  })
+
+  it('shows a rejected merge in the menu', async () => {
+    const onMerge = vi.fn(async () => {
+      throw new Error('move or archive its children first')
+    })
+    render(<TagChips tags={[tags[0]]} allTags={tags} label="Tags" onMerge={onMerge} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tag options for ledger' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Merge into…' }))
+    const field = screen.getByRole('combobox', { name: 'Merge ledger into' })
+    fireEvent.change(field, { target: { value: 'ledger/posting' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toContain('move or archive its children first'))
+  })
+})

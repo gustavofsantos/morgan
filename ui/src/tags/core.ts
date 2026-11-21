@@ -32,3 +32,7 @@ export const tagItems = (tagId: string) => invokeCore<TaggedItem[]>('tag_items',
 export const tagsOf = (targetId: string) => invokeCore<TagRef[]>('tags_of', { targetId })
 /** Active boards, docs and post-its with no active tag. Boards come first. */
 export const untaggedItems = () => invokeCore<TaggedItem[]>('untagged_items')
+/** One active tag on one item, flat. A board, doc or post-it has one row per tag. */
+export type ItemTag = { target_id: string; id: string; path: string }
+/** Every active item tag in one call, for node chips and Home. Sorted by item, then path. */
+export const itemTags = () => invokeCore<ItemTag[]>('item_tags')

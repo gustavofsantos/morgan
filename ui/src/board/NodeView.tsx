@@ -1,5 +1,8 @@
-import { memo, useDeferredValue, useMemo } from 'react'
+import { memo, useDeferredValue, useMemo, useState } from 'react'
 import type { ActorRefFrom } from 'xstate'
+import { applyTag, mergeTag, removeTag, type TagRef } from '../tags/core'
+import { TagChips } from '../tags/TagChips'
+import { TagInput } from '../tags/TagInput'
 import { contentTitle, postitText, type BoardNode, type ContentDoc } from './model'
 import type { BoardReplicas } from './replicas'
 import type { selectionMachine } from './selection'
@@ -15,6 +18,10 @@ type NodeViewProps = {
   replicas: BoardReplicas
   selection: ActorRefFrom<typeof selectionMachine>
   openFocus: (id: string, animate: boolean) => void
+  /** The active tags of this node's content. */
+  tags: readonly TagRef[]
+  /** Every active tag, for autocomplete and merge. */
+  allTags: readonly TagRef[]
 }
 
 function ResizeGrip() {
@@ -54,8 +61,9 @@ const sameNode = (a: BoardNode, b: BoardNode) =>
   a.id === b.id && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.mode === b.mode && a.kind === b.kind && a.contentId === b.contentId
 
 /** Memoized: a change to one node must not re-render the other 500. Props are stable except `node`, compared by value. */
-export const NodeView = memo(function NodeView({ node, selected, editing, replicas, selection, openFocus }: NodeViewProps) {
+export const NodeView = memo(function NodeView({ node, selected, editing, replicas, selection, openFocus, tags, allTags }: NodeViewProps) {
   const content = useContent(replicas, node.contentId, (doc) => doc)
+  const [tagging, setTagging] = useState(false)
   const onEdit = (text: string) => replicas.updatePostit(node.contentId, text)
   const onFinishEdit = () => selection.send({ type: 'FINISH_EDIT' })
   const onToggleMode = () => replicas.toggleNodeMode(node.id)
@@ -117,7 +125,32 @@ export const NodeView = memo(function NodeView({ node, selected, editing, replic
       {expanded
         ? content ? <DocEditor replicas={replicas} contentId={node.contentId} /> : <DocLoading />
         : <DocPreview content={content} />}
+      <footer className="node__footer" data-board-chrome>
+        <TagChips
+          tags={tags}
+          label={`Tags of ${title || 'document'}`}
+          onRemove={(tag) => void removeTag(node.contentId, tag.id)}
+          onMerge={(from, into) => mergeTag(from.id, into.id)}
+          allTags={allTags}
+        />
+        {tagging ? (
+          <TagInput
+            tags={allTags}
+            applied={tags}
+            label={`Add tag to ${title || 'document'}`}
+            onChoose={(tag) => {
+              setTagging(false)
+              void applyTag(node.contentId, tag.id)
+            }}
+            onCancel={() => setTagging(false)}
+          />
+        ) : (
+          <button type="button" className="node__tag-add" aria-label={`Add tag to ${title || 'document'}`} data-board-chrome onClick={() => setTagging(true)}>
+            + tag
+          </button>
+        )}
+      </footer>
       <ResizeGrip />
     </article>
   )
-}, (prev, next) => sameNode(prev.node, next.node) && prev.selected === next.selected && prev.editing === next.editing && prev.replicas === next.replicas && prev.selection === next.selection && prev.openFocus === next.openFocus)
+}, (prev, next) => sameNode(prev.node, next.node) && prev.selected === next.selected && prev.editing === next.editing && prev.replicas === next.replicas && prev.selection === next.selection && prev.openFocus === next.openFocus && prev.tags === next.tags && prev.allTags === next.allTags)

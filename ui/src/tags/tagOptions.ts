@@ -33,11 +33,13 @@ function rank(path: string, needle: string): number {
  * The autocomplete rows for `query`. Matches any part of a tag's path (so `post` finds
  * `ledger/posting`), skips tags already applied, and offers a create row only when no tag has
  * exactly that path. With an empty query it lists the unapplied tags and never offers a create row.
+ * `allowCreate: false` (a merge target) never offers one.
  */
 export function tagOptions(
   query: string,
   tags: readonly TagRef[],
   applied: readonly string[],
+  allowCreate = true,
 ): TagOption[] {
   const path = normalizePath(query)
   const appliedIds = new Set(applied)
@@ -49,7 +51,7 @@ export function tagOptions(
       .map((tag): TagOption => ({ kind: 'tag', tag }))
   }
   const needle = path.toLowerCase()
-  const exists = tags.some((tag) => tag.path.toLowerCase() === needle)
+  const exists = !allowCreate || tags.some((tag) => tag.path.toLowerCase() === needle)
   // The create row takes one of the MAX_OPTIONS rows when it is shown.
   const matches = tags
     .filter((tag) => !appliedIds.has(tag.id) && tag.path.toLowerCase().includes(needle))
