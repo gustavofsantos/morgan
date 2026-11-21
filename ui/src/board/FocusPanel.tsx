@@ -37,14 +37,14 @@ export function FocusPanel({ node, content, nodes, edges, contents, replicas, fu
   const title = contentTitle(content) || 'Untitled'
   const placements = useActorRef(loadPlacements, { input: { docId: node.contentId, boardId: replicas.snapshot().id } })
   const otherBoards = useSelector(placements, (state) => state.output)
-  const heads = content ? A.getHeads(content).toSorted() : []
-  const revision = heads[0]?.slice(0, 7)
   const links = edges.filter((edge) => edge.from === node.id || edge.to === node.id)
-  // Recount long documents after the keystroke has updated the editor.
-  const contentForCount = useDeferredValue(content)
-  const words = useMemo(() => readBlocks(contentForCount, false).reduce(
+  // Refresh the footer together, at lower priority than the live editor.
+  const footerContent = useDeferredValue(content)
+  const heads = useMemo(() => footerContent ? A.getHeads(footerContent).toSorted() : [], [footerContent])
+  const revision = heads[0]?.slice(0, 7)
+  const words = useMemo(() => readBlocks(footerContent, false).reduce(
     (count, block) => count + (block.text.match(/\S+/g)?.length ?? 0), 0,
-  ), [contentForCount])
+  ), [footerContent])
   const leaveEditor = () => {
     if (document.querySelector('[data-comment-open]')) window.dispatchEvent(new Event('morgan-comment-escape'))
     else titleRef.current?.focus()

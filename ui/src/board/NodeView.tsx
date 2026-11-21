@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useDeferredValue, useMemo } from 'react'
 import type { ActorRefFrom } from 'xstate'
 import { contentTitle, postitText, type BoardNode, type ContentDoc } from './model'
 import type { BoardReplicas } from './replicas'
@@ -29,7 +29,9 @@ function ResizeGrip() {
 
 /** Read-only first blocks of a minimized doc; skeleton bars while the doc has no text yet. */
 function DocPreview({ content }: { content: ContentDoc | undefined }) {
-  const lines = previewLines(content)
+  // In focus, prioritize the editor over rebuilding and repainting its canvas preview.
+  const previewContent = useDeferredValue(content)
+  const lines = useMemo(() => previewLines(previewContent), [previewContent])
   if (lines.length === 0) {
     return (
       <div className="node__preview" aria-hidden="true">

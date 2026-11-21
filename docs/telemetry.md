@@ -191,3 +191,47 @@ fixture above. Each editor received 200 X11 keystrokes. The timer ran from keydo
 
 The expanded node met the 16 ms p95 target in this run. The focus panel exceeded it. WKWebView
 measurements are pending.
+
+### Native typing after deferring the preview and footer (#90)
+
+The canvas card preview and focus footer now refresh at lower priority than the editor. The editor
+still writes each edit to the shared replica immediately. In a control run, holding the canvas
+preview text steady brought focus typing from 19 ms to 15 ms p95, even with preview computation
+still enabled. Disabling the word recount alone did not help.
+
+The production UI bundle ran in Tauri's WebKitGTK 2.52.6 on Linux on an i5-1135G7, in a 1280 × 800
+window on Xvfb with software rendering and an idle frame interval of about 16.7 ms. In each view,
+three fresh copies of the stress fixture received 200 X11 keystrokes at 68 ms intervals in the
+first block. The probe verified that all characters reached the editor and measured keydown to a
+task after `requestAnimationFrame`, the same frame-commit proxy as above.
+
+| Editor | Keystrokes | Per-run median | Per-run p95 |
+| --- | --- | --- | --- |
+| Expanded node | 600 | 9 / 10 / 8 ms | 14 / 17 / 14 ms |
+| Focus panel | 600 | 8 / 7 / 8 ms | 14 / 11 / 13 ms |
+
+Focus met the 16 ms p95 target in all three runs. Expanded typing was under 16 ms p95 in two
+of three runs. WKWebView remains untested.
+
+### Native viewport on Linux (#89)
+
+The production UI bundle ran in Tauri's WebKitGTK 2.52.6 on Linux on an i5-1135G7. It used a
+1280 × 800 app window on Xvfb with software rendering. Each gesture sent 120 X11 wheel steps
+(Ctrl+wheel for zoom) about 17 ms apart, over bare canvas. At 10% the pan started with the full
+500-node, 300-connection board in view. The probe counted animation-frame intervals and checked
+that the world transform changed during each gesture.
+
+| Gesture | Median interval | p95 interval | Intervals over 20 ms |
+| --- | --- | --- | --- |
+| Pan at 100% | 16 ms | 17 ms | 0 / 162 |
+| Zoom from 100% | 12 ms | 19 ms | 2 / 180 |
+| Pan at 10% | 25 ms | 35 ms | 59 / 84 |
+| Zoom from 10% | 16 ms | 36 ms | 20 / 125 |
+
+Pan at 10% averaged 41 animation callbacks per second. These are WebView frame intervals, not
+physical presentation times. Restoring `will-change: transform` on the world did not fix the 10%
+pan (p95 36 ms). Neither disabling the dot grid (p95 43 ms) nor removing the connection layer
+(p95 35 ms) fixed it. Hiding all card interiors and connection labels raised the callback rate to
+62 per second (p95 19 ms), but hiding only card text and icons was not enough. These were diagnostic
+runs; the viewport rendering is unchanged. Accelerated WebKitGTK and WKWebView measurements are
+pending.
