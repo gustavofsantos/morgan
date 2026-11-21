@@ -254,6 +254,22 @@ fn expand_home(raw: &str, home: Option<&Path>) -> Option<PathBuf> {
     }
 }
 
+/// Changes whenever the file is edited, replaced or removed (modified time and size).
+/// Cheap to compare, so a poller can skip reading the file when nothing moved.
+pub fn revision(path: &Path) -> String {
+    match std::fs::metadata(path) {
+        Ok(meta) => {
+            let nanos = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_nanos());
+            format!("{nanos}-{}", meta.len())
+        }
+        Err(_) => "absent".to_owned(),
+    }
+}
+
 /// Everything a settings screen or `settings_read` shows.
 #[derive(Debug, Clone, Serialize)]
 pub struct SettingsView {

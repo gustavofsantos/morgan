@@ -260,3 +260,18 @@ fn view_reports_restart_and_existing_store_at_the_next_folder() {
     assert!(after.data_dir.store_exists_at_next);
     assert_eq!(after.error, None);
 }
+
+#[test]
+fn revision_moves_when_the_file_is_created_edited_or_removed() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.toml");
+    assert_eq!(revision(&path), "absent");
+    std::fs::write(&path, "a = 1\n").unwrap();
+    let first = revision(&path);
+    assert_ne!(first, "absent");
+    assert_eq!(revision(&path), first);
+    std::fs::write(&path, "a = 12\n").unwrap();
+    assert_ne!(revision(&path), first);
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(revision(&path), "absent");
+}

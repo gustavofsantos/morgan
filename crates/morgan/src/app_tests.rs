@@ -6,7 +6,11 @@ use super::*;
 fn state() -> (tempfile::TempDir, AppState) {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(&dir.path().join("morgan.sqlite3")).unwrap();
-    (dir, app_state(store))
+    let env = settings::Env {
+        config: Some(dir.path().join("config.toml").into()),
+        ..settings::Env::default()
+    };
+    (dir, app_state(store, env))
 }
 
 fn encode(bytes: Vec<u8>) -> String {
@@ -97,4 +101,34 @@ fn a_poisoned_lock_is_reported() {
     })
     .join();
     assert_eq!(health_of(&state).err().unwrap(), "store lock poisoned");
+}
+
+#[test]
+fn settings_follow_the_file_and_polling_reports_only_changes() {
+    let (dir, state) = state();
+    let first = state.read_settings().unwrap();
+    assert!(first.view.settings.canvas.grid);
+    assert_eq!(first.view.error, None);
+    assert_eq!(first.view.data_dir.active, dir.path());
+    assert!(
+        state
+            .poll_settings(first.revision.clone())
+            .unwrap()
+            .is_none()
+    );
+
+    let saved = state
+        .update_settings(SettingsUpdate {
+            canvas_grid: Some(false),
+            ..SettingsUpdate::default()
+        })
+        .unwrap();
+    assert!(!saved.view.settings.canvas.grid);
+    assert_ne!(saved.revision, first.revision);
+
+    // A hand edit shows up on the next poll.
+    std::fs::write(dir.path().join("config.toml"), "[canvas\n").unwrap();
+    let polled = state.poll_settings(saved.revision).unwrap().unwrap();
+    assert!(polled.view.error.is_some());
+    assert!(state.update_settings(SettingsUpdate::default()).is_err());
 }

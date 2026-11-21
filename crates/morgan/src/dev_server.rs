@@ -51,7 +51,12 @@ pub(crate) fn run() -> anyhow::Result<()> {
         .expect("a data directory is configured");
     std::fs::create_dir_all(&data_dir)?;
     let _telemetry = crate::telemetry::init_browser(&data_dir);
-    let app = AppState::new(Store::open(&data_dir.join("morgan.sqlite3"))?);
+    // The bridge never reads or writes the developer's real ~/.config/morgan.
+    let settings_env = morgan_core::settings::Env {
+        config: Some(data_dir.join("config.toml").into()),
+        ..morgan_core::settings::Env::from_process()
+    };
+    let app = AppState::new(Store::open(&data_dir.join("morgan.sqlite3"))?, settings_env);
     if let Some(fixture) = options
         .fixture
         .or_else(|| temporary.is_some().then_some(Fixture::Small))

@@ -7,6 +7,8 @@ use std::collections::HashMap;
 use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use morgan_core::Store;
 use morgan_core::board::OpenedBoard;
+pub(crate) use morgan_core::settings::SettingsUpdate;
+use morgan_core::settings::{self, SettingsView};
 use serde::{Deserialize, Serialize};
 
 pub(crate) use crate::doc_presence::{DocPresence, PublishPresence};
@@ -15,6 +17,8 @@ pub(crate) use crate::doc_presence::{DocPresence, PublishPresence};
 /// never sees a board from a different open.
 pub(crate) struct AppState {
     core: Mutex<Core>,
+    /// Where the settings file is; captured once so tests and the dev server can point elsewhere.
+    settings_env: morgan_core::settings::Env,
 }
 
 struct Core {
@@ -206,6 +210,9 @@ macro_rules! app_commands {
             read_doc_presence(doc_id: String) -> Vec<DocPresence>,
             publish_doc_presence(cursor: PublishPresence) -> (),
             telemetry_log(events: Vec<UiEvent>) -> (),
+            read_settings() -> SettingsState,
+            update_settings(update: SettingsUpdate) -> SettingsState,
+            poll_settings(revision: String) -> Option<SettingsState>,
         }
     };
 }
@@ -214,8 +221,8 @@ pub(crate) use app_commands;
 
 impl AppState {
     #[cfg(all(debug_assertions, feature = "dev-browser"))]
-    pub(crate) fn new(store: Store) -> Self {
-        app_state(store)
+    pub(crate) fn new(store: Store, settings_env: settings::Env) -> Self {
+        app_state(store, settings_env)
     }
     pub(crate) fn health(&self) -> Result<Health, String> {
         health_of(self)
@@ -258,6 +265,26 @@ impl AppState {
             .map_err(|error| error.to_string())
     }
 
+    pub(crate) fn read_settings(&self) -> Result<SettingsState, String> {
+        settings_state(self)
+    }
+
+    pub(crate) fn update_settings(&self, update: SettingsUpdate) -> Result<SettingsState, String> {
+        let path = settings::config_path(&self.settings_env).map_err(|e| e.to_string())?;
+        settings::update(&path, &update).map_err(|e| e.to_string())?;
+        settings_state(self)
+    }
+
+    /// `None` while the file is unchanged since `revision`; the UI polls this to follow
+    /// hand edits and `morgan mcp` writes.
+    pub(crate) fn poll_settings(&self, revision: String) -> Result<Option<SettingsState>, String> {
+        let path = settings::config_path(&self.settings_env).map_err(|e| e.to_string())?;
+        if settings::revision(&path) == revision {
+            return Ok(None);
+        }
+        settings_state(self).map(Some)
+    }
+
     pub(crate) fn telemetry_log(&self, events: Vec<UiEvent>) -> Result<(), String> {
         log_telemetry(self, events)
     }
@@ -290,8 +317,26 @@ macro_rules! register_commands {
 #[cfg(feature = "gui")]
 app_commands!(register_commands);
 
-fn app_state(store: Store) -> AppState {
+/// Settings plus the file revision to poll against. Field names stay snake_case,
+/// like the TOML keys and the `morgan mcp` tools.
+#[derive(Serialize)]
+pub(crate) struct SettingsState {
+    #[serde(flatten)]
+    view: SettingsView,
+    revision: String,
+}
+
+fn settings_state(state: &AppState) -> Result<SettingsState, String> {
+    let active = lock(state)?.store.status().map_err(|e| e.to_string())?.path;
+    let active = active.parent().unwrap_or(&active);
+    let view = settings::view(&state.settings_env, active).map_err(|e| e.to_string())?;
+    let revision = settings::revision(&view.path);
+    Ok(SettingsState { view, revision })
+}
+
+fn app_state(store: Store, settings_env: settings::Env) -> AppState {
     AppState {
+        settings_env,
         core: Mutex::new(Core {
             store,
             opened: None,
@@ -304,7 +349,7 @@ fn app_state(store: Store) -> AppState {
 pub fn run() -> anyhow::Result<()> {
     let store = Store::open_default()?;
     register(tauri::Builder::default())
-        .manage(app_state(store))
+        .manage(app_state(store, settings::Env::from_process()))
         .run(tauri::generate_context!())?;
     Ok(())
 }
