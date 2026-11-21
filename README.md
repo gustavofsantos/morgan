@@ -8,8 +8,6 @@ Design: see the engineering doc linked in `AGENTS.md`.
 Morgan treats AI agents as first-class users, not as an add-on feature. Agents and people work on the
 same data, through the same store:
 
-- **Parity:** what you can do in the app, an agent can do through the MCP server (`morgan mcp`), and the
-  reverse. A capability that exists only in the UI is a gap to close.
 - **Shared state:** agent writes land in the same SQLite store and show up live in the app; there is no
   separate "AI copy" of your boards and documents.
 - **Machine-readable surface:** the capabilities are explicit, typed MCP tools (`board_read`, `node_create`,

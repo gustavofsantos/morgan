@@ -3,8 +3,6 @@
 Morgan is an **AI-native** application: AI agents are first-class users next to people, and the product is
 designed around that from the start, not bolted on. When you design or change a feature, hold to these:
 
-- **Parity:** every capability a person has in the UI must be reachable by an agent through `morgan mcp`
-  (and the reverse). A new UI action without an MCP tool, or the opposite, is incomplete: open an issue.
 - **Shared state:** agents and the app read and write the same store. No agent-only data paths.
 - **Machine-readable surface:** expose capabilities as small, explicit, typed MCP tools with clear
   descriptions and structured results, so an agent can discover and compose them.
