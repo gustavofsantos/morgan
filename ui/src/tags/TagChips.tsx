@@ -19,11 +19,13 @@ export type TagChipsProps = {
   allTags?: readonly TagRef[]
 }
 
+const NO_TAGS: TagRef[] = []
+
 /** The open chip options menu, and whether its merge picker is showing. */
 type Menu = { tagId: string; merging: boolean; error: string | null }
 
 /** Tag chips for a node footer or a board card: `#ledger/posting`, each with an optional remove. */
-export function TagChips({ tags, label, onRemove, onMerge, allTags = [] }: TagChipsProps) {
+export function TagChips({ tags, label, onRemove, onMerge, allTags = NO_TAGS }: TagChipsProps) {
   const [menu, setMenu] = useState<Menu | null>(null)
   if (tags.length === 0) return null
   const closeMenu = () => setMenu(null)
