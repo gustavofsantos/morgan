@@ -72,6 +72,14 @@
       "w": 880,
       "x": 0,
       "y": 3960
+    },
+    "Settings.dc.html": {
+      "h": 900,
+      "title": "Settings — config file, canvas and storage",
+      "w": 1440,
+      "x": 3040,
+      "y": 2640,
+      "is_interactive": true
     }
   },
   "createdOnFiles": {
@@ -261,7 +269,8 @@
     "Knowledge.dc.html",
     "Launcher.dc.html",
     "Session.dc.html",
-    "Record.dc.html"
+    "Record.dc.html",
+    "Settings.dc.html"
   ],
   "pages": [],
   "title": "Agent canvas harness — first sketch"

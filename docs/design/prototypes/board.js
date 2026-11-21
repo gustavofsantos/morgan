@@ -11,6 +11,7 @@ export function mount(board) {
   const canvas = boardCanvas(info.id);
 
   $('[data-board-title]', board).textContent = info.title;
+  if (!state.settings.grid) board.style.backgroundImage = 'none';
   const world = $('[data-board-world]', board);
   const edges = $('[data-edges]', board);
   const zoom = $('[data-zoom]', board);

@@ -405,6 +405,32 @@ It has three scopes, all in [FocusDoc](design/FocusDoc.dc.html):
 - Agents get the same three scopes through `morgan mcp` (parity): a thread anchor is
   `{ document }`, `{ document, block }` or `{ document, block, quote }`.
 
+### Settings
+
+A modal dialog over the dimmed board ground, opened with **⌘,** (macOS) or **Ctrl+,** (Linux) from
+anywhere, including inside a document, and from the ⌘K launcher ("Settings"). macOS also gets a
+native *Settings…* menu item. Esc or the close button returns to where you were.
+
+- **Shell:** 600 px wide, `surface`, `border-strong`, radius 16, no shadow. Header: 20 px title, a
+  12 px line "Saved to `<path>`. Edits to the file apply here at once." (path in mono 11 px), a quiet
+  `saved` text (aria-live) and a 32 px close button. Footer 40 px on `bg` with the key hint.
+- **Sections:** 24 px padding, 1 px `line` rule above each, 11 px uppercase `fg-muted` heading.
+  Order: Canvas, Storage. Connections (#51) is added as a further section.
+- **Setting row:** 13 px / 500 label, 12 px `fg-muted` hint, control on the right. Toggles are 36 × 20
+  switches (`accent` when on) with `role="switch"`. Every change saves at once; there is no Save button.
+- **Data folder:** a mono text field with **Apply** and **Use default**. Accepts an absolute path or one
+  starting with `~/`; anything else shows the field's validation message.
+- **States:**
+  - *Normal:* as above.
+  - *Restart required:* after the data folder changes, an `accent-wash` notice names the next folder,
+    says whether a store already exists there ("will open it" or "will start empty") and where the
+    current data stays. Nothing is moved.
+  - *Set by `MORGAN_DATA_DIR`:* the field is read-only with a hint that the environment wins.
+  - *Invalid file:* a `danger` notice with the parse error and line; every control is disabled and
+    Morgan uses defaults. It never overwrites the file.
+  - *Edited on disk:* values update in place; no flash and no spinner.
+- Agents reach the same settings through the `settings.read` and `settings.update` MCP tools (parity).
+
 ## Screens and milestones
 
 | Artboard                                  | Screen                                   | Milestone |
@@ -418,6 +444,7 @@ It has three scopes, all in [FocusDoc](design/FocusDoc.dc.html):
 | [Session](design/Session.dc.html)         | Agent sphere and expanded workspace      | M3        |
 | [Comment Tool](design/CommentTool.dc.html) | Anchored threads and agent mentions    | Prototype |
 | [Record](design/Record.dc.html)           | Session record feeding agent memory      | M4        |
+| [Settings](design/Settings.dc.html)       | Settings page (config file)              | M1.2      |
 
 [`design/canvas.json`](design/canvas.json) holds the canvas layout and the roadmap sticky notes
 (M1–M7 scope, MCP bridge, quality bar).

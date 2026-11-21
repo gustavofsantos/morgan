@@ -45,6 +45,7 @@ const fixtures = {
     ],
   },
   verified: false,
+  settings: { grid: true, dataDir: '' },
 };
 
 function load() {

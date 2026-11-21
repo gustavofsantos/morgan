@@ -15,6 +15,7 @@ const stages = {
   'Session.dc.html': () => import('./prototypes/agent.js'),
   'CommentTool.dc.html': () => import('./prototypes/comments.js'),
   'Record.dc.html': () => import('./prototypes/session.js'),
+  'Settings.dc.html': () => import('./prototypes/settings.js'),
 };
 
 const bar = element('nav', null, { class: 'preview-bar', 'aria-label': 'Design preview' });
@@ -54,6 +55,11 @@ function launcherUrl() {
 const launcher = $('[aria-label="Open launcher"]', artboard);
 if (launcher) launcher.href = launcherUrl();
 document.addEventListener('keydown', (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key === ',' && page !== 'Settings.dc.html') {
+    event.preventDefault();
+    location.href = route('Settings', { from: page + location.search });
+    return;
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && page !== 'Launcher.dc.html') {
     event.preventDefault();
     location.href = launcherUrl();
