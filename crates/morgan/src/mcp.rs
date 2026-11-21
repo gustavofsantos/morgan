@@ -16,10 +16,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::doc_presence::{DocPresence, PublishPresence};
 use crate::mcp_boards::{
-    BoardIdArgs, BoardInfo, BoardList, CreateBoardArgs, PinBoardArgs, RenameBoardArgs,
+    BoardIdArgs, BoardInfo, BoardList, CreateBoardArgs, ListedBoard, PinBoardArgs, RenameBoardArgs,
 };
 use crate::mcp_doc::{CommentArgs, Commented, DocArgs, DocView, PatchArgs, ReplyArgs, ResolveArgs};
 use crate::mcp_settings::{SettingsUpdateArgs, SettingsView};
+use crate::mcp_tags::TagView;
 
 pub struct MorganMcp {
     store: Mutex<Store>,
@@ -494,13 +495,27 @@ impl MorganMcp {
 
     #[tool(
         name = "boards.list",
-        description = "List every board with its title, pinned and archived state, node count and last change time"
+        description = "List every board with its title, pinned and archived state, tags, node count and last change time"
     )]
     fn boards_list(&self) -> Result<Json<BoardList>, ErrorData> {
         traced("boards.list", || {
-            let boards = self.store()?.list_boards().map_err(tool_error)?;
+            let mut store = self.store()?;
+            let boards = store.list_boards().map_err(tool_error)?;
+            let mut tags: std::collections::HashMap<String, Vec<TagView>> =
+                std::collections::HashMap::new();
+            for tag in store.item_tags().map_err(tool_error)? {
+                tags.entry(tag.target_id.clone())
+                    .or_default()
+                    .push(TagView::from(tag));
+            }
             Ok(Json(BoardList {
-                boards: boards.into_iter().map(BoardInfo::from).collect(),
+                boards: boards
+                    .into_iter()
+                    .map(|summary| ListedBoard {
+                        tags: tags.remove(&summary.id).unwrap_or_default(),
+                        board: BoardInfo::from(summary),
+                    })
+                    .collect(),
             }))
         })
     }
@@ -699,7 +714,7 @@ pub(crate) fn tool_error(error: Error) -> ErrorData {
 }
 
 #[tool_handler(
-    router = (Self::tool_router() + Self::tags_router()),
+    router = (Self::tool_router() + Self::tags_router() + Self::knowledge_router()),
     name = "morgan",
     instructions = "Morgan: local boards, documents and tags. Tools act on the same store as the desktop app."
 )]

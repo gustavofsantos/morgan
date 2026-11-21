@@ -1,5 +1,6 @@
 //! Tag tools for `morgan mcp`. They call the same core API as the desktop app's tag commands.
 
+use morgan_core::item_tags::ItemTag;
 use morgan_core::tags::{TagNode, TagRef, TaggedItem};
 use rmcp::{
     ErrorData,
@@ -112,6 +113,15 @@ pub(crate) struct TagsTreeView {
 pub(crate) struct TagView {
     id: String,
     path: String,
+}
+
+impl From<ItemTag> for TagView {
+    fn from(tag: ItemTag) -> Self {
+        Self {
+            id: tag.id,
+            path: tag.path,
+        }
+    }
 }
 
 impl From<TagRef> for TagView {

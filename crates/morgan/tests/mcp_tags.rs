@@ -327,3 +327,68 @@ fn untagged_lists_items_until_they_get_an_active_tag() {
     mcp.tool("tag.archive", json!({"tag_id":tag}));
     assert!(untagged_ids(&mut mcp).contains(&doc));
 }
+
+#[test]
+fn knowledge_search_finds_items_by_text_tags_kind_and_placement() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut mcp = Mcp::spawn(dir.path());
+    let invoice = new_doc(&mut mcp, "Invoice review");
+    let postit = mcp.tool(
+        "node.create",
+        json!({"kind":"postit","x":400,"y":0,"text":"invoice follow-up"}),
+    )["content_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    mcp.tool(
+        "tag.apply",
+        json!({"target_id":invoice,"path":"billing/sap","create":true}),
+    );
+
+    let found = mcp.tool("knowledge.search", json!({"query":"invo"}));
+    let items = found["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2, "{found}");
+    let doc = items
+        .iter()
+        .find(|item| item["content_id"] == invoice.as_str())
+        .unwrap();
+    assert_eq!(doc["kind"], "doc");
+    assert_eq!(doc["title"], "Invoice review");
+    assert_eq!(doc["tags"][0]["path"], "billing/sap");
+    let board_id = doc["placements"][0]["board_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(doc["placements"][0]["node_id"].is_string());
+
+    let by_tag = mcp.tool("knowledge.search", json!({"tags":["billing"]}));
+    assert_eq!(by_tag["items"].as_array().unwrap().len(), 1);
+    assert_eq!(by_tag["items"][0]["content_id"], invoice.as_str());
+    let postits = mcp.tool(
+        "knowledge.search",
+        json!({"query":"invoice","kind":"postit"}),
+    );
+    assert_eq!(postits["items"][0]["content_id"], postit.as_str());
+    assert_eq!(postits["items"].as_array().unwrap().len(), 1);
+    let on_board = mcp.tool("knowledge.search", json!({"board_id":board_id,"limit":1}));
+    assert_eq!(on_board["items"].as_array().unwrap().len(), 1);
+    let unplaced = mcp.tool("knowledge.search", json!({"unplaced":true}));
+    assert_eq!(unplaced["items"], json!([]));
+
+    let refused = mcp.tool_refused(
+        "knowledge.search",
+        json!({"board_id":board_id,"unplaced":true}),
+    );
+    assert!(refused.contains("not both"), "{refused}");
+    let refused = mcp.tool_refused("knowledge.search", json!({"tags":["nope"]}));
+    assert!(refused.contains("nope"), "{refused}");
+
+    let boards = mcp.tool("boards.list", json!({}));
+    let board = &boards["boards"][0];
+    assert_eq!(board["board_id"], board_id.as_str());
+    assert_eq!(board["tags"], json!([]));
+    mcp.tool("tag.apply", json!({"target_id":board_id,"path":"billing"}));
+    let boards = mcp.tool("boards.list", json!({}));
+    assert_eq!(boards["boards"][0]["tags"][0]["path"], "billing");
+    assert!(boards["boards"][0]["pinned"].is_boolean());
+}

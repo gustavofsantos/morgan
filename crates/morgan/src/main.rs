@@ -9,6 +9,7 @@ mod doc_presence;
 mod mcp;
 mod mcp_boards;
 mod mcp_doc;
+mod mcp_knowledge;
 mod mcp_settings;
 mod mcp_tags;
 mod telemetry;

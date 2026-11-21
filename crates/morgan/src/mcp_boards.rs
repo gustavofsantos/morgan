@@ -5,6 +5,8 @@ use morgan_core::BoardSummary;
 use rmcp::schemars;
 use serde::{Deserialize, Serialize};
 
+use crate::mcp_tags::TagView;
+
 #[derive(Deserialize, schemars::JsonSchema)]
 pub(crate) struct BoardIdArgs {
     /// Board UUID, as `boards.list` returns it.
@@ -68,8 +70,17 @@ impl From<BoardSummary> for BoardInfo {
     }
 }
 
+/// A board in `boards.list`: its summary and its active tags.
+#[derive(Serialize, schemars::JsonSchema)]
+pub(crate) struct ListedBoard {
+    #[serde(flatten)]
+    pub(crate) board: BoardInfo,
+    /// Active tags, sorted by path.
+    pub(crate) tags: Vec<TagView>,
+}
+
 #[derive(Serialize, schemars::JsonSchema)]
 pub(crate) struct BoardList {
     /// Every board, archived ones included, oldest first.
-    pub(crate) boards: Vec<BoardInfo>,
+    pub(crate) boards: Vec<ListedBoard>,
 }
