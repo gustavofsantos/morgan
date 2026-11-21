@@ -373,8 +373,12 @@ icon), Tags, Boards and Last edit columns. Clicking a row opens the preview asid
 "Archived"), title, tags, and its boards as buttons that open the board. It reloads while open when
 the store changes (MCP writes included). The query is the core's `knowledge`, the same one
 `knowledge.search` calls.
-Not built yet: the preview's outline and version, "+ tag", "Open and edit", "Place on a board…"
-(#32), "New note" and the "New tag" button. Designed empty, many-items and no-results states are
+"Place on a board…" (#32) is a select of the active boards the item is not on yet, with a `Place`
+button; it adds a node for the same content (never a copy) right of the board's nodes, and the
+list says "Placed on <board>". A doc or post-it node on more than one board shows "On N boards" in
+its footer (11 px `node-muted`, 1 px `node-border`, radius 6), right-aligned after the tags.
+Not built yet (#105): the preview's outline and version, "+ tag", "Open and edit", "New note" and
+the "New tag" button. Designed empty, many-items and no-results states are
 #34; today an empty library says "No notes or documents yet. Add them on a whiteboard.", and a
 filter with no results says "Nothing matches." with `Show everything`.
 

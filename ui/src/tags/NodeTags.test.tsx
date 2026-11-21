@@ -14,6 +14,13 @@ afterEach(() => {
 const allTags: TagRef[] = [{ id: 'l', path: 'ledger' }]
 
 describe('NodeTags', () => {
+  it('says how many boards the content sits on, only when more than one', () => {
+    const { rerender } = render(<NodeTags contentId="doc-1" title="Notes" tags={[]} allTags={allTags} boards={3} />)
+    expect(screen.getByText('On 3 boards')).toBeTruthy()
+    rerender(<NodeTags contentId="doc-1" title="Notes" tags={[]} allTags={allTags} boards={1} />)
+    expect(screen.queryByText(/boards$/)).toBeNull()
+  })
+
   it('shows an add failure in the footer and keeps the node usable', async () => {
     invokeCore.mockRejectedValue(new Error('tag is archived'))
     render(<NodeTags contentId="doc-1" title="Notes" tags={[]} allTags={allTags} />)

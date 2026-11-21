@@ -135,6 +135,29 @@
 }
 .knowledge-preview__boards button:hover { background: var(--surface-hover); }
 
+.knowledge-preview__place { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: auto; }
+.knowledge-preview__place label { display: flex; flex: 1 1 180px; flex-direction: column; gap: 8px; }
+.knowledge-preview__place select {
+  height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg);
+  font: 13px Inter, system-ui, sans-serif;
+}
+.knowledge-preview__place button {
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--fg);
+  color: var(--surface);
+  font-weight: 500;
+  cursor: pointer;
+}
+.knowledge-preview__place button:disabled { opacity: 0.5; cursor: default; }
+
 @media (max-width: 1100px) {
   .knowledge-preview { flex-basis: 100%; border-top: 1px solid var(--line); border-left: 0; }
 }

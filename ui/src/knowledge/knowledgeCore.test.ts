@@ -8,6 +8,7 @@ import {
   knowledge,
   loadKnowledge,
   NO_FILTERS,
+  placeContent,
   tagCount,
   toQuery,
   unplacedCount,
@@ -77,6 +78,12 @@ describe('loadKnowledge', () => {
     expect(filters.tag).toBeNull()
     expect(filters.placement).toEqual({ kind: 'any' })
     expect(call).toHaveBeenCalledWith('knowledge', { query: {} })
+  })
+
+  it('places content on a board through the core command', async () => {
+    call.mockResolvedValue({ board_id: 'b1', node_id: 'n1', content_id: 'd1' })
+    expect((await placeContent('b1', 'd1')).node_id).toBe('n1')
+    expect(call).toHaveBeenCalledWith('place_content', { boardId: 'b1', contentId: 'd1' })
   })
 
   it('calls the core command with the query wrapped', async () => {

@@ -18,7 +18,14 @@ export type KnowledgeContext = {
   /** A change arrived during a load, so the list is loaded again once it lands. */
   dirty: boolean
   error: string
+  /** What the last placement did, e.g. "Placed on Roadmap". Cleared by the next one. */
+  notice: string
+  /** The placement in flight. */
+  placing: PlaceRequest | null
 }
+
+/** A request to place an item on a board. `boardTitle` is for the notice. */
+export type PlaceRequest = { contentId: string; boardId: string; boardTitle: string }
 
 export type KnowledgeEvent =
   | { type: 'CHANGED' }
@@ -29,6 +36,7 @@ export type KnowledgeEvent =
   | { type: 'SELECT'; contentId: string | null }
   | { type: 'TOGGLE_TAG'; tagId: string }
   | { type: 'RETRY' }
+  | ({ type: 'PLACE' } & PlaceRequest)
 
 type Loaded = { data: KnowledgeData; filters: KnowledgeFilters }
 
@@ -45,6 +53,7 @@ export const knowledgeMachine = setup({
   },
   actors: {
     load: fromPromise<Loaded, KnowledgeFilters>(async ({ input }) => ({ data: EMPTY_KNOWLEDGE, filters: input })),
+    place: fromPromise<void, PlaceRequest>(async () => undefined),
     // Fires once when watching starts and then whenever the store's change sequence moves.
     watch: fromCallback<KnowledgeEvent>(() => undefined),
   },
@@ -57,6 +66,8 @@ export const knowledgeMachine = setup({
     selectedId: null,
     dirty: false,
     error: '',
+    notice: '',
+    placing: null,
   },
   invoke: { src: 'watch' },
   initial: 'loading',
@@ -108,8 +119,28 @@ export const knowledgeMachine = setup({
     debouncing: {
       after: { debounce: 'loading' },
     },
+    // Placing an item on a board, then loading again so its new board shows.
+    placing: {
+      invoke: {
+        src: 'place',
+        input: ({ context }) => context.placing as PlaceRequest,
+        onDone: {
+          target: 'loading',
+          actions: assign(({ context }) => ({ notice: `Placed on ${context.placing?.boardTitle ?? 'the board'}`, placing: null })),
+        },
+        onError: { target: 'ready', actions: assign({ placing: null, error: ({ event }) => String(event.error) }) },
+      },
+    },
     ready: {
       on: {
+        PLACE: {
+          target: 'placing',
+          actions: assign(({ event }) => ({
+            placing: { contentId: event.contentId, boardId: event.boardId, boardTitle: event.boardTitle },
+            notice: '',
+            error: '',
+          })),
+        },
         CHANGED: 'loading',
         // Reloads after a load that failed. The error stays until the next load lands.
         RETRY: 'loading',

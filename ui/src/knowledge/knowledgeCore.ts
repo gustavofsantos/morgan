@@ -35,6 +35,13 @@ export type KnowledgeQuery = {
 
 export const knowledge = (query: KnowledgeQuery) => invokeCore<KnowledgeItem[]>('knowledge', { query })
 
+/** A node `placeContent` added. */
+export type PlacedNode = { board_id: string; node_id: string; content_id: string }
+
+/** Places an existing doc or post-it on a board: a new node for the same content, never a copy. */
+export const placeContent = (boardId: string, contentId: string) =>
+  invokeCore<PlacedNode>('place_content', { boardId, contentId })
+
 export type PlacementFilter = { kind: 'any' } | { kind: 'board'; boardId: string } | { kind: 'unplaced' }
 
 /** The screen's filters. They combine: one tag, one kind, one placement, archived, and text. */

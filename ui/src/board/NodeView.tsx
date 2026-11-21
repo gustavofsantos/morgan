@@ -19,6 +19,8 @@ type NodeViewProps = {
   openFocus: (id: string, animate: boolean) => void
   /** The active tags of this node's content. */
   tags: readonly TagRef[]
+  /** How many boards this node's content sits on. */
+  boards: number
   /** Every active tag, for autocomplete and merge. */
   allTags: readonly TagRef[]
 }
@@ -60,7 +62,7 @@ const sameNode = (a: BoardNode, b: BoardNode) =>
   a.id === b.id && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.mode === b.mode && a.kind === b.kind && a.contentId === b.contentId
 
 /** Memoized: a change to one node must not re-render the other 500. Props are stable except `node`, compared by value. */
-export const NodeView = memo(function NodeView({ node, selected, editing, replicas, selection, openFocus, tags, allTags }: NodeViewProps) {
+export const NodeView = memo(function NodeView({ node, selected, editing, replicas, selection, openFocus, tags, allTags, boards }: NodeViewProps) {
   const content = useContent(replicas, node.contentId, (doc) => doc)
     const onEdit = (text: string) => replicas.updatePostit(node.contentId, text)
   const onFinishEdit = () => selection.send({ type: 'FINISH_EDIT' })
@@ -98,7 +100,7 @@ export const NodeView = memo(function NodeView({ node, selected, editing, replic
           </div>
         )}
         {selected && !editing && <button type="button" className="node__promote" data-board-chrome onClick={() => replicas.promotePostit(node.contentId)}>Convert to document</button>}
-        <NodeTags contentId={node.contentId} title="post-it" tags={tags} allTags={allTags} />
+        <NodeTags contentId={node.contentId} title="post-it" tags={tags} allTags={allTags} boards={boards} />
         <ResizeGrip />
       </article>
     )
@@ -124,8 +126,8 @@ export const NodeView = memo(function NodeView({ node, selected, editing, replic
       {expanded
         ? content ? <DocEditor replicas={replicas} contentId={node.contentId} /> : <DocLoading />
         : <DocPreview content={content} />}
-      <NodeTags contentId={node.contentId} title={title} tags={tags} allTags={allTags} />
+      <NodeTags contentId={node.contentId} title={title} tags={tags} allTags={allTags} boards={boards} />
       <ResizeGrip />
     </article>
   )
-}, (prev, next) => sameNode(prev.node, next.node) && prev.selected === next.selected && prev.editing === next.editing && prev.replicas === next.replicas && prev.selection === next.selection && prev.openFocus === next.openFocus && prev.tags === next.tags && prev.allTags === next.allTags)
+}, (prev, next) => sameNode(prev.node, next.node) && prev.selected === next.selected && prev.editing === next.editing && prev.replicas === next.replicas && prev.selection === next.selection && prev.openFocus === next.openFocus && prev.tags === next.tags && prev.allTags === next.allTags && prev.boards === next.boards)

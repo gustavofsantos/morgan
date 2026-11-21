@@ -36,3 +36,5 @@ export const untaggedItems = () => invokeCore<TaggedItem[]>('untagged_items')
 export type ItemTag = { target_id: string; id: string; path: string }
 /** Every active item tag in one call, for node chips and Home. Sorted by item, then path. */
 export const itemTags = () => invokeCore<ItemTag[]>('item_tags')
+/** How many boards each placed doc or post-it sits on. Unplaced content is left out. */
+export const boardCounts = () => invokeCore<{ content_id: string; boards: number }[]>('board_counts')

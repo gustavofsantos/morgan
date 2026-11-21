@@ -360,6 +360,7 @@ button.board__title:focus-visible { outline: 2px solid var(--accent); outline-of
 /* Doc node footer: tag chips and the add-tag button on one line (design.md, Document node). */
 .node__footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: auto; min-height: 24px; }
 .node__footer .tag-chips { min-width: 0; flex: 1 1 auto; }
+.node__boards { margin-left: auto; flex: none; padding: 0 6px; border: 1px solid var(--node-border); border-radius: 6px; color: var(--node-muted); font-size: 11px; line-height: 18px; white-space: nowrap; }
 /* The node is small and clips, so the autocomplete opens upward, within the node, and scrolls. */
 .node__footer .tag-input { width: 100%; }
 .node__footer .tag-input__list { top: auto; bottom: 44px; max-height: 160px; overflow-y: auto; }

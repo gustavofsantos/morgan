@@ -12,7 +12,7 @@ import { leftView, rememberLeftView, viewportMachine } from './viewport'
 import { BoardSwitcher } from './BoardSwitcher'
 import { Toolbar, ZoomLabel } from './Toolbar'
 import { NodeView } from './NodeView'
-import { tagsFor, useTagIndex } from '../tags/useTagIndex'
+import { boardCountFor, tagsFor, useTagIndex } from '../tags/useTagIndex'
 import { applyCommand, bindCommandKeys, bindPlacement, boardState } from './commands'
 import { doubleClickAction, edgeSelectCommand } from './commandRules'
 import { focusMachine } from './focus'
@@ -187,6 +187,7 @@ export function Board({
             openFocus={openFocus}
             tags={tagsFor(tagIndex, node.contentId)}
             allTags={tagIndex.tags}
+            boards={boardCountFor(tagIndex, node.contentId)}
           />
         ))}
         <div className="board__marquee" aria-hidden="true" hidden />

@@ -55,6 +55,18 @@ describe('tag index machine', () => {
     expect(context().tagsByTarget.doc).toEqual([{ id: 'lp', path: 'ledger/entries' }])
   })
 
+  it('keeps each content\'s board count, and replaces it when a placement changes', async () => {
+    const read = vi
+      .fn<(since: number | null) => Promise<TagIndexRead>>()
+      .mockResolvedValueOnce({ seq: 4, tags, items, counts: [{ content_id: 'doc', boards: 2 }] })
+      .mockResolvedValueOnce({ seq: 5, tags, items, counts: [{ content_id: 'doc', boards: 3 }] })
+    const { context } = start(read)
+    await advance()
+    expect(context().boardCounts).toEqual({ doc: 2 })
+    await advance()
+    expect(context().boardCounts).toEqual({ doc: 3 })
+  })
+
   it('keeps the last good data and reports the failure', async () => {
     const read = vi
       .fn<(since: number | null) => Promise<TagIndexRead>>()

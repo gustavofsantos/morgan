@@ -12,6 +12,8 @@ export type NodeTagsProps = {
   tags: readonly TagRef[]
   /** Every active tag, for autocomplete and merge. */
   allTags: readonly TagRef[]
+  /** How many boards this content sits on. Shown when it is more than one. */
+  boards?: number
 }
 
 function messageOf(error: unknown): string {
@@ -22,7 +24,7 @@ function messageOf(error: unknown): string {
  * The tag footer of a doc or post-it node: chips, "+ tag" autocomplete, and an inline error line
  * when an add, remove or merge fails. Writes go to the core; the chips refresh from the tag index.
  */
-export function NodeTags({ contentId, title, tags, allTags }: NodeTagsProps) {
+export function NodeTags({ contentId, title, tags, allTags, boards = 1 }: NodeTagsProps) {
   const [tagging, setTagging] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const name = title || 'node'
@@ -56,6 +58,11 @@ export function NodeTags({ contentId, title, tags, allTags }: NodeTagsProps) {
         <button type="button" className="node__tag-add" aria-label={`Add tag to ${name}`} data-board-chrome onClick={() => setTagging(true)}>
           + tag
         </button>
+      )}
+      {boards > 1 && (
+        <span className="node__boards" title={`The same ${name} sits on ${boards} boards; an edit shows on all of them`}>
+          On {boards} boards
+        </span>
       )}
       {error && (
         <p className="node__tag-error" role="alert">

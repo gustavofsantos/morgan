@@ -11,17 +11,21 @@ const data = (title: string): KnowledgeData => ({
 
 type Load = (filters: KnowledgeFilters) => Promise<{ data: KnowledgeData; filters: KnowledgeFilters }>
 
-function start(overrides: { load?: Load; watch?: (changed: () => void) => () => void } = {}) {
+type Place = (request: { contentId: string; boardId: string; boardTitle: string }) => Promise<void>
+
+function start(overrides: { load?: Load; place?: Place; watch?: (changed: () => void) => () => void } = {}) {
+  const place = vi.fn<Place>(overrides.place ?? (async () => undefined))
   const load = vi.fn<Load>(overrides.load ?? (async (filters) => ({ data: data(filters.text || 'all'), filters })))
   const actor = createActor(
     knowledgeMachine.provide({
       actors: {
         load: fromPromise(async ({ input }) => load(input)),
+        place: fromPromise(async ({ input }) => place(input)),
         watch: fromCallback(({ sendBack }) => (overrides.watch ?? (() => () => undefined))(() => sendBack({ type: 'CHANGED' }))),
       },
     }),
   ).start()
-  return { actor, load }
+  return { actor, load, place }
 }
 
 const ready = (actor: ReturnType<typeof start>['actor']) =>
@@ -156,5 +160,27 @@ describe('knowledge machine', () => {
     expect(actor.getSnapshot().context.collapsed).toEqual([])
     actor.send({ type: 'SELECT', contentId: null })
     expect(actor.getSnapshot().context.selectedId).toBeNull()
+  })
+
+  it('places an item on a board, says so, and loads again', async () => {
+    const { actor, load, place } = start()
+    await ready(actor)
+    load.mockClear()
+    actor.send({ type: 'PLACE', contentId: 'd1', boardId: 'b2', boardTitle: 'Roadmap' })
+    expect(actor.getSnapshot().matches('placing')).toBe(true)
+    await ready(actor)
+    expect(place).toHaveBeenCalledWith({ contentId: 'd1', boardId: 'b2', boardTitle: 'Roadmap' })
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(actor.getSnapshot().context.notice).toBe('Placed on Roadmap')
+    expect(actor.getSnapshot().context.placing).toBeNull()
+  })
+
+  it('reports a placement that failed and keeps the list', async () => {
+    const { actor } = start({ place: async () => { throw new Error('board is archived') } })
+    await ready(actor)
+    actor.send({ type: 'PLACE', contentId: 'd1', boardId: 'b2', boardTitle: 'Roadmap' })
+    await vi.waitFor(() => expect(actor.getSnapshot().context.error).toContain('board is archived'))
+    expect(actor.getSnapshot().context.notice).toBe('')
+    expect(actor.getSnapshot().context.data.items[0]?.title).toBe('all')
   })
 })

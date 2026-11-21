@@ -14,6 +14,7 @@ import {
   kindCount,
   kindLabel,
   loadKnowledge,
+  placeContent,
   tagCount,
   unplacedCount,
   type KnowledgeData,
@@ -21,13 +22,16 @@ import {
   type KnowledgeItem,
   type KnowledgeKind,
 } from './knowledgeCore'
-import { knowledgeMachine, type KnowledgeEvent } from './knowledgeMachine'
+import { knowledgeMachine, type KnowledgeEvent, type PlaceRequest } from './knowledgeMachine'
 import '../home/home.css'
 import './knowledge.css'
 
 const knowledgeLogic = knowledgeMachine.provide({
   actors: {
     load: fromPromise(({ input }) => loadKnowledge(input)),
+    place: fromPromise(async ({ input }) => {
+      await placeContent(input.boardId, input.contentId)
+    }),
     watch: fromCallback<KnowledgeEvent>(({ sendBack }) => watchChanges(() => sendBack({ type: 'CHANGED' }))),
   },
 })
@@ -61,6 +65,8 @@ export function Knowledge({ openBoard, goHome }: { openBoard: (boardId: string) 
   const collapsed = useSelector(actor, (state) => state.context.collapsed)
   const selectedId = useSelector(actor, (state) => state.context.selectedId)
   const error = useSelector(actor, (state) => state.context.error)
+  const notice = useSelector(actor, (state) => state.context.notice)
+  const placing = useSelector(actor, (state) => state.matches('placing'))
   const send = (event: KnowledgeEvent) => actor.send(event)
   // A list that never loaded has no data to show, so the load failure replaces the list.
   const neverLoaded = data.loadedAt === 0 && error !== ''
@@ -158,6 +164,7 @@ export function Knowledge({ openBoard, goHome }: { openBoard: (boardId: string) 
 
         <main className="home__main knowledge__main">
           <h1 className="home__title">{titleOf(filters, data)}</h1>
+          {notice ? <output className="home__notice">{notice}</output> : null}
           {error && !neverLoaded ? <p className="home__error" role="alert">{plainError(error)}</p> : null}
           {neverLoaded ? (
             <div className="home-empty home-empty--error" role="alert">
@@ -194,7 +201,16 @@ export function Knowledge({ openBoard, goHome }: { openBoard: (boardId: string) 
           )}
         </main>
 
-        {selected ? <Preview item={selected} data={data} openBoard={openBoard} onClose={() => send({ type: 'SELECT', contentId: null })} /> : null}
+        {selected ? (
+          <Preview
+            item={selected}
+            data={data}
+            openBoard={openBoard}
+            placing={placing}
+            onPlace={(request) => send({ type: 'PLACE', ...request })}
+            onClose={() => send({ type: 'SELECT', contentId: null })}
+          />
+        ) : null}
       </div>
     </div>
   )
@@ -263,14 +279,20 @@ function Preview({
   item,
   data,
   openBoard,
+  placing,
+  onPlace,
   onClose,
 }: {
   item: KnowledgeItem
   data: KnowledgeData
   openBoard: (boardId: string) => void
+  placing: boolean
+  onPlace: (request: PlaceRequest) => void
   onClose: () => void
 }) {
   const boards = boardsOf(item, data.boards)
+  // Active boards the item is not on yet: placing it again on a board it sits on is rarely meant.
+  const targets = data.boards.filter((board) => board.archived_at === null && !boards.some((on) => on.board_id === board.board_id))
   return (
     <aside className="knowledge-preview" aria-label="Preview">
       <div className="knowledge-preview__top">
@@ -308,6 +330,27 @@ function Preview({
           </ul>
         )}
       </div>
+      {targets.length > 0 ? (
+        <form
+          className="knowledge-preview__place"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const boardId = new FormData(event.currentTarget).get('board')
+            const board = targets.find((target) => target.board_id === boardId)
+            if (board) onPlace({ contentId: item.content_id, boardId: board.board_id, boardTitle: board.title })
+          }}
+        >
+          <label>
+            <span className="knowledge-preview__heading">Place on a board…</span>
+            <select name="board" key={item.content_id} defaultValue={targets[0]?.board_id}>
+              {targets.map((board) => (
+                <option key={board.board_id} value={board.board_id}>{board.title}</option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" disabled={placing}>Place</button>
+        </form>
+      ) : null}
     </aside>
   )
 }

@@ -4,11 +4,12 @@ import type { BoardInfo } from '../board/core'
 import type { TagNode } from '../tags/core'
 import { Knowledge } from './Knowledge'
 import type * as KnowledgeCore from './knowledgeCore'
-import { loadKnowledge, NO_FILTERS, type KnowledgeData, type KnowledgeFilters, type KnowledgeItem } from './knowledgeCore'
+import { loadKnowledge, NO_FILTERS, placeContent, type KnowledgeData, type KnowledgeFilters, type KnowledgeItem } from './knowledgeCore'
 
 vi.mock('./knowledgeCore', async (importOriginal) => ({
   ...(await importOriginal<typeof KnowledgeCore>()),
   loadKnowledge: vi.fn(),
+  placeContent: vi.fn(),
 }))
 vi.mock('../home/homeCore', () => ({ watchChanges: vi.fn(() => () => undefined) }))
 
@@ -48,7 +49,7 @@ const posting = item('d1', {
 })
 const idea = item('p1', { kind: 'postit', title: 'call bank', updated_at: NOW - 2 * 60 * MINUTE })
 const library = [posting, idea]
-const boards = [board('b1', 'Platform finance'), board('b2', 'Ledger design', { archived_at: 5 })]
+const boards = [board('b1', 'Platform finance'), board('b2', 'Ledger design', { archived_at: 5 }), board('b3', 'Roadmap')]
 
 function data(items: KnowledgeItem[], extra: Partial<KnowledgeData> = {}): KnowledgeData {
   return { items, all: library, tags: [billing], boards, loadedAt: NOW, ...extra }
@@ -196,5 +197,29 @@ describe('Knowledge', () => {
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Filters' })).getByRole('button', { name: /Notes/ }))
     expect((await screen.findByRole('alert')).textContent).toBe('disk full')
     expect(screen.getByRole('table')).toBeTruthy()
+  })
+
+  it('places the previewed item on a board it is not on yet, and says so', async () => {
+    const place = vi.mocked(placeContent)
+    place.mockResolvedValue({ board_id: 'b3', node_id: 'n9', content_id: 'd1' })
+    await show()
+    fireEvent.click(screen.getByRole('button', { name: /Posting rules/ }))
+    const preview = screen.getByRole('complementary', { name: 'Preview' })
+    const select = within(preview).getByRole('combobox', { name: 'Place on a board…' })
+    const options = within(select).getAllByRole('option').map((option) => option.textContent)
+    expect(options).toEqual(['Roadmap'])
+    fireEvent.click(within(preview).getByRole('button', { name: 'Place' }))
+    await waitFor(() => expect(place).toHaveBeenCalledWith('b3', 'd1'))
+    expect((await screen.findByRole('status')).textContent).toBe('Placed on Roadmap')
+  })
+
+  it('offers no placement when the item already sits on every active board', async () => {
+    load.mockImplementation(async (filters) => ({
+      data: data([{ ...posting, placements: [...posting.placements, { board_id: 'b3', node_id: 'n3' }] }]),
+      filters,
+    }))
+    await show()
+    fireEvent.click(screen.getByRole('button', { name: /Posting rules/ }))
+    expect(screen.queryByRole('button', { name: 'Place' })).toBeNull()
   })
 })
