@@ -39,8 +39,19 @@ erDiagram
 
 Nodes point at content by `content_id`. Many nodes, on one board or several, can point at the same
 doc or post-it, so content is never copied. Items reference tags by id, so renaming or moving a tag
-touches only the tags doc. (Tag storage is still an open decision before M1.3; the above is the
-current leaning.)
+touches only the tags doc.
+
+Tag decisions (#23):
+
+- **Tree:** one `tags` CRDT doc holds every tag (`id`, `name`, `parent_id`, `archived_at`,
+  optional `merged_into`). Names are unique among siblings.
+- **Taggings:** each board, doc and post-it keeps its own `tag_ids`. The `taggings` index is derived
+  from them.
+- **Filter:** filtering by a parent tag includes its descendants (`billing` matches `billing/sap`),
+  and tree counts roll up.
+- **Merge:** merging A into B is an alias. The tags doc sets A's `merged_into = B` and archives A.
+  The indexer resolves A to B, so tagged items are not rewritten.
+- **Label vs folder tags:** deferred until markdown materialization exists.
 
 A node's `w` and `h` are its current dimensions. Optional `minimized_size` and `expanded_size` maps
 keep custom dimensions for each mode. Older nodes fall back to the defaults when toggled.
