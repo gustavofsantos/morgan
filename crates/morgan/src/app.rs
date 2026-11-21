@@ -13,7 +13,7 @@ pub(crate) use morgan_core::tags::{TagNode, TagRef, TaggedItem};
 use serde::{Deserialize, Serialize};
 
 pub(crate) use crate::doc_presence::{DocPresence, PublishPresence};
-use crate::mcp_boards::BoardInfo;
+pub(crate) use crate::mcp_boards::BoardInfo;
 
 #[path = "app_tags.rs"]
 mod tags;
