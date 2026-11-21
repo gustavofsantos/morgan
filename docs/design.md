@@ -429,6 +429,14 @@ filter with no results says "Nothing matches." with `Show everything`.
 - Input: 40 px, 1 px `border-strong`, radius 8, 13 px Inter; always paired with a `<label>` (may be
   visually hidden).
 
+## Motion setup
+
+Animations use [Motion](https://motion.dev) (`motion/react`). Import from `ui/src/motion.ts`, which
+holds the shared durations, easing curves and springs, and re-exports `m`, `AnimatePresence` and
+friends. `main.tsx` wraps the app in `<MotionConfig reducedMotion="user">` (reduced motion is honored
+everywhere) and `<LazyMotion strict>` (use the `m` components, not `motion`, to keep the bundle small).
+Three.js is for scenes only, loaded lazily where used.
+
 ## Interaction
 
 Give canvas elements stable accessible names or roles for people and agents. Use `data-testid` only when no role fits.
