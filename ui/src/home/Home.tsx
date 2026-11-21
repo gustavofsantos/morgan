@@ -269,6 +269,14 @@ function BoardRow({
                 >
                   {board.pinned ? 'Unpin' : 'Pin'}
                 </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={busy}
+                  onClick={() => onCommand({ kind: 'duplicate', boardId: board.board_id })}
+                >
+                  Duplicate
+                </button>
                 <hr className="home-menu__divider" />
                 <button
                   type="button"

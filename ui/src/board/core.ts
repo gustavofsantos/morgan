@@ -29,3 +29,5 @@ export const createBoard = (title: string) => invokeCore<BoardInfo>('create_boar
 export const renameBoard = (boardId: string, title: string) => invokeCore<BoardInfo>('rename_board', { boardId, title })
 export const setBoardPinned = (boardId: string, pinned: boolean) => invokeCore<BoardInfo>('set_board_pinned', { boardId, pinned })
 export const setBoardArchived = (boardId: string, archived: boolean) => invokeCore<BoardInfo>('set_board_archived', { boardId, archived })
+/** Copies a board (`boards.duplicate` in MCP). The copy is neither pinned nor archived. */
+export const duplicateBoard = (boardId: string) => invokeCore<BoardInfo>('duplicate_board', { boardId })

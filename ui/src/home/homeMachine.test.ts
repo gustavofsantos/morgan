@@ -91,6 +91,16 @@ describe('home machine', () => {
     expect(actor.getSnapshot().matches('ready')).toBe(true)
   })
 
+  it('shows a duplicate in the list without opening it', async () => {
+    const run = vi.fn<(command: HomeCommand) => Promise<{ data: HomeData; createdId: string | null }>>(async () => ({ data: data('Copy'), createdId: null }))
+    const { actor, openBoard } = start({ run })
+    await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))
+    actor.send({ type: 'COMMAND', command: { kind: 'duplicate', boardId: 'b1' } })
+    await vi.waitFor(() => expect(actor.getSnapshot().context.data.boards[0]?.title).toBe('Copy'))
+    expect(run).toHaveBeenCalledWith({ kind: 'duplicate', boardId: 'b1' })
+    expect(openBoard).not.toHaveBeenCalled()
+  })
+
   it('opens the board a create made', async () => {
     const { actor, openBoard } = start({ run: async () => ({ data: data('New'), createdId: 'new-id' }) })
     await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))

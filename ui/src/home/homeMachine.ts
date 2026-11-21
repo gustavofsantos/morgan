@@ -12,6 +12,7 @@ export type HomeCommand =
   | { kind: 'rename'; boardId: string; title: string }
   | { kind: 'pin'; boardId: string; pinned: boolean }
   | { kind: 'archive'; boardId: string; archived: boolean }
+  | { kind: 'duplicate'; boardId: string }
   | { kind: 'tag'; boardId: string; tagId: string }
   | { kind: 'untag'; boardId: string; tagId: string }
 

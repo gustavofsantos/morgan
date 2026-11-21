@@ -151,6 +151,15 @@ describe('Home', () => {
     await waitFor(() => expect(run).toHaveBeenCalledWith({ kind: 'archive', boardId: 'b1', archived: true }))
   })
 
+  it('duplicates a board from its menu', async () => {
+    run.mockResolvedValue({ data: home([board('b1', { title: 'Roadmap' }), board('copy', { title: 'Roadmap copy' })]), createdId: null })
+    const { openBoard } = await show(home([board('b1', { title: 'Roadmap' })]))
+    fireEvent.click(await screen.findByRole('button', { name: 'Options for Roadmap' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }))
+    await waitFor(() => expect(run).toHaveBeenCalledWith({ kind: 'duplicate', boardId: 'b1' }))
+    expect(openBoard).not.toHaveBeenCalled()
+  })
+
   it('shows the notice from the loader and any error from the list', async () => {
     load.mockRejectedValue(new Error('store locked'))
     render(<Home openBoard={vi.fn()} notice="That board could not open. You are in Whiteboards." />)

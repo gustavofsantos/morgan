@@ -1,6 +1,6 @@
 // The core calls behind Home: load the boards and tags, run a board command, and watch the store's
 // change sequence. homeMachine takes these as actors; this file is what the app wires in.
-import { createBoard, latestChangeSeq, listBoards, renameBoard, setBoardArchived, setBoardPinned, type BoardInfo } from '../board/core'
+import { createBoard, duplicateBoard, latestChangeSeq, listBoards, renameBoard, setBoardArchived, setBoardPinned, type BoardInfo } from '../board/core'
 import { applyTag, removeTag, tagsOf, tagsTree, untaggedItems, type TagRef } from '../tags/core'
 import { NEW_BOARD_TITLE, type HomeCommand } from './homeMachine'
 import type { HomeData } from './homeList'
@@ -32,6 +32,10 @@ export async function runHomeCommand(command: HomeCommand): Promise<{ data: Home
       break
     case 'archive':
       await setBoardArchived(command.boardId, command.archived)
+      break
+    case 'duplicate':
+      // The copy is not opened: it shows up in the list from the reload below.
+      await duplicateBoard(command.boardId)
       break
     case 'tag':
       await applyTag(command.boardId, command.tagId)
