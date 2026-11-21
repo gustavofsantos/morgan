@@ -319,6 +319,16 @@ fn item_tag_list(doc: &mut AutoCommit) -> Result<ObjId> {
     }
 }
 
+/// Writes an item's `tag_ids` list in the given order. Used when an item is copied.
+pub(crate) fn write_item_tag_ids(doc: &mut AutoCommit, tag_ids: &[String]) -> Result<()> {
+    let list = item_tag_list(doc)?;
+    for tag_id in tag_ids {
+        let len = doc.length(&list);
+        doc.insert(&list, len, tag_id.as_str())?;
+    }
+    Ok(())
+}
+
 fn item_tag_positions(doc: &AutoCommit, list: &ObjId, tag_id: &str) -> Vec<usize> {
     (0..doc.length(list))
         .filter(|&index| read_str_at(doc, list, index).as_deref() == Some(tag_id))

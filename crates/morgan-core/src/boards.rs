@@ -4,9 +4,12 @@
 //! written through `Store::edit_board`, the same path as any other edit. The last-opened
 //! board is the one row in `meta` (`default_board`), not a CRDT field.
 
+use std::collections::HashMap;
+
 use rusqlite::{Connection, TransactionBehavior, params};
 
 use crate::board::{Board, OpenedBoard, TrackedDoc};
+use crate::tags::{read_item_tag_ids, write_item_tag_ids};
 use crate::{Appended, DEFAULT_BOARD_KEY, Error, Result, Store, append_changes, replay_doc};
 
 /// A board as Home and the board switcher list it.
@@ -92,6 +95,43 @@ impl Store {
         Ok(result)
     }
 
+    /// Copies a board for Home's Duplicate, in one transaction, and returns the copy's summary.
+    ///
+    /// The copy shares content with the original: its nodes point at the same content docs, with
+    /// the same positions, sizes, modes and stacking order. It gets new node and connection ids
+    /// (connections are remapped to the new nodes) and the original's tags. Archived nodes and
+    /// connections are not copied. The title is the original's with " copy" appended; the copy is
+    /// neither pinned nor archived. The original is not changed.
+    pub fn duplicate_board(&mut self, board_id: &str) -> Result<BoardSummary> {
+        let _span = tracing::info_span!("core.duplicate_board", board_id).entered();
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        require_board(&tx, board_id)?;
+        let source = Board {
+            tracked: TrackedDoc::loaded(board_id.to_owned(), replay_doc(&tx, board_id)?),
+        };
+        let mut copy = Board::create(&format!("{} copy", source.title()))?;
+        write_item_tag_ids(
+            copy.tracked_mut().doc_mut(),
+            &read_item_tag_ids(source.tracked.doc()),
+        )?;
+        let mut new_node_ids = HashMap::new();
+        for node in source.nodes() {
+            let new_id = copy.copy_node(&node)?;
+            new_node_ids.insert(node.id, new_id);
+        }
+        for connection in source.connections() {
+            let from = remapped_node(&new_node_ids, &connection.from_node)?;
+            let to = remapped_node(&new_node_ids, &connection.to_node)?;
+            copy.add_connection(&from, &to, connection.label.as_deref())?;
+        }
+        let copy_id = copy.id().to_owned();
+        append_changes(&tx, copy.tracked_mut(), "board", &mut Appended::default())?;
+        tx.commit()?;
+        self.board_summary(&copy_id)
+    }
+
     /// Makes `board_id` the board `open_default_board` returns next (the app's launch board).
     pub fn set_last_opened(&mut self, board_id: &str) -> Result<()> {
         require_board(&self.conn, board_id)?;
@@ -102,6 +142,14 @@ impl Store {
         )?;
         Ok(())
     }
+}
+
+fn remapped_node(new_node_ids: &HashMap<String, String>, old_id: &str) -> Result<String> {
+    new_node_ids.get(old_id).cloned().ok_or_else(|| {
+        Error::MalformedDoc(format!(
+            "connection endpoint {old_id} is not an active node"
+        ))
+    })
 }
 
 fn require_board(conn: &Connection, board_id: &str) -> Result<()> {

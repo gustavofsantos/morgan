@@ -249,6 +249,25 @@ impl Board {
         Ok(id)
     }
 
+    /// Adds a node with a new id that places `source`'s content at the same spot, size, mode and
+    /// stacking order. Used by `Store::duplicate_board`.
+    pub(crate) fn copy_node(&mut self, source: &Node) -> Result<String> {
+        let nodes = self.nodes_obj()?;
+        let id = new_id();
+        let doc = &mut self.tracked.doc;
+        let node = doc.put_object(&nodes, id.as_str(), ObjType::Map)?;
+        doc.put(&node, "kind", source.kind.as_str())?;
+        doc.put(&node, "created_at", now_ms())?;
+        doc.put(&node, "content_id", source.content_id.as_str())?;
+        doc.put(&node, "x", source.x)?;
+        doc.put(&node, "y", source.y)?;
+        doc.put(&node, "w", source.w)?;
+        doc.put(&node, "h", source.h)?;
+        doc.put(&node, "mode", source.mode.as_str())?;
+        doc.put(&node, "z", source.z.as_str())?;
+        Ok(id)
+    }
+
     pub fn title(&self) -> String {
         let doc = &self.tracked.doc;
         map_at(doc, &ROOT, "meta")

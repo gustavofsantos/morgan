@@ -1,4 +1,6 @@
-use crate::board::NodeKind;
+use automerge::{ROOT, ReadDoc, transaction::Transactable};
+
+use crate::board::{Node, NodeKind};
 use crate::{Error, Store};
 
 fn store() -> (tempfile::TempDir, Store) {
@@ -150,4 +152,141 @@ fn archiving_keeps_nodes_and_their_content() {
     let summary = store.board_summary(&id).unwrap();
     assert!(summary.archived_at.is_some());
     assert_eq!(summary.node_count, 1);
+}
+
+/// Archives a node or connection the way a peer does: a field on its entry in the board doc.
+fn archive_entry(store: &mut Store, board_id: &str, map_key: &str, entry_id: &str) {
+    store
+        .edit_board(board_id, |board| {
+            let doc = board.tracked_mut().doc_mut();
+            let map = doc.get(ROOT, map_key).unwrap().unwrap().1;
+            let entry = doc.get(&map, entry_id).unwrap().unwrap().1;
+            doc.put(&entry, "archived_at", 1).unwrap();
+            Ok(())
+        })
+        .unwrap();
+}
+
+#[test]
+fn a_duplicate_shares_content_and_layout_under_new_ids_with_the_same_tags() {
+    let (_dir, mut store) = store();
+    let original = store.open_default_board().unwrap();
+    let id = original.board.id().to_owned();
+    let tag = store.create_tag(None, "billing").unwrap();
+    store.apply_tag(&id, &tag).unwrap();
+    let seeded = original.board.nodes();
+    store
+        .edit_board(&id, |board| {
+            board
+                .add_connection(&seeded[0].id, &seeded[1].id, Some("feeds"))
+                .map(|_| ())
+        })
+        .unwrap();
+    let before = store.open_board(&id).unwrap();
+
+    let copy = store.duplicate_board(&id).unwrap();
+
+    assert_ne!(copy.id, id);
+    assert_eq!(copy.title, "My board copy");
+    assert!(!copy.pinned);
+    assert_eq!(copy.archived_at, None);
+    assert_eq!(copy.node_count, 2);
+    let copied = store.open_board(&copy.id).unwrap();
+    let copied_nodes = copied.board.nodes();
+    assert_eq!(copied_nodes.len(), seeded.len());
+    for (old, new) in seeded.iter().zip(&copied_nodes) {
+        assert_ne!(new.id, old.id);
+        assert_eq!(
+            new,
+            &Node {
+                id: new.id.clone(),
+                ..old.clone()
+            }
+        );
+        assert!(copied.contents.contains_key(&new.content_id));
+    }
+    let copied_connections = copied.board.connections();
+    assert_eq!(copied_connections.len(), 1);
+    let connection = &copied_connections[0];
+    assert_ne!(connection.id, before.board.connections()[0].id);
+    assert_eq!(connection.from_node, copied_nodes[0].id);
+    assert_eq!(connection.to_node, copied_nodes[1].id);
+    assert_eq!(connection.label.as_deref(), Some("feeds"));
+    let tags: Vec<String> = store
+        .tags_of(&copy.id)
+        .unwrap()
+        .into_iter()
+        .map(|tag| tag.path)
+        .collect();
+    assert_eq!(tags, vec!["billing"]);
+
+    // The original keeps its title, nodes, connection and tags.
+    let after = store.open_board(&id).unwrap();
+    assert_eq!(after.board.title(), "My board");
+    assert_eq!(after.board.nodes(), before.board.nodes());
+    assert_eq!(after.board.connections(), before.board.connections());
+    assert_eq!(store.tags_of(&id).unwrap().len(), 1);
+    // The copy is a board of its own: renaming it leaves the original alone.
+    store
+        .edit_board(&copy.id, |board| board.set_title("Renamed"))
+        .unwrap();
+    assert_eq!(store.board_summary(&id).unwrap().title, "My board");
+}
+
+#[test]
+fn a_duplicate_skips_archived_nodes_and_connections_and_is_neither_pinned_nor_archived() {
+    let (_dir, mut store) = store();
+    let id = store.open_default_board().unwrap().board.id().to_owned();
+    let seeded = store.open_board(&id).unwrap().board.nodes();
+    store
+        .edit_board(&id, |board| {
+            board
+                .add_connection(&seeded[0].id, &seeded[1].id, None)
+                .map(|_| ())
+        })
+        .unwrap();
+    let connection = store.open_board(&id).unwrap().board.connections()[0]
+        .id
+        .clone();
+    archive_entry(&mut store, &id, "connections", &connection);
+    archive_entry(&mut store, &id, "nodes", &seeded[1].id);
+    store
+        .edit_board(&id, |board| board.set_pinned(true))
+        .unwrap();
+    store
+        .edit_board(&id, |board| board.set_archived(true))
+        .unwrap();
+
+    let copy = store.duplicate_board(&id).unwrap();
+
+    assert_eq!(copy.node_count, 1);
+    assert!(!copy.pinned);
+    assert_eq!(copy.archived_at, None);
+    let copied = store.open_board(&copy.id).unwrap().board;
+    assert!(copied.connections().is_empty());
+    assert_eq!(copied.nodes()[0].content_id, seeded[0].content_id);
+    assert!(store.board_summary(&id).unwrap().archived_at.is_some());
+}
+
+#[test]
+fn a_duplicate_needs_a_board() {
+    let (_dir, mut store) = store();
+    let content_id = store
+        .open_default_board()
+        .unwrap()
+        .board
+        .nodes()
+        .into_iter()
+        .find(|node| node.kind == NodeKind::Doc)
+        .unwrap()
+        .content_id;
+
+    assert!(matches!(
+        store.duplicate_board(&content_id),
+        Err(Error::DocMissing(_))
+    ));
+    assert!(matches!(
+        store.duplicate_board("not-a-board"),
+        Err(Error::DocMissing(_))
+    ));
 }
