@@ -16,6 +16,22 @@ same data, through the same store:
   other edit.
 - **Local-first:** your data stays on your machine; agents reach it through your own Claude Code session.
 
+## Install the desktop app
+
+On Linux (x86_64 or arm64), install the latest release, with its icon and desktop entry:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/gustavofsantos/morgan/main/install.sh | sh
+```
+
+It checks the download against the release checksums, puts `morgan` in `~/.local/bin` and the icons
+and `morgan.desktop` under `~/.local/share`. Needs WebKitGTK (`libwebkit2gtk-4.1-0` on Debian or Ubuntu).
+Run it again to upgrade; `--version v0.1.0` and `--dir DIR` pick a release and a folder. The same binary
+is the MCP server: `claude mcp add --scope user morgan -- ~/.local/bin/morgan mcp`.
+
+Releases are built by `.github/workflows/release.yml` when a `v*` tag is pushed. The app icon sources
+are in `assets/icons/svg/`.
+
 ## Install the MCP server
 
 Needs Rust (stable) and Claude Code. From a checkout:

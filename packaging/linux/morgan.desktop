@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Morgan
+GenericName=Boards and documents
+Comment=Local-first boards, documents and tags for people and AI agents
+Exec=morgan
+Icon=morgan
+Terminal=false
+Categories=Office;Utility;
+Keywords=boards;canvas;notes;documents;tags;agents;mcp;
+StartupWMClass=morgan
