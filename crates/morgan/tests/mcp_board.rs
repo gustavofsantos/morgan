@@ -427,7 +427,12 @@ fn agents_duplicate_a_board_and_keep_the_original() {
     assert_eq!(copied_nodes.len(), original_nodes.len());
     for (old, new) in original_nodes.iter().zip(copied_nodes) {
         assert_ne!(new["id"], old["id"]);
-        assert_eq!(new["content_id"], old["content_id"]);
+        // Documents are shared; a note lives on one board, so the copy has its own.
+        if old["kind"] == "doc" {
+            assert_eq!(new["content_id"], old["content_id"]);
+        } else {
+            assert_ne!(new["content_id"], old["content_id"]);
+        }
         assert_eq!(new["x"], old["x"]);
         assert_eq!(new["y"], old["y"]);
     }

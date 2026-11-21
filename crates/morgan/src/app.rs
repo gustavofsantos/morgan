@@ -23,6 +23,7 @@ mod tags;
 pub(crate) use knowledge::{KnowledgeArgs, PlacedNodeInfo};
 pub(crate) use morgan_core::knowledge::KnowledgeItem;
 pub(crate) use morgan_core::library::BoardCount;
+pub(crate) use morgan_core::removal::RemovedItem;
 
 /// The store and the core's copy of the open board share one lock, so a save
 /// never sees a board from a different open.
@@ -256,6 +257,8 @@ macro_rules! app_commands {
             knowledge(query: KnowledgeArgs) -> Vec<KnowledgeItem>,
             place_content(board_id: String, content_id: String) -> PlacedNodeInfo,
             board_counts() -> Vec<BoardCount>,
+            removed_items(board_id: String) -> Vec<RemovedItem>,
+            restore_node(board_id: String, node_id: String) -> (),
         }
     };
 }

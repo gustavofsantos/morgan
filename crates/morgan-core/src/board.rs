@@ -249,16 +249,16 @@ impl Board {
         Ok(id)
     }
 
-    /// Adds a node with a new id that places `source`'s content at the same spot, size, mode and
+    /// Adds a node with a new id that places `content_id` at `source`'s spot, size, mode and
     /// stacking order. Used by `Store::duplicate_board`.
-    pub(crate) fn copy_node(&mut self, source: &Node) -> Result<String> {
+    pub(crate) fn copy_node(&mut self, source: &Node, content_id: &str) -> Result<String> {
         let nodes = self.nodes_obj()?;
         let id = new_id();
         let doc = &mut self.tracked.doc;
         let node = doc.put_object(&nodes, id.as_str(), ObjType::Map)?;
         doc.put(&node, "kind", source.kind.as_str())?;
         doc.put(&node, "created_at", now_ms())?;
-        doc.put(&node, "content_id", source.content_id.as_str())?;
+        doc.put(&node, "content_id", content_id)?;
         doc.put(&node, "x", source.x)?;
         doc.put(&node, "y", source.y)?;
         doc.put(&node, "w", source.w)?;
@@ -439,6 +439,29 @@ impl Board {
             .collect();
         nodes.sort_by(|a, b| a.z.cmp(&b.z).then_with(|| a.id.cmp(&b.id)));
         nodes
+    }
+
+    /// Archived nodes with when they were archived (0 when the time is unreadable).
+    pub(crate) fn archived_nodes(&self) -> Vec<(Node, i64)> {
+        let Ok(nodes_obj) = self.nodes_obj() else {
+            return Vec::new();
+        };
+        let doc = &self.tracked.doc;
+        doc.map_range(&nodes_obj, ..)
+            .filter_map(|item| {
+                let automerge::ValueRef::Object(ObjType::Map) = item.value else {
+                    return None;
+                };
+                let entry = item.id();
+                if !is_archived(doc, &entry) {
+                    return None;
+                }
+                let at = get_i64(doc, &entry, "archived_at")
+                    .or_else(|| get_f64(doc, &entry, "archived_at").map(|at| at as i64))
+                    .unwrap_or(0);
+                read_node(doc, item.key.to_string(), &entry).map(|node| (node, at))
+            })
+            .collect()
     }
 
     fn next_z(&self) -> String {

@@ -328,7 +328,7 @@ Built (#27): the Organize nav has All whiteboards, Pinned, the tag tree (`#` + n
 boards under the tag, descendants included; parents collapse), Untagged and Archived. Rows are
 ordered pinned first, then by last change; "edited …" is relative to when the list was read.
 "New whiteboard" creates a board and opens it. Each row shows its tags as chips (`TagChips`). The
-row menu has Rename, Edit tags ›, Pin or Unpin, Duplicate, and Archive or Unarchive. Duplicate copies the board as "<title> copy": the same nodes, content docs, positions, sizes and tags, with new node and connection ids; the copy is not pinned or archived, and it is not opened. Edit tags shows the chips
+row menu has Rename, Edit tags ›, Pin or Unpin, Duplicate, and Archive or Unarchive. Duplicate copies the board as "<title> copy": the same nodes, positions, sizes and tags, with new node and connection ids. Documents are shared with the original; notes are copied, since a note lives on one board. The copy is not pinned or archived, and it is not opened. Edit tags shows the chips
 with a remove button each, and `TagInput` to add one (Escape ends it). Home reloads while open when the store changes (MCP writes included). Leave Home from the
 `Whiteboards /` crumb on a board, or Ctrl or ⌘ with Shift and H. The app still opens on the last
 board.

@@ -368,14 +368,15 @@ fn placing_content_adds_a_node_for_the_same_doc_and_edits_show_on_both_boards() 
 }
 
 #[test]
-fn placing_refuses_bad_targets_and_archiving_a_node_keeps_the_content() {
+fn placing_refuses_notes_and_bad_targets_and_archiving_a_doc_node_keeps_the_doc() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
     let (board, _, postit) = save_board_with(&mut store, NodeKind::PostIt, "idea");
+    let (_, _, doc) = save_board_with(&mut store, NodeKind::Doc, "Spec");
     let other = store.create_board("Other").unwrap().board.id().to_owned();
 
     assert!(matches!(
-        store.place_content("nope", &postit, None),
+        store.place_content("nope", &doc, None),
         Err(Error::DocMissing(_))
     ));
     assert!(matches!(
@@ -387,12 +388,20 @@ fn placing_refuses_bad_targets_and_archiving_a_node_keeps_the_content() {
         "a board is not content"
     );
     assert!(matches!(
-        store.place_content(&other, &postit, Some((f64::NAN, 0.0))),
+        store.place_content(&other, &doc, Some((f64::NAN, 0.0))),
         Err(Error::InvalidBoardEdit(_))
     ));
+    // A note lives on one board.
+    let refused = store.place_content(&other, &postit, None).unwrap_err();
+    assert!(refused.to_string().contains("note"), "{refused}");
+    // Once promoted, it is a document and can be placed.
+    store.promote_postit(&postit).unwrap();
+    assert_eq!(
+        store.place_content(&other, &postit, None).unwrap().kind,
+        NodeKind::Doc
+    );
 
-    let placed = store.place_content(&other, &postit, None).unwrap();
-    assert_eq!(placed.kind, NodeKind::PostIt);
+    let placed = store.place_content(&other, &doc, None).unwrap();
     store
         .edit_board(&other, |b| {
             let doc = b.tracked_mut().doc_mut();
@@ -406,11 +415,19 @@ fn placing_refuses_bad_targets_and_archiving_a_node_keeps_the_content() {
         .library()
         .unwrap()
         .into_iter()
-        .find(|item| item.content_id == postit)
+        .find(|item| item.content_id == doc)
         .unwrap();
     assert_eq!(
         item.archived_at, None,
-        "archiving a node never archives the content"
+        "removing a document from a board never archives the document"
     );
-    assert_eq!(store.board_counts().unwrap()[0].boards, 1);
+    let counts = store.board_counts().unwrap();
+    assert_eq!(
+        counts
+            .iter()
+            .find(|count| count.content_id == doc)
+            .unwrap()
+            .boards,
+        1
+    );
 }

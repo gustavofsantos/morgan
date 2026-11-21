@@ -232,3 +232,16 @@ fn place_content_adds_a_node_for_the_same_content_and_counts_its_boards() {
     );
     assert!(state.place_content(launch, "missing".to_owned()).is_err());
 }
+
+#[test]
+fn removed_items_and_restore_go_through_the_core() {
+    let (_dir, state) = state();
+    let board = open_board_snapshot(&state, None).unwrap().board_id;
+    assert!(state.removed_items(board.clone()).unwrap().is_empty());
+    assert!(
+        state
+            .restore_node(board.clone(), "nope".to_owned())
+            .is_err()
+    );
+    assert!(state.removed_items("nope".to_owned()).is_err());
+}

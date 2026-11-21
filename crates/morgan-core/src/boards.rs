@@ -108,8 +108,9 @@ impl Store {
 
     /// Copies a board for Home's Duplicate, in one transaction, and returns the copy's summary.
     ///
-    /// The copy shares content with the original: its nodes point at the same content docs, with
-    /// the same positions, sizes, modes and stacking order. It gets new node and connection ids
+    /// The copy shares documents with the original: its doc nodes point at the same content docs.
+    /// Notes live on one board, so each note is copied (text and tags) under a new content id.
+    /// Nodes keep the same positions, sizes, modes and stacking order. It gets new node and connection ids
     /// (connections are remapped to the new nodes) and the original's tags. Archived nodes and
     /// connections are not copied. The title is the original's with " copy" appended; the copy is
     /// neither pinned nor archived. The original is not changed.
@@ -128,8 +129,32 @@ impl Store {
             &read_item_tag_ids(source.tracked.doc()),
         )?;
         let mut new_node_ids = HashMap::new();
+        // A note lives on one board, so the copy gets its own copy of each note (text and tags).
+        // Documents are shared: the copy's nodes point at the same content docs.
+        let mut copied_notes: HashMap<String, String> = HashMap::new();
+        let mut appended = Appended::default();
         for node in source.nodes() {
-            let new_id = copy.copy_node(&node)?;
+            let content_id = if node.kind == NodeKind::PostIt {
+                match copied_notes.get(&node.content_id) {
+                    Some(id) => id.clone(),
+                    None => {
+                        let note = Content {
+                            tracked: TrackedDoc::loaded(
+                                node.content_id.clone(),
+                                replay_doc(&tx, &node.content_id)?,
+                            ),
+                        };
+                        let mut fresh = Content::create(NodeKind::PostIt, &note.text())?;
+                        write_item_tag_ids(fresh.tracked_mut().doc_mut(), &note.tag_ids())?;
+                        append_changes(&tx, fresh.tracked_mut(), "postit", &mut appended)?;
+                        copied_notes.insert(node.content_id.clone(), fresh.id().to_owned());
+                        fresh.id().to_owned()
+                    }
+                }
+            } else {
+                node.content_id.clone()
+            };
+            let new_id = copy.copy_node(&node, &content_id)?;
             new_node_ids.insert(node.id, new_id);
         }
         for connection in source.connections() {
@@ -138,12 +163,12 @@ impl Store {
             copy.add_connection(&from, &to, connection.label.as_deref())?;
         }
         let copy_id = copy.id().to_owned();
-        append_changes(&tx, copy.tracked_mut(), "board", &mut Appended::default())?;
+        append_changes(&tx, copy.tracked_mut(), "board", &mut appended)?;
         tx.commit()?;
         self.board_summary(&copy_id)
     }
 
-    /// Places existing content (a doc or post-it) on a board: a new node that points at the same
+    /// Places an existing document on a board: a new node that points at the same
     /// content doc, never a copy, so an edit through either node shows on every board. `at` is
     /// the node's position; `None` puts it right of the board's rightmost node, level with the
     /// topmost one (the origin on an empty board). Content can sit on a board more than once.
@@ -161,9 +186,19 @@ impl Store {
         let content = Content {
             tracked: TrackedDoc::loaded(content_id.to_owned(), replay_doc(&tx, content_id)?),
         };
-        let kind = content.kind().ok_or_else(|| {
-            Error::InvalidBoardEdit(format!("{content_id} is not a doc or post-it"))
-        })?;
+        let kind = match content.kind() {
+            Some(NodeKind::Doc) => NodeKind::Doc,
+            Some(NodeKind::PostIt) => {
+                return Err(Error::InvalidBoardEdit(format!(
+                    "{content_id} is a note; a note lives on one board, only documents can be placed"
+                )));
+            }
+            None => {
+                return Err(Error::InvalidBoardEdit(format!(
+                    "{content_id} is not a document"
+                )));
+            }
+        };
         let mut board = Board {
             tracked: TrackedDoc::loaded(board_id.to_owned(), replay_doc(&tx, board_id)?),
         };

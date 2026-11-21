@@ -17,7 +17,7 @@ tree.
 | Doc        | CRDT doc                           | id, title, archived_at, tag_ids, blocks map, comments map         | |
 | Block      | Map inside a doc                   | id, order, type, attrs, text or rows                              | Stable ids; tables hold rows → cells |
 | Comment    | Entry in a doc's comments map      | id, block_id, body, resolved, created_at                          | Anchored to a block |
-| Post-it    | Small CRDT doc                     | id, text, tag_ids, archived_at                                     | Promoted to a doc in place: same id, so placements, connections and tags stay |
+| Post-it    | Small CRDT doc                     | id, text, tag_ids, archived_at                                     | A note lives on one board: placing refuses it, Duplicate copies it, deleting its node archives it too. Promoted to a doc in place: same id, so placements, connections and tags stay |
 | Tag        | Entry in the tags doc              | id, name, parent_id, archived_at, merged_into                     | Nested tree; names unique among active siblings (case-insensitive); no `/` in names |
 
 ```mermaid
@@ -38,7 +38,8 @@ erDiagram
 ```
 
 Nodes point at content by `content_id`. Many nodes, on one board or several, can point at the same
-doc or post-it, so content is never copied. Items reference tags by id, so renaming or moving a tag
+doc, so a doc is never copied; removing a doc's node leaves the doc in the library. A post-it (a
+note) belongs to one board (#106). Items reference tags by id, so renaming or moving a tag
 touches only the tags doc.
 
 Tag decisions (#23):

@@ -4,6 +4,7 @@
 use morgan_core::board::NodeKind;
 use morgan_core::knowledge::{KnowledgeItem, KnowledgeQuery, PlacementFilter};
 use morgan_core::library::BoardCount;
+use morgan_core::removal::RemovedItem;
 use serde::{Deserialize, Serialize};
 
 use super::{AppState, lock};
@@ -86,6 +87,24 @@ impl AppState {
         lock(self)?
             .store
             .board_counts()
+            .map_err(|error| error.to_string())
+    }
+}
+
+impl AppState {
+    /// The board's removed notes and documents, newest first.
+    pub(crate) fn removed_items(&self, board_id: String) -> Result<Vec<RemovedItem>, String> {
+        lock(self)?
+            .store
+            .removed_items(&board_id)
+            .map_err(|error| error.to_string())
+    }
+
+    /// Puts a removed node back; a note's content comes back with it.
+    pub(crate) fn restore_node(&self, board_id: String, node_id: String) -> Result<(), String> {
+        lock(self)?
+            .store
+            .restore_node(&board_id, &node_id)
             .map_err(|error| error.to_string())
     }
 }

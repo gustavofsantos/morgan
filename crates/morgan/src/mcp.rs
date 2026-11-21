@@ -60,8 +60,8 @@ struct CreateNodeArgs {
     y: f64,
     /// An optional title for a document or initial text for a post-it. Not with `content_id`.
     text: Option<String>,
-    /// An existing doc or post-it to place (from `knowledge.search`). The node points at the same
-    /// content, never a copy, so edits show on every board it sits on.
+    /// An existing document to place (from `knowledge.search`). The node points at the same
+    /// document, never a copy, so edits show on every board it sits on. Notes cannot be placed.
     content_id: Option<String>,
 }
 
@@ -386,7 +386,7 @@ impl MorganMcp {
 
     #[tool(
         name = "node.create",
-        description = "Create a document or post-it node with new content, or place existing content (content_id from knowledge.search) on a board as another node pointing at the same content"
+        description = "Create a document or post-it node with new content, or place an existing document (content_id from knowledge.search) on a board as another node pointing at the same document. Notes (post-its) live on one board and cannot be placed"
     )]
     fn node_create(
         &self,
@@ -640,7 +640,7 @@ impl MorganMcp {
 
     #[tool(
         name = "boards.duplicate",
-        description = "Copy a board: its nodes, their content docs, positions, sizes, stacking order and tags. The copy gets a new board_id and the title \"<title> copy\"; it is not pinned or archived. The original is unchanged"
+        description = "Copy a board: its nodes, positions, sizes, stacking order, connections and tags. Documents are shared with the original; notes (post-its) are copied, since a note lives on one board. The copy gets a new board_id and the title \"<title> copy\"; it is not pinned or archived. The original is unchanged"
     )]
     fn boards_duplicate(
         &self,

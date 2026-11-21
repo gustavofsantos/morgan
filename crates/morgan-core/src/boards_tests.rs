@@ -168,7 +168,7 @@ fn archive_entry(store: &mut Store, board_id: &str, map_key: &str, entry_id: &st
 }
 
 #[test]
-fn a_duplicate_shares_content_and_layout_under_new_ids_with_the_same_tags() {
+fn a_duplicate_shares_docs_copies_notes_and_keeps_layout_under_new_ids_with_the_same_tags() {
     let (_dir, mut store) = store();
     let original = store.open_default_board().unwrap();
     let id = original.board.id().to_owned();
@@ -200,10 +200,21 @@ fn a_duplicate_shares_content_and_layout_under_new_ids_with_the_same_tags() {
             new,
             &Node {
                 id: new.id.clone(),
+                content_id: new.content_id.clone(),
                 ..old.clone()
             }
         );
         assert!(copied.contents.contains_key(&new.content_id));
+        if old.kind == NodeKind::Doc {
+            assert_eq!(new.content_id, old.content_id, "documents are shared");
+        } else {
+            // A note lives on one board: the copy has its own note with the same text.
+            assert_ne!(new.content_id, old.content_id);
+            assert_eq!(
+                copied.contents[&new.content_id].text(),
+                before.contents[&old.content_id].text()
+            );
+        }
     }
     let copied_connections = copied.board.connections();
     assert_eq!(copied_connections.len(), 1);
@@ -289,4 +300,41 @@ fn a_duplicate_needs_a_board() {
         store.duplicate_board("not-a-board"),
         Err(Error::DocMissing(_))
     ));
+}
+
+#[test]
+fn a_duplicated_note_keeps_its_tags_and_edits_stay_on_their_own_board() {
+    let (_dir, mut store) = store();
+    let original = store.open_default_board().unwrap();
+    let id = original.board.id().to_owned();
+    let note = original
+        .board
+        .nodes()
+        .into_iter()
+        .find(|node| node.kind == NodeKind::PostIt)
+        .unwrap()
+        .content_id;
+    let tag = store.create_tag(None, "ideas").unwrap();
+    store.apply_tag(&note, &tag).unwrap();
+
+    let copy = store.duplicate_board(&id).unwrap();
+    let copied_note = store
+        .open_board(&copy.id)
+        .unwrap()
+        .board
+        .nodes()
+        .into_iter()
+        .find(|node| node.kind == NodeKind::PostIt)
+        .unwrap()
+        .content_id;
+    assert_ne!(copied_note, note);
+    let paths: Vec<String> = store
+        .tags_of(&copied_note)
+        .unwrap()
+        .into_iter()
+        .map(|tag| tag.path)
+        .collect();
+    assert_eq!(paths, vec!["ideas"]);
+    assert_eq!(store.placements_of(&note).unwrap().len(), 1);
+    assert_eq!(store.placements_of(&copied_note).unwrap().len(), 1);
 }

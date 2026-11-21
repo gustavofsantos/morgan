@@ -22,6 +22,7 @@ pub mod knowledge;
 pub mod library;
 mod live_log;
 pub mod presence;
+pub mod removal;
 pub mod settings;
 mod tables;
 pub mod tags;
@@ -696,3 +697,6 @@ mod library_tests;
 
 #[cfg(test)]
 mod knowledge_tests;
+
+#[cfg(test)]
+mod removal_tests;
