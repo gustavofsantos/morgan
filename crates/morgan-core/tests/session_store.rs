@@ -56,3 +56,24 @@ fn sessions_survive_restart_and_index_rebuild_with_ordered_append_only_items() {
     );
     assert!(conn.execute("DELETE FROM session_items", []).is_err());
 }
+
+#[test]
+fn migration_adds_sessions_to_an_existing_store_without_disturbing_boards() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("old.sqlite");
+    let mut store = Store::open(&path).unwrap();
+    let board_id = store.open_default_board().unwrap().board.id().to_owned();
+    drop(store);
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    connection
+        .execute_batch("DROP TABLE session_items; DROP TABLE sessions; PRAGMA user_version = 4;")
+        .unwrap();
+    drop(connection);
+
+    let mut migrated = Store::open(&path).unwrap();
+    assert_eq!(migrated.open_default_board().unwrap().board.id(), board_id);
+    let session = migrated
+        .create_session("New session", json!({"model": "example"}))
+        .unwrap();
+    assert!(migrated.session_items(&session.id).unwrap().is_empty());
+}

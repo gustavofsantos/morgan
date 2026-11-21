@@ -279,10 +279,12 @@ async fn incomplete_or_invalid_provider_output_never_dispatches_tools() {
         .unwrap_err();
         assert_eq!(error, expected);
         assert!(tools.arguments.is_empty());
-        assert_eq!(history.len(), 1);
+        assert_eq!(history.len(), 3);
         assert!(matches!(events.as_slice(), [
             AgentEvent::State(RunState::Running),
             AgentEvent::ItemCompleted { index: 0, .. },
+            AgentEvent::ItemCompleted { index: 1, .. },
+            AgentEvent::ItemCompleted { index: 2, .. },
             AgentEvent::Error(observed),
             AgentEvent::State(RunState::Failed)
         ] if observed == &error));

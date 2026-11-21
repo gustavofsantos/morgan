@@ -89,6 +89,7 @@ pub struct Model {
     pub capabilities: ModelCapabilities,
 }
 
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Settings {
     pub model: String,
     pub instructions: Option<String>,
@@ -187,6 +188,8 @@ pub enum RunError {
     IncompleteStream,
     #[error("the provider returned an empty or repeated tool call ID")]
     InvalidToolCallId,
+    #[error("could not persist the session")]
+    Storage,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -206,14 +209,31 @@ pub enum AgentEvent {
     Error(RunError),
 }
 
-/// Run one prompt with the caller's transcript and tool registry.
+/// Run an in-memory turn, useful for provider tests and transient transcripts.
+/// Persistent app sessions must use [`crate::session::run_session_turn`].
 pub async fn run_turn(
     provider: &mut dyn Provider,
     tools: &mut dyn ToolExecutor,
     settings: &Settings,
     history: &mut Vec<Item>,
     prompt: Prompt,
+    emit: impl FnMut(AgentEvent),
+) -> Result<(), RunError> {
+    run_turn_with_persistence(provider, tools, settings, history, prompt, emit, |_, _| {
+        Ok(())
+    })
+    .await
+}
+
+/// Persists each complete item before adding it to history or emitting it to the UI.
+pub(crate) async fn run_turn_with_persistence(
+    provider: &mut dyn Provider,
+    tools: &mut dyn ToolExecutor,
+    settings: &Settings,
+    history: &mut Vec<Item>,
+    prompt: Prompt,
     mut emit: impl FnMut(AgentEvent),
+    mut persist: impl FnMut(usize, &Item) -> Result<(), RunError>,
 ) -> Result<(), RunError> {
     let span = info_span!(
         "agent.run",
@@ -221,10 +241,19 @@ pub async fn run_turn(
         tools = tools.definitions().len()
     );
     emit(AgentEvent::State(RunState::Running));
-    append(history, Item::User(prompt), &mut emit);
-    let result = continue_turn(provider, tools, settings, history, &mut emit)
-        .instrument(span)
-        .await;
+    let initial = finish_unanswered(history, &mut emit, &mut persist)
+        .and_then(|()| append(history, Item::User(prompt), &mut emit, &mut persist));
+    let mut result = match initial {
+        Ok(()) => {
+            continue_turn(provider, tools, settings, history, &mut emit, &mut persist)
+                .instrument(span)
+                .await
+        }
+        Err(error) => Err(error),
+    };
+    if result.is_err() && finish_unanswered(history, &mut emit, &mut persist).is_err() {
+        result = Err(RunError::Storage);
+    }
     match &result {
         Ok(()) => emit(AgentEvent::State(RunState::Completed)),
         Err(error) => {
@@ -241,6 +270,7 @@ async fn continue_turn(
     settings: &Settings,
     history: &mut Vec<Item>,
     emit: &mut impl FnMut(AgentEvent),
+    persist: &mut impl FnMut(usize, &Item) -> Result<(), RunError>,
 ) -> Result<(), RunError> {
     let mut call_ids: HashSet<_> = history
         .iter()
@@ -250,43 +280,22 @@ async fn continue_turn(
         })
         .collect();
     loop {
-        let replay: Vec<_> = history
-            .iter()
-            .filter(|item| match item {
-                Item::Assistant(AssistantItem::Reasoning(reasoning)) => reasoning
-                    .replay
-                    .as_ref()
-                    .is_some_and(|data| data.connection_id == provider.connection_id()),
-                Item::Notice(_) => false,
-                _ => true,
-            })
-            .collect();
-        let request = ProviderRequest {
-            history: &replay,
-            tools: tools.definitions(),
-            settings,
-        };
         let span = info_span!(
             "agent.request",
-            history_items = replay.len(),
-            tools = request.tools.len()
+            history_items = history.len(),
+            tools = tools.definitions().len()
         );
-        let output = request_items(provider, request, emit)
-            .instrument(span)
-            .await?;
-        let mut calls = Vec::new();
-        for item in &output {
-            if let AssistantItem::ToolCall(call) = item {
-                if call.id.is_empty() || !call_ids.insert(call.id.clone()) {
-                    return Err(RunError::InvalidToolCallId);
-                }
-                calls.push(call.clone());
-            }
-        }
-
-        for item in output {
-            append(history, Item::Assistant(item), emit);
-        }
+        let calls = request_items(
+            provider,
+            tools.definitions(),
+            settings,
+            history,
+            &mut call_ids,
+            emit,
+            persist,
+        )
+        .instrument(span)
+        .await?;
         if calls.is_empty() {
             return Ok(());
         }
@@ -315,7 +324,8 @@ async fn continue_turn(
                     outcome,
                 },
                 emit,
-            );
+                persist,
+            )?;
             emit(AgentEvent::ToolFinished {
                 call_id: id,
                 succeeded,
@@ -326,26 +336,100 @@ async fn continue_turn(
 
 async fn request_items(
     provider: &mut dyn Provider,
-    request: ProviderRequest<'_>,
+    tools: &[ToolDefinition],
+    settings: &Settings,
+    history: &mut Vec<Item>,
+    call_ids: &mut HashSet<String>,
     emit: &mut impl FnMut(AgentEvent),
-) -> Result<Vec<AssistantItem>, RunError> {
-    let mut events = provider.stream(request).await?;
-    let mut items = Vec::new();
+    persist: &mut impl FnMut(usize, &Item) -> Result<(), RunError>,
+) -> Result<Vec<ToolCall>, RunError> {
+    let mut events = {
+        let replay: Vec<_> = history
+            .iter()
+            .filter(|item| match item {
+                Item::Assistant(AssistantItem::Reasoning(reasoning)) => reasoning
+                    .replay
+                    .as_ref()
+                    .is_some_and(|data| data.connection_id == provider.connection_id()),
+                Item::Notice(_) => false,
+                _ => true,
+            })
+            .collect();
+        provider
+            .stream(ProviderRequest {
+                history: &replay,
+                tools,
+                settings,
+            })
+            .await?
+    };
+    let mut calls = Vec::new();
     while let Some(event) = events.next().await {
         match event? {
             ProviderEvent::TextDelta { item_id, text } => {
                 emit(AgentEvent::TextDelta { item_id, text })
             }
-            ProviderEvent::Item(complete) => items.push(complete),
+            ProviderEvent::Item(complete) => {
+                if let AssistantItem::ToolCall(call) = &complete {
+                    if call.id.is_empty() || !call_ids.insert(call.id.clone()) {
+                        return Err(RunError::InvalidToolCallId);
+                    }
+                    calls.push(call.clone());
+                }
+                append(history, Item::Assistant(complete), emit, persist)?;
+            }
             ProviderEvent::Usage(usage) => emit(AgentEvent::Usage(usage)),
-            ProviderEvent::Completed => return Ok(items),
+            ProviderEvent::Completed => return Ok(calls),
         }
     }
     Err(RunError::IncompleteStream)
 }
 
-fn append(history: &mut Vec<Item>, item: Item, emit: &mut impl FnMut(AgentEvent)) {
+fn finish_unanswered(
+    history: &mut Vec<Item>,
+    emit: &mut impl FnMut(AgentEvent),
+    persist: &mut impl FnMut(usize, &Item) -> Result<(), RunError>,
+) -> Result<(), RunError> {
+    let answered: HashSet<_> = history
+        .iter()
+        .filter_map(|item| match item {
+            Item::ToolResult { call_id, .. } => Some(call_id.as_str()),
+            _ => None,
+        })
+        .collect();
+    let unanswered: Vec<_> = history
+        .iter()
+        .filter_map(|item| match item {
+            Item::Assistant(AssistantItem::ToolCall(call))
+                if !answered.contains(call.id.as_str()) =>
+            {
+                Some(call.id.clone())
+            }
+            _ => None,
+        })
+        .collect();
+    for call_id in unanswered {
+        append(
+            history,
+            Item::ToolResult {
+                call_id,
+                outcome: ToolOutcome::Error("Tool call interrupted.".into()),
+            },
+            emit,
+            persist,
+        )?;
+    }
+    Ok(())
+}
+
+fn append(
+    history: &mut Vec<Item>,
+    item: Item,
+    emit: &mut impl FnMut(AgentEvent),
+    persist: &mut impl FnMut(usize, &Item) -> Result<(), RunError>,
+) -> Result<(), RunError> {
     let index = history.len();
+    persist(index, &item)?;
     let visible_item = match &item {
         Item::Assistant(AssistantItem::Reasoning(reasoning)) => {
             Item::Assistant(AssistantItem::Reasoning(Reasoning {
@@ -360,4 +444,5 @@ fn append(history: &mut Vec<Item>, item: Item, emit: &mut impl FnMut(AgentEvent)
         index,
         item: visible_item,
     });
+    Ok(())
 }
