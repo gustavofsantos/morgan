@@ -20,7 +20,12 @@ use std::{
 };
 use tokio::{net::TcpListener, sync::oneshot, time::timeout};
 
-use crate::{Error, client, success, transport};
+use crate::{Error, client, credentials::Credential, success, transport};
+
+mod sign_in;
+pub use sign_in::{
+    ChatGptSignIn, PlanUsage, SignInError, SignInRequest, SignedInAccount, load_or_create_host_id,
+};
 
 const ISSUER: &str = "https://auth.openai.com";
 const AUTHORIZE: &str = "https://auth.openai.com/api/accounts/authorize";
@@ -41,6 +46,8 @@ pub struct Registration {
 
 pub struct Session {
     registration: Registration,
+    email: Option<String>,
+    id_token: String,
     tokens: Tokens,
     scopes: String,
     received_at: SystemTime,
@@ -61,11 +68,21 @@ impl Session {
     }
 
     pub fn access_token(&self) -> Result<&str, Error> {
-        if self.scopes().any(|scope| scope == PLAN_SCOPE) {
+        if self.has_plan_usage() {
             Ok(&self.tokens.access_token)
         } else {
             Err(Error::Protocol("ChatGPT plan usage was not granted"))
         }
+    }
+
+    fn has_plan_usage(&self) -> bool {
+        self.scopes().any(|scope| scope == PLAN_SCOPE)
+    }
+}
+
+impl Credential for Session {
+    fn access_token(&self) -> Result<&str, Error> {
+        Session::access_token(self)
     }
 }
 
@@ -86,6 +103,7 @@ struct Tokens {
 struct Identity {
     sub: String,
     nonce: String,
+    email: Option<String>,
 }
 
 pub struct ChatGptOAuth {
@@ -109,6 +127,15 @@ impl ChatGptOAuth {
         &self,
         host_id: &str,
         registration: Option<&Registration>,
+    ) -> Result<SignIn, Error> {
+        self.begin_authorization(host_id, registration, false).await
+    }
+
+    async fn begin_authorization(
+        &self,
+        host_id: &str,
+        registration: Option<&Registration>,
+        request_consent: bool,
     ) -> Result<SignIn, Error> {
         let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
         let redirect_uri = format!("http://{}{}", listener.local_addr()?, CALLBACK_PATH);
@@ -135,6 +162,8 @@ impl ChatGptOAuth {
         if registration.is_none() {
             url.query_pairs_mut()
                 .append_pair("agent_name_hint", "Morgan");
+        } else if request_consent {
+            url.query_pairs_mut().append_pair("prompt", "consent");
         }
         Ok(SignIn {
             listener,
@@ -176,18 +205,23 @@ impl ChatGptOAuth {
         .json::<JwkSet>()
         .await
         .map_err(transport)?;
-        let subject = verify_identity(&id_token, &keys, &client_id, &sign_in.nonce)?;
-        if sign_in.registration.is_some_and(|r| r.subject != subject) {
+        let identity = verify_identity(&id_token, &keys, &client_id, &sign_in.nonce)?;
+        if sign_in
+            .registration
+            .is_some_and(|r| r.subject != identity.sub)
+        {
             return Err(Error::Protocol(
                 "Signed-in account differs from the selected account",
             ));
         }
-        let scopes = tokens
-            .scope
-            .take()
-            .ok_or(Error::Protocol("Missing granted OAuth scopes"))?;
+        let scopes = tokens.scope.take().unwrap_or_default();
         Ok(Session {
-            registration: Registration { client_id, subject },
+            registration: Registration {
+                client_id,
+                subject: identity.sub,
+            },
+            email: identity.email,
+            id_token,
             tokens,
             scopes,
             received_at,
@@ -276,7 +310,7 @@ fn verify_identity(
     keys: &JwkSet,
     audience: &str,
     nonce: &str,
-) -> Result<String, Error> {
+) -> Result<Identity, Error> {
     let invalid = || Error::Protocol("ID token validation failed");
     let header = decode_header(token).map_err(|_| invalid())?;
     let key = header
@@ -295,7 +329,7 @@ fn verify_identity(
     if identity.nonce != nonce || identity.sub.is_empty() {
         return Err(invalid());
     }
-    Ok(identity.sub)
+    Ok(identity)
 }
 
 #[derive(Deserialize)]
@@ -310,10 +344,10 @@ fn exchange_parameters(
     callback: Callback,
     registration: &Option<Registration>,
 ) -> Result<(String, String), Error> {
-    if callback.error.is_some() {
-        return Err(Error::Protocol(
-            "ChatGPT authorization was declined or failed",
-        ));
+    match callback.error.as_deref() {
+        Some("access_denied") => return Err(Error::AuthorizationDenied),
+        Some(_) => return Err(Error::Protocol("ChatGPT authorization failed")),
+        None => {}
     }
     let client_id = match (registration, callback.client_id) {
         (Some(saved), Some(id)) if saved.client_id != id => {

@@ -91,7 +91,9 @@ fn openid_signature_issuer_audience_expiration_and_nonce_are_required() {
         serde_json::from_str(include_str!("../tests/fixtures/oidc_jwks.json")).unwrap();
     let token = include_str!("../tests/fixtures/oidc_id_token.jwt").trim();
     assert_eq!(
-        verify_identity(token, &keys, "fixture-client", "test-nonce").unwrap(),
+        verify_identity(token, &keys, "fixture-client", "test-nonce")
+            .unwrap()
+            .sub,
         "test-user"
     );
     assert!(verify_identity(token, &keys, "different-client", "test-nonce").is_err());

@@ -1,15 +1,14 @@
 use anyhow::{Context, Result, ensure};
 use morgan_agent::{
-    chatgpt::ChatGptOAuth,
+    chatgpt::{ChatGptOAuth, load_or_create_host_id},
     responses::{Reasoning, Request, Responses, Terminal},
 };
 use serde_json::{Value, json};
 use std::{
-    env, fs,
+    env,
     io::Write,
     path::{Path, PathBuf},
 };
-use uuid::Uuid;
 
 const ENCRYPTED_REASONING: &str = "reasoning.encrypted_content";
 const SAMPLE_PNG: &str = concat!(
@@ -48,7 +47,7 @@ async fn run() -> Result<()> {
     let sign_in = oauth.begin(&host_id, None).await?;
     println!("Opening ChatGPT sign-in for Morgan. The probe uses your ChatGPT plan.");
     open::that_detached(sign_in.authorization_url().as_str())
-        .context("Could not open the system browser")?;
+        .map_err(|_| anyhow::anyhow!("Could not open the system browser"))?;
     let mut session = oauth.finish(sign_in).await?;
     println!("Verified ID token and granted OAuth scopes.");
     let models = client.list_models(session.access_token()?).await?;
@@ -232,33 +231,6 @@ impl Probe<'_> {
         );
         Ok(())
     }
-}
-
-fn load_or_create_host_id(path: &Path) -> Result<String> {
-    match fs::read_to_string(path) {
-        Ok(existing) => {
-            let id = existing.trim();
-            let uuid = id
-                .strip_prefix("urn:uuid:")
-                .and_then(|value| Uuid::parse_str(value).ok());
-            ensure!(
-                uuid.is_some_and(|uuid| uuid.get_version_num() == 4),
-                "Invalid host ID file"
-            );
-            return Ok(id.to_owned());
-        }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Err(error.into()),
-    }
-    let id = format!("urn:uuid:{}", Uuid::new_v4());
-    let parent = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
-    writeln!(temporary, "{id}")?;
-    temporary.persist_noclobber(path)?;
-    Ok(id)
 }
 
 async fn run_stream(

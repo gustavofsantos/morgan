@@ -1,4 +1,4 @@
-//! Rust-side connectors for Morgan. The caller owns browser launch. OAuth tokens remain in memory.
+//! Rust-side agent, credential, and provider code for Morgan.
 
 pub mod agent;
 pub mod chatgpt;
@@ -23,6 +23,8 @@ pub enum Error {
         code: Option<String>,
         request_id: Option<String>,
     },
+    #[error("ChatGPT authorization was declined")]
+    AuthorizationDenied,
     #[error("{0}")]
     Protocol(&'static str),
 }

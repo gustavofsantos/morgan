@@ -26,6 +26,11 @@ pub struct CredentialRecord {
     pub saved_at: u64,
 }
 
+/// Rust-side bearer credential for an inference provider.
+pub trait Credential: Send + Sync {
+    fn access_token(&self) -> Result<&str, crate::Error>;
+}
+
 pub trait CredentialStore: Send + Sync {
     fn get(&self, key: &CredentialKey) -> Result<Option<CredentialRecord>, CredentialError>;
     fn put(&self, record: &CredentialRecord) -> Result<(), CredentialError>;
