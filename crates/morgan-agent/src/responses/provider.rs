@@ -193,12 +193,12 @@ fn normalize(response: ResponseStream, id: String) -> ProviderStream {
                 Kind::StreamInterrupted,
                 "The Responses stream ended before completion.",
             );
-            error.failure = Some(ProviderFailure {
+            error.failure = Some(Box::new(ProviderFailure {
                 status: None,
                 code: None,
                 param: None,
                 request_id: response.request_id.clone(),
-            });
+            }));
             error
         })?;
         let Some(event) = event else {
@@ -457,7 +457,7 @@ fn classify(failure: ProviderFailure, fallback: Kind) -> ProviderError {
     ProviderError {
         message,
         kind,
-        failure: Some(failure),
+        failure: Some(Box::new(failure)),
         usage_url: (kind == Kind::UsageLimit).then(|| CHATGPT_USAGE_URL.to_owned()),
     }
 }

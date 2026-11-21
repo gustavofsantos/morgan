@@ -140,7 +140,7 @@ pub struct ProviderError {
     pub message: String,
     #[serde(default)]
     pub kind: ProviderErrorKind,
-    pub failure: Option<ProviderFailure>,
+    pub failure: Option<Box<ProviderFailure>>,
     pub usage_url: Option<String>,
 }
 
