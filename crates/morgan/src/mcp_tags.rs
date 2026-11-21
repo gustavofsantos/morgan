@@ -275,15 +275,23 @@ impl MorganMcp {
     ) -> Result<Json<TagLinkView>, ErrorData> {
         traced("tag.apply", || {
             let mut store = self.store()?;
-            let tag_id = resolve_tag(
-                &mut store,
-                args.tag_id,
-                args.path,
-                args.create.unwrap_or(false),
-            )?;
-            store
-                .apply_tag(&args.target_id, &tag_id)
-                .map_err(tool_error)?;
+            let tag_id = match (args.tag_id, args.path) {
+                (Some(tag_id), None) => {
+                    store
+                        .apply_tag(&args.target_id, &tag_id)
+                        .map_err(tool_error)?;
+                    tag_id
+                }
+                (None, Some(path)) => store
+                    .apply_tag_at_path(&args.target_id, &path, args.create.unwrap_or(false))
+                    .map_err(tool_error)?,
+                _ => {
+                    return Err(ErrorData::invalid_params(
+                        "give exactly one of tag_id or path",
+                        None,
+                    ));
+                }
+            };
             Ok(Json(TagLinkView {
                 target_id: args.target_id,
                 tag_id,

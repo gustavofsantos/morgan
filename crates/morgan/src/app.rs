@@ -9,7 +9,7 @@ use morgan_core::Store;
 use morgan_core::board::OpenedBoard;
 pub(crate) use morgan_core::settings::SettingsUpdate;
 use morgan_core::settings::{self, SettingsView};
-use morgan_core::tags::{TagNode, TagRef, TaggedItem};
+pub(crate) use morgan_core::tags::{TagNode, TagRef, TaggedItem};
 use serde::{Deserialize, Serialize};
 
 pub(crate) use crate::doc_presence::{DocPresence, PublishPresence};

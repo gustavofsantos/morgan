@@ -207,6 +207,18 @@ fn applying_by_path_creates_missing_tags_only_with_create() {
 }
 
 #[test]
+fn a_bad_target_creates_no_tags_when_applying_by_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut mcp = Mcp::spawn(dir.path());
+    let refused = mcp.tool_refused(
+        "tag.apply",
+        json!({"target_id":"not-an-item","path":"ledger/posting","create":true}),
+    );
+    assert!(refused.contains("not a board, doc or post-it"), "{refused}");
+    assert_eq!(mcp.tool("tags.tree", json!({}))["tags"], json!([]));
+}
+
+#[test]
 fn tag_tools_reject_invalid_requests_with_a_message() {
     let dir = tempfile::tempdir().unwrap();
     let mut mcp = Mcp::spawn(dir.path());

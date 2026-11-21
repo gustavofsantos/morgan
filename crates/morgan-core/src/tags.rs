@@ -480,6 +480,30 @@ impl Store {
         Ok(load_index(&self.conn)?.path(tag_id).map(str::to_owned))
     }
 
+    /// Applies the tag at `path` to an item and returns its id. With `create`, missing tags are
+    /// created. The target is checked first, so a bad target creates no tags.
+    pub fn apply_tag_at_path(
+        &mut self,
+        target_id: &str,
+        path: &str,
+        create: bool,
+    ) -> Result<String> {
+        let kind: Option<String> = self
+            .conn
+            .query_row("SELECT kind FROM docs WHERE id = ?1", [target_id], |row| {
+                row.get(0)
+            })
+            .optional()?;
+        if !matches!(kind.as_deref(), Some("board" | "doc" | "postit")) {
+            return Err(Error::InvalidTag(format!(
+                "{target_id} is not a board, doc or post-it"
+            )));
+        }
+        let tag_id = self.tag_id_for_path(path, create)?;
+        self.apply_tag(target_id, &tag_id)?;
+        Ok(tag_id)
+    }
+
     /// The id of the active tag at `path` (`billing/sap`). With `create`, missing segments are
     /// created in one write. Segments match case-insensitively.
     pub fn tag_id_for_path(&mut self, path: &str, create: bool) -> Result<String> {
