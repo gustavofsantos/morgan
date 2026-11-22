@@ -16,12 +16,41 @@ pub enum Fixture {
 }
 
 impl Fixture {
+    /// The stress board the typing and viewport benches have always used.
     pub const fn default_stress() -> Self {
         Self::Stress {
             nodes: 500,
             connections: 300,
         }
     }
+
+    /// The M1.5 budget board: about 2,000 items (#140).
+    pub const fn baseline() -> Self {
+        Self::Stress {
+            nodes: 2000,
+            connections: 600,
+        }
+    }
+}
+
+/// The node kinds of a generated board, as one repeating cycle: a kind takes `weight` of every
+/// `total` nodes. Shapes and text join this table when the store has them (#140).
+const NODE_MIX: &[(NodeKind, &str, usize)] = &[
+    (NodeKind::Doc, "Product page", 1),
+    (NodeKind::PostIt, "Restock", 2),
+];
+
+/// The kind and label of the node at `index` in the cycle of `NODE_MIX`.
+fn node_mix_at(index: usize) -> (NodeKind, &'static str) {
+    let total: usize = NODE_MIX.iter().map(|(_, _, weight)| weight).sum();
+    let mut slot = index % total;
+    for &(kind, label, weight) in NODE_MIX {
+        if slot < weight {
+            return (kind, label);
+        }
+        slot -= weight;
+    }
+    unreachable!("slot is below the total weight")
 }
 
 /// Installs a clean fixture as the default board in one SQLite transaction.
@@ -136,11 +165,7 @@ fn populate_stress(opened: &mut OpenedBoard, nodes: usize, connections: usize) -
 
     let mut ids = Vec::with_capacity(nodes);
     for index in 0..nodes {
-        let (kind, label) = if index % 3 == 0 {
-            (NodeKind::Doc, "Product page")
-        } else {
-            (NodeKind::PostIt, "Restock")
-        };
+        let (kind, label) = node_mix_at(index);
         let text = format!("{label} {}", index + 1);
         let x = (index % 25) as f64 * 320.0;
         let y = (index / 25) as f64 * 260.0;

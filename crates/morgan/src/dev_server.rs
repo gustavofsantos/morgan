@@ -238,6 +238,7 @@ enum FixtureName {
     Empty,
     Small,
     Stress,
+    Baseline,
 }
 
 impl FixtureName {
@@ -246,6 +247,7 @@ impl FixtureName {
             Self::Empty => Fixture::Empty,
             Self::Small => Fixture::Small,
             Self::Stress => Fixture::default_stress(),
+            Self::Baseline => Fixture::baseline(),
         }
     }
 }
@@ -290,7 +292,7 @@ impl Options {
                 "--port" => options.port = value.parse().context("invalid bridge port")?,
                 "--fixture" => {
                     let name: FixtureName = serde_json::from_value(Value::String(value))
-                        .context("fixture must be empty, small, or stress")?;
+                        .context("fixture must be empty, small, stress, or baseline")?;
                     options.fixture = Some(name.fixture());
                 }
                 _ => bail!("unknown browser bridge flag {flag}"),

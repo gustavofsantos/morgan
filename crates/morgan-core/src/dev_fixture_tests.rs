@@ -80,3 +80,22 @@ fn the_small_fixture_has_a_doc_with_every_block_type() {
         ]
     );
 }
+
+#[test]
+fn the_baseline_fixture_has_two_thousand_nodes_and_six_hundred_connections() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("morgan.sqlite3");
+    let mut store = Store::open(&path).unwrap();
+    reset(&mut store, Fixture::baseline()).unwrap();
+
+    let reopened = Store::open(&path).unwrap().open_default_board().unwrap();
+    let nodes = reopened.board.nodes();
+    let docs = nodes
+        .iter()
+        .filter(|node| node.kind == crate::board::NodeKind::Doc)
+        .count();
+    assert_eq!(nodes.len(), 2000);
+    assert_eq!(docs, 667, "one node in three is a doc, as in the stress fixture");
+    assert_eq!(reopened.board.connections().len(), 600);
+    assert_eq!(reopened.contents.len(), 2000);
+}
