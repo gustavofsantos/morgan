@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 use super::resolve;
 use super::{OpInput, SeqRange, sequence, snapshot};
 use crate::attribution;
+use crate::changes::{ActivityWriter, record_targets};
 use crate::{Error, Result};
 
 /// The actor of a write the app makes itself. Attributed writes (`morgan mcp`, agent turns) use
@@ -22,6 +23,8 @@ pub(crate) const IMPORT_MESSAGE: &str = "import";
 pub(crate) struct Writer {
     actor: String,
     message: Option<String>,
+    /// For an agent turn: the session id and the name the app shows, for `agent_activity`.
+    turn: Option<(String, String)>,
 }
 
 impl Writer {
@@ -30,6 +33,7 @@ impl Writer {
             Some(scope) => Self {
                 actor: ActorId::from(scope.actor.as_slice()).to_hex_string(),
                 message: Some(scope.message),
+                turn: scope.turn.map(|turn| (turn.session_id, scope.writer)),
             },
             None => Self::person(None),
         }
@@ -41,6 +45,7 @@ impl Writer {
         Self {
             actor: PERSON_ACTOR.to_owned(),
             message,
+            turn: None,
         }
     }
 
@@ -49,6 +54,7 @@ impl Writer {
         Self {
             actor: IMPORT_ACTOR.to_owned(),
             message: Some(IMPORT_MESSAGE.to_owned()),
+            turn: None,
         }
     }
 }
@@ -98,6 +104,16 @@ pub(crate) fn append_batch(
         let seq = write_op(tx, &stamp, op, &mut loaded)?;
         seq_first.get_or_insert(seq);
         seq_last = seq;
+    }
+    // An agent turn's records show as being edited for a few seconds, as blocks and nodes do.
+    if let Some((session_id, writer)) = &writer.turn {
+        let who = ActivityWriter { session_id, writer };
+        record_targets(
+            tx,
+            &who,
+            board_id,
+            ops.iter().map(|op| op.record_id.as_str()),
+        )?;
     }
     Ok(SeqRange {
         seq_first: seq_first.unwrap_or(seq_last),

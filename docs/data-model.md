@@ -121,6 +121,27 @@ themselves (#63; revert approach in [spikes/43](spikes/43-revert-agent-turn.md))
 - **Compaction.** Actor and message live in the change, and compaction keeps every change, so
   attribution and recorded heads stay valid after rows are folded into a snapshot.
 
+**On the board op log (#149).** Op-log boards need no `turn_heads` row (its `doc_id` references `docs`):
+
+- **Finding a turn.** Every batch carries `actor` and `message` (`session:<id> turn:<n>`,
+  `mcp:claude-code`), so a turn's board ops are `board_ops WHERE message = …` (a scan for now; an index
+  on `message` can come with the cutover's schema bump). `session_turns` adds, per turn, the op-log
+  boards it wrote to.
+- **What a turn changed.** `turn_changes` reads the turn's own ops (`board_log/turn_diff.rs`): per record,
+  each field's value before the turn's first op on it (that op's `prev`) and after its last. Other
+  writers' ops in between do not count. A record is `added` (created or restored), `removed` (archived),
+  `moved` (only `x`/`y`/`parent`) or `edited`; `aspects` says more (`moved`, `resized`, `restyled`,
+  `text_edited`, `rebound`) and is left out on Automerge boards, so the UI's four change words still
+  cover everything. A connector is a `connection` edit; a board title change is a `text` edit.
+- **Revert turn** (`board_log/revert.rs`) writes one batch per board, actor `person`, message
+  `revert session:<id> turn:<n>`, in the same transaction as the Automerge part. Per field: already at its
+  value from before the turn → nothing; written by another op after the turn's last op on it → left and
+  reported (`<fields> edited after the agent changed it`); otherwise its value from before is put back. A
+  record the turn created is archived, unless someone wrote to it since. A second revert writes nothing.
+  An old Automerge turn on a board that has since migrated is reported, not written.
+- **Activity.** A batch written in an agent turn upserts `agent_activity` for each record it touched
+  (`doc_id` = board id, `target_id` = record id).
+
 ## Board op log (M1.5)
 
 Decided in #137; the core side is built in #146 (`crates/morgan-core/src/board_log.rs`). Boards are still

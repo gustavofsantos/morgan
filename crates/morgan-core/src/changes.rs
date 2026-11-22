@@ -88,18 +88,35 @@ pub(crate) fn record_activity(
     after: &[ChangeHash],
 ) -> Result<()> {
     let targets = touched_targets(&doc.diff(before, after));
+    let who = ActivityWriter { session_id, writer };
+    record_targets(tx, &who, doc_id, targets.iter().map(|(_, id)| id.as_str()))
+}
+
+/// The session and name an agent write is shown under in `agent_activity`.
+pub(crate) struct ActivityWriter<'a> {
+    pub session_id: &'a str,
+    pub writer: &'a str,
+}
+
+/// Marks `targets` (block, node, connection or board record ids) of `doc_id` as being edited.
+pub(crate) fn record_targets<'t>(
+    tx: &rusqlite::Transaction<'_>,
+    who: &ActivityWriter<'_>,
+    doc_id: &str,
+    targets: impl IntoIterator<Item = &'t str>,
+) -> Result<()> {
     let now = now_ms();
     tx.execute(
         "DELETE FROM agent_activity WHERE updated_at <= ?1",
         [now - ACTIVITY_TTL_MS],
     )?;
-    for (_, target) in targets {
+    for target in targets {
         tx.execute(
             "INSERT INTO agent_activity (session_id, doc_id, target_id, writer_name, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5)
              ON CONFLICT (session_id, doc_id, target_id)
              DO UPDATE SET writer_name = excluded.writer_name, updated_at = excluded.updated_at",
-            params![session_id, doc_id, target, writer, now],
+            params![who.session_id, doc_id, target, who.writer, now],
         )?;
     }
     Ok(())
@@ -143,20 +160,53 @@ pub enum Edit {
     Node {
         node_id: String,
         change: ChangeKind,
-        /// `doc`, `postit` or `session`.
+        /// `doc`, `postit` or `session`; on an op-log board, another item's record type
+        /// (`shape`, `text`, `frame`, `group`) with an empty `content_id`.
         node_kind: String,
         content_id: String,
         title: String,
         from: Option<(f64, f64)>,
         to: Option<(f64, f64)>,
+        /// What an edit did, on op-log boards; empty (and left out) otherwise.
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        aspects: Vec<Aspect>,
     },
     Connection {
         connection_id: String,
         change: ChangeKind,
+        /// The item at each end; empty for a free end.
         from_node: String,
         to_node: String,
         label: Option<String>,
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        aspects: Vec<Aspect>,
     },
+}
+
+/// What an edit to a board item did, read from the fields its ops set (op-log boards only). The
+/// UI keeps reading `change`; these say more for readers that want it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Aspect {
+    Moved,
+    Resized,
+    Restyled,
+    TextEdited,
+    Rebound,
+}
+
+impl Aspect {
+    /// The aspect a changed field stands for, if any.
+    pub fn of_field(field: &str) -> Option<Self> {
+        match field {
+            "x" | "y" | "parent" => Some(Self::Moved),
+            "w" | "h" | "mode" | "minimized_size" | "expanded_size" => Some(Self::Resized),
+            "style" | "rotation" | "z" | "locked" => Some(Self::Restyled),
+            "label" | "text" | "title" => Some(Self::TextEdited),
+            "from" | "to" => Some(Self::Rebound),
+            _ => None,
+        }
+    }
 }
 
 /// Where a changed document sits on a board, so the board can locate it.
@@ -279,23 +329,66 @@ fn diff_blocks(before: &Content, after: &Content) -> Vec<Edit> {
     edits
 }
 
+/// The connections an Automerge board turn added, relabelled or removed.
+fn diff_connections(old: &Board, new: &Board) -> Vec<Edit> {
+    let connection_edit = |connection: &crate::board::Connection, change| Edit::Connection {
+        connection_id: connection.id.clone(),
+        change,
+        from_node: connection.from_node.clone(),
+        to_node: connection.to_node.clone(),
+        label: connection.label.clone(),
+        aspects: Vec::new(),
+    };
+    let old_connections: BTreeMap<String, _> = old
+        .connections()
+        .into_iter()
+        .map(|c| (c.id.clone(), c))
+        .collect();
+    let new_connections = new.connections();
+    let mut edits = Vec::new();
+    for connection in &new_connections {
+        let change = match old_connections.get(&connection.id) {
+            None => ChangeKind::Added,
+            Some(prior) if prior.label != connection.label => ChangeKind::Edited,
+            Some(_) => continue,
+        };
+        edits.push(connection_edit(connection, change));
+    }
+    let kept: BTreeSet<&str> = new_connections.iter().map(|c| c.id.as_str()).collect();
+    for connection in old_connections
+        .values()
+        .filter(|c| !kept.contains(c.id.as_str()))
+    {
+        edits.push(connection_edit(connection, ChangeKind::Removed));
+    }
+    edits
+}
+
 impl Store {
     /// The turns of a session that edited something, newest first.
+    /// The turns of a session that edited something, newest first. `docs` counts the docs with
+    /// recorded heads and the op-log boards the turn wrote ops to.
     pub fn session_turns(&self, session_id: &str) -> Result<Vec<TurnSummary>> {
-        let mut statement = self.conn.prepare(
-            "SELECT turn, COUNT(*) FROM turn_heads WHERE session_id = ?1
-             GROUP BY turn ORDER BY turn DESC",
-        )?;
+        let mut statement = self
+            .conn
+            .prepare("SELECT turn, COUNT(*) FROM turn_heads WHERE session_id = ?1 GROUP BY turn")?;
         let rows = statement.query_map([session_id], |row| {
-            Ok(TurnSummary {
-                turn: row.get(0)?,
-                docs: row.get::<_, i64>(1)? as usize,
-            })
+            Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)? as usize))
         })?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
+        let mut turns = crate::board_log::turns::session_board_turns(&self.conn, session_id)?;
+        for row in rows {
+            let (turn, docs) = row?;
+            *turns.entry(turn).or_default() += docs;
+        }
+        Ok(turns
+            .into_iter()
+            .rev()
+            .map(|(turn, docs)| TurnSummary { turn, docs })
+            .collect())
     }
 
-    /// What one turn changed, doc by doc, read from the heads recorded before and after it.
+    /// What one turn changed, doc by doc: Automerge docs from the heads recorded before and after
+    /// it, op-log boards from the turn's own ops.
     pub fn turn_changes(&mut self, session_id: &str, turn: i64) -> Result<TurnChanges> {
         // Titles and placements come from the derived index.
         self.catch_up_index()?;
@@ -307,6 +400,7 @@ impl Store {
                 items.push(item);
             }
         }
+        items.extend(self.op_board_changes(&crate::attribution::turn_message(session_id, turn))?);
         Ok(TurnChanges {
             session_id: session_id.to_owned(),
             turn,
@@ -388,7 +482,7 @@ impl Store {
         }))
     }
 
-    fn content_title(&self, content_id: &str) -> String {
+    pub(crate) fn content_title(&self, content_id: &str) -> String {
         self.conn
             .query_row(
                 "SELECT title FROM library WHERE content_id = ?1",
@@ -420,6 +514,7 @@ impl Store {
                     title,
                     from: None,
                     to: Some((node.x, node.y)),
+                    aspects: Vec::new(),
                 }),
                 Some(prior) if (prior.x, prior.y) != (node.x, node.y) => edits.push(Edit::Node {
                     node_id: id,
@@ -429,6 +524,7 @@ impl Store {
                     title,
                     from: Some((prior.x, prior.y)),
                     to: Some((node.x, node.y)),
+                    aspects: Vec::new(),
                 }),
                 Some(_) => {}
             }
@@ -443,41 +539,10 @@ impl Store {
                 title: self.content_title(&node.content_id),
                 from: Some((node.x, node.y)),
                 to: None,
+                aspects: Vec::new(),
             });
         }
-        let old_connections: BTreeMap<String, _> = old
-            .connections()
-            .into_iter()
-            .map(|c| (c.id.clone(), c))
-            .collect();
-        let new_connections = new.connections();
-        for connection in &new_connections {
-            let change = match old_connections.get(&connection.id) {
-                None => ChangeKind::Added,
-                Some(prior) if prior.label != connection.label => ChangeKind::Edited,
-                Some(_) => continue,
-            };
-            edits.push(Edit::Connection {
-                connection_id: connection.id.clone(),
-                change,
-                from_node: connection.from_node.clone(),
-                to_node: connection.to_node.clone(),
-                label: connection.label.clone(),
-            });
-        }
-        let kept: BTreeSet<&str> = new_connections.iter().map(|c| c.id.as_str()).collect();
-        for connection in old_connections
-            .values()
-            .filter(|c| !kept.contains(c.id.as_str()))
-        {
-            edits.push(Edit::Connection {
-                connection_id: connection.id.clone(),
-                change: ChangeKind::Removed,
-                from_node: connection.from_node.clone(),
-                to_node: connection.to_node.clone(),
-                label: connection.label.clone(),
-            });
-        }
+        edits.extend(diff_connections(old, new));
         edits
     }
 

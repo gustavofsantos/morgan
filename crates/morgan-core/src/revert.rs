@@ -12,6 +12,9 @@
 //! A block, node or connection the turn created is archived, never deleted. The revert is one
 //! ordinary change per doc (message `revert session:<id> turn:<n>`), so it syncs and can be
 //! undone like any edit.
+//!
+//! Op-log boards are reverted from the turn's own ops (`board_log::revert`), in the same
+//! transaction. A board that moved to the op log after the turn is reported, not written.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -341,12 +344,17 @@ impl Store {
     /// are skipped and reported. Running it again changes nothing.
     pub fn revert_turn(&mut self, session_id: &str, turn: i64) -> Result<TurnRevert> {
         let recorded = self.turn_heads(session_id, turn)?;
-        if recorded.is_empty() {
+        let message = turn_message(session_id, turn);
+        let wrote_board_ops: bool = self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM board_ops WHERE message = ?1)",
+            [&message],
+            |row| row.get(0),
+        )?;
+        if recorded.is_empty() && !wrote_board_ops {
             return Err(Error::InvalidBoardEdit(format!(
                 "turn {turn} of session {session_id} changed nothing, so there is nothing to revert"
             )));
         }
-        let message = turn_message(session_id, turn);
         let revert_message = format!("revert {message}");
         let mut report = TurnRevert {
             session_id: session_id.to_owned(),
@@ -368,6 +376,10 @@ impl Store {
                 [&doc_heads.doc_id],
                 |row| row.get(0),
             )?;
+            if kind == "board" && crate::board_log::write::has_ops(&tx, &doc_heads.doc_id)? {
+                report.skipped.push(moved_to_op_log(&doc_heads.doc_id));
+                continue;
+            }
             let mut tracked = TrackedDoc::loaded(
                 doc_heads.doc_id.clone(),
                 replay_doc(&tx, &doc_heads.doc_id)?,
@@ -382,8 +394,20 @@ impl Store {
                 append_changes(&tx, &mut tracked, &kind, &mut appended)?;
             }
         }
+        crate::board_log::revert::revert_boards(&tx, &message, &revert_message, &mut report)?;
         tx.commit()?;
         self.catch_up_index()?;
         Ok(report)
+    }
+}
+
+/// An old turn on a board that has since moved to the op log: its Automerge doc is no longer
+/// written, so that part of the turn is left and reported.
+fn moved_to_op_log(board_id: &str) -> SkippedItem {
+    SkippedItem {
+        doc_id: board_id.to_owned(),
+        target: "doc".to_owned(),
+        target_id: String::new(),
+        reason: "the board moved to the op log after this turn".to_owned(),
     }
 }

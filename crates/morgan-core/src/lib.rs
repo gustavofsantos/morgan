@@ -810,6 +810,8 @@ mod board_log_tags_tests;
 #[cfg(test)]
 mod board_log_tests;
 #[cfg(test)]
+mod board_log_turn_tests;
+#[cfg(test)]
 mod removal_tests;
 #[cfg(test)]
 mod session_node_tests;
