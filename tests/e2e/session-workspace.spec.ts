@@ -102,7 +102,9 @@ test('a long reply wraps inside the panel and a tool call shows its outcome', as
   await input.press('Control+Enter')
   await expect(transcript).toContainText('The echo tool answered. Done.', { timeout: 10_000 })
   await expect(workspace.locator('.agent-tool')).toContainText('echo')
-  await expect(workspace.locator('.agent-tool [data-outcome="done"]')).toHaveText('Done')
+  // A call that succeeded reads in the past tense and carries no status label.
+  await expect(workspace.locator('.agent-tool')).toHaveAttribute('data-status', 'done')
+  await expect(workspace.locator('.agent-tool [data-outcome]')).toHaveCount(0)
   await expect(transcript).toContainText('Checking the board with the echo tool.')
 })
 
@@ -110,15 +112,24 @@ test('focus order, names and the activity tabs from the keyboard', async ({ page
   const { workspace } = await openNewSession(page, 1000, 430)
   await expect(workspace.getByRole('heading', { name: 'New session' })).toBeFocused()
   const order: string[] = []
-  for (let n = 0; n < 4; n++) {
+  for (let n = 0; n < 3; n++) {
     await page.keyboard.press('Tab')
     order.push(await page.evaluate(() => {
       const el = document.activeElement as HTMLElement
       return `${el.getAttribute('role') ?? el.tagName.toLowerCase()}:${el.getAttribute('aria-label') ?? el.textContent?.trim() ?? ''}`
     }))
   }
-  // Collapse, the message box (Send is off while the box is empty), the selected tab, its panel.
-  expect(order).toEqual(['button:Collapse session', 'textarea:', 'tab:Changes', 'tabpanel:No changes yetEdits this session makes to boards and documents show here, turn by turn.'])
+  // Collapse, the Activity toggle, the message box (Send is off while the box is empty). The
+  // Activity pane starts closed, so its tabs are not in the order yet.
+  expect(order).toEqual(['button:Collapse session', 'button:Activity sidebar', 'textarea:'])
+  // Opened, the selected tab and its panel follow the message box.
+  await workspace.getByRole('button', { name: 'Activity sidebar' }).click()
+  await page.keyboard.press('Tab')
+  await expect(workspace.getByRole('textbox')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(workspace.getByRole('tab', { name: 'Changes' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(workspace.getByRole('tabpanel')).toBeFocused()
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('ArrowRight')
   await expect(workspace.getByRole('tab', { name: 'Context' })).toBeFocused()
@@ -128,19 +139,20 @@ test('focus order, names and the activity tabs from the keyboard', async ({ page
   await expect(workspace.getByRole('tab', { name: 'Changes' })).toBeFocused()
 
   await expect(workspace).toMatchAriaSnapshot(`
-    - heading "New session" [level=1]
-    - status: Ready
-    - button "Collapse session"
-    - region "Conversation":
-      - log "Transcript"
-      - textbox "Message New session"
-      - button "Send message" [disabled]
-    - complementary "Activity":
-      - heading "Activity" [level=2]
-      - tablist "Activity views":
-        - tab "Changes" [selected]
-        - tab "Context"
-      - tabpanel "Changes"
+    - region "New session":
+      - heading "New session" [level=1]
+      - status: Ready
+      - button "Collapse session"
+      - button "Activity sidebar" [expanded]
+      - region "Conversation":
+        - log "Transcript"
+        - textbox "Message New session"
+        - button "Send message" [disabled]
+      - complementary "Activity":
+        - tablist "Activity views":
+          - tab "Changes" [selected]
+          - tab "Context"
+        - tabpanel "Changes"
   `)
 })
 
