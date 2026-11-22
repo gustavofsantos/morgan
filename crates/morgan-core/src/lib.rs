@@ -627,6 +627,25 @@ pub(crate) fn replay_doc(conn: &Connection, doc_id: &str) -> Result<automerge::A
 }
 
 /// What one write transaction appended to `doc_changes`.
+/// A board moved onto the op log (#148) keeps its Automerge bytes, but they are never written
+/// again: a change there would be lost to every reader of the records.
+fn refuse_migrated_board(tx: &Transaction<'_>, doc_id: &str, kind: &str) -> Result<()> {
+    if kind != "board" {
+        return Ok(());
+    }
+    let migrated = match board_log::write::has_ops(tx, doc_id) {
+        // A store still on a schema from before the op log has no migrated board.
+        Err(Error::Sqlite(error)) if error.to_string().contains("no such table") => false,
+        other => other?,
+    };
+    if migrated {
+        return Err(Error::InvalidBoardEdit(format!(
+            "board {doc_id} moved to the op log; its Automerge doc is no longer written"
+        )));
+    }
+    Ok(())
+}
+
 #[derive(Default)]
 pub(crate) struct Appended {
     docs: usize,
@@ -651,6 +670,7 @@ pub(crate) fn append_changes(
     doc.stamp_pending();
     let bytes = doc.unsaved_changes();
     if !bytes.is_empty() {
+        refuse_migrated_board(tx, doc.id(), kind)?;
         if let Some(attribution) = attribution::current()
             && let Some(turn) = &attribution.turn
         {
@@ -783,6 +803,8 @@ mod knowledge_tests;
 
 #[cfg(test)]
 mod board_log_index_tests;
+#[cfg(test)]
+mod board_log_migrate_tests;
 #[cfg(test)]
 mod board_log_tests;
 #[cfg(test)]

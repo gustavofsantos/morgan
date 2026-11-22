@@ -133,7 +133,7 @@ Automerge docs until the cutover below, so a board with no ops keeps the Automer
   has indexes on `(board_id, seq)` and `(batch_id)`; `"set"` and `prev` hold JSON text. `board_snapshots`
   has primary key `(board_id, seq)`.
 - **One write path.** `Store::write_board_ops` is the only writer. It runs in one IMMEDIATE transaction,
-  rejects a board that is an Automerge doc, and takes actor and message from the thread's attribution scope
+  rejects a board that is still an Automerge doc (a `docs` row and no ops), and takes actor and message from the thread's attribution scope
   (`session:<id> turn:<n>` or `mcp:claude-code`). With no scope it is the person: actor `person`, message
   `null`. Each op's `prev` is computed from the state the earlier ops in the batch left.
 - **Writers are strict, readers lenient.** A write of an unknown record type or field is refused. A read
@@ -148,6 +148,17 @@ Automerge docs until the cutover below, so a board with no ops keeps the Automer
 - **Placements.** Boards with an op log get their `placements` from their active `node` records of kind
   `doc`, `postit` or `session`. The indexer recomputes them for each op-log board that has an op in the
   range it catches up. A full rebuild gives the same rows.
+- **Migration (#148).** `Store::migrate_board` (`board_log/migrate.rs`) converts one Automerge board into
+  records and writes them as one `import` batch (actor and message `import`) in one IMMEDIATE
+  transaction: the `board` record (title, pin, archive, `tag_ids` as stored), every node (archived ones and
+  unknown kinds included, with `z`, `mode`, and `minimized_size`/`expanded_size`), and every connection as
+  a `connector` with `from`/`to` bound by id (`{ "id": … }`) and its label. Ids are kept. It reads the raw
+  Automerge maps, so nothing a reader would skip is lost; fields the op log does not know stay only in the
+  Automerge bytes. **The marker is the ops:** a board is migrated once it has rows in `board_ops`, which
+  commit with the import, so a reader sees the Automerge board or the whole migrated one, never half. Its
+  `docs` row and change rows stay; `append_changes` refuses to write them again, and `write_board_ops`
+  accepts the board. A second run does nothing. `Store::migrate_all_boards` migrates every board left,
+  one transaction each; nothing calls it yet: calling it when the store opens is the cutover (#178).
 
 - **Boards leave Automerge.** A board becomes a set of records (`node`, `shape`, `text`, `connector`,
   `frame`, `group`, and the board's own metadata: title, pin, archive, tags) kept as an append-only log of

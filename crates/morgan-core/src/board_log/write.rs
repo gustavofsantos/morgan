@@ -14,6 +14,10 @@ use crate::{Error, Result};
 /// the scope's actor instead, as Automerge writes do.
 pub(crate) const PERSON_ACTOR: &str = "person";
 
+/// The actor and message of the batch that moves an Automerge board onto the op log (#148).
+pub(crate) const IMPORT_ACTOR: &str = "import";
+pub(crate) const IMPORT_MESSAGE: &str = "import";
+
 /// Who a batch is attributed to, from the thread's attribution scope.
 pub(crate) struct Writer {
     actor: String,
@@ -27,10 +31,24 @@ impl Writer {
                 actor: ActorId::from(scope.actor.as_slice()).to_hex_string(),
                 message: Some(scope.message),
             },
-            None => Self {
-                actor: PERSON_ACTOR.to_owned(),
-                message: None,
-            },
+            None => Self::person(None),
+        }
+    }
+
+    /// The person in the app. `message` is set only on writes the app makes for them, such as
+    /// `revert session:<id> turn:<n>`.
+    pub(crate) fn person(message: Option<String>) -> Self {
+        Self {
+            actor: PERSON_ACTOR.to_owned(),
+            message,
+        }
+    }
+
+    /// The migration's `import` batch.
+    pub(crate) fn import() -> Self {
+        Self {
+            actor: IMPORT_ACTOR.to_owned(),
+            message: Some(IMPORT_MESSAGE.to_owned()),
         }
     }
 }
@@ -45,6 +63,7 @@ struct Stamp<'a> {
 
 /// Writes one batch inside the caller's IMMEDIATE transaction. Each op takes the next `seq`,
 /// computes its own `prev` from the state the earlier ops left, and the batch is all or nothing.
+/// A board that is still an Automerge doc is refused.
 pub(crate) fn write_batch(
     tx: &Transaction<'_>,
     board_id: &str,
@@ -52,7 +71,20 @@ pub(crate) fn write_batch(
     ops: &[OpInput],
     writer: &Writer,
 ) -> Result<SeqRange> {
-    check_batch(tx, board_id, batch_id, ops)?;
+    refuse_unmigrated(tx, board_id)?;
+    append_batch(tx, board_id, batch_id, ops, writer)
+}
+
+/// Writes one batch without asking whether the board is still an Automerge board. Only the
+/// migration calls it directly: its `import` batch is what moves a board onto the op log.
+pub(crate) fn append_batch(
+    tx: &Transaction<'_>,
+    board_id: &str,
+    batch_id: &str,
+    ops: &[OpInput],
+    writer: &Writer,
+) -> Result<SeqRange> {
+    check_batch(batch_id, ops)?;
     let mut loaded = snapshot::load(tx, board_id, None, true)?;
     let stamp = Stamp {
         board_id,
@@ -73,12 +105,7 @@ pub(crate) fn write_batch(
     })
 }
 
-fn check_batch(
-    tx: &Transaction<'_>,
-    board_id: &str,
-    batch_id: &str,
-    ops: &[OpInput],
-) -> Result<()> {
+fn check_batch(batch_id: &str, ops: &[OpInput]) -> Result<()> {
     if ops.is_empty() {
         return Err(Error::InvalidBoardEdit(
             "a batch needs at least one op".to_owned(),
@@ -86,13 +113,27 @@ fn check_batch(
     }
     uuid::Uuid::parse_str(batch_id)
         .map_err(|_| Error::InvalidBoardEdit(format!("batch id {batch_id} is not a UUID")))?;
-    // A board whose content is an Automerge doc has no op log; writing to it would split it.
+    Ok(())
+}
+
+/// Whether the board has an op log: a migrated board keeps its `docs` row and has ops.
+pub(crate) fn has_ops(tx: &rusqlite::Connection, board_id: &str) -> Result<bool> {
+    Ok(tx.query_row(
+        "SELECT EXISTS (SELECT 1 FROM board_ops WHERE board_id = ?1)",
+        [board_id],
+        |row| row.get(0),
+    )?)
+}
+
+/// A board that is still an Automerge doc (a `docs` row and no ops yet) has no op log; writing
+/// to it would split it.
+fn refuse_unmigrated(tx: &Transaction<'_>, board_id: &str) -> Result<()> {
     let is_doc: bool = tx.query_row(
         "SELECT EXISTS (SELECT 1 FROM docs WHERE id = ?1)",
         [board_id],
         |row| row.get(0),
     )?;
-    if is_doc {
+    if is_doc && !has_ops(tx, board_id)? {
         return Err(Error::InvalidBoardEdit(format!(
             "board {board_id} is an Automerge board and has no op log"
         )));

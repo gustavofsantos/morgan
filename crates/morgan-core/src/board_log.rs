@@ -5,6 +5,7 @@
 //! sequence shared with `doc_changes` (see `sequence`), so one cursor follows both. A snapshot is
 //! cached every `snapshot::SNAPSHOT_EVERY` ops per board; the ops themselves are never deleted.
 
+pub(crate) mod migrate;
 pub(crate) mod placements;
 pub(crate) mod read;
 pub(crate) mod resolve;
