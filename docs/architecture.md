@@ -88,6 +88,7 @@ board. This is a deliberate exception to parity (owner decision, #100). Opening 
 - **Replica is the data source.** Components derive nodes and edges from the replica snapshot (`useMemo` on `board.doc`); no second copy in React state.
 - **One way to the core:** `core.ts` is the only module that calls `invoke` for board data. A new transport replaces it.
 - **Hot paths stay imperative.** Pointer-move, wheel and rAF painting live in `gestures.ts` and write straight to the DOM; routing them through React or machine-per-event indirection would cost frames. Discrete commands (keys, double-click) go through the pure rules instead.
+- **Scene store (`ui/src/board/scene/`, planned M1.5 cutover).** Plain TypeScript, no React: the board's records by id, a grid spatial index for hit-testing and culling, local batches applied on the same frame and then sent through `core.ts` (`write_board_ops`), poll ops applied per field by seq, and undo/redo that replays our own batches and skips fields a foreign write changed. `boardScene.ts` wires it to the core; `adapter.ts` derives today's `BoardNode[]` and `BoardConnection[]` from it. The DOM board still reads the replica until cutover.
 - **Re-render budget:** per-node components are `memo`ized with stable props (actors, replicas) so editing one node does not re-render the rest; set lookups instead of `includes` in render paths.
 
 ## Settings
