@@ -82,11 +82,31 @@ fn the_small_fixture_has_a_doc_with_every_block_type() {
 }
 
 #[test]
-fn the_baseline_fixture_has_two_thousand_nodes_and_six_hundred_connections() {
+fn the_baseline_fixture_is_two_thousand_nodes_and_six_hundred_connections() {
+    assert_eq!(
+        Fixture::baseline(),
+        Fixture::Stress {
+            nodes: 2000,
+            connections: 600
+        }
+    );
+}
+
+/// The baseline's mix through the same generator at a size a debug test can seed quickly:
+/// seeding the full 2,000 nodes takes minutes in a debug build.
+#[test]
+fn a_generated_board_mixes_one_doc_in_three_and_keeps_its_connections() {
     let tmp = tempfile::tempdir().unwrap();
     let path = tmp.path().join("morgan.sqlite3");
     let mut store = Store::open(&path).unwrap();
-    reset(&mut store, Fixture::baseline()).unwrap();
+    reset(
+        &mut store,
+        Fixture::Stress {
+            nodes: 60,
+            connections: 18,
+        },
+    )
+    .unwrap();
 
     let reopened = Store::open(&path).unwrap().open_default_board().unwrap();
     let nodes = reopened.board.nodes();
@@ -94,8 +114,11 @@ fn the_baseline_fixture_has_two_thousand_nodes_and_six_hundred_connections() {
         .iter()
         .filter(|node| node.kind == crate::board::NodeKind::Doc)
         .count();
-    assert_eq!(nodes.len(), 2000);
-    assert_eq!(docs, 667, "one node in three is a doc, as in the stress fixture");
-    assert_eq!(reopened.board.connections().len(), 600);
-    assert_eq!(reopened.contents.len(), 2000);
+    assert_eq!(nodes.len(), 60);
+    assert_eq!(
+        docs, 20,
+        "one node in three is a doc, as in the stress fixture"
+    );
+    assert_eq!(reopened.board.connections().len(), 18);
+    assert_eq!(reopened.contents.len(), 60);
 }
