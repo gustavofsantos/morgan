@@ -74,6 +74,13 @@ flowchart LR
   the scene store. Pointer and wheel hot paths stay imperative (as `gestures.ts` does today).
 - **Text.** Board text draws on the canvas from styled runs; editing mounts a ProseMirror editor in place,
   with the same marks as docs. A spike checks layout fidelity between the two.
+- **React boundary.** The owner is open to leaving React where performance matters, so the line is a rule:
+  the scene store, renderer, hit-testing, snapping, guides, selection handles, the overlay that positions
+  live components, and on-board text editing (ProseMirror mounted directly) are plain TypeScript, with
+  XState actors used through `actor.subscribe` rather than `@xstate/react`. React stays for the contents of
+  a live component (one isolated root per mounted component, so its renders never reach the board) and for
+  chrome: toolbars, menus, panels, dialogs. No second UI framework. Canvas stories wrap a
+  `mount(element, scene)` function, so the board still runs in Storybook against the fake core.
 - **Shared geometry.** What agents and the UI must agree on (bounds, frame containment, connector
   anchors) is a small set of rules with tests on both sides. If they drift, it moves into one Rust
   crate compiled natively and to WASM.
