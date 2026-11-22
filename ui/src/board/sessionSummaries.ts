@@ -49,11 +49,18 @@ export const sessionSummariesMachine = setup({
   actors: {
     watch: fromCallback<Event, SessionSummariesInput>(({ input, sendBack }) => {
       let busy = false
+      // A poll asked for while one is in flight runs as soon as it ends: the in-flight read has the
+      // old ids, so a session node added meanwhile would otherwise lose its summary until a tick.
+      let again = false
       let stopped = false
       let last = ''
-      const poll = async (force: boolean) => {
+      const poll = async (force: boolean): Promise<void> => {
         const ids = input.sessionIds()
-        if (ids.length === 0 || busy) return
+        if (ids.length === 0) return
+        if (busy) {
+          again = true
+          return
+        }
         // A board change that leaves the sessions alone waits for the next tick.
         const key = ids.join()
         if (!force && key === last) return
@@ -66,6 +73,10 @@ export const sessionSummariesMachine = setup({
           last = ''
         } finally {
           busy = false
+        }
+        if (again && !stopped) {
+          again = false
+          return poll(false)
         }
       }
       const unsubscribe = input.subscribe(() => void poll(false))

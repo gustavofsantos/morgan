@@ -4,6 +4,10 @@ import { test, expect } from '@playwright/test'
 // stored session and joins the run that is still going.
 test('the orb follows a run live, and a reload joins the run in progress', async ({ page }) => {
   await page.goto('/')
+  // Other specs leave session nodes on the shared board; this one expects exactly its own.
+  const reset = await page.request.post('/__morgan_dev/reset', { headers: { Origin: new URL(page.url()).origin }, data: { fixture: 'empty' } })
+  expect(reset.ok()).toBe(true)
+  await page.reload()
   await expect(page.getByRole('toolbar')).toBeVisible()
   await page.getByRole('button', { name: 'Agent session' }).click()
   await page.locator('.board').click({ position: { x: 900, y: 120 } })

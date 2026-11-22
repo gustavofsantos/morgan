@@ -37,11 +37,11 @@ describe('merging summaries', () => {
 })
 
 describe('session summaries machine', () => {
-  function start(ids: () => string[], read: (ids: string[]) => Promise<SessionSummary[]>) {
+  function start(ids: () => string[], read: (ids: string[]) => Promise<SessionSummary[]>, intervalMs = 20) {
     let notify = () => {}
     const unsubscribe = vi.fn()
     const actor = createActor(sessionSummariesMachine, {
-      input: { read, sessionIds: ids, subscribe: (listener) => { notify = listener; return unsubscribe }, intervalMs: 20 },
+      input: { read, sessionIds: ids, subscribe: (listener) => { notify = listener; return unsubscribe }, intervalMs },
     })
     actor.start()
     return { actor, notify: () => notify(), unsubscribe }
@@ -74,6 +74,22 @@ describe('session summaries machine', () => {
     expect(read).toHaveBeenLastCalledWith(['a', 'b'])
     state = 'stopped'
     await vi.waitFor(() => expect(actor.getSnapshot().context.summaries['a']?.state).toBe('stopped'))
+    actor.stop()
+  })
+
+  it('reads a session that appears while a read is in flight as soon as that read ends, not a tick later', async () => {
+    let ids = ['a']
+    let finish: (summaries: SessionSummary[]) => void = () => {}
+    const read = vi.fn((wanted: string[]) => wanted.length === 1
+      ? new Promise<SessionSummary[]>((resolve) => { finish = resolve })
+      : Promise.resolve(wanted.map((id) => summary(id))))
+    const { actor, notify } = start(() => ids, read, 60_000)
+    await settle()
+    ids = ['a', 'b']
+    notify()
+    finish([summary('a')])
+    await vi.waitFor(() => expect(actor.getSnapshot().context.summaries['b']).toBeDefined())
+    expect(read).toHaveBeenLastCalledWith(['a', 'b'])
     actor.stop()
   })
 
