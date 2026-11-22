@@ -1,10 +1,13 @@
-//! Settings tools for `morgan mcp`: the same config file the Settings page edits.
+//! Settings tools the same config file the Settings page edits.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use morgan_core::Store;
 use morgan_core::settings::{self, DataDirSource, SettingsError, SettingsUpdate};
-use rmcp::{ErrorData, schemars};
+use rmcp::schemars;
 use serde::{Deserialize, Serialize};
+
+use crate::registry::{Tool, ToolContext, ToolError};
 
 #[derive(Deserialize, schemars::JsonSchema)]
 pub(crate) struct SettingsUpdateArgs {
@@ -75,7 +78,37 @@ impl From<settings::SettingsView> for SettingsView {
     }
 }
 
-pub(crate) fn read(active_data_dir: &Path) -> Result<SettingsView, ErrorData> {
+pub(crate) fn register(tools: &mut Vec<Tool>) {
+    tools.push(Tool::without_args(
+        "settings.read",
+        "Read Morgan's settings from its config file (~/.config/morgan/config.toml): values, the file path, any parse error, and where the data folder is now and after restart",
+        settings_read,
+    ));
+    tools.push(Tool::new(
+        "settings.update",
+        "Change Morgan's settings. Omitted fields stay as they are. Keeps the file's comments and unknown keys. Refused while the file is invalid. The open app applies canvas settings live; data_dir applies after restart and never moves data",
+        settings_update,
+    ));
+}
+
+/// The data folder of the open store.
+fn data_dir(store: &Store) -> Result<PathBuf, ToolError> {
+    let status = store.status()?;
+    Ok(status.path.parent().unwrap_or(&status.path).to_owned())
+}
+
+fn settings_read(cx: &mut ToolContext<'_>) -> Result<SettingsView, ToolError> {
+    read(&data_dir(cx.store)?)
+}
+
+fn settings_update(
+    cx: &mut ToolContext<'_>,
+    args: SettingsUpdateArgs,
+) -> Result<SettingsView, ToolError> {
+    update(&data_dir(cx.store)?, args)
+}
+
+pub(crate) fn read(active_data_dir: &Path) -> Result<SettingsView, ToolError> {
     settings::view(&settings::Env::from_process(), active_data_dir)
         .map(SettingsView::from)
         .map_err(settings_error)
@@ -84,18 +117,18 @@ pub(crate) fn read(active_data_dir: &Path) -> Result<SettingsView, ErrorData> {
 pub(crate) fn update(
     active_data_dir: &Path,
     args: SettingsUpdateArgs,
-) -> Result<SettingsView, ErrorData> {
+) -> Result<SettingsView, ToolError> {
     let env = settings::Env::from_process();
     let path = settings::config_path(&env).map_err(settings_error)?;
     settings::update(&path, &args.into()).map_err(settings_error)?;
     read(active_data_dir)
 }
 
-fn settings_error(error: SettingsError) -> ErrorData {
+fn settings_error(error: SettingsError) -> ToolError {
     match error {
         SettingsError::Invalid { .. } | SettingsError::BadDataDir(_) => {
-            ErrorData::invalid_params(error.to_string(), None)
+            ToolError::InvalidParams(error.to_string())
         }
-        _ => ErrorData::internal_error(error.to_string(), None),
+        _ => ToolError::Internal(error.to_string()),
     }
 }

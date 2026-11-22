@@ -8,6 +8,9 @@ use morgan_core::{
 use rmcp::schemars;
 use serde::{Deserialize, Serialize};
 
+use crate::presence::{DocPresence, PublishPresence};
+use crate::registry::{Tool, ToolContext, ToolError};
+
 #[derive(Deserialize, schemars::JsonSchema)]
 pub(crate) struct DocArgs {
     pub(crate) doc_id: String,
@@ -498,4 +501,128 @@ impl From<morgan_core::threads::Thread> for ThreadView {
             target_missing: thread.target_missing,
         }
     }
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+struct PresenceList {
+    cursors: Vec<DocPresence>,
+}
+
+pub(crate) fn register(tools: &mut Vec<Tool>) {
+    tools.push(Tool::new(
+        "doc.read",
+        "Read the active blocks and revision heads of a document by content ID",
+        doc_read,
+    ));
+    tools.push(Tool::new(
+        "doc.patch",
+        "Apply an atomic batch of ID-addressed document edits at base_heads and merge newer work",
+        doc_patch,
+    ));
+    tools.push(Tool::new(
+        "doc.comment",
+        "Start a comment thread on a document, block, or exact quote",
+        doc_comment,
+    ));
+    tools.push(Tool::new(
+        "doc.reply",
+        "Append a message to a document comment thread",
+        doc_reply,
+    ));
+    tools.push(Tool::new(
+        "doc.resolve",
+        "Resolve or reopen a document comment thread",
+        doc_resolve,
+    ));
+    tools.push(Tool::new(
+        "doc.presence",
+        "Read active cursors and selections on a document; entries expire after five seconds",
+        doc_presence,
+    ));
+    tools.push(Tool::new(
+        "doc.set_presence",
+        "Report your cursor or selection for five seconds. Refresh while actively editing.",
+        doc_set_presence,
+    ));
+}
+
+fn doc_read(cx: &mut ToolContext<'_>, args: DocArgs) -> std::result::Result<DocView, ToolError> {
+    let content = cx.store.open_doc(&args.doc_id)?;
+    Ok(DocView::from_content(content)?)
+}
+
+fn doc_patch(cx: &mut ToolContext<'_>, args: PatchArgs) -> std::result::Result<DocView, ToolError> {
+    // An explicit author wins; otherwise the edit is attributed to whoever is calling.
+    let author = args
+        .author
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .unwrap_or(cx.actor.name());
+    let (_, content) = cx
+        .store
+        .edit_doc(&args.doc_id, Some(&args.base_heads), |content| {
+            args.ops
+                .into_iter()
+                .try_for_each(|op| op.apply(content, author))
+        })?;
+    Ok(DocView::from_content(content)?)
+}
+
+fn doc_comment(
+    cx: &mut ToolContext<'_>,
+    args: CommentArgs,
+) -> std::result::Result<Commented, ToolError> {
+    let doc_id = args.anchor.document.clone();
+    let (thread_id, _) = cx.store.edit_doc(&doc_id, None, |content| {
+        let (anchor, context) = args.anchor.capture(content);
+        content.create_thread(anchor, context, &args.body)
+    })?;
+    Ok(Commented { thread_id })
+}
+
+fn doc_reply(
+    cx: &mut ToolContext<'_>,
+    args: ReplyArgs,
+) -> std::result::Result<Commented, ToolError> {
+    cx.store.edit_doc(&args.doc_id, None, |content| {
+        content.reply_thread(&args.thread_id, &args.body)
+    })?;
+    Ok(Commented {
+        thread_id: args.thread_id,
+    })
+}
+
+fn doc_resolve(
+    cx: &mut ToolContext<'_>,
+    args: ResolveArgs,
+) -> std::result::Result<Commented, ToolError> {
+    cx.store.edit_doc(&args.doc_id, None, |content| {
+        content.resolve_thread(&args.thread_id, args.resolved)
+    })?;
+    Ok(Commented {
+        thread_id: args.thread_id,
+    })
+}
+
+fn doc_presence(
+    cx: &mut ToolContext<'_>,
+    args: DocArgs,
+) -> std::result::Result<PresenceList, ToolError> {
+    let cursors = cx.store.presence(&args.doc_id)?;
+    Ok(PresenceList {
+        cursors: cursors.into_iter().map(DocPresence::from).collect(),
+    })
+}
+
+fn doc_set_presence(
+    cx: &mut ToolContext<'_>,
+    args: PublishPresence,
+) -> std::result::Result<PresenceList, ToolError> {
+    let cursor = args.into();
+    cx.store.put_presence(&cursor)?;
+    let cursors = cx.store.presence(&cursor.doc_id)?;
+    Ok(PresenceList {
+        cursors: cursors.into_iter().map(DocPresence::from).collect(),
+    })
 }

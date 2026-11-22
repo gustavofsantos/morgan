@@ -1,18 +1,14 @@
-//! Knowledge tools for `morgan mcp`: find docs and post-its across boards. They call the same
+//! Knowledge tools find docs and post-its across boards. They call the same
 //! core query (`Store::knowledge`) as the app's Knowledge screen.
 
 use morgan_core::board::NodeKind;
 use morgan_core::knowledge::{KnowledgeItem, KnowledgeQuery, PlacementFilter};
 use morgan_core::library::Placement;
-use rmcp::{
-    ErrorData,
-    handler::server::wrapper::{Json, Parameters},
-    schemars, tool, tool_router,
-};
+use rmcp::schemars;
 use serde::{Deserialize, Serialize};
 
-use crate::mcp::{MorganMcp, tool_error, traced};
-use crate::mcp_tags::TagView;
+use crate::registry::{Tool, ToolContext, ToolError};
+use crate::tags::TagView;
 
 const DEFAULT_LIMIT: usize = 50;
 
@@ -100,48 +96,41 @@ pub(crate) struct KnowledgeSearchView {
     items: Vec<KnowledgeItemView>,
 }
 
-#[tool_router(router = knowledge_router, vis = "pub(crate)")]
-impl MorganMcp {
-    #[tool(
-        name = "knowledge.search",
-        description = "Find docs and post-its across all boards by text, tags, kind and placement. Returns content ids, titles, kinds, tags and the boards and nodes each item sits on"
-    )]
-    fn knowledge_search(
-        &self,
-        Parameters(args): Parameters<KnowledgeSearchArgs>,
-    ) -> Result<Json<KnowledgeSearchView>, ErrorData> {
-        traced("knowledge.search", || {
-            let mut store = self.store()?;
-            let placement = match (args.board_id, args.unplaced.unwrap_or(false)) {
-                (Some(_), true) => {
-                    return Err(ErrorData::invalid_params(
-                        "give board_id or unplaced, not both",
-                        None,
-                    ));
-                }
-                (Some(board_id), false) => PlacementFilter::OnBoard(board_id),
-                (None, true) => PlacementFilter::Unplaced,
-                (None, false) => PlacementFilter::Any,
-            };
-            let mut tag_ids = args.tag_ids.unwrap_or_default();
-            for path in args.tags.unwrap_or_default() {
-                tag_ids.push(store.tag_id_for_path(&path, false).map_err(tool_error)?);
-            }
-            let query = KnowledgeQuery {
-                text: args.query,
-                tag_ids,
-                kind: args.kind.map(|kind| match kind {
-                    KindArg::Doc => NodeKind::Doc,
-                    KindArg::Postit => NodeKind::PostIt,
-                }),
-                placement,
-                archived: args.archived.unwrap_or(false),
-                limit: Some(args.limit.unwrap_or(DEFAULT_LIMIT)),
-            };
-            let items = store.knowledge(&query).map_err(tool_error)?;
-            Ok(Json(KnowledgeSearchView {
-                items: items.into_iter().map(KnowledgeItemView::from).collect(),
-            }))
-        })
+pub(crate) fn register(tools: &mut Vec<Tool>) {
+    tools.push(Tool::new(
+        "knowledge.search",
+        "Find docs and post-its across all boards by text, tags, kind and placement. Returns content ids, titles, kinds, tags and the boards and nodes each item sits on",
+        knowledge_search,
+    ));
+}
+
+fn knowledge_search(
+    cx: &mut ToolContext<'_>,
+    args: KnowledgeSearchArgs,
+) -> Result<KnowledgeSearchView, ToolError> {
+    let placement = match (args.board_id, args.unplaced.unwrap_or(false)) {
+        (Some(_), true) => return Err(ToolError::invalid("give board_id or unplaced, not both")),
+        (Some(board_id), false) => PlacementFilter::OnBoard(board_id),
+        (None, true) => PlacementFilter::Unplaced,
+        (None, false) => PlacementFilter::Any,
+    };
+    let mut tag_ids = args.tag_ids.unwrap_or_default();
+    for path in args.tags.unwrap_or_default() {
+        tag_ids.push(cx.store.tag_id_for_path(&path, false)?);
     }
+    let query = KnowledgeQuery {
+        text: args.query,
+        tag_ids,
+        kind: args.kind.map(|kind| match kind {
+            KindArg::Doc => NodeKind::Doc,
+            KindArg::Postit => NodeKind::PostIt,
+        }),
+        placement,
+        archived: args.archived.unwrap_or(false),
+        limit: Some(args.limit.unwrap_or(DEFAULT_LIMIT)),
+    };
+    let items = cx.store.knowledge(&query)?;
+    Ok(KnowledgeSearchView {
+        items: items.into_iter().map(KnowledgeItemView::from).collect(),
+    })
 }

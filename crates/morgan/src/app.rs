@@ -13,8 +13,7 @@ use morgan_core::settings::{self, SettingsView};
 pub(crate) use morgan_core::tags::{TagNode, TagRef, TaggedItem};
 use serde::{Deserialize, Serialize};
 
-pub(crate) use crate::doc_presence::{DocPresence, PublishPresence};
-pub(crate) use crate::mcp_boards::BoardInfo;
+pub(crate) use morgan_tools::{BoardInfo, DocPresence, PublishPresence};
 
 #[cfg(feature = "gui")]
 #[path = "app_connections.rs"]

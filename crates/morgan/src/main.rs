@@ -5,13 +5,7 @@
 mod app;
 #[cfg(all(debug_assertions, feature = "dev-browser"))]
 mod dev_server;
-mod doc_presence;
 mod mcp;
-mod mcp_boards;
-mod mcp_doc;
-mod mcp_knowledge;
-mod mcp_settings;
-mod mcp_tags;
 mod telemetry;
 
 fn main() -> std::process::ExitCode {

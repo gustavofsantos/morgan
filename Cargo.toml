@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/morgan-core", "crates/morgan", "crates/morgan-agent"]
+members = ["crates/morgan-core", "crates/morgan", "crates/morgan-agent", "crates/morgan-tools"]
 
 [workspace.package]
 version = "0.1.0"

@@ -29,6 +29,12 @@ flowchart TD
 - **The app** (`crates/morgan`, Tauri 2) hosts the React UI (`packages/ui`) and the Rust core.
 - **`morgan mcp`** is a subcommand of the same binary. Claude Code spawns it over stdio. It links the
   same core and writes straight to SQLite, so it works while the app is closed.
+- **`morgan-tools`** (`crates/morgan-tools`) is the tool registry: each tool is a name, a description,
+  input and output JSON schemas and a handler over the core's `Store`. `morgan mcp` is a thin `rmcp`
+  adapter over it (list tools, call a tool, map errors) and owns the store and its lock. A call takes
+  a `Caller`: the actor, used for attribution (`doc.patch` records it as author unless the call names
+  one), and an optional allowlist of tool names. To add a tool, write its handler in the module that
+  fits and register it there; every transport sees it.
 - **`morgan-core`** (`crates/morgan-core`) holds the commands, CRDT handling, tags and search. Because
   both processes run it, a tool call and a click change data the same way.
 - Neither process is a daemon. They share one SQLite file in WAL mode, in the app's own data folder,
@@ -137,8 +143,8 @@ same tools as `morgan mcp`. Issues: milestones M3.0 to M3.6 on GitHub. Decisions
   `credentials/` folder (`0700`) apart from the SQLite store. An OS-keychain backend comes before
   distribution. Tokens never reach the UI, logs or telemetry. Sign-in is UI-only: a deliberate
   exception to MCP parity, because an agent must not manage credentials or consent.
-- **Tools.** One registry shared by `morgan mcp` and in-app agents, so a tool added once reaches
-  both. In-app agents get board and doc tools, not `session.*`. M3 agents have no shell, file or
+- **Tools.** One registry (`morgan-tools`) shared by `morgan mcp` and in-app agents, so a tool added
+  once reaches both. In-app agents call it with their own `Caller` (actor and allowlist). In-app agents get board and doc tools, not `session.*`. M3 agents have no shell, file or
   network tools (M5), so every agent write is a reversible board or doc edit.
 - **Storage.** The transcript is an append-only SQLite table (`sessions`, `session_items`), not a CRDT:
   it has one writer. The session node lives on the board with `content_id` = session id; readers

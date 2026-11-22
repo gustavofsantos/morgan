@@ -2343,6 +2343,7 @@ dependencies = [
  "futures-util",
  "morgan-agent",
  "morgan-core",
+ "morgan-tools",
  "open",
  "rmcp",
  "serde",
@@ -2399,6 +2400,18 @@ dependencies = [
  "toml_edit 0.25.20+spec-1.1.0",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "morgan-tools"
+version = "0.1.0"
+dependencies = [
+ "morgan-core",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
 ]
 
 [[package]]
