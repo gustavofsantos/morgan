@@ -108,14 +108,16 @@ pub(crate) mod scripted {
     use futures_util::future::BoxFuture;
     use morgan_agent::{
         agent::{
-            AssistantItem, Prompt, Provider, ProviderError, ProviderErrorKind, ProviderEvent,
+            AssistantItem, Item, Prompt, Provider, ProviderError, ProviderErrorKind, Reasoning,
             RunControl, ToolCall, ToolDefinition, ToolExecutor, ToolOutcome,
         },
-        scripted::ScriptedProvider,
-        session::run_session_turn_with_control,
+        scripted::{Reply, ScriptedProvider},
+        session::{append_item, run_session_turn_with_control},
+        tools::{NoTools, ToolSet},
     };
     use morgan_core::Store;
     use serde::Deserialize;
+    use serde_json::json;
 
     use crate::app::{AppState, lock};
 
@@ -140,13 +142,52 @@ pub(crate) mod scripted {
         }
     }
 
-    struct NoTools;
-    impl ToolExecutor for NoTools {
-        fn definitions(&self) -> &[ToolDefinition] {
-            &[]
+    /// How many items to add to a session's transcript, for long-transcript checks.
+    #[derive(Debug, Deserialize)]
+    #[serde(default)]
+    pub(crate) struct Seed {
+        pub(crate) items: usize,
+    }
+
+    impl Default for Seed {
+        fn default() -> Self {
+            Self { items: 500 }
         }
-        fn execute<'a>(&'a mut self, _: &'a ToolCall) -> BoxFuture<'a, ToolOutcome> {
-            Box::pin(async { ToolOutcome::Error("No tools in a scripted run.".into()) })
+    }
+
+    fn prompt(text: impl Into<String>) -> Prompt {
+        Prompt {
+            text: text.into(),
+            attachments: Vec::new(),
+        }
+    }
+
+    /// The `n`th item of a seeded transcript: exchanges of a question, a reasoning summary, a tool
+    /// call and its result, and an answer whose length varies, as a long working session reads.
+    fn seeded_item(n: usize) -> Item {
+        let exchange = n / 5;
+        match n % 5 {
+            0 => Item::User(prompt(format!(
+                "Step {exchange}: check the next part of the board."
+            ))),
+            1 => Item::Assistant(AssistantItem::Reasoning(Reasoning {
+                summary: Some(format!("Reading what step {exchange} needs.")),
+                replay: None,
+            })),
+            2 => Item::Assistant(AssistantItem::ToolCall(ToolCall {
+                id: format!("seed-call-{exchange}"),
+                name: "board.read".to_owned(),
+                arguments: json!({ "step": exchange }),
+            })),
+            3 => Item::ToolResult {
+                call_id: format!("seed-call-{exchange}"),
+                outcome: ToolOutcome::Success(json!({ "nodes": exchange % 7 })),
+            },
+            _ => Item::Assistant(AssistantItem::Text {
+                item_id: format!("seed-answer-{exchange}"),
+                text: "Checked. The cards in this area agree with the plan. "
+                    .repeat(1 + exchange % 6),
+            }),
         }
     }
 
@@ -165,28 +206,12 @@ pub(crate) mod scripted {
                 .path;
             let mut store = Store::open(&path).map_err(|error| error.to_string())?;
             let hub = self.run_hub().clone();
-            let chars: Vec<char> = run.text.chars().collect();
-            let mut script = Vec::new();
-            let mut shown = String::new();
-            for piece in chars.chunks(run.chunk_chars.max(1)) {
-                let piece: String = piece.iter().collect();
-                shown.push_str(&piece);
-                script.push(Ok(ProviderEvent::TextDelta {
-                    item_id: "reply".to_owned(),
-                    text: piece,
-                }));
-            }
-            script.push(Ok(ProviderEvent::Item(AssistantItem::Text {
-                item_id: "reply".to_owned(),
-                text: shown,
-            })));
-            script.push(Ok(ProviderEvent::Completed));
+            let script = Reply::new()
+                .text("reply", &run.text, run.chunk_chars)
+                .done();
             let mut provider = ScriptedProvider::new("scripted", [script])
                 .paced(Duration::from_millis(run.delay_ms));
-            let prompt = Prompt {
-                text: run.prompt,
-                attachments: Vec::new(),
-            };
+            let prompt = prompt(run.prompt);
             tokio::spawn(async move {
                 let sink = hub.sink(&session_id);
                 let result = run_session_turn_with_control(
@@ -205,12 +230,51 @@ pub(crate) mod scripted {
             });
             Ok(())
         }
+
+        /// Appends `seed.items` stored items to an idle session, for long-transcript checks. Open
+        /// workspaces see them on their next subscription.
+        pub(crate) fn seed_session(&self, session_id: String, seed: Seed) -> Result<(), String> {
+            let mut core = lock(self)?;
+            let start = core
+                .store
+                .session_items(&session_id)
+                .map_err(|error| error.to_string())?
+                .len();
+            for index in start..start + seed.items {
+                append_item(
+                    &mut core.store,
+                    &session_id,
+                    index,
+                    &seeded_item(index - start),
+                )
+                .map_err(|error| error.to_string())?;
+            }
+            Ok(())
+        }
     }
 
-    /// The model behind `MORGAN_AGENT_PROVIDER=fake`: echoes the prompt, streamed slowly enough
-    /// to press Stop. A prompt that starts with `fail:` ends the run in a usage-limit error, and one
-    /// that starts with `slow:` streams a long reply (about ten seconds) so a test can queue and stop.
+    /// The model behind `MORGAN_AGENT_PROVIDER=fake`. It echoes the prompt as `You said: …`,
+    /// streamed slowly enough to press Stop. A prompt's prefix picks another state to draw:
+    ///
+    /// | prefix       | what happens                                                            |
+    /// |--------------|-------------------------------------------------------------------------|
+    /// | `fail:`      | the run fails with a usage-limit error before the request               |
+    /// | `signedout:` | the run fails as signed out before the request                          |
+    /// | `offline:`   | the request cannot reach the model (retryable)                          |
+    /// | `drop:`      | the reply starts streaming, then the connection drops                   |
+    /// | `slow:`      | a long reply over about ten seconds, to queue a message and press Stop  |
+    /// | `long:`      | a very long reply with paragraphs and one unbroken 400-character word  |
+    /// | `tool:`      | a reasoning summary, an `echo` tool call, then an answer                |
+    ///
+    /// A retry (no prompt) answers "Picking up where we left off."
     pub(crate) struct FakeDriver;
+
+    fn failure(kind: ProviderErrorKind, message: &str) -> ProviderError {
+        ProviderError {
+            kind,
+            ..ProviderError::new(message)
+        }
+    }
 
     impl crate::app::runs::RunDriver for FakeDriver {
         fn check(&self) -> Result<(), ProviderError> {
@@ -221,32 +285,86 @@ pub(crate) mod scripted {
             Box::pin(async { Ok("fake".to_owned()) })
         }
 
-        fn provider(&self, prompt: &Prompt) -> Result<Box<dyn Provider + '_>, ProviderError> {
-            if prompt.text.starts_with("fail:") {
-                return Err(ProviderError {
-                    kind: ProviderErrorKind::UsageLimit,
-                    ..ProviderError::new("Your ChatGPT plan usage limit was reached.")
-                });
-            }
-            let text = if prompt.text.starts_with("slow:") {
-                "Still working on it. ".repeat(20)
-            } else {
-                format!("You said: {}", prompt.text)
+        fn provider(
+            &self,
+            prompt: Option<&Prompt>,
+        ) -> Result<Box<dyn Provider + '_>, ProviderError> {
+            let text = prompt.map_or("", |prompt| prompt.text.as_str());
+            let pace = |provider: ScriptedProvider, ms| -> Box<dyn Provider> {
+                Box::new(provider.paced(Duration::from_millis(ms)))
             };
-            let mut script = Vec::new();
-            for piece in text.chars().collect::<Vec<_>>().chunks(4) {
-                script.push(Ok(ProviderEvent::TextDelta {
-                    item_id: "reply".to_owned(),
-                    text: piece.iter().collect(),
-                }));
+            let say = |reply: &str| {
+                ScriptedProvider::new("fake", [Reply::new().text("reply", reply, 4).done()])
+            };
+            if prompt.is_none() {
+                return Ok(pace(say("Picking up where we left off."), 40));
             }
-            script.push(Ok(ProviderEvent::Item(AssistantItem::Text {
-                item_id: "reply".to_owned(),
-                text,
-            })));
-            script.push(Ok(ProviderEvent::Completed));
-            Ok(Box::new(
-                ScriptedProvider::new("fake", [script]).paced(Duration::from_millis(40)),
+            if text.starts_with("fail:") {
+                return Err(failure(
+                    ProviderErrorKind::UsageLimit,
+                    "Your ChatGPT plan usage limit was reached.",
+                ));
+            }
+            if text.starts_with("signedout:") {
+                return Err(failure(
+                    ProviderErrorKind::SignedOut,
+                    "Sign in to ChatGPT again to continue.",
+                ));
+            }
+            if text.starts_with("offline:") {
+                return Ok(Box::new(ScriptedProvider::new("fake", []).refusing(
+                    failure(ProviderErrorKind::Retryable, "Could not reach OpenAI."),
+                )));
+            }
+            if text.starts_with("drop:") {
+                let script = Reply::new()
+                    .deltas("reply", "I started answering, and then the connection", 4)
+                    .fail(failure(
+                        ProviderErrorKind::StreamInterrupted,
+                        "The Responses stream ended before completion.",
+                    ));
+                return Ok(pace(ScriptedProvider::new("fake", [script]), 40));
+            }
+            if text.starts_with("tool:") {
+                let first = Reply::new()
+                    .reasoning("Checking the board with the echo tool.")
+                    .tool_call("fake-call", "echo", json!({ "text": text }))
+                    .done();
+                let second = Reply::new()
+                    .text("reply", "The echo tool answered. Done.", 4)
+                    .done();
+                return Ok(pace(ScriptedProvider::new("fake", [first, second]), 40));
+            }
+            if text.starts_with("long:") {
+                let paragraph = "A long answer keeps its paragraphs apart and wraps inside the \
+                    transcript without pushing the panel wider. ";
+                let reply = format!(
+                    "{}\n\n{}\n\n{}",
+                    paragraph.repeat(12),
+                    "x".repeat(400),
+                    paragraph.repeat(6)
+                );
+                return Ok(pace(
+                    ScriptedProvider::new("fake", [Reply::new().text("reply", &reply, 24).done()]),
+                    10,
+                ));
+            }
+            if text.starts_with("slow:") {
+                return Ok(pace(say(&"Still working on it. ".repeat(20)), 40));
+            }
+            Ok(pace(say(&format!("You said: {text}")), 40))
+        }
+
+        fn tools(&self) -> Box<dyn ToolExecutor + Send> {
+            Box::new(ToolSet::new().with(
+                ToolDefinition {
+                    name: "echo".to_owned(),
+                    description: "Returns its arguments.".to_owned(),
+                    input_schema: json!({ "type": "object" }),
+                },
+                |arguments| {
+                    Box::pin(async move { ToolOutcome::Success(json!({ "echo": arguments })) })
+                },
             ))
         }
     }

@@ -15,10 +15,11 @@ use futures_util::future::BoxFuture;
 use morgan_agent::{
     agent::{
         AgentEvent, Prompt, Provider, ProviderError, ProviderErrorKind, RunControl, RunError,
-        RunState, ToolCall, ToolDefinition, ToolExecutor, ToolOutcome,
+        RunState, ToolExecutor,
     },
     events::RunHub,
-    session::run_session_turn_with_control,
+    session::{record_failed_prompt, run_session_turn_with_control},
+    tools::NoTools,
 };
 use morgan_core::{Store, sessions::SessionState};
 
@@ -32,8 +33,12 @@ pub(crate) trait RunDriver: Send + Sync + 'static {
     fn check(&self) -> Result<(), ProviderError>;
     /// The model a session with no model yet should use. Asked only for such a session.
     fn default_model(&self) -> BoxFuture<'_, Result<String, ProviderError>>;
-    /// The provider for one run, answering `prompt`.
-    fn provider(&self, prompt: &Prompt) -> Result<Box<dyn Provider + '_>, ProviderError>;
+    /// The provider for one run, answering `prompt` (none for a retry).
+    fn provider(&self, prompt: Option<&Prompt>) -> Result<Box<dyn Provider + '_>, ProviderError>;
+    /// The tools one run may call. None until in-app agents get the shared registry (#61).
+    fn tools(&self) -> Box<dyn ToolExecutor + Send> {
+        Box::new(NoTools)
+    }
 }
 
 /// The driver when no connection is available.
@@ -53,19 +58,8 @@ impl RunDriver for Unavailable {
     fn default_model(&self) -> BoxFuture<'_, Result<String, ProviderError>> {
         Box::pin(async { Err(unavailable()) })
     }
-    fn provider(&self, _: &Prompt) -> Result<Box<dyn Provider + '_>, ProviderError> {
+    fn provider(&self, _: Option<&Prompt>) -> Result<Box<dyn Provider + '_>, ProviderError> {
         Err(unavailable())
-    }
-}
-
-struct NoTools;
-
-impl ToolExecutor for NoTools {
-    fn definitions(&self) -> &[ToolDefinition] {
-        &[]
-    }
-    fn execute<'a>(&'a mut self, _: &'a ToolCall) -> BoxFuture<'a, ToolOutcome> {
-        Box::pin(async { ToolOutcome::Error("No tools in this session yet.".into()) })
     }
 }
 
@@ -99,15 +93,20 @@ impl RunManager {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// Starts a run of `session_id`, or queues `prompt` behind the run in flight.
+    /// Starts a run of `session_id`, or queues `prompt` behind the run in flight. With no prompt
+    /// the run continues the stored transcript (a retry); there is nothing to queue then, so a
+    /// retry during a run is refused.
     pub(crate) fn send(
         self: &Arc<Self>,
         store_path: PathBuf,
         session_id: &str,
-        prompt: Prompt,
+        prompt: Option<Prompt>,
     ) -> Result<(), String> {
         let mut active = self.active();
         if let Some(control) = active.get(session_id) {
+            let Some(prompt) = prompt else {
+                return Err("The session is already running.".to_owned());
+            };
             // Queue and announce under the lock, so the run cannot start this prompt first.
             control.enqueue(prompt.clone());
             self.hub
@@ -167,7 +166,7 @@ impl RunManager {
         self: Arc<Self>,
         store_path: PathBuf,
         session_id: String,
-        first: Prompt,
+        first: Option<Prompt>,
         control: RunControl,
     ) {
         let mut next = Some(first);
@@ -182,7 +181,7 @@ impl RunManager {
             };
             let mut active = self.active();
             if succeeded {
-                next = control.next_follow_up();
+                next = control.next_follow_up().map(Some);
             } else {
                 control.cancel_queued(&mut self.hub.sink(&session_id));
             }
@@ -194,27 +193,35 @@ impl RunManager {
         }
     }
 
-    /// One turn. A run that cannot get a provider ends as `failed` with the reason on the stream.
+    /// One turn. A run that cannot get a provider ends as `failed` with the reason on the stream;
+    /// its message is kept in the transcript, so a retry after reconnecting answers it.
     async fn run_once(
         &self,
         store: &mut Store,
         session_id: &str,
-        prompt: Prompt,
+        prompt: Option<Prompt>,
         control: &RunControl,
     ) -> bool {
         let mut sink = self.hub.sink(session_id);
-        let mut provider = match self.prepare(store, session_id, &prompt).await {
+        let mut provider = match self.prepare(store, session_id, prompt.as_ref()).await {
             Ok(provider) => provider,
             Err(error) => {
-                fail(store, session_id, RunError::Provider(error), &mut sink);
+                let error = RunError::Provider(error);
+                match prompt {
+                    Some(prompt) => {
+                        let _ = record_failed_prompt(store, session_id, prompt, error, &mut sink);
+                    }
+                    None => fail(store, session_id, error, &mut sink),
+                }
                 return false;
             }
         };
+        let mut tools = self.driver.tools();
         run_session_turn_with_control(
             store,
             session_id,
             provider.as_mut(),
-            &mut NoTools,
+            tools.as_mut(),
             prompt,
             control,
             sink,
@@ -230,7 +237,7 @@ impl RunManager {
         &self,
         store: &mut Store,
         session_id: &str,
-        prompt: &Prompt,
+        prompt: Option<&Prompt>,
     ) -> Result<Box<dyn Provider + '_>, ProviderError> {
         self.driver.check()?;
         let storage = |error: morgan_core::Error| ProviderError::new(error.to_string());
@@ -282,11 +289,24 @@ impl AppState {
         self.runs.send(
             path,
             &session_id,
-            Prompt {
+            Some(Prompt {
                 text: text.to_owned(),
                 attachments: Vec::new(),
-            },
+            }),
         )
+    }
+
+    /// Runs the session again on its stored transcript, with no new message: the way back from a
+    /// failed request (offline, signed out, a dropped stream) once the cause is fixed.
+    pub(crate) fn retry_session(&self, session_id: String) -> Result<(), String> {
+        let path = {
+            let core = lock(self)?;
+            core.store
+                .session(&session_id)
+                .map_err(|error| error.to_string())?;
+            core.store.status().map_err(|error| error.to_string())?.path
+        };
+        self.runs.send(path, &session_id, None)
     }
 
     /// How many sessions have a run in flight, for the quit warning.

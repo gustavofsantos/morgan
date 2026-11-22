@@ -20,7 +20,7 @@ impl RunDriver for Scripted {
     fn default_model(&self) -> BoxFuture<'_, Result<String, ProviderError>> {
         Box::pin(async { Ok("scripted".to_owned()) })
     }
-    fn provider(&self, _: &Prompt) -> Result<Box<dyn Provider + '_>, ProviderError> {
+    fn provider(&self, _: Option<&Prompt>) -> Result<Box<dyn Provider + '_>, ProviderError> {
         Ok(Box::new(
             self.0
                 .lock()
@@ -305,4 +305,123 @@ fn a_quit_closes_the_open_tool_call_with_an_error_result() {
         .expect("the call was answered");
     assert_eq!(result["ToolResult"]["call_id"], "c1");
     assert!(result["ToolResult"]["outcome"].get("Error").is_some());
+}
+
+/// Signed out until `sign_in`, then hands out scripted providers; offers an `echo` tool.
+struct Flaky {
+    signed_in: Arc<std::sync::atomic::AtomicBool>,
+    providers: Mutex<VecDeque<ScriptedProvider>>,
+}
+
+impl RunDriver for Flaky {
+    fn check(&self) -> Result<(), ProviderError> {
+        if self.signed_in.load(std::sync::atomic::Ordering::SeqCst) {
+            Ok(())
+        } else {
+            Err(ProviderError {
+                kind: ProviderErrorKind::SignedOut,
+                ..ProviderError::new("Sign in again.")
+            })
+        }
+    }
+    fn default_model(&self) -> BoxFuture<'_, Result<String, ProviderError>> {
+        Box::pin(async { Ok("scripted".to_owned()) })
+    }
+    fn provider(&self, _: Option<&Prompt>) -> Result<Box<dyn Provider + '_>, ProviderError> {
+        Ok(Box::new(
+            self.providers
+                .lock()
+                .unwrap()
+                .pop_front()
+                .expect("a provider per run"),
+        ))
+    }
+    fn tools(&self) -> Box<dyn ToolExecutor + Send> {
+        Box::new(morgan_agent::tools::ToolSet::new().with(
+            morgan_agent::agent::ToolDefinition {
+                name: "echo".into(),
+                description: "echo".into(),
+                input_schema: json!({"type": "object"}),
+            },
+            |arguments| {
+                Box::pin(async move { morgan_agent::agent::ToolOutcome::Success(arguments) })
+            },
+        ))
+    }
+}
+
+#[test]
+fn a_message_sent_while_signed_out_stays_in_the_transcript_and_a_retry_answers_it() {
+    use morgan_agent::scripted::Reply;
+    let signed_in = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let driver = Flaky {
+        signed_in: Arc::clone(&signed_in),
+        providers: Mutex::new(
+            [ScriptedProvider::new(
+                "scripted",
+                [
+                    Reply::new().tool_call("c1", "echo", json!({"n": 1})).done(),
+                    Reply::new().text("r", "Answered.", 3).done(),
+                ],
+            )]
+            .into(),
+        ),
+    };
+    let (_dir, state, id) = setup(driver);
+    runtime().block_on(async {
+        let mut subscription = state.join_session(&id).unwrap();
+        state.send_session_message(id.clone(), "hi".into()).unwrap();
+        let events = until(&mut subscription, |e| state_is(e, "failed")).await;
+        assert_eq!(
+            types(&events),
+            vec!["state", "item_completed", "error", "state"]
+        );
+        assert_eq!(events[1]["item"]["User"]["text"], "hi");
+        assert_eq!(events[2]["kind"], "signed_out");
+    });
+    assert_eq!(state_of(&state, &id), "failed");
+
+    // A retry while signed out fails the same way, adding nothing.
+    runtime().block_on(async {
+        let mut subscription = state.join_session(&id).unwrap();
+        state.retry_session(id.clone()).unwrap();
+        let events = until(&mut subscription, |e| state_is(e, "failed")).await;
+        assert!(!types(&events).contains(&"item_completed"));
+    });
+
+    // Signed in: the retry answers the stored message, calling the driver's tool on the way.
+    signed_in.store(true, std::sync::atomic::Ordering::SeqCst);
+    runtime().block_on(async {
+        let mut subscription = state.join_session(&id).unwrap();
+        state.retry_session(id.clone()).unwrap();
+        let events = until(&mut subscription, |e| state_is(e, "completed")).await;
+        let finished = events
+            .iter()
+            .find(|e| e["type"] == "tool_finished")
+            .unwrap();
+        assert_eq!(finished["succeeded"], true);
+    });
+    let snapshot = serde_json::to_value(&state.join_session(&id).unwrap().snapshot).unwrap();
+    let items = snapshot["items"].as_array().unwrap();
+    assert_eq!(items.len(), 4);
+    assert_eq!(items[0]["User"]["text"], "hi");
+    assert_eq!(
+        items[2]["ToolResult"]["outcome"]["Success"],
+        json!({"n": 1})
+    );
+}
+
+#[test]
+fn a_retry_during_a_run_is_refused() {
+    let (_dir, state, id) = setup(scripted([stalled()]));
+    runtime().block_on(async {
+        let mut subscription = state.join_session(&id).unwrap();
+        state
+            .send_session_message(id.clone(), "think".into())
+            .unwrap();
+        until(&mut subscription, |e| e["type"] == "text_delta").await;
+        assert!(state.retry_session(id.clone()).is_err());
+        state.stop_session(id.clone()).unwrap();
+        until(&mut subscription, |e| state_is(e, "stopped")).await;
+    });
 }

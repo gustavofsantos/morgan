@@ -278,6 +278,7 @@ macro_rules! app_commands {
             session_summaries(ids: Vec<String>) -> Vec<SessionInfo>,
             running_session_count() -> usize,
             send_session_message(session_id: String, text: String) -> (),
+            retry_session(session_id: String) -> (),
             stop_session(session_id: String) -> (),
         }
     };

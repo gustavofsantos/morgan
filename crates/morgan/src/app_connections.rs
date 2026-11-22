@@ -354,7 +354,7 @@ impl super::runs::RunDriver for ChatGptDriver {
 
     fn provider(
         &self,
-        _: &morgan_agent::agent::Prompt,
+        _: Option<&morgan_agent::agent::Prompt>,
     ) -> Result<Box<dyn Provider + '_>, ProviderError> {
         let provider = OpenAiResponses::new(self.connection()?)
             .map_err(|error| ProviderError::new(error.to_string()))?;

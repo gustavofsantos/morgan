@@ -33,6 +33,7 @@ const COMMANDS_PREFIX: &str = "/__morgan_dev/commands/{name}";
 const RESET_PATH: &str = "/__morgan_dev/reset";
 const STREAMS_PATH: &str = "/__morgan_dev/streams/{name}";
 const SCRIPTED_RUN_PATH: &str = "/__morgan_dev/sessions/{id}/scripted-run";
+const SEED_PATH: &str = "/__morgan_dev/sessions/{id}/seed";
 
 struct Bridge {
     app: AppState,
@@ -87,6 +88,7 @@ pub(crate) fn run() -> anyhow::Result<()> {
             .route(RESET_PATH, post(reset))
             .route(STREAMS_PATH, post(stream))
             .route(SCRIPTED_RUN_PATH, post(scripted_run))
+            .route(SEED_PATH, post(seed_session))
             .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
             .route_layer(middleware::from_fn_with_state(state.clone(), authorize))
             .with_state(state);
@@ -191,6 +193,19 @@ async fn scripted_run(
     Ok(StatusCode::ACCEPTED)
 }
 
+/// Appends stored items to a session (default 500), for long-transcript checks.
+async fn seed_session(
+    State(state): State<Arc<Bridge>>,
+    Path(id): Path<String>,
+    Json(seed): Json<crate::app::run_stream::scripted::Seed>,
+) -> Result<StatusCode, BridgeError> {
+    tokio::task::spawn_blocking(move || state.app.seed_session(id, seed))
+        .await
+        .map_err(BridgeError::internal)?
+        .map_err(BridgeError::internal)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 macro_rules! dispatch_commands {
     ($($(#[$attr:meta])* $name:ident($($arg:ident: $ty:ty),*) -> $result:ty),* $(,)?) => {
         fn dispatch(app: &AppState, name: &str, args: Value) -> Result<Value, BridgeError> {
@@ -292,8 +307,10 @@ mod tests {
     #[test]
     fn native_commands_all_come_from_the_table_and_dispatch_on_the_bridge() {
         let native_source = include_str!("app.rs");
-        // The only Tauri command and registration must be the generated ones.
-        assert_eq!(native_source.matches("#[tauri::command]").count(), 1);
+        // The only Tauri commands and registration must be the generated ones, plus `quit_app`,
+        // which exists only in the desktop window.
+        assert_eq!(native_source.matches("#[tauri::command]").count(), 2);
+        assert!(native_source.contains("#[tauri::command]\nasync fn quit_app("));
         assert_eq!(native_source.matches("tauri::generate_handler!").count(), 1);
         assert!(native_source.contains("app_commands!(register_commands)"));
 
