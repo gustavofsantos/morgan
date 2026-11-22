@@ -19,7 +19,7 @@ fn input(doc_id: &str, session_id: &str) -> PresenceInput {
     PresenceInput {
         doc_id: doc_id.into(),
         session_id: session_id.into(),
-        writer_name: "A writer".into(),
+        writer_name: "Maya".into(),
         block_id: "block".into(),
         anchor: 1,
         head: 3,

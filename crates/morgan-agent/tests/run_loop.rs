@@ -192,19 +192,25 @@ async fn a_tool_turn_keeps_every_invariant_and_sends_the_growing_history() {
         "c",
         [
             Reply::new()
-                .reasoning("Planning")
+                .reasoning("Checking stock")
                 .tool_call("a", "echo", json!({"n": 1}))
                 .tool_call("b", "echo", json!({"n": 2}))
                 .usage(10, 3)
                 .done(),
             Reply::new()
-                .text("m1", "First part. ", 3)
-                .text("m2", "Second part.", 3)
+                .text("m1", "Mugs: 12 left. ", 3)
+                .text("m2", "Bowls: 4 left.", 3)
                 .usage(20, 4)
                 .done(),
         ],
     );
-    let outcome = run(&mut provider, &mut echo(&calls), vec![], Some(prompt("go"))).await;
+    let outcome = run(
+        &mut provider,
+        &mut echo(&calls),
+        vec![],
+        Some(prompt("Check stock for the summer sale")),
+    )
+    .await;
     assert!(outcome.result.is_ok());
     assert_invariants(&outcome, 0);
     assert_eq!(
@@ -241,8 +247,11 @@ async fn a_tool_turn_keeps_every_invariant_and_sends_the_growing_history() {
 
 #[tokio::test]
 async fn a_retry_continues_the_stored_transcript_without_a_new_message() {
-    let stored = vec![Item::User(prompt("hello"))];
-    let mut provider = ScriptedProvider::new("c", [Reply::new().text("m", "Hi again.", 4).done()]);
+    let stored = vec![Item::User(prompt("Which mugs are low?"))];
+    let mut provider = ScriptedProvider::new(
+        "c",
+        [Reply::new().text("m", "The aprons are priced.", 4).done()],
+    );
     let outcome = run(&mut provider, &mut NoTools, stored, None).await;
     assert!(outcome.result.is_ok());
     assert_invariants(&outcome, 1);
@@ -264,7 +273,13 @@ async fn a_retry_with_nothing_to_answer_is_refused_without_asking_the_model() {
 async fn a_request_that_cannot_open_fails_with_its_kind_and_keeps_the_message() {
     let mut provider =
         ScriptedProvider::new("c", []).refusing(failure(ProviderErrorKind::Retryable));
-    let outcome = run(&mut provider, &mut NoTools, vec![], Some(prompt("hi"))).await;
+    let outcome = run(
+        &mut provider,
+        &mut NoTools,
+        vec![],
+        Some(prompt("Price the aprons")),
+    )
+    .await;
     assert!(matches!(
         &outcome.result,
         Err(RunError::Provider(error)) if error.kind == ProviderErrorKind::Retryable
@@ -273,7 +288,10 @@ async fn a_request_that_cannot_open_fails_with_its_kind_and_keeps_the_message() 
     assert!(matches!(outcome.history[..], [Item::User(_)]));
 
     // The cause is fixed: a retry answers the same message.
-    let mut provider = ScriptedProvider::new("c", [Reply::new().text("m", "Back.", 2).done()]);
+    let mut provider = ScriptedProvider::new(
+        "c",
+        [Reply::new().text("m", "Back to the aprons.", 2).done()],
+    );
     let retried = run(&mut provider, &mut NoTools, outcome.history, None).await;
     assert!(retried.result.is_ok());
     assert_invariants(&retried, 1);
@@ -289,7 +307,13 @@ async fn a_stream_that_fails_or_ends_early_never_runs_its_calls() {
     ] {
         let calls = Arc::new(Mutex::new(Vec::new()));
         let mut provider = ScriptedProvider::new("c", [script]);
-        let outcome = run(&mut provider, &mut echo(&calls), vec![], Some(prompt("x"))).await;
+        let outcome = run(
+            &mut provider,
+            &mut echo(&calls),
+            vec![],
+            Some(prompt("Check stock")),
+        )
+        .await;
         assert!(outcome.result.is_err());
         assert_invariants(&outcome, 0);
         assert!(calls.lock().unwrap().is_empty());
@@ -315,10 +339,16 @@ async fn bad_calls_become_error_results_the_model_can_read() {
                 .tool_call("c", "explode", json!({}))
                 .tool_call("d", "echo", json!({"ok": true}))
                 .done(),
-            Reply::new().text("m", "Handled.", 4).done(),
+            Reply::new().text("m", "Checked.", 4).done(),
         ],
     );
-    let outcome = run(&mut provider, &mut tools, vec![], Some(prompt("x"))).await;
+    let outcome = run(
+        &mut provider,
+        &mut tools,
+        vec![],
+        Some(prompt("Check stock")),
+    )
+    .await;
     assert!(outcome.result.is_ok());
     assert_invariants(&outcome, 0);
     let results: Vec<Value> = outcome
@@ -362,7 +392,13 @@ async fn a_repeated_or_empty_call_id_fails_the_run_before_any_tool_runs() {
                 .tool_call(second, "echo", json!({}))
                 .done()],
         );
-        let outcome = run(&mut provider, &mut echo(&calls), vec![], Some(prompt("x"))).await;
+        let outcome = run(
+            &mut provider,
+            &mut echo(&calls),
+            vec![],
+            Some(prompt("Check stock")),
+        )
+        .await;
         assert_eq!(outcome.result, Err(RunError::InvalidToolCallId));
         assert_invariants(&outcome, 0);
         assert!(calls.lock().unwrap().is_empty());
@@ -375,8 +411,8 @@ async fn a_storage_failure_ends_the_run_and_the_item_is_never_shown() {
     let mut provider = ScriptedProvider::new(
         "c",
         [Reply::new()
-            .text("m1", "kept", 4)
-            .text("m2", "lost", 4)
+            .text("m1", "Mugs: 12 left.", 4)
+            .text("m2", "Bowls: 4 left.", 4)
             .done()],
     );
     let mut history = Vec::new();
@@ -391,13 +427,15 @@ async fn a_storage_failure_ends_the_run_and_the_item_is_never_shown() {
                 Ok(())
             }
         })
-        .turn(&mut history, Some(prompt("x")), |event| events.push(event))
+        .turn(&mut history, Some(prompt("Check stock")), |event| {
+            events.push(event)
+        })
         .await;
     assert_eq!(result, Err(RunError::Storage));
     assert_eq!(history.len(), 2);
     assert!(!events.iter().any(|event| matches!(
         event,
-        AgentEvent::ItemCompleted { item: Item::Assistant(AssistantItem::Text { text, .. }), .. } if text == "lost"
+        AgentEvent::ItemCompleted { item: Item::Assistant(AssistantItem::Text { text, .. }), .. } if text == "Bowls: 4 left."
     )));
     assert!(matches!(
         events.last(),
@@ -409,14 +447,14 @@ async fn a_storage_failure_ends_the_run_and_the_item_is_never_shown() {
 async fn stop_before_the_run_starts_keeps_the_message_and_cancels_the_queue() {
     let settings = settings();
     let control = RunControl::new();
-    control.enqueue(prompt("later"));
+    control.enqueue(prompt("Then the candles"));
     control.stop();
     let mut provider = ScriptedProvider::new("c", [Reply::new().text("m", "x", 1).done()]);
     let mut history = Vec::new();
     let mut events = Vec::new();
     let result = Run::new(&mut provider, &mut NoTools, &settings)
         .control(&control)
-        .turn(&mut history, Some(prompt("now")), |event| {
+        .turn(&mut history, Some(prompt("Price the mugs")), |event| {
             events.push(event)
         })
         .await;
@@ -428,7 +466,7 @@ async fn stop_before_the_run_starts_keeps_the_message_and_cancels_the_queue() {
         [
             AgentEvent::FollowUpCancelled { prompt },
             AgentEvent::State(RunState::Stopped)
-        ] if prompt.text == "later"
+        ] if prompt.text == "Then the candles"
     ));
     assert!(control.next_follow_up().is_none());
 }
@@ -449,19 +487,19 @@ impl RequestView for Newest {
 async fn a_request_view_shapes_what_is_sent_but_never_what_is_stored() {
     let settings = settings();
     let stored: Vec<Item> = (0..6)
-        .map(|n| Item::User(prompt(&format!("old {n}"))))
+        .map(|n| Item::User(prompt(&format!("older question {n}"))))
         .collect();
     let mut history = stored.clone();
     let mut provider = ScriptedProvider::new("c", [Reply::new().text("m", "ok", 2).done()]);
     let view = Newest { keep: 2 };
     Run::new(&mut provider, &mut NoTools, &settings)
         .view(&view)
-        .turn(&mut history, Some(prompt("new")), |_| {})
+        .turn(&mut history, Some(prompt("Price the bowls")), |_| {})
         .await
         .unwrap();
     let sent = &provider.requests()[0];
     assert_eq!(sent.len(), 2);
-    assert!(matches!(&sent[1], Item::User(prompt) if prompt.text == "new"));
+    assert!(matches!(&sent[1], Item::User(prompt) if prompt.text == "Price the bowls"));
     assert_eq!(history.len(), 8);
 }
 
@@ -488,7 +526,7 @@ fn replayable_drops_notices_lone_reasoning_and_reasoning_from_other_connections(
         text(),
         reasoning("other"),
         text(),
-        Item::Notice("settings changed".into()),
+        Item::Notice("Model changed".into()),
         reasoning("mine"),
     ];
     let kept: Vec<&str> = replayable(&history, "mine")
@@ -552,11 +590,11 @@ fn random_script(rng: &mut Lcg, request: usize, last: bool) -> Script {
     let mut reply = Reply::new();
     for part in 0..rng.next(4) {
         reply = match rng.next(4) {
-            0 => reply.reasoning("thinking"),
+            0 => reply.reasoning("checking stock"),
             1 => reply.replayable_reasoning("c", b"{\"r\":1}"),
             2 => reply.text(
                 &format!("m{request}-{part}"),
-                "some text",
+                "stock checked",
                 1 + rng.next(5) as usize,
             ),
             _ => reply.tool_call(
@@ -585,12 +623,18 @@ async fn random_runs_keep_every_invariant() {
             .map(|request| random_script(&mut rng, request, request + 1 == requests))
             .collect();
         let start: Vec<Item> = (0..rng.next(3))
-            .map(|n| Item::User(prompt(&format!("earlier {n}"))))
+            .map(|n| Item::User(prompt(&format!("earlier question {n}"))))
             .collect();
         let start_len = start.len();
         let calls = Arc::new(Mutex::new(Vec::new()));
         let mut provider = ScriptedProvider::new("c", scripts);
-        let outcome = run(&mut provider, &mut echo(&calls), start, Some(prompt("go"))).await;
+        let outcome = run(
+            &mut provider,
+            &mut echo(&calls),
+            start,
+            Some(prompt("Check stock for the summer sale")),
+        )
+        .await;
         assert_invariants(&outcome, start_len);
         // A run that ends cleanly asked the model once per response, and every request after the
         // first answered every call the one before it made.

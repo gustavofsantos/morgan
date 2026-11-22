@@ -67,9 +67,9 @@ test('fixtures reset the board and reject requests from other origins', async ({
   const reset = await request.post('/__morgan_dev/reset', { headers: { Origin: baseURL! }, data: { fixture: 'small' } })
   expect(reset.ok()).toBeTruthy()
   await page.goto('/')
-  await expect(page.getByRole('main', { name: 'Sample board' })).toBeVisible()
-  await expect(page.getByRole('article', { name: 'Post-it: Drag me' })).toBeVisible()
-  await expect(page.getByRole('article', { name: 'Getting started' })).toBeVisible()
+  await expect(page.getByRole('main', { name: 'Summer sale launch' })).toBeVisible()
+  await expect(page.getByRole('article', { name: 'Post-it: Photograph the linen range' })).toBeVisible()
+  await expect(page.getByRole('article', { name: 'Launch checklist' })).toBeVisible()
 })
 
 test('a doc is edited in the live editor, split into blocks, and persists across reload', async ({ page, request, baseURL }) => {
@@ -151,7 +151,7 @@ test('a long document keeps the slash menu inside the focus scroll area', async 
   const reset = await request.post('/__morgan_dev/reset', { headers: { Origin: baseURL! }, data: { fixture: 'small' } })
   expect(reset.ok()).toBeTruthy()
   const board = await mcpCall('board.read', {})
-  const docId = board.nodes.find((node: { text: string }) => node.text === 'Project notes').content_id
+  const docId = board.nodes.find((node: { text: string }) => node.text === 'Product descriptions').content_id
   const original = await mcpCall('doc.read', { doc_id: docId })
   await mcpCall('doc.patch', {
     doc_id: docId,
@@ -159,9 +159,9 @@ test('a long document keeps the slash menu inside the focus scroll area', async 
     ops: Array.from({ length: 80 }, (_, index) => ({ op: 'insert', block_type: 'paragraph', text: `Paragraph ${index + 1}` })),
   })
   await page.goto('/')
-  await page.getByRole('article', { name: 'Project notes', exact: true }).click()
+  await page.getByRole('article', { name: 'Product descriptions', exact: true }).click()
   await page.keyboard.press('Enter')
-  const focus = page.getByRole('article', { name: 'Project notes, in focus' })
+  const focus = page.getByRole('article', { name: 'Product descriptions, in focus' })
   await expect(focus).toHaveCSS('animation-name', 'none')
   const editor = focus.getByRole('textbox', { name: 'Document body' })
   const block = editor.getByText('Paragraph 40', { exact: true })
@@ -188,7 +188,7 @@ test('a long document keeps the slash menu inside the focus scroll area', async 
   await expect(focus.locator('.focus-panel__title')).toHaveCSS('outline-color', 'rgb(47, 91, 234)')
   await focus.getByRole('button', { name: 'Close focus' }).click()
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.getByRole('article', { name: 'Project notes', exact: true }).locator('.node__header').dblclick()
+  await page.getByRole('article', { name: 'Product descriptions', exact: true }).locator('.node__header').dblclick()
   await expect(focus).toHaveCSS('animation-name', 'none')
 })
 
@@ -197,9 +197,9 @@ test('an MCP writer’s cursor appears in the open editor and expires', async ({
   expect(reset.ok()).toBeTruthy()
   await page.goto('/')
   const listed = await mcpCall('board.read', {})
-  const docId = listed.nodes.find((node: { text: string }) => node.text === 'Project notes').content_id
+  const docId = listed.nodes.find((node: { text: string }) => node.text === 'Product descriptions').content_id
   const doc = await mcpCall('doc.read', { doc_id: docId })
-  const card = page.getByRole('article', { name: 'Project notes', exact: true })
+  const card = page.getByRole('article', { name: 'Product descriptions', exact: true })
   await card.locator('.node__header').dblclick()
   await mcpCall('doc.set_presence', {
     doc_id: docId, session_id: 'e2e-writer', writer_name: 'Test agent',
@@ -215,17 +215,17 @@ test('both editors move the same block and undo keeps an MCP edit and comment', 
   expect(reset.ok()).toBeTruthy()
   await page.goto('/')
   const board = await mcpCall('board.read', {})
-  const docId = board.nodes.find((node: { text: string }) => node.text === 'Project notes').content_id
+  const docId = board.nodes.find((node: { text: string }) => node.text === 'Product descriptions').content_id
   const original = await mcpCall('doc.read', { doc_id: docId })
   const [heading, paragraph] = original.blocks
   const originalIds = original.blocks.map((block: { id: string }) => block.id)
   const movedIds = [paragraph.id, heading.id, ...originalIds.slice(2)]
   const headingText = `${heading.text} updated`
   await mcpCall('doc.comment', {
-    anchor: { document: docId, block: heading.id, quote: 'Project notes' },
+    anchor: { document: docId, block: heading.id, quote: 'Product descriptions' },
     body: 'Keep this heading',
   })
-  const card = page.getByRole('article', { name: 'Project notes', exact: true })
+  const card = page.getByRole('article', { name: 'Product descriptions', exact: true })
   await card.click({ button: 'right' })
   await page.getByRole('menuitem', { name: /^Expand/ }).click()
   const expanded = card.getByRole('textbox', { name: 'Document body' })
@@ -248,7 +248,7 @@ test('both editors move the same block and undo keeps an MCP edit and comment', 
   await expect(expanded.locator('h1').getByRole('button', { name: '1 comments' })).toBeVisible()
 
   await card.locator('.node__header').dblclick()
-  const focused = page.getByRole('article', { name: 'Project notes, in focus' }).getByRole('textbox', { name: 'Document body' })
+  const focused = page.getByRole('article', { name: 'Product descriptions, in focus' }).getByRole('textbox', { name: 'Document body' })
   await focused.locator(`[data-block-id="${paragraph.id}"]`).click()
   await page.keyboard.press('Alt+Shift+ArrowUp')
   await expect.poll(() => ids(focused)).toEqual(movedIds)

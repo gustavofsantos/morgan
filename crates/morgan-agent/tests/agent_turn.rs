@@ -18,8 +18,8 @@ impl NumberTool {
     fn new() -> Self {
         Self {
             definition: [ToolDefinition {
-                name: "report_number".into(),
-                description: "Return the supplied number".into(),
+                name: "report_stock".into(),
+                description: "Report the stock count for a SKU".into(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {"number": {"type": "integer"}},
@@ -55,7 +55,7 @@ fn settings() -> Settings {
 
 fn prompt() -> Prompt {
     Prompt {
-        text: "Report the numbers.".into(),
+        text: "Report the stock counts.".into(),
         attachments: Vec::new(),
     }
 }
@@ -80,8 +80,8 @@ async fn turn_answers_each_call_and_streams_a_final_response_using_full_history(
         "connection-a",
         [
             vec![
-                Ok(call("call-1", "report_number", 7)),
-                Ok(call("call-2", "report_number", 9)),
+                Ok(call("call-1", "report_stock", 7)),
+                Ok(call("call-2", "report_stock", 9)),
                 Ok(ProviderEvent::Completed),
             ],
             vec![
@@ -167,7 +167,7 @@ async fn turn_answers_each_call_and_streams_a_final_response_using_full_history(
 #[tokio::test]
 async fn reasoning_replays_only_to_its_connection_and_events_hide_opaque_data() {
     let reasoning = Reasoning {
-        summary: Some("Checking the number.".into()),
+        summary: Some("Checking the stock.".into()),
         replay: Some(ReasoningReplay {
             connection_id: "connection-a".into(),
             bytes: vec![1, 2, 3],
@@ -180,7 +180,7 @@ async fn reasoning_replays_only_to_its_connection_and_events_hide_opaque_data() 
                 Ok(ProviderEvent::Item(AssistantItem::Reasoning(
                     reasoning.clone(),
                 ))),
-                Ok(call("call-1", "report_number", 7)),
+                Ok(call("call-1", "report_stock", 7)),
                 Ok(ProviderEvent::Completed),
             ],
             vec![Ok(ProviderEvent::Completed)],
@@ -242,20 +242,20 @@ async fn incomplete_or_invalid_provider_output_never_dispatches_tools() {
     let upstream_error = ProviderError::new("Provider unavailable.");
     for (script, expected) in [
         (
-            vec![Ok(call("call-1", "report_number", 7))],
+            vec![Ok(call("call-1", "report_stock", 7))],
             RunError::IncompleteStream,
         ),
         (
             vec![
-                Ok(call("call-1", "report_number", 7)),
+                Ok(call("call-1", "report_stock", 7)),
                 Err(upstream_error.clone()),
             ],
             RunError::Provider(upstream_error),
         ),
         (
             vec![
-                Ok(call("call-1", "report_number", 7)),
-                Ok(call("call-1", "report_number", 9)),
+                Ok(call("call-1", "report_stock", 7)),
+                Ok(call("call-1", "report_stock", 9)),
                 Ok(ProviderEvent::Completed),
             ],
             RunError::InvalidToolCallId,

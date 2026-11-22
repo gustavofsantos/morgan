@@ -83,12 +83,12 @@ fn inserting_after_a_missing_or_archived_block_is_an_error() {
 fn text_is_edited_by_character_range_including_multibyte_text() {
     let mut content = doc();
     let id = content
-        .insert_block(None, BlockType::Paragraph, "héllo wörld")
+        .insert_block(None, BlockType::Paragraph, "crème brûlée")
         .unwrap();
-    content.replace_text(&id, 6, 11, "there").unwrap();
-    assert_eq!(texts(&content), vec!["héllo there"]);
-    content.replace_text(&id, 1, 2, "e").unwrap();
-    assert_eq!(texts(&content), vec!["hello there"]);
+    content.replace_text(&id, 6, 12, "fraîche").unwrap();
+    assert_eq!(texts(&content), vec!["crème fraîche"]);
+    content.replace_text(&id, 2, 3, "e").unwrap();
+    assert_eq!(texts(&content), vec!["creme fraîche"]);
     assert!(content.replace_text(&id, 5, 99, "").is_err());
 }
 
@@ -144,13 +144,13 @@ fn an_archived_block_is_hidden_but_not_deleted() {
 fn concurrent_move_and_edit_of_the_same_block_keep_both() {
     let mut left = doc();
     let a = left
-        .insert_block(None, BlockType::Paragraph, "alpha")
+        .insert_block(None, BlockType::Paragraph, "aprons")
         .unwrap();
     let b = left
-        .insert_block(Some(&a), BlockType::Paragraph, "beta")
+        .insert_block(Some(&a), BlockType::Paragraph, "bowls")
         .unwrap();
     let c = left
-        .insert_block(Some(&b), BlockType::Paragraph, "gamma")
+        .insert_block(Some(&b), BlockType::Paragraph, "candles")
         .unwrap();
     let mut right = fork(&mut left);
 
@@ -163,7 +163,7 @@ fn concurrent_move_and_edit_of_the_same_block_keep_both() {
 
     for peer in [&left_merged, &right] {
         assert_eq!(ids(peer), vec![a.clone(), c.clone(), b.clone()]);
-        assert_eq!(texts(peer), vec!["alpha", "gamma", "beXta"]);
+        assert_eq!(texts(peer), vec!["aprons", "candles", "boXwls"]);
     }
 }
 

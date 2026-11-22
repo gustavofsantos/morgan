@@ -8,7 +8,7 @@ fn open_store(dir: &tempfile::TempDir) -> Store {
 /// A saved board with one doc node. Returns the doc's content id.
 fn save_doc(store: &mut Store, title: &str) -> String {
     let mut opened = OpenedBoard {
-        board: Board::create("Board").unwrap(),
+        board: Board::create("Summer sale launch").unwrap(),
         contents: Default::default(),
     };
     let (_, content_id) = opened.create_node(NodeKind::Doc, title, 0.0, 0.0).unwrap();

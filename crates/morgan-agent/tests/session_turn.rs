@@ -27,8 +27,8 @@ impl ToolExecutor for Tool {
 fn tools() -> Tool {
     Tool {
         definitions: vec![ToolDefinition {
-            name: "lookup".into(),
-            description: "look up".into(),
+            name: "check_stock".into(),
+            description: "Check stock for a SKU".into(),
             input_schema: json!({}),
         }],
         calls: 0,
@@ -98,7 +98,7 @@ async fn completed_items_are_durable_before_events_and_replay_after_restart_with
                 ))),
                 Ok(ProviderEvent::Item(AssistantItem::ToolCall(ToolCall {
                     id: "call".into(),
-                    name: "lookup".into(),
+                    name: "check_stock".into(),
                     arguments: json!({"secret": "private arguments"}),
                 }))),
                 Ok(ProviderEvent::Completed),
@@ -195,7 +195,7 @@ async fn a_stale_writer_fails_before_the_completed_item_is_emitted_or_tools_run(
             }),
             Ok(ProviderEvent::Item(AssistantItem::ToolCall(ToolCall {
                 id: "call".into(),
-                name: "lookup".into(),
+                name: "check_stock".into(),
                 arguments: json!({}),
             }))),
             Ok(ProviderEvent::Completed),
@@ -239,7 +239,7 @@ async fn completed_calls_survive_an_interrupted_stream_with_an_interrupted_resul
         [vec![
             Ok(ProviderEvent::Item(AssistantItem::ToolCall(ToolCall {
                 id: "interrupted".into(),
-                name: "lookup".into(),
+                name: "check_stock".into(),
                 arguments: json!({}),
             }))),
             Ok(ProviderEvent::TextDelta {
@@ -293,7 +293,7 @@ async fn restart_repairs_a_call_left_unanswered_by_a_crash_before_the_next_promp
     let session = create_session(&mut store, "session", &settings()).unwrap();
     let call = Item::Assistant(AssistantItem::ToolCall(ToolCall {
         id: "crashed".into(),
-        name: "lookup".into(),
+        name: "check_stock".into(),
         arguments: json!({}),
     }));
     store
@@ -397,7 +397,7 @@ async fn a_failed_prompt_after_a_crash_closes_the_open_call_before_the_message()
         Item::User(prompt()),
         Item::Assistant(AssistantItem::ToolCall(ToolCall {
             id: "open".into(),
-            name: "lookup".into(),
+            name: "check_stock".into(),
             arguments: json!({}),
         })),
     ];

@@ -34,8 +34,8 @@ impl ToolExecutor for Tool {
 fn tool(hang: bool) -> Tool {
     Tool {
         definitions: vec![ToolDefinition {
-            name: "lookup".into(),
-            description: "look up".into(),
+            name: "check_stock".into(),
+            description: "Check stock for a SKU".into(),
             input_schema: json!({}),
         }],
         hang,
@@ -58,7 +58,7 @@ fn prompt(text: &str) -> Prompt {
 fn call(id: &str) -> ProviderEvent {
     ProviderEvent::Item(AssistantItem::ToolCall(ToolCall {
         id: id.into(),
-        name: "lookup".into(),
+        name: "check_stock".into(),
         arguments: json!({}),
     }))
 }
@@ -122,7 +122,7 @@ async fn resume(store: &mut Store, id: &str) -> Vec<Item> {
         id,
         &mut provider,
         &mut tool(false),
-        prompt("again"),
+        prompt("Carry on with the napkins"),
         |e| {
             if let AgentEvent::State(state) = e {
                 states.push(state);
@@ -134,7 +134,7 @@ async fn resume(store: &mut Store, id: &str) -> Vec<Item> {
     assert_eq!(states, [RunState::Running, RunState::Completed]);
     let request = provider.requests().last().unwrap().clone();
     assert_no_dangling_calls(&request);
-    assert!(matches!(request.last(), Some(Item::User(p)) if p.text == "again"));
+    assert!(matches!(request.last(), Some(Item::User(p)) if p.text == "Carry on with the napkins"));
     assert_eq!(store.session(id).unwrap().state, SessionState::Completed);
     request
 }
@@ -148,7 +148,7 @@ async fn stop_during_text_keeps_no_partial_text_and_resumes() {
             Ok(reasoning()),
             Ok(ProviderEvent::TextDelta {
                 item_id: "a".into(),
-                text: "par".into(),
+                text: "Lin".into(),
             }),
         ]],
     )
@@ -160,7 +160,7 @@ async fn stop_during_text_keeps_no_partial_text_and_resumes() {
         &id,
         &mut provider,
         &mut tool(false),
-        prompt("hi"),
+        prompt("Check stock for the linen napkins"),
         &control,
         |event| {
             if matches!(event, AgentEvent::TextDelta { .. }) {
@@ -198,14 +198,14 @@ async fn stop_during_a_tool_call_cancels_the_tool_and_answers_the_call() {
     let mut provider =
         ScriptedProvider::new("c", [vec![Ok(call("one")), Ok(ProviderEvent::Completed)]]);
     let control = RunControl::new();
-    control.enqueue(prompt("queued"));
+    control.enqueue(prompt("Then price them"));
     let mut cancelled = vec![];
     let result = run_session_turn_with_control(
         &mut store,
         &id,
         &mut provider,
         &mut tool(true),
-        prompt("hi"),
+        prompt("Check stock for the linen napkins"),
         &control,
         |event| match event {
             AgentEvent::ToolStarted { .. } => control.stop(),
@@ -215,7 +215,7 @@ async fn stop_during_a_tool_call_cancels_the_tool_and_answers_the_call() {
     )
     .await;
     assert_eq!(result, Err(RunError::Stopped));
-    assert_eq!(cancelled, ["queued"]);
+    assert_eq!(cancelled, ["Then price them"]);
     assert!(control.next_follow_up().is_none());
     assert_eq!(store.session(&id).unwrap().state, SessionState::Stopped);
     let stored = load_transcript(&store, &id).unwrap();
@@ -241,7 +241,7 @@ async fn stop_between_parallel_calls_skips_the_second() {
         &id,
         &mut provider,
         &mut executor,
-        prompt("hi"),
+        prompt("Check stock for the linen napkins"),
         &control,
         |event| {
             if matches!(event, AgentEvent::ToolFinished { .. }) {

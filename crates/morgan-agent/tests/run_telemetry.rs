@@ -70,7 +70,7 @@ async fn spans_carry_first_delta_time_counts_and_outcomes_but_no_text() {
         .turn(
             &mut history,
             Some(Prompt {
-                text: "private prompt".into(),
+                text: "private note from Maya".into(),
                 attachments: Vec::new(),
             }),
             |_| {},

@@ -10,8 +10,13 @@ fn open_store(dir: &tempfile::TempDir) -> Store {
 
 /// A store with a board, a session holding one transcript item, and a node placing it.
 fn board_with_session(store: &mut Store) -> (String, String, String) {
-    let board = store.create_board("Board").unwrap().board.id().to_owned();
-    let session = store.create_session("Agent", json!({})).unwrap();
+    let board = store
+        .create_board("Summer sale launch")
+        .unwrap()
+        .board
+        .id()
+        .to_owned();
+    let session = store.create_session("Copy assistant", json!({})).unwrap();
     store
         .append_session_item(&session.id, 0, "user", &json!({"text": "hi"}))
         .unwrap();
@@ -57,7 +62,12 @@ fn a_session_node_opens_moves_and_resizes_like_any_node() {
 fn placing_a_missing_session_is_refused() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
-    let board = store.create_board("Board").unwrap().board.id().to_owned();
+    let board = store
+        .create_board("Summer sale launch")
+        .unwrap()
+        .board
+        .id()
+        .to_owned();
     assert!(matches!(
         store.place_session(&board, "missing", None),
         Err(Error::SessionMissing)
@@ -77,7 +87,7 @@ fn archiving_a_session_node_keeps_the_session_and_its_transcript_and_can_be_rest
     let removed = store.removed_items(&board).unwrap();
     assert_eq!(removed.len(), 1);
     assert_eq!(removed[0].kind, "session");
-    assert_eq!(removed[0].title, "Agent");
+    assert_eq!(removed[0].title, "Copy assistant");
 
     store.restore_node(&board, &node_id).unwrap();
     assert_eq!(store.open_board(&board).unwrap().board.nodes().len(), 1);

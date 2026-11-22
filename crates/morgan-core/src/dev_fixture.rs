@@ -29,8 +29,8 @@ impl Fixture {
 pub fn reset(store: &mut Store, fixture: Fixture) -> Result<OpenedBoard> {
     let title = match fixture {
         Fixture::Empty => "Empty board",
-        Fixture::Small => "Sample board",
-        Fixture::Stress { .. } => "Performance board",
+        Fixture::Small => "Summer sale launch",
+        Fixture::Stress { .. } => "Full catalog",
     };
     let mut opened = OpenedBoard {
         board: Board::create(title)?,
@@ -56,13 +56,18 @@ pub fn reset(store: &mut Store, fixture: Fixture) -> Result<OpenedBoard> {
 }
 
 fn populate_small(opened: &mut OpenedBoard) -> Result<()> {
-    let (guide, _) = opened.create_node(NodeKind::Doc, "Getting started", 0.0, 0.0)?;
+    let (guide, _) = opened.create_node(NodeKind::Doc, "Launch checklist", 0.0, 0.0)?;
     let (tasks, tasks_content) =
-        opened.create_node(NodeKind::Doc, "Project notes", 660.0, 150.0)?;
+        opened.create_node(NodeKind::Doc, "Product descriptions", 660.0, 150.0)?;
     add_sample_blocks(opened, &tasks_content)?;
-    let (drag_me, _) = opened.create_node(NodeKind::PostIt, "Drag me", 350.0, 50.0)?;
-    let (review, _) =
-        opened.create_node(NodeKind::PostIt, "Review the connection", 360.0, 290.0)?;
+    let (drag_me, _) =
+        opened.create_node(NodeKind::PostIt, "Photograph the linen range", 350.0, 50.0)?;
+    let (review, _) = opened.create_node(
+        NodeKind::PostIt,
+        "Priya: confirm stock counts",
+        360.0,
+        290.0,
+    )?;
     opened
         .board
         .add_connection(&guide, &drag_me, Some("Next"))?;
@@ -76,17 +81,17 @@ fn add_sample_blocks(opened: &mut OpenedBoard, content_id: &str) -> Result<()> {
         .contents
         .get_mut(content_id)
         .ok_or_else(|| Error::DocMissing(content_id.to_owned()))?;
-    let heading = doc.insert_block(None, BlockType::Heading, "Project notes")?;
+    let heading = doc.insert_block(None, BlockType::Heading, "Product descriptions")?;
     doc.set_attr(&heading, "level", Attr::Int(1))?;
     let mut last = doc.insert_block(
         Some(&heading),
         BlockType::Paragraph,
-        "Everything here is a block with a stable id; agents and people edit the same text.",
+        "Every product line is a block with a stable id; Maya and her agents edit the same text.",
     )?;
     for (list, text) in [
-        ("bullet", "Draft the plan"),
-        ("ordered", "Review with the team"),
-        ("check", "Ship it"),
+        ("bullet", "Draft copy for the linen range"),
+        ("ordered", "Review with Maya"),
+        ("check", "Publish before the sale"),
     ] {
         last = doc.insert_block(Some(&last), BlockType::ListItem, text)?;
         doc.set_attr(&last, "list", Attr::Str(list.to_owned()))?;
@@ -94,9 +99,13 @@ fn add_sample_blocks(opened: &mut OpenedBoard, content_id: &str) -> Result<()> {
     last = doc.insert_block(
         Some(&last),
         BlockType::Quote,
-        "Local-first means your data stays yours.",
+        "Photos first, then prices, then copy.",
     )?;
-    doc.insert_block(Some(&last), BlockType::Code, "cargo test --workspace")?;
+    doc.insert_block(
+        Some(&last),
+        BlockType::Code,
+        "SKU LIN-NAP-042: linen napkins, set of four",
+    )?;
     Ok(())
 }
 
@@ -108,7 +117,9 @@ fn add_long_doc(opened: &mut OpenedBoard, content_id: &str) -> Result<()> {
         .ok_or_else(|| Error::DocMissing(content_id.to_owned()))?;
     let mut last: Option<String> = None;
     for index in 0..LONG_DOC_BLOCKS {
-        let text = format!("Block {index}: the quick brown fox jumps over the lazy dog.");
+        let text = format!(
+            "Block {index}: stoneware mugs, linen napkins and oak boards are back in stock."
+        );
         last = Some(doc.insert_block(last.as_deref(), BlockType::Paragraph, &text)?);
     }
     Ok(())
@@ -126,9 +137,9 @@ fn populate_stress(opened: &mut OpenedBoard, nodes: usize, connections: usize) -
     let mut ids = Vec::with_capacity(nodes);
     for index in 0..nodes {
         let (kind, label) = if index % 3 == 0 {
-            (NodeKind::Doc, "Document")
+            (NodeKind::Doc, "Product page")
         } else {
-            (NodeKind::PostIt, "Post-it")
+            (NodeKind::PostIt, "Restock")
         };
         let text = format!("{label} {}", index + 1);
         let x = (index % 25) as f64 * 320.0;

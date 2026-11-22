@@ -177,7 +177,7 @@ fn stdio_tools_work_without_the_app_and_merge_with_a_concurrent_ui_edit() {
 
     let created_doc = mcp.tool(
         "node.create",
-        json!({"kind":"doc","x":5,"y":10,"text":"From MCP"}),
+        json!({"kind":"doc","x":5,"y":10,"text":"Gift wrap options"}),
     );
     let created_postit = mcp.tool(
         "postit.create",
@@ -209,7 +209,7 @@ fn stdio_tools_work_without_the_app_and_merge_with_a_concurrent_ui_edit() {
     let doc_id = created_doc["content_id"].as_str().unwrap();
     let postit_id = created_postit["content_id"].as_str().unwrap();
     assert_eq!(delta.docs.len(), 3);
-    assert_eq!(opened.contents[doc_id].text(), "From MCP");
+    assert_eq!(opened.contents[doc_id].text(), "Gift wrap options");
     assert_eq!(opened.contents[postit_id].text(), "Hello\nfrom MCP");
     let connection_id = edge["connection_id"].as_str().unwrap();
     let connection = opened
@@ -265,7 +265,7 @@ fn doc_patch_from_older_heads_keeps_the_ui_edit_and_moves_the_requested_block() 
     let initial = mcp.tool("doc.read", json!({"doc_id":id}));
     let base = mcp.tool(
         "doc.patch",
-        json!({"doc_id":id,"base_heads":initial["heads"],"author":"Test writer","ops":[
+        json!({"doc_id":id,"base_heads":initial["heads"],"author":"Jun","ops":[
             {"op":"insert","block_type":"decision","text":"third"},
             {"op":"insert","block_type":"callout","text":"second"},
             {"op":"insert","block_type":"paragraph","text":"first"}
@@ -303,7 +303,7 @@ fn doc_patch_from_older_heads_keeps_the_ui_edit_and_moves_the_requested_block() 
     );
     assert_eq!(patched["blocks"][0]["id"], third);
     assert_eq!(patched["blocks"][0]["attrs"]["status"], "proposed");
-    assert_eq!(patched["blocks"][0]["attrs"]["author"], "Test writer");
+    assert_eq!(patched["blocks"][0]["attrs"]["author"], "Jun");
     assert_eq!(patched["blocks"][1]["text"], "first from UI");
     assert_eq!(patched["blocks"][2]["text"], "MCP");
     assert_eq!(mcp.tool("doc.read", json!({"doc_id":id})), patched);
@@ -336,12 +336,12 @@ fn agents_can_format_comment_on_and_report_presence_in_a_document() {
 
     let thread = mcp.tool(
         "doc.comment",
-        json!({"anchor":{"document":id,"block":block,"quote":"🦀"},"body":"A note"}),
+        json!({"anchor":{"document":id,"block":block,"quote":"🦀"},"body":"Maya: is the crab on brand?"}),
     );
     let thread_id = thread["thread_id"].as_str().unwrap();
     mcp.tool(
         "doc.reply",
-        json!({"doc_id":id,"thread_id":thread_id,"body":"A reply"}),
+        json!({"doc_id":id,"thread_id":thread_id,"body":"Jun: yes, keep it"}),
     );
     mcp.tool(
         "doc.resolve",
@@ -349,13 +349,16 @@ fn agents_can_format_comment_on_and_report_presence_in_a_document() {
     );
     let read = mcp.tool("doc.read", json!({"doc_id":id}));
     assert_eq!(read["threads"][0]["resolved"], true);
-    assert_eq!(read["threads"][0]["messages"][1]["body"], "A reply");
+    assert_eq!(
+        read["threads"][0]["messages"][1]["body"],
+        "Jun: yes, keep it"
+    );
     assert_eq!(read["threads"][0]["excerpt"], "🦀");
 
     let presence = mcp.tool("doc.set_presence", json!({
-        "doc_id":id,"session_id":"agent-session","writer_name":"Test writer","block_id":block,"anchor":1,"head":2
+        "doc_id":id,"session_id":"agent-session","writer_name":"Jun","block_id":block,"anchor":1,"head":2
     }));
-    assert_eq!(presence["cursors"][0]["writer_name"], "Test writer");
+    assert_eq!(presence["cursors"][0]["writer_name"], "Jun");
     assert_eq!(mcp.tool("doc.presence", json!({"doc_id":id})), presence);
     assert_eq!(
         mcp.tool("doc.read", json!({"doc_id":id}))["heads"],
@@ -466,15 +469,18 @@ fn agents_list_create_rename_pin_and_archive_boards() {
     assert!(launch["archived_at"].is_null());
     assert!(launch["updated_at"].as_i64().unwrap() > 0);
 
-    let created = mcp.tool("boards.create", json!({"title": "  Roadmap "}));
+    let created = mcp.tool("boards.create", json!({"title": "  Summer sale launch "}));
     let id = created["board_id"].as_str().unwrap().to_owned();
-    assert_eq!(created["title"], "Roadmap");
+    assert_eq!(created["title"], "Summer sale launch");
     assert_eq!(created["node_count"], 0);
     let untitled = mcp.tool("boards.create", json!({}));
     assert_eq!(untitled["title"], "Untitled board");
 
-    let renamed = mcp.tool("boards.rename", json!({"board_id": id, "title": "Q3 plan"}));
-    assert_eq!(renamed["title"], "Q3 plan");
+    let renamed = mcp.tool(
+        "boards.rename",
+        json!({"board_id": id, "title": "Peak season retro"}),
+    );
+    assert_eq!(renamed["title"], "Peak season retro");
     let pinned = mcp.tool("boards.pin", json!({"board_id": id, "pinned": true}));
     assert_eq!(pinned["pinned"], true);
     let archived = mcp.tool("boards.archive", json!({"board_id": id}));
@@ -486,7 +492,7 @@ fn agents_list_create_rename_pin_and_archive_boards() {
     // Board tools take an explicit board_id; omitting it keeps the board the person last opened.
     let read = mcp.tool("board.read", json!({"board_id": id}));
     assert_eq!(read["board_id"], id.as_str());
-    assert_eq!(read["title"], "Q3 plan");
+    assert_eq!(read["title"], "Peak season retro");
     assert_eq!(
         mcp.tool("board.read", json!({}))["board_id"],
         launch_id.as_str()

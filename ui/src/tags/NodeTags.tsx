@@ -6,7 +6,7 @@ import { TagInput } from './TagInput'
 export type NodeTagsProps = {
   /** Content id of the doc or post-it; tags are stored on it. */
   contentId: string
-  /** Name used in labels, e.g. "Project notes". */
+  /** Name used in labels, e.g. "Launch checklist". */
   title: string
   /** The active tags of this node. */
   tags: readonly TagRef[]

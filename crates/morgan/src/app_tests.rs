@@ -138,31 +138,31 @@ fn the_switcher_creates_edits_and_opens_boards_and_the_last_opened_one_comes_bac
     let (_dir, state) = state();
     let launch = open_board_snapshot(&state, None).unwrap().board_id;
 
-    let roadmap = state.create_board("Roadmap".to_owned()).unwrap();
+    let summer_sale = state.create_board("Summer sale launch".to_owned()).unwrap();
     let renamed = state
-        .rename_board(roadmap.board_id.clone(), "Q3".to_owned())
+        .rename_board(summer_sale.board_id.clone(), "Peak season retro".to_owned())
         .unwrap();
     let pinned = state
-        .set_board_pinned(roadmap.board_id.clone(), true)
+        .set_board_pinned(summer_sale.board_id.clone(), true)
         .unwrap();
     let archived = state
-        .set_board_archived(roadmap.board_id.clone(), true)
+        .set_board_archived(summer_sale.board_id.clone(), true)
         .unwrap();
-    assert_eq!(renamed.title, "Q3");
+    assert_eq!(renamed.title, "Peak season retro");
     assert!(pinned.pinned);
     assert!(archived.archived_at.is_some());
     assert_eq!(state.list_boards().unwrap().len(), 2);
 
-    let opened = state.open_board(roadmap.board_id.clone()).unwrap();
-    assert_eq!(opened.board_id, roadmap.board_id);
+    let opened = state.open_board(summer_sale.board_id.clone()).unwrap();
+    assert_eq!(opened.board_id, summer_sale.board_id);
     assert_eq!(
         state.open_default_board().unwrap().board_id,
-        roadmap.board_id
+        summer_sale.board_id
     );
-    assert_ne!(launch, roadmap.board_id);
+    assert_ne!(launch, summer_sale.board_id);
     assert!(
         state
-            .rename_board(roadmap.board_id, "  ".to_owned())
+            .rename_board(summer_sale.board_id, "  ".to_owned())
             .is_err()
     );
 }
@@ -171,7 +171,7 @@ fn the_switcher_creates_edits_and_opens_boards_and_the_last_opened_one_comes_bac
 fn the_change_seq_moves_on_board_writes_and_not_on_reads() {
     let (_dir, state) = state();
     let before = state.latest_change_seq().unwrap();
-    let board = state.create_board("Roadmap".to_owned()).unwrap();
+    let board = state.create_board("Summer sale launch".to_owned()).unwrap();
     let after_create = state.latest_change_seq().unwrap();
     assert!(after_create > before);
 
@@ -216,7 +216,10 @@ fn place_content_adds_a_node_for_the_same_content_and_counts_its_boards() {
         .unwrap()
         .remove(0)
         .content_id;
-    let other = state.create_board("Other".to_owned()).unwrap().board_id;
+    let other = state
+        .create_board("Checkout redesign".to_owned())
+        .unwrap()
+        .board_id;
 
     let placed = state.place_content(other.clone(), doc.clone()).unwrap();
     assert_eq!(placed.content_id, doc);
@@ -289,7 +292,7 @@ fn runtime() -> tokio::runtime::Runtime {
 #[test]
 fn joining_a_session_gives_its_stored_snapshot_first() {
     let (_dir, state) = state();
-    let session = state.create_session("Agent".to_owned()).unwrap();
+    let session = state.create_session("Copy assistant".to_owned()).unwrap();
     let subscription = state.join_session(&session.id).unwrap();
     let snapshot = serde_json::to_value(&subscription.snapshot).unwrap();
     assert_eq!(snapshot["type"], "snapshot");
@@ -305,7 +308,7 @@ fn a_scripted_run_streams_to_a_joined_subscriber_in_order_and_is_stored() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(&dir.path().join("morgan.sqlite3")).unwrap();
     let state = app_state(store, settings::Env::default());
-    let session = state.create_session("Agent".to_owned()).unwrap();
+    let session = state.create_session("Copy assistant".to_owned()).unwrap();
     runtime().block_on(async {
         let mut subscription = state.join_session(&session.id).unwrap();
         state

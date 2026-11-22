@@ -21,8 +21,8 @@ fn save_board_with(store: &mut Store, title: &str, kind: NodeKind, text: &str) -
 fn lists_untagged_boards_docs_and_post_its_boards_first() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
-    let (board, doc) = save_board_with(&mut store, "Orders", NodeKind::Doc, "Q3 notes");
-    let (_, post_it) = save_board_with(&mut store, "Other", NodeKind::PostIt, "call bank");
+    let (board, doc) = save_board_with(&mut store, "Orders", NodeKind::Doc, "Peak season notes");
+    let (_, post_it) = save_board_with(&mut store, "Other", NodeKind::PostIt, "call the courier");
 
     let items = store.untagged_items().unwrap();
     let kinds: Vec<&str> = items.iter().map(|item| item.target_kind.as_str()).collect();
@@ -35,12 +35,12 @@ fn lists_untagged_boards_docs_and_post_its_boards_first() {
     assert!(
         items
             .iter()
-            .any(|item| item.target_id == doc && item.title == "Q3 notes")
+            .any(|item| item.target_id == doc && item.title == "Peak season notes")
     );
     assert!(
         items
             .iter()
-            .any(|item| item.target_id == post_it && item.title == "call bank")
+            .any(|item| item.target_id == post_it && item.title == "call the courier")
     );
 }
 
@@ -48,7 +48,7 @@ fn lists_untagged_boards_docs_and_post_its_boards_first() {
 fn tagging_takes_an_item_out_and_removing_the_tag_puts_it_back() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
-    let (board, _) = save_board_with(&mut store, "Orders", NodeKind::Doc, "Q3 notes");
+    let (board, _) = save_board_with(&mut store, "Orders", NodeKind::Doc, "Peak season notes");
     let tag = store.create_tag(None, "catalog").unwrap();
 
     store.apply_tag(&board, &tag).unwrap();
@@ -74,7 +74,7 @@ fn tagging_takes_an_item_out_and_removing_the_tag_puts_it_back() {
 fn an_item_whose_only_tag_is_archived_is_untagged() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
-    let (board, _) = save_board_with(&mut store, "Orders", NodeKind::Doc, "Q3 notes");
+    let (board, _) = save_board_with(&mut store, "Orders", NodeKind::Doc, "Peak season notes");
     let tag = store.create_tag(None, "old").unwrap();
     store.apply_tag(&board, &tag).unwrap();
     store.archive_tag(&tag).unwrap();

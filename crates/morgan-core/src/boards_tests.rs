@@ -15,7 +15,7 @@ fn boards_are_created_renamed_pinned_and_archived_as_board_fields() {
     let seeded = store.open_default_board().unwrap();
     let seeded_id = seeded.board.id().to_owned();
     let created_id = store
-        .create_board("  Roadmap  ")
+        .create_board("  Summer sale launch  ")
         .unwrap()
         .board
         .id()
@@ -27,14 +27,14 @@ fn boards_are_created_renamed_pinned_and_archived_as_board_fields() {
     assert_eq!(seeded_summary.title, "My board");
     assert_eq!(seeded_summary.node_count, 2);
     let created = store.board_summary(&created_id).unwrap();
-    assert_eq!(created.title, "Roadmap");
+    assert_eq!(created.title, "Summer sale launch");
     assert!(!created.pinned);
     assert_eq!(created.archived_at, None);
     assert_eq!(created.node_count, 0);
     assert!(created.updated_at > 0);
 
     store
-        .edit_board(&created_id, |board| board.set_title("  Q3 plan "))
+        .edit_board(&created_id, |board| board.set_title("  Peak season retro "))
         .unwrap();
     store
         .edit_board(&created_id, |board| board.set_pinned(true))
@@ -43,7 +43,7 @@ fn boards_are_created_renamed_pinned_and_archived_as_board_fields() {
         .edit_board(&created_id, |board| board.set_archived(true))
         .unwrap();
     let archived = store.board_summary(&created_id).unwrap();
-    assert_eq!(archived.title, "Q3 plan");
+    assert_eq!(archived.title, "Peak season retro");
     assert!(archived.pinned);
     assert!(archived.archived_at.is_some());
     assert!(archived.updated_at >= created.updated_at);
@@ -57,14 +57,19 @@ fn boards_are_created_renamed_pinned_and_archived_as_board_fields() {
     drop(store);
     let reopened = Store::open(&dir.path().join("store.sqlite")).unwrap();
     let after = reopened.board_summary(&created_id).unwrap();
-    assert_eq!(after.title, "Q3 plan");
+    assert_eq!(after.title, "Peak season retro");
     assert!(after.pinned);
 }
 
 #[test]
 fn a_refused_board_edit_stores_nothing() {
     let (_dir, mut store) = store();
-    let id = store.create_board("Notes").unwrap().board.id().to_owned();
+    let id = store
+        .create_board("Checkout redesign")
+        .unwrap()
+        .board
+        .id()
+        .to_owned();
 
     let refused = store.edit_board(&id, |board| {
         board.set_pinned(true)?;
@@ -78,7 +83,12 @@ fn a_refused_board_edit_stores_nothing() {
 #[test]
 fn an_empty_title_is_refused_and_leaves_the_title() {
     let (_dir, mut store) = store();
-    let id = store.create_board("Notes").unwrap().board.id().to_owned();
+    let id = store
+        .create_board("Checkout redesign")
+        .unwrap()
+        .board
+        .id()
+        .to_owned();
 
     let refused = store.edit_board(&id, |board| board.set_title("   "));
 
@@ -87,7 +97,7 @@ fn an_empty_title_is_refused_and_leaves_the_title() {
         store.create_board(""),
         Err(Error::InvalidBoardEdit(_))
     ));
-    assert_eq!(store.board_summary(&id).unwrap().title, "Notes");
+    assert_eq!(store.board_summary(&id).unwrap().title, "Checkout redesign");
 }
 
 #[test]
@@ -120,13 +130,18 @@ fn only_boards_are_listed_or_edited() {
 fn the_last_opened_board_is_the_one_the_app_opens_next() {
     let (_dir, mut store) = store();
     let launch_board = store.open_default_board().unwrap().board.id().to_owned();
-    let roadmap = store.create_board("Roadmap").unwrap().board.id().to_owned();
+    let summer_sale = store
+        .create_board("Summer sale launch")
+        .unwrap()
+        .board
+        .id()
+        .to_owned();
 
-    store.set_last_opened(&roadmap).unwrap();
+    store.set_last_opened(&summer_sale).unwrap();
 
     assert_eq!(
         store.open_default_board().unwrap().board.id(),
-        roadmap.as_str()
+        summer_sale.as_str()
     );
     store.set_last_opened(&launch_board).unwrap();
     assert_eq!(
@@ -138,10 +153,10 @@ fn the_last_opened_board_is_the_one_the_app_opens_next() {
 #[test]
 fn archiving_keeps_nodes_and_their_content() {
     let (_dir, mut store) = store();
-    let mut opened = store.create_board("Scratch").unwrap();
+    let mut opened = store.create_board("Returns and exchanges flow").unwrap();
     let id = opened.board.id().to_owned();
     opened
-        .create_node(NodeKind::PostIt, "keep me", 0.0, 0.0)
+        .create_node(NodeKind::PostIt, "Restock the linen napkins", 0.0, 0.0)
         .unwrap();
     store.save(&mut opened).unwrap();
 
@@ -239,7 +254,7 @@ fn a_duplicate_shares_docs_copies_notes_and_keeps_layout_under_new_ids_with_the_
     assert_eq!(store.tags_of(&id).unwrap().len(), 1);
     // The copy is a board of its own: renaming it leaves the original alone.
     store
-        .edit_board(&copy.id, |board| board.set_title("Renamed"))
+        .edit_board(&copy.id, |board| board.set_title("Peak season retro"))
         .unwrap();
     assert_eq!(store.board_summary(&id).unwrap().title, "My board");
 }

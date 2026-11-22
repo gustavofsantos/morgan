@@ -296,7 +296,7 @@ fn tags_survive_a_restart_of_the_server() {
     let doc = {
         let mut mcp = Mcp::spawn(dir.path());
         let tag = tag_id(&mcp.tool("tag.create", json!({"name":"kept"})));
-        let doc = new_doc(&mut mcp, "Persisted");
+        let doc = new_doc(&mut mcp, "Returns policy");
         mcp.tool("tag.apply", json!({"target_id":doc,"tag_id":tag}));
         doc
     };
@@ -309,7 +309,7 @@ fn tags_survive_a_restart_of_the_server() {
 fn untagged_lists_items_until_they_get_an_active_tag() {
     let dir = tempfile::tempdir().unwrap();
     let mut mcp = Mcp::spawn(dir.path());
-    let doc = new_doc(&mut mcp, "Loose note");
+    let doc = new_doc(&mut mcp, "Gift wrap idea");
     let untagged_ids = |mcp: &mut Mcp| -> Vec<String> {
         mcp.tool("tags.untagged", json!({}))["items"]
             .as_array()
@@ -397,8 +397,8 @@ fn knowledge_search_finds_items_by_text_tags_kind_and_placement() {
 fn node_create_places_existing_content_on_another_board() {
     let dir = tempfile::tempdir().unwrap();
     let mut mcp = Mcp::spawn(dir.path());
-    let doc = new_doc(&mut mcp, "Shared spec");
-    let other = mcp.tool("boards.create", json!({"title":"Other"}))["board_id"]
+    let doc = new_doc(&mut mcp, "Checkout steps");
+    let other = mcp.tool("boards.create", json!({"title":"Peak season retro"}))["board_id"]
         .as_str()
         .unwrap()
         .to_owned();
@@ -409,7 +409,7 @@ fn node_create_places_existing_content_on_another_board() {
     );
     assert_eq!(placed["content_id"], doc.as_str());
     assert_eq!(placed["board_id"], other.as_str());
-    let found = mcp.tool("knowledge.search", json!({"query":"shared"}));
+    let found = mcp.tool("knowledge.search", json!({"query":"checkout"}));
     assert_eq!(found["items"].as_array().unwrap().len(), 1, "never a copy");
     assert_eq!(found["items"][0]["placements"].as_array().unwrap().len(), 2);
 

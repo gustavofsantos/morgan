@@ -24,7 +24,7 @@ fn open_store(dir: &tempfile::TempDir) -> Store {
 /// A doc on a fresh board, saved. Returns its content id.
 fn save_doc(store: &mut Store, title: &str) -> String {
     let mut opened = OpenedBoard {
-        board: Board::create("Board").unwrap(),
+        board: Board::create("Summer sale launch").unwrap(),
         contents: Default::default(),
     };
     let (_, content_id) = opened.create_node(NodeKind::Doc, title, 0.0, 0.0).unwrap();
@@ -131,11 +131,11 @@ fn watermark(store: &Store) -> i64 {
 fn populate(store: &mut Store) -> (String, String) {
     let catalog = store.create_tag(None, "catalog").unwrap();
     let sku = store.create_tag(Some(&catalog), "sku").unwrap();
-    let travel = store.create_tag(None, "travel").unwrap();
+    let packing = store.create_tag(None, "packing").unwrap();
     let doc = save_doc(store, "Shipment");
-    let postit_doc = save_doc(store, "Trip");
+    let postit_doc = save_doc(store, "Gift boxes");
     store.apply_tag(&doc, &sku).unwrap();
-    store.apply_tag(&postit_doc, &travel).unwrap();
+    store.apply_tag(&postit_doc, &packing).unwrap();
     store.rename_tag(&sku, "SKU").unwrap();
     let orders = store.create_tag(Some(&catalog), "orders").unwrap();
     store.apply_tag(&doc, &orders).unwrap();
@@ -157,7 +157,7 @@ fn watermark_follows_the_log_and_derived_rows_match_the_tree() {
     assert_eq!(
         path_of.len(),
         3,
-        "catalog, orders and travel are active; sku is merged"
+        "catalog, orders and packing are active; sku is merged"
     );
     assert!(path_of.contains(&"catalog/orders"));
     // The item tagged with the merged `sku` resolves to `orders`.
@@ -208,7 +208,7 @@ fn incremental_catch_up_after_each_step_matches_a_rebuild() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
     let parent = store.create_tag(None, "ops").unwrap();
-    let doc = save_doc(&mut store, "Runbook");
+    let doc = save_doc(&mut store, "Returns policy");
     store.apply_tag(&doc, &parent).unwrap();
     store.catch_up_index().unwrap();
 
@@ -255,7 +255,7 @@ fn compaction_keeps_the_index_correct() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
     let tag = store.create_tag(None, "churn").unwrap();
-    let doc = save_doc(&mut store, "Busy");
+    let doc = save_doc(&mut store, "Launch checklist");
     store.catch_up_index().unwrap();
 
     store.apply_tag(&doc, &tag).unwrap();
@@ -301,7 +301,7 @@ fn a_second_process_sees_writes_after_catching_up() {
     let mut writer = Store::open(&path).unwrap();
     let mut reader = Store::open(&path).unwrap();
     let tag = writer.create_tag(None, "shared").unwrap();
-    let doc = save_doc(&mut writer, "Shared");
+    let doc = save_doc(&mut writer, "Checkout steps");
     writer.apply_tag(&doc, &tag).unwrap();
 
     // The reader has never indexed anything; its first query catches up on the writer's rows.

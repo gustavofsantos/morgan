@@ -33,7 +33,7 @@ fn settings() -> Settings {
 
 fn prompt() -> Prompt {
     Prompt {
-        text: "hi".into(),
+        text: "Which napkins are in stock?".into(),
         attachments: vec![],
     }
 }
@@ -132,14 +132,14 @@ fn the_wire_shape_is_pinned_for_the_ui() {
                 text: "t".into()
             }],
             queued: vec![Prompt {
-                text: "next".into(),
+                text: "Then draft the copy".into(),
                 attachments: vec![]
             }],
         }),
         json!({
             "type": "snapshot", "state": "stopped", "items": [{"Notice": "n"}],
             "partial": [{"item_id": "a", "text": "t"}],
-            "queued": [{"text": "next", "attachments": []}]
+            "queued": [{"text": "Then draft the copy", "attachments": []}]
         })
     );
 }
@@ -171,11 +171,11 @@ async fn joining_mid_stream_replays_the_partial_text_then_continues_without_repe
     let mut provider = ScriptedProvider::new(
         "c",
         [vec![
-            delta("he"),
-            delta("llo"),
-            delta(" wor"),
-            delta("ld"),
-            text_item("hello world"),
+            delta("li"),
+            delta("nen"),
+            delta(" nap"),
+            delta("kins"),
+            text_item("linen napkins"),
             Ok(ProviderEvent::Completed),
         ]],
     );
@@ -220,7 +220,7 @@ async fn joining_mid_stream_replays_the_partial_text_then_continues_without_repe
         partial,
         [PartialText {
             item_id: "a".into(),
-            text: "hello wor".into()
+            text: "linen nap".into()
         }]
     );
     let events = drain(&mut subscription, &hub, &id).await;
@@ -230,7 +230,7 @@ async fn joining_mid_stream_replays_the_partial_text_then_continues_without_repe
             text.push_str(more);
         }
     }
-    assert_eq!(text, "hello world");
+    assert_eq!(text, "linen napkins");
     assert_eq!(indexes(&events), [1]);
     assert!(matches!(
         events.last(),
@@ -244,7 +244,7 @@ async fn joining_mid_stream_replays_the_partial_text_then_continues_without_repe
 async fn an_item_stored_but_not_yet_published_is_delivered_once_with_no_reasoning_bytes() {
     let (_dir, mut store, reader, id, hub) = setup();
     let reasoning = Reasoning {
-        summary: Some("thinking".into()),
+        summary: Some("Checking stock".into()),
         replay: Some(ReasoningReplay {
             connection_id: "c".into(),
             bytes: vec![9, 9, 9],
@@ -321,7 +321,7 @@ fn text_that_completed_after_registering_is_not_shown_twice() {
         &id,
         AgentEvent::TextDelta {
             item_id: "b".into(),
-            text: "next".into(),
+            text: "Then draft the copy".into(),
         },
     );
     let SessionEvent::Snapshot { partial, .. } = hub.join(&reader, &id).unwrap().snapshot else {
@@ -331,7 +331,7 @@ fn text_that_completed_after_registering_is_not_shown_twice() {
         partial,
         [PartialText {
             item_id: "b".into(),
-            text: "next".into()
+            text: "Then draft the copy".into()
         }]
     );
 }
@@ -419,24 +419,27 @@ fn queued_follow_ups_reach_a_late_joiner_until_they_start_or_are_cancelled() {
     hub.publish(
         &id,
         AgentEvent::FollowUpQueued {
-            prompt: queued("one"),
+            prompt: queued("Price the aprons"),
         },
     );
     hub.publish(
         &id,
         AgentEvent::FollowUpQueued {
-            prompt: queued("two"),
+            prompt: queued("Photograph the bowls"),
         },
     );
-    assert_eq!(queued_of(&hub, &reader, &id), ["one", "two"]);
+    assert_eq!(
+        queued_of(&hub, &reader, &id),
+        ["Price the aprons", "Photograph the bowls"]
+    );
 
     hub.publish(&id, AgentEvent::FollowUpStarted);
-    assert_eq!(queued_of(&hub, &reader, &id), ["two"]);
+    assert_eq!(queued_of(&hub, &reader, &id), ["Photograph the bowls"]);
 
     hub.publish(
         &id,
         AgentEvent::FollowUpCancelled {
-            prompt: queued("two"),
+            prompt: queued("Photograph the bowls"),
         },
     );
     assert!(queued_of(&hub, &reader, &id).is_empty());

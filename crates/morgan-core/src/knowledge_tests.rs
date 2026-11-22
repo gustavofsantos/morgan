@@ -11,7 +11,7 @@ fn open_store(dir: &tempfile::TempDir) -> Store {
 /// A saved board with one node per `(kind, text)`. Returns (board id, content ids).
 fn save_board(store: &mut Store, nodes: &[(NodeKind, &str)]) -> (String, Vec<String>) {
     let mut opened = OpenedBoard {
-        board: Board::create("Board").unwrap(),
+        board: Board::create("Summer sale launch").unwrap(),
         contents: Default::default(),
     };
     let ids = nodes
@@ -46,7 +46,10 @@ fn lists_every_active_item_with_tags_and_placements() {
     let mut store = open_store(&dir);
     let (board, items) = save_board(
         &mut store,
-        &[(NodeKind::Doc, "Plan"), (NodeKind::PostIt, "idea")],
+        &[
+            (NodeKind::Doc, "Launch checklist"),
+            (NodeKind::PostIt, "gift wrap"),
+        ],
     );
     let tag = store.create_tag(None, "ops").unwrap();
     store.apply_tag(&items[0], &tag).unwrap();
@@ -55,7 +58,7 @@ fn lists_every_active_item_with_tags_and_placements() {
     assert_eq!(ids(&all), sorted(vec![&items[0], &items[1]]));
     let plan = all.iter().find(|item| item.content_id == items[0]).unwrap();
     assert_eq!(plan.kind, "doc");
-    assert_eq!(plan.title, "Plan");
+    assert_eq!(plan.title, "Launch checklist");
     assert_eq!(plan.tags.len(), 1);
     assert_eq!(plan.tags[0].path, "ops");
     assert_eq!(plan.placements.len(), 1);
@@ -112,9 +115,9 @@ fn filters_by_kind_text_and_limit() {
     let (_, items) = save_board(
         &mut store,
         &[
-            (NodeKind::Doc, "Orders plan"),
-            (NodeKind::PostIt, "orders idea"),
-            (NodeKind::Doc, "Travel"),
+            (NodeKind::Doc, "Orders checklist"),
+            (NodeKind::PostIt, "orders to pack"),
+            (NodeKind::Doc, "Glossary"),
         ],
     );
 
@@ -159,10 +162,13 @@ fn filters_by_placement_and_archive_state() {
     let mut store = open_store(&dir);
     let (board, items) = save_board(
         &mut store,
-        &[(NodeKind::Doc, "Placed"), (NodeKind::Doc, "Loose")],
+        &[
+            (NodeKind::Doc, "Returns policy"),
+            (NodeKind::Doc, "Product descriptions"),
+        ],
     );
-    let (other, _) = save_board(&mut store, &[(NodeKind::Doc, "Elsewhere")]);
-    // Archive the node of "Loose", so it sits on no board.
+    let (other, _) = save_board(&mut store, &[(NodeKind::Doc, "Checkout steps")]);
+    // Archive the node of "Product descriptions", so it sits on no board.
     store
         .edit_board(&board, |b| {
             let node = b

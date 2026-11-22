@@ -619,9 +619,9 @@ port later: when a prototype is right, it already is the component, and you wire
 
 ### Sample data
 
-Every example in stories, tests and docs belongs to one hypothetical shop, so screens read as a real
-product and nothing leans on a domain the app is not about: **Lumen & Co.**, an online store for
-home goods. Keep it consistent, and keep finance (billing, ledgers, invoices, ERP) out of it.
+Every example and every piece of test data (stories, unit and e2e tests, fixtures, dev seeds, docs)
+belongs to one hypothetical shop, so screens and tests read as a real product: **Lumen & Co.**, an
+online store for home goods. Keep it consistent.
 
 - **People:** Maya (merchandiser, owns product pages), Priya (warehouse operations), Tomás
   (support lead), Jun (storefront developer). Agents work for them: they draft product copy,

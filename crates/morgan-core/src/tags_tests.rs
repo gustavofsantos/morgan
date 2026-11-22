@@ -9,7 +9,7 @@ fn open_store(dir: &tempfile::TempDir) -> Store {
 /// A doc on a fresh board, saved. Returns its content id.
 fn save_doc(store: &mut Store, title: &str) -> String {
     let mut opened = OpenedBoard {
-        board: Board::create("Board").unwrap(),
+        board: Board::create("Summer sale launch").unwrap(),
         contents: Default::default(),
     };
     let (_, content_id) = opened.create_node(NodeKind::Doc, title, 0.0, 0.0).unwrap();
@@ -58,12 +58,12 @@ fn sibling_names_are_unique_case_insensitively_but_cousins_may_repeat() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
     let catalog = store.create_tag(None, "Catalog").unwrap();
-    let travel = store.create_tag(None, "travel").unwrap();
+    let packing = store.create_tag(None, "packing").unwrap();
     store.create_tag(Some(&catalog), "SKU").unwrap();
     assert!(invalid_tag(store.create_tag(None, "catalog")).contains("already exists"));
     assert!(invalid_tag(store.create_tag(Some(&catalog), "sku")).contains("already exists"));
     // The same name under another parent is a different tag.
-    store.create_tag(Some(&travel), "sku").unwrap();
+    store.create_tag(Some(&packing), "sku").unwrap();
 }
 
 #[test]
@@ -124,9 +124,9 @@ fn move_reparents_and_rejects_cycles_and_sibling_clashes() {
 fn archive_hides_the_subtree_and_its_items_but_keeps_their_tag_ids() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
-    let parent = store.create_tag(None, "old-project").unwrap();
+    let parent = store.create_tag(None, "spring-sale").unwrap();
     let child = store.create_tag(Some(&parent), "notes").unwrap();
-    let doc = save_doc(&mut store, "Notes");
+    let doc = save_doc(&mut store, "Launch checklist");
     store.apply_tag(&doc, &child).unwrap();
 
     store.archive_tag(&parent).unwrap();
@@ -186,7 +186,7 @@ fn applying_is_idempotent_and_removing_clears_the_tag() {
     let tag = store.create_tag(None, "urgent").unwrap();
     let board_doc = {
         let mut opened = OpenedBoard {
-            board: Board::create("Board").unwrap(),
+            board: Board::create("Summer sale launch").unwrap(),
             contents: Default::default(),
         };
         let board_id = opened.board.id().to_owned();
@@ -195,7 +195,7 @@ fn applying_is_idempotent_and_removing_clears_the_tag() {
     };
     let post_it = {
         let mut opened = OpenedBoard {
-            board: Board::create("Board").unwrap(),
+            board: Board::create("Summer sale launch").unwrap(),
             contents: Default::default(),
         };
         let (_, content_id) = opened
@@ -242,8 +242,8 @@ fn a_parent_rolls_up_items_of_its_descendants_once_each() {
     let catalog = store.create_tag(None, "catalog").unwrap();
     let sku = store.create_tag(Some(&catalog), "sku").unwrap();
     let orders = store.create_tag(Some(&sku), "orders").unwrap();
-    let both = save_doc(&mut store, "Both");
-    let deep = save_doc(&mut store, "Deep");
+    let both = save_doc(&mut store, "Returns policy");
+    let deep = save_doc(&mut store, "Glossary");
     store.apply_tag(&both, &catalog).unwrap();
     store.apply_tag(&both, &sku).unwrap();
     store.apply_tag(&deep, &orders).unwrap();
@@ -292,12 +292,12 @@ fn tag_ids_for_paths_create_missing_segments_only_when_asked() {
 fn tree_order_is_by_name_ignoring_case() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
-    store.create_tag(None, "beta").unwrap();
-    store.create_tag(None, "Alpha").unwrap();
-    store.create_tag(None, "gamma").unwrap();
+    store.create_tag(None, "bowls").unwrap();
+    store.create_tag(None, "Aprons").unwrap();
+    store.create_tag(None, "candles").unwrap();
     assert_eq!(
         names(&store.tag_tree().unwrap()),
-        vec!["Alpha", "beta", "gamma"]
+        vec!["Aprons", "bowls", "candles"]
     );
 }
 

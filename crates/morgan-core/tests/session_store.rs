@@ -7,7 +7,7 @@ fn sessions_survive_restart_and_index_rebuild_with_ordered_append_only_items() {
     let path = dir.path().join("morgan.sqlite3");
     let mut store = Store::open(&path).unwrap();
     let mut session = store
-        .create_session("Private session", json!({"model": "example"}))
+        .create_session("Product copy for Maya", json!({"model": "example"}))
         .unwrap();
     assert_eq!(
         uuid::Uuid::parse_str(&session.id)

@@ -11,12 +11,19 @@ fn open_store(dir: &tempfile::TempDir) -> Store {
 /// A saved board with a doc and a note. Returns (board, doc node, doc, note node, note).
 fn board_with_doc_and_note(store: &mut Store) -> (String, String, String, String, String) {
     let mut opened = OpenedBoard {
-        board: Board::create("Board").unwrap(),
+        board: Board::create("Summer sale launch").unwrap(),
         contents: Default::default(),
     };
-    let (doc_node, doc) = opened.create_node(NodeKind::Doc, "Spec", 0.0, 0.0).unwrap();
+    let (doc_node, doc) = opened
+        .create_node(NodeKind::Doc, "Checkout steps", 0.0, 0.0)
+        .unwrap();
     let (note_node, note) = opened
-        .create_node(NodeKind::PostIt, "call bank\nabout fees", 400.0, 0.0)
+        .create_node(
+            NodeKind::PostIt,
+            "call the courier\nabout the late parcels",
+            400.0,
+            0.0,
+        )
         .unwrap();
     let board = opened.board.id().to_owned();
     store.save(&mut opened).unwrap();
@@ -66,14 +73,14 @@ fn removed_items_lists_removed_docs_and_notes_newest_first() {
                 node_id: note_node.clone(),
                 content_id: note.clone(),
                 kind: "postit".to_owned(),
-                title: "call bank".to_owned(),
+                title: "call the courier".to_owned(),
                 removed_at: 20,
             },
             RemovedItem {
                 node_id: doc_node.clone(),
                 content_id: doc.clone(),
                 kind: "doc".to_owned(),
-                title: "Spec".to_owned(),
+                title: "Checkout steps".to_owned(),
                 removed_at: 10,
             },
         ]

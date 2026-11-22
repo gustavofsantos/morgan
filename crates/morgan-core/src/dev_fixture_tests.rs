@@ -60,7 +60,7 @@ fn the_small_fixture_has_a_doc_with_every_block_type() {
         .board
         .nodes()
         .into_iter()
-        .find(|node| small.contents[&node.content_id].title() == "Project notes")
+        .find(|node| small.contents[&node.content_id].title() == "Product descriptions")
         .unwrap();
     let types: Vec<_> = small.contents[&notes.content_id]
         .blocks()

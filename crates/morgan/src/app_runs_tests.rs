@@ -69,7 +69,10 @@ fn setup(driver: impl RunDriver) -> (tempfile::TempDir, AppState, String) {
         ..settings::Env::default()
     };
     let state = app_state_with(store, env, Arc::new(driver));
-    let id = state.create_session("Agent".to_owned()).unwrap().id;
+    let id = state
+        .create_session("Copy assistant".to_owned())
+        .unwrap()
+        .id;
     (dir, state, id)
 }
 
@@ -119,7 +122,7 @@ fn a_message_starts_a_run_that_streams_and_completes() {
     runtime().block_on(async {
         let mut subscription = state.join_session(&id).unwrap();
         state
-            .send_session_message(id.clone(), "  hi  ".into())
+            .send_session_message(id.clone(), "  Draft copy for the linen napkins  ".into())
             .unwrap();
         let events = until(&mut subscription, |e| state_is(e, "completed")).await;
         assert!(types(&events).contains(&"text_delta"));
@@ -129,7 +132,10 @@ fn a_message_starts_a_run_that_streams_and_completes() {
         );
     });
     let snapshot = serde_json::to_value(&state.join_session(&id).unwrap().snapshot).unwrap();
-    assert_eq!(snapshot["items"][0]["User"]["text"], "hi");
+    assert_eq!(
+        snapshot["items"][0]["User"]["text"],
+        "Draft copy for the linen napkins"
+    );
 }
 
 #[test]
@@ -196,7 +202,9 @@ fn a_session_without_a_usable_connection_fails_with_the_reason_on_the_stream() {
     let (_dir, state, id) = setup(Unavailable);
     runtime().block_on(async {
         let mut subscription = state.join_session(&id).unwrap();
-        state.send_session_message(id.clone(), "hi".into()).unwrap();
+        state
+            .send_session_message(id.clone(), "Draft copy for the linen napkins".into())
+            .unwrap();
         let events = until(&mut subscription, |e| state_is(e, "failed")).await;
         let error = events.iter().find(|e| e["type"] == "error").unwrap();
         assert_eq!(error["kind"], "signed_out");
@@ -211,7 +219,7 @@ fn an_empty_message_or_an_unknown_session_is_refused() {
     assert!(state.send_session_message(id, "   ".into()).is_err());
     assert!(
         state
-            .send_session_message("missing".into(), "hi".into())
+            .send_session_message("missing".into(), "Draft copy for the linen napkins".into())
             .is_err()
     );
 }
@@ -244,7 +252,7 @@ fn a_session_left_running_by_a_crash_is_interrupted_at_launch_and_can_be_resumed
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("morgan.sqlite3");
     let mut store = Store::open(&path).unwrap();
-    let mut session = store.create_session("Crashed", serde_json::json!({"model": "scripted", "instructions": null, "reasoning_effort": null})).unwrap();
+    let mut session = store.create_session("Restock check", serde_json::json!({"model": "scripted", "instructions": null, "reasoning_effort": null})).unwrap();
     session.state = SessionState::Running;
     store.update_session(&session).unwrap();
     let env = settings::Env {
@@ -370,13 +378,18 @@ fn a_message_sent_while_signed_out_stays_in_the_transcript_and_a_retry_answers_i
     let (_dir, state, id) = setup(driver);
     runtime().block_on(async {
         let mut subscription = state.join_session(&id).unwrap();
-        state.send_session_message(id.clone(), "hi".into()).unwrap();
+        state
+            .send_session_message(id.clone(), "Draft copy for the linen napkins".into())
+            .unwrap();
         let events = until(&mut subscription, |e| state_is(e, "failed")).await;
         assert_eq!(
             types(&events),
             vec!["state", "item_completed", "error", "state"]
         );
-        assert_eq!(events[1]["item"]["User"]["text"], "hi");
+        assert_eq!(
+            events[1]["item"]["User"]["text"],
+            "Draft copy for the linen napkins"
+        );
         assert_eq!(events[2]["kind"], "signed_out");
     });
     assert_eq!(state_of(&state, &id), "failed");
@@ -404,7 +417,7 @@ fn a_message_sent_while_signed_out_stays_in_the_transcript_and_a_retry_answers_i
     let snapshot = serde_json::to_value(&state.join_session(&id).unwrap().snapshot).unwrap();
     let items = snapshot["items"].as_array().unwrap();
     assert_eq!(items.len(), 4);
-    assert_eq!(items[0]["User"]["text"], "hi");
+    assert_eq!(items[0]["User"]["text"], "Draft copy for the linen napkins");
     assert_eq!(
         items[2]["ToolResult"]["outcome"]["Success"],
         json!({"n": 1})
@@ -435,7 +448,7 @@ fn a_run_hands_back_its_final_state_for_the_manager_to_publish_under_its_lock() 
         let mut subscription = state.join_session(&id).unwrap();
         let mut store = Store::open(&dir.path().join("morgan.sqlite3")).unwrap();
         let prompt = Prompt {
-            text: "hi".into(),
+            text: "Draft copy for the linen napkins".into(),
             attachments: Vec::new(),
         };
         let (succeeded, ended) = state
