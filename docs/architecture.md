@@ -151,6 +151,15 @@ same tools as `morgan mcp`. Issues: milestones M3.0 to M3.6 on GitHub. Decisions
   never sees provider continuation bytes. The desktop app delivers them over a Tauri channel
   (`subscribe_session`); the dev bridge serves the same events as server-sent events. The UI applies
   each frame's events together and keeps one update per frame.
+- **The loop's building blocks** (`morgan-agent`). `run::Run` is built from a provider, tools and
+  settings, plus optional control (Stop, queued follow-ups), persistence (each item stored before it
+  is shown) and a request view (what each request sends; compaction plugs in here). It keeps the same
+  invariants however a run ends: Running first and the final state last, every tool call answered,
+  tools run only after the provider confirms the response. A tool never fails a run: unknown tools,
+  non-object arguments and panics become error results the model reads. A run without a prompt
+  continues the stored transcript (Retry); a message that never reached a run (signed out, offline
+  before the request) is still stored. `tools::ToolSet` builds tools from closures and
+  `scripted::Reply` scripts a response for tests and the dev fake model.
 - **Attribution and undo.** Agent writes are CRDT changes tagged with session and turn, with doc
   heads recorded before and after each turn. That feeds the Changes tab and **Revert turn** (approach
   chosen by spike #43).

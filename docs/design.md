@@ -303,10 +303,23 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   cannot load, the CSS orb of `session.css` stays.
 - **Built (M3.2):** the workspace is a fixed panel over the board (`session/SessionWorkspace.tsx`):
   header (name, run status, collapse), transcript (`role="log"`, pinned to the bottom only while the
-  reader is there), composer with Stop run, Send and the plan indicator from the connection. A message
-  sent during a run shows **Queued**; Stop marks it **Cancelled**. Error states: usage limit (Manage
-  usage first), signed out, plan off, lost stream. The activity pane is not built yet (#65, #67).
-  Plain keys typed in the panel never reach the board; Escape collapses and focuses the orb.
+  reader is there), composer with Stop run, Send and the plan indicator from the connection, and the
+  activity pane. A message sent during a run shows **Queued**; Stop marks it **Cancelled**. While a run
+  waits on the model (nothing streaming, no tool running) a muted line reads "‹name› is working…"; it
+  breathes unless motion is reduced. Long text wraps (`pre-wrap`, `overflow-wrap: anywhere`) and never
+  widens the panel. A failed run keeps its message in the transcript and its alert offers the way out
+  by error kind (`session/transcriptView.ts`): usage limit puts **Manage usage** first and offers no
+  retry; signed out offers **Sign in** and **Retry**; plan off **Enable plan usage** and **Retry**;
+  offline or a dropped stream adds "Check your connection, then retry." and **Retry**. Retry runs the
+  stored transcript again with no new message. A lost event stream says to reopen the app.
+  Plain keys typed in the panel never reach the board; Escape collapses and focuses the orb. Page Up
+  and Page Down in the message box scroll the transcript.
+- **Activity pane (M3.2 shell):** 440 px (320 px under 1180 px wide, hidden under 860 px), heading
+  Activity, tabs **Changes** and **Context** (Terminal is M5) with empty panels: "No changes yet" and
+  "No context attached". The arrows switch tabs (wrapping), Home and End jump; the selected tab is the
+  only tab stop and its panel follows it in the focus order. #65 and #67 fill the panels.
+- **Focus order (M3.2):** opening focuses the heading; then Collapse, the message box (Stop and Send
+  when enabled), any alert action before the composer, the selected tab, its panel.
 - **Interrupted (M3.2):** closing the window while a run is active opens a dialog, "A session is
   running" (**Keep running** / **Quit and interrupt**). A quit marks the session Interrupted; its
   caption reads Interrupted and its workspace shows a notice with **Resume**. Nothing resumes by itself.

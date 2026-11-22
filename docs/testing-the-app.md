@@ -32,10 +32,29 @@ uses a temporary directory by default. Use `pnpm telemetry` with that directory 
 
 ## Driving a session run
 
-The app starts runs with `send_session_message` and `stop_session`. For tests with no network, start the bridge with `MORGAN_AGENT_PROVIDER=fake` (dev builds only): the model echoes the prompt as `You said: …`, and a prompt starting with `fail:` ends in a usage-limit error, and one starting with `slow:` streams a long reply (about ten seconds) so you can queue a message and press Stop. `pnpm e2e` sets it for you (`tests/e2e/session-workspace.spec.ts`). Release builds do not contain it; CI greps the release binary. The bridge also has a one-off scripted run. With a session on the board
+The app starts runs with `send_session_message`, `retry_session` (no new message, after a failure) and `stop_session`. For tests with no network, start the bridge with `MORGAN_AGENT_PROVIDER=fake` (dev builds only): the model echoes the prompt as `You said: …`. A prompt's prefix draws another state (the table lives on `FakeDriver` in `crates/morgan/src/app_run_stream.rs`):
+
+| prefix | what happens |
+|---|---|
+| `fail:` | usage-limit error before the request |
+| `signedout:` | signed out before the request |
+| `offline:` | the request cannot reach the model (retryable) |
+| `drop:` | the reply starts, then the stream drops |
+| `slow:` | a long reply (about four seconds), to queue a message and press Stop |
+| `long:` | a very long reply with paragraphs and one 400-character word |
+| `tool:` | a reasoning summary, an `echo` tool call, then an answer |
+
+A retry answers "Picking up where we left off." `pnpm e2e` sets the variable for you (`tests/e2e/session-workspace.spec.ts`). Release builds do not contain it; CI greps the release binary. The bridge also has a one-off scripted run. With a session on the board
 (press S and click), `POST /__morgan_dev/sessions/<session id>/scripted-run` starts a run of that
 session and streams to whoever is subscribed. The orb carries the id in `data-session-id`. The JSON
 body is optional: `text` (the reply), `chunk_chars` (default 4), `delay_ms` between chunks (default
 30) and `prompt`. The bridge also serves the run stream the app gets over a Tauri channel: `POST
 /__morgan_dev/streams/subscribe_session` with `{ "sessionId": ... }` returns server-sent events
 (a `snapshot`, then live events). `tests/e2e/session-stream.spec.ts` shows both.
+
+For a long transcript, `POST /__morgan_dev/sessions/<session id>/seed` with `{ "items": 500 }` (the
+default) appends stored items (questions, reasoning, tool calls and answers) to an idle session;
+reload to see them. `MORGAN_PERF=1 pnpm e2e session-perf` measures opening and scrolling a 500-item
+transcript, streaming at its end, and panning the board with five running orbs (headless Chromium,
+so compare before and after rather than read the numbers as WebView truth); it writes
+`session-perf.json` to the e2e run folder.

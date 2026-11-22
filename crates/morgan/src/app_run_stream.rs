@@ -262,7 +262,7 @@ pub(crate) mod scripted {
     /// | `signedout:` | the run fails as signed out before the request                          |
     /// | `offline:`   | the request cannot reach the model (retryable)                          |
     /// | `drop:`      | the reply starts streaming, then the connection drops                   |
-    /// | `slow:`      | a long reply over about ten seconds, to queue a message and press Stop  |
+    /// | `slow:`      | a long reply over about four seconds, to queue a message and press Stop |
     /// | `long:`      | a very long reply with paragraphs and one unbroken 400-character word  |
     /// | `tool:`      | a reasoning summary, an `echo` tool call, then an answer                |
     ///
