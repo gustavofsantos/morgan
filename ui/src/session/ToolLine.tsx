@@ -6,7 +6,7 @@ import type { toolDisclosureMachine } from './toolDisclosure'
 import { clip, describeTool, formatPayload, partKey, type ToolPart } from './toolLines'
 import type { ToolStatus } from './transcriptView'
 
-const STATUS_LABEL: Record<ToolStatus, string> = { running: 'Running', error: 'Failed', done: 'Done', interrupted: 'Interrupted' }
+const STATUS_LABEL: Record<Exclude<ToolStatus, 'done'>, string> = { running: 'Running', error: 'Failed', interrupted: 'Interrupted' }
 
 type Tools = ActorRefFrom<typeof toolDisclosureMachine>
 
@@ -44,8 +44,8 @@ const isEmpty = (value: unknown) => value === undefined || value === null || (ty
 /**
  * One tool call as one line: what it did, and how it went. Activating the line opens its arguments
  * and result and the Activity view it belongs to. A failed call always shows its error. The line
- * keeps one height and a fixed status slot whatever the status is, so a call that starts, finishes
- * or fails moves nothing around it. Memoized: a streamed frame re-renders none of the lines.
+ * shows a status for running, failed and interrupted calls. Memoized to keep streamed text
+ * updates separate from the tool rows.
  */
 export const ToolLine = memo(function ToolLine({ id, name, args, outcome, status, open, current, full, tools }: Props) {
   const panel = useId()
@@ -64,12 +64,10 @@ export const ToolLine = memo(function ToolLine({ id, name, args, outcome, status
       >
         {open ? <CaretDownIcon size={12} /> : <CaretRightIcon size={12} />}
         <span className="agent-tool-summary">{summary.text}</span>
-        <span className="agent-tool-status" data-outcome={status}>{STATUS_LABEL[status]}</span>
-        {status === 'running' && <i className="agent-tool-progress" aria-hidden="true" />}
+        {status !== 'done' && <span className="agent-tool-status" data-outcome={status}>{STATUS_LABEL[status]}</span>}
       </button>
       {error !== null && (
         <div className="agent-tool-error">
-          <strong>Error</strong>
           <Clipped id={id} part="error" text={error} full={full.error} tools={tools} />
         </div>
       )}

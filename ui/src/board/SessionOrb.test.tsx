@@ -316,6 +316,9 @@ describe('session orb', () => {
 
     it('switches activity tabs with the arrow keys and keeps the tab when reopened', async () => {
       await open()
+      const sidebar = screen.getByRole('button', { name: 'Activity sidebar' })
+      expect(sidebar.getAttribute('aria-expanded')).toBe('false')
+      fireEvent.click(sidebar)
       const changes = screen.getByRole('tab', { name: 'Changes' })
       expect(changes.getAttribute('aria-selected')).toBe('true')
       expect(screen.getByRole('tabpanel').textContent).toContain('No changes yet')
@@ -353,8 +356,8 @@ describe('session orb', () => {
             call('c2', 'doc.patch', { doc_id: 'd1', ops: [{ op: 'replace_text' }, { op: 'archive' }] }), done('c2', { ...checklist, conflicts: [{ block_id: 'b2' }] }),
           ],
         }))
-        expect(line('Read Launch checklist Done').getAttribute('aria-expanded')).toBe('false')
-        expect(line('Edited 2 blocks, 1 conflict Done')).toBeTruthy()
+        expect(line('Read Launch checklist').getAttribute('aria-expanded')).toBe('false')
+        expect(line('Edited 2 blocks, 1 conflict')).toBeTruthy()
         expect(screen.queryByText('Arguments')).toBeNull()
         expect(screen.queryByText('Result')).toBeNull()
       })
@@ -362,7 +365,7 @@ describe('session orb', () => {
       it('opens a line to its arguments and result, and opens the Activity view it belongs to', async () => {
         await open()
         events(snapshot({ state: 'completed', items: [call('c1', 'doc.read', { doc_id: 'd1' }), done('c1', checklist), call('c2', 'postit.create', { x: 1, y: 2, text: 'Check stock' }), done('c2', { node_id: 'n9' })] }))
-        expect(screen.getByRole('tab', { name: 'Changes' }).getAttribute('aria-selected')).toBe('true')
+        expect(screen.queryByRole('tab', { name: 'Changes' })).toBeNull()
         fireEvent.click(line(/^Read Launch checklist/))
         const read = line(/^Read Launch checklist/)
         expect(read.getAttribute('aria-expanded')).toBe('true')
@@ -394,20 +397,18 @@ describe('session orb', () => {
         expect(document.getElementById(read.getAttribute('aria-controls') ?? '')?.hasAttribute('hidden')).toBe(false)
       })
 
-      it('shows a running call as Running without changing the line, then Done in the same place', async () => {
+      it('keeps the same line when a running call finishes and drops the Running label', async () => {
         await open()
         events(snapshot({ state: 'running', items: [{ User: { text: 'Read it', attachments: [] } }, call('c1', 'doc.read', { doc_id: 'd1' })] }), { type: 'tool_started', call_id: 'c1' })
         const running = line('Reading a document Running')
         const status = running.querySelector('.agent-tool-status')
         expect(status?.textContent).toBe('Running')
-        expect(running.querySelector('.agent-tool-progress')?.getAttribute('aria-hidden')).toBe('true')
         fireEvent.click(running)
         expect(screen.getByText('Waiting for the result…')).toBeTruthy()
         events({ type: 'item_completed', index: 2, item: done('c1', checklist) }, { type: 'tool_finished', call_id: 'c1', succeeded: true })
-        const finished = line('Read Launch checklist Done')
+        const finished = line('Read Launch checklist')
         expect(finished).toBe(running)
-        expect(finished.querySelector('.agent-tool-status')).toBe(status)
-        expect(finished.querySelector('.agent-tool-progress')).toBeNull()
+        expect(finished.querySelector('.agent-tool-status')).toBeNull()
         expect(screen.getByText(/"title": "Launch checklist"/)).toBeTruthy()
       })
 

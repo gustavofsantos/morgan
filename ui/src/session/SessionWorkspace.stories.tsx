@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { createRef } from 'react'
+import { createRef, useState } from 'react'
 import { createActor } from 'xstate'
 import { activityTabsMachine } from './activityTabs'
 import type { TurnChanges, TurnSummary } from './changesCore'
 import { changesMachine } from './changesMachine'
 import { composerMachine } from './composer'
+import { ComposerModelControls, type ComposerIntegration, type ComposerModelSelection } from './ComposerModelControls'
 import type { SessionEvent, SessionSubscribe } from './sessionCore'
 import { sessionStreamMachine } from './sessionStream'
 import { SessionWorkspace } from './SessionWorkspace'
@@ -67,6 +68,84 @@ export const Conversation: Story = {
       reply('Three items are still open: the free shipping banner, stock checks for the 12 sale SKUs and whether the warehouse can pack gift notes.'),
     ],
   }])],
+}
+
+const reasoning = {
+  id: 'effort',
+  label: 'Reasoning effort',
+  defaultValue: 'medium',
+  options: [
+    { value: 'low', label: 'Low' },
+    { value: 'medium', label: 'Medium' },
+    { value: 'high', label: 'High' },
+  ],
+}
+
+const composerIntegrations = [
+  {
+    label: 'ChatGPT',
+    models: [
+      { id: 'chatgpt:standard', label: 'GPT Standard', settings: [reasoning] },
+      { id: 'chatgpt:fast', label: 'GPT Fast', settings: [] },
+    ],
+  },
+  {
+    label: 'Local connection',
+    models: [
+      {
+        id: 'local:assistant',
+        label: 'Local Assistant',
+        settings: [
+          { ...reasoning, defaultValue: 'low', options: reasoning.options.slice(0, 2) },
+          {
+            id: 'response-length',
+            label: 'Response length',
+            defaultValue: 'standard',
+            options: [
+              { value: 'short', label: 'Short' },
+              { value: 'standard', label: 'Standard' },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+] satisfies ComposerIntegration[]
+
+function ModelControlsPreview({ modelId, integrations = composerIntegrations }: { modelId: string; integrations?: ComposerIntegration[] }) {
+  const [selection, setSelection] = useState<ComposerModelSelection>({ modelId, settings: {} })
+  return <ComposerModelControls integrations={integrations} selection={selection} onChange={setSelection} />
+}
+
+export const ComposerModelSettings: Story = {
+  ...Conversation,
+  args: { ...unused, title: 'Launch assistant', composerControls: <ModelControlsPreview modelId="chatgpt:standard" /> },
+}
+
+export const ActivityCollapsed: Story = { ...ComposerModelSettings }
+
+export const ActivitySidebar: Story = {
+  ...ComposerModelSettings,
+  loaders: [() => {
+    const parts = workspace([{ type: 'snapshot', state: 'idle', items: [], partial: [], queued: [] }])
+    parts.activity.send({ type: 'SELECT', tab: 'context' })
+    return parts
+  }],
+}
+
+export const ComposerMultipleSettings: Story = {
+  ...ComposerModelSettings,
+  args: { ...ComposerModelSettings.args, composerControls: <ModelControlsPreview modelId="local:assistant" /> },
+}
+
+export const ComposerModelOnly: Story = {
+  ...ComposerModelSettings,
+  args: { ...ComposerModelSettings.args, composerControls: <ModelControlsPreview modelId="chatgpt:fast" /> },
+}
+
+export const ComposerNoModels: Story = {
+  ...ComposerModelSettings,
+  args: { ...ComposerModelSettings.args, composerControls: <ModelControlsPreview modelId="" integrations={[]} /> },
 }
 
 /** Mid-run: a partial answer is streaming and a follow-up waits in the queue. */
@@ -278,17 +357,50 @@ const boardEdits: TurnChanges['items'][number] = {
   ],
 }
 
+export const GroupedToolsAndEditDiff: Story = {
+  args: {
+    ...unused,
+    title: 'Launch assistant',
+    editPreviews: { 'edit-checklist': { title: 'Launch checklist', turn: 1, added: 1, removed: 1 } },
+  },
+  loaders: [() => {
+    const parts = workspace([{
+      type: 'snapshot', state: 'completed', partial: [], queued: [],
+      items: [
+        { User: prompt('Update the stock deadline on the launch checklist.') },
+        call('search-checklist', 'knowledge.search', { query: 'launch checklist' }),
+        done('search-checklist', { items: [{ title: 'Launch checklist' }] }),
+        call('read-checklist', 'doc.read', { doc_id: 'doc-launch' }),
+        done('read-checklist', { title: 'Launch checklist' }),
+        reply('I’ll make the stock deadline explicit.', 'plan'),
+        call('edit-checklist', 'doc.patch', { doc_id: 'doc-launch', ops: [{ op: 'replace_text' }] }),
+        done('edit-checklist', { conflicts: [] }),
+        reply('The launch checklist now calls for ordering stock today.', 'finished'),
+      ],
+    }], { turns: [{ turn: 1, docs: 1 }], changes: { 1: edited(1, [{ ...launchChecklist, edits: launchChecklist.edits.slice(0, 1) }]) } })
+    return parts
+  }],
+}
+
 /** The Changes tab for the newest turn: block-level diffs with markers, then board edits. */
 export const ChangesTab: Story = {
   args: unused,
-  loaders: [() => workspace(
-    [{ type: 'snapshot', state: 'completed', partial: [], queued: [], items: [{ User: prompt('Tidy the launch checklist.') }, reply('Done.')] }],
-    { turns: [{ turn: 2, docs: 2 }, { turn: 1, docs: 1 }], changes: { 2: edited(2, [launchChecklist, boardEdits]), 1: edited(1, [{ ...launchChecklist, edits: launchChecklist.edits.slice(0, 1) }]) } },
-  )],
+  loaders: [() => {
+    const parts = workspace(
+      [{ type: 'snapshot', state: 'completed', partial: [], queued: [], items: [{ User: prompt('Tidy the launch checklist.') }, reply('Done.')] }],
+      { turns: [{ turn: 2, docs: 2 }, { turn: 1, docs: 1 }], changes: { 2: edited(2, [launchChecklist, boardEdits]), 1: edited(1, [{ ...launchChecklist, edits: launchChecklist.edits.slice(0, 1) }]) } },
+    )
+    parts.activity.send({ type: 'SELECT', tab: 'changes' })
+    return parts
+  }],
 }
 
 /** Nothing changed yet: the empty state says what will show here. */
 export const ChangesEmpty: Story = {
   args: unused,
-  loaders: [() => workspace([{ type: 'snapshot', state: 'idle', items: [], partial: [], queued: [] }])],
+  loaders: [() => {
+    const parts = workspace([{ type: 'snapshot', state: 'idle', items: [], partial: [], queued: [] }])
+    parts.activity.send({ type: 'SELECT', tab: 'changes' })
+    return parts
+  }],
 }

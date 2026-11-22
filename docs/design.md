@@ -142,6 +142,7 @@ Phosphor is MIT licensed (© 2020-2024 Phosphor Icons). Keep the licence comment
 | Full screen                          | `corners-out`       |
 | Close                                | `x`                 |
 | Search / open launcher               | `magnifying-glass`  |
+| Toggle the Activity sidebar          | `sidebar` (mirrored) |
 | Tree row, tool call collapsed / expanded | `caret-right` / `caret-down` |
 | Go to / send                         | `arrow-right`       |
 | More options                         | `dots-three`        |
@@ -304,8 +305,10 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
 - **Built (M3.2):** the workspace is a fixed panel over the board (`session/SessionWorkspace.tsx`):
   header (name, run status, collapse), transcript (`role="log"`, pinned to the bottom only while the
   reader is there), composer with Stop run, Send and the plan indicator from the connection, and the
-  activity pane. A message sent during a run shows **Queued**; Stop marks it **Cancelled**. While a run
-  waits on the model (nothing streaming, no tool running) a muted line reads "‹name› is working…"; it
+  activity pane. User messages appear in right-aligned bubbles, and assistant replies stay aligned
+  left. Messages have no visible speaker heading. A message sent during a run shows **Queued**.
+  Stop marks it **Cancelled**. While a run waits on the model (nothing streaming, no tool running),
+  a muted line reads "‹name› is working…". It
   breathes unless motion is reduced. Long text wraps (`pre-wrap`, `overflow-wrap: anywhere`) and never
   widens the panel. A failed run keeps its message in the transcript and its alert offers the way out
   by error kind (`session/transcriptView.ts`): usage limit puts **Manage usage** first and offers no
@@ -315,16 +318,13 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   stored transcript again with no new message. A lost event stream says to reopen the app.
   Plain keys typed in the panel never reach the board; Escape collapses and focuses the orb. Page Up
   and Page Down in the message box scroll the transcript.
-- **Tool calls (M3.3):** every call is one 34 px line in the transcript, a disclosure `button`: caret
-  (`caret-right` / `caret-down`, 12 px), a summary, and a status slot fixed at 76 px (Running, Done,
-  Failed, Interrupted), so a call that starts, finishes or fails moves nothing (the line's height, the
-  slot's width and the summary's left edge are the same in every status). The summary is words, not a
-  tool name: "Read Launch checklist", "Edited 2 blocks, 1 conflict", "Added a post-it: Check stock",
-  "Connected two nodes" (`session/toolLines.ts`). It is in the present tense ("Reading a document")
-  until the call is done, so a failed or interrupted call never claims success. A tool the app has no
-  words for shows its name. Titles and names inside a summary are other people's or the model's text:
-  one line, cut at 60 characters, never markup. A running call draws a 2 px sweep on the line's bottom
-  edge, out of the flow (still, not moving, under reduced motion). A failed call shows its error under
+- **Tool calls (M3.3):** consecutive completed background calls fold into a collapsed “N tool calls”
+  disclosure. Edits, running calls, and failed or interrupted calls stay visible. The
+  GroupedToolsAndEditDiff story shows an edit as a visible row with addition and deletion counts.
+  Activating it opens Changes on the fixture’s turn. Tool calls and groups use compact, borderless
+  disclosure rows with a caret and a short summary, such as “Read Launch checklist.” Running, failed
+  and interrupted calls have a status label. A successful call uses past tense. Titles and names stay
+  on one line and are cut at 60 characters. A failed call shows its error under
   the line without opening it. **Activating** a line (click, Enter or Space) opens or closes its block
   (**Arguments**, then **Result**), marks the line `aria-current="true"` and selects the Activity tab
   it belongs to: edits open Changes, reads open Context, and a call with no matching view leaves the
@@ -335,19 +335,20 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   are shown in full live in the workspace machine (`toolDisclosure`), so collapsing keeps them. Stories:
   Session/SessionWorkspace draws ToolCalls, ToolCallRunning, ToolCallFailed, ToolCallInterrupted,
   ToolCallLong and ToolCallOpen.
-- **Activity pane (M3.2 shell):** 440 px (320 px under 1180 px wide, hidden under 860 px), heading
-  Activity, tabs **Changes** and **Context** (Terminal is M5) with empty panels: "No changes yet" and
-  "No context attached". The arrows switch tabs (wrapping), Home and End jump; the selected tab is the
-  only tab stop and its panel follows it in the focus order. #65 and #67 fill the panels.
-- **Focus order (M3.2):** opening focuses the heading; then Collapse, the message box (Stop and Send
-  when enabled), any alert action before the composer, the selected tab, its panel.
+- **Activity pane:** heading Activity and tabs **Changes** and **Context** (Terminal is M5). Empty
+  panels show "No changes yet" and "No context attached". The arrow keys switch tabs and wrap at
+  the ends. Home and End select the first and last tabs. The selected tab is the only tab stop in
+  the tab list, and its panel follows it in the focus order.
+- **Focus order (M3.2):** opening focuses the heading. Tab reaches Collapse, the Activity toggle,
+  transcript controls and alerts, the composer, and the Activity tabs when open.
 - **Stories:** Session/SessionWorkspace draws Empty, Conversation, Running, WaitingOnModel,
   Interrupted, UsageLimit, Offline, SignedOut, LongMessage and ConnectionLost.
 - **Interrupted (M3.2):** closing the window while a run is active opens a dialog, "A session is
   running" (**Keep running** / **Quit and interrupt**). A quit marks the session Interrupted; its
   caption reads Interrupted and its workspace shows a notice with **Resume**. Nothing resumes by itself.
-- The expanded workspace uses a 12 px radius, a `border-strong` edge and two panes. The transcript
-  scrolls above a pinned composer. The 440 px activity pane shows Changes, Terminal or Context.
+- The expanded workspace uses a 12 px radius, a `border-strong` edge and a compact header. The
+  transcript and pinned composer share a centered reading column. The right Activity sidebar
+  shows Changes or Context.
   Transcript tool events open the corresponding activity view. Diffs use line numbers and
   explicit +/− markers alongside addition and removal tints.
 - Click the sphere or activate it with Enter or Space to open it. Collapse or press Escape to
@@ -641,6 +642,24 @@ native *Settings…* menu item. Esc or the close button returns to where you wer
   supplies plan usage information. The usage link opens the system browser.
 - Agents reach Canvas and Storage through `settings.read` and `settings.update`. The app handles
   account authorization and consent.
+
+### Activity sidebar
+
+The Phosphor Sidebar button at the right edge of the header opens Activity, which starts closed.
+On wide windows it docks beside the transcript. On narrow windows it fills the area below the
+header, where the same button returns to the transcript. The selected tab and draft are retained.
+An activity view opened from a tool call also opens the sidebar.
+
+### Composer model controls in Storybook
+
+The composer places a labeled Model selector and the selected model’s settings to the left of Send.
+The model list groups choices by integration. Each setting shows the choices and default provided
+for that model. Switching models starts with the new model’s defaults and keeps the draft. A model
+with no settings shows only the Model selector. An empty catalog shows “No models available.”
+
+Selectors are 32 px high with a `border` outline, a `surface-hover` background on hover, and an
+`accent` focus outline. On narrow layouts, settings wrap and Send keeps its circular 40 px target.
+The Composer stories under Session/SessionWorkspace use sample catalogs and local selection state.
 
 ## Screens and milestones
 

@@ -127,3 +127,12 @@ export function CaretRightIcon({ size }: IconProps) {
 export function CaretDownIcon({ size }: IconProps) {
   return <Phosphor size={size}><path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z" /></Phosphor>
 }
+
+/** Phosphor `sidebar`, regular, mirrored for a right-hand sidebar. */
+export function SidebarIcon({ size }: IconProps) {
+  return (
+    <Phosphor size={size}>
+      <path transform="translate(256 0) scale(-1 1)" d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM40,152H56a8,8,0,0,0,0-16H40V120H56a8,8,0,0,0,0-16H40V88H56a8,8,0,0,0,0-16H40V56H80V200H40Zm176,48H96V56H216V200Z" />
+    </Phosphor>
+  )
+}

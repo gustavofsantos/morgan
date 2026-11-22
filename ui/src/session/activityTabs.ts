@@ -26,15 +26,16 @@ export function tabAfterKey(tab: ActivityTab, key: string): ActivityTab | null {
   }
 }
 
-type Events = { type: 'SELECT'; tab: ActivityTab } | { type: 'KEY'; key: string }
+type Events = { type: 'SELECT'; tab: ActivityTab } | { type: 'KEY'; key: string } | { type: 'TOGGLE' }
 
 export const activityTabsMachine = setup({
-  types: { context: {} as { tab: ActivityTab }, events: {} as Events },
+  types: { context: {} as { tab: ActivityTab; open: boolean }, events: {} as Events },
 }).createMachine({
   id: 'activityTabs',
-  context: { tab: 'changes' },
+  context: { tab: 'changes', open: false },
   on: {
-    SELECT: { actions: assign({ tab: ({ event }) => event.tab }) },
+    TOGGLE: { actions: assign({ open: ({ context }) => !context.open }) },
+    SELECT: { actions: assign({ tab: ({ event }) => event.tab, open: true }) },
     KEY: {
       guard: ({ context, event }) => tabAfterKey(context.tab, event.key) !== null,
       actions: assign({ tab: ({ context, event }) => tabAfterKey(context.tab, event.key) ?? context.tab }),

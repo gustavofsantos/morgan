@@ -1,10 +1,10 @@
 import { useActorRef, useSelector } from '@xstate/react'
-import { memo, useCallback, useId, useMemo, useRef, type KeyboardEvent, type RefObject } from 'react'
+import { memo, useCallback, useId, useMemo, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { ActorRefFrom } from 'xstate'
 import { ChangesPanel } from './ChangesPanel'
 import type { changesMachine } from './changesMachine'
-import { ArrowClockwiseIcon, ArrowRightIcon, MinimizeIcon, StopIcon } from '../icons'
+import { ArrowClockwiseIcon, ArrowRightIcon, CaretRightIcon, FileIcon, MinimizeIcon, SidebarIcon, StopIcon } from '../icons'
 import { ConnectionUsageIndicator } from '../settings/ConnectionUsageIndicator'
 import { connectionMachine } from '../settings/connectionMachine'
 import { requestSettings } from '../settings/openSettings'
@@ -15,7 +15,7 @@ import type { sessionStreamMachine } from './sessionStream'
 import { transcriptScrollMachine } from './transcriptScroll'
 import { ToolLine } from './ToolLine'
 import type { toolDisclosureMachine } from './toolDisclosure'
-import { partKey } from './toolLines'
+import { describeTool, oneLine, partKey } from './toolLines'
 import { awaitingModel, pageScroll, recovery, toolOutcomes, toolStatus } from './transcriptView'
 import './session.css'
 
@@ -27,10 +27,14 @@ type Composer = ActorRefFrom<typeof composerMachine>
 type Tools = ActorRefFrom<typeof toolDisclosureMachine>
 type Changes = ActorRefFrom<typeof changesMachine>
 
+type EditPreview = { title: string; turn: number; added: number; removed: number }
+
 type Props = {
   title: string
   stream: Stream
   composer: Composer
+  composerControls?: ReactNode
+  editPreviews?: Readonly<Record<string, EditPreview>> | undefined
   /** The activity pane's tab selection; it lives in the workspace machine so collapsing keeps it. */
   activity: ActorRefFrom<typeof activityTabsMachine>
   /** Which tool lines are open and which is current; it lives in the workspace machine too. */
@@ -46,12 +50,9 @@ type Props = {
 const Assistant = ({ item, name }: { item: AssistantItem; name: string }) => {
   if ('Text' in item) {
     return (
-      <article className="agent-message">
-        <header>
-          <strong>{name}</strong>
-          {item.Text.cut_off && <span className="agent-tag" data-tag="cut-off">Cut off</span>}
-        </header>
+      <article className="agent-message" aria-label={name}>
         <p>{item.Text.text}</p>
+        {item.Text.cut_off && <span className="agent-tag" data-tag="cut-off">Cut off</span>}
       </article>
     )
   }
@@ -61,12 +62,9 @@ const Assistant = ({ item, name }: { item: AssistantItem; name: string }) => {
 
 function Message({ prompt, tag }: { prompt: Prompt; tag?: 'queued' | 'cancelled' }) {
   return (
-    <article className="agent-message agent-message-user" data-state={tag}>
-      <header>
-        <strong>You</strong>
-        {tag && <span className="agent-tag" data-tag={tag}>{tag === 'queued' ? 'Queued' : 'Cancelled'}</span>}
-      </header>
+    <article className="agent-message agent-message-user" aria-label="Your message" data-state={tag}>
       <p>{prompt.text}</p>
+      {tag && <span className="agent-tag" data-tag={tag}>{tag === 'queued' ? 'Queued' : 'Cancelled'}</span>}
     </article>
   )
 }
@@ -82,8 +80,8 @@ const Row = memo(function Row({ item, name }: { item: TranscriptItem; name: stri
   return null
 })
 
-/** The stored items. Re-renders when an item lands, a tool starts or ends, or a line opens; not on each delta. */
-function Items({ stream, tools, name }: { stream: Stream; tools: Tools; name: string }) {
+/** Groups completed background calls between visible messages or edits. */
+function Items({ stream, tools, name, activity, changes, editPreviews }: Pick<Props, 'stream' | 'tools' | 'activity' | 'changes' | 'editPreviews'> & { name: string }) {
   const items = useSelector(stream, (snapshot) => snapshot.context.view.items)
   const running = useSelector(stream, (snapshot) => snapshot.context.view.tools)
   const state = useSelector(stream, (snapshot) => snapshot.context.view.state)
@@ -91,28 +89,72 @@ function Items({ stream, tools, name }: { stream: Stream; tools: Tools; name: st
   const current = useSelector(tools, (snapshot) => snapshot.context.current)
   const full = useSelector(tools, (snapshot) => snapshot.context.full)
   const outcomes = useMemo(() => toolOutcomes(items), [items])
-  return items.map((item, index) => {
-    // Items only grow at the end, so a position names an item for good.
-    const key = `item-${index}`
-    if ('Assistant' in item && 'ToolCall' in item.Assistant) {
-      const call = item.Assistant.ToolCall
-      return (
-        <ToolLine
-          key={key}
-          id={call.id}
-          name={call.name}
-          args={call.arguments}
-          outcome={outcomes.get(call.id) ?? null}
-          status={toolStatus(call.id, outcomes, running, state)}
-          open={open.includes(call.id)}
-          current={current === call.id}
-          full={{ arguments: full.includes(partKey(call.id, 'arguments')), result: full.includes(partKey(call.id, 'result')), error: full.includes(partKey(call.id, 'error')) }}
-          tools={tools}
-        />
+  const rows: ReactNode[] = []
+  let background: ReactNode[] = []
+  let groupKey = ''
+  const flush = () => {
+    if (background.length === 1) rows.push(background[0])
+    if (background.length > 1) {
+      rows.push(
+        <details className="agent-tool-group" key={groupKey}>
+          <summary><CaretRightIcon size={12} />{background.length} tool calls</summary>
+          {background}
+        </details>,
       )
     }
-    return <Row key={key} item={item} name={name} />
+    background = []
+  }
+
+  items.forEach((item, index) => {
+    if ('ToolResult' in item || ('Assistant' in item && 'Reasoning' in item.Assistant && !item.Assistant.Reasoning.summary)) return
+    const key = `item-${index}`
+    if (!('Assistant' in item && 'ToolCall' in item.Assistant)) {
+      flush()
+      rows.push(<Row key={key} item={item} name={name} />)
+      return
+    }
+    const call = item.Assistant.ToolCall
+    const outcome = outcomes.get(call.id) ?? null
+    const status = toolStatus(call.id, outcomes, running, state)
+    const summary = describeTool(call.name, call.arguments, outcome, status)
+    const preview = editPreviews?.[call.id]
+    const line = (
+      <ToolLine
+        key={key}
+        id={call.id}
+        name={call.name}
+        args={call.arguments}
+        outcome={outcome}
+        status={status}
+        open={open.includes(call.id)}
+        current={current === call.id}
+        full={{ arguments: full.includes(partKey(call.id, 'arguments')), result: full.includes(partKey(call.id, 'result')), error: full.includes(partKey(call.id, 'error')) }}
+        tools={tools}
+      />
+    )
+    if (status === 'done' && summary.view !== 'changes') {
+      if (background.length === 0) groupKey = `group-${key}`
+      background.push(line)
+      return
+    }
+    flush()
+    rows.push(status === 'done' && preview ? (
+      <button type="button" key={key} className="agent-edit-preview" title="View diff in Changes" onClick={() => {
+        activity.send({ type: 'SELECT', tab: 'changes' })
+        changes.send({ type: 'SELECT', turn: preview.turn })
+      }}>
+        <FileIcon size={16} />
+        <span className="agent-edit-preview-title">{oneLine(preview.title)}</span>
+        <span className="agent-edit-counts">
+          {preview.added > 0 && <span data-edit="added">+{preview.added}</span>}
+          {preview.removed > 0 && <span data-edit="removed">−{preview.removed}</span>}
+        </span>
+        <CaretRightIcon size={12} />
+      </button>
+    ) : line)
   })
+  flush()
+  return rows
 }
 
 /**
@@ -136,8 +178,7 @@ function Tail({ stream, name }: { stream: Stream; name: string }) {
   return (
     <>
       {Object.entries(partial).map(([id, text]) => (
-        <article key={id} className="agent-message">
-          <header><strong>{name}</strong></header>
+        <article key={id} className="agent-message" aria-label={name}>
           <p className="agent-streaming">{text}</p>
         </article>
       ))}
@@ -148,19 +189,19 @@ function Tail({ stream, name }: { stream: Stream; name: string }) {
   )
 }
 
-function Transcript({ stream, tools, name }: { stream: Stream; tools: Tools; name: string }) {
+function Transcript({ stream, name, ...activityProps }: Parameters<typeof Items>[0]) {
   const empty = useSelector(stream, ({ context: { view } }) => view.items.length === 0 && Object.keys(view.partial).length === 0 && view.queued.length === 0 && view.cancelled.length === 0 && view.state !== 'running')
   if (empty) {
     return (
       <div className="agent-empty">
         <strong>Ask {name} to work on this board</strong>
-        <p>Write a message below. Press Ctrl or Cmd + Enter to send.</p>
+        <p>Write a message below.</p>
       </div>
     )
   }
   return (
     <>
-      <Items stream={stream} tools={tools} name={name} />
+      <Items stream={stream} name={name} {...activityProps} />
       <Tail stream={stream} name={name} />
     </>
   )
@@ -210,8 +251,9 @@ function Alerts({ stream, composer, connection }: { stream: Stream; composer: Co
 }
 
 /** Changes and Context, as tabs. Context fills in with #67; until then it says what will show. */
-function Activity({ activity, changes, headingId }: { activity: Props['activity']; changes: Changes; headingId: string }) {
+function Activity({ activity, changes, headingId, id }: { activity: Props['activity']; changes: Changes; headingId: string; id: string }) {
   const tab = useSelector(activity, (snapshot) => snapshot.context.tab)
+  const open = useSelector(activity, (snapshot) => snapshot.context.open)
   const prefix = useId()
   const tabId = (name: ActivityTab) => `${prefix}-tab-${name}`
   const panelId = (name: ActivityTab) => `${prefix}-panel-${name}`
@@ -223,7 +265,7 @@ function Activity({ activity, changes, headingId }: { activity: Props['activity'
     document.getElementById(tabId(next))?.focus()
   }
   return (
-    <aside className="agent-inspector" aria-labelledby={headingId}>
+    <aside id={id} className="agent-inspector" aria-labelledby={headingId} hidden={!open}>
       <header className="agent-pane-header"><h2 id={headingId}>Activity</h2></header>
       <div className="agent-tabs" role="tablist" aria-label="Activity views">
         {ACTIVITY_TABS.map((name) => (
@@ -264,7 +306,7 @@ function Activity({ activity, changes, headingId }: { activity: Props['activity'
  * collapsing loses nothing. Each part selects only what it shows, so a streamed frame re-renders
  * the tail of the transcript and not the items above it.
  */
-export function SessionWorkspace({ title, stream, composer, activity, tools, changes, onCollapse, orbRef }: Props) {
+export function SessionWorkspace({ title, stream, composer, composerControls, editPreviews, activity, tools, changes, onCollapse, orbRef }: Props) {
   const state = useSelector(stream, (snapshot) => snapshot.context.view.state) ?? 'idle'
   const draft = useSelector(composer, (snapshot) => snapshot.context.draft)
   const sending = useSelector(composer, (snapshot) => snapshot.matches('sending'))
@@ -284,7 +326,10 @@ export function SessionWorkspace({ title, stream, composer, activity, tools, cha
   }, [scroll])
   const headingId = useId()
   const activityId = useId()
+  const activityHeadingId = useId()
+  const activityOpen = useSelector(activity, (snapshot) => snapshot.context.open)
   const promptId = useId()
+  const sendHintId = useId()
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const headingRef = useCallback((heading: HTMLElement | null) => heading?.focus({ preventScroll: true }), [])
 
@@ -295,7 +340,7 @@ export function SessionWorkspace({ title, stream, composer, activity, tools, cha
     // The board listens for keys on the window: plain keys typed here (and Escape, which collapses)
     // must not also switch its tool, nudge its selection or clear it.
     if (event.nativeEvent.isComposing) return
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !(event.target instanceof HTMLSelectElement)) {
       event.preventDefault()
       onCollapse()
       orbRef.current?.focus()
@@ -315,12 +360,23 @@ export function SessionWorkspace({ title, stream, composer, activity, tools, cha
         <button type="button" className="agent-icon-button" aria-label="Collapse session" title="Collapse session (Esc)" onClick={() => { onCollapse(); orbRef.current?.focus() }}>
           <MinimizeIcon size={16} />
         </button>
+        <button
+          type="button"
+          className="agent-icon-button agent-activity-toggle"
+          aria-label="Activity sidebar"
+          title={activityOpen ? 'Hide Activity sidebar' : 'Show Activity sidebar'}
+          aria-expanded={activityOpen}
+          aria-controls={activityId}
+          onClick={() => activity.send({ type: 'TOGGLE' })}
+        >
+          <SidebarIcon size={18} />
+        </button>
       </header>
-      <div className="agent-body">
+      <div className="agent-body" data-activity-open={activityOpen}>
         <section className="agent-conversation" aria-label="Conversation">
           <div className="agent-transcript" ref={scrollerRef} role="log" aria-label="Transcript">
             <div>
-              <Transcript stream={stream} tools={tools} name={title} />
+              <Transcript stream={stream} tools={tools} name={title} activity={activity} changes={changes} editPreviews={editPreviews} />
               <Alerts stream={stream} composer={composer} connection={connection} />
             </div>
           </div>
@@ -348,25 +404,33 @@ export function SessionWorkspace({ title, stream, composer, activity, tools, cha
                 }}
               />
               <div className="agent-composer-actions">
+                {composerControls}
                 {running && (
                   <button type="button" className="agent-secondary" onClick={() => { composer.send({ type: 'STOP' }); inputRef.current?.focus() }}>
                     <StopIcon size={14} /> Stop run
                   </button>
                 )}
-                <button type="submit" className="agent-send" aria-label="Send message" title="Send message (Ctrl or Cmd + Enter)" disabled={sending || draft.trim() === ''}>
-                  <ArrowRightIcon size={16} />
-                </button>
+                <div className="agent-send-control">
+                  <button type="submit" className="agent-send" aria-label="Send message" aria-describedby={sendHintId} aria-keyshortcuts="Control+Enter Meta+Enter" disabled={sending || draft.trim() === ''}>
+                    <ArrowRightIcon size={16} />
+                  </button>
+                  <span id={sendHintId} className="agent-send-hint" role="tooltip">Ctrl or Cmd + Enter to send</span>
+                </div>
               </div>
             </div>
-            <div className="agent-composer-meta">
-              <span className={sendError ? 'agent-composer-error' : undefined} role={sendError ? 'alert' : undefined}>
-                {sendError || (running ? 'Follow-ups are queued while the agent runs.' : 'Ctrl or Cmd + Enter to send')}
-              </span>
-              {usage && <ConnectionUsageIndicator usage={usage} onManage={manage} />}
-            </div>
+            {(sendError || running || usage) && (
+              <div className="agent-composer-meta">
+                {(sendError || running) && (
+                  <span className={sendError ? 'agent-composer-error' : undefined} role={sendError ? 'alert' : undefined}>
+                    {sendError || 'Follow-ups are queued while the agent runs.'}
+                  </span>
+                )}
+                {usage && <ConnectionUsageIndicator usage={usage} onManage={manage} />}
+              </div>
+            )}
           </form>
         </section>
-        <Activity activity={activity} changes={changes} headingId={activityId} />
+        <Activity activity={activity} changes={changes} headingId={activityHeadingId} id={activityId} />
       </div>
     </section>,
     document.body,
