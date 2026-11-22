@@ -140,6 +140,7 @@ impl RunManager {
 
     /// Stops every run and waits (up to `wait`) for each to close its open tool calls, then marks
     /// the sessions that were running as `interrupted`. Nothing resumes them by itself.
+    #[cfg_attr(not(feature = "gui"), allow(dead_code))]
     pub(crate) fn interrupt_all(
         &self,
         store: &mut Store,
@@ -294,6 +295,7 @@ impl AppState {
     }
 
     /// The quit the user confirmed: stops the runs and marks their sessions interrupted.
+    #[cfg_attr(not(feature = "gui"), allow(dead_code))]
     pub(crate) fn interrupt_runs_for_quit(&self) -> Result<usize, String> {
         let path = lock(self)?
             .store

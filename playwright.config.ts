@@ -22,6 +22,6 @@ export default defineConfig({
     url: `http://127.0.0.1:${port}`,
     timeout: 180_000,
     reuseExistingServer: false,
-    env: { MORGAN_DATA_DIR: join(runDir, 'data'), MORGAN_TELEMETRY_DIR: join(runDir, 'telemetry'), MORGAN_VITE_PORT: port },
+    env: { MORGAN_DATA_DIR: join(runDir, 'data'), MORGAN_TELEMETRY_DIR: join(runDir, 'telemetry'), MORGAN_VITE_PORT: port, MORGAN_AGENT_PROVIDER: 'fake' },
   },
 })

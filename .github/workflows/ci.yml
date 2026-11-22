@@ -103,6 +103,11 @@ jobs:
         run: |
           cargo build --release -p morgan --no-default-features --locked
           node tools/telemetry/smoke.mjs target/release/morgan off
+      - name: Release build - no fake model provider inside
+        run: |
+          if grep -aq "Still working on it" target/release/morgan; then
+            echo "the scripted provider is compiled into the release binary"; exit 1
+          fi
 
   e2e:
     name: Browser end-to-end

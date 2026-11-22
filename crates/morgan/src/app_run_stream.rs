@@ -208,7 +208,8 @@ pub(crate) mod scripted {
     }
 
     /// The model behind `MORGAN_AGENT_PROVIDER=fake`: echoes the prompt, streamed slowly enough
-    /// to press Stop. A prompt that starts with `fail:` ends the run in a usage-limit error.
+    /// to press Stop. A prompt that starts with `fail:` ends the run in a usage-limit error, and one
+    /// that starts with `slow:` streams a long reply (about ten seconds) so a test can queue and stop.
     pub(crate) struct FakeDriver;
 
     impl crate::app::runs::RunDriver for FakeDriver {
@@ -227,7 +228,11 @@ pub(crate) mod scripted {
                     ..ProviderError::new("Your ChatGPT plan usage limit was reached.")
                 });
             }
-            let text = format!("You said: {}", prompt.text);
+            let text = if prompt.text.starts_with("slow:") {
+                "Still working on it. ".repeat(20)
+            } else {
+                format!("You said: {}", prompt.text)
+            };
             let mut script = Vec::new();
             for piece in text.chars().collect::<Vec<_>>().chunks(4) {
                 script.push(Ok(ProviderEvent::TextDelta {

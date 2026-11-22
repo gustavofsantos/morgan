@@ -32,7 +32,7 @@ uses a temporary directory by default. Use `pnpm telemetry` with that directory 
 
 ## Driving a session run
 
-The app starts runs with `send_session_message` and `stop_session`. For tests with no network, start the bridge with `MORGAN_AGENT_PROVIDER=fake` (dev builds only): the model echoes the prompt as `You said: …`, and a prompt starting with `fail:` ends in a usage-limit error. The bridge also has a one-off scripted run. With a session on the board
+The app starts runs with `send_session_message` and `stop_session`. For tests with no network, start the bridge with `MORGAN_AGENT_PROVIDER=fake` (dev builds only): the model echoes the prompt as `You said: …`, and a prompt starting with `fail:` ends in a usage-limit error, and one starting with `slow:` streams a long reply (about ten seconds) so you can queue a message and press Stop. `pnpm e2e` sets it for you (`tests/e2e/session-workspace.spec.ts`). Release builds do not contain it; CI greps the release binary. The bridge also has a one-off scripted run. With a session on the board
 (press S and click), `POST /__morgan_dev/sessions/<session id>/scripted-run` starts a run of that
 session and streams to whoever is subscribed. The orb carries the id in `data-session-id`. The JSON
 body is optional: `text` (the reply), `chunk_chars` (default 4), `delay_ms` between chunks (default
