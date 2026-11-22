@@ -284,3 +284,56 @@ fn claude_code_writes_under_its_own_actor_not_a_sessions() {
             .all(|h| h.doc_id != ids[0])
     );
 }
+
+#[test]
+fn session_revert_turn_undoes_a_session_turn_and_stays_away_from_in_app_agents() {
+    let registry = Registry::standard();
+    let (_dir, mut store) = store();
+    let session = "0198c1a2-7b3d-7c1e-8f00-1234567890ab";
+    let agent = Caller::new(Actor::session_turn("Agent", session, 1));
+    let created = call(
+        &registry,
+        &mut store,
+        &agent,
+        "node.create",
+        json!({"kind":"doc","x":0,"y":0}),
+    )
+    .unwrap();
+    let id = created["content_id"].as_str().unwrap().to_owned();
+    let read = call(
+        &registry,
+        &mut store,
+        &agent,
+        "doc.read",
+        json!({"doc_id":id}),
+    )
+    .unwrap();
+    call(
+        &registry,
+        &mut store,
+        &agent,
+        "doc.patch",
+        json!({"doc_id":id,"base_heads":read["heads"],"ops":[{"op":"insert","block_type":"paragraph","text":"First"}]}),
+    )
+    .unwrap();
+
+    let person = Caller::new(Actor::claude_code());
+    let report = call(
+        &registry,
+        &mut store,
+        &person,
+        "session.revert_turn",
+        json!({"session_id":session,"turn":1}),
+    )
+    .unwrap();
+    assert_eq!(report["turn"], 1);
+    assert!(report["skipped"].as_array().unwrap().is_empty());
+    assert!(
+        registry
+            .tool(
+                &agent.clone().allow(AGENT_TOOLS.iter().copied()),
+                "session.revert_turn"
+            )
+            .is_none()
+    );
+}

@@ -312,6 +312,7 @@ impl Registry {
         crate::doc::register(&mut tools);
         crate::board::register(&mut tools);
         crate::boards::register(&mut tools);
+        crate::session::register(&mut tools);
         crate::settings::register(&mut tools);
         crate::tags::register(&mut tools);
         crate::knowledge::register(&mut tools);

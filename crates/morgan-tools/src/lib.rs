@@ -12,6 +12,7 @@ mod health;
 mod knowledge;
 mod presence;
 mod registry;
+mod session;
 mod settings;
 mod tags;
 

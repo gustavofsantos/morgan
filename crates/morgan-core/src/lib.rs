@@ -25,6 +25,7 @@ pub mod library;
 mod live_log;
 pub mod presence;
 pub mod removal;
+pub mod revert;
 pub mod sessions;
 pub mod settings;
 mod tables;

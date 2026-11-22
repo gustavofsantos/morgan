@@ -34,6 +34,7 @@ pub(crate) use morgan_core::changes::{ActiveWriter, BlockConflict, TurnChanges, 
 pub(crate) use morgan_core::knowledge::KnowledgeItem;
 pub(crate) use morgan_core::library::BoardCount;
 pub(crate) use morgan_core::removal::RemovedItem;
+pub(crate) use morgan_core::revert::TurnRevert;
 pub(crate) use sessions::SessionInfo;
 
 /// The store and the core's copy of the open board share one lock, so a save
@@ -282,6 +283,7 @@ macro_rules! app_commands {
             stop_session(session_id: String) -> (),
             session_turns(session_id: String) -> Vec<TurnSummary>,
             turn_changes(session_id: String, turn: i64) -> TurnChanges,
+            revert_turn(session_id: String, turn: i64) -> TurnRevert,
             active_writers() -> Vec<ActiveWriter>,
             doc_conflicts(doc_id: String) -> Vec<BlockConflict>,
             keep_both_versions(doc_id: String, conflict_id: String) -> (),

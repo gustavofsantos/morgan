@@ -6,6 +6,7 @@ use morgan_core::sessions::{Session, SessionState};
 use serde::Serialize;
 
 use morgan_core::changes::{ActiveWriter, BlockConflict, TurnChanges, TurnSummary};
+use morgan_core::revert::TurnRevert;
 
 use super::{AppState, lock};
 
@@ -88,6 +89,14 @@ impl AppState {
         lock(self)?
             .store
             .turn_changes(&session_id, turn)
+            .map_err(|error| error.to_string())
+    }
+
+    /// Undoes one turn, keeping later edits; items edited since are skipped and reported.
+    pub(crate) fn revert_turn(&self, session_id: String, turn: i64) -> Result<TurnRevert, String> {
+        lock(self)?
+            .store
+            .revert_turn(&session_id, turn)
             .map_err(|error| error.to_string())
     }
 
