@@ -60,6 +60,21 @@ fn is_active_item(record: &Record) -> bool {
     item && !record.contains_key("archived_at")
 }
 
+/// A connector shows only while every item it is bound to is active (as connections did on
+/// Automerge boards); a free end needs nothing.
+fn ends_are_active(state: &State, record: &Record) -> bool {
+    ["from", "to"].iter().all(|end| {
+        match record
+            .get(*end)
+            .and_then(|end| end.get("id"))
+            .and_then(Value::as_str)
+        {
+            Some(id) => state.get(id).is_some_and(is_active_item),
+            None => true,
+        }
+    })
+}
+
 fn end_inside(state: &State, region: &Region, end: Option<&Value>) -> bool {
     let Some(end) = end else { return false };
     if let Some(id) = end.get("id").and_then(Value::as_str) {
@@ -104,7 +119,7 @@ pub fn select(state: &State, area: &Area) -> Result<Vec<(String, Record)>> {
     };
     Ok(state
         .iter()
-        .filter(|(_, record)| is_active_item(record))
+        .filter(|(_, record)| is_active_item(record) && ends_are_active(state, record))
         .filter(|(_, record)| region.is_none_or(|region| inside(state, &region, record)))
         .map(|(id, record)| (id.clone(), record.clone()))
         .collect())

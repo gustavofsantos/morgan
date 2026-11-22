@@ -256,3 +256,42 @@ fn the_cutover_migration_moves_every_board_when_the_store_opens() {
         "Summer sale launch"
     );
 }
+
+#[test]
+fn a_connector_to_an_archived_item_is_hidden_until_the_item_returns() {
+    let (_dir, mut store) = store();
+    let board = store.create_op_board("Summer sale launch").unwrap();
+    let ids = store
+        .create_items(
+            &board,
+            &[
+                node("doc", "Discount rules", 0.0),
+                node("doc", "Price sheet", 400.0),
+                NewItem {
+                    record_type: "connector".into(),
+                    fields: json!({ "from": { "item": 0 }, "to": { "item": 1 } })
+                        .as_object()
+                        .unwrap()
+                        .clone(),
+                    text: None,
+                },
+            ],
+        )
+        .unwrap();
+    let archive_only_node = ItemUpdate {
+        id: ids[1].clone(),
+        fields: json!({ "archived_at": 1 }).as_object().unwrap().clone(),
+    };
+    store.update_items(&board, &[archive_only_node]).unwrap();
+    assert_eq!(
+        items(&store, &board).len(),
+        1,
+        "the connector hides with its end"
+    );
+    let restore = ItemUpdate {
+        id: ids[1].clone(),
+        fields: json!({ "archived_at": null }).as_object().unwrap().clone(),
+    };
+    store.update_items(&board, &[restore]).unwrap();
+    assert_eq!(items(&store, &board).len(), 3);
+}
