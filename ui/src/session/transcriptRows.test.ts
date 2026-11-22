@@ -25,7 +25,7 @@ describe('transcriptRows', () => {
       reply('The stoneware mugs.'),
       { Notice: 'Run stopped.' },
     ]
-    expect(shape(transcriptRows(items, [], 'completed'))).toEqual(['item-0', 'item-2', 'item-3', 'item-4'])
+    expect(shape(transcriptRows({ items, tools: [], state: 'completed' }))).toEqual(['item-0', 'item-2', 'item-3', 'item-4'])
   })
 
   it('folds two or more completed background calls, and leaves a single one as its line', () => {
@@ -36,7 +36,7 @@ describe('transcriptRows', () => {
       reply('Two docs.'),
       call('r3', 'doc.read'), done('r3'),
     ]
-    const rows = transcriptRows(items, [], 'completed')
+    const rows = transcriptRows({ items, tools: [], state: 'completed' })
     expect(shape(rows)).toEqual(['item-0', 'group(r1,r2)', 'item-5', 'r3:done'])
     expect(rows[1].key).toBe('group-item-1')
   })
@@ -50,14 +50,14 @@ describe('transcriptRows', () => {
       call('r4', 'doc.read'), done('r4'),
       call('r5', 'doc.read'),
     ]
-    expect(shape(transcriptRows(items, ['r5'], 'running'))).toEqual(['group(r1,r2)', 'e1:done', 'r3:error', 'r4:done', 'r5:running'])
-    expect(shape(transcriptRows(items, [], 'stopped')).at(-1)).toBe('r5:interrupted')
+    expect(shape(transcriptRows({ items, tools: ['r5'], state: 'running' }))).toEqual(['group(r1,r2)', 'e1:done', 'r3:error', 'r4:done', 'r5:running'])
+    expect(shape(transcriptRows({ items, tools: [], state: 'stopped' })).at(-1)).toBe('r5:interrupted')
   })
 
   it('shows a finished edit with a preview as its diff row', () => {
     const items = [call('e1', 'doc.patch', { ops: [{ op: 'replace_text' }] }), done('e1'), call('e2', 'doc.patch', { ops: [] })]
     const preview = { title: 'Launch checklist', turn: 1, added: 1, removed: 1 }
-    const rows = transcriptRows(items, ['e2'], 'running', { e1: preview, e2: preview })
+    const rows = transcriptRows({ items, tools: ['e2'], state: 'running' }, { e1: preview, e2: preview })
     expect(shape(rows)).toEqual(['edit:e1', 'e2:running'])
     expect(rows[0]).toMatchObject({ kind: 'edit', preview })
   })

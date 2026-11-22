@@ -102,7 +102,7 @@ function Rows({ stream, tools, name, activity, changes, editPreviews }: Transcri
   const items = useSelector(stream, (snapshot) => snapshot.context.view.items)
   const running = useSelector(stream, (snapshot) => snapshot.context.view.tools)
   const state = useSelector(stream, (snapshot) => snapshot.context.view.state)
-  const rows = useMemo(() => transcriptRows(items, running, state, editPreviews), [items, running, state, editPreviews])
+  const rows = useMemo(() => transcriptRows({ items, tools: running, state }, editPreviews), [items, running, state, editPreviews])
   return rows.map((row) => {
     switch (row.kind) {
       case 'item':
@@ -173,15 +173,44 @@ export function Transcript(props: TranscriptProps) {
   )
 }
 
-/** The run's ending, when it needs the reader: interrupted, a lost stream, or a failure with its way out. */
-export function Alerts({ stream, composer, connection }: { stream: Stream; composer: Composer; connection: ActorRefFrom<typeof connectionMachine> }) {
+type Connection = ActorRefFrom<typeof connectionMachine>
+
+/** A failed run: what went wrong and its way out by error kind (Manage usage, Open Settings, Retry). */
+function Failure({ stream, composer, connection }: { stream: Stream; composer: Composer; connection: Connection }) {
   const state = useSelector(stream, (snapshot) => snapshot.context.view.state)
   const error = useSelector(stream, (snapshot) => snapshot.context.view.error)
-  const closed = useSelector(stream, (snapshot) => snapshot.context.view.closed)
   const busy = useSelector(composer, (snapshot) => !snapshot.matches('idle'))
   const usage = useSelector(connection, (snapshot) => snapshot.context.view?.usage ?? null)
-  const way = recovery(error?.kind ?? null)
-  const retry = way.retry && state === 'failed'
+  if (!error) return null
+  const way = recovery(error.kind)
+  return (
+    <div className="agent-alert" role="alert" data-kind={error.kind === 'usage_limit' ? 'limit' : 'failure'}>
+      {way.primary === 'manage_usage' && usage && (
+        <a href={usage.url} onClick={(event) => { event.preventDefault(); connection.send({ type: 'REQUEST', action: 'manage_usage' }) }}>Manage usage</a>
+      )}
+      <span className="agent-alert-text">
+        {error.message}
+        {way.hint && <span className="agent-alert-hint"> {way.hint}</span>}
+      </span>
+      <span className="agent-alert-actions">
+        {way.primary === 'settings' && (
+          <button type="button" className="agent-secondary agent-resume" onClick={requestSettings}>Open Settings</button>
+        )}
+        {way.retry && state === 'failed' && (
+          <button type="button" className="agent-secondary agent-retry" disabled={busy} onClick={() => composer.send({ type: 'RETRY' })}>
+            <ArrowClockwiseIcon size={14} /> Retry
+          </button>
+        )}
+      </span>
+    </div>
+  )
+}
+
+/** The run's ending, when it needs the reader: interrupted, a lost stream, or a failure with its way out. */
+export function Alerts({ stream, composer, connection }: { stream: Stream; composer: Composer; connection: Connection }) {
+  const state = useSelector(stream, (snapshot) => snapshot.context.view.state)
+  const closed = useSelector(stream, (snapshot) => snapshot.context.view.closed)
+  const busy = useSelector(composer, (snapshot) => !snapshot.matches('idle'))
   return (
     <>
       {state === 'interrupted' && (
@@ -191,27 +220,7 @@ export function Alerts({ stream, composer, connection }: { stream: Stream; compo
         </p>
       )}
       {closed && <p className="agent-alert" role="alert" data-kind="failure">Lost the connection to this session's updates. Close the app and open it again to reconnect.</p>}
-      {error && (
-        <div className="agent-alert" role="alert" data-kind={error.kind === 'usage_limit' ? 'limit' : 'failure'}>
-          {way.primary === 'manage_usage' && usage && (
-            <a href={usage.url} onClick={(event) => { event.preventDefault(); connection.send({ type: 'REQUEST', action: 'manage_usage' }) }}>Manage usage</a>
-          )}
-          <span className="agent-alert-text">
-            {error.message}
-            {way.hint && <span className="agent-alert-hint"> {way.hint}</span>}
-          </span>
-          <span className="agent-alert-actions">
-            {way.primary === 'settings' && (
-              <button type="button" className="agent-secondary agent-resume" onClick={requestSettings}>Open Settings</button>
-            )}
-            {retry && (
-              <button type="button" className="agent-secondary agent-retry" disabled={busy} onClick={() => composer.send({ type: 'RETRY' })}>
-                <ArrowClockwiseIcon size={14} /> Retry
-              </button>
-            )}
-          </span>
-        </div>
-      )}
+      <Failure stream={stream} composer={composer} connection={connection} />
     </>
   )
 }

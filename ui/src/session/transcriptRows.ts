@@ -1,7 +1,8 @@
 // The transcript as rows: which stored items show, which tool calls fold into "N tool calls", and
 // which edits show as a diff row. Pure, so the rules are tested without the DOM and the component
 // only draws rows. A new kind of row (shell output, a file read) is a new case here and in the view.
-import type { SessionState, ToolOutcome, TranscriptItem } from './sessionCore'
+import type { ToolOutcome, TranscriptItem } from './sessionCore'
+import type { SessionView } from './sessionStream'
 import { describeTool } from './toolLines'
 import { toolOutcomes, toolStatus, type ToolStatus } from './transcriptView'
 
@@ -29,9 +30,7 @@ function hidden(item: TranscriptItem): boolean {
  * edits, running, failed and interrupted calls stay visible and end a group.
  */
 export function transcriptRows(
-  items: readonly TranscriptItem[],
-  running: readonly string[],
-  state: SessionState | null,
+  { items, tools: running, state }: Pick<SessionView, 'items' | 'tools' | 'state'>,
   previews?: Readonly<Record<string, EditPreview>>,
 ): TranscriptRow[] {
   const outcomes = toolOutcomes(items)
