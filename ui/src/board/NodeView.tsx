@@ -26,6 +26,19 @@ type NodeViewProps = {
   allTags: readonly TagRef[]
   /** The session a session node shows, once read. */
   session?: SessionSummary | undefined
+  /** Who is writing to this node right now: an agent's name, for the editing mark. */
+  writer?: string | undefined
+}
+
+/** "Ledger retry editing": a `warn-dot` and the writer's name, while an agent writes to the node. */
+function WriterMark({ writer }: { writer: string | undefined }) {
+  if (!writer) return null
+  return (
+    <output className="node__writer" data-board-chrome>
+      <i className="node__writer-dot" aria-hidden="true" />
+      <span className="node__writer-name">{writer}</span> editing
+    </output>
+  )
 }
 
 function ResizeGrip() {
@@ -65,7 +78,7 @@ const sameNode = (a: BoardNode, b: BoardNode) =>
   a.id === b.id && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.mode === b.mode && a.kind === b.kind && a.contentId === b.contentId
 
 /** Memoized: a change to one node must not re-render the other 500. Props are stable except `node`, compared by value. */
-export const NodeView = memo(function NodeView({ node, selected, editing, replicas, selection, tags, allTags, boards, session }: NodeViewProps) {
+export const NodeView = memo(function NodeView({ node, selected, editing, replicas, selection, tags, allTags, boards, session, writer }: NodeViewProps) {
   const content = useContent(replicas, node.contentId, (doc) => doc)
     const onEdit = (text: string) => replicas.updatePostit(node.contentId, text)
   const onFinishEdit = () => selection.send({ type: 'FINISH_EDIT' })
@@ -78,7 +91,7 @@ export const NodeView = memo(function NodeView({ node, selected, editing, replic
   if (node.kind === 'session') return <SessionOrb nodeId={node.id} sessionId={node.contentId} selected={selected} style={style} session={session} />
   if (node.kind === 'postit') {
     return (
-      <article aria-label={postitText(content) ? `Post-it: ${postitText(content)}` : 'Empty post-it'} className="node node--postit" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined}>
+      <article aria-label={postitText(content) ? `Post-it: ${postitText(content)}` : 'Empty post-it'} className="node node--postit" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined} data-writer={writer || undefined}>
         {editing && content ? (
           <textarea
             aria-label="Post-it text"
@@ -103,13 +116,14 @@ export const NodeView = memo(function NodeView({ node, selected, editing, replic
           </div>
         )}
         <NodeTags contentId={node.contentId} title="post-it" tags={tags} allTags={allTags} boards={boards} />
+        <WriterMark writer={writer} />
         <ResizeGrip />
       </article>
     )
   }
   const title = contentTitle(content)
   return (
-    <article tabIndex={-1} className="node node--doc" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined} aria-label={title || 'Untitled document'}>
+    <article tabIndex={-1} className="node node--doc" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined} data-writer={writer || undefined} aria-label={title || 'Untitled document'}>
       <header className="node__header">
         <FileIcon size={14} />
         {editing ? (
@@ -139,7 +153,8 @@ export const NodeView = memo(function NodeView({ node, selected, editing, replic
         ? content ? <DocEditor replicas={replicas} contentId={node.contentId} /> : <DocLoading />
         : <DocPreview content={content} />}
       <NodeTags contentId={node.contentId} title={title} tags={tags} allTags={allTags} boards={boards} />
+      <WriterMark writer={writer} />
       <ResizeGrip />
     </article>
   )
-}, (prev, next) => sameNode(prev.node, next.node) && prev.selected === next.selected && prev.editing === next.editing && prev.replicas === next.replicas && prev.selection === next.selection && prev.tags === next.tags && prev.allTags === next.allTags && prev.boards === next.boards && prev.session === next.session)
+}, (prev, next) => sameNode(prev.node, next.node) && prev.selected === next.selected && prev.editing === next.editing && prev.replicas === next.replicas && prev.selection === next.selection && prev.tags === next.tags && prev.allTags === next.allTags && prev.boards === next.boards && prev.session === next.session && prev.writer === next.writer)

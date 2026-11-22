@@ -5,6 +5,7 @@
 //
 // A story seeds it with `parameters: { core: { boards: [] } }`; the preview resets it per story.
 import type { BoardInfo } from '../board/core'
+import type { ActiveWriter, BlockConflict } from '../session/changesCore'
 import type { KnowledgeItem, KnowledgeQuery } from '../knowledge/knowledgeCore'
 import type { SettingsState, SettingsUpdate } from '../settings/core'
 import type { TagNode, TagRef, TaggedItem } from '../tags/core'
@@ -22,6 +23,10 @@ export type FakeCoreSeed = {
   items?: KnowledgeItem[]
   itemTags?: FakeItemTag[]
   settings?: SettingsState
+  /** Blocks and nodes agents are writing to now (the editing marks). */
+  writers?: ActiveWriter[]
+  /** Conflict cards, by doc id. */
+  conflicts?: BlockConflict[]
 }
 
 type Store = Required<FakeCoreSeed> & { changeSeq: number }
@@ -83,6 +88,8 @@ export function sampleSeed(now = Date.now()): Required<FakeCoreSeed> {
       { target_id: 'c-checkout', tag_id: 't-design' },
     ],
     settings: defaultSettings(),
+    writers: [],
+    conflicts: [],
   }
 }
 
@@ -238,8 +245,8 @@ const handlers: Record<string, Handler> = {
   session_summaries: () => [],
   session_turns: () => [],
   turn_changes: ({ sessionId, turn }) => ({ session_id: text(sessionId), turn: Number(turn), items: [] }),
-  active_writers: () => [],
-  doc_conflicts: () => [],
+  active_writers: () => store.writers,
+  doc_conflicts: ({ docId }) => store.conflicts.filter((conflict) => conflict.doc_id === docId),
   keep_both_versions: () => null,
   dismiss_conflict: () => null,
 }

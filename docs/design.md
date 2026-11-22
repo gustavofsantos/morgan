@@ -492,6 +492,33 @@ filter with no results says "Nothing matches." with `Show everything`.
 
 ## Motion setup
 
+- **Changes tab (M3.3, #65):** the activity pane's Changes tab lists, for the selected turn, the
+  documents, post-its and board edits the session made (`session/ChangesPanel.tsx`, data from
+  `session/changesMachine.ts`, which reads only while the workspace is open). A turn picker
+  (`Turn 2 · 2 items`, newest first) selects the turn. Each changed item is a card: a head (kind,
+  title, "1 edited, 1 added") that is a button locating the item's node on the open board, then one row
+  per change. A block row has a gutter marker (`~` edited, `+` added, `−` removed, `↕` moved), a word
+  ("Edited paragraph") and the block's lines as a line diff: added lines carry `+` on a green tint,
+  removed lines `−` on a red tint with a strike-through, so colour is never the only signal; a long
+  block shows 12 lines and "N more lines". Board rows say what happened to a node or connection and a
+  node row locates it. A document that is not on the open board says "Not on this board". The Context tab
+  is #67; Terminal is M5. Locating pans the view to the node and flashes a ring once
+  (`data-located`; a still ring under reduced motion).
+- **Editing marks (M3.3, #64):** while an agent writes to a node, the node shows an orange pill at its
+  bottom left: a `warn-dot` and "Ledger retry editing" (an `output`, so it is announced). In an open
+  editor the block being written to gets a `warn-border` outline, a tint and the same label above its
+  right edge (`doc/agentBlocks.ts`, a view decoration that never enters the document). A mark lasts
+  about 5 s after the last write (`agent_activity`), so it follows the writes, not the run.
+- **Conflict card (M3.3, #64):** when a person and an agent change the same block within 40 s, the
+  document shows a card above its editor (`doc/ConflictCards.tsx`; `warn-border`, `warn-dot`):
+  "Two patches on this block within 40 s", who changed what, and three actions. **Compare** opens
+  Before, the agent's version, Your version and Now. **Keep both** returns the block to the person's
+  version and adds the agent's version as a block right below it, signed with the agent's name.
+  **Ask to merge** sends the agent's session both versions and asks it to merge them; it is off, with
+  the reason in its title, for an agent that came through `morgan mcp` (no session). A × dismisses the
+  card. The card never takes focus and never blocks the editor: the person keeps typing. A card that
+  is dismissed or resolved does not come back for the same agent change.
+
 Animations use [Motion](https://motion.dev) (`motion/react`). Import from `ui/src/motion.ts`, which
 holds the shared durations, easing curves and springs, and re-exports `m`, `AnimatePresence` and
 friends. `main.tsx` wraps the app in `<MotionConfig reducedMotion="user">` (reduced motion is honored

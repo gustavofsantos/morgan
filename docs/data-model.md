@@ -78,6 +78,8 @@ doc (Automerge)
 | `meta`        | key, value — `default_board` (the board opened last; the app opens it at launch), `indexed_seq` |
 | `sessions`    | id, title, state (`idle` \| `running` \| `completed` \| `failed` \| `stopped`), agent_settings (JSON), created_at, archived_at |
 | `session_items` | session_id, seq, kind, payload (JSON); append-only completed transcript items |
+| `agent_activity` | session_id, doc_id, target_id, writer_name, updated_at; the blocks, nodes and connections an agent wrote to in the last ~5 s (ephemeral, like `presence`) |
+| `dismissed_conflicts` | doc_id, block_id, agent_hash; conflict cards a person dismissed or resolved |
 | `turn_heads`  | session_id, turn, doc_id → docs, heads_before, heads_after (JSON arrays of change hashes); one row per agent turn and touched doc |
 
 Sessions and their transcripts are source data, not derived indexes. The transcript has one writer;
@@ -107,6 +109,12 @@ themselves (#63; revert approach in [spikes/43](spikes/43-revert-agent-turn.md))
   turn's changes by it.
 - **Heads per turn.** In the same transaction as each append, `turn_heads` records the doc's heads
   before the turn's first write and after its latest. Untouched docs get no row.
+- **What a turn changed.** `turn_changes` reads the recorded heads into block-, node- and
+  connection-level diffs (added, removed, moved, edited) by loading the doc at each heads. It is
+  derived on demand, not stored.
+- **Conflicts.** `doc_conflicts` looks at changes from the last 10 minutes: a block that an agent
+  change (message `session:` or `mcp:`) and another change both touched within 40 s is a conflict.
+  Automerge stamps seconds in the UI and milliseconds in the core, so both are normalized.
 - **Compaction.** Actor and message live in the change, and compaction keeps every change, so
   attribution and recorded heads stay valid after rows are folded into a snapshot.
 

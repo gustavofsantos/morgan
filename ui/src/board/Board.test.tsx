@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as A from '@automerge/automerge/slim'
 import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
@@ -394,5 +394,23 @@ describe('Board', () => {
     act(() => { fireEvent.wheel(board(), { deltaY: -100, ctrlKey: true, clientX: 10, clientY: 10 }) })
     act(() => { fireEvent.wheel(board(), { deltaX: 10, deltaY: 20 }) })
     expect(screen.getByText(/%$/)).toBeTruthy()
+  })
+
+  it('marks a node an agent is writing to with its name, and drops the mark when it stops', async () => {
+    const replicas = emptyBoard()
+    const { container } = render(<Board replicas={replicas} />)
+    placeNode('n', 200, 200)
+    const node = nodesOf(replicas)[0]
+    const element = nodeElement(container, node.id)
+    expect(element.getAttribute('data-writer')).toBeNull()
+    let writing = true
+    vi.mocked(invoke).mockImplementation(async (command: string) =>
+      command === 'active_writers' && writing ? [{ session_id: 's', doc_id: node.contentId, target_id: 'b', writer_name: 'Ledger retry' }] : undefined)
+    await waitFor(() => expect(within(element as HTMLElement).getByText('Ledger retry')).toBeTruthy(), { timeout: 3000 })
+    expect(element.getAttribute('data-writer')).toBe('Ledger retry')
+    expect(within(element as HTMLElement).getByRole('status').textContent).toBe('Ledger retry editing')
+    writing = false
+    await waitFor(() => expect(element.getAttribute('data-writer')).toBeNull(), { timeout: 3000 })
+    vi.mocked(invoke).mockImplementation(async () => undefined)
   })
 })

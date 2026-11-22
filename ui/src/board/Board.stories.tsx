@@ -24,3 +24,25 @@ export const NoGrid: Story = { args: { replicas: unused, grid: false } }
 
 /** The notice Home shows when a board could not be opened. */
 export const WithNotice: Story = { args: { replicas: unused, notice: 'That board is no longer available.' } }
+
+/**
+ * An agent session is writing to the launch checklist (its block is outlined and labelled) and to the
+ * returns policy (the node shows "Ledger retry editing"), and a person and the agent changed one
+ * block within 40 s, so the checklist shows its conflict card above the editor.
+ */
+export const AgentWriting: Story = {
+  args: { replicas: unused },
+  parameters: {
+    core: {
+      writers: [
+        { session_id: 's1', doc_id: 'c-launch', target_id: 'c-launch-b1', writer_name: 'Ledger retry' },
+        { session_id: 's1', doc_id: 'c-returns', target_id: 'c-returns-b0', writer_name: 'Ledger retry' },
+      ],
+      conflicts: [{
+        id: 'c-launch-b2@abc', doc_id: 'c-launch', block_id: 'c-launch-b2', session_id: 's1', writer: 'Ledger retry',
+        before: 'The free shipping banner is live by Friday at 9:00.', agent: 'The free shipping banner is live by Thursday at 17:00.',
+        person: 'The free shipping banner is live by Friday at 9:00, Maya signs off.', current: 'The free shipping banner is live by Thursday at 17:00, Maya signs off.', detected_at: Date.now(),
+      }],
+    },
+  },
+}

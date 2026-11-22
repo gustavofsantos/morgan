@@ -16,6 +16,8 @@ import { removalToastMachine } from './removalToast'
 import { Toolbar, ZoomLabel } from './Toolbar'
 import { NodeView } from './NodeView'
 import { useSessionSummaries } from './useSessionSummaries'
+import { useActiveWriters } from './useActiveWriters'
+import { writerFor } from './activeWriters'
 import { boardCountFor, tagsFor, useTagIndex } from '../tags/useTagIndex'
 import { applyCommand, bindCommandKeys, bindPlacement, boardState } from './commands'
 import { doubleClickAction, edgeSelectCommand } from './commandRules'
@@ -54,6 +56,7 @@ export function Board({
   const nodes = useMemo(() => readNodes(doc), [doc])
   const tagIndex = useTagIndex()
   const sessions = useSessionSummaries(replicas)
+  const writers = useActiveWriters()
   const selection = useActorRef(selectionMachine)
   const connections = useActorRef(connectionsMachine)
   const focus = useActorRef(focusMachine)
@@ -236,6 +239,7 @@ export function Board({
             allTags={tagIndex.tags}
             boards={boardCountFor(tagIndex, node.contentId)}
             session={node.kind === 'session' ? sessions[node.contentId] : undefined}
+            writer={node.kind === 'session' ? undefined : writerFor(writers, node, boardId)}
           />
         ))}
         <div className="board__marquee" aria-hidden="true" hidden />
