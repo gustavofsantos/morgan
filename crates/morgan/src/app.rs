@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use morgan_core::Store;
 use morgan_core::board::OpenedBoard;
+pub(crate) use morgan_core::board_log::{BoardOp, OpInput, SeqRange};
 pub(crate) use morgan_core::item_tags::ItemTag;
 pub(crate) use morgan_core::settings::SettingsUpdate;
 use morgan_core::settings::{self, SettingsView};
@@ -187,6 +188,18 @@ fn save(state: &AppState, docs: Vec<DocChanges>) -> Result<(), String> {
 pub(crate) struct BoardUpdates {
     cursor: i64,
     docs: Vec<DocChanges>,
+    /// Record ops of the board after the cursor (`board_log`); empty until boards are migrated.
+    ops: Vec<BoardOp>,
+}
+
+/// A board read from its op log: records, and the base64 Automerge bytes of its content docs.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct BoardRecordsSnapshot {
+    board_id: String,
+    records: std::collections::BTreeMap<String, morgan_core::board_log::Record>,
+    contents: HashMap<String, String>,
+    cursor: i64,
 }
 
 fn poll(state: &AppState, board_id: &str, cursor: i64) -> Result<BoardUpdates, String> {
@@ -215,6 +228,7 @@ fn poll(state: &AppState, board_id: &str, cursor: i64) -> Result<BoardUpdates, S
     Ok(BoardUpdates {
         cursor: updates.cursor,
         docs,
+        ops: updates.ops,
     })
 }
 
@@ -254,6 +268,8 @@ macro_rules! app_commands {
             duplicate_board(board_id: String) -> BoardInfo,
             save_changes(docs: Vec<DocChanges>) -> (),
             poll_board_changes(board_id: String, cursor: i64) -> BoardUpdates,
+            write_board_ops(board_id: String, batch_id: String, ops: Vec<OpInput>) -> SeqRange,
+            open_board_records(board_id: String, at_seq: Option<i64>) -> BoardRecordsSnapshot,
             latest_change_seq() -> i64,
             other_board_count(doc_id: String, board_id: String) -> usize,
             read_doc_presence(doc_id: String) -> Vec<DocPresence>,
@@ -373,6 +389,40 @@ impl AppState {
         cursor: i64,
     ) -> Result<BoardUpdates, String> {
         poll(self, &board_id, cursor)
+    }
+    /// Writes one batch of record ops. The app's own writes are attributed to the person.
+    pub(crate) fn write_board_ops(
+        &self,
+        board_id: String,
+        batch_id: String,
+        ops: Vec<OpInput>,
+    ) -> Result<SeqRange, String> {
+        lock(self)?
+            .store
+            .write_board_ops(&board_id, &batch_id, &ops)
+            .map_err(|error| error.to_string())
+    }
+    pub(crate) fn open_board_records(
+        &self,
+        board_id: String,
+        at_seq: Option<i64>,
+    ) -> Result<BoardRecordsSnapshot, String> {
+        let core = lock(self)?;
+        let records = core
+            .store
+            .open_board_records(&board_id, at_seq)
+            .map_err(|error| error.to_string())?;
+        let contents = records
+            .contents
+            .iter()
+            .map(|(id, bytes)| (id.clone(), BASE64.encode(bytes)))
+            .collect();
+        Ok(BoardRecordsSnapshot {
+            board_id: records.board_id,
+            records: records.records,
+            contents,
+            cursor: records.cursor,
+        })
     }
     pub(crate) fn other_board_count(
         &self,
