@@ -16,6 +16,7 @@ pub mod attribution;
 pub mod blocks;
 pub mod board;
 pub mod boards;
+pub mod changes;
 pub mod fractional;
 mod indexer;
 pub mod item_tags;
@@ -137,6 +138,16 @@ const MIGRATIONS: &[&str] = &[
        doc_id TEXT NOT NULL REFERENCES docs(id),
        heads_before TEXT NOT NULL, heads_after TEXT NOT NULL,
        PRIMARY KEY (session_id, turn, doc_id)
+     );",
+    // Ephemeral like `presence`: the blocks and nodes an agent wrote to in the last few seconds.
+    "CREATE TABLE agent_activity (
+       session_id TEXT NOT NULL, doc_id TEXT NOT NULL, target_id TEXT NOT NULL,
+       writer_name TEXT NOT NULL, updated_at INTEGER NOT NULL,
+       PRIMARY KEY (session_id, doc_id, target_id)
+     );
+     CREATE TABLE dismissed_conflicts (
+       doc_id TEXT NOT NULL REFERENCES docs(id), block_id TEXT NOT NULL, agent_hash TEXT NOT NULL,
+       PRIMARY KEY (doc_id, block_id, agent_hash)
      );",
 ];
 
@@ -615,9 +626,22 @@ pub(crate) fn append_changes(
     doc.stamp_pending();
     let bytes = doc.unsaved_changes();
     if !bytes.is_empty() {
-        if let Some(turn) = attribution::current().and_then(|a| a.turn) {
+        if let Some(attribution) = attribution::current()
+            && let Some(turn) = &attribution.turn
+        {
             let after = doc.heads();
-            attribution::record_turn_heads(tx, &turn, doc.id(), doc.saved_heads(), &after)?;
+            let before = doc.saved_heads().to_vec();
+            attribution::record_turn_heads(tx, turn, doc.id(), &before, &after)?;
+            let doc_id = doc.id().to_owned();
+            changes::record_activity(
+                tx,
+                &turn.session_id,
+                &attribution.writer,
+                &doc_id,
+                doc.doc_mut(),
+                &before,
+                &after,
+            )?;
         }
         tx.execute(
             "INSERT INTO doc_changes (doc_id, bytes) VALUES (?1, ?2)",

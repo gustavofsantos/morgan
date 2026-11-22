@@ -68,9 +68,12 @@ impl Actor {
     /// An in-app agent session's turn. Its edits use the session's actor id and carry
     /// `session:<id> turn:<n>` as the change message, and the turn's heads are recorded.
     pub fn session_turn(name: impl Into<String>, session_id: &str, turn: i64) -> Self {
+        let name = name.into();
         Self {
-            name: name.into(),
-            attribution: Some(Attribution::session_turn(session_id, turn)),
+            name: name.clone(),
+            attribution: Some(
+                Attribution::session_turn(session_id, turn).with_writer(name.clone()),
+            ),
         }
     }
 

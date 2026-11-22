@@ -33,6 +33,8 @@ pub struct Attribution {
     pub message: String,
     /// Set for an agent turn, to record its heads.
     pub turn: Option<TurnRef>,
+    /// The name the app shows for the writer ("Ledger retry"), recorded with its activity.
+    pub writer: String,
 }
 
 impl Attribution {
@@ -45,7 +47,14 @@ impl Attribution {
                 session_id: session_id.to_owned(),
                 turn,
             }),
+            writer: String::new(),
         }
+    }
+
+    /// The name shown for this writer.
+    pub fn with_writer(mut self, writer: impl Into<String>) -> Self {
+        self.writer = writer.into();
+        self
     }
 
     /// A writer that lives as long as its process, such as `morgan mcp`: a fresh random actor id
@@ -55,6 +64,7 @@ impl Attribution {
             actor: uuid::Uuid::new_v4().as_bytes().to_vec(),
             message: message.into(),
             turn: None,
+            writer: String::new(),
         }
     }
 }

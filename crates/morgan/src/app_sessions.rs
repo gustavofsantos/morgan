@@ -5,6 +5,8 @@
 use morgan_core::sessions::{Session, SessionState};
 use serde::Serialize;
 
+use morgan_core::changes::{ActiveWriter, BlockConflict, TurnChanges, TurnSummary};
+
 use super::{AppState, lock};
 
 /// Title a new session gets until the user names it.
@@ -64,5 +66,65 @@ impl AppState {
             .filter_map(|id| core.store.session(id).ok())
             .map(SessionInfo::from)
             .collect())
+    }
+}
+
+/// What agents changed and who is writing: the Changes tab, the editing marks and the conflict card.
+impl AppState {
+    /// The turns of a session that edited something, newest first.
+    pub(crate) fn session_turns(&self, session_id: String) -> Result<Vec<TurnSummary>, String> {
+        lock(self)?
+            .store
+            .session_turns(&session_id)
+            .map_err(|error| error.to_string())
+    }
+
+    /// What one turn changed, doc by doc and block by block.
+    pub(crate) fn turn_changes(
+        &self,
+        session_id: String,
+        turn: i64,
+    ) -> Result<TurnChanges, String> {
+        lock(self)?
+            .store
+            .turn_changes(&session_id, turn)
+            .map_err(|error| error.to_string())
+    }
+
+    /// The blocks and nodes an agent wrote to in the last few seconds.
+    pub(crate) fn active_writers(&self) -> Result<Vec<ActiveWriter>, String> {
+        lock(self)?
+            .store
+            .active_writers()
+            .map_err(|error| error.to_string())
+    }
+
+    pub(crate) fn doc_conflicts(&self, doc_id: String) -> Result<Vec<BlockConflict>, String> {
+        lock(self)?
+            .store
+            .doc_conflicts(&doc_id)
+            .map_err(|error| error.to_string())
+    }
+
+    pub(crate) fn keep_both_versions(
+        &self,
+        doc_id: String,
+        conflict_id: String,
+    ) -> Result<(), String> {
+        lock(self)?
+            .store
+            .keep_both(&doc_id, &conflict_id)
+            .map_err(|error| error.to_string())
+    }
+
+    pub(crate) fn dismiss_conflict(
+        &self,
+        doc_id: String,
+        conflict_id: String,
+    ) -> Result<(), String> {
+        lock(self)?
+            .store
+            .dismiss_conflict(&doc_id, &conflict_id)
+            .map_err(|error| error.to_string())
     }
 }

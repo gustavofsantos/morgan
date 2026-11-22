@@ -66,7 +66,7 @@ fn migration_adds_sessions_to_an_existing_store_without_disturbing_boards() {
     drop(store);
     let connection = rusqlite::Connection::open(&path).unwrap();
     connection
-        .execute_batch("DROP TABLE turn_heads; DROP TABLE session_items; DROP TABLE sessions; PRAGMA user_version = 4;")
+        .execute_batch("DROP TABLE dismissed_conflicts; DROP TABLE agent_activity; DROP TABLE turn_heads; DROP TABLE session_items; DROP TABLE sessions; PRAGMA user_version = 4;")
         .unwrap();
     drop(connection);
 

@@ -30,6 +30,7 @@ mod sessions;
 #[path = "app_tags.rs"]
 mod tags;
 pub(crate) use knowledge::{KnowledgeArgs, PlacedNodeInfo};
+pub(crate) use morgan_core::changes::{ActiveWriter, BlockConflict, TurnChanges, TurnSummary};
 pub(crate) use morgan_core::knowledge::KnowledgeItem;
 pub(crate) use morgan_core::library::BoardCount;
 pub(crate) use morgan_core::removal::RemovedItem;
@@ -279,6 +280,12 @@ macro_rules! app_commands {
             send_session_message(session_id: String, text: String) -> (),
             retry_session(session_id: String) -> (),
             stop_session(session_id: String) -> (),
+            session_turns(session_id: String) -> Vec<TurnSummary>,
+            turn_changes(session_id: String, turn: i64) -> TurnChanges,
+            active_writers() -> Vec<ActiveWriter>,
+            doc_conflicts(doc_id: String) -> Vec<BlockConflict>,
+            keep_both_versions(doc_id: String, conflict_id: String) -> (),
+            dismiss_conflict(doc_id: String, conflict_id: String) -> (),
         }
     };
 }
