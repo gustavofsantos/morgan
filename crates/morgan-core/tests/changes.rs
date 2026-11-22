@@ -223,6 +223,44 @@ fn an_agent_and_a_person_on_one_block_within_the_window_are_a_conflict() {
     assert!(f.store.doc_conflicts(&f.doc_id).unwrap().is_empty());
 }
 
+/// Writing a block is not changing it: a person who just added a block, or a document of them, and
+/// an agent that edits it a few seconds later never disagreed about any earlier text (#68).
+#[test]
+fn an_agent_editing_a_block_a_person_just_created_is_no_conflict() {
+    let mut f = fixture();
+    let (block, other) = (f.blocks[0].clone(), f.blocks[1].clone());
+    agent(1, || {
+        f.store
+            .edit_doc(&f.doc_id, None, |doc| {
+                doc.replace_text(&block, 11, 11, " (agent)")
+            })
+            .unwrap();
+    });
+    // The person keeps typing in another block meanwhile.
+    f.store
+        .edit_doc(&f.doc_id, None, |doc| doc.replace_text(&other, 12, 12, "!"))
+        .unwrap();
+    assert!(
+        f.store.doc_conflicts(&f.doc_id).unwrap().is_empty(),
+        "{:?}",
+        f.store.doc_conflicts(&f.doc_id).unwrap()
+    );
+
+    // The same goes the other way: a person editing the block an agent just added.
+    let added = agent(1, || {
+        f.store
+            .edit_doc(&f.doc_id, None, |doc| {
+                doc.insert_block(Some(&other), BlockType::Paragraph, "Check gift notes")
+            })
+            .unwrap()
+            .0
+    });
+    f.store
+        .edit_doc(&f.doc_id, None, |doc| doc.replace_text(&added, 16, 16, " today"))
+        .unwrap();
+    assert!(f.store.doc_conflicts(&f.doc_id).unwrap().is_empty());
+}
+
 #[test]
 fn keep_both_keeps_the_persons_block_and_adds_the_agents_below_it() {
     let mut f = fixture();

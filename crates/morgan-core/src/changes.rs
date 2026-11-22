@@ -77,6 +77,21 @@ pub(crate) fn touched_targets(patches: &[Patch]) -> BTreeSet<(TargetKind, String
     out
 }
 
+/// Blocks a change added: a new entry in the `blocks` map, not an edit inside one.
+fn created_blocks(patches: &[Patch]) -> BTreeSet<String> {
+    patches
+        .iter()
+        .filter_map(|patch| match (&patch.path[..], &patch.action) {
+            ([(_, prop)], PatchAction::PutMap { key, .. })
+                if prop_key(prop).and_then(TargetKind::from_key) == Some(TargetKind::Block) =>
+            {
+                Some(key.clone())
+            }
+            _ => None,
+        })
+        .collect()
+}
+
 /// Marks the targets of a write as being edited by `writer`.
 pub(crate) fn record_activity(
     tx: &rusqlite::Transaction<'_>,
@@ -585,8 +600,11 @@ impl Store {
             .collect();
         let mut by_block: BTreeMap<String, Vec<&Touch>> = BTreeMap::new();
         for touch in &recent {
-            for (kind, id) in touched_targets(&doc.diff(&touch.deps, &[touch.hash])) {
-                if kind == TargetKind::Block {
+            let patches = doc.diff(&touch.deps, &[touch.hash]);
+            // Adding a block is not changing it: nobody had text in it to disagree about.
+            let created = created_blocks(&patches);
+            for (kind, id) in touched_targets(&patches) {
+                if kind == TargetKind::Block && !created.contains(&id) {
                     by_block.entry(id).or_default().push(touch);
                 }
             }
