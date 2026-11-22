@@ -1,6 +1,7 @@
 //! Board tools: read a board, create nodes, move them and connect them. They call the same
 //! core API as the canvas.
 
+use morgan_core::board_log::region::{Area, Region};
 use morgan_core::{
     Store,
     board::{Connection, NodeKind, OpenedBoard},
@@ -8,12 +9,41 @@ use morgan_core::{
 use rmcp::schemars;
 use serde::{Deserialize, Serialize};
 
+use crate::board_op::{self, ItemView};
 use crate::registry::{Tool, ToolContext, ToolError};
+
+/// A rectangle in world coordinates.
+#[derive(Deserialize, schemars::JsonSchema)]
+struct RegionArg {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+}
 
 #[derive(Deserialize, schemars::JsonSchema)]
 struct BoardArgs {
     /// Board UUID. Omit to use the board shown when the app launches.
     board_id: Option<String>,
+    /// Read only the items that overlap this rectangle. Use it on large boards.
+    region: Option<RegionArg>,
+    /// Read only the items inside this frame (the frame included).
+    frame_id: Option<String>,
+}
+
+impl BoardArgs {
+    fn area(&self) -> Area {
+        match (&self.region, &self.frame_id) {
+            (Some(r), _) => Area::Rect(Region {
+                x: r.x,
+                y: r.y,
+                w: r.w,
+                h: r.h,
+            }),
+            (None, Some(frame)) => Area::Frame(frame.clone()),
+            (None, None) => Area::All,
+        }
+    }
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -85,6 +115,12 @@ struct BoardView {
     title: String,
     nodes: Vec<NodeView>,
     connections: Vec<ConnectionView>,
+    /// Shapes, text, frames and groups (boards on the new engine only).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    items: Vec<ItemView>,
+    /// Set when the board is too large to list without a region.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<String>,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -187,6 +223,9 @@ pub(crate) fn register(tools: &mut Vec<Tool>) {
 }
 
 fn board_read(cx: &mut ToolContext<'_>, args: BoardArgs) -> Result<BoardView, ToolError> {
+    if let Some(board_id) = op_board_id(cx, args.board_id.as_deref())? {
+        return op_board_read(cx, board_id, &args.area());
+    }
     let opened = open_board(cx.store, args.board_id.as_deref())?;
     let nodes = opened
         .board
@@ -222,10 +261,105 @@ fn board_read(cx: &mut ToolContext<'_>, args: BoardArgs) -> Result<BoardView, To
             .into_iter()
             .map(ConnectionView::from)
             .collect(),
+        items: Vec::new(),
+        note: None,
     })
 }
 
+/// The board's id when its records live in the op log; `None` for an Automerge board.
+fn op_board_id(
+    cx: &mut ToolContext<'_>,
+    board_id: Option<&str>,
+) -> Result<Option<String>, ToolError> {
+    let board_id = match board_id {
+        Some(id) => id.to_owned(),
+        None => cx.store.default_board()?,
+    };
+    Ok(cx.store.board_on_op_log(&board_id)?.then_some(board_id))
+}
+
+fn op_board_read(
+    cx: &mut ToolContext<'_>,
+    board_id: String,
+    area: &Area,
+) -> Result<BoardView, ToolError> {
+    let read = board_op::read(cx, &board_id, area)?;
+    let title = cx
+        .store
+        .board_record(&board_id)?
+        .and_then(|record| {
+            record
+                .get("title")
+                .and_then(|t| t.as_str())
+                .map(str::to_owned)
+        })
+        .unwrap_or_default();
+    let nodes = read
+        .nodes
+        .into_iter()
+        .map(|(id, record, text)| op_node_view(id, &record, text))
+        .collect();
+    let connections = read
+        .connectors
+        .into_iter()
+        .map(|(id, record)| ConnectionView {
+            from_node: board_op::end_id(&record, "from"),
+            to_node: board_op::end_id(&record, "to"),
+            label: record
+                .get("label")
+                .and_then(|l| l.as_str())
+                .map(str::to_owned),
+            id,
+        })
+        .collect();
+    Ok(BoardView {
+        board_id,
+        title,
+        nodes,
+        connections,
+        items: read.items,
+        note: read.note,
+    })
+}
+
+fn op_node_view(id: String, record: &morgan_core::board_log::Record, text: String) -> NodeView {
+    let field = |name: &str| {
+        record
+            .get(name)
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let (x, y, w, h) = board_op::node_box(record);
+    let kind = match field("kind").as_str() {
+        "doc" => "doc",
+        "postit" => "postit",
+        "session" => "session",
+        _ => "unknown",
+    };
+    let mode = if field("mode") == "expanded" {
+        "expanded"
+    } else {
+        "minimized"
+    };
+    NodeView {
+        id,
+        kind,
+        content_id: field("content_id"),
+        x,
+        y,
+        w,
+        h,
+        z: field("z"),
+        mode,
+        text,
+    }
+}
+
 fn node_create(cx: &mut ToolContext<'_>, args: CreateNodeArgs) -> Result<CreatedNode, ToolError> {
+    if let Some(board_id) = op_board_id(cx, args.board_id.as_deref())? {
+        return op_node_create(cx, board_id, args);
+    }
     let kind = args.kind.map(|kind| match kind {
         NewNodeKind::Doc => NodeKind::Doc,
         NewNodeKind::Postit => NodeKind::PostIt,
@@ -276,10 +410,62 @@ fn node_create(cx: &mut ToolContext<'_>, args: CreateNodeArgs) -> Result<Created
     })
 }
 
+fn op_node_create(
+    cx: &mut ToolContext<'_>,
+    board_id: String,
+    args: CreateNodeArgs,
+) -> Result<CreatedNode, ToolError> {
+    let mut fields = serde_json::Map::new();
+    fields.insert("x".to_owned(), args.x.into());
+    fields.insert("y".to_owned(), args.y.into());
+    if let Some(kind) = args.kind {
+        let kind = match kind {
+            NewNodeKind::Doc => "doc",
+            NewNodeKind::Postit => "postit",
+        };
+        fields.insert("kind".to_owned(), kind.into());
+    }
+    if args.content_id.is_some() && args.text.is_some() {
+        return Err(ToolError::invalid(
+            "text is for new content; edit placed content with its own tools",
+        ));
+    }
+    match args.content_id {
+        Some(content_id) => {
+            fields.insert("content_id".to_owned(), content_id.into());
+        }
+        None if !fields.contains_key("kind") => {
+            return Err(ToolError::invalid(
+                "give kind for new content, or content_id",
+            ));
+        }
+        None => {}
+    }
+    let (node_id, content_id) = board_op::create_node(cx, &board_id, fields, args.text)?;
+    Ok(CreatedNode {
+        board_id,
+        node_id,
+        content_id,
+    })
+}
+
 fn postit_create(
     cx: &mut ToolContext<'_>,
     args: CreatePostitArgs,
 ) -> Result<CreatedNode, ToolError> {
+    if let Some(board_id) = op_board_id(cx, args.board_id.as_deref())? {
+        let fields = serde_json::Map::from_iter([
+            ("kind".to_owned(), "postit".into()),
+            ("x".to_owned(), args.x.into()),
+            ("y".to_owned(), args.y.into()),
+        ]);
+        let (node_id, content_id) = board_op::create_node(cx, &board_id, fields, Some(args.text))?;
+        return Ok(CreatedNode {
+            board_id,
+            node_id,
+            content_id,
+        });
+    }
     create_node(
         cx.store,
         args.board_id.as_deref(),
@@ -294,6 +480,15 @@ fn postit_promote(
     cx: &mut ToolContext<'_>,
     args: PromotePostitArgs,
 ) -> Result<PromotedPostit, ToolError> {
+    if let Some(board_id) = op_board_id(cx, args.board_id.as_deref())? {
+        let content_id = board_op::postit_content(cx, &board_id, &args.node_id)?;
+        cx.store.promote_postit(&content_id)?;
+        return Ok(PromotedPostit {
+            board_id,
+            node_id: args.node_id,
+            content_id,
+        });
+    }
     let opened = open_board(cx.store, args.board_id.as_deref())?;
     let node = opened
         .board
@@ -315,6 +510,13 @@ fn postit_promote(
 }
 
 fn node_move(cx: &mut ToolContext<'_>, args: MoveNodeArgs) -> Result<MovedNode, ToolError> {
+    if let Some(board_id) = op_board_id(cx, args.board_id.as_deref())? {
+        board_op::move_node(cx, &board_id, &args.node_id, (args.x, args.y))?;
+        return Ok(MovedNode {
+            board_id,
+            node_id: args.node_id,
+        });
+    }
     let mut opened = open_board(cx.store, args.board_id.as_deref())?;
     opened.board.move_node(&args.node_id, args.x, args.y)?;
     cx.store.save(&mut opened)?;
@@ -328,6 +530,14 @@ fn connection_create(
     cx: &mut ToolContext<'_>,
     args: CreateConnectionArgs,
 ) -> Result<CreatedConnection, ToolError> {
+    if let Some(board_id) = op_board_id(cx, args.board_id.as_deref())? {
+        let ends = (args.from_node.as_str(), args.to_node.as_str());
+        let connection_id = board_op::connect(cx, &board_id, ends, args.label.as_deref())?;
+        return Ok(CreatedConnection {
+            board_id,
+            connection_id,
+        });
+    }
     let mut opened = open_board(cx.store, args.board_id.as_deref())?;
     let connection_id =
         opened

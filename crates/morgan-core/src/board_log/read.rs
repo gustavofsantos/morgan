@@ -44,6 +44,11 @@ fn parse_map(text: &str) -> Result<Map<String, Value>> {
 }
 
 impl Store {
+    /// The board's ops after `cursor`, in seq order (history, tests, and polls without a replica).
+    pub fn board_ops_since(&self, board_id: &str, cursor: i64) -> Result<Vec<BoardOp>> {
+        ops_between(&self.conn, board_id, cursor, i64::MAX)
+    }
+
     /// Loads a board's records as of `at_seq` (the latest state when `None`), with the content
     /// docs its document and post-it nodes point at. `cursor` is the store's latest `seq`, read in
     /// the same transaction as the records, so a poll from it sees every later op.

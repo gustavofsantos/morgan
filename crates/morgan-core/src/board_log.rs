@@ -6,9 +6,11 @@
 //! cached every `snapshot::SNAPSHOT_EVERY` ops per board; the ops themselves are never deleted.
 
 pub(crate) mod index;
+pub(crate) mod items;
 pub(crate) mod migrate;
 pub(crate) mod placements;
 pub(crate) mod read;
+pub mod region;
 pub(crate) mod resolve;
 pub(crate) mod revert;
 pub(crate) mod sequence;
@@ -16,6 +18,7 @@ pub(crate) mod snapshot;
 pub(crate) mod tags;
 pub(crate) mod turn_diff;
 pub(crate) mod turns;
+pub(crate) mod validate;
 pub(crate) mod write;
 
 use std::collections::BTreeMap;
@@ -25,6 +28,7 @@ use serde_json::{Map, Value};
 
 use crate::{Result, Store};
 
+pub use items::{ItemUpdate, NewItem};
 pub use resolve::Record;
 
 /// One record patch a caller asks for. The core fills in `prev`, the seq, actor and time.

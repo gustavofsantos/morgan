@@ -35,6 +35,11 @@ flowchart TD
   a `Caller`: the actor, used for attribution (`doc.patch` records it as author unless the call names
   one), and an optional allowlist of tool names. To add a tool, write its handler in the module that
   fits and register it there; every transport sees it.
+  Board items (#150): `board.items.create`, `board.items.update` and `board.items.archive` write many
+  items as one attributed batch (one Revert-turn unit) through `Store::create_items` and friends, and
+  `board.read` takes a `region` or `frame_id`. A new item type extends `board_log/validate.rs` (field
+  rules) and the tool description; the original `node.*`, `postit.*` and `connection.create` tools
+  run over the same handlers on op-log boards.
 - **`morgan-core`** (`crates/morgan-core`) holds the commands, CRDT handling, tags and search. Because
   both processes run it, a tool call and a click change data the same way.
 - Neither process is a daemon. They share one SQLite file in WAL mode, in the app's own data folder,

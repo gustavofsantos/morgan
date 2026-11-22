@@ -33,6 +33,9 @@ pub const AGENT_TOOLS: &[&str] = &[
     "postit.create",
     "postit.promote",
     "connection.create",
+    "board.items.create",
+    "board.items.update",
+    "board.items.archive",
     "doc.read",
     "doc.patch",
     "doc.comment",
@@ -196,6 +199,9 @@ impl From<Error> for ToolError {
             Error::InvalidBoardEdit(_) | Error::InvalidTag(_) | Error::DocMissing(_) => {
                 Self::InvalidParams(error.to_string())
             }
+            Error::InvalidItem { .. } => Self::InvalidParams(format!(
+                "{error}; nothing was written (see the tool's input schema for each item type)"
+            )),
             _ => Self::Internal(error.to_string()),
         }
     }
@@ -311,6 +317,7 @@ impl Registry {
         crate::health::register(&mut tools);
         crate::doc::register(&mut tools);
         crate::board::register(&mut tools);
+        crate::board_items::register(&mut tools);
         crate::boards::register(&mut tools);
         crate::session::register(&mut tools);
         crate::settings::register(&mut tools);

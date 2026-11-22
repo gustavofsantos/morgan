@@ -1,0 +1,328 @@
+//! Board item tools (#150) and the original board tools on a board that lives on the op log.
+
+use morgan_core::Store;
+use morgan_core::board::NodeKind;
+use morgan_tools::{Actor, Caller, Registry, ToolError};
+use serde_json::{Value, json};
+
+struct Fixture {
+    _dir: tempfile::TempDir,
+    store: Store,
+    registry: Registry,
+    caller: Caller,
+    board: String,
+}
+
+impl Fixture {
+    /// Maya's "Summer sale launch" board with one document, moved onto the op log.
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open(&dir.path().join("morgan.sqlite3")).unwrap();
+        let mut opened = store.create_board("Summer sale launch").unwrap();
+        opened
+            .create_node(NodeKind::Doc, "Launch checklist", 0.0, 0.0)
+            .unwrap();
+        store.save(&mut opened).unwrap();
+        let board = opened.board.id().to_owned();
+        assert!(store.migrate_board(&board).unwrap());
+        Self {
+            _dir: dir,
+            store,
+            registry: Registry::standard(),
+            caller: Caller::new(Actor::claude_code()),
+            board,
+        }
+    }
+
+    fn call(&mut self, name: &str, mut args: Value) -> Result<Value, ToolError> {
+        args["board_id"] = json!(self.board);
+        self.registry
+            .call(&mut self.store, &self.caller, name, args)
+    }
+
+    fn ops(&self) -> usize {
+        self.store.board_ops_since(&self.board, 0).unwrap().len()
+    }
+}
+
+#[test]
+fn create_writes_nodes_and_a_connector_between_them_in_one_batch() {
+    let mut fx = Fixture::new();
+    let created = fx
+        .call(
+            "board.items.create",
+            json!({ "items": [
+                { "type": "node", "fields": { "kind": "postit", "x": 400, "y": 0 }, "text": "20% off for members" },
+                { "type": "node", "fields": { "kind": "doc", "x": 800, "y": 0 }, "text": "Discount rules" },
+                { "type": "connector", "fields": { "from": { "item": 0 }, "to": { "item": 1 }, "label": "explains" } },
+                { "type": "shape", "fields": { "x": 0, "y": 400, "w": 120, "h": 80 } }
+            ]}),
+        )
+        .unwrap();
+    let ids: Vec<String> = serde_json::from_value(created["ids"].clone()).unwrap();
+    assert_eq!(ids.len(), 4);
+
+    let read = fx.call("board.read", json!({})).unwrap();
+    assert_eq!(read["title"], "Summer sale launch");
+    let texts: Vec<&str> = read["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|node| node["text"].as_str().unwrap())
+        .collect();
+    assert!(texts.contains(&"20% off for members"));
+    assert!(texts.contains(&"Discount rules"));
+    assert_eq!(read["connections"][0]["from_node"], ids[0]);
+    assert_eq!(read["connections"][0]["to_node"], ids[1]);
+    assert_eq!(read["connections"][0]["label"], "explains");
+    assert_eq!(read["items"][0]["type"], "shape");
+
+    let batches: std::collections::BTreeSet<String> = fx
+        .store
+        .board_ops_since(&fx.board, 0)
+        .unwrap()
+        .into_iter()
+        .filter(|op| op.message.as_deref() == Some("mcp:claude-code"))
+        .map(|op| op.batch_id)
+        .collect();
+    assert_eq!(batches.len(), 1, "one call, one batch");
+}
+
+#[test]
+fn an_invalid_item_writes_nothing_and_names_the_item_and_field() {
+    let mut fx = Fixture::new();
+    let before = fx.ops();
+    let error = fx
+        .call(
+            "board.items.create",
+            json!({ "items": [
+                { "type": "shape", "fields": { "x": 0, "y": 0, "w": 100, "h": 60 } },
+                { "type": "shape", "fields": { "x": 0, "y": 0, "w": -1, "h": 60 } }
+            ]}),
+        )
+        .unwrap_err();
+    assert!(matches!(error, ToolError::InvalidParams(_)));
+    assert!(error.message().contains("item 1: w"), "{}", error.message());
+    assert_eq!(fx.ops(), before);
+
+    let error = fx
+        .call(
+            "board.items.create",
+            json!({ "items": [{ "type": "connector", "fields": { "from": { "id": "nope" }, "to": { "x": 1, "y": 2 } } }] }),
+        )
+        .unwrap_err();
+    assert!(
+        error.message().contains("item 0: from"),
+        "{}",
+        error.message()
+    );
+    assert_eq!(fx.ops(), before);
+}
+
+#[test]
+fn update_moves_items_and_refuses_fixed_fields() {
+    let mut fx = Fixture::new();
+    let node = fx.call("board.read", json!({})).unwrap()["nodes"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    fx.call(
+        "board.items.update",
+        json!({ "updates": [{ "id": node, "fields": { "x": 120, "y": 40 } }] }),
+    )
+    .unwrap();
+    let read = fx.call("board.read", json!({})).unwrap();
+    assert_eq!(read["nodes"][0]["x"], 120.0);
+
+    let error = fx
+        .call(
+            "board.items.update",
+            json!({ "updates": [{ "id": node, "fields": { "content_id": "other" } }] }),
+        )
+        .unwrap_err();
+    assert!(error.message().contains("content_id"));
+    let error = fx
+        .call(
+            "board.items.update",
+            json!({ "updates": [{ "id": "missing", "fields": { "x": 1 } }] }),
+        )
+        .unwrap_err();
+    assert!(error.message().contains("item 0: id"));
+}
+
+#[test]
+fn archive_takes_bound_connectors_along_and_keeps_the_document() {
+    let mut fx = Fixture::new();
+    let created = fx
+        .call(
+            "board.items.create",
+            json!({ "items": [
+                { "type": "node", "fields": { "kind": "postit", "x": 400, "y": 0 }, "text": "Ends Friday" },
+                { "type": "shape", "fields": { "x": 0, "y": 300, "w": 100, "h": 60 } },
+                { "type": "connector", "fields": { "from": { "item": 0 }, "to": { "item": 1 } } }
+            ]}),
+        )
+        .unwrap();
+    let ids: Vec<String> = serde_json::from_value(created["ids"].clone()).unwrap();
+    let archived = fx
+        .call("board.items.archive", json!({ "ids": [ids[1]] }))
+        .unwrap();
+    assert_eq!(archived["ids"], json!([ids[1], ids[2]]));
+    let read = fx.call("board.read", json!({})).unwrap();
+    assert_eq!(read["connections"], json!([]));
+    assert!(read.get("items").is_none());
+
+    fx.call(
+        "board.items.update",
+        json!({ "updates": [{ "id": ids[1], "fields": { "archived_at": null } }] }),
+    )
+    .unwrap();
+    let read = fx.call("board.read", json!({})).unwrap();
+    assert_eq!(read["items"][0]["id"], ids[1]);
+}
+
+#[test]
+fn read_by_region_or_frame_returns_only_the_items_inside() {
+    let mut fx = Fixture::new();
+    let created = fx
+        .call(
+            "board.items.create",
+            json!({ "items": [
+                { "type": "frame", "fields": { "x": 1000, "y": 1000, "w": 500, "h": 500 } },
+                { "type": "shape", "fields": { "x": 1100, "y": 1100, "w": 50, "h": 50 } },
+                { "type": "shape", "fields": { "x": 5000, "y": 5000, "w": 50, "h": 50 } },
+                { "type": "connector", "fields": { "from": { "x": 1200, "y": 1200 }, "to": { "x": 9000, "y": 9000 } } }
+            ]}),
+        )
+        .unwrap();
+    let ids: Vec<String> = serde_json::from_value(created["ids"].clone()).unwrap();
+
+    let read = fx
+        .call(
+            "board.read",
+            json!({ "region": { "x": 1050, "y": 1050, "w": 200, "h": 200 } }),
+        )
+        .unwrap();
+    let found: Vec<&str> = read["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(found.len(), 2, "the frame and the small shape");
+    assert!(found.contains(&ids[0].as_str()) && found.contains(&ids[1].as_str()));
+    assert_eq!(read["nodes"], json!([]), "the document sits at 0, 0");
+    assert_eq!(read["connections"].as_array().unwrap().len(), 1);
+
+    let read = fx
+        .call("board.read", json!({ "frame_id": ids[0] }))
+        .unwrap();
+    assert_eq!(read["items"].as_array().unwrap().len(), 2);
+    let error = fx
+        .call("board.read", json!({ "frame_id": ids[1] }))
+        .unwrap_err();
+    assert!(error.message().contains("not a frame"));
+}
+
+#[test]
+fn a_large_board_says_how_to_narrow_the_read() {
+    let mut fx = Fixture::new();
+    let items: Vec<Value> = (0..501)
+        .map(|i| json!({ "type": "shape", "fields": { "x": i * 10, "y": 0, "w": 5, "h": 5 } }))
+        .collect();
+    fx.call("board.items.create", json!({ "items": items }))
+        .unwrap();
+    let read = fx.call("board.read", json!({})).unwrap();
+    assert!(read["note"].as_str().unwrap().contains("region"));
+    assert_eq!(read["nodes"], json!([]));
+}
+
+#[test]
+fn the_original_tools_write_to_the_op_log() {
+    let mut fx = Fixture::new();
+    let postit = fx
+        .call(
+            "postit.create",
+            json!({ "x": 10, "y": 20, "text": "Ask Maya" }),
+        )
+        .unwrap();
+    let doc = fx
+        .call(
+            "node.create",
+            json!({ "kind": "doc", "x": 300, "y": 20, "text": "Price sheet" }),
+        )
+        .unwrap();
+    fx.call(
+        "node.move",
+        json!({ "node_id": postit["node_id"], "x": 50, "y": 60 }),
+    )
+    .unwrap();
+    let connection = fx
+        .call(
+            "connection.create",
+            json!({ "from_node": postit["node_id"], "to_node": doc["node_id"], "label": "feeds" }),
+        )
+        .unwrap();
+    let placed = fx
+        .call(
+            "node.create",
+            json!({ "content_id": doc["content_id"], "x": 900, "y": 0 }),
+        )
+        .unwrap();
+    assert_eq!(placed["content_id"], doc["content_id"]);
+
+    let read = fx.call("board.read", json!({})).unwrap();
+    let nodes = read["nodes"].as_array().unwrap();
+    assert_eq!(nodes.len(), 4);
+    let moved = nodes
+        .iter()
+        .find(|node| node["id"] == postit["node_id"])
+        .unwrap();
+    assert_eq!(
+        (moved["x"].as_f64(), moved["y"].as_f64()),
+        (Some(50.0), Some(60.0))
+    );
+    assert_eq!(moved["kind"], "postit");
+    assert_eq!(read["connections"][0]["id"], connection["connection_id"]);
+
+    let error = fx
+        .call(
+            "node.create",
+            json!({ "content_id": postit["content_id"], "x": 0, "y": 0 }),
+        )
+        .unwrap_err();
+    assert!(error.message().contains("note"), "{}", error.message());
+
+    fx.call("postit.promote", json!({ "node_id": postit["node_id"] }))
+        .unwrap_or_else(|error| panic!("{}", error.message()));
+    let read = fx.call("board.read", json!({})).unwrap();
+    let promoted = read["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["id"] == postit["node_id"])
+        .unwrap()
+        .clone();
+    assert_eq!(promoted["kind"], "doc");
+}
+
+#[test]
+fn item_tools_refuse_a_board_still_on_automerge() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("morgan.sqlite3")).unwrap();
+    let board = store
+        .create_board("Lumen & Co. ideas")
+        .unwrap()
+        .board
+        .id()
+        .to_owned();
+    let error = Registry::standard()
+        .call(
+            &mut store,
+            &Caller::new(Actor::claude_code()),
+            "board.items.create",
+            json!({ "board_id": board, "items": [{ "type": "shape", "fields": { "x": 0, "y": 0, "w": 1, "h": 1 } }] }),
+        )
+        .unwrap_err();
+    assert!(error.message().contains("new board engine"));
+}

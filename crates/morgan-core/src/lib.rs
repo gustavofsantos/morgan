@@ -66,6 +66,13 @@ pub enum Error {
     Automerge(#[from] automerge::AutomergeError),
     #[error("invalid board edit: {0}")]
     InvalidBoardEdit(String),
+    /// An item tool call refused before writing anything: which item (by index) and which field.
+    #[error("item {index}: {field} {message}")]
+    InvalidItem {
+        index: usize,
+        field: String,
+        message: String,
+    },
     #[error("invalid tag: {0}")]
     InvalidTag(String),
     #[error("malformed document: {0}")]
@@ -599,6 +606,10 @@ fn sync_content_placements(tx: &rusqlite::Transaction<'_>, content_id: &str) -> 
     let mut appended = Appended::default();
     for id in statement.query_map([], |row| row.get::<_, String>(0))? {
         let id = id?;
+        // A board on the op log is no longer written as an Automerge doc.
+        if board_log::write::has_ops(tx, &id)? {
+            continue;
+        }
         let mut board = Board {
             tracked: TrackedDoc::loaded(id.clone(), replay_doc(tx, &id)?),
         };
@@ -606,7 +617,7 @@ fn sync_content_placements(tx: &rusqlite::Transaction<'_>, content_id: &str) -> 
             append_changes(tx, board.tracked_mut(), "board", &mut appended)?;
         }
     }
-    Ok(())
+    board_log::items::promote_on_op_boards(tx, content_id)
 }
 
 pub(crate) fn replay_doc(conn: &Connection, doc_id: &str) -> Result<automerge::AutoCommit> {

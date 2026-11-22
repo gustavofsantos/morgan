@@ -6,6 +6,8 @@
 //! [`Registry::standard`] reaches all of them. Nothing here depends on a transport.
 
 mod board;
+mod board_items;
+mod board_op;
 mod boards;
 mod doc;
 mod health;
