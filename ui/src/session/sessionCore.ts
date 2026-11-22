@@ -16,7 +16,8 @@ export const sendSessionMessage = (sessionId: string, text: string) => invokeCor
 export const stopSession = (sessionId: string) => invokeCore<null>('stop_session', { sessionId })
 
 // Transcript items, as the core serializes them (externally tagged).
-export type Attachment = { media_type: string; data: number[] }
+/** `data` is base64 (number arrays from earlier builds are converted when the core reads them). */
+export type Attachment = { media_type: string; data: string }
 export type Prompt = { text: string; attachments: Attachment[] }
 export type AssistantItem =
   | { Text: { text: string; item_id: string } }

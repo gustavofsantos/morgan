@@ -55,6 +55,7 @@ pub struct Prompt {
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct Attachment {
     pub media_type: String,
+    #[serde(with = "base64_bytes")]
     pub data: Vec<u8>,
 }
 
@@ -75,7 +76,32 @@ pub struct Reasoning {
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReasoningReplay {
     pub connection_id: String,
+    #[serde(with = "base64_bytes")]
     pub bytes: Vec<u8>,
+}
+
+/// Bytes as a base64 string: a JSON number array costs about 3.5 bytes per byte and parses slowly,
+/// and every run start reads the whole transcript. Arrays written by earlier builds still read.
+mod base64_bytes {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use serde::{Deserialize, Deserializer, Serializer, de::Error};
+
+    pub fn serialize<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&STANDARD.encode(bytes))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<u8>, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Stored {
+            Base64(String),
+            Array(Vec<u8>),
+        }
+        match Stored::deserialize(deserializer)? {
+            Stored::Base64(text) => STANDARD.decode(text).map_err(D::Error::custom),
+            Stored::Array(bytes) => Ok(bytes),
+        }
+    }
 }
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]

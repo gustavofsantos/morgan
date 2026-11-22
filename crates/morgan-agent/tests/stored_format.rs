@@ -132,6 +132,18 @@ fn what_this_build_writes_loads_back_unchanged() {
 }
 
 #[test]
+fn bytes_are_written_as_base64() {
+    let items = expected_items();
+    let user = serde_json::to_value(&items[0]).unwrap();
+    assert_eq!(user["User"]["attachments"][0]["data"], "iVBORw==");
+    let reasoning = serde_json::to_value(&items[1]).unwrap();
+    assert_eq!(
+        reasoning["Assistant"]["Reasoning"]["replay"]["bytes"],
+        "e30="
+    );
+}
+
+#[test]
 fn settings_written_by_earlier_builds_still_load() {
     // A session the app created before its first run names the placeholder model.
     let saved = json!({"model": "default", "instructions": null, "reasoning_effort": null});
