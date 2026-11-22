@@ -321,7 +321,7 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   Plain keys typed in the panel never reach the board; Escape collapses and focuses the orb. Page Up
   and Page Down in the message box scroll the transcript.
 - **Tool calls (M3.3):** consecutive completed background calls fold into a collapsed “N tool calls”
-  disclosure. Edits, running calls, and failed or interrupted calls stay visible. The
+  disclosure (the rules are `session/transcriptRows.ts`; `Transcript.tsx` draws each row kind). Edits, running calls, and failed or interrupted calls stay visible. The
   GroupedToolsAndEditDiff story shows an edit as a visible row with addition and deletion counts.
   Activating it opens Changes on the fixture’s turn. Tool calls and groups use compact, borderless
   disclosure rows with a caret and a short summary, such as “Read Launch checklist.” Running, failed

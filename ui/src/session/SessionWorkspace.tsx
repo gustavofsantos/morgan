@@ -1,315 +1,52 @@
 import { useActorRef, useSelector } from '@xstate/react'
-import { memo, useCallback, useId, useMemo, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useCallback, useId, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { ActorRefFrom } from 'xstate'
-import { AssistantMarkdown } from './AssistantMarkdown'
-import { ChangesPanel } from './ChangesPanel'
-import type { changesMachine } from './changesMachine'
-import { ArrowClockwiseIcon, CaretRightIcon, FileIcon, MinimizeIcon, PaperPlaneTiltIcon, SidebarIcon, StopIcon } from '../icons'
+import { MinimizeIcon, PaperPlaneTiltIcon, SidebarIcon, StopIcon } from '../icons'
 import { ConnectionUsageIndicator } from '../settings/ConnectionUsageIndicator'
 import { connectionMachine } from '../settings/connectionMachine'
-import { requestSettings } from '../settings/openSettings'
-import { tabAfterKey, type activityTabsMachine, type ActivityTab } from './activityTabs'
+import { Activity, type ActivityContent } from './Activity'
+import type { activityTabsMachine } from './activityTabs'
+import type { changesMachine } from './changesMachine'
 import type { composerMachine } from './composer'
-import type { AssistantItem, Prompt, SessionState, TranscriptItem } from './sessionCore'
+import type { SessionState } from './sessionCore'
 import type { sessionStreamMachine } from './sessionStream'
-import { transcriptScrollMachine } from './transcriptScroll'
-import { ToolLine } from './ToolLine'
 import type { toolDisclosureMachine } from './toolDisclosure'
-import { describeTool, oneLine, partKey } from './toolLines'
-import { awaitingModel, pageScroll, recovery, toolOutcomes, toolStatus } from './transcriptView'
+import { Alerts, Transcript } from './Transcript'
+import type { EditPreview } from './transcriptRows'
+import { transcriptScrollMachine } from './transcriptScroll'
+import { pageScroll } from './transcriptView'
 import './session.css'
 
 const RUN_LABEL: Record<Exclude<SessionState, 'running'>, string> = { interrupted: 'Interrupted', idle: 'Ready', completed: 'Ready', stopped: 'Stopped', failed: 'Failed' }
-const TAB_LABEL: Record<ActivityTab, string> = { changes: 'Changes', context: 'Context', terminal: 'Terminal' }
-
-type Stream = ActorRefFrom<typeof sessionStreamMachine>
-type Composer = ActorRefFrom<typeof composerMachine>
-type Tools = ActorRefFrom<typeof toolDisclosureMachine>
-type Changes = ActorRefFrom<typeof changesMachine>
-
-type EditPreview = { title: string; turn: number; added: number; removed: number }
 
 type Props = {
   title: string
-  stream: Stream
-  composer: Composer
+  stream: ActorRefFrom<typeof sessionStreamMachine>
+  composer: ActorRefFrom<typeof composerMachine>
   composerControls?: ReactNode
   scope?: string
   statusLabel?: string
   transcriptNotice?: ReactNode
-  activityContent?: Readonly<Partial<Record<ActivityTab, ReactNode>>>
+  activityContent?: ActivityContent
   editPreviews?: Readonly<Record<string, EditPreview>> | undefined
   /** The activity pane's tab selection; it lives in the workspace machine so collapsing keeps it. */
   activity: ActorRefFrom<typeof activityTabsMachine>
   /** Which tool lines are open and which is current; it lives in the workspace machine too. */
-  tools: Tools
+  tools: ActorRefFrom<typeof toolDisclosureMachine>
   /** What the session changed, turn by turn; it reads while the workspace is open. */
-  changes: Changes
+  changes: ActorRefFrom<typeof changesMachine>
   /** Collapses the workspace and returns focus to the orb. */
   onCollapse: () => void
   /** Focus lands here when the workspace opens; the orb's button is the way back. */
   orbRef: RefObject<HTMLElement | null>
 }
 
-const Assistant = ({ item, name }: { item: AssistantItem; name: string }) => {
-  if ('Text' in item) {
-    return (
-      <article className="agent-message" aria-label={name}>
-        <AssistantMarkdown text={item.Text.text} />
-        {item.Text.cut_off && <span className="agent-tag" data-tag="cut-off">Cut off</span>}
-      </article>
-    )
-  }
-  if ('Reasoning' in item) return item.Reasoning.summary ? <p className="agent-reasoning">{item.Reasoning.summary}</p> : null
-  return null
-}
-
-function Message({ prompt, tag }: { prompt: Prompt; tag?: 'queued' | 'cancelled' }) {
-  return (
-    <article className="agent-message agent-message-user" aria-label="Your message" data-state={tag}>
-      <p>{prompt.text}</p>
-      {tag && <span className="agent-tag" data-tag={tag}>{tag === 'queued' ? 'Queued' : 'Cancelled'}</span>}
-    </article>
-  )
-}
-
-/**
- * One stored item. Memoized: an item never changes once stored and a call's status changes rarely,
- * so a streamed frame re-renders none of the rows above it.
- */
-const Row = memo(function Row({ item, name }: { item: TranscriptItem; name: string }) {
-  if ('User' in item) return <Message prompt={item.User} />
-  if ('Assistant' in item) return <Assistant item={item.Assistant} name={name} />
-  if ('Notice' in item) return <p className="agent-notice">{item.Notice}</p>
-  return null
-})
-
-/** Groups completed background calls between visible messages or edits. */
-function Items({ stream, tools, name, activity, changes, editPreviews }: Pick<Props, 'stream' | 'tools' | 'activity' | 'changes' | 'editPreviews'> & { name: string }) {
-  const items = useSelector(stream, (snapshot) => snapshot.context.view.items)
-  const running = useSelector(stream, (snapshot) => snapshot.context.view.tools)
-  const state = useSelector(stream, (snapshot) => snapshot.context.view.state)
-  const open = useSelector(tools, (snapshot) => snapshot.context.open)
-  const current = useSelector(tools, (snapshot) => snapshot.context.current)
-  const full = useSelector(tools, (snapshot) => snapshot.context.full)
-  const outcomes = useMemo(() => toolOutcomes(items), [items])
-  const rows: ReactNode[] = []
-  let background: ReactNode[] = []
-  let groupKey = ''
-  const flush = () => {
-    if (background.length === 1) rows.push(background[0])
-    if (background.length > 1) {
-      rows.push(
-        <details className="agent-tool-group" key={groupKey}>
-          <summary><CaretRightIcon size={12} />{background.length} tool calls</summary>
-          {background}
-        </details>,
-      )
-    }
-    background = []
-  }
-
-  items.forEach((item, index) => {
-    if ('ToolResult' in item || ('Assistant' in item && 'Reasoning' in item.Assistant && !item.Assistant.Reasoning.summary)) return
-    const key = `item-${index}`
-    if (!('Assistant' in item && 'ToolCall' in item.Assistant)) {
-      flush()
-      rows.push(<Row key={key} item={item} name={name} />)
-      return
-    }
-    const call = item.Assistant.ToolCall
-    const outcome = outcomes.get(call.id) ?? null
-    const status = toolStatus(call.id, outcomes, running, state)
-    const summary = describeTool(call.name, call.arguments, outcome, status)
-    const preview = editPreviews?.[call.id]
-    const line = (
-      <ToolLine
-        key={key}
-        id={call.id}
-        name={call.name}
-        args={call.arguments}
-        outcome={outcome}
-        status={status}
-        open={open.includes(call.id)}
-        current={current === call.id}
-        full={{ arguments: full.includes(partKey(call.id, 'arguments')), result: full.includes(partKey(call.id, 'result')), error: full.includes(partKey(call.id, 'error')) }}
-        tools={tools}
-      />
-    )
-    if (status === 'done' && summary.view !== 'changes') {
-      if (background.length === 0) groupKey = `group-${key}`
-      background.push(line)
-      return
-    }
-    flush()
-    rows.push(status === 'done' && preview ? (
-      <button type="button" key={key} className="agent-edit-preview" title="View diff in Changes" onClick={() => {
-        activity.send({ type: 'SELECT', tab: 'changes' })
-        changes.send({ type: 'SELECT', turn: preview.turn })
-      }}>
-        <FileIcon size={16} />
-        <span className="agent-edit-preview-title">{oneLine(preview.title)}</span>
-        <span className="agent-edit-counts">
-          {preview.added > 0 && <span data-edit="added">+{preview.added}</span>}
-          {preview.removed > 0 && <span data-edit="removed">−{preview.removed}</span>}
-        </span>
-        <CaretRightIcon size={12} />
-      </button>
-    ) : line)
-  })
-  flush()
-  return rows
-}
-
-/**
- * Keys for a queue, which shrinks at its head: the text and how many equal messages came before it.
- */
-function keyedPrompts(list: readonly Prompt[], kind: 'queued' | 'cancelled') {
-  const seen = new Map<string, number>()
-  return list.map((prompt) => {
-    const count = seen.get(prompt.text) ?? 0
-    seen.set(prompt.text, count + 1)
-    return { key: `${kind}-${count}-${prompt.text}`, prompt }
-  })
-}
-
-/** What is still moving: streamed text, the wait for the model, and the queue. Re-renders per frame. */
-function Tail({ stream, name }: { stream: Stream; name: string }) {
-  const partial = useSelector(stream, (snapshot) => snapshot.context.view.partial)
-  const queued = useSelector(stream, (snapshot) => snapshot.context.view.queued)
-  const cancelled = useSelector(stream, (snapshot) => snapshot.context.view.cancelled)
-  const waiting = useSelector(stream, (snapshot) => awaitingModel(snapshot.context.view))
-  return (
-    <>
-      {Object.entries(partial).map(([id, text]) => (
-        <article key={id} className="agent-message" aria-label={name}>
-          <AssistantMarkdown text={text} streaming />
-        </article>
-      ))}
-      {waiting && <p className="agent-pending">{name} is working…</p>}
-      {keyedPrompts(queued, 'queued').map(({ key, prompt }) => <Message key={key} prompt={prompt} tag="queued" />)}
-      {keyedPrompts(cancelled, 'cancelled').map(({ key, prompt }) => <Message key={key} prompt={prompt} tag="cancelled" />)}
-    </>
-  )
-}
-
-function Transcript({ stream, name, ...activityProps }: Parameters<typeof Items>[0]) {
-  const empty = useSelector(stream, ({ context: { view } }) => view.items.length === 0 && Object.keys(view.partial).length === 0 && view.queued.length === 0 && view.cancelled.length === 0 && view.state !== 'running')
-  if (empty) {
-    return (
-      <div className="agent-empty">
-        <strong>Ask {name} to work on this board</strong>
-        <p>Write a message below.</p>
-      </div>
-    )
-  }
-  return (
-    <>
-      <Items stream={stream} name={name} {...activityProps} />
-      <Tail stream={stream} name={name} />
-    </>
-  )
-}
-
-/** The run's ending, when it needs the reader: interrupted, a lost stream, or a failure with its way out. */
-function Alerts({ stream, composer, connection }: { stream: Stream; composer: Composer; connection: ActorRefFrom<typeof connectionMachine> }) {
-  const state = useSelector(stream, (snapshot) => snapshot.context.view.state)
-  const error = useSelector(stream, (snapshot) => snapshot.context.view.error)
-  const closed = useSelector(stream, (snapshot) => snapshot.context.view.closed)
-  const busy = useSelector(composer, (snapshot) => !snapshot.matches('idle'))
-  const usage = useSelector(connection, (snapshot) => snapshot.context.view?.usage ?? null)
-  const way = recovery(error?.kind ?? null)
-  const retry = way.retry && state === 'failed'
-  return (
-    <>
-      {state === 'interrupted' && (
-        <p className="agent-alert" data-kind="interrupted">
-          <span>Morgan closed while this session was running. It has not resumed.</span>
-          <button type="button" className="agent-secondary agent-resume" disabled={busy} onClick={() => composer.send({ type: 'RESUME' })}>Resume</button>
-        </p>
-      )}
-      {closed && <p className="agent-alert" role="alert" data-kind="failure">Lost the connection to this session's updates. Close the app and open it again to reconnect.</p>}
-      {error && (
-        <div className="agent-alert" role="alert" data-kind={error.kind === 'usage_limit' ? 'limit' : 'failure'}>
-          {way.primary === 'manage_usage' && usage && (
-            <a href={usage.url} onClick={(event) => { event.preventDefault(); connection.send({ type: 'REQUEST', action: 'manage_usage' }) }}>Manage usage</a>
-          )}
-          <span className="agent-alert-text">
-            {error.message}
-            {way.hint && <span className="agent-alert-hint"> {way.hint}</span>}
-          </span>
-          <span className="agent-alert-actions">
-            {way.primary === 'settings' && (
-              <button type="button" className="agent-secondary agent-resume" onClick={requestSettings}>Open Settings</button>
-            )}
-            {retry && (
-              <button type="button" className="agent-secondary agent-retry" disabled={busy} onClick={() => composer.send({ type: 'RETRY' })}>
-                <ArrowClockwiseIcon size={14} /> Retry
-              </button>
-            )}
-          </span>
-        </div>
-      )}
-    </>
-  )
-}
-
-/** Activity uses the tabs available to this session and defaults to the Morgan Changes panel. */
-function Activity({ activity, changes, id, content }: { activity: Props['activity']; changes: Changes; id: string; content: Props['activityContent'] }) {
-  const tab = useSelector(activity, (snapshot) => snapshot.context.tab)
-  const open = useSelector(activity, (snapshot) => snapshot.context.open)
-  const tabs = useSelector(activity, (snapshot) => snapshot.context.tabs)
-  const prefix = useId()
-  const tabId = (name: ActivityTab) => `${prefix}-tab-${name}`
-  const panelId = (name: ActivityTab) => `${prefix}-panel-${name}`
-  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const next = tabAfterKey(tab, event.key, tabs)
-    if (!next) return
-    event.preventDefault()
-    activity.send({ type: 'KEY', key: event.key })
-    document.getElementById(tabId(next))?.focus()
-  }
-  return (
-    <aside id={id} className="agent-inspector" aria-label="Activity" hidden={!open}>
-      <div className="agent-tabs" role="tablist" aria-label="Activity views">
-        {tabs.map((name) => (
-          <button
-            key={name}
-            type="button"
-            role="tab"
-            id={tabId(name)}
-            aria-controls={panelId(name)}
-            aria-selected={tab === name}
-            tabIndex={tab === name ? 0 : -1}
-            onClick={() => activity.send({ type: 'SELECT', tab: name })}
-            onKeyDown={onKeyDown}
-          >
-            {TAB_LABEL[name]}
-          </button>
-        ))}
-      </div>
-      {tabs.map((name) => (
-        <section key={name} id={panelId(name)} className="agent-inspector-panel" role="tabpanel" aria-labelledby={tabId(name)} hidden={tab !== name} tabIndex={0}>
-          {content?.[name] ?? (name === 'changes' ? (
-            <ChangesPanel changes={changes} />
-          ) : (
-            <div className="agent-empty">
-              <strong>{name === 'terminal' ? 'No commands run yet' : 'No context attached'}</strong>
-              {name === 'context' && <p>Nodes you attach to a message show here.</p>}
-            </div>
-          ))}
-        </section>
-      ))}
-    </aside>
-  )
-}
-
 /**
  * The expanded session: the transcript above a pinned composer, and the activity pane. It draws
  * what the run stream and the composer machine hold; both live in the orb's workspace machine, so
- * collapsing loses nothing. Each part selects only what it shows, so a streamed frame re-renders
- * the tail of the transcript and not the items above it.
+ * collapsing loses nothing. The transcript (`Transcript.tsx`) and the activity pane (`Activity.tsx`)
+ * select only what they show; this is the shell: header, layout and composer.
  */
 export function SessionWorkspace({ title, stream, composer, composerControls, scope, statusLabel, transcriptNotice, activityContent, editPreviews, activity, tools, changes, onCollapse, orbRef }: Props) {
   const state = useSelector(stream, (snapshot) => snapshot.context.view.state) ?? 'idle'
