@@ -121,10 +121,33 @@ themselves (#63; revert approach in [spikes/43](spikes/43-revert-agent-turn.md))
 - **Compaction.** Actor and message live in the change, and compaction keeps every change, so
   attribution and recorded heads stay valid after rows are folded into a snapshot.
 
-## Board op log (planned, M1.5)
+## Board op log (M1.5)
 
-Decided in #137, built in #146; until then boards are Automerge docs as described above. Plan:
+Decided in #137; the core side is built in #146 (`crates/morgan-core/src/board_log.rs`). Boards are still
+Automerge docs until the cutover below, so a board with no ops keeps the Automerge path. Plan:
 [ideas/whiteboard.md](ideas/whiteboard.md).
+
+**Built shape (#146).**
+
+- **Tables.** `board_ops` and `board_snapshots` are in the migration after `dismissed_conflicts`. `board_ops`
+  has indexes on `(board_id, seq)` and `(batch_id)`; `"set"` and `prev` hold JSON text. `board_snapshots`
+  has primary key `(board_id, seq)`.
+- **One write path.** `Store::write_board_ops` is the only writer. It runs in one IMMEDIATE transaction,
+  rejects a board that is an Automerge doc, and takes actor and message from the thread's attribution scope
+  (`session:<id> turn:<n>` or `mcp:claude-code`). With no scope it is the person: actor `person`, message
+  `null`. Each op's `prev` is computed from the state the earlier ops in the batch left.
+- **Writers are strict, readers lenient.** A write of an unknown record type or field is refused. A read
+  skips ops on unknown types and ignores unknown fields, so an older build keeps working on a newer board.
+- **Seq choice.** A board op takes its `seq` from the AUTOINCREMENT counter of `doc_changes`
+  (`sqlite_sequence`), inside the same IMMEDIATE transaction. A plain `MAX(seq) + 1` would reuse a number
+  after compaction deletes `doc_changes` rows, and a poller that had passed it would miss the op. The counter
+  never goes down. `latest_change_seq` is the max over both tables.
+- **Snapshot rule.** After every 500 ops of a board, a snapshot of the resolved records is written at the
+  seq of that 500th op. A load reads the newest snapshot at or before the requested seq, then the ops after
+  it. Ops are never deleted, and a replay from seq 0 gives the same state (tested).
+- **Placements.** Boards with an op log get their `placements` from their active `node` records of kind
+  `doc`, `postit` or `session`. The indexer recomputes them for each op-log board that has an op in the
+  range it catches up. A full rebuild gives the same rows.
 
 - **Boards leave Automerge.** A board becomes a set of records (`node`, `shape`, `text`, `connector`,
   `frame`, `group`, and the board's own metadata: title, pin, archive, tags) kept as an append-only log of

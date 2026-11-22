@@ -76,6 +76,13 @@ its cursor, applies them to its replicas and redraws. The indexer follows the sa
 `meta.indexed_seq`. See [data-model.md](data-model.md). Whiteboards (Home) has no board replica: while
 it is open it polls only the highest seq (`latest_change_seq`) and reloads its list when the seq moves.
 
+**Board ops (#146).** A board's records are an op log in the same store: `board_ops` rows take their
+`seq` from the same sequence as `doc_changes`, so one cursor covers both. Every write, from the app, `morgan mcp`
+or an agent, goes through `Store::write_board_ops`, which is one transaction that attributes the batch
+from the caller's scope. The app's poll returns the board's `ops` after its cursor next to the doc changes,
+and `open_board_records` loads records as of any seq. Nothing is pushed: the same 250 ms poll sees both.
+Boards still on Automerge do not use the log until the cutover.
+
 **Which board is on screen is the person's choice.** Agents work on any board by passing `board_id` to
 board tools, and their edits show up live, but there is no MCP tool that opens or switches the app's
 board. This is a deliberate exception to parity (owner decision, #100). Opening a board in the UI sets
