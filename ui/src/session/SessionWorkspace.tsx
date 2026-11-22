@@ -2,6 +2,8 @@ import { useActorRef, useSelector } from '@xstate/react'
 import { memo, useCallback, useId, useMemo, useRef, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { ActorRefFrom } from 'xstate'
+import { ChangesPanel } from './ChangesPanel'
+import type { changesMachine } from './changesMachine'
 import { ArrowClockwiseIcon, ArrowRightIcon, MinimizeIcon, StopIcon } from '../icons'
 import { ConnectionUsageIndicator } from '../settings/ConnectionUsageIndicator'
 import { connectionMachine } from '../settings/connectionMachine'
@@ -23,6 +25,7 @@ const TAB_LABEL: Record<ActivityTab, string> = { changes: 'Changes', context: 'C
 type Stream = ActorRefFrom<typeof sessionStreamMachine>
 type Composer = ActorRefFrom<typeof composerMachine>
 type Tools = ActorRefFrom<typeof toolDisclosureMachine>
+type Changes = ActorRefFrom<typeof changesMachine>
 
 type Props = {
   title: string
@@ -32,6 +35,8 @@ type Props = {
   activity: ActorRefFrom<typeof activityTabsMachine>
   /** Which tool lines are open and which is current; it lives in the workspace machine too. */
   tools: Tools
+  /** What the session changed, turn by turn; it reads while the workspace is open. */
+  changes: Changes
   /** Collapses the workspace and returns focus to the orb. */
   onCollapse: () => void
   /** Focus lands here when the workspace opens; the orb's button is the way back. */
@@ -201,8 +206,8 @@ function Alerts({ stream, composer, connection }: { stream: Stream; composer: Co
   )
 }
 
-/** Changes and Context, as tabs. The panels fill in with #65 and #67; until then they say what will show. */
-function Activity({ activity, headingId }: { activity: Props['activity']; headingId: string }) {
+/** Changes and Context, as tabs. Context fills in with #67; until then it says what will show. */
+function Activity({ activity, changes, headingId }: { activity: Props['activity']; changes: Changes; headingId: string }) {
   const tab = useSelector(activity, (snapshot) => snapshot.context.tab)
   const prefix = useId()
   const tabId = (name: ActivityTab) => `${prefix}-tab-${name}`
@@ -237,10 +242,7 @@ function Activity({ activity, headingId }: { activity: Props['activity']; headin
       {ACTIVITY_TABS.map((name) => (
         <section key={name} id={panelId(name)} className="agent-inspector-panel" role="tabpanel" aria-labelledby={tabId(name)} hidden={tab !== name} tabIndex={0}>
           {name === 'changes' ? (
-            <div className="agent-empty">
-              <strong>No changes yet</strong>
-              <p>Edits this session makes to boards and documents show here, turn by turn.</p>
-            </div>
+            <ChangesPanel changes={changes} />
           ) : (
             <div className="agent-empty">
               <strong>No context attached</strong>
@@ -259,7 +261,7 @@ function Activity({ activity, headingId }: { activity: Props['activity']; headin
  * collapsing loses nothing. Each part selects only what it shows, so a streamed frame re-renders
  * the tail of the transcript and not the items above it.
  */
-export function SessionWorkspace({ title, stream, composer, activity, tools, onCollapse, orbRef }: Props) {
+export function SessionWorkspace({ title, stream, composer, activity, tools, changes, onCollapse, orbRef }: Props) {
   const state = useSelector(stream, (snapshot) => snapshot.context.view.state) ?? 'idle'
   const draft = useSelector(composer, (snapshot) => snapshot.context.draft)
   const sending = useSelector(composer, (snapshot) => snapshot.matches('sending'))
@@ -361,7 +363,7 @@ export function SessionWorkspace({ title, stream, composer, activity, tools, onC
             </div>
           </form>
         </section>
-        <Activity activity={activity} headingId={activityId} />
+        <Activity activity={activity} changes={changes} headingId={activityId} />
       </div>
     </section>,
     document.body,

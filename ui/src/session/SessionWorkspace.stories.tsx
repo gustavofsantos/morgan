@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createRef } from 'react'
 import { createActor } from 'xstate'
 import { activityTabsMachine } from './activityTabs'
+import type { TurnChanges, TurnSummary } from './changesCore'
+import { changesMachine } from './changesMachine'
 import { composerMachine } from './composer'
 import type { SessionEvent, SessionSubscribe } from './sessionCore'
 import { sessionStreamMachine } from './sessionStream'
@@ -18,13 +20,21 @@ const replaying = (events: SessionEvent[]): SessionSubscribe => (_id, onEvent) =
 }
 
 /** The workspace is driven by four machines; a story builds them with a scripted stream. */
-function workspace(events: SessionEvent[]) {
+function workspace(events: SessionEvent[], changed: { turns: TurnSummary[]; changes: Record<number, TurnChanges> } = { turns: [], changes: {} }) {
   const stream = createActor(sessionStreamMachine, { input: { sessionId: 's1', subscribe: replaying(events) } }).start()
   const done = () => Promise.resolve(null)
   const composer = createActor(composerMachine, { input: { sessionId: 's1', send: done, stop: done, retry: done } }).start()
   const activity = createActor(activityTabsMachine).start()
   const tools = createActor(toolDisclosureMachine, { input: { activity } }).start()
-  return { stream, composer, activity, tools }
+  const changes = createActor(changesMachine, {
+    input: {
+      sessionId: 's1',
+      readTurns: () => Promise.resolve(changed.turns),
+      readChanges: (_id, turn) => Promise.resolve(changed.changes[turn] ?? { session_id: 's1', turn, items: [] }),
+    },
+  }).start()
+  changes.send({ type: 'WATCH' })
+  return { stream, composer, activity, tools, changes }
 }
 
 const meta = {
@@ -234,4 +244,45 @@ export const ToolCallOpen: Story = {
     parts.tools.send({ type: 'ACTIVATE', call: 'c1', view: 'context' })
     return parts
   }],
+}
+
+const edited = (turn: number, items: TurnChanges['items']): TurnChanges => ({ session_id: 's1', turn, items })
+
+const launchChecklist: TurnChanges['items'][number] = {
+  doc_id: 'doc-launch',
+  kind: 'doc',
+  title: 'Launch checklist',
+  placements: [{ board_id: 'board-1', node_id: 'node-launch' }],
+  edits: [
+    { type: 'block', block_id: 'b1', change: 'edited', block_type: 'paragraph', before: 'Order stock for the 12 sale SKUs', after: 'Order stock for the 12 sale SKUs today' },
+    { type: 'block', block_id: 'b2', change: 'added', block_type: 'list item', before: null, after: 'Check the warehouse can pack gift notes' },
+    { type: 'block', block_id: 'b3', change: 'removed', block_type: 'paragraph', before: 'Print labels', after: null },
+    { type: 'block', block_id: 'b4', change: 'moved', block_type: 'paragraph', before: 'Email partners', after: 'Email partners' },
+  ],
+}
+
+const boardEdits: TurnChanges['items'][number] = {
+  doc_id: 'board-1',
+  kind: 'board',
+  title: 'Sale week',
+  placements: [],
+  edits: [
+    { type: 'node', node_id: 'node-note', change: 'added', node_kind: 'postit', content_id: 'note-1', title: 'Check stock', from: null, to: [320, 40] },
+    { type: 'connection', connection_id: 'c1', change: 'added', from_node: 'node-launch', to_node: 'node-note', label: 'depends on' },
+  ],
+}
+
+/** The Changes tab for the newest turn: block-level diffs with markers, then board edits. */
+export const ChangesTab: Story = {
+  args: unused,
+  loaders: [() => workspace(
+    [{ type: 'snapshot', state: 'completed', partial: [], queued: [], items: [{ User: prompt('Tidy the launch checklist.') }, reply('Done.')] }],
+    { turns: [{ turn: 2, docs: 2 }, { turn: 1, docs: 1 }], changes: { 2: edited(2, [launchChecklist, boardEdits]), 1: edited(1, [{ ...launchChecklist, edits: launchChecklist.edits.slice(0, 1) }]) } },
+  )],
+}
+
+/** Nothing changed yet: the empty state says what will show here. */
+export const ChangesEmpty: Story = {
+  args: unused,
+  loaders: [() => workspace([{ type: 'snapshot', state: 'idle', items: [], partial: [], queued: [] }])],
 }

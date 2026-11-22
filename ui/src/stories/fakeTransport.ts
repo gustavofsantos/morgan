@@ -236,6 +236,12 @@ const handlers: Record<string, Handler> = {
   poll_settings: ({ revision }) => (store.settings.revision === revision ? null : store.settings),
   // Sessions: the list is empty here; a session story drives the stream itself.
   session_summaries: () => [],
+  session_turns: () => [],
+  turn_changes: ({ sessionId, turn }) => ({ session_id: text(sessionId), turn: Number(turn), items: [] }),
+  active_writers: () => [],
+  doc_conflicts: () => [],
+  keep_both_versions: () => null,
+  dismiss_conflict: () => null,
 }
 
 /** Stories run the screens as the app does inside Tauri. */

@@ -40,6 +40,7 @@ export function SessionOrb({ nodeId, sessionId, selected, style, session }: Prop
   const composer = useSelector(workspace, (snapshot) => snapshot.children['composer'])
   const activity = useSelector(workspace, (snapshot) => snapshot.children['activity'])
   const tools = useSelector(workspace, (snapshot) => snapshot.children['tools'])
+  const changes = useSelector(workspace, (snapshot) => snapshot.children['changes'])
   const streamed = useSelector(stream, (snapshot) => snapshot?.context.view.state)
   const buttonRef = useRef<HTMLButtonElement>(null)
   // Where the pointer went down: a click that ends elsewhere is the end of a drag, not an open.
@@ -86,8 +87,8 @@ export function SessionOrb({ nodeId, sessionId, selected, style, session }: Prop
         <span>{label}</span>
       </span>
     </button>
-    {open && stream && composer && activity && tools && (
-      <SessionWorkspace title={title} stream={stream} composer={composer} activity={activity} tools={tools} orbRef={buttonRef} onCollapse={() => workspace.send({ type: 'CLOSE' })} />
+    {open && stream && composer && activity && tools && changes && (
+      <SessionWorkspace title={title} stream={stream} composer={composer} activity={activity} tools={tools} changes={changes} orbRef={buttonRef} onCollapse={() => workspace.send({ type: 'CLOSE' })} />
     )}
     </>
   )

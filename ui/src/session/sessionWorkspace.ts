@@ -3,7 +3,10 @@
 // activity tab and which tool lines are open. Collapsing only hides the panel; the run keeps going and the draft stays.
 //
 //   collapsed ─OPEN→ open ─CLOSE→ collapsed
-import { setup, type ActorRefFrom } from 'xstate'
+// The Changes tab reads (`changes` child) only while open.
+import { sendTo, setup, type ActorRefFrom } from 'xstate'
+import { sessionTurns, turnChanges } from './changesCore'
+import { changesMachine, type ChangesInput } from './changesMachine'
 import { activityTabsMachine } from './activityTabs'
 import { composerMachine } from './composer'
 import { retrySession, sendSessionMessage, stopSession, type SessionSubscribe } from './sessionCore'
@@ -18,12 +21,14 @@ export type SessionWorkspaceInput = {
   send?: (sessionId: string, text: string) => Promise<unknown>
   stop?: (sessionId: string) => Promise<unknown>
   retry?: (sessionId: string) => Promise<unknown>
+  /** How the Changes tab reads; the core's by default. */
+  changes?: Pick<ChangesInput, 'readTurns' | 'readChanges' | 'intervalMs'>
 }
 type Events = { type: 'OPEN' } | { type: 'CLOSE' } | { type: 'TOGGLE' }
 
 export const sessionWorkspaceMachine = setup({
   types: { context: {} as SessionWorkspaceInput, events: {} as Events, input: {} as SessionWorkspaceInput },
-  actors: { stream: sessionStreamMachine, composer: composerMachine, activity: activityTabsMachine, tools: toolDisclosureMachine },
+  actors: { stream: sessionStreamMachine, composer: composerMachine, activity: activityTabsMachine, tools: toolDisclosureMachine, changes: changesMachine },
 }).createMachine({
   id: 'sessionWorkspace',
   context: ({ input }) => input,
@@ -49,12 +54,22 @@ export const sessionWorkspaceMachine = setup({
       }),
     },
     { id: 'activity', systemId: 'activity', src: 'activity' },
+    // Reads only while the workspace is open (see `open` below).
+    {
+      id: 'changes',
+      src: 'changes',
+      input: ({ context }) => ({ sessionId: context.sessionId, readTurns: sessionTurns, readChanges: turnChanges, ...context.changes }),
+    },
     // Started after `activity`, so it can reach it: activating a tool line selects that tab.
     { id: 'tools', src: 'tools', input: ({ self }) => ({ activity: self.system.get('activity') as ActorRefFrom<typeof activityTabsMachine> | undefined }) },
   ],
   initial: 'collapsed',
   states: {
     collapsed: { on: { OPEN: 'open', TOGGLE: 'open' } },
-    open: { on: { CLOSE: 'collapsed', TOGGLE: 'collapsed' } },
+    open: {
+      entry: sendTo('changes', { type: 'WATCH' }),
+      exit: sendTo('changes', { type: 'UNWATCH' }),
+      on: { CLOSE: 'collapsed', TOGGLE: 'collapsed' },
+    },
   },
 })

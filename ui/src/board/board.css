@@ -494,3 +494,11 @@ button.board__title:focus-visible { outline: 2px solid var(--accent); outline-of
 .agent-orb[data-gl] .agent-orb-canvas { display: block; }
 .agent-orb[data-gl] .agent-orb-body { display: none; }
 .node--session .agent-orb { --orb-surface: var(--node-bg); --orb-wash: var(--board-accent-wash); }
+
+/* A node the Changes tab located: a short ring so the eye finds it after the view moves. */
+.node[data-located] { animation: node-located 1.6s ease-out; }
+@keyframes node-located {
+  0%, 60% { box-shadow: 0 0 0 4px var(--board-accent-ring, #dce4fb), 0 0 0 6px var(--board-accent, #2f5bea); }
+  100% { box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) { .node[data-located] { animation: none; box-shadow: 0 0 0 3px var(--board-accent, #2f5bea); } }

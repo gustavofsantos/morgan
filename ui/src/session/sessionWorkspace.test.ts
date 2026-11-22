@@ -75,4 +75,21 @@ describe('session workspace', () => {
     actor.stop()
     expect(unsubscribe).toHaveBeenCalled()
   })
+
+  it('reads the changes only while the workspace is open', async () => {
+    const readTurns = vi.fn(() => Promise.resolve([]))
+    const actor = createActor(sessionWorkspaceMachine, {
+      input: { sessionId: 's1', subscribe: () => () => {}, changes: { readTurns, readChanges: vi.fn(), intervalMs: 5 } },
+    }).start()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(readTurns).not.toHaveBeenCalled()
+    actor.send({ type: 'OPEN' })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(readTurns.mock.calls.length).toBeGreaterThan(1)
+    actor.send({ type: 'CLOSE' })
+    const seen = readTurns.mock.calls.length
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(readTurns.mock.calls.length).toBe(seen)
+    actor.stop()
+  })
 })

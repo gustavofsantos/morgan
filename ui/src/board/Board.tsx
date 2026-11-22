@@ -1,5 +1,6 @@
 import { useActorRef, useSelector } from '@xstate/react'
 import { useCallback, useMemo, useSyncExternalStore, type ComponentProps } from 'react'
+import { LocatorContext, type BoardLocator } from './locate'
 import { ConnectionLayer } from './ConnectionLayer'
 import { connectionsMachine } from './connections'
 import { selectionMachine } from './selection'
@@ -149,14 +150,26 @@ export function Board({
     focus.send({ type: 'CLOSE' })
     if (id) document.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(id)}"]`)?.focus()
   }
-  const locate = (node: typeof nodes[number]) => {
+  const locate = useCallback((node: { x: number; y: number; w: number; h: number }) => {
     const boardElement = document.querySelector<HTMLElement>('.board')
     const view = actor.getSnapshot().context.view
     actor.send({ type: 'SET_VIEW', view: { ...view, x: (boardElement?.clientWidth ?? 0) / 2 - (node.x + node.w / 2) * view.scale, y: (boardElement?.clientHeight ?? 0) / 2 - (node.y + node.h / 2) * view.scale } })
     if (focus.getSnapshot().context.fullscreen) focus.send({ type: 'FULLSCREEN' })
-  }
+  }, [actor, focus])
+  // The Changes tab asks the board to show a node: centre the view on it and flash it once.
+  const locator = useMemo<BoardLocator>(() => ({
+    boardId,
+    locate: (nodeId: string) => {
+      const node = readNodes(replicas.snapshot().doc).find((candidate) => candidate.id === nodeId)
+      if (!node) return
+      locate(node)
+      const element = document.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(nodeId)}"]`)
+      element?.setAttribute('data-located', '')
+      window.setTimeout(() => element?.removeAttribute('data-located'), 1600)
+    },
+  }), [boardId, replicas, locate])
   return (
-    <>
+    <LocatorContext.Provider value={locator}>
     <main
       ref={boardRef}
       className="board"
@@ -264,7 +277,7 @@ export function Board({
       <Toolbar actor={actor} selectComment={focusedNode ? selectCommentTarget : undefined} />
     </main>
     {focusedNode && <LiveFocusPanel key={focusedNode.id} node={focusedNode} nodes={nodes} edges={edges} replicas={replicas} fullscreen={focusState.fullscreen} animate={focusState.animate} initialDraft={focusState.comment} close={closeFocus} toggleFullscreen={() => focus.send({ type: 'FULLSCREEN' })} locate={locate} />}
-    </>
+    </LocatorContext.Provider>
   )
 }
 
