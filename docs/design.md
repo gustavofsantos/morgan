@@ -335,8 +335,8 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   clipped at 480 characters or 10 lines with **Show all (N more characters)** / **Show less**
   (`aria-expanded`); an error clips the same way. Which lines are open, which is current and which texts
   are shown in full live in the workspace machine (`toolDisclosure`), so collapsing keeps them. Stories:
-  Session/SessionWorkspace draws ToolCalls, ToolCallRunning, ToolCallFailed, ToolCallInterrupted,
-  ToolCallLong and ToolCallOpen.
+  Session/SessionWorkspace draws ToolCalls, ManyToolCalls (21 calls in one turn), ToolCallRunning,
+  ToolCallFailed, ToolCallInterrupted, ToolCallLong and ToolCallOpen.
 - **Activity pane:** tabs **Changes** and **Context** (Terminal is M5). Empty
   panels show "No changes yet" and "No context attached". The arrow keys switch tabs and wrap at
   the ends. Home and End select the first and last tabs. The selected tab is the only tab stop in
@@ -517,7 +517,8 @@ filter with no results says "Nothing matches." with `Show everything`.
   bottom left: a `warn-dot` and "Ledger retry editing" (an `output`, so it is announced). In an open
   editor the block being written to gets a `warn-border` outline, a tint and the same label above its
   right edge (`doc/agentBlocks.ts`, a view decoration that never enters the document). A mark lasts
-  about 5 s after the last write (`agent_activity`), so it follows the writes, not the run.
+  about 5 s after the last write (`agent_activity`), so it follows the writes, not the run. Stories:
+  Board/Board AgentWriting (canvas) and AgentWritingOpenDoc (the document open in focus).
 - **Conflict card (M3.3, #64):** when a person and an agent change the same block within 40 s, the
   document shows a card above its editor (`doc/ConflictCards.tsx`; `warn-border`, `warn-dot`):
   "Two patches on this block within 40 s", who changed what, and three actions. **Compare** opens
@@ -526,7 +527,9 @@ filter with no results says "Nothing matches." with `Show everything`.
   **Ask to merge** sends the agent's session both versions and asks it to merge them; it is off, with
   the reason in its title, for an agent that came through `morgan mcp` (no session). A × dismisses the
   card. The card never takes focus and never blocks the editor: the person keeps typing. A card that
-  is dismissed or resolved does not come back for the same agent change.
+  is dismissed or resolved does not come back for the same agent change. Adding a block is not changing it: a
+  person who just created a block (or a whole document) and an agent that edits it seconds later get
+  no card, and neither do edits in different blocks (#68).
 
 Animations use [Motion](https://motion.dev) (`motion/react`). Import from `ui/src/motion.ts`, which
 holds the shared durations, easing curves and springs, and re-exports `m`, `AnimatePresence` and

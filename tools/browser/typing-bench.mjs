@@ -3,8 +3,13 @@
 // the production bundle (which has no dev bridge) reaches the real core. Headless Chromium only: it does
 // not reproduce the native WebView's paint.
 //
-//   node tools/browser/typing-bench.mjs [--chars 200] [--skip-build] [--trace] [--css '<rule>']
+//   node tools/browser/typing-bench.mjs [--chars 200] [--skip-build] [--trace] [--css '<rule>'] [--agent]
+//                                       [--executable <chromium>]
 //
+// --agent: an agent session writes to the same document while you type (#68). It is the fake model's
+// `edit:` script, a real run whose `doc.patch` calls go through the tool registry and the store, so
+// the editor receives them as it receives any agent's writes, about every 300 ms, into the block after
+// the one being typed in.
 // Typing: keydown → frame committed (rAF, then a MessageChannel task that runs after the frame), and
 // Event Timing entries (input → next paint, rounded to 8 ms, reported from 16 ms).
 // Viewport: rAF intervals while wheel-panning and ctrl-wheel zooming; an interval over 20 ms is a dropped frame.
@@ -31,7 +36,8 @@ if (!process.argv.includes('--skip-build')) {
 
 const token = randomBytes(32).toString('hex')
 const dataDir = mkdtempSync(join(tmpdir(), 'morgan-bench-'))
-const env = { ...process.env, MORGAN_BROWSER_TOKEN: token, MORGAN_TELEMETRY_DIR: dataDir }
+const withAgent = process.argv.includes('--agent')
+const env = { ...process.env, MORGAN_BROWSER_TOKEN: token, MORGAN_TELEMETRY_DIR: dataDir, ...(withAgent ? { MORGAN_AGENT_PROVIDER: 'fake' } : {}) }
 const children = []
 const stop = () => children.forEach((child) => child.kill('SIGTERM'))
 process.on('exit', stop)
@@ -51,7 +57,7 @@ children.push(preview)
 await new Promise((resolve) => createInterface({ input: preview.stdout }).on('line', (line) => { if (line.includes(port)) resolve() }))
 
 const engine = arg('--browser', 'chromium')
-const browser = await (engine === 'webkit' ? webkit : chromium).launch()
+const browser = await (engine === 'webkit' ? webkit : chromium).launch({ executablePath: arg('--executable') })
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
 // Production builds talk to Tauri only; route its IPC to the bridge.
 await page.addInitScript(() => {
@@ -68,7 +74,7 @@ await page.addInitScript(() => {
   }
 })
 await page.goto(`http://127.0.0.1:${port}/`)
-const doc = page.getByRole('article', { name: /Document 1\b/ }).first()
+const doc = page.getByRole('article', { name: /^Product page 1$/ }).first()
 await doc.waitFor()
 await doc.click({ button: 'right' })
 await page.getByRole('menuitem', { name: /^Expand/ }).click()
@@ -77,6 +83,21 @@ const css = arg('--css')
 if (css) await page.addStyleTag({ content: css })
 await editor.click()
 await page.waitForTimeout(1000)
+const core = (command, args) => page.evaluate(([command, args]) => window.__TAURI_INTERNALS__.invoke(command, args), [command, args])
+let agentBlock = null
+if (withAgent) {
+  // The block after the caret's is the agent's; the run lasts longer than the typing below.
+  const blockId = await page.evaluate(() => {
+    const block = window.getSelection()?.anchorNode?.parentElement?.closest('[data-block-id]')
+    return block?.nextElementSibling?.getAttribute('data-block-id') ?? null
+  })
+  const content = (await core('knowledge', { query: { text: 'Product page 1', kind: 'doc' } })).find((item) => item.title === 'Product page 1')
+  const session = await core('create_session', { title: 'Ledger retry' })
+  agentBlock = editor.locator(`[data-block-id="${blockId}"]`)
+  await core('send_session_message', { sessionId: session.id, text: `edit: ${content.content_id} ${blockId} ${Math.ceil((chars * 90) / 300) + 10}` })
+  // Typing starts once the first patch has reached the editor (the block carries the agent's mark).
+  await editor.locator(`.pm-agent-block[data-block-id="${blockId}"]`).waitFor({ timeout: 15_000 })
+}
 if (process.argv.includes('--layers')) {
   const cdp = await page.context().newCDPSession(page)
   const layers = new Promise((resolve) => cdp.on('LayerTree.layerTreeDidChange', (event) => event.layers && resolve(event.layers)))
@@ -122,6 +143,7 @@ for (let i = 0; i < chars; i++) {
 }
 await page.waitForTimeout(500)
 const typing = await page.evaluate(() => window.__bench)
+const agentEdits = agentBlock ? ((await agentBlock.textContent())?.match(/\(agent \d+\)/g)?.length ?? 0) : undefined
 if (tracing) {
   const raw = await browser.stopTracing()
   if (arg('--trace-out')) (await import('node:fs')).writeFileSync(arg('--trace-out'), raw)
@@ -182,6 +204,7 @@ const frames = (values) => ({ frames: values.length, dropped: values.filter((v) 
 console.log(JSON.stringify({
   engine,
   chars,
+  ...(withAgent ? { agentEditsWhileTyping: agentEdits } : {}),
   keydownToCommit: stats(typing.commit),
   eventTimingBuckets: eventBuckets,
   pan: frames(viewport.pan),

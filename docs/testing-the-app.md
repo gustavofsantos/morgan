@@ -43,8 +43,9 @@ The app starts runs with `send_session_message`, `retry_session` (no new message
 | `slow:` | a long reply (about four seconds), to queue a message and press Stop |
 | `long:` | a very long reply with paragraphs and one 400-character word |
 | `tool:` | a reasoning summary, an `echo` tool call, then an answer |
+| `edit: <doc id> <block id> [n]` | `doc.read`, then `n` (default 3) `doc.patch` calls that append ` (agent k)` to the block, about 300 ms apart, through the real tool registry |
 
-A retry answers "Picking up where we left off." `pnpm e2e` sets the variable for you (`tests/e2e/session-workspace.spec.ts`). Release builds do not contain it; CI greps the release binary. The bridge also has a one-off scripted run. With a session on the board
+A retry answers "Picking up where we left off." `pnpm e2e` sets the variable for you (`tests/e2e/session-workspace.spec.ts`). The fake model has `echo` and the shared tool registry run as the session, so an `edit:` run writes like a real agent: the editor shows its mark, the Changes tab its turn, and the conflict card applies. `tests/e2e/agent-doc-edit.spec.ts` has the agent edit one block while the person types in another. Release builds do not contain it; CI greps the release binary. The bridge also has a one-off scripted run. With a session on the board
 (press S and click), `POST /__morgan_dev/sessions/<session id>/scripted-run` starts a run of that
 session and streams to whoever is subscribed. The orb carries the id in `data-session-id`. The JSON
 body is optional: `text` (the reply), `chunk_chars` (default 4), `delay_ms` between chunks (default

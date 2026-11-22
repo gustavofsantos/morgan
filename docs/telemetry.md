@@ -160,12 +160,16 @@ and compare the same span's p95.
 ## Document typing on the stress fixture
 
 `pnpm bench:typing` builds the production UI bundle, serves it behind the loopback bridge with the
-stress fixture (500 nodes, 300 connections, 500 blocks in Document 1), shims the Tauri IPC, and
+stress fixture (500 nodes, 300 connections, 500 blocks in Product page 1), shims the Tauri IPC, and
 types into the expanded first document in headless Chromium. It reports keydown to the committed
 frame (rAF, then a task after it), Event Timing (input to next paint, rounded to 8 ms, reported from
 16 ms), and frame intervals while panning and zooming, also zoomed out to 10%. `--trace` prints main-thread
 time per trace event per keystroke, `--layers` lists composited layers and why, and `--css '<rule>'`
 injects a rule to test a hypothesis. `--browser webkit` needs `pnpm exec playwright install-deps webkit`.
+`--agent` has an agent session write to the same document while you type: the fake model's `edit:`
+run (see [testing-the-app.md](testing-the-app.md)) appends to the block after the caret's about every
+300 ms through `doc.patch`, so the editor receives each write as remote changes from the store poll.
+`--executable <path>` launches another Chromium build.
 
 Measured in Chromium, production bundle, 600 keystrokes over three runs
 ([#86](https://github.com/gustavofsantos/morgan/issues/86)):

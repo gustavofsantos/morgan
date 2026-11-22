@@ -65,3 +65,30 @@ export const AgentOrbs: Story = {
     },
   },
 }
+
+/** Waits for an element the board renders after its replicas load. */
+async function element(root: HTMLElement, selector: string): Promise<HTMLElement> {
+  for (let tries = 0; tries < 100; tries++) {
+    const found = root.querySelector<HTMLElement>(selector)
+    if (found) return found
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  throw new Error(`${selector} did not render`)
+}
+
+/**
+ * The launch checklist is open in focus while an agent session writes to its second block: the
+ * block in the open editor is outlined, tinted and labelled "Ledger retry editing", and the person's
+ * caret and typing are untouched. No conflict: nobody else changed that block.
+ */
+export const AgentWritingOpenDoc: Story = {
+  args: { replicas: unused },
+  parameters: {
+    core: { writers: [{ session_id: 's1', doc_id: 'c-launch', target_id: 'c-launch-b1', writer_name: 'Ledger retry' }] },
+  },
+  play: async ({ canvasElement }) => {
+    const header = await element(canvasElement, '[data-node-id="node-c-launch"] .node__header')
+    header.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }))
+    await element(canvasElement.ownerDocument.body, '.focus-panel .pm-agent-block')
+  },
+}

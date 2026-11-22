@@ -260,6 +260,41 @@ export const ToolCalls: Story = {
   }])],
 }
 
+const SKUS = ['Linen napkins', 'Stoneware mugs', 'Oak serving board', 'Cotton apron', 'Beeswax candle', 'Wool throw', 'Glass carafe', 'Copper kettle', 'Rattan basket', 'Jute rug', 'Ceramic vase', 'Bamboo tray']
+
+/**
+ * Many calls in one turn (21): reads fold into "N tool calls" between the edits, which stay
+ * visible; a failed call and an edit that lost a block to a newer edit stay visible too.
+ */
+export const ManyToolCalls: Story = {
+  args: unused,
+  loaders: [() => workspace([{
+    type: 'snapshot', state: 'completed', partial: [], queued: [],
+    items: [
+      { User: prompt('Rewrite the product descriptions for every sale SKU, then tick them off on the launch checklist.') },
+      call('m-search', 'knowledge.search', { query: 'product page' }),
+      done('m-search', { items: SKUS.map((title, index) => ({ content_id: `doc-sku-${index}`, kind: 'doc', title: `Product page: ${title}` })) }),
+      ...SKUS.slice(0, 8).flatMap((title, index) => [
+        call(`m-read-${index}`, 'doc.read', { doc_id: `doc-sku-${index}` }),
+        done(`m-read-${index}`, { ...checklist, doc_id: `doc-sku-${index}`, title: `Product page: ${title}` }),
+      ]),
+      ...SKUS.slice(0, 6).flatMap((title, index) => [
+        call(`m-edit-${index}`, 'doc.patch', { doc_id: `doc-sku-${index}`, base_heads: checklist.heads, ops: [{ op: 'replace_text', block_id: 'b1', start: 0, end: 40, text: `${title}, made in small batches for the summer sale.` }] }),
+        done(`m-edit-${index}`, { ...checklist, doc_id: `doc-sku-${index}` }),
+      ]),
+      call('m-read-missing', 'doc.read', { doc_id: 'doc-sku-6' }),
+      failed('m-read-missing', 'document doc-sku-6 is missing: it was archived'),
+      ...SKUS.slice(7, 11).flatMap((title, index) => [
+        call(`m-read-late-${index}`, 'doc.read', { doc_id: `doc-sku-${index + 7}` }),
+        done(`m-read-late-${index}`, { ...checklist, doc_id: `doc-sku-${index + 7}`, title: `Product page: ${title}` }),
+      ]),
+      call('m-tick', 'doc.patch', { doc_id: 'doc-checklist', base_heads: checklist.heads, ops: [{ op: 'replace_text', block_id: 'b1', start: 0, end: 0, text: 'Done: ' }, { op: 'replace_text', block_id: 'b2', start: 0, end: 0, text: 'Done: ' }] }),
+      done('m-tick', { ...checklist, conflicts: [{ block_id: 'b2', reason: 'block b2 is no longer in the document' }] }),
+      reply('Rewrote six descriptions and ticked the banner on the checklist. The glass carafe page is archived, so I left it, and the stock-check item was removed while I worked.'),
+    ],
+  }])],
+}
+
 /** A call that is still running: the line keeps its height, and the status slot its width. */
 export const ToolCallRunning: Story = {
   args: unused,
