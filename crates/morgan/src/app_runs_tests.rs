@@ -425,3 +425,31 @@ fn a_retry_during_a_run_is_refused() {
         until(&mut subscription, |e| state_is(e, "stopped")).await;
     });
 }
+
+#[test]
+fn a_run_hands_back_its_final_state_for_the_manager_to_publish_under_its_lock() {
+    // `drive` publishes the final state only once it has settled what runs next, so a client that
+    // sees `failed` and retries at once is never told the session is still running.
+    let (dir, state, id) = setup(Unavailable);
+    runtime().block_on(async {
+        let mut subscription = state.join_session(&id).unwrap();
+        let mut store = Store::open(&dir.path().join("morgan.sqlite3")).unwrap();
+        let prompt = Prompt {
+            text: "hi".into(),
+            attachments: Vec::new(),
+        };
+        let (succeeded, ended) = state
+            .runs
+            .run_once(&mut store, &id, Some(prompt), &RunControl::new())
+            .await;
+        assert!(!succeeded);
+        assert!(matches!(ended, Some(AgentEvent::State(RunState::Failed))));
+        let mut published = Vec::new();
+        while let Ok(Some(event)) =
+            tokio::time::timeout(Duration::from_millis(20), subscription.recv()).await
+        {
+            published.push(serde_json::to_value(&event).unwrap());
+        }
+        assert_eq!(types(&published), vec!["state", "item_completed", "error"]);
+    });
+}

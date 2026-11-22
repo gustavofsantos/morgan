@@ -172,14 +172,20 @@ impl RunManager {
         let mut next = Some(first);
         let mut store = Store::open(&store_path);
         while let Some(prompt) = next.take() {
-            let succeeded = match store.as_mut() {
+            let (succeeded, ended) = match store.as_mut() {
                 Ok(store) => self.run_once(store, &session_id, prompt, &control).await,
                 Err(error) => {
                     tracing::warn!(%error, "could not open the store for a run");
-                    false
+                    (false, None)
                 }
             };
+            // The run's final state goes out under the lock, once it is settled what runs next: a
+            // client that sees `failed` or `completed` can retry or send at once and is never told
+            // the session is still running.
             let mut active = self.active();
+            if let Some(ended) = ended {
+                self.hub.publish(&session_id, ended);
+            }
             if succeeded {
                 next = control.next_follow_up().map(Some);
             } else {
@@ -194,17 +200,39 @@ impl RunManager {
     }
 
     /// One turn. A run that cannot get a provider ends as `failed` with the reason on the stream;
-    /// its message is kept in the transcript, so a retry after reconnecting answers it.
+    /// its message is kept in the transcript, so a retry after reconnecting answers it. Every event
+    /// is published as it comes except the final state, which is returned for `drive` to publish.
     async fn run_once(
         &self,
         store: &mut Store,
         session_id: &str,
         prompt: Option<Prompt>,
         control: &RunControl,
-    ) -> bool {
-        let mut sink = self.hub.sink(session_id);
-        let mut provider = match self.prepare(store, session_id, prompt.as_ref()).await {
-            Ok(provider) => provider,
+    ) -> (bool, Option<AgentEvent>) {
+        let mut publish = self.hub.sink(session_id);
+        let mut ended = None;
+        let mut sink = |event: AgentEvent| match event {
+            AgentEvent::State(RunState::Completed | RunState::Failed | RunState::Stopped) => {
+                ended = Some(event);
+            }
+            event => publish(event),
+        };
+        let succeeded = match self.prepare(store, session_id, prompt.as_ref()).await {
+            Ok(mut provider) => {
+                let mut tools = self.driver.tools();
+                run_session_turn_with_control(
+                    store,
+                    session_id,
+                    provider.as_mut(),
+                    tools.as_mut(),
+                    prompt,
+                    control,
+                    &mut sink,
+                )
+                .await
+                .inspect_err(|error| tracing::debug!(%error, "run ended"))
+                .is_ok()
+            }
             Err(error) => {
                 let error = RunError::Provider(error);
                 match prompt {
@@ -213,22 +241,10 @@ impl RunManager {
                     }
                     None => fail(store, session_id, error, &mut sink),
                 }
-                return false;
+                false
             }
         };
-        let mut tools = self.driver.tools();
-        run_session_turn_with_control(
-            store,
-            session_id,
-            provider.as_mut(),
-            tools.as_mut(),
-            prompt,
-            control,
-            sink,
-        )
-        .await
-        .inspect_err(|error| tracing::debug!(%error, "run ended"))
-        .is_ok()
+        (succeeded, ended)
     }
 }
 
