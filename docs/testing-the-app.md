@@ -32,7 +32,7 @@ uses a temporary directory by default. Use `pnpm telemetry` with that directory 
 
 ## Driving a session run
 
-The app starts runs with `send_session_message`, `retry_session` (no new message, after a failure) and `stop_session`. For tests with no network, start the bridge with `MORGAN_AGENT_PROVIDER=fake` (dev builds only): the model echoes the prompt as `You said: …`. A prompt's prefix draws another state (the table lives on `FakeDriver` in `crates/morgan/src/app_run_stream.rs`):
+The app starts runs with `send_session_message`, `retry_session` (no new message, after a failure) and `stop_session`. For tests with no network, start the bridge with `MORGAN_AGENT_PROVIDER=fake` (dev builds only): the model echoes the prompt as `You said: …`. A prompt's prefix draws another state (the table lives on `FakeDriver` in `crates/morgan/src/app_dev_runs.rs`):
 
 | prefix | what happens |
 |---|---|

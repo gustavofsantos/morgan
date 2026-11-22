@@ -304,7 +304,7 @@ fn joining_a_session_gives_its_stored_snapshot_first() {
 #[cfg(all(debug_assertions, feature = "dev-browser"))]
 #[test]
 fn a_scripted_run_streams_to_a_joined_subscriber_in_order_and_is_stored() {
-    use crate::app::run_stream::scripted::ScriptedRun;
+    use crate::app::dev_runs::ScriptedRun;
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(&dir.path().join("morgan.sqlite3")).unwrap();
     let state = app_state(store, settings::Env::default());

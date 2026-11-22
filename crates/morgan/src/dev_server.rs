@@ -184,7 +184,7 @@ async fn stream(
 async fn scripted_run(
     State(state): State<Arc<Bridge>>,
     Path(id): Path<String>,
-    Json(run): Json<crate::app::run_stream::scripted::ScriptedRun>,
+    Json(run): Json<crate::app::dev_runs::ScriptedRun>,
 ) -> Result<StatusCode, BridgeError> {
     state
         .app
@@ -197,7 +197,7 @@ async fn scripted_run(
 async fn seed_session(
     State(state): State<Arc<Bridge>>,
     Path(id): Path<String>,
-    Json(seed): Json<crate::app::run_stream::scripted::Seed>,
+    Json(seed): Json<crate::app::dev_runs::Seed>,
 ) -> Result<StatusCode, BridgeError> {
     tokio::task::spawn_blocking(move || state.app.seed_session(id, seed))
         .await

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 
 // An agent and a person edit the same document at the same time, in different blocks. The agent is
-// the fake model's `edit:` script (crates/morgan/src/app_run_stream.rs): a real run that calls
+// the fake model's `edit:` script (crates/morgan/src/app_dev_runs.rs): a real run that calls
 // `doc.read`, then `doc.patch` through the shared tool registry, so its writes reach the open editor
 // the way a real agent's do (the store, then the app's change poll), and carry the session's name.
 

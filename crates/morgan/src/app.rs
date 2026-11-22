@@ -19,6 +19,9 @@ pub(crate) use morgan_tools::{BoardInfo, DocPresence, PublishPresence};
 #[path = "app_connections.rs"]
 mod connections;
 
+#[cfg(all(debug_assertions, feature = "dev-browser"))]
+#[path = "app_dev_runs.rs"]
+pub(crate) mod dev_runs;
 #[path = "app_knowledge.rs"]
 mod knowledge;
 #[path = "app_run_stream.rs"]
@@ -495,7 +498,7 @@ fn app_state(store: Store, settings_env: settings::Env) -> AppState {
 fn default_driver(store: &Store) -> std::sync::Arc<dyn runs::RunDriver> {
     #[cfg(all(debug_assertions, feature = "dev-browser"))]
     if std::env::var("MORGAN_AGENT_PROVIDER").as_deref() == Ok("fake") {
-        return std::sync::Arc::new(run_stream::scripted::FakeDriver);
+        return std::sync::Arc::new(dev_runs::FakeDriver);
     }
     #[cfg(all(feature = "gui", unix))]
     if let Some(dir) = store
