@@ -5,12 +5,14 @@
 //! sequence shared with `doc_changes` (see `sequence`), so one cursor follows both. A snapshot is
 //! cached every `snapshot::SNAPSHOT_EVERY` ops per board; the ops themselves are never deleted.
 
+pub(crate) mod index;
 pub(crate) mod migrate;
 pub(crate) mod placements;
 pub(crate) mod read;
 pub(crate) mod resolve;
 pub(crate) mod sequence;
 pub(crate) mod snapshot;
+pub(crate) mod tags;
 pub(crate) mod write;
 
 use std::collections::BTreeMap;

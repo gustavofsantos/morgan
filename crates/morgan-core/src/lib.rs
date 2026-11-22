@@ -806,6 +806,8 @@ mod board_log_index_tests;
 #[cfg(test)]
 mod board_log_migrate_tests;
 #[cfg(test)]
+mod board_log_tags_tests;
+#[cfg(test)]
 mod board_log_tests;
 #[cfg(test)]
 mod removal_tests;

@@ -148,6 +148,13 @@ Automerge docs until the cutover below, so a board with no ops keeps the Automer
 - **Placements.** Boards with an op log get their `placements` from their active `node` records of kind
   `doc`, `postit` or `session`. The indexer recomputes them for each op-log board that has an op in the
   range it catches up. A full rebuild gives the same rows.
+- **Tags (#177).** An op-log board's taggings come from its `board` record's `tag_ids`, resolved through
+  merges with archived tags left out, as for every other item (`board_log/index.rs`). The indexer rewrites
+  them for each op-log board with an op in the range, and for every op-log board when the tags doc changed
+  (it clears all taggings then). The Automerge path skips boards that have ops, so a migrated board's old
+  `tag_ids` never come back. `apply_tag` and `remove_tag` on an op-log board write one op on `tag_ids`,
+  attributed like any board edit (no op when the list does not change); `tag_items` and `untagged_items`
+  read its title and archive from the record. Index version 3.
 - **Migration (#148).** `Store::migrate_board` (`board_log/migrate.rs`) converts one Automerge board into
   records and writes them as one `import` batch (actor and message `import`) in one IMMEDIATE
   transaction: the `board` record (title, pin, archive, `tag_ids` as stored), every node (archived ones and

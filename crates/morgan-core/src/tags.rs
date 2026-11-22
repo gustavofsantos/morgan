@@ -24,7 +24,7 @@ use serde::Serialize;
 
 use crate::board::{Board, Content, TrackedDoc, get_str, map_at, new_id, now_ms};
 use crate::indexer::{meta, set_meta};
-use crate::{Appended, Error, Result, Store, append_changes, replay_doc};
+use crate::{Appended, Error, Result, Store, append_changes, board_log, replay_doc};
 
 const TAGS_KIND: &str = "tags";
 const TAGS_DOC_KEY: &str = "tags_doc";
@@ -504,7 +504,9 @@ impl Store {
                 row.get(0)
             })
             .optional()?;
-        if !matches!(kind.as_deref(), Some("board" | "doc" | "postit")) {
+        let is_item = matches!(kind.as_deref(), Some("board" | "doc" | "postit"))
+            || board_log::write::has_ops(&self.conn, target_id)?;
+        if !is_item {
             return Err(Error::InvalidTag(format!(
                 "{target_id} is not a board, doc or post-it"
             )));
@@ -666,6 +668,15 @@ impl Store {
 
     /// Adds an active tag to an item's `tag_ids`. Applying it twice stores it once.
     pub fn apply_tag(&mut self, target_id: &str, tag_id: &str) -> Result<()> {
+        if board_log::write::has_ops(&self.conn, target_id)? {
+            return self.edit_op_board_tags(target_id, |ids, index| {
+                require_active(index, tag_id)?;
+                if !ids.iter().any(|id| id == tag_id) {
+                    ids.push(tag_id.to_owned());
+                }
+                Ok(())
+            });
+        }
         self.edit_item(target_id, |doc, index| {
             require_active(index, tag_id)?;
             let list = item_tag_list(doc)?;
@@ -679,6 +690,12 @@ impl Store {
 
     /// Removes every occurrence of a tag from an item's `tag_ids`, archived tags included.
     pub fn remove_tag(&mut self, target_id: &str, tag_id: &str) -> Result<()> {
+        if board_log::write::has_ops(&self.conn, target_id)? {
+            return self.edit_op_board_tags(target_id, |ids, _| {
+                ids.retain(|id| id != tag_id);
+                Ok(())
+            });
+        }
         self.edit_item(target_id, |doc, _| {
             let Some((Value::Object(ObjType::List), list)) = doc.get(ROOT, "tag_ids")? else {
                 return Ok(());
@@ -691,6 +708,9 @@ impl Store {
     }
 
     fn item_title(&self, id: &str, kind: &str) -> Result<String> {
+        if let Some(record) = board_log::tags::board_record(&self.conn, id)? {
+            return Ok(board_log::tags::title(&record));
+        }
         let doc = replay_doc(&self.conn, id)?;
         let tracked = TrackedDoc::loaded(id.to_owned(), doc);
         Ok(match kind {

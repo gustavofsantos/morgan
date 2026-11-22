@@ -12,14 +12,14 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 
 use automerge::AutoCommit;
 
-use crate::board_log::{placements, sequence};
+use crate::board_log::{index as op_boards, sequence};
 use crate::library::{index_board, index_content};
 use crate::tags::{self, TagIndex};
 use crate::{Result, Store, replay_doc};
 
 /// Bump when a derived table's shape or the rules that fill it change. The next catch-up then
 /// drops every derived table and rebuilds from `seq` 0.
-pub(crate) const INDEX_VERSION: i64 = 2;
+pub(crate) const INDEX_VERSION: i64 = 3;
 
 const INDEX_VERSION_KEY: &str = "index_version";
 const INDEXED_SEQ_KEY: &str = "indexed_seq";
@@ -105,6 +105,7 @@ fn catch_up(tx: &Transaction<'_>) -> Result<()> {
         let mut statement = tx.prepare(
             "SELECT d.id, d.kind FROM docs d
              WHERE d.id IN (SELECT doc_id FROM doc_changes WHERE seq > ?1 AND seq <= ?2)
+               AND NOT EXISTS (SELECT 1 FROM board_ops b WHERE b.board_id = d.id)
              ORDER BY d.id",
         )?;
         statement
@@ -120,7 +121,9 @@ fn catch_up(tx: &Transaction<'_>) -> Result<()> {
         tags::write_tag_paths(tx, &index)?;
         tx.execute("DELETE FROM taggings", [])?;
         let mut statement = tx.prepare(&format!(
-            "SELECT id, kind FROM docs WHERE kind IN {ITEM_KINDS} ORDER BY id"
+            "SELECT id, kind FROM docs WHERE kind IN {ITEM_KINDS}
+               AND NOT EXISTS (SELECT 1 FROM board_ops b WHERE b.board_id = docs.id)
+             ORDER BY id"
         ))?;
         statement
             .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
@@ -141,8 +144,9 @@ fn catch_up(tx: &Transaction<'_>) -> Result<()> {
             index_doc(tx, id, kind, doc)?;
         }
     }
-    // Boards with an op log have no docs row: their placements come from their node records.
-    placements::index_op_boards(tx, from, latest)?;
+    // Boards with an op log (born there, or migrated and keeping a docs row the queries above
+    // skip) take their placements and taggings from their records.
+    op_boards::index_op_boards(tx, &index, (from, latest), tags_changed)?;
     set_meta(tx, INDEXED_SEQ_KEY, &latest.to_string())?;
     Ok(())
 }
