@@ -14,7 +14,7 @@ Playwright tools to navigate to its URL, inspect the accessibility tree, click, 
 capture screenshots. For a local visible browser, remove `--headless` from the Playwright MCP
 arguments. Chromium does not reproduce native WebView, window, menu, or plugin behavior.
 
-The bridge offers `empty`, `small`, and `stress` fixtures. Pass `--fixture small` on startup.
+The bridge offers `empty`, `small`, `stress` and `baseline` fixtures. Pass `--fixture small` on startup.
 To reset while it runs, execute this from the app's browser console, then reload:
 
 ```js
@@ -23,7 +23,9 @@ location.reload()
 ```
 
 Reset creates a new default board; it does not delete prior documents. Use a temporary data directory
-for repeatable tests. `stress` contains 500 nodes and 300 connections.
+for repeatable tests. `stress` contains 500 nodes and 300 connections; `baseline` (the M1.5
+budget board, #140) 2,000 nodes and 600 connections. Seeding `baseline` takes minutes in a debug
+build; `pnpm bench:board` seeds it with an optimized bridge (see [telemetry.md](telemetry.md)).
 
 For a bug: reproduce it in the browser, add a failing `pnpm e2e` test, fix it, rerun the test,
 and inspect the telemetry. Failed tests retain screenshots, traces, and telemetry in the printed

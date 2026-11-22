@@ -290,3 +290,100 @@ Measured with `cargo test -p morgan-core --release --test board_log_timing -- --
 | --- | --- |
 | Write a 500-op batch (one transaction, snapshot at the 500th op) | 13.1 ms |
 | Load 2,000 records (newest snapshot plus 250-op tail) | 3.0 ms |
+
+
+## M1.5 baseline (#140)
+
+The board as it is before the M1.5 engine work (DOM nodes, Automerge board), measured on the
+`baseline` fixture: 2,000 nodes (667 documents and 1,333 post-its, from the sample shop) and 600
+connections. That fixture is heavier than the M1.5 target mix (1,200 shapes and text items, 600
+connectors, about 200 components): every item here is a content-backed DOM card, so the baseline is
+pessimistic. Shapes and text join the generator (`NODE_MIX` in `crates/morgan-core/src/dev_fixture.rs`)
+when the store has them.
+
+Targets: frames under 16 ms at p95; a new item on the next frame; paste of 500 items under 100 ms;
+board open under 200 ms.
+
+### What each number measures
+
+- **Frame interval**: time between `requestAnimationFrame` callbacks, from the first input event of
+  the gesture to 50 ms after its last one. Median, p95 and the share over 20 ms. These are WebView
+  callback intervals, not display presentation times. WebKitGTK reports them rounded to 1 ms.
+- **Pan, zoom**: 120 wheel notches over bare canvas at 100% and at 10% (`pan`: reversing every 30
+  notches; `zoom`: Ctrl held, reversing every 2 notches, one notch is about a 1.7x step). The bench
+  checks that the world transform changed during each gesture. Each row gives the median gap between
+  the wheel events as the page received them: Playwright delivers one notch per 50 ms, xdotool one
+  per 16 ms, and WebKitGTK coalesces the queue (6 to 22 ms gaps) when frames run long.
+- **Drag 200**: Shift+drag marquee selects 200 nodes (8 rows) at 10%, then 60 pointer moves 16 ms
+  apart drag them 180 x 120 px. The bench checks that all 200 moved.
+- **Click to new item**: N, then a click on empty canvas at 100%. Pointerdown to the second
+  animation frame after the new post-it is in the DOM (an upper bound for "painted"). Five per run.
+- **Paste of 500**: there is no paste or duplicate yet. The closest bulk operations are measured:
+  Shift+drag marquee of 500 nodes at 10%, then **Delete** (archive 500), then **Ctrl+Z** (restore 500:
+  500 nodes appear from one action, the paste proxy). Keydown to the frame after the last node-count
+  change.
+- **Open**: navigation start to the frame after all 2,000 nodes are in the DOM (first nodes and all
+  nodes arrive in the same frame). It includes loading the bundle and the Automerge WebAssembly, and
+  in Chromium the bridge's HTTP round trips. It is not `ui.board_first_frame`, which only dev
+  bundles emit.
+
+### Environment
+
+i5-1135G7 (8 threads), 30 GB, Linux, 2026-11-22. Production UI bundle in both engines.
+Each run copies a freshly seeded store into a temporary data dir (`MORGAN_DATA_DIR`, `MORGAN_CONFIG`
+and the XDG folders point into it). 1-minute load average before and after each run is recorded.
+
+- **WebKitGTK**: WebKitGTK 2.52.6 in a release Tauri build of the same source (dev telemetry on, so
+  the probe can report through `telemetry_log`; the probe is a `<script>` added to a copy of the
+  bundle). 1280 x 800 window on Xvfb, software rendering, X11 input from xdotool.
+- **Chromium**: Chromium 159.0.8154.6 headless (Playwright), 1280 x 800 page, the bridge as the core.
+
+### Numbers
+
+Two runs per engine; cells read run 1 / run 2. Frame cells are median / p95, then the share over 20 ms.
+
+| Gesture | WebKitGTK (Tauri) | Chromium (headless) |
+| --- | --- | --- |
+| Wheel events received every | 22 ms (pan 100%), 6 to 9 ms (others) | 50 ms |
+| Load before → after | 0.90 → 0.90 / 0.90 → 0.84 | 0.84 → 1.26 / 1.26 → 1.18 |
+| Open | 2,015 / 2,014 ms | 1,287 / 1,353 ms |
+| Pan at 100% | 31 / 37 ms, 97%; 31 / 38 ms, 95% | 16.7 / 16.7 ms, 0%; 16.7 / 16.7 ms, 0% |
+| Zoom from 100% | 48 / 70 ms, 86%; 46 / 78 ms, 88% | 16.7 / 16.8 ms, 0%; 16.7 / 16.8 ms, 0% |
+| Pan at 10% | 41 / 278 ms, 89%; 61 / 241 ms, 100% | 16.7 / 16.8 ms, 1%; 16.7 / 16.8 ms, 1% |
+| Zoom from 10% | 49 / 225 ms, 90%; 34 / 215 ms, 87% | 16.7 / 16.8 ms, 2%; 16.7 / 16.7 ms, 0% |
+| Drag 200 at 10% | 441 / 476 ms, 100%; 441 / 452 ms, 100% (4 frames in the drag) | 16.7 / 116.7 ms, 33%; 16.7 / 116.7 ms, 32% |
+| Click to new post-it (5 per run) | 162, 129, 140, 115, 111; 183, 121, 116, 119, 143 ms | 66, 23, 46, 41, 42; 78, 23, 50, 48, 24 ms |
+| Delete 500 | 997 / 989 ms | 728 / 729 ms |
+| Restore 500 (paste proxy) | 1,163 / 1,197 ms | 879 / 904 ms |
+
+Every target is missed in the Tauri WebView. Pan and zoom at 100% already run at about 30 to 50 ms
+per frame under sustained input; at 10% the board paints a frame every 200 ms or more at p95; a
+200-node drag manages 2 frames per second. Headless Chromium keeps pan and zoom at 60 Hz (the world
+is one composited transform there) but not the drag (p95 117 ms), and its bulk and open times are the
+same order as WebKitGTK's. Neither engine creates an item on the next frame (Chromium 23 to 78 ms,
+WebKitGTK 111 to 183 ms).
+
+An earlier WebKitGTK pass with xdotool's default 100 ms wait after each wheel click (one notch per
+116 ms) showed pan at 100% at 16 / 28 ms: slow input hides the cost, so the gap column matters when
+comparing runs.
+
+### Rerun
+
+```sh
+pnpm bench:board                      # Chromium, 2 runs
+pnpm bench:board --engine webkitgtk   # Tauri app on Xvfb (needs Xvfb and xdotool)
+```
+
+`--runs n`, `--skip-build` (reuse the last build), `--seed-dir <dir>` (seed once into `<dir>` and
+reuse it; it is only ever copied), `--max-load 4` (wait up to 10 minutes for the 1-minute load average
+to drop under it, then refuse to measure), `--verbose` (geometry at each step).
+
+The bench builds `ui/dist`, then the dev bridge with an optimized profile defined on the command line
+(`--profile bench-bridge`, release settings plus debug assertions in the workspace crates, which the
+bridge needs): seeding the 2,000 nodes takes about 70 s there instead of about 20 minutes in a debug
+build. The WebKitGTK engine also runs `pnpm tauri build --no-bundle --features dev-telemetry` with
+`frontendDist` pointed at the probed copy of the bundle, and copies the binary to
+`$CARGO_TARGET_DIR/bench-board/morgan-webkitgtk`; that build overwrites `target/release/morgan`. The
+probe is `tools/browser/board-probe.js`; it only observes, and the bench slices what it recorded by
+wall-clock windows, so both engines share the measurement code. A failed check (marquee count, drag
+distance, zoom level, node counts, view change) stops the run instead of printing numbers.
