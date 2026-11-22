@@ -262,8 +262,8 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   "Remove from board" on a document; removing takes only the node off
   this board, and the document stays in Knowledge. Delete or Backspace does the same for the
   selection. A toast (board chip, centred 88 px above the bottom, `Undo` button 28 px) says "Note
-  deleted", "Document removed from board" or a count, for 8 s. Undo or ⌘Z restores exactly what that
-  removal archived, even after other edits. The "Removed" chip after the board title opens "Removed
+  deleted", "Document removed from board" or a count, for 8 s. Undo restores exactly what that
+  removal archived, even after other edits; ⌘Z undoes the last board edit, the removal included. The "Removed" chip after the board title opens "Removed
   from this board" (360 px panel like the board switcher): each removed note or document with its
   kind and a `Restore` button; "Nothing removed." when empty. Duplicate copies a board's notes and
   shares its documents; only documents can be placed on another board.
@@ -546,6 +546,10 @@ Give canvas elements stable accessible names or roles for people and agents. Use
 - Tools: V pointer, H hand, D doc, C connection, N post-it, S agent session, M comment, Enter focus,
   Esc close, and ⌘K launcher.
 - Tap Space to toggle node size or hold Space to pan.
+- ⌘Z / Ctrl+Z undoes your last board edit (place, move, resize, size toggle, connect, label, remove),
+  ⇧⌘Z / Ctrl+Shift+Z redoes it. A drag is one step. Undo skips anything a peer or an agent changed
+  since, and undoing a create archives the item. Inside a text field or editor, ⌘Z is that field's own
+  undo.
 - Each interaction (select, drag, resize, connect, edit, ⌘K) is an XState v5 machine (see
   [architecture.md](architecture.md)); design new interactions as states first.
 - Concurrency is visible, not blocking: "Session B editing" marker on a block, a conflict card

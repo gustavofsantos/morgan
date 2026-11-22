@@ -66,10 +66,10 @@ Dev only (`pnpm dev`, not a production build). It has two parts, both in `ui/src
    16.7 ms for the last one-second window that had wheel or drag input. Idle windows are skipped.
    The same frame sampler also writes `ui.frames` every 5 s.
 2. **Generated board.** `window.morganPerf.load(nodes = 500, connections = 300)` adds a seeded board to
-   the open board, through the app's own `createNode` and `createConnection`, so ids and order keys
-   match real ones. It resolves with the time from the call to the second painted frame, and that time
-   is also reported as `ui.board_first_frame` (`source: generate`). `morganPerf.clear()` archives what
-   `load` added (soft archive, undone by ⌘Z only for the last archive).
+   the open board, through the app's own board edits (one batch for the nodes, one for the
+   connections), so ids and order keys match real ones. It resolves with the time from the call to the
+   second painted frame, and that time is also reported as `ui.board_first_frame` (`source: generate`).
+   `morganPerf.clear()` archives what `load` added (soft archive, one batch, undone by ⌘Z).
 
 Steps:
 

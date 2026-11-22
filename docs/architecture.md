@@ -77,8 +77,9 @@ unit-tested without the DOM.
 
 There is no push channel between the two processes. Every write appends rows to `doc_changes`. The
 app polls the highest `doc_changes.seq` every 250 ms; when it moved, the app loads only the rows past
-its cursor, applies them to its replicas and redraws. The indexer follows the same log from
-`meta.indexed_seq`. See [data-model.md](data-model.md). Whiteboards (Home) has no board replica: while
+its cursor, applies them (board ops to the scene store, content doc changes to the content replicas) and
+redraws. The indexer follows the same log from `meta.indexed_seq`. See [data-model.md](data-model.md).
+Whiteboards (Home) has no open board: while
 it is open it polls only the highest seq (`latest_change_seq`) and reloads its list when the seq moves.
 
 **Board ops (#146).** A board's records are an op log in the same store: `board_ops` rows take their
@@ -86,7 +87,7 @@ it is open it polls only the highest seq (`latest_change_seq`) and reloads its l
 or an agent, goes through `Store::write_board_ops`, which is one transaction that attributes the batch
 from the caller's scope. The app's poll returns the board's `ops` after its cursor next to the doc changes,
 and `open_board_records` loads records as of any seq. Nothing is pushed: the same 250 ms poll sees both.
-Boards still on Automerge do not use the log until the cutover.
+The UI board reads and writes only through the op log (#178).
 
 **Which board is on screen is the person's choice.** Agents work on any board by passing `board_id` to
 board tools, and their edits show up live, but there is no MCP tool that opens or switches the app's
@@ -96,12 +97,13 @@ board. This is a deliberate exception to parity (owner decision, #100). Opening 
 ## UI conventions (`ui/src/board/`)
 
 - **Machines** hold interaction state, one per concern (`selection`, `viewport`, `connections`, `labelEditor`, `saveMachine`, `boardLoader`, `boardSwitcher`), named `<concern>.ts` with a `<concern>.test.ts` that runs without the DOM. Side effects are machine actions or actors, never `useEffect`.
-- **Components** (`.tsx`) render and wire events to machines. Domain rules and CRDT writes live in plain `.ts` files: `commandRules.ts` (pure decisions for Enter, Delete, undo, double-click: no DOM, unit-tested), `commands.ts` (reads state, applies the decision), `gestures.ts` (pointer/DOM routing, `bindViewport`), `replicas.ts` (writes).
-- **Replica is the data source.** Components derive nodes and edges from the replica snapshot (`useMemo` on `board.doc`); no second copy in React state.
-- **One way to the core:** `core.ts` is the only module that calls `invoke` for board data. A new transport replaces it.
+- **Components** (`.tsx`) render and wire events to machines. Domain rules and writes live in plain `.ts` files: `commandRules.ts` (pure decisions for Enter, Delete, undo, double-click: no DOM, unit-tested), `commands.ts` (reads state, applies the decision), `gestures.ts` (pointer/DOM routing, `bindViewport`), `boardEdits.ts` and `boardPatches.ts` (board edits as scene store batches), `replicas.ts` (content doc writes).
+- **The scene store is the board's data source.** An open board (`openBoard.ts`) holds the scene store (records), the content replicas (Automerge docs and post-its) and a view (`boardView.ts`) that derives nodes and edges from the records through `adapter.ts`. Components read the view with `useSyncExternalStore`; no second copy in React state.
+- **One batch per gesture.** A drag or resize moves the DOM imperatively and writes one `applyLocal` batch on release; a create is one batch for its records. A batch is one undo step: ⌘Z and ⇧⌘Z replay the scene store's history.
+- **One way to the core:** `core.ts` is the only module that calls `invoke` for board data. A new transport replaces it. One save queue (`saveQueue.ts`) sends content saves and board batches in order, content first, so the core has a post-it's content before the node that places it.
 - **Hot paths stay imperative.** Pointer-move, wheel and rAF painting live in `gestures.ts` and write straight to the DOM; routing them through React or machine-per-event indirection would cost frames. Discrete commands (keys, double-click) go through the pure rules instead.
-- **Scene store (`ui/src/board/scene/`, planned M1.5 cutover).** Plain TypeScript, no React: the board's records by id, a grid spatial index for hit-testing and culling, local batches applied on the same frame and then sent through `core.ts` (`write_board_ops`), poll ops applied per field by seq, and undo/redo that replays our own batches and skips fields a foreign write changed. `boardScene.ts` wires it to the core; `adapter.ts` derives today's `BoardNode[]` and `BoardConnection[]` from it. The DOM board still reads the replica until cutover.
-- **Re-render budget:** per-node components are `memo`ized with stable props (actors, replicas) so editing one node does not re-render the rest; set lookups instead of `includes` in render paths.
+- **Scene store (`ui/src/board/scene/`).** Plain TypeScript, no React: the board's records by id, a grid spatial index for hit-testing and culling, local batches applied on the same frame and then sent through `core.ts` (`write_board_ops`), poll ops applied per field by seq, and undo/redo that replays our own batches and skips fields a foreign write changed (undoing a create archives the record). `boardScene.ts` opens a board and polls it under the scene store's cursor; `adapter.ts` derives `BoardNode[]` and `BoardConnection[]` from it.
+- **Re-render budget:** per-node components are `memo`ized with stable props (actors, replicas), and the view keeps the node object of every record that did not change, so editing or moving one node does not re-render the rest; set lookups instead of `includes` in render paths.
 
 ## Settings
 
