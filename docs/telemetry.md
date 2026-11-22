@@ -281,3 +281,12 @@ The timer measured keydown to a task after the next animation frame.
 | Xvfb software | 11 / 8 ms | 19 / 13 ms |
 | Xwayland WebView software | 9 ms | 14 ms |
 | Xwayland WebView GPU | 13 / 12 ms | 19 / 19 ms |
+
+## Board op log (#146)
+
+Measured with `cargo test -p morgan-core --release --test board_log_timing -- --ignored --nocapture` (release build, SQLite WAL in a temp dir, 5 runs, median). Fixture: 2,000 shape records, one op each, then 250 tail ops; the write is a 500-op batch of updates to existing records.
+
+| Measure | Median |
+| --- | --- |
+| Write a 500-op batch (one transaction, snapshot at the 500th op) | 13.1 ms |
+| Load 2,000 records (newest snapshot plus 250-op tail) | 3.0 ms |
