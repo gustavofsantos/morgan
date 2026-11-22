@@ -139,7 +139,54 @@ Decided in #137, built in #146; until then boards are Automerge docs as describe
   folded, so a board can be read as of any past `seq` (history and restore).
 - **Migration.** Each existing board is converted once into records and an `import` batch, keeping ids;
   its Automerge bytes stay.
-- The exact record fields and columns are written here by #146.
+
+### Contract (shared by the core, the UI scene store and the tools)
+
+This is the interface #146 (core), #147 (UI scene store) and #150 (tools) build against. Feature issues
+add fields and record types; they never change the meaning of an existing field.
+
+**Tables.**
+
+| Table | Columns |
+|-------|---------|
+| `board_ops` | `seq` (primary key, from the shared change sequence), `board_id`, `record_id`, `record_type`, `set` (JSON object: field → new value), `prev` (JSON object: the same keys → the value replaced, `null` when absent), `batch_id` (UUIDv7), `actor`, `message` (nullable), `ts` (ms since epoch). Indexes on `(board_id, seq)` and `(batch_id)`. |
+| `board_snapshots` | `board_id`, `seq` (the last op it includes), `records` (JSON: record id → record). One row per 500 ops per board; never replaces ops. |
+
+- **Shared sequence.** A `seq` is unique across `doc_changes` and `board_ops` and strictly increasing in
+  commit order, so `latest_change_seq` is the max of both and one cursor covers both.
+- **`prev` is computed by the core** inside the write transaction from the board's current state, never
+  sent by a client. That makes every op its own exact inverse.
+- **Field values are JSON.** `null` in `set` unsets a field. Numbers are world pixels (`x`, `y`, `w`,
+  `h`) or radians (`rotation`). Times are ms since epoch.
+- **Record type is fixed at creation.** The first op on a record sets `type` in `set`; later ops carry the
+  same `record_type`. Readers skip ops on an unknown record type and ignore unknown fields.
+- **Messages.** `session:<id> turn:<n>` (in-app agent), `mcp:claude-code` (`morgan mcp`), `import`
+  (migration), `null` for the person in the app. `actor` is the writer id (as today's Automerge actor).
+
+**Records.** Every board item has the common fields; a type adds its own.
+
+| Record type | Fields |
+|-------------|--------|
+| common (items) | `type`, `x`, `y`, `w`, `h`, `rotation` (default 0), `z` (fractional key), `parent` (frame or group id, or `null`), `locked` (default false), `created_at`, `archived_at` |
+| `board` (record id = board id; one per board) | `type`, `title`, `pinned`, `archived_at`, `tag_ids` (array) |
+| `node` (a component placement) | common + `kind` (`doc` \| `postit` \| `session` \| an unknown kind), `content_id`, `mode` (`minimized` \| `expanded`), `minimized_size`, `expanded_size` (`{w, h}`, optional) |
+| `connector` | common + `from`, `to` (each `{ "id": <item id>, "anchor"?: … }` or `{ "x", "y" }` for a free end), `label`, `style` (JSON). Migrated connections bind `from`/`to` by id. |
+| `shape`, `text`, `frame`, `group` | common + fields written by their issues (#155, #157, #163, #159). |
+
+**Core API** (Tauri commands; `morgan mcp` and agents call the same Rust functions).
+
+- `write_board_ops({ boardId, batchId, ops: [{ recordId, recordType, set }] })` →
+  `{ seqFirst, seqLast }`. One transaction; actor and message come from the caller.
+- `open_board_records({ boardId, atSeq? })` → `{ boardId, records: { [id]: record }, contents, cursor }`.
+  `atSeq` loads the board as of a past seq (history).
+- `poll_board_changes({ boardId, cursor })` gains `ops: [{ seq, recordId, recordType, set, prev,
+  batchId, actor, message, ts }]` next to the content doc changes, under the same cursor.
+
+**Cutover.** The op log is built next to the Automerge board, not instead of it. The app keeps reading
+and writing the Automerge board until one cutover commit switches every board write path (UI, tools,
+agents) to the op log together. It lands when the migration (#148) and the UI scene store (#147, with
+an adapter that feeds today's DOM board) are both in. The canvas renderer (#151) builds on the scene
+store after that.
 
 ## Settings (not in SQLite)
 
