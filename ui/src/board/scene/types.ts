@@ -27,5 +27,15 @@ export type Batch = { batchId: string; ops: Patch[] }
 /** The records of `open_board_records`: record id → record fields (`type` included). */
 export type RecordSnapshot = Record<string, Record<string, unknown>>
 
-/** One field of one batch: the value it replaced and the value it set (`undefined` means absent). */
-export type FieldChange = { recordId: string; recordType: string; field: string; before: unknown; after: unknown }
+/**
+ * One field of one batch: the value it replaced and the value it set (`undefined` means absent).
+ * At the echo, `before` becomes the core's `prev` and `seq` the op's seq, so undo compares seqs with the poll.
+ */
+export type FieldChange = {
+  recordId: string
+  recordType: string
+  field: string
+  before: unknown
+  after: unknown
+  seq?: number | undefined
+}

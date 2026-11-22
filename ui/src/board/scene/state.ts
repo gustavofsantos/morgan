@@ -12,8 +12,8 @@ export type FieldState = {
   committed: unknown
   seq: number
   pending: number
-  /** The clock of the last foreign (poll) write applied to this field; 0 when none. */
-  foreign: number
+  /** The seq of the last foreign (poll) write to this field, committed or not; 0 when none. */
+  foreignSeq: number
 }
 
 export type SceneState = {
@@ -21,7 +21,6 @@ export type SceneState = {
   fields: Map<string, FieldState>
   /** Our batches on the wire, by batch id; each field we wrote and not yet heard back for. */
   inFlight: Map<string, Map<string, FieldChange>>
-  clock: number
   cursor: number
 }
 
@@ -29,7 +28,6 @@ export const createState = (): SceneState => ({
   records: new Map(),
   fields: new Map(),
   inFlight: new Map(),
-  clock: 0,
   cursor: 0,
 })
 
@@ -40,7 +38,7 @@ export function fieldOf(state: SceneState, recordId: string, field: string): Fie
   const key = fieldKey(recordId, field)
   const existing = state.fields.get(key)
   if (existing) return existing
-  const created: FieldState = { committed: state.records.get(recordId)?.fields[field], seq: 0, pending: 0, foreign: 0 }
+  const created: FieldState = { committed: state.records.get(recordId)?.fields[field], seq: 0, pending: 0, foreignSeq: 0 }
   state.fields.set(key, created)
   return created
 }

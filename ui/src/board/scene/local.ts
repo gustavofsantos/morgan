@@ -81,9 +81,8 @@ export function createLocalWrites(context: LocalContext) {
     const changes = patches.map((patch) => prepare(state, patch)).flatMap((patch) => showPatch(state, patch, touched))
     if (changes.length === 0) return undefined
     const batchId = context.newBatchId()
-    state.clock++
     state.inFlight.set(batchId, new Map(changes.map((change) => [fieldKey(change.recordId, change.field), change])))
-    remember(role, { batchId, clock: state.clock, changes })
+    remember(role, { batchId, changes })
     send(batchId, changes)
     context.flush(touched)
     return batchId
@@ -92,8 +91,8 @@ export function createLocalWrites(context: LocalContext) {
   /** Replays an entry's `before` values (undo, or redo of an undo). */
   const replay = (entry: HistoryEntry | undefined, role: Role): boolean => {
     if (!entry) return false
-    const foreignClock = (recordId: string, field: string) => state.fields.get(fieldKey(recordId, field))?.foreign ?? 0
-    return commit(planReplay(entry, foreignClock), role) !== undefined
+    const foreignSeq = (recordId: string, field: string) => state.fields.get(fieldKey(recordId, field))?.foreignSeq ?? 0
+    return commit(planReplay(entry, foreignSeq), role) !== undefined
   }
 
   return { commit, replay }

@@ -1,16 +1,17 @@
 // Undo and redo as data. A history entry is one applied batch: for each field it changed, the value
-// before and after, and the clock it was applied at.
+// before and after, and (once the core has echoed it) the seq it was committed at.
 //
 // Undo and redo are one rule: replay an entry's `before` values. A replay is itself a batch, so it
 // yields a new entry (its `before` is what the replay replaced), and that entry goes on the other stack.
-// Replaying skips any field a foreign write touched after the entry was applied, so undo never
-// reverts a peer's or an agent's edit. Own later edits need no check: undo runs last in, first out.
+// Replaying skips a field when a foreign write to it committed after the change did: its seq is above
+// the change's seq. A change not yet echoed has no seq, and no foreign write can be later than it.
+// Own later edits need no check: undo runs last in, first out.
 // `type` is never replayed: the core fixes a record's type at creation.
 import type { FieldChange, Patch } from './types'
 
-export type HistoryEntry = { batchId: string; clock: number; changes: FieldChange[] }
-/** The clock of the last foreign write to a field, or 0 when none. */
-export type ForeignClock = (recordId: string, field: string) => number
+export type HistoryEntry = { batchId: string; changes: FieldChange[] }
+/** The seq of the last foreign write to a field, or 0 when none. */
+export type ForeignSeq = (recordId: string, field: string) => number
 
 /** The changes as patches, one per record; `null` unsets, as on the wire. */
 export function patchesOf(changes: readonly FieldChange[], side: 'before' | 'after'): Patch[] {
@@ -24,8 +25,11 @@ export function patchesOf(changes: readonly FieldChange[], side: 'before' | 'aft
 }
 
 /** The patches that replay an entry's `before` values. Empty when every field was skipped. */
-export function planReplay(entry: HistoryEntry, foreignClock: ForeignClock): Patch[] {
-  const kept = entry.changes.filter((change) => change.field !== 'type' && foreignClock(change.recordId, change.field) <= entry.clock)
+export function planReplay(entry: HistoryEntry, foreignSeq: ForeignSeq): Patch[] {
+  const kept = entry.changes.filter((change) => {
+    if (change.field === 'type') return false
+    return change.seq === undefined || foreignSeq(change.recordId, change.field) <= change.seq
+  })
   return patchesOf(kept, 'before')
 }
 

@@ -16,6 +16,9 @@ function settleEcho(state: SceneState, op: Op): void {
     if (!change || !settled) continue
     batch.delete(key)
     settled.pending--
+    // The core's prev is the value this field really replaced, which undo must restore.
+    if (Object.hasOwn(op.prev, field)) change.before = op.prev[field] ?? undefined
+    change.seq = op.seq
     if (op.seq > settled.seq) {
       settled.seq = op.seq
       settled.committed = change.after
@@ -32,7 +35,7 @@ function applyForeignField(state: SceneState, op: Op, field: string): boolean {
   const shownBefore = shownValue(state, op.recordId, field)
   tracked.seq = op.seq
   tracked.committed = value
-  tracked.foreign = ++state.clock
+  tracked.foreignSeq = op.seq
   // A field with our write in flight keeps showing ours; the core orders ours after this op.
   if (tracked.pending > 0 || shownBefore === value) return false
   showField(state, { recordId: op.recordId, recordType: op.recordType, field, value })

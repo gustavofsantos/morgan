@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { generateBoard } from '../../perf/generateBoard'
 import { distanceToRect, intersects, rotatedBounds, type Rect } from './geometry'
 import { createSpatialIndex } from './spatialIndex'
 
@@ -71,11 +72,16 @@ describe('spatial index', () => {
   })
 
   it('measures point hit-tests and viewport queries on 2,000 items well under 1 ms', () => {
+    // The seeded board generator (perf/generateBoard.ts) lays out 2,000 items at the sizes docs and post-its take.
+    const plan = generateBoard(2000, 0)
     const random = seeded(42)
-    const world = 20_000
     const index = createSpatialIndex()
-    for (const [id, rect] of fixture(2000, world, random)) index.insert(id, rect)
-    const viewport = { x: 4000, y: 4000, w: 1920, h: 1080 }
+    plan.nodes.forEach((node, i) => {
+      const doc = node.kind === 'doc'
+      index.insert(`node-${i}`, { x: node.x, y: node.y, w: doc ? 290 : 180, h: doc ? 230 : 150 })
+    })
+    const world = Math.max(...plan.nodes.map((node) => node.x)) + 400
+    const viewport = { x: world * 0.3, y: world * 0.3, w: 1920, h: 1080 }
     const rounds = 2000
 
     let hits = 0

@@ -1,60 +1,68 @@
 import { describe, expect, it } from 'vitest'
 import { createHistory, planReplay, type HistoryEntry } from './history'
+import type { FieldChange } from './types'
 
-const entry = (clock: number, changes: HistoryEntry['changes'], batchId = `b${clock}`): HistoryEntry => ({ batchId, clock, changes })
+const entry = (changes: FieldChange[], batchId = 'b1'): HistoryEntry => ({ batchId, changes })
+const change = (recordId: string, field: string, before: unknown, after: unknown, seq?: number): FieldChange => ({
+  recordId, recordType: 'node', field, before, after, seq,
+})
 
 describe('planReplay', () => {
-  const change = (recordId: string, field: string, before: unknown, after: unknown, recordType = 'node') => ({ recordId, recordType, field, before, after })
-
   it('replays the before values, with null for an absent field', () => {
-    const edit = entry(5, [change('n1', 'x', 0, 120), change('n1', 'rotation', undefined, 1)])
+    const edit = entry([change('n1', 'x', 0, 120), change('n1', 'rotation', undefined, 1)])
     expect(planReplay(edit, () => 0)).toEqual([{ recordId: 'n1', recordType: 'node', set: { x: 0, rotation: null } }])
   })
 
-  it('skips a field a foreign write touched after the entry was applied', () => {
-    const edit = entry(5, [change('n1', 'x', 0, 120), change('n1', 'y', 0, 80), change('n2', 'x', 0, 40, 'node')])
-    const foreignClock = (recordId: string, field: string) => (recordId === 'n1' && field === 'x' ? 7 : 0)
-    expect(planReplay(edit, foreignClock)).toEqual([
+  it('skips a field when a foreign write committed after the change', () => {
+    const edit = entry([change('n1', 'x', 0, 120, 11), change('n1', 'y', 0, 80, 11), change('n2', 'x', 0, 40, 11)])
+    const foreignSeq = (recordId: string, field: string) => (recordId === 'n1' && field === 'x' ? 12 : 0)
+    expect(planReplay(edit, foreignSeq)).toEqual([
       { recordId: 'n1', recordType: 'node', set: { y: 0 } },
       { recordId: 'n2', recordType: 'node', set: { x: 0 } },
     ])
   })
 
-  it('keeps a field whose foreign write came before the entry', () => {
-    const edit = entry(5, [change('n1', 'x', 0, 120)])
-    expect(planReplay(edit, () => 4)).toEqual([{ recordId: 'n1', recordType: 'node', set: { x: 0 } }])
+  it('keeps a field when the foreign write committed before the change', () => {
+    // A peer wrote x at seq 9; we wrote it at seq 11 on top of it. Undo must restore the peer's value.
+    const edit = entry([change('n1', 'x', 40, 120, 11)])
+    expect(planReplay(edit, () => 9)).toEqual([{ recordId: 'n1', recordType: 'node', set: { x: 40 } }])
+  })
+
+  it('keeps a change not yet echoed, since no foreign write can be later than it', () => {
+    const edit = entry([change('n1', 'x', 0, 120)])
+    expect(planReplay(edit, () => 99)).toEqual([{ recordId: 'n1', recordType: 'node', set: { x: 0 } }])
   })
 
   it('never replays the type of a record', () => {
-    const creation = entry(5, [change('n1', 'type', undefined, 'node')])
+    const creation = entry([change('n1', 'type', undefined, 'node', 4)])
     expect(planReplay(creation, () => 0)).toEqual([])
   })
 
   it('is empty when every field was taken', () => {
-    const edit = entry(5, [change('n1', 'x', 0, 120)])
-    expect(planReplay(edit, () => 9)).toEqual([])
+    const edit = entry([change('n1', 'x', 0, 120, 11)])
+    expect(planReplay(edit, () => 12)).toEqual([])
   })
 })
 
 describe('history stacks', () => {
   it('a new edit clears redo, undo and redo move entries between the stacks', () => {
     const history = createHistory()
-    history.recordEdit(entry(1, []))
-    history.recordEdit(entry(2, []))
+    history.recordEdit(entry([], 'first'))
+    history.recordEdit(entry([], 'second'))
     const latest = history.takeUndo()
-    expect(latest?.clock).toBe(2)
+    expect(latest?.batchId).toBe('second')
     history.pushRedo(latest!)
     expect(history.canRedo()).toBe(true)
-    history.recordEdit(entry(3, []))
+    history.recordEdit(entry([], 'third'))
     expect(history.canRedo()).toBe(false)
     expect(history.canUndo()).toBe(true)
   })
 
   it('forgets a refused batch from either stack', () => {
     const history = createHistory()
-    history.recordEdit(entry(1, [], 'keep'))
-    history.recordEdit(entry(2, [], 'drop'))
-    history.pushRedo(entry(3, [], 'drop'))
+    history.recordEdit(entry([], 'keep'))
+    history.recordEdit(entry([], 'drop'))
+    history.pushRedo(entry([], 'drop'))
     history.forget('drop')
     expect(history.takeUndo()?.batchId).toBe('keep')
     expect(history.takeUndo()).toBeUndefined()

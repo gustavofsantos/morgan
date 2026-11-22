@@ -40,8 +40,8 @@ function harness(records: RecordSnapshot = snapshot()): Harness {
 }
 
 /** The op the core would write for a batch the store sent; `seq` is its first seq. */
-function echoOf(batch: Batch, seq: number, actor = 'w-maya'): Op[] {
-  return batch.ops.map((patch, index) => ({ ...patch, seq: seq + index, prev: {}, batchId: batch.batchId, actor, message: null, ts: 0 }))
+function echoOf(batch: Batch, seq: number, prev: Record<string, unknown> = {}): Op[] {
+  return batch.ops.map((patch, index) => ({ ...patch, seq: seq + index, prev, batchId: batch.batchId, actor: 'w-maya', message: null, ts: 0 }))
 }
 
 function foreign(patch: Patch, seq: number, actor = 'agent-7'): Op {
@@ -244,6 +244,16 @@ describe('scene store: undo and redo', () => {
     store.applyRemote([foreign(move('n1', 5), 12)], 12)
     expect(store.undo()).toBe(false)
     expect(x(store, 'n1')).toBe(5)
+  })
+
+  it('undoes our edit to a field a peer wrote before it, restoring the peer’s value', () => {
+    const { store, writes } = harness()
+    store.applyLocal([move('n1', 120)])
+    store.applyRemote([foreign(move('n1', 40), 9)], 9)
+    store.applyRemote(echoOf(writes[0], 11, { x: 40 }), 11)
+    expect(x(store, 'n1')).toBe(120)
+    expect(store.undo()).toBe(true)
+    expect(x(store, 'n1')).toBe(40)
   })
 
   it('never reverts another writer’s edit made before our batch', () => {
