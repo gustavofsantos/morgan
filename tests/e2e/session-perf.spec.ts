@@ -102,7 +102,7 @@ test('long transcript, streaming and five running orbs', async ({ page }) => {
   const input = workspace.getByRole('textbox')
   await input.fill('long: please')
   await input.press('Control+Enter')
-  await expect(transcript).toContainText('A long answer', { timeout: 10_000 })
+  await expect(transcript).toContainText('The spring catalogue', { timeout: 10_000 })
   results.stream500 = await frames(page, 2000, '')
   await expect(orb).toHaveAttribute('aria-label', /Ready/, { timeout: 30_000 })
   await workspace.getByRole('button', { name: 'Collapse session' }).click()

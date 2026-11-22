@@ -5,6 +5,7 @@ import type { ActorRefFrom } from 'xstate'
 import { ArrowClockwiseIcon, ArrowRightIcon, MinimizeIcon, StopIcon } from '../icons'
 import { ConnectionUsageIndicator } from '../settings/ConnectionUsageIndicator'
 import { connectionMachine } from '../settings/connectionMachine'
+import { requestSettings } from '../settings/openSettings'
 import { ACTIVITY_TABS, tabAfterKey, type activityTabsMachine, type ActivityTab } from './activityTabs'
 import type { composerMachine } from './composer'
 import type { AssistantItem, Prompt, SessionState, TranscriptItem } from './sessionCore'
@@ -16,7 +17,6 @@ import './session.css'
 const TOOL_LABEL: Record<ToolStatus, string> = { running: 'Running', error: 'Failed', done: 'Done', interrupted: 'Interrupted' }
 const RUN_LABEL: Record<SessionState, string> = { interrupted: 'Interrupted', idle: 'Ready', completed: 'Ready', running: 'Running', stopped: 'Stopped', failed: 'Failed' }
 const TAB_LABEL: Record<ActivityTab, string> = { changes: 'Changes', context: 'Context' }
-const PRIMARY_LABEL = { manage_usage: 'Manage usage', sign_in: 'Sign in', enable_plan: 'Enable plan usage' } as const
 
 type Stream = ActorRefFrom<typeof sessionStreamMachine>
 type Composer = ActorRefFrom<typeof composerMachine>
@@ -172,10 +172,8 @@ function Alerts({ stream, composer, connection }: { stream: Stream; composer: Co
             {way.hint && <span className="agent-alert-hint"> {way.hint}</span>}
           </span>
           <span className="agent-alert-actions">
-            {(way.primary === 'sign_in' || way.primary === 'enable_plan') && (
-              <button type="button" className="agent-secondary agent-resume" onClick={() => way.primary && way.primary !== 'manage_usage' && connection.send({ type: 'REQUEST', action: way.primary })}>
-                {PRIMARY_LABEL[way.primary]}
-              </button>
+            {way.primary === 'settings' && (
+              <button type="button" className="agent-secondary agent-resume" onClick={requestSettings}>Open Settings</button>
             )}
             {retry && (
               <button type="button" className="agent-secondary agent-retry" disabled={busy} onClick={() => composer.send({ type: 'RETRY' })}>

@@ -382,3 +382,37 @@ async fn a_retry_of_an_empty_session_fails_and_says_so() {
     assert_eq!(store.session(&id).unwrap().state, SessionState::Failed);
     assert!(provider.requests().is_empty());
 }
+
+#[tokio::test]
+async fn a_failed_prompt_after_a_crash_closes_the_open_call_before_the_message() {
+    use morgan_agent::{
+        agent::{ProviderError, ProviderErrorKind},
+        session::{append_item, record_failed_prompt},
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("store.sqlite")).unwrap();
+    let id = create_session(&mut store, "s", &settings()).unwrap().id;
+    // A crash left a call with no result.
+    let crashed = [
+        Item::User(prompt()),
+        Item::Assistant(AssistantItem::ToolCall(ToolCall {
+            id: "open".into(),
+            name: "lookup".into(),
+            arguments: json!({}),
+        })),
+    ];
+    for (index, item) in crashed.iter().enumerate() {
+        append_item(&mut store, &id, index, item).unwrap();
+    }
+    let error = RunError::Provider(ProviderError {
+        kind: ProviderErrorKind::SignedOut,
+        ..ProviderError::new("Sign in again.")
+    });
+    record_failed_prompt(&mut store, &id, prompt(), error, |_| {}).unwrap();
+    let kinds: Vec<&str> = load_transcript(&store, &id)
+        .unwrap()
+        .iter()
+        .map(Item::kind)
+        .collect();
+    assert_eq!(kinds, vec!["user", "tool_call", "tool_result", "user"]);
+}

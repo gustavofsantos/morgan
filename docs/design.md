@@ -309,7 +309,8 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   breathes unless motion is reduced. Long text wraps (`pre-wrap`, `overflow-wrap: anywhere`) and never
   widens the panel. A failed run keeps its message in the transcript and its alert offers the way out
   by error kind (`session/transcriptView.ts`): usage limit puts **Manage usage** first and offers no
-  retry; signed out offers **Sign in** and **Retry**; plan off **Enable plan usage** and **Retry**;
+  retry; signed out and plan off offer **Open Settings** (the connection's own **Continue with ChatGPT**
+  or **Enable plan usage** lives there, in one place) and **Retry**;
   offline or a dropped stream adds "Check your connection, then retry." and **Retry**. Retry runs the
   stored transcript again with no new message. A lost event stream says to reopen the app.
   Plain keys typed in the panel never reach the board; Escape collapses and focuses the orb. Page Up

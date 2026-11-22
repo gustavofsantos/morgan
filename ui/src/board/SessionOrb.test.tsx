@@ -291,13 +291,16 @@ describe('session orb', () => {
       expect(screen.queryByRole('alert')).toBeNull()
     })
 
-    it('offers Sign in and Retry when signed out, and no Retry for a usage limit', async () => {
+    it('sends a signed-out reader to Settings, offers Retry, and no Retry for a usage limit', async () => {
       await open()
       events(snapshot({ state: 'failed' }), { type: 'error', message: 'Sign in to ChatGPT again to continue.', kind: 'signed_out' })
       const alert = screen.getByRole('alert')
-      expect(within(alert).getByRole('button', { name: 'Sign in' })).toBeTruthy()
       expect(within(alert).getByRole('button', { name: 'Retry' })).toBeTruthy()
-      fireEvent.click(within(alert).getByRole('button', { name: 'Sign in' }))
+      const opened = vi.fn()
+      window.addEventListener('morgan:open-settings', opened)
+      fireEvent.click(within(alert).getByRole('button', { name: 'Open Settings' }))
+      window.removeEventListener('morgan:open-settings', opened)
+      expect(opened).toHaveBeenCalledTimes(1)
       events({ type: 'state', state: 'running' }, { type: 'error', message: 'Limit.', kind: 'usage_limit' }, { type: 'state', state: 'failed' })
       expect(within(screen.getByRole('alert')).queryByRole('button', { name: 'Retry' })).toBeNull()
     })

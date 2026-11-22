@@ -2,6 +2,7 @@ import { useActorRef, useSelector } from '@xstate/react'
 import { fromCallback, fromPromise } from 'xstate'
 import { coreAvailable } from '../transport'
 import { pollSettings, readSettings, updateSettings } from './core'
+import { OPEN_SETTINGS_EVENT } from './openSettings'
 import { settingsMachine, WATCH_INTERVAL_MS, type SettingsContext, type SettingsEvent } from './settingsMachine'
 
 /** Ctrl+, or ⌘, anywhere, also while a document or label has the focus. */
@@ -46,8 +47,13 @@ const machine = settingsMachine.provide({
         event.preventDefault()
         sendBack({ type: 'TOGGLE' })
       }
+      const onRequest = () => sendBack({ type: 'OPEN' })
       window.addEventListener('keydown', onKey, true)
-      return () => window.removeEventListener('keydown', onKey, true)
+      window.addEventListener(OPEN_SETTINGS_EVENT, onRequest)
+      return () => {
+        window.removeEventListener('keydown', onKey, true)
+        window.removeEventListener(OPEN_SETTINGS_EVENT, onRequest)
+      }
     }),
   },
 })

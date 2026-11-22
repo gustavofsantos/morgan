@@ -35,8 +35,8 @@ describe('transcript view', () => {
 
   it('offers a way out by error kind', () => {
     expect(recovery('usage_limit')).toEqual({ primary: 'manage_usage', retry: false, hint: null })
-    expect(recovery('signed_out')).toMatchObject({ primary: 'sign_in', retry: true })
-    expect(recovery('plan_disabled')).toMatchObject({ primary: 'enable_plan', retry: true })
+    expect(recovery('signed_out')).toMatchObject({ primary: 'settings', retry: true })
+    expect(recovery('plan_disabled')).toMatchObject({ primary: 'settings', retry: true })
     expect(recovery('retryable')).toMatchObject({ primary: null, retry: true, hint: 'Check your connection, then retry.' })
     expect(recovery('stream_interrupted').retry).toBe(true)
     expect(recovery('stream_failed')).toEqual({ primary: null, retry: true, hint: null })

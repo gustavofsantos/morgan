@@ -75,8 +75,13 @@ test('offline, signed out and a dropped stream keep the message and offer Retry'
   await input.fill('signedout: hello')
   await input.press('Control+Enter')
   await expect(alert).toContainText('Sign in to ChatGPT again to continue.')
-  await expect(alert.getByRole('button', { name: 'Sign in' })).toBeVisible()
   await expect(transcript).toContainText('signedout: hello')
+  // Signing in happens in Settings, where the connection's own sign-in control lives.
+  await alert.getByRole('button', { name: 'Open Settings' }).click()
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCount(0)
+  await expect(workspace).toBeVisible()
 
   await input.fill('drop: tell me a story')
   await input.press('Control+Enter')

@@ -52,6 +52,7 @@ async fn spans_carry_first_delta_time_counts_and_outcomes_but_no_text() {
         [
             Reply::new()
                 .tool_call("a", "echo", json!({"secret": "private arguments"}))
+                .tool_call("b", "private_made_up_tool", json!({}))
                 .done(),
             Reply::new().text("m", "private answer", 3).done(),
         ],
@@ -95,12 +96,16 @@ async fn spans_carry_first_delta_time_counts_and_outcomes_but_no_text() {
     assert!(requests[0].contains("items=1") && requests[0].contains("deltas=0"));
     assert!(requests[1].contains("first_delta_ms=") && requests[1].contains("deltas=5"));
     let tools = line("agent.tool");
-    assert_eq!(tools.len(), 1);
+    assert_eq!(tools.len(), 2);
+    // A name the model made up is its output, not ours to log.
+    assert!(
+        tools[1].contains("tool=\"unregistered\"") && tools[1].contains("outcome=\"unavailable\"")
+    );
     // A tool runs after its request closed: its parent is the run, not the request.
     assert!(tools[0].contains("agent.run{") && !tools[0].contains("agent.request{"));
-    assert!(tools[0].contains("tool=echo") && tools[0].contains("outcome=\"ok\""));
+    assert!(tools[0].contains("tool=\"echo\"") && tools[0].contains("outcome=\"ok\""));
     let runs = line("agent.run");
-    assert!(runs[0].contains("requests=2") && runs[0].contains("tool_calls=1"));
+    assert!(runs[0].contains("requests=2") && runs[0].contains("tool_calls=2"));
     assert!(runs[0].contains("outcome=\"completed\""));
     assert!(!log.contains("private"), "{log}");
 }

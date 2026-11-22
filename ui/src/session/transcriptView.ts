@@ -34,8 +34,8 @@ export function awaitingModel(view: Pick<SessionView, 'state' | 'items' | 'parti
 
 /** What a failed run offers. The core words the error; the kind only picks the way out. */
 export type Recovery = {
-  /** The action to put first, if any. */
-  primary: 'manage_usage' | 'sign_in' | 'enable_plan' | null
+  /** The action to put first, if any. Signing in and plan access happen in Settings → Connections. */
+  primary: 'manage_usage' | 'settings' | null
   /** Whether running the stored transcript again can help. */
   retry: boolean
   /** A short provider-neutral hint shown after the core's message. */
@@ -47,9 +47,9 @@ export function recovery(kind: ErrorKind | null): Recovery {
     case 'usage_limit':
       return { primary: 'manage_usage', retry: false, hint: null }
     case 'signed_out':
-      return { primary: 'sign_in', retry: true, hint: 'Sign in again, then retry.' }
+      return { primary: 'settings', retry: true, hint: 'Sign in again in Settings, then retry.' }
     case 'plan_disabled':
-      return { primary: 'enable_plan', retry: true, hint: null }
+      return { primary: 'settings', retry: true, hint: 'Turn on plan usage in Settings, then retry.' }
     case 'retryable':
     case 'stream_interrupted':
       return { primary: null, retry: true, hint: 'Check your connection, then retry.' }

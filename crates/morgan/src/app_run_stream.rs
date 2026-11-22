@@ -171,7 +171,7 @@ pub(crate) mod scripted {
                 "Step {exchange}: check the next part of the board."
             ))),
             1 => Item::Assistant(AssistantItem::Reasoning(Reasoning {
-                summary: Some(format!("Reading what step {exchange} needs.")),
+                summary: Some(format!("Reading the product cards for step {exchange}.")),
                 replay: None,
             })),
             2 => Item::Assistant(AssistantItem::ToolCall(ToolCall {
@@ -185,7 +185,7 @@ pub(crate) mod scripted {
             },
             _ => Item::Assistant(AssistantItem::Text {
                 item_id: format!("seed-answer-{exchange}"),
-                text: "Checked. The cards in this area agree with the plan. "
+                text: "Checked. These product cards match the spring catalogue prices. "
                     .repeat(1 + exchange % 6),
             }),
         }
@@ -336,8 +336,8 @@ pub(crate) mod scripted {
                 return Ok(pace(ScriptedProvider::new("fake", [first, second]), 40));
             }
             if text.starts_with("long:") {
-                let paragraph = "A long answer keeps its paragraphs apart and wraps inside the \
-                    transcript without pushing the panel wider. ";
+                let paragraph = "The spring catalogue lists forty new home goods; each card needs a \
+                    photo, a price and a stock count before the sale opens. ";
                 let reply = format!(
                     "{}\n\n{}\n\n{}",
                     paragraph.repeat(12),

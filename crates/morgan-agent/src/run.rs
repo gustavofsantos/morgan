@@ -83,6 +83,32 @@ pub fn replayable<'h>(history: &'h [Item], connection_id: &str) -> Vec<&'h Item>
         .collect()
 }
 
+/// An interrupted result for every tool call in `history` that has none yet, in call order. A run
+/// appends these before anything else, so a transcript never sends a call without its answer.
+pub fn unanswered_results(history: &[Item]) -> Vec<Item> {
+    let answered: HashSet<&str> = history
+        .iter()
+        .filter_map(|item| match item {
+            Item::ToolResult { call_id, .. } => Some(call_id.as_str()),
+            _ => None,
+        })
+        .collect();
+    history
+        .iter()
+        .filter_map(|item| match item {
+            Item::Assistant(AssistantItem::ToolCall(call))
+                if !answered.contains(call.id.as_str()) =>
+            {
+                Some(Item::ToolResult {
+                    call_id: call.id.clone(),
+                    outcome: ToolOutcome::Error(INTERRUPTED.into()),
+                })
+            }
+            _ => None,
+        })
+        .collect()
+}
+
 type Persist<'r> = Box<dyn FnMut(usize, &Item) -> Result<(), RunError> + Send + 'r>;
 
 /// One run of the agent loop. See the module docs.
@@ -332,12 +358,18 @@ impl<E: FnMut(AgentEvent)> Loop<'_, E> {
         self.emit(AgentEvent::ToolStarted {
             call_id: call.id.clone(),
         });
-        let span = info_span!("agent.tool", tool = %call.name, outcome = Empty);
         let known = self
             .tools
             .definitions()
             .iter()
             .any(|tool| tool.name == call.name);
+        // A name outside the session's tools is model output, not ours to log.
+        let name = if known {
+            call.name.as_str()
+        } else {
+            "unregistered"
+        };
+        let span = info_span!("agent.tool", tool = name, outcome = Empty);
         let (outcome, label) = if !known {
             (ToolOutcome::Error(UNAVAILABLE.into()), "unavailable")
         } else if !call.arguments.is_object() {
@@ -354,7 +386,7 @@ impl<E: FnMut(AgentEvent)> Loop<'_, E> {
                 Ok(outcome @ ToolOutcome::Success(_)) => (outcome, "ok"),
                 Ok(outcome @ ToolOutcome::Error(_)) => (outcome, "error"),
                 Err(_) => {
-                    tracing::error!(tool = %call.name, "tool panicked");
+                    tracing::error!(tool = name, "tool panicked");
                     (ToolOutcome::Error(TOOL_PANICKED.into()), "panicked")
                 }
             }
@@ -375,31 +407,8 @@ impl<E: FnMut(AgentEvent)> Loop<'_, E> {
 
     /// Answers every call that has no result yet, so the next request has no dangling call.
     fn finish_unanswered(&mut self) -> Result<(), RunError> {
-        let answered: HashSet<&str> = self
-            .history
-            .iter()
-            .filter_map(|item| match item {
-                Item::ToolResult { call_id, .. } => Some(call_id.as_str()),
-                _ => None,
-            })
-            .collect();
-        let unanswered: Vec<String> = self
-            .history
-            .iter()
-            .filter_map(|item| match item {
-                Item::Assistant(AssistantItem::ToolCall(call))
-                    if !answered.contains(call.id.as_str()) =>
-                {
-                    Some(call.id.clone())
-                }
-                _ => None,
-            })
-            .collect();
-        for call_id in unanswered {
-            self.append(Item::ToolResult {
-                call_id,
-                outcome: ToolOutcome::Error(INTERRUPTED.into()),
-            })?;
+        for result in unanswered_results(self.history) {
+            self.append(result)?;
         }
         Ok(())
     }

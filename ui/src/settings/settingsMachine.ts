@@ -48,7 +48,7 @@ export const settingsMachine = setup({
     }),
     /** Sends SYNC when the file changed outside the app. Stops with the machine. */
     watch: fromCallback<SettingsEvent, { revision: string }>(() => undefined),
-    /** Sends TOGGLE for the settings shortcut (⌘, on macOS, Ctrl+, elsewhere). */
+    /** Sends TOGGLE for the settings shortcut (⌘, on macOS, Ctrl+, elsewhere) and OPEN for `requestSettings()`. */
     shortcut: fromCallback<SettingsEvent>(() => undefined),
   },
 }).createMachine({

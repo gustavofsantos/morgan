@@ -9,7 +9,7 @@ use crate::{
     agent::{
         AgentEvent, Item, Prompt, Provider, RunControl, RunError, RunState, Settings, ToolExecutor,
     },
-    run::Run,
+    run::{Run, unanswered_results},
 };
 
 /// Maps a store failure to [`RunError::Storage`], logging what failed. Store errors name ids and
@@ -158,13 +158,17 @@ pub fn record_failed_prompt(
     mut emit: impl FnMut(AgentEvent),
 ) -> Result<(), RunError> {
     emit(AgentEvent::State(RunState::Running));
-    let index = store
-        .session_items(id)
-        .map_err(storage("read transcript"))?
-        .len();
-    let item = Item::User(prompt);
-    let recorded = append_item(store, id, index, &item);
-    if recorded.is_ok() {
+    // Close calls a crash left open first, so the prompt never sits between a call and its result.
+    let history = load_transcript(store, id)?;
+    let items = unanswered_results(&history)
+        .into_iter()
+        .chain([Item::User(prompt)]);
+    let mut recorded = Ok(());
+    for (index, item) in (history.len()..).zip(items) {
+        recorded = append_item(store, id, index, &item);
+        if recorded.is_err() {
+            break;
+        }
         emit(AgentEvent::ItemCompleted { index, item });
     }
     let mut session = store.session(id).map_err(storage("read session"))?;
