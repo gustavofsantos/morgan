@@ -1,8 +1,8 @@
-# Plan: whiteboard (M1.5 and M1.6)
+# Plan: whiteboard (M1.5)
 
 Status: **planned**. The owner's decisions from the planning discussion are below. Open questions are
-`decision` issues; the work is in milestones **M1.5 Board engine** (foundation, first) and
-**M1.6 Whiteboard** (features, any order once M1.5 is done).
+`decision` issues; the work is in milestone **M1.5 Whiteboard and board engine** (#137 to #175): the
+engine foundation first, then the features in any order.
 
 Examples use the sample shop: Maya maps the **Summer sale launch** on a board, with a flow of shapes and
 connectors, the **Launch checklist** doc, a todo list and a CSV of discounted SKUs.
@@ -113,45 +113,40 @@ at 10% zoom on the 500-node fixture is 35 ms p95 (see [telemetry.md](../telemetr
 
 ## Work
 
-**M1.5 Board engine** (in dependency order; no feature work starts before the store and scene exist):
+**Engine foundation** (in dependency order; no feature work starts before the store and scene exist):
 
-| What | Kind |
-|------|------|
-| Decision: board op log details (shared seq with `doc_changes` or its own, snapshot cadence, record schema) | decision |
-| Spike: Canvas2D renderer with a DOM overlay against the raised fixture, in WebKitGTK | spike |
-| Spike: board text drawn on canvas, ProseMirror overlay while editing | spike |
-| Raised stress fixture and budgets in `pnpm bench` | perf |
-| Board op log in the store: tables, apply, snapshots, polling, board at a seq | core, store |
-| Migrate existing boards from Automerge to the op log | core, store |
-| Attribution, Changes and Revert turn on the op log | core |
-| MCP board tools over the op log: batch create, update, archive; `board.read` by region | mcp |
-| UI scene store: records, spatial index, ops, undo and redo | ui |
-| Canvas renderer with DOM overlay and level of detail | ui, perf |
-| Interaction core: tool system, hit-testing, selection, move and resize handles | ui |
-| Component contract, with doc, post-it and session moved onto it | ui, core, mcp |
+| Issue | What | Depends on |
+|-------|------|------------|
+| #137 | Decision: board op log details (shared seq, op granularity, snapshots, record schema) | |
+| #138 | Spike: Canvas2D renderer with a DOM overlay, in the Tauri webview | |
+| #139 | Spike: board text drawn on canvas, ProseMirror overlay while editing | |
+| #140 | Raised stress fixture and whiteboard budgets in the bench | |
+| #146 | Board op log in the store: records, ops, snapshots, polling, board at a seq | #137 |
+| #147 | UI scene store: records, spatial index, ops, undo and redo | #137 |
+| #148 | Migrate existing boards from Automerge to the op log | #146 |
+| #149 | Attribution, Changes and Revert turn on the board op log | #146 |
+| #150 | MCP board tools: batch create, update, archive, read by region | #146 |
+| #151 | Canvas renderer with a DOM overlay and level of detail | #138, #147 |
+| #152 | Interaction core: tool system, hit-testing, selection, handles | #147, #151 |
+| #153 | Component contract, with doc, post-it and session moved onto it | #147, #150, #151 |
 
-**M1.6 Whiteboard** (a pool, any order):
+**Features** (a pool, any order once their dependencies are done):
 
-- Diagrams: shapes with text and styles; connectors v2 (anchors, free ends, arrowheads, straight, elbow
-  and curved, follow on move; existing connections migrated); quick-add a connected shape (Tab, handle
-  drag).
-- Text: board text with formatting (bold, italic, size, colour, alignment, lists); one contextual style
-  toolbar for shapes, text, connectors and post-its.
-- Arrange: multi-select transforms and keyboard nudge; group and ungroup; snapping and smart guides;
-  align and distribute; layer order and lock; frames (contain, name, jump to).
-- Navigate: zoom to fit, zoom to selection, jump to a frame.
-- Clipboard and drop: copy, paste, duplicate and Alt-drag within and across boards; local blob store;
-  drop images, files and links; drop docs from Knowledge.
-- Components: todo list; table from a CSV; file; transclusion; live-data table; browser window (spike
-  first: a page can't just sit in a zoomable canvas, since iframes are mostly blocked and a native webview
-  doesn't scale with the board).
-- History: browse a board's past versions and restore one.
-- A polish pass.
+| Area | Issues |
+|------|--------|
+| Diagrams | #155 shapes with text and styles · #156 connectors v2 · #171 quick-add a connected shape |
+| Text | #157 board text with formatting · #172 contextual style toolbar |
+| Arrange | #158 multi-select transforms and nudge · #159 group · #160 snapping and smart guides · #161 align and distribute · #162 layer order and lock · #163 frames |
+| Navigate | #173 zoom to fit, zoom to selection, jump to a frame |
+| Clipboard and drop | #145 local blob store · #164 clipboard · #165 images and files · #166 links and docs from Knowledge |
+| Components | #167 todo list · #168 table from a CSV · #174 live-data table · #169 transclusion · #170 browser window (after spike #144) |
+| History | #154 browse past versions of a board and restore one |
+| Wrap-up | #175 polish pass |
 
 ## Open decisions (owner)
 
-1. **Todo list scope:** a checklist on one board, or todos across boards (one "all my todos" view, due
-   dates, handed to an agent session)?
-2. **Transclusion of what:** a doc block or section, a frame from another board, or both?
-3. **Live tables:** first source (a CSV on disk that refreshes, a SQLite file, an HTTP or JSON endpoint)?
-4. **Op log details** (first M1.5 issue).
+- #137 Op log details.
+- #141 Todo list scope: a checklist on one board, or todos across boards and handed to agents?
+- #142 What a transclusion shows: a doc section, a frame from another board, or both?
+- #143 First source for live-data tables: a file on disk, a SQLite file, or an HTTP endpoint?
+- #144 (spike) Whether a browser window can live on the board, and how.

@@ -15,10 +15,10 @@ each milestone was sketched with.
 - **M1.4 Knowledge library:** all docs and notes across boards; filter by tag, kind and placement;
   one doc on many boards (references).
 
-- **M1.5 Board engine:** the board leaves Automerge for an op log kept forever (history); Canvas2D
-  renderer with a DOM overlay for live components; interaction core; component contract.
-- **M1.6 Whiteboard:** shapes, connectors, formatted text, group and arrange, frames, clipboard and
-  drop, components (todo list, tables, files, transclusion, browser), board history. Plan:
+- **M1.5 Whiteboard and board engine:** first the engine (the board leaves Automerge for an op log
+  kept forever; Canvas2D renderer with a DOM overlay for live components; interaction core; component
+  contract), then shapes, connectors, formatted text, group and arrange, frames, clipboard and drop,
+  components (todo list, tables, files, transclusion, browser) and board history. Plan:
   [ideas/whiteboard.md](ideas/whiteboard.md).
 
 **MCP bridge (M1 → M2), used from Claude Code.** M1: `boards.list`, `node.create` / `read` / `move`,
