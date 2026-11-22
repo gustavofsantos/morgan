@@ -15,8 +15,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use crate::{
     agent::{
-        AgentEvent, AssistantItem, Item, Prompt, ProviderErrorKind, Reasoning, RunError, RunState,
-        Usage,
+        AgentEvent, AssistantItem, Item, Prompt, ProviderErrorKind, RunError, RunState, Usage,
     },
     session::load_transcript,
 };
@@ -84,19 +83,6 @@ impl From<RunState> for SessionState {
     }
 }
 
-/// A copy of `item` that is safe to show: provider continuation bytes never leave the core.
-pub fn visible(item: &Item) -> Item {
-    match item {
-        Item::Assistant(AssistantItem::Reasoning(reasoning)) => {
-            Item::Assistant(AssistantItem::Reasoning(Reasoning {
-                summary: reasoning.summary.clone(),
-                replay: None,
-            }))
-        }
-        other => other.clone(),
-    }
-}
-
 impl From<AgentEvent> for SessionEvent {
     fn from(event: AgentEvent) -> Self {
         match event {
@@ -104,10 +90,8 @@ impl From<AgentEvent> for SessionEvent {
                 state: state.into(),
             },
             AgentEvent::TextDelta { item_id, text } => Self::TextDelta { item_id, text },
-            AgentEvent::ItemCompleted { index, item } => Self::ItemCompleted {
-                index,
-                item: visible(&item),
-            },
+            // The loop emits visible items only (see `AgentEvent::ItemCompleted`).
+            AgentEvent::ItemCompleted { index, item } => Self::ItemCompleted { index, item },
             AgentEvent::ToolStarted { call_id } => Self::ToolStarted { call_id },
             AgentEvent::ToolFinished { call_id, succeeded } => {
                 Self::ToolFinished { call_id, succeeded }
@@ -236,7 +220,7 @@ impl RunHub {
         let session = store.session(session_id).map_err(|_| RunError::Storage)?;
         let items: Vec<Item> = load_transcript(store, session_id)?
             .iter()
-            .map(visible)
+            .map(Item::visible)
             .collect();
         // Text that completed after we registered is already an item; do not show it twice.
         partial.retain(|partial| {

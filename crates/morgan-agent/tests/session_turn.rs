@@ -320,3 +320,65 @@ async fn restart_repairs_a_call_left_unanswered_by_a_crash_before_the_next_promp
     );
     assert!(matches!(&provider.requests()[0][2], Item::User(_)));
 }
+
+#[tokio::test]
+async fn a_prompt_that_never_reached_a_run_is_kept_and_a_retry_answers_it() {
+    use morgan_agent::{
+        agent::{ProviderError, ProviderErrorKind},
+        scripted::Reply,
+        session::record_failed_prompt,
+        tools::NoTools,
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("store.sqlite")).unwrap();
+    let id = create_session(&mut store, "s", &settings()).unwrap().id;
+    let mut events = Vec::new();
+    let error = RunError::Provider(ProviderError {
+        kind: ProviderErrorKind::SignedOut,
+        ..ProviderError::new("Sign in again.")
+    });
+    record_failed_prompt(&mut store, &id, prompt(), error, |event| events.push(event)).unwrap();
+    assert!(matches!(
+        &events[..],
+        [
+            AgentEvent::State(RunState::Running),
+            AgentEvent::ItemCompleted {
+                index: 0,
+                item: Item::User(_)
+            },
+            AgentEvent::Error(RunError::Provider(ProviderError {
+                kind: ProviderErrorKind::SignedOut,
+                ..
+            })),
+            AgentEvent::State(RunState::Failed),
+        ]
+    ));
+    assert_eq!(store.session(&id).unwrap().state, SessionState::Failed);
+    assert_eq!(load_transcript(&store, &id).unwrap().len(), 1);
+
+    // Signed in again: a retry runs on the stored message, with nothing new appended first.
+    let mut provider = ScriptedProvider::new("c", [Reply::new().text("m", "Hello.", 3).done()]);
+    run_session_turn(&mut store, &id, &mut provider, &mut NoTools, None, |_| {})
+        .await
+        .unwrap();
+    let stored = load_transcript(&store, &id).unwrap();
+    assert!(matches!(
+        &stored[..],
+        [Item::User(_), Item::Assistant(AssistantItem::Text { .. })]
+    ));
+    assert_eq!(provider.requests()[0].len(), 1);
+    assert_eq!(store.session(&id).unwrap().state, SessionState::Completed);
+}
+
+#[tokio::test]
+async fn a_retry_of_an_empty_session_fails_and_says_so() {
+    use morgan_agent::tools::NoTools;
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("store.sqlite")).unwrap();
+    let id = create_session(&mut store, "s", &settings()).unwrap().id;
+    let mut provider = ScriptedProvider::new("c", []);
+    let result = run_session_turn(&mut store, &id, &mut provider, &mut NoTools, None, |_| {}).await;
+    assert_eq!(result, Err(RunError::NothingToAnswer));
+    assert_eq!(store.session(&id).unwrap().state, SessionState::Failed);
+    assert!(provider.requests().is_empty());
+}

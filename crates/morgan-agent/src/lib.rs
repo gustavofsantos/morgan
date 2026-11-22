@@ -5,8 +5,10 @@ pub mod chatgpt;
 pub mod credentials;
 pub mod events;
 pub mod responses;
+pub mod run;
 pub mod scripted;
 pub mod session;
+pub mod tools;
 
 use reqwest::{Client, Response, StatusCode};
 use serde_json::Value;

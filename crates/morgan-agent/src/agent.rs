@@ -1,13 +1,12 @@
 //! Provider-neutral transcript and turn execution.
 
-use futures_util::{StreamExt, future::BoxFuture, stream::BoxStream};
+use futures_util::{future::BoxFuture, stream::BoxStream};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::{HashSet, VecDeque};
-use std::sync::{Arc, Mutex};
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex, MutexGuard};
 use thiserror::Error;
 use tokio::sync::watch;
-use tracing::{Instrument, info_span};
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub enum Item {
@@ -18,6 +17,33 @@ pub enum Item {
         outcome: ToolOutcome,
     },
     Notice(String),
+}
+
+impl Item {
+    /// A copy that is safe to show: provider continuation bytes never leave the core.
+    pub fn visible(&self) -> Item {
+        match self {
+            Item::Assistant(AssistantItem::Reasoning(reasoning)) => {
+                Item::Assistant(AssistantItem::Reasoning(Reasoning {
+                    summary: reasoning.summary.clone(),
+                    replay: None,
+                }))
+            }
+            other => other.clone(),
+        }
+    }
+
+    /// The `kind` column a stored item carries.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Item::User(_) => "user",
+            Item::Assistant(AssistantItem::Text { .. }) => "assistant_text",
+            Item::Assistant(AssistantItem::Reasoning(_)) => "reasoning",
+            Item::Assistant(AssistantItem::ToolCall(_)) => "tool_call",
+            Item::ToolResult { .. } => "tool_result",
+            Item::Notice(_) => "notice",
+        }
+    }
 }
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
@@ -194,6 +220,8 @@ pub enum RunError {
     Storage,
     #[error("the run was stopped")]
     Stopped,
+    #[error("there is no message to answer")]
+    NothingToAnswer,
 }
 
 /// Lets the user stop a run and holds follow-up prompts sent while it is active.
@@ -227,20 +255,26 @@ impl RunControl {
 
     /// Queues a follow-up prompt behind the active run.
     pub fn enqueue(&self, prompt: Prompt) {
-        self.queue.lock().unwrap().push_back(prompt);
+        self.queue().push_back(prompt);
+    }
+
+    fn queue(&self) -> MutexGuard<'_, VecDeque<Prompt>> {
+        self.queue
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// Takes the next queued follow-up, if the run completed normally.
     pub fn next_follow_up(&self) -> Option<Prompt> {
-        self.queue.lock().unwrap().pop_front()
+        self.queue().pop_front()
     }
 
-    async fn stopped(&self) {
+    pub(crate) async fn stopped(&self) {
         let mut rx = self.stop.subscribe();
         let _ = rx.wait_for(|stopped| *stopped).await;
     }
 
-    fn check(&self) -> Result<(), RunError> {
+    pub(crate) fn check(&self) -> Result<(), RunError> {
         if self.is_stopped() {
             Err(RunError::Stopped)
         } else {
@@ -250,7 +284,7 @@ impl RunControl {
 
     /// Drops every queued follow-up, telling `emit` about each.
     pub fn cancel_queued(&self, emit: &mut impl FnMut(AgentEvent)) {
-        let cancelled: Vec<_> = self.queue.lock().unwrap().drain(..).collect();
+        let cancelled: Vec<_> = self.queue().drain(..).collect();
         for prompt in cancelled {
             emit(AgentEvent::FollowUpCancelled { prompt });
         }
@@ -271,6 +305,7 @@ pub enum AgentEvent {
         item_id: String,
         text: String,
     },
+    /// `item` is already [`Item::visible`]: the loop strips continuation bytes before emitting.
     ItemCompleted {
         index: usize,
         item: Item,
@@ -296,8 +331,8 @@ pub enum AgentEvent {
     Error(RunError),
 }
 
-/// Run an in-memory turn, useful for provider tests and transient transcripts.
-/// Persistent app sessions must use [`crate::session::run_session_turn`].
+/// Runs an in-memory turn, for provider tests and transient transcripts. Persistent app sessions
+/// use [`crate::session::run_session_turn`]; anything else builds a [`crate::run::Run`].
 pub async fn run_turn(
     provider: &mut dyn Provider,
     tools: &mut dyn ToolExecutor,
@@ -306,259 +341,7 @@ pub async fn run_turn(
     prompt: Prompt,
     emit: impl FnMut(AgentEvent),
 ) -> Result<(), RunError> {
-    run_turn_with_persistence(
-        provider,
-        tools,
-        settings,
-        history,
-        prompt,
-        (&RunControl::new(), emit),
-        |_, _| Ok(()),
-    )
-    .await
-}
-
-/// Persists each complete item before adding it to history or emitting it to the UI.
-pub(crate) async fn run_turn_with_persistence(
-    provider: &mut dyn Provider,
-    tools: &mut dyn ToolExecutor,
-    settings: &Settings,
-    history: &mut Vec<Item>,
-    prompt: Prompt,
-    (control, mut emit): (&RunControl, impl FnMut(AgentEvent)),
-    mut persist: impl FnMut(usize, &Item) -> Result<(), RunError>,
-) -> Result<(), RunError> {
-    let span = info_span!(
-        "agent.run",
-        history_items = history.len(),
-        tools = tools.definitions().len()
-    );
-    emit(AgentEvent::State(RunState::Running));
-    let initial = finish_unanswered(history, &mut emit, &mut persist)
-        .and_then(|()| append(history, Item::User(prompt), &mut emit, &mut persist));
-    let mut result = match initial {
-        Ok(()) => {
-            // Dropping the turn future aborts the in-flight request and running tools.
-            tokio::select! {
-                biased;
-                () = control.stopped() => Err(RunError::Stopped),
-                result = continue_turn(
-                    provider, tools, settings, history, control, &mut emit, &mut persist,
-                )
-                .instrument(span) => result,
-            }
-        }
-        Err(error) => Err(error),
-    };
-    if result.is_err() && finish_unanswered(history, &mut emit, &mut persist).is_err() {
-        result = Err(RunError::Storage);
-    }
-    match &result {
-        Ok(()) => emit(AgentEvent::State(RunState::Completed)),
-        Err(RunError::Stopped) => {
-            control.cancel_queued(&mut emit);
-            emit(AgentEvent::State(RunState::Stopped));
-        }
-        Err(error) => {
-            emit(AgentEvent::Error(error.clone()));
-            emit(AgentEvent::State(RunState::Failed));
-        }
-    }
-    result
-}
-
-async fn continue_turn(
-    provider: &mut dyn Provider,
-    tools: &mut dyn ToolExecutor,
-    settings: &Settings,
-    history: &mut Vec<Item>,
-    control: &RunControl,
-    emit: &mut impl FnMut(AgentEvent),
-    persist: &mut impl FnMut(usize, &Item) -> Result<(), RunError>,
-) -> Result<(), RunError> {
-    let mut call_ids: HashSet<_> = history
-        .iter()
-        .filter_map(|item| match item {
-            Item::Assistant(AssistantItem::ToolCall(call)) => Some(call.id.clone()),
-            _ => None,
-        })
-        .collect();
-    loop {
-        control.check()?;
-        let span = info_span!(
-            "agent.request",
-            history_items = history.len(),
-            tools = tools.definitions().len()
-        );
-        let calls = request_items(
-            provider,
-            tools.definitions(),
-            settings,
-            history,
-            &mut call_ids,
-            emit,
-            persist,
-        )
-        .instrument(span)
-        .await?;
-        if calls.is_empty() {
-            return Ok(());
-        }
-        for (index, call) in calls.into_iter().enumerate() {
-            control.check()?;
-            emit(AgentEvent::ToolStarted {
-                call_id: call.id.clone(),
-            });
-            let outcome = if tools
-                .definitions()
-                .iter()
-                .any(|tool| tool.name == call.name)
-            {
-                tools
-                    .execute(&call)
-                    .instrument(info_span!("agent.tool", index))
-                    .await
-            } else {
-                ToolOutcome::Error("Tool is unavailable in this session.".into())
-            };
-            let succeeded = matches!(outcome, ToolOutcome::Success(_));
-            let id = call.id;
-            append(
-                history,
-                Item::ToolResult {
-                    call_id: id.clone(),
-                    outcome,
-                },
-                emit,
-                persist,
-            )?;
-            emit(AgentEvent::ToolFinished {
-                call_id: id,
-                succeeded,
-            });
-        }
-    }
-}
-
-async fn request_items(
-    provider: &mut dyn Provider,
-    tools: &[ToolDefinition],
-    settings: &Settings,
-    history: &mut Vec<Item>,
-    call_ids: &mut HashSet<String>,
-    emit: &mut impl FnMut(AgentEvent),
-    persist: &mut impl FnMut(usize, &Item) -> Result<(), RunError>,
-) -> Result<Vec<ToolCall>, RunError> {
-    let mut events = {
-        let replay: Vec<_> = history
-            .iter()
-            .enumerate()
-            .filter(|(index, item)| match item {
-                // A reasoning item must be followed by its output item, or the provider rejects it.
-                Item::Assistant(AssistantItem::Reasoning(reasoning)) => {
-                    matches!(
-                        history.get(index + 1),
-                        Some(Item::Assistant(
-                            AssistantItem::Text { .. } | AssistantItem::ToolCall(_)
-                        ))
-                    ) && reasoning
-                        .replay
-                        .as_ref()
-                        .is_some_and(|data| data.connection_id == provider.connection_id())
-                }
-                Item::Notice(_) => false,
-                _ => true,
-            })
-            .map(|(_, item)| item)
-            .collect();
-        provider
-            .stream(ProviderRequest {
-                history: &replay,
-                tools,
-                settings,
-            })
-            .await?
-    };
-    let mut calls = Vec::new();
-    while let Some(event) = events.next().await {
-        match event? {
-            ProviderEvent::TextDelta { item_id, text } => {
-                emit(AgentEvent::TextDelta { item_id, text })
-            }
-            ProviderEvent::Item(complete) => {
-                if let AssistantItem::ToolCall(call) = &complete {
-                    if call.id.is_empty() || !call_ids.insert(call.id.clone()) {
-                        return Err(RunError::InvalidToolCallId);
-                    }
-                    calls.push(call.clone());
-                }
-                append(history, Item::Assistant(complete), emit, persist)?;
-            }
-            ProviderEvent::Usage(usage) => emit(AgentEvent::Usage(usage)),
-            ProviderEvent::Completed => return Ok(calls),
-        }
-    }
-    Err(RunError::IncompleteStream)
-}
-
-fn finish_unanswered(
-    history: &mut Vec<Item>,
-    emit: &mut impl FnMut(AgentEvent),
-    persist: &mut impl FnMut(usize, &Item) -> Result<(), RunError>,
-) -> Result<(), RunError> {
-    let answered: HashSet<_> = history
-        .iter()
-        .filter_map(|item| match item {
-            Item::ToolResult { call_id, .. } => Some(call_id.as_str()),
-            _ => None,
-        })
-        .collect();
-    let unanswered: Vec<_> = history
-        .iter()
-        .filter_map(|item| match item {
-            Item::Assistant(AssistantItem::ToolCall(call))
-                if !answered.contains(call.id.as_str()) =>
-            {
-                Some(call.id.clone())
-            }
-            _ => None,
-        })
-        .collect();
-    for call_id in unanswered {
-        append(
-            history,
-            Item::ToolResult {
-                call_id,
-                outcome: ToolOutcome::Error("Tool call interrupted.".into()),
-            },
-            emit,
-            persist,
-        )?;
-    }
-    Ok(())
-}
-
-fn append(
-    history: &mut Vec<Item>,
-    item: Item,
-    emit: &mut impl FnMut(AgentEvent),
-    persist: &mut impl FnMut(usize, &Item) -> Result<(), RunError>,
-) -> Result<(), RunError> {
-    let index = history.len();
-    persist(index, &item)?;
-    let visible_item = match &item {
-        Item::Assistant(AssistantItem::Reasoning(reasoning)) => {
-            Item::Assistant(AssistantItem::Reasoning(Reasoning {
-                summary: reasoning.summary.clone(),
-                replay: None,
-            }))
-        }
-        other => other.clone(),
-    };
-    history.push(item);
-    emit(AgentEvent::ItemCompleted {
-        index,
-        item: visible_item,
-    });
-    Ok(())
+    crate::run::Run::new(provider, tools, settings)
+        .turn(history, Some(prompt), emit)
+        .await
 }
