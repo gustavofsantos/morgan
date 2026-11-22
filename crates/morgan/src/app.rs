@@ -114,46 +114,41 @@ fn health_of(state: &AppState) -> Result<Health, String> {
     })
 }
 
-/// Full Automerge bytes of a board and its content docs, base64-encoded.
-/// The UI loads these into its own replica.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct BoardSnapshot {
-    board_id: String,
-    board: String,
-    contents: HashMap<String, String>,
-    cursor: i64,
-}
-
-/// Opens `board_id`, or the launch board when it is `None`. Opening a named board makes it the
-/// launch board next time (`meta.default_board`).
-fn open_board_snapshot(state: &AppState, board_id: Option<&str>) -> Result<BoardSnapshot, String> {
+/// Opens `board_id`, or the launch board when it is `None`, for the scene store: its records and
+/// content docs. Opening a named board makes it the launch board next time
+/// (`meta.default_board`). A board still on Automerge moves onto the op log first.
+fn open_board_snapshot(
+    state: &AppState,
+    board_id: Option<&str>,
+) -> Result<BoardRecordsSnapshot, String> {
     let mut core = lock(state)?;
-    // Read the cursor before loading. A concurrent write may then arrive
-    // again in the first poll, but no change can fall between the two reads.
-    let cursor = core.store.latest_change_seq().map_err(|e| e.to_string())?;
-    // Reload on every open so a webview reload never pairs with a stale core copy.
-    let mut opened = match board_id {
+    let board_id = match board_id {
         Some(id) => {
             core.store.set_last_opened(id).map_err(|e| e.to_string())?;
-            core.store.open_board(id)
+            id.to_owned()
         }
-        None => core.store.open_default_board(),
-    }
-    .map_err(|e| e.to_string())?;
-    let contents = opened
-        .contents
-        .iter_mut()
-        .map(|(id, content)| (id.clone(), BASE64.encode(content.tracked_mut().save_full())))
-        .collect();
-    let snapshot = BoardSnapshot {
-        board_id: opened.board.id().to_owned(),
-        board: BASE64.encode(opened.board.tracked_mut().save_full()),
-        contents,
-        cursor,
+        None => core.store.default_board().map_err(|e| e.to_string())?,
     };
+    let (records, opened) = core
+        .store
+        .open_op_board(&board_id)
+        .map_err(|e| e.to_string())?;
     core.opened = Some(opened);
-    Ok(snapshot)
+    Ok(records_snapshot(records))
+}
+
+fn records_snapshot(records: morgan_core::board_log::BoardRecords) -> BoardRecordsSnapshot {
+    let contents = records
+        .contents
+        .iter()
+        .map(|(id, bytes)| (id.clone(), BASE64.encode(bytes)))
+        .collect();
+    BoardRecordsSnapshot {
+        board_id: records.board_id,
+        records: records.records,
+        contents,
+        cursor: records.cursor,
+    }
 }
 
 /// New Automerge changes from the UI replica for one doc, base64-encoded
@@ -258,8 +253,8 @@ macro_rules! app_commands {
     ($consumer:ident) => {
         $consumer! {
             health() -> Health,
-            open_default_board() -> BoardSnapshot,
-            open_board(board_id: String) -> BoardSnapshot,
+            open_default_board() -> BoardRecordsSnapshot,
+            open_board(board_id: String) -> BoardRecordsSnapshot,
             list_boards() -> Vec<BoardInfo>,
             create_board(title: String) -> BoardInfo,
             rename_board(board_id: String, title: String) -> BoardInfo,
@@ -322,10 +317,10 @@ impl AppState {
     pub(crate) fn health(&self) -> Result<Health, String> {
         health_of(self)
     }
-    pub(crate) fn open_default_board(&self) -> Result<BoardSnapshot, String> {
+    pub(crate) fn open_default_board(&self) -> Result<BoardRecordsSnapshot, String> {
         open_board_snapshot(self, None)
     }
-    pub(crate) fn open_board(&self, board_id: String) -> Result<BoardSnapshot, String> {
+    pub(crate) fn open_board(&self, board_id: String) -> Result<BoardRecordsSnapshot, String> {
         open_board_snapshot(self, Some(&board_id))
     }
     pub(crate) fn list_boards(&self) -> Result<Vec<BoardInfo>, String> {
@@ -337,11 +332,8 @@ impl AppState {
         let mut core = lock(self)?;
         let board_id = core
             .store
-            .create_board(&title)
-            .map_err(|e| e.to_string())?
-            .board
-            .id()
-            .to_owned();
+            .create_op_board(&title)
+            .map_err(|e| e.to_string())?;
         board_info(&core.store, &board_id)
     }
     pub(crate) fn rename_board(
@@ -349,21 +341,25 @@ impl AppState {
         board_id: String,
         title: String,
     ) -> Result<BoardInfo, String> {
-        edit_board_info(self, &board_id, |board| board.set_title(&title))
+        edit_board_info(self, &board_id, |store| {
+            store.rename_board(&board_id, &title)
+        })
     }
     pub(crate) fn set_board_pinned(
         &self,
         board_id: String,
         pinned: bool,
     ) -> Result<BoardInfo, String> {
-        edit_board_info(self, &board_id, |board| board.set_pinned(pinned))
+        edit_board_info(self, &board_id, |store| store.pin_board(&board_id, pinned))
     }
     pub(crate) fn set_board_archived(
         &self,
         board_id: String,
         archived: bool,
     ) -> Result<BoardInfo, String> {
-        edit_board_info(self, &board_id, |board| board.set_archived(archived))
+        edit_board_info(self, &board_id, |store| {
+            store.archive_board(&board_id, archived)
+        })
     }
     pub(crate) fn duplicate_board(&self, board_id: String) -> Result<BoardInfo, String> {
         let mut core = lock(self)?;
@@ -407,22 +403,15 @@ impl AppState {
         board_id: String,
         at_seq: Option<i64>,
     ) -> Result<BoardRecordsSnapshot, String> {
-        let core = lock(self)?;
-        let records = core
+        // The latest state opens the board (the app polls it next); a past seq is a read only.
+        let Some(at_seq) = at_seq else {
+            return open_board_snapshot(self, Some(&board_id));
+        };
+        let records = lock(self)?
             .store
-            .open_board_records(&board_id, at_seq)
+            .open_board_records(&board_id, Some(at_seq))
             .map_err(|error| error.to_string())?;
-        let contents = records
-            .contents
-            .iter()
-            .map(|(id, bytes)| (id.clone(), BASE64.encode(bytes)))
-            .collect();
-        Ok(BoardRecordsSnapshot {
-            board_id: records.board_id,
-            records: records.records,
-            contents,
-            cursor: records.cursor,
-        })
+        Ok(records_snapshot(records))
     }
     pub(crate) fn other_board_count(
         &self,
@@ -530,12 +519,10 @@ fn board_info(store: &Store, board_id: &str) -> Result<BoardInfo, String> {
 fn edit_board_info(
     state: &AppState,
     board_id: &str,
-    edit: impl FnOnce(&mut morgan_core::board::Board) -> morgan_core::Result<()>,
+    edit: impl FnOnce(&mut Store) -> morgan_core::Result<()>,
 ) -> Result<BoardInfo, String> {
     let mut core = lock(state)?;
-    core.store
-        .edit_board(board_id, edit)
-        .map_err(|e| e.to_string())?;
+    edit(&mut core.store).map_err(|e| e.to_string())?;
     board_info(&core.store, board_id)
 }
 

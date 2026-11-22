@@ -140,3 +140,11 @@ fn applying_ui_promotion_propagates_to_other_boards() {
     assert_eq!(second.board.nodes()[0].kind, NodeKind::Doc);
     assert_eq!(second.contents[&content_id].title(), "Title");
 }
+
+#[test]
+fn the_board_cutover_is_its_own_migration() {
+    assert_eq!(
+        super::MIGRATIONS[super::BOARD_CUTOVER_MIGRATION],
+        "SELECT 1;"
+    );
+}

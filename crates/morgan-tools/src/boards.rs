@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use morgan_core::{BoardSummary, Store, board::Board};
+use morgan_core::{BoardSummary, Store};
 use rmcp::schemars;
 use serde::{Deserialize, Serialize};
 
@@ -147,42 +147,32 @@ fn boards_list(cx: &mut ToolContext<'_>) -> Result<BoardList, ToolError> {
 
 fn boards_create(cx: &mut ToolContext<'_>, args: CreateBoardArgs) -> Result<BoardInfo, ToolError> {
     let title = args.title.as_deref().unwrap_or("Untitled board");
-    let board_id = cx.store.create_board(title)?.board.id().to_owned();
+    let board_id = cx.store.create_op_board(title)?;
     board_info(cx.store, &board_id)
 }
 
 fn boards_rename(cx: &mut ToolContext<'_>, args: RenameBoardArgs) -> Result<BoardInfo, ToolError> {
-    edit_board(cx.store, &args.board_id, |board| {
-        board.set_title(&args.title)
-    })
+    cx.store.rename_board(&args.board_id, &args.title)?;
+    board_info(cx.store, &args.board_id)
 }
 
 fn boards_pin(cx: &mut ToolContext<'_>, args: PinBoardArgs) -> Result<BoardInfo, ToolError> {
-    edit_board(cx.store, &args.board_id, |board| {
-        board.set_pinned(args.pinned)
-    })
+    cx.store.pin_board(&args.board_id, args.pinned)?;
+    board_info(cx.store, &args.board_id)
 }
 
 fn boards_archive(cx: &mut ToolContext<'_>, args: BoardIdArgs) -> Result<BoardInfo, ToolError> {
-    edit_board(cx.store, &args.board_id, |board| board.set_archived(true))
+    cx.store.archive_board(&args.board_id, true)?;
+    board_info(cx.store, &args.board_id)
 }
 
 fn boards_unarchive(cx: &mut ToolContext<'_>, args: BoardIdArgs) -> Result<BoardInfo, ToolError> {
-    edit_board(cx.store, &args.board_id, |board| board.set_archived(false))
+    cx.store.archive_board(&args.board_id, false)?;
+    board_info(cx.store, &args.board_id)
 }
 
 fn boards_duplicate(cx: &mut ToolContext<'_>, args: BoardIdArgs) -> Result<BoardInfo, ToolError> {
     Ok(BoardInfo::from(cx.store.duplicate_board(&args.board_id)?))
-}
-
-/// Applies one board edit and reports the board as it is afterwards.
-fn edit_board(
-    store: &mut Store,
-    board_id: &str,
-    edit: impl FnOnce(&mut Board) -> morgan_core::Result<()>,
-) -> Result<BoardInfo, ToolError> {
-    store.edit_board(board_id, edit)?;
-    board_info(store, board_id)
 }
 
 pub(crate) fn board_info(store: &Store, board_id: &str) -> Result<BoardInfo, ToolError> {

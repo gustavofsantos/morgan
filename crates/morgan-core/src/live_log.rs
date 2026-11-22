@@ -76,6 +76,15 @@ impl Store {
 
         let mut docs = Vec::new();
         let mut contents = HashMap::new();
+        // On an op-log board, content placed by another writer arrives as a node op.
+        for id in placed_contents(&ops) {
+            if opened.contents.contains_key(id) || contents.contains_key(id) {
+                continue;
+            }
+            let mut tracked = TrackedDoc::loaded(id.to_owned(), replay_doc(&tx, id)?);
+            docs.push((id.to_owned(), tracked.save_full()));
+            contents.insert(id.to_owned(), Content { tracked });
+        }
         if let Some(board) = &board {
             for node in board.nodes() {
                 if node.kind == crate::board::NodeKind::Session {
@@ -115,4 +124,12 @@ impl Store {
             ops,
         })
     }
+}
+
+/// The content docs that node ops in `ops` place (documents and post-its; a session has none).
+fn placed_contents(ops: &[crate::board_log::BoardOp]) -> impl Iterator<Item = &str> {
+    ops.iter()
+        .filter(|op| op.record_type == "node")
+        .filter(|op| op.set.get("kind").and_then(serde_json::Value::as_str) != Some("session"))
+        .filter_map(|op| op.set.get("content_id").and_then(serde_json::Value::as_str))
 }

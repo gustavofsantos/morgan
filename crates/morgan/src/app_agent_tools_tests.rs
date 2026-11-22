@@ -8,7 +8,7 @@ use morgan_agent::{
     agent::{Item, Provider, ProviderError, ProviderRequest, ProviderStream, ToolOutcome},
     scripted::Reply,
 };
-use morgan_core::{Store, board::NodeKind};
+use morgan_core::Store;
 use morgan_tools::{Actor, Caller, Registry};
 use serde_json::{Value, json};
 
@@ -200,27 +200,36 @@ fn an_agent_edits_the_board_and_a_doc_while_a_person_edits_another_block() {
 
     // What the run left behind, read through a fresh connection like any other process would.
     let mut store = Store::open(&path).unwrap();
-    let board = store.open_default_board().unwrap();
-    let nodes = board.board.nodes();
-    let postit = nodes
+    let board_id = store.default_board().unwrap();
+    let items = store
+        .read_items(&board_id, &morgan_core::board_log::region::Area::All)
+        .unwrap();
+    let field = |record: &morgan_core::board_log::Record, name: &str| {
+        record[name].as_str().unwrap_or_default().to_owned()
+    };
+    let nodes: Vec<_> = items
         .iter()
-        .find(|node| {
-            node.kind == NodeKind::PostIt
-                && board.contents[&node.content_id].text() == "Check stock counts"
+        .filter(|(_, record)| field(record, "type") == "node")
+        .collect();
+    let (postit_id, _) = nodes
+        .iter()
+        .find(|(_, record)| {
+            field(record, "kind") == "postit"
+                && store.content_text(&field(record, "content_id")).unwrap() == "Check stock counts"
         })
         .expect("the agent's post-it is on the board");
-    let doc_node = nodes
+    let (doc_node_id, doc_node) = nodes
         .iter()
-        .find(|node| node.kind == NodeKind::Doc)
+        .find(|(_, record)| field(record, "kind") == "doc")
         .unwrap();
-    let connection = board.board.connections();
-    assert!(
-        connection
-            .iter()
-            .any(|c| c.from_node == doc_node.id && c.to_node == postit.id),
-        "the post-it is connected to the doc"
-    );
-    let blocks = texts(&mut store, &doc_node.content_id);
+    let connected = items.iter().any(|(_, record)| {
+        field(record, "type") == "connector"
+            && record["from"]["id"] == doc_node_id.as_str()
+            && record["to"]["id"] == postit_id.as_str()
+    });
+    assert!(connected, "the post-it is connected to the doc");
+    let doc_content = field(doc_node, "content_id");
+    let blocks = texts(&mut store, &doc_content);
     let find = |text: &str| {
         blocks
             .iter()

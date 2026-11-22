@@ -81,6 +81,9 @@ pub fn reset(store: &mut Store, fixture: Fixture) -> Result<OpenedBoard> {
         )?;
         Ok(())
     })?;
+    // Built as an Automerge board (the generators predate the op log), then moved onto it the
+    // way an existing board is, so the app opens it like any other board.
+    store.migrate_board(&id)?;
     Ok(opened)
 }
 

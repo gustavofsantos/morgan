@@ -181,13 +181,22 @@ const MIGRATIONS: &[&str] = &[
        records TEXT NOT NULL,
        PRIMARY KEY (board_id, seq)
      );",
+    // The cutover (#178): every Automerge board moves onto the op log in the same transaction as
+    // this version bump (see `migrate`), so an older build refuses the store instead of writing
+    // board changes nobody reads.
+    "SELECT 1;",
 ];
+
+/// The migration whose step also moves every board onto the op log (index into `MIGRATIONS`).
+/// It was the last migration when it landed; later migrations append after it.
+const BOARD_CUTOVER_MIGRATION: usize = 8;
+const _: () = assert!(MIGRATIONS.len() > BOARD_CUTOVER_MIGRATION);
 
 const COMPACTION_THRESHOLD: i64 = 500;
 pub(crate) const DEFAULT_BOARD_KEY: &str = "default_board";
-const DEFAULT_BOARD_TITLE: &str = "My board";
-const SEED_DOC_TITLE: &str = "Getting started";
-const SEED_POSTIT_TEXT: &str =
+pub(crate) const DEFAULT_BOARD_TITLE: &str = "My board";
+pub(crate) const SEED_DOC_TITLE: &str = "Getting started";
+pub(crate) const SEED_POSTIT_TEXT: &str =
     "D adds a doc, N a post-it. Drag to move, scroll to pan, ⌘-scroll to zoom.";
 
 pub struct Store {
@@ -235,6 +244,9 @@ impl Store {
             tx.execute_batch(sql)?;
             if index == 3 {
                 initialize_legacy_threads(&tx)?;
+            }
+            if index == BOARD_CUTOVER_MIGRATION {
+                board_log::migrate::migrate_all_in(&tx)?;
             }
             tx.pragma_update(None, "user_version", index as i64 + 1)?;
         }
@@ -413,8 +425,13 @@ impl Store {
             .prepare("SELECT id FROM docs WHERE kind = 'board' AND id != ?1")?;
         let mut count = 0;
         for id in statement.query_map([current_board], |row| row.get::<_, String>(0))? {
+            let id = id?;
+            if board_log::write::has_ops(&self.conn, &id)? {
+                count += usize::from(self.op_board_places(&id, content_id)?);
+                continue;
+            }
             let board = Board {
-                tracked: self.load_doc(&id?)?,
+                tracked: self.load_doc(&id)?,
             };
             count += usize::from(
                 board
@@ -812,6 +829,8 @@ mod library_tests;
 #[cfg(test)]
 mod knowledge_tests;
 
+#[cfg(test)]
+mod board_log_boards_tests;
 #[cfg(test)]
 mod board_log_index_tests;
 #[cfg(test)]

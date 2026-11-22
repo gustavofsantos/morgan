@@ -51,7 +51,7 @@ impl Store {
     pub fn default_board(&mut self) -> Result<String> {
         match self.default_board_id()? {
             Some(id) => Ok(id),
-            None => Ok(self.open_default_board()?.board.id().to_owned()),
+            None => self.create_default_op_board(),
         }
     }
 
@@ -226,7 +226,7 @@ fn placeable_kind(
         None => Err(invalid(
             index,
             "content_id",
-            "is not a document in the store",
+            format!("{content_id} is not in the store"),
         )),
         Some("postit") => Err(invalid(
             index,
@@ -236,8 +236,8 @@ fn placeable_kind(
         Some("doc") if kind.is_none_or(|kind| kind == "doc") => Ok(NodeKind::Doc),
         Some("doc") => Err(invalid(
             index,
-            "kind",
-            "must be doc for an existing document",
+            "content_id",
+            "is a doc, not a post-it; leave kind out to place it",
         )),
         Some(other) => Err(invalid(
             index,

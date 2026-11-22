@@ -203,3 +203,21 @@ fn scalar_json(scalar: &ScalarValue) -> Option<Value> {
         _ => None,
     }
 }
+
+/// Moves every Automerge board onto the op log inside the caller's transaction: the schema
+/// migration of the cutover (#178), so the version bump and the boards move together.
+pub(crate) fn migrate_all_in(tx: &Transaction<'_>) -> Result<usize> {
+    let ids: Vec<String> = tx
+        .prepare(
+            "SELECT id FROM docs WHERE kind = 'board'
+               AND NOT EXISTS (SELECT 1 FROM board_ops WHERE board_id = docs.id)
+             ORDER BY id",
+        )?
+        .query_map([], |row| row.get(0))?
+        .collect::<std::result::Result<_, _>>()?;
+    let mut migrated = 0;
+    for id in ids {
+        migrated += usize::from(migrate_board_in(tx, &id)?);
+    }
+    Ok(migrated)
+}

@@ -1,4 +1,4 @@
-use automerge::{AutoCommit, ReadDoc, transaction::Transactable};
+use automerge::{AutoCommit, transaction::Transactable};
 use base64::Engine;
 
 use super::*;
@@ -36,22 +36,23 @@ fn saving_or_polling_before_a_board_is_open_is_refused() {
 }
 
 #[test]
-fn a_change_saved_by_the_ui_is_stored_and_a_bad_payload_is_rejected() {
+fn a_content_change_saved_by_the_ui_is_stored_and_a_bad_payload_is_rejected() {
     let (_dir, state) = state();
     let snapshot = open_board_snapshot(&state, None).unwrap();
-    let bytes = BASE64.decode(&snapshot.board).unwrap();
-    let mut ui = AutoCommit::load(&bytes).unwrap();
+    assert_eq!(
+        snapshot.records.len(),
+        3,
+        "the board record and two seeded nodes"
+    );
+    let (content_id, encoded) = snapshot.contents.iter().next().unwrap();
+    let mut ui = AutoCommit::load(&BASE64.decode(encoded).unwrap()).unwrap();
     let before = ui.get_heads();
-    let nodes = ui.get(automerge::ROOT, "nodes").unwrap().unwrap().1;
-    let node = ui.map_range(&nodes, ..).next().unwrap().id();
-    ui.put(&node, "x", 321.0).unwrap();
-    let changes = encode(ui.save_after(&before));
-
+    ui.put(automerge::ROOT, "created_at", 1_i64).unwrap();
     save(
         &state,
         vec![DocChanges {
-            doc_id: snapshot.board_id.clone(),
-            changes,
+            doc_id: content_id.clone(),
+            changes: encode(ui.save_after(&before)),
         }],
     )
     .unwrap();
@@ -64,6 +65,28 @@ fn a_change_saved_by_the_ui_is_stored_and_a_bad_payload_is_rejected() {
         }],
     );
     assert!(invalid.unwrap_err().starts_with("doc d1:"));
+}
+
+#[test]
+fn opening_a_board_still_on_automerge_moves_it_to_the_op_log() {
+    let (_dir, state) = state();
+    let board_id = {
+        let mut core = state.core.lock().unwrap();
+        let mut opened = core.store.create_board("Summer sale launch").unwrap();
+        opened
+            .create_node(morgan_core::board::NodeKind::PostIt, "Ask Maya", 0.0, 0.0)
+            .unwrap();
+        core.store.save(&mut opened).unwrap();
+        opened.board.id().to_owned()
+    };
+    let snapshot = state.open_board(board_id.clone()).unwrap();
+    assert_eq!(snapshot.board_id, board_id);
+    assert_eq!(snapshot.records[&board_id]["title"], "Summer sale launch");
+    assert_eq!(snapshot.contents.len(), 1);
+    let past = state
+        .open_board_records(board_id.clone(), Some(snapshot.cursor))
+        .unwrap();
+    assert_eq!(past.records.len(), snapshot.records.len());
 }
 
 #[test]

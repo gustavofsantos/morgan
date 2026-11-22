@@ -8,7 +8,8 @@ use std::{
 };
 
 use automerge::{AutoCommit, ROOT, ReadDoc, transaction::Transactable};
-use morgan_core::{DATA_DIR_ENV, Store, board::Board, settings::CONFIG_ENV};
+use morgan_core::board_log::{OpInput, region::Area};
+use morgan_core::{DATA_DIR_ENV, Store, settings::CONFIG_ENV};
 use serde_json::{Value, json};
 
 /// The real headless app process, with a response deadline and cleanup on failure.
@@ -128,14 +129,10 @@ impl Drop for Mcp {
     }
 }
 
-fn assert_positions(board: &Board, local_id: &str, remote_id: &str) {
-    let nodes = board.nodes();
-    assert_eq!(
-        nodes.iter().find(|node| node.id == local_id).unwrap().x,
-        725.0
-    );
-    let remote = nodes.iter().find(|node| node.id == remote_id).unwrap();
-    assert_eq!((remote.x, remote.y), (450.0, 90.0));
+fn node_xy(store: &Store, board_id: &str, node_id: &str) -> (f64, f64) {
+    let items = store.read_items(board_id, &Area::All).unwrap();
+    let (_, record) = items.iter().find(|(id, _)| id == node_id).unwrap();
+    (record["x"].as_f64().unwrap(), record["y"].as_f64().unwrap())
 }
 
 #[test]
@@ -150,13 +147,10 @@ fn stdio_tools_work_without_the_app_and_merge_with_a_concurrent_ui_edit() {
     let remote_id = initial["nodes"][1]["id"].as_str().unwrap();
 
     let mut store = Store::open(&dir.path().join("morgan.sqlite3")).unwrap();
-    let cursor = store.latest_change_seq().unwrap();
-    let mut opened = store.open_default_board().unwrap();
-    let mut ui = AutoCommit::load(&opened.board.tracked_mut().save_full()).unwrap();
-    let before = ui.get_heads();
+    let (records, mut opened) = store.open_op_board(board_id).unwrap();
+    let cursor = records.cursor;
 
-    // Edit on the UI actor while the stdio peer writes. The UI save is made
-    // after the tool replies, so neither edit is based on the other's heads.
+    // The UI moves one node while the stdio peer moves the other: two batches, both kept.
     mcp.send(
         "tools/call",
         json!({
@@ -164,16 +158,15 @@ fn stdio_tools_work_without_the_app_and_merge_with_a_concurrent_ui_edit() {
             "arguments": {"board_id":board_id,"node_id":remote_id,"x":450,"y":90},
         }),
     );
-    let nodes = ui.get(ROOT, "nodes").unwrap().unwrap().1;
-    let local_node = ui.get(&nodes, local_id).unwrap().unwrap().1;
-    ui.put(&local_node, "x", 725.0).unwrap();
-    assert_eq!(mcp.receive()["structuredContent"]["node_id"], remote_id);
+    let ui_move = OpInput {
+        record_id: local_id.to_owned(),
+        record_type: "node".to_owned(),
+        set: json!({"x": 725.0}).as_object().unwrap().clone(),
+    };
     store
-        .apply_changes(
-            &mut opened,
-            &[(board_id.to_owned(), ui.save_after(&before))],
-        )
+        .write_board_ops(board_id, "01a1ff69-0000-7000-8000-0000000000a1", &[ui_move])
         .unwrap();
+    assert_eq!(mcp.receive()["structuredContent"]["node_id"], remote_id);
 
     let created_doc = mcp.tool(
         "node.create",
@@ -183,49 +176,30 @@ fn stdio_tools_work_without_the_app_and_merge_with_a_concurrent_ui_edit() {
         "postit.create",
         json!({"x":10,"y":10,"text":"Hello\nfrom MCP"}),
     );
-    let new_doc_id = created_doc["node_id"].as_str().unwrap();
-    let new_postit_id = created_postit["node_id"].as_str().unwrap();
     let edge = mcp.tool(
         "connection.create",
-        json!({"from_node":new_doc_id,"to_node":new_postit_id,"label":"notes"}),
+        json!({"from_node":created_doc["node_id"],"to_node":created_postit["node_id"],"label":"notes"}),
     );
 
     let delta = store.poll_board_changes(&mut opened, cursor).unwrap();
     assert!(delta.cursor > cursor);
-    assert_positions(&opened.board, local_id, remote_id);
-    let board_row = delta.docs.last().unwrap();
-    assert_eq!(board_row.0, board_id);
-    ui.load_incremental(&board_row.1).unwrap();
-
-    // The reopened database and the UI replica agree on the full board state.
-    let mut reopened = Store::open(store.path())
-        .unwrap()
-        .open_board(board_id)
+    assert_eq!(node_xy(&store, board_id, local_id).0, 725.0);
+    assert_eq!(node_xy(&store, board_id, remote_id), (450.0, 90.0));
+    let connector = delta
+        .ops
+        .iter()
+        .find(|op| op.record_id == edge["connection_id"].as_str().unwrap())
         .unwrap();
-    assert_positions(&reopened.board, local_id, remote_id);
-    let mut persisted = AutoCommit::load(&reopened.board.tracked_mut().save_full()).unwrap();
-    assert_eq!(ui.get_heads(), persisted.get_heads());
+    assert_eq!(connector.set["label"], "notes");
 
+    // The new contents arrive whole, so the UI can open them.
     let doc_id = created_doc["content_id"].as_str().unwrap();
     let postit_id = created_postit["content_id"].as_str().unwrap();
-    assert_eq!(delta.docs.len(), 3);
+    assert_eq!(delta.docs.len(), 2);
     assert_eq!(opened.contents[doc_id].text(), "Gift wrap options");
     assert_eq!(opened.contents[postit_id].text(), "Hello\nfrom MCP");
-    let connection_id = edge["connection_id"].as_str().unwrap();
-    let connection = opened
-        .board
-        .connections()
-        .into_iter()
-        .find(|connection| connection.id == connection_id)
-        .unwrap();
-    assert_eq!(connection.label.as_deref(), Some("notes"));
-    assert!(
-        store
-            .poll_board_changes(&mut opened, delta.cursor)
-            .unwrap()
-            .docs
-            .is_empty()
-    );
+    let quiet = store.poll_board_changes(&mut opened, delta.cursor).unwrap();
+    assert!(quiet.docs.is_empty() && quiet.ops.is_empty());
 }
 
 #[test]
@@ -275,7 +249,8 @@ fn doc_patch_from_older_heads_keeps_the_ui_edit_and_moves_the_requested_block() 
     let second = base["blocks"][1]["id"].as_str().unwrap();
     let third = base["blocks"][2]["id"].as_str().unwrap();
     let mut store = Store::open(&dir.path().join("morgan.sqlite3")).unwrap();
-    let mut opened = store.open_default_board().unwrap();
+    let board_id = store.default_board().unwrap();
+    let (_, mut opened) = store.open_op_board(&board_id).unwrap();
     let mut ui = AutoCommit::load(
         &opened
             .contents

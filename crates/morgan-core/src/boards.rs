@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use rusqlite::{Connection, TransactionBehavior, params};
 
 use crate::board::{Board, Content, Node, NodeKind, OpenedBoard, TrackedDoc};
+use crate::board_log::write::has_ops;
 use crate::tags::{read_item_tag_ids, write_item_tag_ids};
 use crate::{Appended, DEFAULT_BOARD_KEY, Error, Result, Store, append_changes, replay_doc};
 
@@ -65,6 +66,9 @@ impl Store {
     /// One board's summary. A doc that is not a board is reported as missing.
     pub fn board_summary(&self, board_id: &str) -> Result<BoardSummary> {
         require_board(&self.conn, board_id)?;
+        if has_ops(&self.conn, board_id)? {
+            return self.op_board_summary(board_id);
+        }
         let mut doc = replay_doc(&self.conn, board_id)?;
         let updated_at = doc
             .get_changes_meta(&[])
@@ -83,6 +87,43 @@ impl Store {
             node_count: board.node_count(),
             updated_at,
         })
+    }
+
+    /// Renames a board. Titles are trimmed; an empty title is refused.
+    pub fn rename_board(&mut self, board_id: &str, title: &str) -> Result<()> {
+        if self.on_op_log(board_id)? {
+            let title = crate::board::clean_title(title)?.to_owned();
+            return self.op_set_board_field(board_id, "title", title.into());
+        }
+        self.edit_board(board_id, |board| board.set_title(title))
+    }
+
+    /// Pins or unpins a board.
+    pub fn pin_board(&mut self, board_id: &str, pinned: bool) -> Result<()> {
+        if self.on_op_log(board_id)? {
+            return self.op_set_board_field(board_id, "pinned", pinned.into());
+        }
+        self.edit_board(board_id, |board| board.set_pinned(pinned))
+    }
+
+    /// Archives a board, or restores it. Archiving keeps every node and content doc.
+    pub fn archive_board(&mut self, board_id: &str, archived: bool) -> Result<()> {
+        if self.on_op_log(board_id)? {
+            let archived_at = self.board_summary(board_id)?.archived_at;
+            let value = match (archived, archived_at) {
+                (true, None) => crate::board::now_ms().into(),
+                (true, Some(at)) => at.into(),
+                (false, _) => serde_json::Value::Null,
+            };
+            return self.op_set_board_field(board_id, "archived_at", value);
+        }
+        self.edit_board(board_id, |board| board.set_archived(archived))
+    }
+
+    /// Whether the board exists and its records live in the op log.
+    fn on_op_log(&self, board_id: &str) -> Result<bool> {
+        require_board(&self.conn, board_id)?;
+        has_ops(&self.conn, board_id)
     }
 
     /// Applies `edit` to one board and stores what it changed in one transaction.
@@ -116,6 +157,9 @@ impl Store {
     /// neither pinned nor archived. The original is not changed.
     pub fn duplicate_board(&mut self, board_id: &str) -> Result<BoardSummary> {
         let _span = tracing::info_span!("core.duplicate_board", board_id).entered();
+        if self.on_op_log(board_id)? {
+            return self.op_duplicate_board(board_id);
+        }
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -199,18 +243,15 @@ impl Store {
                 )));
             }
         };
+        check_at(at)?;
+        if has_ops(&tx, board_id)? {
+            drop(tx);
+            return self.op_place(board_id, kind, content_id, at);
+        }
         let mut board = Board {
             tracked: TrackedDoc::loaded(board_id.to_owned(), replay_doc(&tx, board_id)?),
         };
-        let (x, y) = match at {
-            Some((x, y)) if x.is_finite() && y.is_finite() => (x, y),
-            Some(_) => {
-                return Err(Error::InvalidBoardEdit(
-                    "node coordinates must be finite".to_owned(),
-                ));
-            }
-            None => free_spot(&board.nodes()),
-        };
+        let (x, y) = at.unwrap_or_else(|| free_spot(&board.nodes()));
         let node_id = board.insert_node(kind, content_id, x, y)?;
         append_changes(&tx, board.tracked_mut(), "board", &mut Appended::default())?;
         tx.commit()?;
@@ -245,18 +286,15 @@ impl Store {
         if !session_exists {
             return Err(Error::SessionMissing);
         }
+        check_at(at)?;
+        if has_ops(&tx, board_id)? {
+            drop(tx);
+            return self.op_place(board_id, NodeKind::Session, session_id, at);
+        }
         let mut board = Board {
             tracked: TrackedDoc::loaded(board_id.to_owned(), replay_doc(&tx, board_id)?),
         };
-        let (x, y) = match at {
-            Some((x, y)) if x.is_finite() && y.is_finite() => (x, y),
-            Some(_) => {
-                return Err(Error::InvalidBoardEdit(
-                    "node coordinates must be finite".to_owned(),
-                ));
-            }
-            None => free_spot(&board.nodes()),
-        };
+        let (x, y) = at.unwrap_or_else(|| free_spot(&board.nodes()));
         let kind = NodeKind::Session;
         let node_id = board.insert_node(kind, session_id, x, y)?;
         append_changes(&tx, board.tracked_mut(), "board", &mut Appended::default())?;
@@ -293,6 +331,15 @@ fn free_spot(nodes: &[Node]) -> (f64, f64) {
     match (right, top) {
         (Some(right), Some(top)) => (right + PLACE_GAP, top),
         _ => (0.0, 0.0),
+    }
+}
+
+fn check_at(at: Option<(f64, f64)>) -> Result<()> {
+    match at {
+        Some((x, y)) if !(x.is_finite() && y.is_finite()) => Err(Error::InvalidBoardEdit(
+            "node coordinates must be finite".to_owned(),
+        )),
+        _ => Ok(()),
     }
 }
 

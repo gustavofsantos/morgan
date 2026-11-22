@@ -7,6 +7,7 @@ use rusqlite::TransactionBehavior;
 use serde::Serialize;
 
 use crate::board::{Board, Content, NodeKind, TrackedDoc, is_archived, map_at};
+use crate::board_log::write::has_ops;
 use crate::{Appended, Error, Result, Store, append_changes, replay_doc};
 
 /// A node removed from a board, as the board's "Removed" list shows it.
@@ -25,6 +26,9 @@ impl Store {
     /// The nodes removed from `board_id`, most recent first. A document that is back on the board
     /// through another node is left out.
     pub fn removed_items(&self, board_id: &str) -> Result<Vec<RemovedItem>> {
+        if has_ops(&self.conn, board_id)? {
+            return self.op_removed_items(board_id);
+        }
         let board = Board {
             tracked: TrackedDoc::loaded(board_id.to_owned(), replay_doc(&self.conn, board_id)?),
         };
@@ -81,6 +85,14 @@ impl Store {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if has_ops(&tx, board_id)? {
+            let (kind, content_id) = Store::op_unarchive_node(&tx, board_id, node_id)?;
+            if kind == NodeKind::PostIt.as_str() {
+                unarchive_note(&tx, &content_id)?;
+            }
+            tx.commit()?;
+            return Ok(());
+        }
         let mut board = Board {
             tracked: TrackedDoc::loaded(board_id.to_owned(), replay_doc(&tx, board_id)?),
         };
@@ -117,5 +129,58 @@ impl Store {
         append_changes(&tx, board.tracked_mut(), "board", &mut appended)?;
         tx.commit()?;
         Ok(())
+    }
+}
+
+/// Brings a removed note's content back with its node.
+fn unarchive_note(tx: &rusqlite::Transaction<'_>, content_id: &str) -> Result<()> {
+    let mut content = Content {
+        tracked: TrackedDoc::loaded(content_id.to_owned(), replay_doc(tx, content_id)?),
+    };
+    if is_archived(content.tracked.doc(), &ROOT) {
+        content
+            .tracked_mut()
+            .doc_mut()
+            .delete(ROOT, "archived_at")?;
+        append_changes(
+            tx,
+            content.tracked_mut(),
+            "postit",
+            &mut Appended::default(),
+        )?;
+    }
+    Ok(())
+}
+
+impl Store {
+    /// `removed_items` for a board on the op log.
+    fn op_removed_items(&self, board_id: &str) -> Result<Vec<RemovedItem>> {
+        let mut items = Vec::new();
+        for (node_id, kind, content_id, removed_at) in self.op_removed_nodes(board_id)? {
+            let title = if kind == NodeKind::Session.as_str() {
+                match self.session(&content_id) {
+                    Ok(session) => session.title,
+                    Err(_) => continue,
+                }
+            } else {
+                match self.content_text(&content_id) {
+                    Ok(text) => text.lines().next().unwrap_or_default().to_owned(),
+                    Err(_) => continue,
+                }
+            };
+            items.push(RemovedItem {
+                node_id,
+                content_id,
+                kind,
+                title,
+                removed_at,
+            });
+        }
+        items.sort_by(|a, b| {
+            b.removed_at
+                .cmp(&a.removed_at)
+                .then_with(|| a.node_id.cmp(&b.node_id))
+        });
+        Ok(items)
     }
 }
