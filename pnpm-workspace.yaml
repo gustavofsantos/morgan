@@ -1,6 +1,8 @@
 packages:
   - ui
   - tools/telemetry
+allowBuilds:
+  esbuild: true
 minimumReleaseAgeExclude:
   - '@duckdb/node-api@2.0.1-r.1'
   - '@duckdb/node-bindings-darwin-arm64@2.0.1-r.1'
