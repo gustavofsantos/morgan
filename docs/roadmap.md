@@ -48,10 +48,15 @@ designed (empty, loading, error). Consistent: same icons, nodes, toolbar and ⌘
 
 ## M5 · Coding agent harness
 
-- **M5.1 Run on directories:** sandboxing, bash support, workspaces over one or more directories.
-- **M5.2 Code editing:** file read and edit tools; code view node on the board.
-- **M5.3 Version control:** git worktrees, branches, commits; diffs as nodes.
-- **M5.4 Review:** comment on diffs, routed to sessions; more to split later.
+Plan: [ideas/coding-agent.md](ideas/coding-agent.md). Prototype first (#111): sessions work directly in
+an imported folder; the sandbox comes later.
+
+- **M5.0 Provider foundations:** images in tool results, prompt caching, the provider's full feature set.
+- **M5.1 Coding prototype:** repo node, session working directory, file and shell tools, permission
+  modes, diffs and Changes from git.
+- **M5.2 Terminal:** `morgan` in a folder hosts a session; the app attaches.
+- **M5.3 Hardening:** sandbox, Docker broker, ports and display, file journal, worktrees.
+- **M5.4 Version control and review:** branches, commits, diffs as nodes, comments routed to sessions.
 
 ## M6 · Custom agents for custom workflows
 
