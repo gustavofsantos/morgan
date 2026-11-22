@@ -1,6 +1,7 @@
 /target/
 node_modules/
 /ui/dist/
+/ui/storybook-static/
 /crates/morgan/gen/
 .DS_Store
 .claude/settings.local.json

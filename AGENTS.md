@@ -13,11 +13,12 @@ Architecture: [docs/architecture.md](docs/architecture.md) (processes, shared co
 Data model: [docs/data-model.md](docs/data-model.md) (entities, SQLite tables, storage rules).
 Both are short copies; the engineering doc (private) stays the source for decisions:
 https://claude.ai/artifact/YT3ntpWEpgeyZjYt6EnrXh#e0e08f7b-5572.mxk1r3cjdzz.6943
-Design: [docs/design.md](docs/design.md) (tokens, components, screens; artboards in `docs/design/`).
-Read it before any UI work and keep it true. `pnpm design` serves the artboards at
-http://localhost:3000 with live reload, so the owner watches design edits as you make them
-(details in docs/design.md, "Live preview"). Extracted from the UI canvases:
-https://claude.ai/artifact/XjPCwmyxfwtkEWKxqzdnhC#page-dcb81aee8d83
+Design: [docs/design.md](docs/design.md) (tokens, components, screens).
+Read it before any UI work and keep it true. `pnpm design` starts Storybook at
+http://localhost:6006: stories sit next to the components in `ui/src` (`*.stories.tsx`) and run
+against an in-memory fake core, so prototypes and production share one source and a prototype that
+works is already bundle-ready (details in docs/design.md, "Working on the design"). Roadmap:
+[docs/roadmap.md](docs/roadmap.md).
 
 Telemetry: [docs/telemetry.md](docs/telemetry.md) (dev-only spans and logs, `pnpm telemetry`). Check it before
 and after perf-sensitive changes.
@@ -37,6 +38,7 @@ Rust coverage gate: `pnpm coverage:rust` (cargo-llvm-cov; `cargo install cargo-l
 lines of production code. Test code is whatever describes or exercises production code: `tests/` dirs and `*_tests.rs`
 files, so unit tests live in those files, never inline `mod tests { .. }` (inline tests would inflate the numbers).
 The `morgan mcp` integration tests close stdin so the child process flushes its coverage profile.
+UI changes come with their stories (a story per state); `pnpm --filter morgan-ui build-storybook` must build.
 Fix findings; do not disable rules to get green.
 First lint rule: **no `useEffect`** (also `useLayoutEffect`). If a component needs an effect, it needs an XState machine
 instead (side effects as machine actions/actors). Legacy files are downgraded to warnings in `ui/.oxlintrc.json` until migrated.

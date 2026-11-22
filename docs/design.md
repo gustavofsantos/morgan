@@ -1,9 +1,11 @@
 # Design
 
 Morgan's visual and interaction design. Any agent changing the UI reads this first and keeps it
-true. The source sketches are the artboards in [`docs/design/`](design/), extracted from the UI
-canvases artifact (https://claude.ai/artifact/XjPCwmyxfwtkEWKxqzdnhC), which may drift; when the two
-disagree, this file and the artboards in the repo win.
+true. The living reference is Storybook (`pnpm design`, see "Working on the design"): the stories
+render the real components in `ui/src`, so what you see there is what ships. The hand-written HTML
+prototypes that came before it were removed; they stay in git history at `1b4e572` (`docs/design/`),
+including the sketches that have no component yet (⌘K launcher, Comment Tool, Session record). If
+this file and a story disagree, fix whichever is wrong.
 
 ## Principles
 
@@ -103,13 +105,12 @@ Phosphor is MIT licensed (© 2020-2024 Phosphor Icons). Keep the licence comment
 [`ui/src/icons.tsx`](../ui/src/icons.tsx).
 
 - **Markup:** the flat (fill-based) SVGs, `viewBox="0 0 256 256"`, colour set through `fill`
-  (`fill="currentColor"` in React, `fill="#hex"` on an artboard). Copy the elements inside `<svg>`
+  (`fill="currentColor"`). Copy the elements inside `<svg>`
   verbatim, never redraw or retouch a path.
 - **Weight:** `regular` at 14/16/18/20 px; `bold` for 12 px glyphs (carets, in-node buttons, small
   plus). No other weights.
 - **Colour:** `fg-body` or `fg-muted`; `fg` for the active tool; white on filled buttons.
-- **Inline only what is used.** The UI keeps one component per icon in `ui/src/icons.tsx`; artboards
-  inline the SVG. Do not add `@phosphor-icons/react` or vendor the whole set.
+- **Inline only what is used.** The UI keeps one component per icon in `ui/src/icons.tsx`. Do not add `@phosphor-icons/react` or vendor the whole set.
 
 **Where to get an icon.** Both sources hold the same files (phosphor-icons/core, package version 2.1.1, commit `2b75f3a`):
 
@@ -150,8 +151,7 @@ Phosphor is MIT licensed (© 2020-2024 Phosphor Icons). Keep the licence comment
 | Stop run                             | `stop`              |
 
 **Not icons, so not Phosphor:** the node resize grip (two diagonal strokes on a 12 px viewBox,
-`connector`, bottom-right 5 px inset), connection lines between nodes, and annotation arrows on the
-artboards.
+`connector`, bottom-right 5 px inset) and connection lines between nodes.
 
 ## Components
 
@@ -325,7 +325,7 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
 ### Document editing
 
 A document edits like an agent workspace (same tokens as the Agent session prototype; styles in
-[document.css](design/document.css)):
+`ui/src/doc/`):
 
 - **Floating toolbar:** Locate, Full screen and Close sit at the top right of the document.
   Edits persist as you type.
@@ -400,8 +400,7 @@ with a remove button each, and `TagInput` to add one (Escape ends it). Home relo
 board.
 Not built yet: the ⌘K trigger; the Sort control (Recent, Name); the sketched
 thumbnail (a two-box placeholder stands in).
-States (the state frames below the Home artboard, in `Home.dc.html`; the preview stacks them under
-it). Each list state is one `fg-muted` 13 px line with one outlined 32 px action (`surface` fill,
+States (the Empty, NoTags and WithNotice stories of Screens/Home). Each list state is one `fg-muted` 13 px line with one outlined 32 px action (`surface` fill,
 `border-strong`, radius 8), in place of the list:
 - **Empty library** (no boards): "No whiteboards yet. Start with an empty canvas." + `New whiteboard`.
 - **Every board archived** (All is empty, Archived is not): "Every whiteboard is archived." + `View archived`.
@@ -433,7 +432,7 @@ has `aria-current`); a search box takes the launcher trigger's place until ⌘K 
 combine: Everything (clears all but the search text), the tag tree (a tag includes its
 descendants; counts are active documents, each once), Placement ("Not on any board", and an "On
 board" select), and Archived. A second click turns a filter off. Knowledge lists documents only
-(#106): a note lives on its board, so the artboard's Kind section (Notes, Documents, Diagrams) is
+(#106): a note lives on its board, so the old sketch's Kind section (Notes, Documents, Diagrams) is
 gone. Typing searches after a 150 ms pause, over titles, doc blocks and table cells (prefix words,
 accents ignored). The table has Title (doc icon), Tags, Boards and Last edit columns. Clicking a row opens the preview aside: kind (and
 "Archived"), title, tags, and its boards as buttons that open the board. It reloads while open when
@@ -499,7 +498,7 @@ Give canvas elements stable accessible names or roles for people and agents. Use
 
 The board toolbar has a Comment button (chat icon, after Post-it; M toggles it, pressed uses
 `accent-tint`). A `Comments · N` chip (40 px, `surface`, radius 10) sits left of the zoom chip and
-opens the panel. All in [Main](design/Main.dc.html):
+opens the panel. All on the Board story:
 
 | Target              | Start with Comment active                          | Anchor shown on the board |
 |---------------------|----------------------------------------------------|---------------------------|
@@ -520,7 +519,7 @@ opens the panel. All in [Main](design/Main.dc.html):
 #### In a document
 
 The Comment tool is the only way to comment on a document; the old inline comment input is gone.
-It has three scopes, all in [FocusDoc](design/FocusDoc.dc.html):
+It has three scopes, all in the document focus panel:
 
 | Scope          | Start                                                          | Anchor shown in the body |
 |----------------|----------------------------------------------------------------|--------------------------|
@@ -582,77 +581,54 @@ native *Settings…* menu item. Esc or the close button returns to where you wer
 
 ## Screens and milestones
 
-| Artboard                                  | Screen                                   | Milestone |
-|-------------------------------------------|------------------------------------------|-----------|
-| [Home](design/Home.dc.html)               | Whiteboards home, tag tree               | M1.3      |
-| [Main](design/Main.dc.html)               | Board: docs, post-its, connections       | M1.1      |
-| [NodeSizes](design/NodeSizes.dc.html)     | Minimized vs expanded nodes              | M1.1–M1.2 |
-| [FocusDoc](design/FocusDoc.dc.html)       | Board with a document in focus           | M1.2      |
-| [Knowledge](design/Knowledge.dc.html)     | Knowledge library                        | M1.4      |
-| [Launcher](design/Launcher.dc.html)       | ⌘K launcher                              | M2        |
-| [Session](design/Session.dc.html)         | Agent sphere and expanded workspace      | M3        |
-| [Comment Tool](design/CommentTool.dc.html) | Anchored threads and agent mentions    | Prototype |
-| [Record](design/Record.dc.html)           | Session record feeding agent memory      | M4        |
-| [Settings](design/Settings.dc.html)       | Settings page (config file)              | M1.2      |
+| Story (Storybook)                          | Screen                                   | Milestone |
+|--------------------------------------------|------------------------------------------|-----------|
+| Screens/Home                               | Whiteboards home, tag tree               | M1.3      |
+| Board/Board                                | Board: docs, post-its, connections       | M1.1–M1.2 |
+| Screens/Knowledge                          | Knowledge library                        | M1.4      |
+| Session/SessionWorkspace, Session/QuitDialog | Agent workspace and quit warning       | M3        |
+| Settings/SettingsDialog                    | Settings (config file)                   | M1.2      |
+| Tags/TagChips                              | Tag chips and autocomplete               | M1.3      |
+| Foundations/Colour, Foundations/Icons      | Tokens and icon set                      |           |
+| not built yet                              | ⌘K launcher (M2), Comment Tool, Session record (M4) | see git history |
 
-[`design/canvas.json`](design/canvas.json) holds the canvas layout and the roadmap sticky notes
-(M1–M7 scope, MCP bridge, quality bar).
+The roadmap that used to sit on the canvas as sticky notes (M1–M7 scope, MCP bridge, quality bar) is
+[roadmap.md](roadmap.md).
 
 ## Working on the design
+
+Design, prototypes and the production UI share one source: components in `ui/src`, with their
+states drawn as Storybook stories next to them (`Foo.stories.tsx`). Nothing is a separate sketch to
+port later: when a prototype is right, it already is the component, and you wire it into the app.
 
 ### Live preview
 
 ```sh
 pnpm install
-pnpm design
+pnpm design        # Storybook at http://localhost:6006, live reload
+pnpm design:build  # static build in ui/storybook-static (gitignored)
 ```
 
-Open the **Local** URL printed by BrowserSync. It uses port 3000 when available and prints the
-next available port otherwise. To request a particular port, run `pnpm design --port 4317`.
-Keep the tab open while editing `docs/design/`. Changes reload the preview automatically.
-
-Use the **Artboard** picker to move between screens. **Fit to window** keeps the full
-composition visible. **Actual size** shows the original pixel dimensions with scrollbars.
-**Reset demo** restores the sample data. Edits persist in browser storage for the preview's
-origin, including its port. The preview runs without Tauri, SQLite, or an agent connection.
-
-- **Board:** choose a tool with V / H / D / C / N / S / M. Wheel to zoom, drag with Hand to pan, and click
-  the zoom chip to reset the view. Move nodes with Pointer, drag a corner to resize, double-click
-  or press Space to change size, and press Enter on a document to open focus. With Connection
-  active, click the source and destination nodes in order.
-- **Home and Knowledge:** create, organize, and open boards. Filter the library, edit a note, and
-  place the same document on multiple boards. Use Ctrl/Cmd+K to open the launcher, arrow keys to
-  pick a result, Enter to jump, and Escape to return.
-- **Documents:** edit document text in Focus or Node Sizes. Type `/` in an empty block for the block menu, and press Esc to leave the text. In Focus, comment with M on the
-  title, a block, or selected text, or select text and use the bubble. Edit a quoted phrase away to
-  see the missing-target state. Review fixture transcript evidence in Record.
-- **Agent session:** collapse to the sphere and reopen it. Select the transcript’s file edit or
-  command to inspect its diff or terminal output. Attach the sample board document and send a
-  follow-up while the simulated run is active.
-- **Comments on the board:** press M on Main and click a card, a post-it, a connection, or a
-  section or selected text in Reversal examples. Threads on documents also appear in Focus.
-- **Comment Tool:** press M and select the Enterprise row. Post a comment with an agent mention,
-  then open the recipient session to see its inbox. Refresh the query twice to change and then
-  remove the row. The thread retains the original result.
+Screens run against an in-memory stand-in for the core (`ui/src/stories/fakeTransport.ts`, swapped
+in for `ui/src/transport.ts` by `ui/.storybook/main.ts`). Home, Knowledge, Settings and tags are
+interactive end to end; the Board edits locally and saves nothing. The preview needs no Tauri, SQLite
+or agent connection, and resets to the sample library on every story. A command the fake does not
+know rejects by name: add it to `fakeTransport.ts`.
 
 ### Authoring a prototype
 
-- Edit the matching `*.dc.html` for layout and semantics. These are ordinary HTML files.
-  Use native elements and `<template>` for repeated content. Keep the intended artboard size on
-  `#artboard` and in `canvas.json`.
-- Put shared visual tokens in [`preview.css`](design/preview.css). The desktop equivalents live
-  in `ui/src/board/board.css`. Update the token table here when introducing a new design value.
-- Add interactions in the matching module under [`prototypes/`](design/prototypes/). Each module
-  exports `mount(artboard)`. Use `data-*` attributes for stable interaction hooks, keep state
-  transitions explicit, and update the DOM with native APIs. Put shared fixture data and storage
-  in [`state.js`](design/prototypes/state.js). Describe new interaction states here before
-  porting a prototype into the desktop app.
-- For a new artboard, copy an existing page's head and `#artboard` wrapper, add an entry under
-  `boards` in `canvas.json`, and register its interaction module in
-  [`preview.js`](design/preview.js). The picker reads the canvas metadata.
-- Verify the paths you changed in a browser, including Fit to window, keyboard controls, and
-  Reset demo. Keep new screens at 1440 × 900 unless they are intentionally a smaller component
-  artboard.
+- **Try something new** as a story, or as a new component plus story, in the folder of the feature
+  it belongs to. Use the real tokens (`ui/src/board/board.css`, see Tokens above), icons and
+  machines. The no-`useEffect` rule applies: a prototype that needs one needs an XState machine.
+- **A state** (empty, error, loading, conflict, offline) is one named story of its component.
+  Seed the fake core with `parameters: { core: { boards: [] } }`; give stateful components their
+  machine's input, as `SessionWorkspace.stories.tsx` does with a scripted stream.
+- **Keep it out of the app until you want it.** Stories are loaded only by Storybook; they are
+  excluded from the production bundle and from the coverage gate. To ship, mount the component
+  from `App.tsx` (or its parent) and add tests as for any UI.
+- **Describe** new interaction states in this file before or when you ship them, and tag the
+  matching story title in the table above.
+- Static analysis covers stories too: `pnpm lint` and `pnpm typecheck`.
 
 ### Rules
 

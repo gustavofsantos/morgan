@@ -109,7 +109,7 @@ describe('flattenTags', () => {
 
 describe('editedAgo', () => {
   const ago = (ms: number) => editedAgo(NOW - ms, NOW)
-  it('phrases the age in the artboard\'s words', () => {
+  it('phrases the age in the design\'s words', () => {
     expect(ago(30_000)).toBe('edited just now')
     expect(ago(4 * 60_000)).toBe('edited 4 min ago')
     expect(ago(60 * 60_000)).toBe('edited 1 h ago')

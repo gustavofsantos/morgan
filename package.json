@@ -7,7 +7,7 @@
     "dev": "tauri dev --features dev-telemetry",
     "build": "tauri build",
     "build:ui": "pnpm --filter morgan-ui build",
-    "design": "browser-sync start --server docs/design --files \"docs/design/**/*\" --index Main.dc.html --no-open --no-ui --no-notify --no-ghost-mode --no-online --host localhost --listen localhost",
+    "design": "pnpm --filter morgan-ui storybook",
     "telemetry": "node tools/telemetry/cli.mjs",
     "prepare": "git config core.hooksPath .githooks",
     "lint": "pnpm --filter morgan-ui lint",
@@ -16,11 +16,11 @@
     "app:browser": "node tools/browser/start.mjs",
     "bench:typing": "node tools/browser/typing-bench.mjs",
     "e2e": "playwright test",
-    "e2e:setup": "playwright install chromium"
+    "e2e:setup": "playwright install chromium",
+    "design:build": "pnpm --filter morgan-ui build-storybook"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.12.6",
-    "browser-sync": "^3.0.4",
     "@playwright/mcp": "0.0.86",
     "@playwright/test": "1.65.1"
   }

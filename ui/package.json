@@ -11,7 +11,9 @@
     "typecheck": "tsc -b",
     "preview": "vite preview",
     "test": "vitest run",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage",
+    "storybook": "storybook dev -p 6006 --no-open --ci",
+    "build-storybook": "storybook build"
   },
   "dependencies": {
     "@automerge/automerge": "3.5.0",
@@ -34,6 +36,9 @@
     "xstate": "^5.33.4"
   },
   "devDependencies": {
+    "@storybook/addon-a11y": "^10.6.8",
+    "@storybook/addon-docs": "^10.6.8",
+    "@storybook/react-vite": "^10.6.8",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
@@ -44,6 +49,7 @@
     "happy-dom": "^21.0.4",
     "oxlint": "^1.94.0",
     "oxlint-tsgolint": "^7.0.2007",
+    "storybook": "^10.6.8",
     "typescript": "~7.0.2",
     "vite": "^8.3.6",
     "vitest": "^5.1.1"

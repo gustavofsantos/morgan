@@ -1,4 +1,4 @@
-/* The expanded session workspace. Ported from docs/design/session.css (Agent session prototype);
+/* The expanded session workspace. Follows docs/design.md, "Agent session prototype";
    the activity pane is not part of this file: it arrives with the Changes, Terminal and Context issues. */
 .agent-workspace {
   --surface: #ffffff;

@@ -33,8 +33,9 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
-      // Entry point, static icon markup, the dev-only telemetry sink and the perf overlay wiring are not product logic.
-      exclude: ['src/**/*.test.{ts,tsx}', 'src/main.tsx', 'src/icons.tsx', 'src/telemetry*.ts', 'src/perf/perfHarness.ts', 'src/board/automerge.ts', 'src/test/**'],
+      // Entry point, static icon markup, the dev-only telemetry sink, the perf overlay wiring and the Storybook
+      // stories with their fake core are not product logic.
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/main.tsx', 'src/icons.tsx', 'src/telemetry*.ts', 'src/perf/perfHarness.ts', 'src/board/automerge.ts', 'src/test/**', 'src/**/*.stories.{ts,tsx}', 'src/stories/**'],
       thresholds: { statements: 80, lines: 80, functions: 80, branches: 70 },
     },
   },

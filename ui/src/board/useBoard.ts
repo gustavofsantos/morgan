@@ -62,7 +62,7 @@ const boardLoader = boardLoaderMachine.provide({
       let cursor = input.cursor
       let polling = false
       let stopped = false
-      const interval = window.setInterval(async () => {
+      const poll = async () => {
         if (polling) return
         polling = true
         try {
@@ -75,7 +75,8 @@ const boardLoader = boardLoaderMachine.provide({
         } finally {
           polling = false
         }
-      }, POLL_INTERVAL_MS)
+      }
+      const interval = window.setInterval(() => void poll(), POLL_INTERVAL_MS)
       return () => {
         stopped = true
         window.clearInterval(interval)

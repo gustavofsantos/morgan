@@ -91,6 +91,16 @@
   "overrides": [
     {
       "files": [
+        "**/*.stories.tsx",
+        "src/stories/**"
+      ],
+      "rules": {
+        "react/only-export-components": "off",
+        "import/no-default-export": "off"
+      }
+    },
+    {
+      "files": [
         "**/*.test.ts",
         "**/*.test.tsx"
       ],

@@ -1,4 +1,4 @@
-/* Board tokens follow the "Board" artboard in the UI canvases. */
+/* Board tokens: see docs/design.md, "Colour", and the Foundations/Colour story. */
 .board {
   --board-bg: #fafaf8;
   --board-dot: #d6d6d1;
@@ -401,7 +401,7 @@ button.board__title:focus-visible { outline: 2px solid var(--accent); outline-of
 .node--doc[data-mode='expanded'] .node__title-input { font-size: 14px; }
 .focus-panel:focus { outline: 0; }
 
-/* Session node: the orb, its name and run status (docs/design/session.css). The node is the button. */
+/* Session node: the orb, its name and run status (see docs/design.md, "Agent session prototype"). The node is the button. */
 .board {
   --board-accent-ring: #dce4fb;
   --board-accent-wash: #f5f7fe;

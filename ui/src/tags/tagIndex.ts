@@ -71,7 +71,7 @@ export const tagIndexMachine = setup({
         let since = input.since
         let busy = false
         let stopped = false
-        const timer = window.setInterval(async () => {
+        const poll = async () => {
           if (busy) return
           busy = true
           try {
@@ -84,7 +84,8 @@ export const tagIndexMachine = setup({
           } finally {
             busy = false
           }
-        }, input.intervalMs)
+        }
+        const timer = window.setInterval(() => void poll(), input.intervalMs)
         return () => {
           stopped = true
           window.clearInterval(timer)

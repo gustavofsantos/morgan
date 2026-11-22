@@ -19,7 +19,7 @@ const machine = settingsMachine.provide({
       let revision = input.revision
       let polling = false
       let stopped = false
-      const interval = window.setInterval(async () => {
+      const poll = async () => {
         if (polling) return
         polling = true
         try {
@@ -32,7 +32,8 @@ const machine = settingsMachine.provide({
         } finally {
           polling = false
         }
-      }, WATCH_INTERVAL_MS)
+      }
+      const interval = window.setInterval(() => void poll(), WATCH_INTERVAL_MS)
       return () => {
         stopped = true
         window.clearInterval(interval)
