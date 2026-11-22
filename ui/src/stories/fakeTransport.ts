@@ -5,6 +5,7 @@
 //
 // A story seeds it with `parameters: { core: { boards: [] } }`; the preview resets it per story.
 import type { BoardInfo } from '../board/core'
+import type { Op, Patch, RecordSnapshot } from '../board/scene/types'
 import type { SessionSummary } from '../session/sessionCore'
 import type { ActiveWriter, BlockConflict } from '../session/changesCore'
 import type { KnowledgeItem, KnowledgeQuery } from '../knowledge/knowledgeCore'
@@ -29,9 +30,14 @@ export type FakeCoreSeed = {
   sessions?: SessionSummary[]
   /** Conflict cards, by doc id. */
   conflicts?: BlockConflict[]
+  /** Op-log boards: each board's records before any op (as of seq 0). Ops written later are kept in `boardOps`. */
+  boardRecords?: Record<string, RecordSnapshot>
 }
 
-type Store = Required<FakeCoreSeed> & { changeSeq: number }
+/** An op as the fake core stores it: the wire op, plus the board it belongs to. */
+type StoredOp = Op & { boardId: string }
+
+type Store = Required<FakeCoreSeed> & { changeSeq: number; boardOps: StoredOp[] }
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -93,19 +99,52 @@ export function sampleSeed(now = Date.now()): Required<FakeCoreSeed> {
     writers: [],
     conflicts: [],
     sessions: [],
+    boardRecords: {},
   }
 }
 
 const clone = <T>(value: T): T => structuredClone(value)
 
-let store: Store = { ...clone(sampleSeed()), changeSeq: 1 }
+let store: Store = { ...clone(sampleSeed()), changeSeq: 1, boardOps: [] }
 
 /** Starts the next story from the sample library, with `seed` replacing the parts it names. */
 export function resetFakeCore(seed: FakeCoreSeed = {}): void {
-  store = { ...clone(sampleSeed()), ...clone(seed), changeSeq: 1 }
+  store = { ...clone(sampleSeed()), ...clone(seed), changeSeq: 1, boardOps: [] }
 }
 
 const touch = () => { store.changeSeq += 1 }
+
+/** The records of a board as of `atSeq`: its base records with every op up to that seq applied, as the core replays them. */
+function recordsAt(boardId: string, atSeq = Infinity): RecordSnapshot {
+  const records: RecordSnapshot = clone(store.boardRecords[boardId] ?? {})
+  for (const op of store.boardOps) {
+    if (op.boardId === boardId && op.seq <= atSeq) applyToRecords(records, op)
+  }
+  return records
+}
+
+/** Applies one op's `set` to records in place; `null` unsets a field. */
+function applyToRecords(records: RecordSnapshot, op: Pick<Op, 'recordId' | 'recordType' | 'set'>): void {
+  const record = (records[op.recordId] ??= { type: op.recordType })
+  for (const [field, value] of Object.entries(op.set)) {
+    if (value === null) delete record[field]
+    else record[field] = value
+  }
+}
+
+/** Writes a batch as one op per record patch, `prev` taken from the records as they stand (the core's rule). */
+function writeBatch(boardId: string, batchId: string, patches: Patch[]): { seqFirst: number; seqLast: number } {
+  const current = recordsAt(boardId)
+  const seqFirst = store.changeSeq + 1
+  for (const patch of patches) {
+    const prev = Object.fromEntries(Object.keys(patch.set).map((field) => [field, current[patch.recordId]?.[field] ?? null]))
+    touch()
+    const op: StoredOp = { boardId, seq: store.changeSeq, recordId: patch.recordId, recordType: patch.recordType, set: patch.set, prev, batchId, actor: 'w-maya', message: null, ts: Date.now() }
+    store.boardOps.push(op)
+    applyToRecords(current, op)
+  }
+  return { seqFirst, seqLast: store.changeSeq }
+}
 const tagRef = (id: string): TagRef => {
   const tag = store.tags.find((candidate) => candidate.id === id)
   if (!tag) throw new Error(`tag ${id} does not exist`)
@@ -205,7 +244,16 @@ const handlers: Record<string, Handler> = {
   board_counts: () => store.items.filter((item) => item.placements.length > 0).map((item) => ({ content_id: item.content_id, boards: new Set(item.placements.map((placement) => placement.board_id)).size })),
   // The open board lives in the story's replicas; nothing is stored.
   save_changes: () => null,
-  poll_board_changes: ({ cursor }) => ({ cursor: Number(cursor), docs: [] }),
+  poll_board_changes: ({ boardId, cursor }) => ({
+    cursor: store.changeSeq,
+    docs: [],
+    ops: store.boardOps.filter((op) => op.boardId === text(boardId) && op.seq > Number(cursor)).map(({ boardId: _board, ...op }) => op),
+  }),
+  open_board_records: ({ boardId, atSeq }) => {
+    const seq = atSeq === undefined ? store.changeSeq : Number(atSeq)
+    return { boardId: text(boardId), records: recordsAt(text(boardId), seq), contents: {}, cursor: seq }
+  },
+  write_board_ops: ({ boardId, batchId, ops }) => writeBatch(text(boardId), text(batchId), ops as Patch[]),
   read_doc_presence: () => [],
   publish_doc_presence: () => null,
   // Tags

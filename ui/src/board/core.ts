@@ -2,12 +2,21 @@
 // (see the headless e2e setup) replaces these three calls and nothing else.
 import { invokeCore } from '../transport'
 import { toBase64 } from './base64'
+import type { Op, Patch, RecordSnapshot } from './scene/types'
 
 export type BoardSnapshot = { boardId: string; board: string; contents: Record<string, string>; cursor: number }
-export type BoardUpdates = { cursor: number; docs: { docId: string; changes: string }[] }
+export type BoardUpdates = { cursor: number; docs: { docId: string; changes: string }[]; ops: Op[] }
 
 export const openDefaultBoard = () => invokeCore<BoardSnapshot>('open_default_board')
 export const pollBoardChanges = (boardId: string, cursor: number) => invokeCore<BoardUpdates>('poll_board_changes', { boardId, cursor })
+
+/** The op-log board as the scene store reads it (`open_board_records`). `atSeq` opens it as of a past seq. */
+export type BoardRecords = { boardId: string; records: RecordSnapshot; contents: Record<string, string>; cursor: number }
+export const openBoardRecords = (boardId: string, atSeq?: number) =>
+  invokeCore<BoardRecords>('open_board_records', atSeq === undefined ? { boardId } : { boardId, atSeq })
+/** Writes one batch of record patches (`write_board_ops`). The core computes `prev`, actor and seq. */
+export const writeBoardOps = (boardId: string, batchId: string, ops: Patch[]) =>
+  invokeCore<{ seqFirst: number; seqLast: number }>('write_board_ops', { boardId, batchId, ops })
 export const saveChanges = (docs: { docId: string; bytes: Uint8Array }[]) =>
   invokeCore('save_changes', { docs: docs.map(({ docId, bytes }) => ({ docId, changes: toBase64(bytes) })) })
 
