@@ -1,6 +1,7 @@
 # Idea: embeds (custom canvas components)
 
 Status: **parked idea**, not planned, no milestone. Written down so it can be picked up after dogfooding.
+Tables and files are now planned as components in [whiteboard.md](whiteboard.md) (M1.6), which uses this model.
 Nothing here is a decision; decisions belong to the owner (see "Open decisions").
 
 ## Goal
