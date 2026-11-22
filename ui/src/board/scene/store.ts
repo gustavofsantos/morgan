@@ -7,6 +7,7 @@
 //   flight shows our value until the core answers, so a poll op never flickers a field we are writing.
 // - Listeners hear only the records that changed on screen.
 // - Undo and redo replay the person's own batches, skipping fields a foreign write has since changed.
+//   Undoing a batch that created a record archives the record; redo unarchives it.
 //
 // Pieces: `state.ts` (data), `local.ts` (our batches), `remote.ts` (poll ops), `history.ts` (undo and
 // redo), `notify.ts` (listeners), `spatialIndex.ts` (hit-testing and culling).
@@ -30,6 +31,8 @@ export type SceneStoreOptions = {
   onRejected?: ((batchId: string, error: unknown) => void) | undefined
   /** Batch ids are UUIDv7 by default. */
   newBatchId?: () => string
+  /** The clock for `archived_at` when undo archives a record it created; `Date.now` by default. */
+  now?: () => number
 }
 
 export type SpatialQuery = Pick<SpatialIndex, 'queryRect' | 'queryPoint'>
@@ -89,6 +92,7 @@ export function createSceneStore(options: SceneStoreOptions): SceneStore {
     write: options.write,
     onRejected: options.onRejected,
     newBatchId: options.newBatchId ?? uuidv7,
+    now: options.now ?? Date.now,
     flush,
   })
   return {

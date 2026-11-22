@@ -34,6 +34,7 @@ function harness(records: RecordSnapshot = snapshot()): Harness {
     },
     onRejected: (batchId, error) => rejections.push({ batchId, error }),
     newBatchId: () => `b${++counter}`,
+    now: () => 5_000,
   })
   store.load(records, 10)
   return { store, writes, rejections, reject: (reason) => refusers.at(-1)?.(reason) }
@@ -263,6 +264,30 @@ describe('scene store: undo and redo', () => {
     store.applyRemote(echoOf(writes[0], 11), 11)
     store.undo()
     expect(x(store, 'n1')).toBe(300)
+  })
+
+  it('archives a record on undo of its create, and unarchives it on redo (#176)', () => {
+    const { store, writes } = harness()
+    const note: Patch = { recordId: 'n9', recordType: 'node', set: { x: 40, y: 40, w: 180, h: 150, z: 'a2', kind: 'postit', content_id: 'c-note', mode: 'minimized' } }
+    store.applyLocal([note])
+    store.applyRemote(echoOf(writes[0], 11, { type: null, x: null }), 11)
+    expect(store.undo()).toBe(true)
+    expect(writes[1].ops).toEqual([{ recordId: 'n9', recordType: 'node', set: { archived_at: 5_000 } }])
+    expect(store.get('n9')?.fields).toMatchObject({ type: 'node', x: 40, kind: 'postit', archived_at: 5_000 })
+    expect(store.query.queryPoint(50, 50)).not.toContain('n9')
+    expect(store.redo()).toBe(true)
+    expect(writes[2].ops).toEqual([{ recordId: 'n9', recordType: 'node', set: { archived_at: null } }])
+    expect(store.get('n9')?.fields.archived_at).toBeUndefined()
+    expect(store.query.queryPoint(50, 50)).toContain('n9')
+  })
+
+  it('still archives a created record when another writer edited it afterwards (#176)', () => {
+    const { store, writes } = harness()
+    store.applyLocal([{ recordId: 'n9', recordType: 'node', set: { x: 40, y: 40, w: 180, h: 150, z: 'a2', kind: 'postit', content_id: 'c-note', mode: 'minimized' } }])
+    store.applyRemote(echoOf(writes[0], 11, { type: null }), 11)
+    store.applyRemote([foreign(move('n9', 300), 12)], 12)
+    expect(store.undo()).toBe(true)
+    expect(store.get('n9')?.fields).toMatchObject({ x: 300, kind: 'postit', archived_at: 5_000 })
   })
 
   it('does nothing on an empty history', () => {

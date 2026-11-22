@@ -34,8 +34,20 @@ describe('planReplay', () => {
   })
 
   it('never replays the type of a record', () => {
-    const creation = entry([change('n1', 'type', undefined, 'node', 4)])
-    expect(planReplay(creation, () => 0)).toEqual([])
+    const retyped = entry([change('n1', 'type', 'node', 'node', 4)])
+    expect(planReplay(retyped, () => 0)).toEqual([])
+  })
+
+  it('archives a record the entry created instead of unsetting its fields (#176)', () => {
+    const creation = entry([
+      change('n1', 'type', undefined, 'node', 4),
+      change('n1', 'x', undefined, 80, 4),
+      change('n2', 'x', 10, 20, 5),
+    ])
+    expect(planReplay(creation, () => 0, 1_700)).toEqual([
+      { recordId: 'n2', recordType: 'node', set: { x: 10 } },
+      { recordId: 'n1', recordType: 'node', set: { archived_at: 1_700 } },
+    ])
   })
 
   it('is empty when every field was taken', () => {

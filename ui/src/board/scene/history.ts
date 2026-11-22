@@ -6,7 +6,9 @@
 // Replaying skips a field when a foreign write to it committed after the change did: its seq is above
 // the change's seq. A change not yet echoed has no seq, and no foreign write can be later than it.
 // Own later edits need no check: undo runs last in, first out.
-// `type` is never replayed: the core fixes a record's type at creation.
+// `type` is never replayed: the core fixes a record's type at creation. A record the entry created
+// (its `type` change has no `before`) is archived instead of emptied, since nothing is hard-deleted
+// (#176). The replay's own entry then has `archived_at` absent before, so replaying it (redo) clears it.
 import type { FieldChange, Patch } from './types'
 
 export type HistoryEntry = { batchId: string; changes: FieldChange[] }
@@ -24,13 +26,24 @@ export function patchesOf(changes: readonly FieldChange[], side: 'before' | 'aft
   return [...patches.values()]
 }
 
-/** The patches that replay an entry's `before` values. Empty when every field was skipped. */
-export function planReplay(entry: HistoryEntry, foreignSeq: ForeignSeq): Patch[] {
+/** The records an entry created: their `type` change replaced nothing. */
+const createdBy = (entry: HistoryEntry): Set<string> =>
+  new Set(entry.changes.filter((change) => change.field === 'type' && change.before === undefined).map((change) => change.recordId))
+
+/**
+ * The patches that replay an entry's `before` values. Empty when every field was skipped. A record
+ * the entry created gets `archived_at: now` and nothing else.
+ */
+export function planReplay(entry: HistoryEntry, foreignSeq: ForeignSeq, now: number = Date.now()): Patch[] {
+  const created = createdBy(entry)
   const kept = entry.changes.filter((change) => {
-    if (change.field === 'type') return false
+    if (change.field === 'type' || created.has(change.recordId)) return false
     return change.seq === undefined || foreignSeq(change.recordId, change.field) <= change.seq
   })
-  return patchesOf(kept, 'before')
+  const archives = entry.changes
+    .filter((change) => change.field === 'type' && created.has(change.recordId))
+    .map((change): Patch => ({ recordId: change.recordId, recordType: change.recordType, set: { archived_at: now } }))
+  return [...patchesOf(kept, 'before'), ...archives]
 }
 
 export type History = {

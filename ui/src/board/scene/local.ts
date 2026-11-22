@@ -13,6 +13,8 @@ export type LocalContext = {
   write: (batch: Batch) => Promise<unknown>
   onRejected: ((batchId: string, error: unknown) => void) | undefined
   newBatchId: () => string
+  /** The clock for `archived_at` when undo archives a record the batch created. */
+  now: () => number
   /** Tells the screen which records changed and repaints the index. */
   flush: (touched: ReadonlySet<string>) => void
 }
@@ -92,7 +94,7 @@ export function createLocalWrites(context: LocalContext) {
   const replay = (entry: HistoryEntry | undefined, role: Role): boolean => {
     if (!entry) return false
     const foreignSeq = (recordId: string, field: string) => state.fields.get(fieldKey(recordId, field))?.foreignSeq ?? 0
-    return commit(planReplay(entry, foreignSeq), role) !== undefined
+    return commit(planReplay(entry, foreignSeq, context.now()), role) !== undefined
   }
 
   return { commit, replay }
