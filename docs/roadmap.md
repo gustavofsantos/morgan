@@ -56,7 +56,8 @@ an imported folder; the sandbox comes later.
   modes, diffs and Changes from git.
 - **M5.2 Terminal:** `morgan` in a folder hosts a session; the app attaches.
 - **M5.3 Hardening:** sandbox, Docker broker, ports and display, file journal, worktrees.
-- **M5.4 Version control and review:** branches, commits, diffs as nodes, comments routed to sessions.
+- **M5.4 Version control and review:** branches, commits, diffs as nodes, comments routed to sessions
+  (#130 to #134).
 
 ## M6 · Custom agents for custom workflows
 

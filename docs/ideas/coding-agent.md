@@ -1,7 +1,7 @@
 # Plan: coding agent (M5)
 
 Status: **planned**. Decisions are recorded in closed `decision` issues (#111 to #114); the work is in
-issues #115 to #129. The goal is to use Morgan to work on Morgan, as a daily driver for serious work.
+issues #115 to #134, grouped in milestones M5.0 to M5.4. The goal is to use Morgan to work on Morgan, as a daily driver for serious work.
 
 Examples use the sample shop: Jun (storefront developer) works on the **Checkout redesign** board and
 imports the `storefront` repository into it.
@@ -63,6 +63,20 @@ flowchart LR
 | 5 · Long sessions | #72, #73 | Compaction that shrinks old tool output first; a request budget in the hundreds |
 | 6 · Terminal | #127 | `morgan` in a folder hosts a session; inline TUI; `morgan attach`, `morgan login`, `morgan -p` |
 | Gate | #128 | A Morgan session ships a Morgan issue end to end |
+
+Milestones: **M5.0 Provider foundations** (step 0), **M5.1 Coding prototype** (steps 1 to 4 and the gate),
+**M5.2 Terminal** (step 6), **M5.3 Hardening** (#129), **M5.4 Version control and review** (#130 to #134).
+Step 5 (#72, #73) stays in M3.5 Long sessions; the gate depends on it.
+
+## Version control and review (M5.4)
+
+| Issue | What |
+|-------|------|
+| #130 | Decision: branch per session, who commits, what a diff node is |
+| #131 | Start a session on a new branch; show and switch branches; `repo.branches` |
+| #132 | Commit from the Changes tab with a drafted message; `repo.log` |
+| #133 | `diff` node on the board for a session's changes, a commit or a branch; `diff.create`, `diff.read` |
+| #134 | Review comments on diff lines, sent to the session as a message; `diff.comments`, `diff.reply`, `diff.resolve` |
 
 Provider seam: the transcript is already provider-neutral (one `Provider` trait, reasoning replay scoped
 to its connection, tool-name mapping inside the adapter). Before the coding tools land it gains content
