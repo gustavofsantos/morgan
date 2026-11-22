@@ -6,7 +6,7 @@ import type { TurnChanges, TurnRevert, TurnSummary } from './changesCore'
 import { changesMachine } from './changesMachine'
 import { composerMachine } from './composer'
 import { ComposerModelControls, type ComposerIntegration, type ComposerModelSelection } from './ComposerModelControls'
-import type { SessionEvent, SessionSubscribe } from './sessionCore'
+import type { SessionEvent, SessionSubscribe, TranscriptItem } from './sessionCore'
 import { sessionStreamMachine } from './sessionStream'
 import { SessionWorkspace } from './SessionWorkspace'
 import { toolDisclosureMachine } from './toolDisclosure'
@@ -21,11 +21,11 @@ const replaying = (events: SessionEvent[]): SessionSubscribe => (_id, onEvent) =
 }
 
 /** The workspace is driven by four machines; a story builds them with a scripted stream. */
-function workspace(events: SessionEvent[], changed: { turns: TurnSummary[]; changes: Record<number, TurnChanges>; revert?: TurnRevert } = { turns: [], changes: {} }) {
+function workspace(events: SessionEvent[], changed: { turns: TurnSummary[]; changes: Record<number, TurnChanges>; revert?: TurnRevert } = { turns: [], changes: {} }, terminal = false) {
   const stream = createActor(sessionStreamMachine, { input: { sessionId: 's1', subscribe: replaying(events) } }).start()
   const done = () => Promise.resolve(null)
   const composer = createActor(composerMachine, { input: { sessionId: 's1', send: done, stop: done, retry: done } }).start()
-  const activity = createActor(activityTabsMachine).start()
+  const activity = createActor(activityTabsMachine, { input: { terminal } }).start()
   const tools = createActor(toolDisclosureMachine, { input: { activity } }).start()
   const changes = createActor(changesMachine, {
     input: {
@@ -314,7 +314,7 @@ export const ToolCallLong: Story = {
   }],
 }
 
-/** Activating a read opens its line and the Context view; the line is the current one. */
+/** Activating a read opens its line and selects Context while the sidebar stays closed. */
 export const ToolCallOpen: Story = {
   args: unused,
   loaders: [() => {
@@ -427,4 +427,196 @@ export const ChangesEmpty: Story = {
     parts.activity.send({ type: 'SELECT', tab: 'changes' })
     return parts
   }],
+}
+
+const checkoutSources = [
+  { id: 'c-checkout', title: 'Checkout steps', location: 'Document · Guest checkout', excerpt: 'Show validation errors by the email field and keep guest checkout available.' },
+  { id: 'b-checkout', title: 'Checkout redesign', location: 'Whiteboard · Decision note', excerpt: 'Jun confirmed that an invalid email should never force sign-in.' },
+]
+
+function CheckoutContext() {
+  return (
+    <div className="agent-role-panel">
+      <strong>Morgan knowledge</strong>
+      {checkoutSources.map(({ id, title, location, excerpt }) => (
+        <details key={id}>
+          <summary>{title}</summary>
+          <small>{location}</small>
+          <p>{excerpt}</p>
+        </details>
+      ))}
+    </div>
+  )
+}
+
+const checkoutSnapshot = (items: TranscriptItem[], state: 'completed' | 'running' = 'completed'): SessionEvent =>
+  ({ type: 'snapshot', state, partial: [], queued: [], items })
+
+const checkoutNoteText = 'Keep guest checkout available after validation errors'
+const checkoutNote: TurnChanges['items'][number] = {
+  doc_id: 'b-checkout',
+  kind: 'board',
+  title: 'Checkout redesign',
+  placements: [],
+  edits: [{ type: 'node', node_id: 'guest-checkout-note', change: 'added', node_kind: 'postit', content_id: 'guest-checkout-summary', title: checkoutNoteText, from: null, to: [320, 40] }],
+}
+
+export const Librarian: Story = {
+  args: {
+    ...unused,
+    title: 'Librarian',
+    scope: 'Morgan tools only',
+    composerControls: <ModelControlsPreview modelId="chatgpt:standard" />,
+    activityContent: { context: <CheckoutContext /> },
+  },
+  loaders: [() => workspace([checkoutSnapshot([
+    { User: prompt('Summarise the guest checkout decision and add it to the Checkout redesign board.') },
+    call('read-checkout', 'doc.read', { doc_id: 'c-checkout' }),
+    done('read-checkout', checkoutSources[0]),
+    call('checkout-note', 'postit.create', { text: checkoutNoteText, board_id: 'b-checkout' }),
+    done('checkout-note', { node_id: 'guest-checkout-note' }),
+    reply('I added a note to Checkout redesign. Keep guest checkout available after an invalid email and show the error next to the field.'),
+  ])], { turns: [{ turn: 1, docs: 1 }], changes: { 1: edited(1, [checkoutNote]) } })],
+}
+
+const checkoutRequest = { User: prompt('Keep guest checkout visible after an invalid email.') }
+const consult = call('checkout-context', 'librarian.consult', {
+  question: 'What did we decide about guest checkout after an email validation error?',
+  board_id: 'b-checkout',
+})
+const fileName = 'src/checkout/GuestCheckout.tsx'
+const command = 'pnpm test checkout'
+function CheckoutRepositoryChanges() {
+  return (
+    <div className="agent-role-panel">
+      <strong>Repository changes</strong>
+      <details open>
+        <summary>{fileName}</summary>
+        <pre className="agent-tool-text">{'- {!emailError && <GuestOption />}\n+ <GuestOption />'}</pre>
+      </details>
+    </div>
+  )
+}
+
+const engineerArgs = {
+  ...unused,
+  title: 'Engineer',
+  scope: '~/code/storefront · Default permissions',
+  composerControls: <ModelControlsPreview modelId="chatgpt:standard" />,
+  activityContent: { context: <CheckoutContext /> },
+}
+
+export const Engineer: Story = {
+  args: {
+    ...engineerArgs,
+    activityContent: { ...engineerArgs.activityContent, changes: <CheckoutRepositoryChanges /> },
+    editPreviews: { 'edit-checkout': { title: fileName, turn: 1, added: 1, removed: 1 } },
+  },
+  loaders: [() => workspace([checkoutSnapshot([
+    checkoutRequest,
+    consult,
+    done('checkout-context', {
+      answer: 'Keep guest checkout visible and show the error beside the email field.',
+      sources: checkoutSources.map(({ id, title }) => ({ id, title })),
+    }),
+    call('edit-checkout', 'fs.edit', { path: fileName }),
+    done('edit-checkout', { path: fileName }),
+    reply('Guest checkout now stays visible after an invalid email.'),
+  ])], undefined, true)],
+}
+
+export const EngineerConsultingLibrarian: Story = {
+  args: engineerArgs,
+  loaders: [() => workspace([
+    checkoutSnapshot([checkoutRequest, consult], 'running'),
+    { type: 'tool_started', call_id: 'checkout-context' },
+  ], undefined, true)],
+}
+
+export const EngineerLibrarianUnavailable: Story = {
+  args: engineerArgs,
+  loaders: [() => workspace([checkoutSnapshot([
+    checkoutRequest,
+    consult,
+    failed('checkout-context', 'Librarian is unavailable.'),
+    call('read-checkout', 'doc.read', { doc_id: 'c-checkout' }),
+    done('read-checkout', checkoutSources[0]),
+    reply('I read Checkout steps directly. It confirms that guest checkout should remain visible while the customer corrects the email.'),
+  ])], undefined, true)],
+}
+
+function EngineerApprovalPreview(args: Parameters<typeof SessionWorkspace>[0]) {
+  const [decision, setDecision] = useState<'allowed' | 'denied'>()
+  const decide = (next: 'allowed' | 'denied') => {
+    setDecision(next)
+    if (next === 'allowed') args.activity.send({ type: 'SELECT', tab: 'terminal' })
+  }
+  return (
+    <SessionWorkspace
+      {...args}
+      statusLabel={decision === undefined ? 'Needs approval' : 'Ready'}
+      activityContent={{
+        ...args.activityContent,
+        terminal: (
+          <div className="agent-role-panel">
+            <strong>~/code/storefront</strong>
+            <pre className="agent-tool-text">{`$ ${command}\n${decision === 'allowed' ? '4 tests passed' : decision === 'denied' ? 'Command denied' : 'Awaiting approval'}`}</pre>
+          </div>
+        ),
+      }}
+      transcriptNotice={
+        decision === undefined ? (
+          <div className="agent-alert agent-approval">
+            <div className="agent-alert-text">
+              <strong>Allow this command?</strong>
+              <pre className="agent-tool-text">{command}{'\n'}~/code/storefront</pre>
+            </div>
+            <div className="agent-alert-actions">
+              <button type="button" className="agent-secondary agent-resume" onClick={() => decide('allowed')}>Allow once</button>
+              <button type="button" className="agent-secondary" onClick={() => decide('denied')}>Deny</button>
+            </div>
+          </div>
+        ) : <output className="agent-notice">{decision === 'allowed' ? 'Checkout tests passed.' : 'Command denied. The file edit is still available in Changes.'}</output>
+      }
+    />
+  )
+}
+
+export const EngineerCommandApproval: Story = {
+  ...Engineer,
+  render: (args, { loaded }) => <EngineerApprovalPreview {...args} {...(loaded as ReturnType<typeof workspace>)} />,
+}
+
+const markdownReply = [
+  '## Guest checkout',
+  '',
+  'Keep the **guest option** visible. Show errors beside the `email` field.',
+  '',
+  '- [x] Keep the guest option in the form',
+  '- [ ] Verify keyboard focus after validation',
+  '',
+  '| Case | Expected result |',
+  '| --- | --- |',
+  '| Invalid email | Inline error |',
+  '| Valid email | Continue to delivery |',
+  '',
+  '```tsx',
+  '<GuestOption />',
+  '```',
+].join('\n')
+
+export const MarkdownReply: Story = {
+  args: { ...unused, title: 'Engineer' },
+  loaders: [() => workspace([checkoutSnapshot([
+    { User: prompt('Summarise the guest checkout behavior and what’s left to check.') },
+    reply(markdownReply),
+  ])])],
+}
+
+export const StreamingMarkdownReply: Story = {
+  args: MarkdownReply.args,
+  loaders: [() => workspace([
+    checkoutSnapshot([{ User: prompt('Summarise the guest checkout behavior and what’s left to check.') }], 'running'),
+    { type: 'text_delta', item_id: 'checkout-reply', text: markdownReply.slice(0, markdownReply.lastIndexOf('```')) },
+  ])],
 }

@@ -35,13 +35,17 @@ describe('tool disclosure', () => {
     expect(context().current).toBe('c2')
   })
 
-  it('opens the Activity view the call belongs to', () => {
+  it('selects the matching Activity tab while preserving sidebar visibility', () => {
     const { tools, activity } = start()
     expect(activity.getSnapshot().context.tab).toBe('changes')
     tools.send({ type: 'ACTIVATE', call: 'c1', view: 'context' })
-    expect(activity.getSnapshot().context.tab).toBe('context')
+    expect(activity.getSnapshot().context).toMatchObject({ tab: 'context', open: false })
+    activity.send({ type: 'TOGGLE' })
     tools.send({ type: 'ACTIVATE', call: 'c2', view: 'changes' })
-    expect(activity.getSnapshot().context.tab).toBe('changes')
+    expect(activity.getSnapshot().context).toMatchObject({ tab: 'changes', open: true })
+    activity.send({ type: 'TOGGLE' })
+    tools.send({ type: 'ACTIVATE', call: 'c2', view: 'changes' })
+    expect(activity.getSnapshot().context).toMatchObject({ tab: 'changes', open: false })
   })
 
   it('leaves the view alone for a call that has none, and works with no Activity pane at all', () => {

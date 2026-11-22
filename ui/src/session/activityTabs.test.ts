@@ -28,3 +28,15 @@ describe('activity tabs', () => {
     expect(actor.getSnapshot().context.tab).toBe('changes')
   })
 })
+
+it('adds Terminal to keyboard navigation only for coding sessions', () => {
+  const librarian = createActor(activityTabsMachine).start()
+  librarian.send({ type: 'SELECT', tab: 'terminal' })
+  expect(librarian.getSnapshot().context.tab).toBe('changes')
+
+  const engineer = createActor(activityTabsMachine, { input: { terminal: true } }).start()
+  engineer.send({ type: 'KEY', key: 'End' })
+  expect(engineer.getSnapshot().context.tab).toBe('terminal')
+  engineer.send({ type: 'KEY', key: 'ArrowRight' })
+  expect(engineer.getSnapshot().context.tab).toBe('changes')
+})

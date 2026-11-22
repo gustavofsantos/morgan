@@ -43,7 +43,7 @@ const isEmpty = (value: unknown) => value === undefined || value === null || (ty
 
 /**
  * One tool call as one line: what it did, and how it went. Activating the line opens its arguments
- * and result and the Activity view it belongs to. A failed call always shows its error. The line
+ * and result and selects the matching Activity tab without revealing the sidebar. A failed call always shows its error. The line
  * shows a status for running, failed and interrupted calls. Memoized to keep streamed text
  * updates separate from the tool rows.
  */

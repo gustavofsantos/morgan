@@ -38,6 +38,10 @@ const phrase = (doing: string, done: string, view: ActivityTab | null): Phrase =
 /** The words for a call. `result` is the successful result, or an empty object until there is one. */
 function phraseFor(name: string, args: Record<string, unknown>, result: Record<string, unknown>): Phrase | null {
   switch (name) {
+    case 'librarian.consult':
+      return phrase('Consulting Librarian', 'Consulted Librarian', 'context')
+    case 'fs.edit':
+      return phrase('Editing a file', 'Edited a file', 'changes')
     case 'board.read': {
       const title = oneLine(text(result['title']))
       return phrase('Reading the board', title ? `Read ${title}` : 'Read the board', 'context')

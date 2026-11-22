@@ -303,10 +303,12 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   only while a visible orb is moving. Reduced motion shows a still orb, and CSS renders a still
   fallback when WebGL 2 is unavailable.
 - **Built (M3.2):** the workspace is a fixed panel over the board (`session/SessionWorkspace.tsx`):
-  header (name, run status, collapse), transcript (`role="log"`, pinned to the bottom only while the
+  header (name, status when idle or after a run, collapse), transcript (`role="log"`, pinned to the bottom only while the
   reader is there), composer with Stop run, Send and the plan indicator from the connection, and the
   activity pane. User messages appear in right-aligned bubbles, and assistant replies stay aligned
-  left. Messages have no visible speaker heading. A message sent during a run shows **Queued**.
+  left. Assistant replies render Markdown as they stream and when replayed, including lists, links,
+  tables and fenced code. HTML is ignored and images show their descriptions without loading remote
+  resources. User messages remain plain text. Messages have no visible speaker heading. A message sent during a run shows **Queued**.
   Stop marks it **Cancelled**. While a run waits on the model (nothing streaming, no tool running),
   a muted line reads "‹name› is working…". It
   breathes unless motion is reduced. Long text wraps (`pre-wrap`, `overflow-wrap: anywhere`) and never
@@ -327,15 +329,15 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   on one line and are cut at 60 characters. A failed call shows its error under
   the line without opening it. **Activating** a line (click, Enter or Space) opens or closes its block
   (**Arguments**, then **Result**), marks the line `aria-current="true"` and selects the Activity tab
-  it belongs to: edits open Changes, reads open Context, and a call with no matching view leaves the
-  tab alone. The tab itself keeps `aria-selected`, as every tablist does; the line is the "current"
+  it belongs to: edits select Changes, reads select Context, and a call with no matching view leaves
+  the tab alone. Expanding or collapsing a call preserves sidebar visibility. The tab itself keeps `aria-selected`, as every tablist does; the line is the "current"
   item of the transcript. Arguments and results are indented JSON (text as it is) in `mono` 12 px,
   clipped at 480 characters or 10 lines with **Show all (N more characters)** / **Show less**
   (`aria-expanded`); an error clips the same way. Which lines are open, which is current and which texts
   are shown in full live in the workspace machine (`toolDisclosure`), so collapsing keeps them. Stories:
   Session/SessionWorkspace draws ToolCalls, ToolCallRunning, ToolCallFailed, ToolCallInterrupted,
   ToolCallLong and ToolCallOpen.
-- **Activity pane:** heading Activity and tabs **Changes** and **Context** (Terminal is M5). Empty
+- **Activity pane:** tabs **Changes** and **Context** (Terminal is M5). Empty
   panels show "No changes yet" and "No context attached". The arrow keys switch tabs and wrap at
   the ends. Home and End select the first and last tabs. The selected tab is the only tab stop in
   the tab list, and its panel follows it in the focus order.
@@ -656,6 +658,32 @@ On wide windows it docks beside the transcript. On narrow windows it fills the a
 header, where the same button returns to the transcript. The selected tab and draft are retained.
 An activity view opened from a tool call also opens the sidebar.
 
+### Agent roles in Storybook
+
+**Librarian** is Morgan’s board agent. It reads and edits
+Morgan knowledge through Morgan tools. Its Activity pane shows Context and Changes. System files,
+shell commands and terminal controls are outside the Librarian tool surface.
+
+**Engineer** is the proposed name for the M5 coding agent. A session identifies its repository,
+working directory and permission mode in the header. Its Activity pane adds Terminal. Context
+shows the same docs, notes and whiteboards available to Librarian. Changes identifies whether an
+edit belongs to Morgan or the repository. Both roles use the session sphere and workspace layout.
+The role sets the tool surface at session creation. Model and connection are separate choices.
+
+Engineer can consult Librarian for a specific question. The transcript records the request,
+its state, the reply and the Morgan sources. The preview treats a consultation as a read-only
+request. Librarian's standalone sessions can still make visible, reversible Morgan edits.
+Engineer owns the original turn and decides how to apply the answer. If the consultation fails,
+Engineer can retry or read Morgan directly. The request conveys the question and Morgan references.
+Repository and terminal access stay with Engineer.
+
+The role stories sit under `Session/SessionWorkspace` and use the existing header, transcript,
+composer, and Activity pane, including the existing narrow-screen sidebar behavior. The agent
+name and scope sit in the header. Consultation appears as a tool disclosure and selects Context, where the shared sources are listed. A file-change row opens the repository diff in Changes. A pending command
+appears as an inline approval notice. Allow once opens Terminal, while Deny leaves the diff
+available for review. Tools, sources, edits, and approvals are scripted fixtures. Saved permission
+patterns and other modes are specified in [the M5 plan](ideas/coding-agent.md).
+
 ### Composer model controls in Storybook
 
 The composer places a labeled Model selector and the selected model’s settings to the left of Send.
@@ -675,6 +703,7 @@ The Composer stories under Session/SessionWorkspace use sample catalogs and loca
 | Board/Board                                | Board: docs, post-its, connections       | M1.1–M1.2 |
 | Screens/Knowledge                          | Knowledge library                        | M1.4      |
 | Session/SessionWorkspace, Session/QuitDialog | Agent workspace and quit warning       | M3        |
+| Session/SessionWorkspace (role stories)     | Librarian, Engineer and consultation    | M5 design |
 | Settings/SettingsDialog                    | Settings (config file)                   | M1.2      |
 | Tags/TagChips                              | Tag chips and autocomplete               | M1.3      |
 | Foundations/Colour, Foundations/Icons      | Tokens and icon set                      |           |

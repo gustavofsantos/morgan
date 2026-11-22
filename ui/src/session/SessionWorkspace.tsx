@@ -2,13 +2,14 @@ import { useActorRef, useSelector } from '@xstate/react'
 import { memo, useCallback, useId, useMemo, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { ActorRefFrom } from 'xstate'
+import { AssistantMarkdown } from './AssistantMarkdown'
 import { ChangesPanel } from './ChangesPanel'
 import type { changesMachine } from './changesMachine'
 import { ArrowClockwiseIcon, CaretRightIcon, FileIcon, MinimizeIcon, PaperPlaneTiltIcon, SidebarIcon, StopIcon } from '../icons'
 import { ConnectionUsageIndicator } from '../settings/ConnectionUsageIndicator'
 import { connectionMachine } from '../settings/connectionMachine'
 import { requestSettings } from '../settings/openSettings'
-import { ACTIVITY_TABS, tabAfterKey, type activityTabsMachine, type ActivityTab } from './activityTabs'
+import { tabAfterKey, type activityTabsMachine, type ActivityTab } from './activityTabs'
 import type { composerMachine } from './composer'
 import type { AssistantItem, Prompt, SessionState, TranscriptItem } from './sessionCore'
 import type { sessionStreamMachine } from './sessionStream'
@@ -19,8 +20,8 @@ import { describeTool, oneLine, partKey } from './toolLines'
 import { awaitingModel, pageScroll, recovery, toolOutcomes, toolStatus } from './transcriptView'
 import './session.css'
 
-const RUN_LABEL: Record<SessionState, string> = { interrupted: 'Interrupted', idle: 'Ready', completed: 'Ready', running: 'Running', stopped: 'Stopped', failed: 'Failed' }
-const TAB_LABEL: Record<ActivityTab, string> = { changes: 'Changes', context: 'Context' }
+const RUN_LABEL: Record<Exclude<SessionState, 'running'>, string> = { interrupted: 'Interrupted', idle: 'Ready', completed: 'Ready', stopped: 'Stopped', failed: 'Failed' }
+const TAB_LABEL: Record<ActivityTab, string> = { changes: 'Changes', context: 'Context', terminal: 'Terminal' }
 
 type Stream = ActorRefFrom<typeof sessionStreamMachine>
 type Composer = ActorRefFrom<typeof composerMachine>
@@ -34,6 +35,10 @@ type Props = {
   stream: Stream
   composer: Composer
   composerControls?: ReactNode
+  scope?: string
+  statusLabel?: string
+  transcriptNotice?: ReactNode
+  activityContent?: Readonly<Partial<Record<ActivityTab, ReactNode>>>
   editPreviews?: Readonly<Record<string, EditPreview>> | undefined
   /** The activity pane's tab selection; it lives in the workspace machine so collapsing keeps it. */
   activity: ActorRefFrom<typeof activityTabsMachine>
@@ -51,7 +56,7 @@ const Assistant = ({ item, name }: { item: AssistantItem; name: string }) => {
   if ('Text' in item) {
     return (
       <article className="agent-message" aria-label={name}>
-        <p>{item.Text.text}</p>
+        <AssistantMarkdown text={item.Text.text} />
         {item.Text.cut_off && <span className="agent-tag" data-tag="cut-off">Cut off</span>}
       </article>
     )
@@ -179,7 +184,7 @@ function Tail({ stream, name }: { stream: Stream; name: string }) {
     <>
       {Object.entries(partial).map(([id, text]) => (
         <article key={id} className="agent-message" aria-label={name}>
-          <p className="agent-streaming">{text}</p>
+          <AssistantMarkdown text={text} streaming />
         </article>
       ))}
       {waiting && <p className="agent-pending">{name} is working…</p>}
@@ -250,25 +255,25 @@ function Alerts({ stream, composer, connection }: { stream: Stream; composer: Co
   )
 }
 
-/** Changes and Context, as tabs. Context fills in with #67; until then it says what will show. */
-function Activity({ activity, changes, headingId, id }: { activity: Props['activity']; changes: Changes; headingId: string; id: string }) {
+/** Activity uses the tabs available to this session and defaults to the Morgan Changes panel. */
+function Activity({ activity, changes, id, content }: { activity: Props['activity']; changes: Changes; id: string; content: Props['activityContent'] }) {
   const tab = useSelector(activity, (snapshot) => snapshot.context.tab)
   const open = useSelector(activity, (snapshot) => snapshot.context.open)
+  const tabs = useSelector(activity, (snapshot) => snapshot.context.tabs)
   const prefix = useId()
   const tabId = (name: ActivityTab) => `${prefix}-tab-${name}`
   const panelId = (name: ActivityTab) => `${prefix}-panel-${name}`
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const next = tabAfterKey(tab, event.key)
+    const next = tabAfterKey(tab, event.key, tabs)
     if (!next) return
     event.preventDefault()
     activity.send({ type: 'KEY', key: event.key })
     document.getElementById(tabId(next))?.focus()
   }
   return (
-    <aside id={id} className="agent-inspector" aria-labelledby={headingId} hidden={!open}>
-      <header className="agent-pane-header"><h2 id={headingId}>Activity</h2></header>
+    <aside id={id} className="agent-inspector" aria-label="Activity" hidden={!open}>
       <div className="agent-tabs" role="tablist" aria-label="Activity views">
-        {ACTIVITY_TABS.map((name) => (
+        {tabs.map((name) => (
           <button
             key={name}
             type="button"
@@ -284,16 +289,16 @@ function Activity({ activity, changes, headingId, id }: { activity: Props['activ
           </button>
         ))}
       </div>
-      {ACTIVITY_TABS.map((name) => (
+      {tabs.map((name) => (
         <section key={name} id={panelId(name)} className="agent-inspector-panel" role="tabpanel" aria-labelledby={tabId(name)} hidden={tab !== name} tabIndex={0}>
-          {name === 'changes' ? (
+          {content?.[name] ?? (name === 'changes' ? (
             <ChangesPanel changes={changes} />
           ) : (
             <div className="agent-empty">
-              <strong>No context attached</strong>
-              <p>Nodes you attach to a message show here.</p>
+              <strong>{name === 'terminal' ? 'No commands run yet' : 'No context attached'}</strong>
+              {name === 'context' && <p>Nodes you attach to a message show here.</p>}
             </div>
-          )}
+          ))}
         </section>
       ))}
     </aside>
@@ -306,7 +311,7 @@ function Activity({ activity, changes, headingId, id }: { activity: Props['activ
  * collapsing loses nothing. Each part selects only what it shows, so a streamed frame re-renders
  * the tail of the transcript and not the items above it.
  */
-export function SessionWorkspace({ title, stream, composer, composerControls, editPreviews, activity, tools, changes, onCollapse, orbRef }: Props) {
+export function SessionWorkspace({ title, stream, composer, composerControls, scope, statusLabel, transcriptNotice, activityContent, editPreviews, activity, tools, changes, onCollapse, orbRef }: Props) {
   const state = useSelector(stream, (snapshot) => snapshot.context.view.state) ?? 'idle'
   const draft = useSelector(composer, (snapshot) => snapshot.context.draft)
   const sending = useSelector(composer, (snapshot) => snapshot.matches('sending'))
@@ -326,7 +331,6 @@ export function SessionWorkspace({ title, stream, composer, composerControls, ed
   }, [scroll])
   const headingId = useId()
   const activityId = useId()
-  const activityHeadingId = useId()
   const activityOpen = useSelector(activity, (snapshot) => snapshot.context.open)
   const promptId = useId()
   const sendHintId = useId()
@@ -353,10 +357,13 @@ export function SessionWorkspace({ title, stream, composer, composerControls, ed
       <header className="agent-header">
         <span className="agent-mark" aria-hidden="true" />
         <h1 id={headingId} tabIndex={-1} ref={headingRef}>{title}</h1>
-        <output className="agent-run-status">
-          <i className="agent-status-dot" aria-hidden="true" />
-          <span>{RUN_LABEL[state]}</span>
-        </output>
+        {scope && <span className="agent-session-scope" title={scope}>{scope}</span>}
+        {state !== 'running' && (
+          <output className="agent-run-status">
+            <i className="agent-status-dot" aria-hidden="true" />
+            <span>{statusLabel ?? RUN_LABEL[state]}</span>
+          </output>
+        )}
         <button type="button" className="agent-icon-button" aria-label="Collapse session" title="Collapse session (Esc)" onClick={() => { onCollapse(); orbRef.current?.focus() }}>
           <MinimizeIcon size={16} />
         </button>
@@ -378,6 +385,7 @@ export function SessionWorkspace({ title, stream, composer, composerControls, ed
             <div>
               <Transcript stream={stream} tools={tools} name={title} activity={activity} changes={changes} editPreviews={editPreviews} />
               <Alerts stream={stream} composer={composer} connection={connection} />
+              {transcriptNotice}
             </div>
           </div>
           <form className="agent-composer" onSubmit={(event) => { event.preventDefault(); send(); inputRef.current?.focus() }}>
@@ -430,7 +438,7 @@ export function SessionWorkspace({ title, stream, composer, composerControls, ed
             )}
           </form>
         </section>
-        <Activity activity={activity} changes={changes} headingId={activityHeadingId} id={activityId} />
+        <Activity activity={activity} changes={changes} id={activityId} content={activityContent} />
       </div>
     </section>,
     document.body,

@@ -148,7 +148,8 @@ describe('session orb', () => {
       expect(screen.getByText('Ask Orders retry to work on this board')).toBeTruthy()
       events({ type: 'state', state: 'running' }, { type: 'text_delta', item_id: 'a', text: 'Looking' })
       expect(screen.getByText('Looking')).toBeTruthy()
-      expect(screen.getByRole('status').textContent).toContain('Running')
+      expect(screen.getByRole('button', { name: 'Stop run' })).toBeTruthy()
+      expect(within(screen.getByRole('region', { name: 'Orders retry' })).queryByRole('status')).toBeNull()
       events({ type: 'text_delta', item_id: 'a', text: ' now' })
       expect(screen.getByText('Looking now')).toBeTruthy()
       events({ type: 'item_completed', index: 0, item: { Assistant: { Text: { item_id: 'a', text: 'Looking now' } } } }, { type: 'state', state: 'completed' })
@@ -362,7 +363,7 @@ describe('session orb', () => {
         expect(screen.queryByText('Result')).toBeNull()
       })
 
-      it('opens a line to its arguments and result, and opens the Activity view it belongs to', async () => {
+      it('opens a line in place and selects its matching Activity tab', async () => {
         await open()
         events(snapshot({ state: 'completed', items: [call('c1', 'doc.read', { doc_id: 'd1' }), done('c1', checklist), call('c2', 'postit.create', { x: 1, y: 2, text: 'Check stock' }), done('c2', { node_id: 'n9' })] }))
         expect(screen.queryByRole('tab', { name: 'Changes' })).toBeNull()
@@ -370,12 +371,14 @@ describe('session orb', () => {
         const read = line(/^Read Launch checklist/)
         expect(read.getAttribute('aria-expanded')).toBe('true')
         expect(read.getAttribute('aria-current')).toBe('true')
+        expect(screen.queryByRole('tab', { name: 'Context' })).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Activity sidebar' }))
         expect(screen.getByRole('tab', { name: 'Context' }).getAttribute('aria-selected')).toBe('true')
         expect(screen.getByText('Arguments')).toBeTruthy()
         expect(screen.getByText(/"doc_id": "d1"/)).toBeTruthy()
         expect(screen.getByText('Result')).toBeTruthy()
         expect(screen.getByText(/"title": "Launch checklist"/)).toBeTruthy()
-        // Another line takes over: it is the current one, and an edit opens Changes.
+        // An edit becomes the current line and selects Changes.
         fireEvent.click(line(/^Added a post-it/))
         expect(line(/^Added a post-it/).getAttribute('aria-current')).toBe('true')
         expect(line(/^Read Launch checklist/).hasAttribute('aria-current')).toBe(false)
@@ -464,6 +467,7 @@ describe('session orb', () => {
         await open()
         events(snapshot({ state: 'completed', items: [call('c1', 'doc.read', { doc_id: 'd1' }), done('c1', checklist)] }))
         fireEvent.click(line(/^Read Launch checklist/))
+        fireEvent.click(screen.getByRole('button', { name: 'Activity sidebar' }))
         fireEvent.click(screen.getByRole('button', { name: 'Collapse session' }))
         fireEvent.click(screen.getByRole('button', { name: /Orders retry/ }))
         await screen.findByRole('log', { name: 'Transcript' })
