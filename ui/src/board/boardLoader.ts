@@ -1,12 +1,11 @@
 // Opening a board: load it, keep it fresh while it is open, switch to another board, and leave for
 // Home. `load`, `flush`, `sync`, `shortcut` and `frameMetrics` are provided by useBoard (and by tests).
 import { assign, fromCallback, fromPromise, setup } from 'xstate'
-import type { BoardReplicas } from './replicas'
+import type { OpenBoard } from './openBoard'
 
-export type Loaded = { replicas: BoardReplicas; cursor: number }
 export type LoaderContext = {
-  replicas: BoardReplicas | null
-  cursor: number
+  /** The open board; its scene store holds the poll cursor. */
+  board: OpenBoard | null
   /** The board to open next; null for the launch board. */
   boardId: string | null
   /** The load in flight came from Home, so a failed open returns there. */
@@ -27,21 +26,21 @@ export const boardLoaderMachine = setup({
   guards: {
     insideApp: () => true,
     // A switch keeps the board on screen when it fails, so the first load's failure is terminal.
-    isSwitching: ({ context }) => context.replicas !== null,
+    isSwitching: ({ context }) => context.board !== null,
     fromHome: ({ context }) => context.fromHome,
   },
   actors: {
-    load: fromPromise<Loaded, { boardId: string | null }>(async () => {
+    load: fromPromise<OpenBoard, { boardId: string | null }>(async () => {
       throw new Error('boardLoader: no load actor provided')
     }),
-    flush: fromPromise<void, { replicas: BoardReplicas | null }>(async () => undefined),
-    sync: fromCallback<{ type: 'UNUSED' }, { replicas: BoardReplicas | null; cursor: number }>(() => undefined),
+    flush: fromPromise<void, { board: OpenBoard | null }>(async () => undefined),
+    sync: fromCallback<{ type: 'UNUSED' }, { board: OpenBoard | null }>(() => undefined),
     shortcut: fromCallback<{ type: 'HOME' }>(() => undefined),
     frameMetrics: fromCallback<{ type: 'UNUSED' }>(() => undefined),
   },
 }).createMachine({
   id: 'boardLoader',
-  context: { replicas: null, cursor: 0, boardId: null, fromHome: false, error: '' },
+  context: { board: null, boardId: null, fromHome: false, error: '' },
   initial: 'start',
   states: {
     start: {
@@ -54,7 +53,7 @@ export const boardLoaderMachine = setup({
       invoke: {
         src: 'load',
         input: ({ context }) => ({ boardId: context.boardId }),
-        onDone: { target: 'ready', actions: assign(({ event }) => ({ ...event.output, error: '', fromHome: false })) },
+        onDone: { target: 'ready', actions: assign(({ event }) => ({ board: event.output, error: '', fromHome: false })) },
         onError: [
           { guard: 'fromHome', target: 'home', actions: assign({ boardId: null, error: HOME_OPEN_FAILED }) },
           { guard: 'isSwitching', target: 'ready', actions: assign({ boardId: null, error: SWITCH_FAILED }) },
@@ -68,16 +67,17 @@ export const boardLoaderMachine = setup({
         HOME: 'flushingHome',
       },
       invoke: [
-        { src: 'sync', input: ({ context }) => ({ replicas: context.replicas, cursor: context.cursor }) },
+        { src: 'sync', input: ({ context }) => ({ board: context.board }) },
         { src: 'shortcut' },
         { src: 'frameMetrics' },
       ],
     },
-    // Unsaved edits on the current board are stored before it is left, so a switch never drops them.
+    // Unsaved edits on the current board (content saves and board batches) are stored before it is
+    // left, so a switch never drops them.
     flushing: {
       invoke: {
         src: 'flush',
-        input: ({ context }) => ({ replicas: context.replicas }),
+        input: ({ context }) => ({ board: context.board }),
         onDone: { target: 'loading' },
         onError: { target: 'ready', actions: assign({ boardId: null, error: SWITCH_FAILED }) },
       },
@@ -85,12 +85,12 @@ export const boardLoaderMachine = setup({
     flushingHome: {
       invoke: {
         src: 'flush',
-        input: ({ context }) => ({ replicas: context.replicas }),
+        input: ({ context }) => ({ board: context.board }),
         onDone: { target: 'home', actions: assign({ boardId: null, error: '' }) },
         onError: { target: 'ready', actions: assign({ error: HOME_FAILED }) },
       },
     },
-    // Whiteboards: the board's replicas stay in context (already stored), but nothing syncs.
+    // Whiteboards: the open board stays in context (already stored), but nothing syncs.
     home: {
       on: {
         SWITCH: { target: 'loading', actions: assign(({ event }) => ({ boardId: event.boardId, error: '', fromHome: true })) },

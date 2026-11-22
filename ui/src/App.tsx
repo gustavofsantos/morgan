@@ -35,7 +35,7 @@ function Screen({
   goKnowledge: () => void
   notice: string
 }) {
-  if (state.kind === 'ready') return <Board replicas={state.replicas} grid={grid} onSwitchBoard={switchTo} onGoHome={goHome} notice={notice} />
+  if (state.kind === 'ready') return <Board key={state.board.id} board={state.board} grid={grid} onSwitchBoard={switchTo} onGoHome={goHome} notice={notice} />
   if (state.kind === 'home') return <Home openBoard={switchTo} openKnowledge={goKnowledge} notice={notice} />
   if (state.kind === 'knowledge') return <Knowledge openBoard={switchTo} goHome={goHome} />
   if (state.kind === 'loading') return <main className="shell shell--loading" aria-busy="true" aria-label="Opening board" />

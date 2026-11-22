@@ -2,7 +2,10 @@ import { useActorRef, useSelector } from '@xstate/react'
 import type { ActorRefFrom } from 'xstate'
 import { connectionGeometry, nodesBounds, type connectionsMachine } from './connections'
 import { labelEditorMachine } from './labelEditor'
-import { contentTitle, type BoardConnection, type BoardNode } from './model'
+import { type BoardConnection, type BoardNode } from './model'
+import { contentTitle } from './content'
+import { labelConnection } from './boardEdits'
+import type { OpenBoard } from './openBoard'
 import type { BoardReplicas } from './replicas'
 import { useContent } from './useBoard'
 
@@ -40,12 +43,12 @@ type Props = {
   actor: ActorRefFrom<typeof connectionsMachine>
   nodes: readonly BoardNode[]
   edges: readonly BoardConnection[]
-  replicas: BoardReplicas
+  board: OpenBoard
   focusedNodes: ReadonlySet<string>
   selectEdge: (id: string, edit: boolean) => void
 }
 
-export function ConnectionLayer({ actor, nodes, edges, replicas, focusedNodes, selectEdge }: Props) {
+export function ConnectionLayer({ actor, nodes, edges, board, focusedNodes, selectEdge }: Props) {
   const selectedId = useSelector(actor, ({ context }) => context.selectedId)
   const editingId = useSelector(actor, ({ context }) => context.editingId)
   const nodesById = new Map(nodes.map((node) => [node.id, node]))
@@ -74,7 +77,7 @@ export function ConnectionLayer({ actor, nodes, edges, replicas, focusedNodes, s
             geometry={{ x1: start.x, y1: start.y, x2: end.x, y2: end.y }}
             selected={selectedId === edge.id}
             highlighted={selectedId === edge.id || focusedNodes.has(edge.from) || focusedNodes.has(edge.to)}
-            replicas={replicas}
+            replicas={board.replicas}
             selectEdge={selectEdge}
           />
         ))}
@@ -86,7 +89,7 @@ export function ConnectionLayer({ actor, nodes, edges, replicas, focusedNodes, s
             {editingId === edge.id ? (
               <LabelEditor
                 label={edge.label}
-                save={(value) => replicas.labelConnection(edge.id, value)}
+                save={(value) => labelConnection(board, edge.id, value)}
                 close={() => actor.send({ type: 'FINISH_EDIT' })}
               />
             ) : (

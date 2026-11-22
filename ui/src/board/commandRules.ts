@@ -38,6 +38,8 @@ export type Command =
   | { type: 'EDIT_POSTIT'; id: string }
   | { type: 'EDIT_TITLE'; id: string }
   | { type: 'UNDO_ARCHIVE' }
+  | { type: 'UNDO' }
+  | { type: 'REDO' }
   | { type: 'ARCHIVE'; nodeIds: readonly string[]; connectionIds: readonly string[] }
 
 export function enterCommand(keys: KeyFacts, state: BoardState): Command | null {
@@ -55,9 +57,18 @@ export function renameCommand(keys: KeyFacts, state: BoardState): Command | null
   return state.node(state.nodeIds[0])?.kind === 'doc' ? { type: 'EDIT_TITLE', id: state.nodeIds[0] } : null
 }
 
+/**
+ * ⌘Z / Ctrl+Z undoes the person's last board edit, ⇧⌘Z / Ctrl+Shift+Z redoes it. A text field keeps
+ * its own undo (the doc editor, a post-it's textarea).
+ */
+export function historyCommand(keys: KeyFacts): Command | null {
+  if (keys.defaultPrevented || keys.alt || keys.inTextField || !(keys.meta || keys.ctrl)) return null
+  if (keys.key.toLowerCase() !== 'z') return null
+  return keys.shift ? { type: 'REDO' } : { type: 'UNDO' }
+}
+
 export function archiveCommand(keys: KeyFacts, state: BoardState): Command | null {
   if (keys.defaultPrevented || keys.repeat || keys.alt || keys.inTextField) return null
-  if ((keys.meta || keys.ctrl) && !keys.shift && keys.key.toLowerCase() === 'z') return { type: 'UNDO_ARCHIVE' }
   if ((keys.key !== 'Delete' && keys.key !== 'Backspace') || keys.meta || keys.ctrl) return null
   if (!state.nodesIdle || state.editingNodeId || state.editingEdgeId) return null
   const connectionIds = state.selectedEdgeId ? [state.selectedEdgeId] : []

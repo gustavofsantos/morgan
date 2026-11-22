@@ -1,6 +1,6 @@
 import * as A from '@automerge/automerge'
 import { describe, expect, it } from 'vitest'
-import { scalar, type ContentDoc } from '../board/model'
+import { scalar, type ContentDoc } from '../board/content'
 import { previewLines, readBlocks } from './blocks'
 
 const block = (over: Record<string, unknown> = {}) => ({ order: scalar('a0'), type: scalar('paragraph'), text: 'hi', ...over })

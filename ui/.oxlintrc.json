@@ -200,7 +200,7 @@
         "max-lines": [
           "error",
           {
-            "max": 278,
+            "max": 264,
             "skipBlankLines": true,
             "skipComments": true
           }
@@ -208,7 +208,7 @@
         "max-lines-per-function": [
           "error",
           {
-            "max": 240,
+            "max": 226,
             "skipBlankLines": true,
             "skipComments": true,
             "IIFEs": true
@@ -329,7 +329,7 @@
         "complexity": [
           "error",
           {
-            "max": 19
+            "max": 15
           }
         ]
       }
@@ -399,14 +399,6 @@
     },
     {
       "files": [
-        "src/board/model.ts"
-      ],
-      "rules": {
-        "no-nested-ternary": "warn"
-      }
-    },
-    {
-      "files": [
         "src/board/orb/orbHub.ts"
       ],
       "rules": {
@@ -439,21 +431,6 @@
             "skipBlankLines": true,
             "skipComments": true,
             "IIFEs": true
-          }
-        ]
-      }
-    },
-    {
-      "files": [
-        "src/board/replicas.ts"
-      ],
-      "rules": {
-        "max-lines": [
-          "error",
-          {
-            "max": 275,
-            "skipBlankLines": true,
-            "skipComments": true
           }
         ]
       }

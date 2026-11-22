@@ -1,5 +1,6 @@
-// Save scheduling for the UI replica. The screen never waits on this: a change is
-// already applied locally; the machine only decides when to send it to the core.
+// Save scheduling for the content replicas (documents and post-its). The screen never waits on
+// this: a change is already applied locally; the machine only decides when to send it to the core.
+// Board edits do not go through here: the scene store sends one batch per gesture.
 //
 // Throttle, not debounce: the first change opens a SAVE_WINDOW_MS window and the
 // save fires when it closes, so a long drag still saves every window instead of
@@ -7,7 +8,7 @@
 // into the next one. A failed save keeps the local changes, reports the error,
 // and retries with backoff even if nothing else changes.
 //
-// `flush` is provided by the caller (see useBoard): it sends everything not yet
+// `flush` is provided by the caller (see useBoard): it sends every content change not yet
 // acknowledged, so a retry always carries the earlier changes too.
 import { assign, fromCallback, fromPromise, setup } from 'xstate'
 

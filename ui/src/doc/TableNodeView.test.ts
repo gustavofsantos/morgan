@@ -1,7 +1,7 @@
 import * as A from '@automerge/automerge/slim'
 import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
 import { beforeAll, expect, it } from 'vitest'
-import { scalar, type BoardDoc, type ContentDoc } from '../board/model'
+import { scalar, type ContentDoc } from '../board/content'
 import { BoardReplicas } from '../board/replicas'
 import { keyBetween } from '../board/fractional'
 import { TableNodeView } from './TableNodeView'
@@ -12,8 +12,7 @@ beforeAll(() => A.initializeBase64Wasm(automergeWasmBase64))
 
 function setup(doc: A.Doc<ContentDoc>) {
   const contentId = 'content'
-  const board = A.from<BoardDoc>({ meta: {}, nodes: {}, connections: {} })
-  const replicas = new BoardReplicas({ id: 'board', doc: board, contents: new Map([[contentId, doc]]) })
+  const replicas = new BoardReplicas({ id: 'board', contents: new Map([[contentId, doc]]) })
   const view = new TableNodeView(schema.nodes.table.create({ id: 't' }), replicas, contentId)
   document.body.append(view.dom)
   return { contentId, replicas, view }

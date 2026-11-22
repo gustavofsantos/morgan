@@ -1,7 +1,7 @@
 import type { Node as PMNode } from 'prosemirror-model'
 import type { NodeView } from 'prosemirror-view'
 import type { BoardReplicas } from '../board/replicas'
-import type { ContentDoc } from '../board/model'
+import type { ContentDoc } from '../board/content'
 import { archiveTableRow, addTableColumn, insertTableRow, moveTableRow, readTable, replaceTableCell } from './tables'
 
 type RowElements = { element: HTMLTableRowElement; cells: Map<string, HTMLInputElement>; actions: HTMLTableCellElement; up: HTMLButtonElement; down: HTMLButtonElement }

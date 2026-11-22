@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { archiveCommand, doubleClickAction, edgeSelectCommand, enterCommand, type BoardState, type KeyFacts } from './commandRules'
+import { archiveCommand, doubleClickAction, edgeSelectCommand, enterCommand, historyCommand, type BoardState, type KeyFacts } from './commandRules'
 
 const key = (over: Partial<KeyFacts>): KeyFacts => ({
   key: 'Enter', repeat: false, meta: false, ctrl: false, alt: false, shift: false,
@@ -41,10 +41,15 @@ test('Delete is blocked while editing, mid-gesture or in a text field', () => {
   expect(archiveCommand(key({ key: 'Delete', inTextField: true }), state(selected))).toBeNull()
 })
 
-test('Cmd/Ctrl+Z undoes an archive; Shift+Z does not', () => {
-  expect(archiveCommand(key({ key: 'z', ctrl: true }), state())).toEqual({ type: 'UNDO_ARCHIVE' })
-  expect(archiveCommand(key({ key: 'Z', meta: true }), state())).toEqual({ type: 'UNDO_ARCHIVE' })
-  expect(archiveCommand(key({ key: 'z', ctrl: true, shift: true }), state())).toBeNull()
+test('Cmd/Ctrl+Z undoes a board edit and Shift redoes it; a text field keeps its own undo', () => {
+  expect(historyCommand(key({ key: 'z', ctrl: true }))).toEqual({ type: 'UNDO' })
+  expect(historyCommand(key({ key: 'z', meta: true, repeat: true }))).toEqual({ type: 'UNDO' })
+  expect(historyCommand(key({ key: 'Z', meta: true, shift: true }))).toEqual({ type: 'REDO' })
+  expect(historyCommand(key({ key: 'z', ctrl: true, inTextField: true }))).toBeNull()
+  expect(historyCommand(key({ key: 'z' }))).toBeNull()
+  expect(historyCommand(key({ key: 'z', ctrl: true, alt: true }))).toBeNull()
+  expect(historyCommand(key({ key: 'y', ctrl: true }))).toBeNull()
+  expect(archiveCommand(key({ key: 'z', ctrl: true }), state())).toBeNull()
 })
 
 test('double-click opens a minimized doc from anywhere, an expanded one from its header, and edits a post-it', () => {

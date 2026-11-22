@@ -10,14 +10,15 @@ import { Comments } from './CommentPanel'
 import { DocEditor, DocLoading } from '../doc/DocEditor'
 import { readBlocks } from '../doc/blocks'
 import { CloseIcon, CornersOutIcon, CrosshairIcon, FileIcon } from '../icons'
-import { contentTitle, postitText, type BoardConnection, type BoardNode, type ContentDoc } from './model'
+import { type BoardConnection, type BoardNode } from './model'
+import { contentTitle, postitText, type ContentDoc } from './content'
 import type { BoardReplicas } from './replicas'
 
 type Props = {
   node: BoardNode
   content: ContentDoc | undefined
-  nodes: BoardNode[]
-  edges: BoardConnection[]
+  nodes: readonly BoardNode[]
+  edges: readonly BoardConnection[]
   contents: ReadonlyMap<string, ContentDoc>
   replicas: BoardReplicas
   fullscreen: boolean

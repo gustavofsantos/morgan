@@ -1,8 +1,10 @@
 // Dev-only synthetic board for perf runs. The plan is pure and seeded, so runs repeat.
-// Loading goes through BoardReplicas.createNode and createConnection, so ids (UUIDv7) and
-// order keys (fractional `z`) are made exactly as the app makes them.
-import type { ContentKind } from '../board/model'
-import type { BoardReplicas } from '../board/replicas'
+// Loading goes through the board edits (boardEdits.ts), so ids (UUIDv7) and order keys (fractional
+// `z`) are made exactly as the app makes them; the nodes and the connectors are one batch each.
+import { connectorPatch } from '../board/boardPatches'
+import { placeContents, type Board } from '../board/boardEdits'
+import type { ContentKind } from '../board/content'
+import { uuidv7 } from '../board/uuid'
 
 export type GeneratedNode = { kind: ContentKind; x: number; y: number }
 /** Indexes into the plan's `nodes`. Every pair appears once. */
@@ -56,11 +58,11 @@ export function generateBoard(nodes = 500, connections = 300, seed = 1): Generat
   return { nodes: boardNodes, connections: edges }
 }
 
-/** Adds the plan to an open board, one node and one connection at a time. Returns the ids it added. */
-export function loadGeneratedBoard(replicas: BoardReplicas, plan: GeneratedBoard): { nodes: string[]; connections: string[] } {
-  const connectionsBefore = new Set(Object.keys(replicas.snapshot().doc.connections))
-  const nodeIds = plan.nodes.map(({ kind, x, y }) => replicas.createNode(kind, x, y))
-  for (const { from, to } of plan.connections) replicas.createConnection(nodeIds[from], nodeIds[to])
-  const connectionIds = Object.keys(replicas.snapshot().doc.connections).filter((id) => !connectionsBefore.has(id))
-  return { nodes: nodeIds, connections: connectionIds }
+/** Adds the plan to an open board: its nodes in one batch, then its connections in another. Returns the ids it added. */
+export function loadGeneratedBoard(board: Board, plan: GeneratedBoard): { nodes: string[]; connections: string[] } {
+  const nodeIds = placeContents(board, plan.nodes)
+  const createdAt = Date.now()
+  const connectors = plan.connections.map(({ from, to }) => connectorPatch({ id: uuidv7(createdAt), from: nodeIds[from], to: nodeIds[to], createdAt }))
+  board.scene.applyLocal(connectors)
+  return { nodes: nodeIds, connections: connectors.map((patch) => patch.recordId) }
 }

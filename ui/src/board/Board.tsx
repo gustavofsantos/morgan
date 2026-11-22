@@ -4,9 +4,9 @@ import { LocatorContext, type BoardLocator } from './locate'
 import { ConnectionLayer } from './ConnectionLayer'
 import { connectionsMachine } from './connections'
 import { selectionMachine } from './selection'
-import { boardTitle, contentTitle, readConnections, readNode, readNodes } from './model'
-import type { BoardReplicas } from './replicas'
-import { useBoardSession } from './useBoard'
+import { contentTitle } from './content'
+import type { OpenBoard } from './openBoard'
+import { SaveStatus } from './SaveStatus'
 import { bindViewport, INITIAL_VIEW } from './gestures'
 import { useElementBinding } from './elementBinding'
 import { leftView, rememberLeftView, viewportMachine } from './viewport'
@@ -19,7 +19,7 @@ import { useSessionSummaries } from './useSessionSummaries'
 import { useActiveWriters } from './useActiveWriters'
 import { writerFor } from './activeWriters'
 import { boardCountFor, tagsFor, useTagIndex } from '../tags/useTagIndex'
-import { applyCommand, bindCommandKeys, bindPlacement, boardState } from './commands'
+import { applyCommand, applyMenuAction, bindCommandKeys, bindPlacement, boardState } from './commands'
 import { doubleClickAction, edgeSelectCommand } from './commandRules'
 import { focusMachine } from './focus'
 import { contextMenuMachine, type MenuAction } from './contextMenu'
@@ -36,13 +36,14 @@ function selectCommentTarget() {
 const keepBoard = () => undefined
 
 export function Board({
-  replicas,
+  board,
   grid = true,
   onSwitchBoard = keepBoard,
   onGoHome,
   notice = '',
 }: {
-  replicas: BoardReplicas
+  /** The open board: records in its scene store, content docs in its replicas. */
+  board: OpenBoard
   grid?: boolean
   /** Opens another board in place of this one. */
   onSwitchBoard?: (boardId: string) => void
@@ -51,11 +52,12 @@ export function Board({
   /** Why the last switch did not happen. */
   notice?: string
 }) {
-  const { doc, saveError } = useBoardSession(replicas)
-  const boardId = replicas.snapshot().id
-  const nodes = useMemo(() => readNodes(doc), [doc])
+  const { id: boardId, replicas } = board
+  // The board re-renders on a scene change; a node whose record did not change keeps its object, so its memoized view does not.
+  const view = useSyncExternalStore(board.view.subscribe, board.view.getSnapshot)
+  const { nodes, edges } = view
   const tagIndex = useTagIndex()
-  const sessions = useSessionSummaries(replicas)
+  const sessions = useSessionSummaries(board.view)
   const writers = useActiveWriters()
   const selection = useActorRef(selectionMachine)
   const connections = useActorRef(connectionsMachine)
@@ -83,21 +85,12 @@ export function Board({
   )
   const removals = useActorRef(removalToastMachine)
   const toast = useSelector(removals, (state) => (state.matches('shown') ? state.context.message : ''))
-  const machines = { actor, selection, connections, replicas, removals }
-  // Stable for memoized nodes: the actors are stable refs, and so is `replicas` for a board.
-  const removeNode = useCallback(
-    (id: string) => applyCommand({ type: 'ARCHIVE', nodeIds: [id], connectionIds: [] }, { actor, selection, connections, replicas, removals }),
-    [actor, selection, connections, replicas, removals],
-  )
-  const runMenuAction = (action: MenuAction, id: string, contentId: string) => {
-    if (action === 'open-focus') openFocus(id, true)
-    else if (action === 'rename') applyCommand({ type: 'EDIT_TITLE', id }, machines)
-    else if (action === 'toggle-mode') replicas.toggleNodeMode(id)
-    else if (action === 'edit') applyCommand({ type: 'EDIT_POSTIT', id }, machines)
-    else if (action === 'convert') replicas.promotePostit(contentId)
-    else removeNode(id)
+  const machines = { actor, selection, connections, board, removals }
+  const runMenuAction = (action: MenuAction, node: { id: string; contentId: string }) => {
+    if (action === 'open-focus') openFocus(node.id, true)
+    else applyMenuAction(action, node, machines)
   }
-  const boardRef = useElementBinding((board) => {
+  const boardRef = useElementBinding((main) => {
     const onKey = (event: KeyboardEvent) => {
       const state = focus.getSnapshot().context
       const target = event.target instanceof Element ? event.target : null
@@ -123,10 +116,10 @@ export function Board({
         event.preventDefault()
         event.stopImmediatePropagation()
         focus.send({ type: 'ESCAPE' })
-        if (!state.fullscreen) board.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(state.id)}"]`)?.focus()
+        if (!state.fullscreen) main.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(state.id)}"]`)?.focus()
       } else if (!state.id && event.key === 'Enter' && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey && !target?.closest('button, a, input, textarea, select, [contenteditable]')) {
         const ids = selection.getSnapshot().context.ids
-        const node = ids.length === 1 ? readNodes(replicas.snapshot().doc).find((item) => item.id === ids[0]) : undefined
+        const node = ids.length === 1 ? board.view.getSnapshot().node(ids[0]) : undefined
         if (node?.kind === 'doc') {
           event.preventDefault()
           event.stopImmediatePropagation()
@@ -135,10 +128,9 @@ export function Board({
       }
     }
     window.addEventListener('keydown', onKey)
-    const stops = [() => window.removeEventListener('keydown', onKey), bindViewport(board, machines), bindPlacement(machines), bindCommandKeys(machines)]
+    const stops = [() => window.removeEventListener('keydown', onKey), bindViewport(main, machines), bindPlacement(machines), bindCommandKeys(machines)]
     return () => stops.forEach((stop) => stop())
   })
-  const edges = useMemo(() => readConnections(doc, nodes), [doc, nodes])
   const ids = useSelector(selection, ({ context }) => context.marquee?.ids ?? context.ids)
   const selectedIds = useMemo(() => new Set(ids), [ids])
   const editingId = useSelector(selection, ({ context }) => context.editingId)
@@ -146,7 +138,7 @@ export function Board({
     const command = edgeSelectCommand(id, edit, boardState(machines))
     if (command) applyCommand(command, machines)
   }
-  const title = boardTitle(doc) || 'Board'
+  const title = view.title || 'Board'
   const focusedNode = nodes.find((node) => node.id === focusState.id)
   const closeFocus = () => {
     const id = focus.getSnapshot().context.id
@@ -163,14 +155,14 @@ export function Board({
   const locator = useMemo<BoardLocator>(() => ({
     boardId,
     locate: (nodeId: string) => {
-      const node = readNodes(replicas.snapshot().doc).find((candidate) => candidate.id === nodeId)
+      const node = board.view.getSnapshot().node(nodeId)
       if (!node) return
       locate(node)
       const element = document.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(nodeId)}"]`)
       element?.setAttribute('data-located', '')
       window.setTimeout(() => element?.removeAttribute('data-located'), 1600)
     },
-  }), [boardId, replicas, locate])
+  }), [boardId, board, locate])
   return (
     <LocatorContext.Provider value={locator}>
     <main
@@ -190,10 +182,9 @@ export function Board({
         if (actor.getSnapshot().context.tool !== 'comment' || !(event.target instanceof Element)) return
         if (event.target.closest('[data-board-chrome]')) return
         const target = event.target.closest<HTMLElement>('[data-node-id]')
-        const snapshot = replicas.snapshot()
-        const node = target?.dataset.nodeId && readNode(snapshot.doc, target.dataset.nodeId)
+        const node = target?.dataset.nodeId ? view.node(target.dataset.nodeId) : undefined
         if (!node || node.kind !== 'doc') return
-        const title = contentTitle(snapshot.contents.get(node.contentId)) || 'Untitled'
+        const title = contentTitle(replicas.snapshot().contents.get(node.contentId)) || 'Untitled'
         const comment = draftForTarget(node.contentId, title, event.target)
         event.preventDefault()
         event.stopPropagation()
@@ -217,7 +208,7 @@ export function Board({
         if (!(event.target instanceof Element)) return
         event.preventDefault() // never the webview's own menu on the board
         const node = event.target.closest('[data-board-chrome]') ? undefined : event.target.closest<HTMLElement>('[data-node-id]')
-        const found = node?.dataset.nodeId ? nodes.find((item) => item.id === node.dataset.nodeId) : undefined
+        const found = node?.dataset.nodeId ? view.node(node.dataset.nodeId) : undefined
         if (!found || actor.getSnapshot().context.tool !== 'pointer') return
         // The context-menu key reports no pointer position: open at the node instead.
         const rect = node?.getBoundingClientRect()
@@ -226,7 +217,7 @@ export function Board({
       }}
     >
       <div className="board__world">
-        <ConnectionLayer actor={connections} nodes={nodes} edges={edges} replicas={replicas} focusedNodes={selectedIds} selectEdge={selectEdge} />
+        <ConnectionLayer actor={connections} nodes={nodes} edges={edges} board={board} focusedNodes={selectedIds} selectEdge={selectEdge} />
         {nodes.map((node) => (
           <NodeView
             key={node.id}
@@ -258,11 +249,7 @@ export function Board({
           {notice}
         </div>
       ) : null}
-      {saveError ? (
-        <div className="board__chip board__save-error" role="status" data-board-chrome title={saveError}>
-          Not saved yet. Your changes are kept; retrying.
-        </div>
-      ) : null}
+      <SaveStatus board={board} />
       {menuState.matches('open') && menuState.context.target && (
         <ContextMenu
           x={menuState.context.x}
@@ -272,8 +259,8 @@ export function Board({
           onChoose={(action) => {
             const target = menuState.context.target
             menu.send({ type: 'CLOSE' })
-            const node = target && nodes.find((item) => item.id === target.nodeId)
-            if (node) runMenuAction(action, node.id, node.contentId)
+            const node = target && view.node(target.nodeId)
+            if (node) runMenuAction(action, node)
           }}
         />
       )}

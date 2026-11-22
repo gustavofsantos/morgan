@@ -1,55 +1,30 @@
-import * as A from '@automerge/automerge'
 import { describe, expect, it } from 'vitest'
-import { boardTitle, contentTitle, readNodes, scalar, type BoardDoc, type ContentDoc } from './model'
+import { nodeModeSize, stackKey, type BoardNode } from './model'
 
-// String fields as the core writes them: scalars, which JS loads as ImmutableString.
-const node = (over: Record<string, unknown> = {}) => ({
-  kind: scalar('postit'),
-  content_id: scalar('c1'),
-  x: 10,
-  y: 20,
-  w: 180,
-  h: 150,
-  mode: scalar('minimized'),
-  z: scalar('a0'),
-  ...over,
-})
+const node = (id: string, z: string): BoardNode => ({ id, kind: 'postit', contentId: `c-${id}`, x: 0, y: 0, w: 180, h: 150, mode: 'minimized', z })
 
-function boardWith(nodes: Record<string, unknown>): A.Doc<BoardDoc> {
-  return A.load<BoardDoc>(A.save(A.from({ meta: { title: 'b' }, nodes, connections: {} } as never)))
-}
-
-describe('readNodes', () => {
-  it('returns nodes in z order, ids from the map keys', () => {
-    const doc = boardWith({ top: node({ z: scalar('a1') }), bottom: node({ z: scalar('a0'), kind: scalar('doc'), w: 290, h: 230 }) })
-    expect(readNodes(doc).map((n) => [n.id, n.kind])).toEqual([
-      ['bottom', 'doc'],
-      ['top', 'postit'],
-    ])
-    expect(readNodes(doc)[1]).toMatchObject({ contentId: 'c1', x: 10, y: 20, w: 180, h: 150, mode: 'minimized' })
+describe('nodeModeSize', () => {
+  it('uses the size a node remembers for the mode, or the kind’s default', () => {
+    expect(nodeModeSize({ expanded_size: { w: 701, h: 510 } }, 'doc', 'expanded')).toEqual({ w: 701, h: 510 })
+    expect(nodeModeSize({}, 'doc', 'expanded')).toEqual({ w: 760, h: 600 })
   })
 
-  it('also reads string fields written as Text by other writers', () => {
-    const doc = boardWith({ plain: { ...node(), kind: 'doc', mode: 'expanded', z: 'a0', content_id: 'c2' } })
-    expect(readNodes(doc)[0]).toMatchObject({ kind: 'doc', mode: 'expanded', contentId: 'c2' })
-  })
-
-  it('reads the board title scalar', () => {
-    const doc = A.from<BoardDoc>({ meta: { title: scalar('My board') }, nodes: {}, connections: {} })
-    expect(boardTitle(doc)).toBe('My board')
-  })
-
-  it('skips malformed nodes instead of failing the whole board', () => {
-    const doc = boardWith({ ok: node(), bad: node({ kind: 'spaceship' }), worse: { x: 1 } })
-    expect(readNodes(doc).map((n) => n.id)).toEqual(['ok'])
+  it('ignores a remembered size that is not a positive width and height', () => {
+    expect(nodeModeSize({ minimized_size: { w: 0, h: 10 } }, 'postit', 'minimized')).toEqual({ w: 180, h: 150 })
+    expect(nodeModeSize({ minimized_size: 'big' }, 'postit', 'minimized')).toEqual({ w: 180, h: 150 })
+    expect(nodeModeSize({ minimized_size: null }, 'postit', 'minimized')).toEqual({ w: 180, h: 150 })
   })
 })
 
-describe('contentTitle', () => {
-  it('uses a doc title and a post-it first line', () => {
-    const doc = A.from<ContentDoc>({ kind: scalar('doc'), title: 'Launch checklist' })
-    const postit = A.from<ContentDoc>({ kind: scalar('postit'), text: 'First line\nsecond' })
-    expect(contentTitle(doc)).toBe('Launch checklist')
-    expect(contentTitle(postit)).toBe('First line')
+describe('stackKey', () => {
+  it('orders a new node above the top or below the bottom of the stack', () => {
+    const nodes = [node('a', 'a0'), node('b', 'a1')]
+    expect(stackKey(nodes, true) > 'a1').toBe(true)
+    expect(stackKey(nodes, false) < 'a0').toBe(true)
+    expect(stackKey([], true)).toBeTruthy()
+  })
+
+  it('refuses nodes whose order keys are invalid', () => {
+    expect(() => stackKey([node('bad', '!')], true)).toThrow(/invalid order keys/)
   })
 })

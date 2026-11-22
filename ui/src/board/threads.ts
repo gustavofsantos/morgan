@@ -1,5 +1,5 @@
 import { assign, setup } from 'xstate'
-import { readString, scalar, type ContentDoc } from './model'
+import { readString, scalar, type ContentDoc } from './content'
 import { uuidv7 } from './uuid'
 
 export type Anchor = { document: string; block?: string; quote?: string }

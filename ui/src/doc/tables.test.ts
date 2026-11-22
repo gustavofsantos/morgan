@@ -1,7 +1,7 @@
 import * as A from '@automerge/automerge/slim'
 import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
 import { beforeAll, expect, it } from 'vitest'
-import { scalar, type ContentDoc } from '../board/model'
+import { scalar, type ContentDoc } from '../board/content'
 import { addTableColumn, archiveTableRow, insertTableRow, moveTableRow, readTable, replaceTableCell } from './tables'
 
 beforeAll(() => A.initializeBase64Wasm(automergeWasmBase64))

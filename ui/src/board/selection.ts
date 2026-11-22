@@ -220,17 +220,3 @@ export const selectionMachine = setup({
     },
   },
 })
-
-/** Drop and nudge change positions in a single Automerge transaction. */
-export function moveBoardNodes(
-  nodes: Record<string, { x?: unknown; y?: unknown }>,
-  ids: readonly string[],
-  delta: Point,
-): void {
-  for (const id of ids) {
-    const node = nodes[id]
-    if (!node || typeof node.x !== 'number' || typeof node.y !== 'number') continue
-    node.x += delta.x
-    node.y += delta.y
-  }
-}

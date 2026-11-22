@@ -1,29 +1,30 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { sampleBoard } from '../stories/sampleBoard'
-import type { BoardReplicas } from './replicas'
+import { createSessionNode } from './boardEdits'
+import type { OpenBoard } from './openBoard'
 import { Board } from './Board'
 
 const meta = {
   title: 'Board/Board',
   component: Board,
-  parameters: { docs: { description: { component: 'The whole canvas: toolbar, nodes, connections and focus panel. Edits stay in the browser; nothing is saved.' } } },
-  loaders: [async () => ({ replicas: await sampleBoard() })],
-  render: (args, { loaded }) => <Board {...args} replicas={loaded.replicas as BoardReplicas} />,
+  parameters: { docs: { description: { component: 'The whole canvas: toolbar, nodes, connections and focus panel. Board edits go to the in-memory fake core; nothing is saved to disk.' } } },
+  loaders: [async () => ({ board: await sampleBoard() })],
+  render: (args, { loaded }) => <Board {...args} board={loaded.board as OpenBoard} />,
 } satisfies Meta<typeof Board>
 
 export default meta
 type Story = StoryObj<typeof meta>
 
-const unused = {} as BoardReplicas
+const unused = {} as OpenBoard
 
 /** Two documents and two notes, connected. Try V / H / D / C / N, wheel to zoom, Enter on a document. */
-export const Default: Story = { args: { replicas: unused, onGoHome: () => undefined } }
+export const Default: Story = { args: { board: unused, onGoHome: () => undefined } }
 
 /** The dot grid turned off, as the `canvas.grid` setting does. */
-export const NoGrid: Story = { args: { replicas: unused, grid: false } }
+export const NoGrid: Story = { args: { board: unused, grid: false } }
 
 /** The notice Home shows when a board could not be opened. */
-export const WithNotice: Story = { args: { replicas: unused, notice: 'That board is no longer available.' } }
+export const WithNotice: Story = { args: { board: unused, notice: 'That board is no longer available.' } }
 
 /**
  * An agent session is writing to the launch checklist (its block is outlined and labelled) and to the
@@ -31,7 +32,7 @@ export const WithNotice: Story = { args: { replicas: unused, notice: 'That board
  * block within 40 s, so the checklist shows its conflict card above the editor.
  */
 export const AgentWriting: Story = {
-  args: { replicas: unused },
+  args: { board: unused },
   parameters: {
     core: {
       writers: [
@@ -49,12 +50,12 @@ export const AgentWriting: Story = {
 
 /** Two session nodes show the resting Fold and its live surface deformation. */
 export const AgentOrbs: Story = {
-  args: { replicas: unused },
+  args: { board: unused },
   loaders: [async () => {
-    const replicas = await sampleBoard({ includeContent: false })
-    replicas.createSessionNode('stock-check', 220, 200)
-    replicas.createSessionNode('product-copy', 410, 200)
-    return { replicas }
+    const board = await sampleBoard({ includeContent: false })
+    createSessionNode(board, 'stock-check', { x: 220, y: 200 })
+    createSessionNode(board, 'product-copy', { x: 410, y: 200 })
+    return { board }
   }],
   parameters: {
     core: {
@@ -66,7 +67,7 @@ export const AgentOrbs: Story = {
   },
 }
 
-/** Waits for an element the board renders after its replicas load. */
+/** Waits for an element the board renders after it opens. */
 async function element(root: HTMLElement, selector: string): Promise<HTMLElement> {
   for (let tries = 0; tries < 100; tries++) {
     const found = root.querySelector<HTMLElement>(selector)
@@ -82,7 +83,7 @@ async function element(root: HTMLElement, selector: string): Promise<HTMLElement
  * caret and typing are untouched. No conflict: nobody else changed that block.
  */
 export const AgentWritingOpenDoc: Story = {
-  args: { replicas: unused },
+  args: { board: unused },
   parameters: {
     core: { writers: [{ session_id: 's1', doc_id: 'c-launch', target_id: 'c-launch-b1', writer_name: 'Ledger retry' }] },
   },

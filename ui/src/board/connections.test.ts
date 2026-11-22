@@ -1,7 +1,6 @@
 import { createActor } from 'xstate'
 import { expect, test } from 'vitest'
 import { connectionGeometry, connectionsMachine, nodesBounds } from './connections'
-import { readConnections, readNodes, scalar, type BoardDoc } from './model'
 
 test('connects different endpoints and drops transient state', () => {
   const actor = createActor(connectionsMachine).start()
@@ -37,18 +36,6 @@ test('keeps the label centered between rectangle boundaries after a resize and m
   expect(connectionGeometry({ x: 0, y: 0, w: 50, h: 10 }, { x: 120, y: 0, w: 20, h: 10 })).toEqual({
     start: { x: 50, y: 5 }, end: { x: 120, y: 5 }, middle: { x: 85, y: 5 },
   })
-})
-
-test('reads MCP scalar labels and skips edges whose endpoints are absent', () => {
-  const node = { kind: scalar('doc'), content_id: scalar('content'), x: 0, y: 0, w: 10, h: 10, z: scalar('a0'), mode: scalar('minimized') }
-  const doc: BoardDoc = {
-    meta: {}, nodes: { a: node, b: node },
-    connections: {
-      valid: { from_node: scalar('a'), to_node: scalar('b'), label: scalar('uses') },
-      missing: { from_node: scalar('a'), to_node: scalar('c') },
-    },
-  }
-  expect(readConnections(doc, readNodes(doc))).toEqual([{ id: 'valid', from: 'a', to: 'b', label: 'uses' }])
 })
 
 test('nodesBounds always includes the origin and every node', () => {

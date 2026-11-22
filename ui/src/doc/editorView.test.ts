@@ -1,7 +1,7 @@
 import * as A from '@automerge/automerge/slim'
 import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { scalar, type BoardDoc, type ContentDoc } from '../board/model'
+import { scalar, type ContentDoc } from '../board/content'
 import { BoardReplicas } from '../board/replicas'
 import { uuidv7 } from '../board/uuid'
 import { mountEditor } from './editorView'
@@ -13,12 +13,8 @@ afterEach(() => stops.splice(0).forEach((stop) => stop()))
 
 function setup() {
   const texts = ['alpha', 'beta']
-  const replicas = new BoardReplicas({
-    id: uuidv7(),
-    doc: A.from<BoardDoc>({ meta: { title: scalar('b') }, nodes: {}, connections: {} }),
-    contents: new Map<string, A.Doc<ContentDoc>>(),
-  })
-  const contentId = replicas.createContent('doc', 'Doc')
+  const replicas = new BoardReplicas({ id: uuidv7(), contents: new Map<string, A.Doc<ContentDoc>>() })
+  const contentId = replicas.createContent({ kind: 'doc', text: 'Doc' })
   replicas.changeContent(contentId, (doc) => {
     texts.forEach((text, i) => {
       doc.blocks![`b${i}`] = { order: scalar(`a${i}`), type: scalar('paragraph'), text }
@@ -46,9 +42,8 @@ describe('mountEditor', () => {
   it('ignores notifications that are not a new version of its doc', () => {
     const { replicas, element } = setup()
     const before = element.querySelector('p')
-    replicas.changeBoard((doc) => {
-      doc.meta.title = scalar('renamed')
-    })
+    const other = replicas.createContent({ kind: 'postit', text: 'Ask Priya' })
+    replicas.updatePostit(other, 'Ask Priya about gift notes')
     expect(element.querySelector('p')).toBe(before)
   })
 

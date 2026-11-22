@@ -1,0 +1,77 @@
+// The board edits as scene store patches (docs/data-model.md, "Board op log", Contract): pure
+// functions from what is on the board to the fields a batch sets. `null` unsets a field.
+import { NODE_SIZES, nodeModeSize, type BoardNode, type NodeKind, type NodeMode, type NodeSize } from './model'
+import type { Patch, SceneRecord } from './scene/types'
+
+type Point = { x: number; y: number }
+
+/** A new node record: a document, a post-it or a session placed at (x, y), minimized, at order `z`. */
+export type Placement = { id: string; kind: NodeKind; contentId: string; x: number; y: number; z: string; createdAt: number }
+
+export function placementPatch({ id, kind, contentId, x, y, z, createdAt }: Placement): Patch {
+  const { w, h } = NODE_SIZES[kind].minimized
+  return {
+    recordId: id,
+    recordType: 'node',
+    set: { kind, content_id: contentId, x, y, w, h, mode: 'minimized', z, created_at: createdAt },
+  }
+}
+
+/** A new connector between two nodes, bound by id. */
+export function connectorPatch(connector: { id: string; from: string; to: string; createdAt: number }): Patch {
+  return {
+    recordId: connector.id,
+    recordType: 'connector',
+    set: { from: { id: connector.from }, to: { id: connector.to }, created_at: connector.createdAt },
+  }
+}
+
+/** A connector's label; an empty label unsets it. */
+export const labelPatch = (id: string, label: string): Patch => ({ recordId: id, recordType: 'connector', set: { label: label || null } })
+
+/** Moves nodes by `delta`, one patch per node. */
+export const movePatches = (nodes: readonly BoardNode[], delta: Point): Patch[] =>
+  nodes.map((node) => ({ recordId: node.id, recordType: 'node', set: { x: node.x + delta.x, y: node.y + delta.y } }))
+
+const isMode = (value: unknown): value is NodeMode => value === 'minimized' || value === 'expanded'
+const isKind = (value: unknown): value is NodeKind => value === 'doc' || value === 'postit' || value === 'session'
+
+/**
+ * A resize made in `mode`: the node remembers the size for that mode, and takes it now only if it
+ * is still in that mode (a peer may have toggled the mode while the person was dragging).
+ */
+export function resizePatch(record: SceneRecord | undefined, mode: NodeMode, size: NodeSize): Patch | undefined {
+  if (record?.type !== 'node') return undefined
+  const set: Record<string, unknown> = { [`${mode}_size`]: { w: size.w, h: size.h } }
+  if (record.fields.mode === mode) Object.assign(set, { w: size.w, h: size.h })
+  return { recordId: record.id, recordType: 'node', set }
+}
+
+/**
+ * Toggles a node between minimized and expanded. The size it leaves is remembered when it differs
+ * from that mode's size; it takes the other mode's remembered (or default) size. A session node has
+ * one size, so it is left alone.
+ */
+export function toggleModePatch(record: SceneRecord | undefined): Patch | undefined {
+  if (record?.type !== 'node') return undefined
+  const { fields } = record
+  if (!isKind(fields.kind) || fields.kind === 'session' || !isMode(fields.mode)) return undefined
+  const next: NodeMode = fields.mode === 'minimized' ? 'expanded' : 'minimized'
+  const size = nodeModeSize(fields, fields.kind, next)
+  const current = nodeModeSize(fields, fields.kind, fields.mode)
+  const set: Record<string, unknown> = { mode: next, w: size.w, h: size.h }
+  if (fields.w !== current.w || fields.h !== current.h) set[`${fields.mode}_size`] = { w: fields.w, h: fields.h }
+  return { recordId: record.id, recordType: 'node', set }
+}
+
+/** Sets or clears `archived_at` on records (nodes and connectors). */
+export function archivePatches(records: readonly SceneRecord[], at: number | null): Patch[] {
+  return records.map((record) => ({ recordId: record.id, recordType: record.type, set: { archived_at: at } }))
+}
+
+/** Points every node that shows `contentId` at `kind` (a post-it promoted to a document). */
+export function kindPatches(records: readonly SceneRecord[], contentId: string, kind: NodeKind): Patch[] {
+  return records
+    .filter((record) => record.type === 'node' && record.fields.content_id === contentId && record.fields.kind !== kind)
+    .map((record) => ({ recordId: record.id, recordType: 'node', set: { kind } }))
+}

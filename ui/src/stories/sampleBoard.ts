@@ -1,13 +1,19 @@
-// A small board for stories, built as the app builds one: an Automerge board doc, one content doc per
-// node, and `BoardReplicas` over them. Nothing here touches the core. The sample ids match the
-// fake core's library (fakeTransport.ts), so tags and placements line up.
+// A small board for stories, built as the app opens one: the board's records (as
+// `open_board_records` returns them), one Automerge content doc per node, and an open board over
+// them. Edits write to the fake core (fakeTransport.ts). The sample ids match the fake core's
+// library, so tags and placements line up.
 import { A, automergeReady } from '../board/automerge'
 import { keyBetween } from '../board/fractional'
-import { NODE_SIZES, scalar, type BoardDoc, type ContentDoc, type ContentKind, type NodeMode } from '../board/model'
+import { scalar, type ContentDoc, type ContentKind } from '../board/content'
+import { NODE_SIZES, type NodeMode } from '../board/model'
+import { createOpenBoard, type OpenBoard } from '../board/openBoard'
 import { BoardReplicas } from '../board/replicas'
+import type { RecordSnapshot } from '../board/scene/types'
 
 type SampleBlock = { type?: 'paragraph' | 'heading' | 'list_item' | 'quote' | 'callout'; text: string; level?: number }
 type SampleNode = { id: string; kind: ContentKind; x: number; y: number; mode?: NodeMode; title?: string; text?: string; blocks?: SampleBlock[] }
+
+export const SAMPLE_BOARD_ID = 'b-launch'
 
 const NODES: SampleNode[] = [
   {
@@ -43,21 +49,26 @@ function contentDoc(node: SampleNode): A.Doc<ContentDoc> {
   return A.from<ContentDoc>({ kind: scalar('doc'), created_at: Date.now(), title: node.title ?? '', blocks, threads: {}, tag_ids: [] })
 }
 
-/** The sample board's replicas. Waits for the Automerge WASM, as opening a board does. */
-export async function sampleBoard({ includeContent = true } = {}): Promise<BoardReplicas> {
-  await automergeReady
-  const contents = new Map<string, A.Doc<ContentDoc>>()
+/** The sample board's records: the board itself, a node per sample node, and the connectors. */
+export function sampleRecords({ includeContent = true } = {}): RecordSnapshot {
+  const records: RecordSnapshot = { [SAMPLE_BOARD_ID]: { type: 'board', title: 'Summer sale launch', pinned: true, tag_ids: [] } }
   let z: string | null = null
-  const nodes: BoardDoc['nodes'] = {}
   for (const node of includeContent ? NODES : []) {
-    contents.set(node.id, contentDoc(node))
     z = keyBetween(z, null) as string
     const mode = node.mode ?? 'minimized'
     const { w, h } = NODE_SIZES[node.kind][mode]
-    nodes[`node-${node.id}`] = { kind: scalar(node.kind), content_id: scalar(node.id), x: node.x, y: node.y, w, h, mode: scalar(mode), z: scalar(z), created_at: Date.now() }
+    records[`node-${node.id}`] = { type: 'node', kind: node.kind, content_id: node.id, x: node.x, y: node.y, w, h, mode, z, created_at: Date.now() }
   }
-  const connections: BoardDoc['connections'] = {}
-  for (const [index, [from, to]] of (includeContent ? CONNECTIONS : []).entries()) connections[`edge-${index}`] = { from_node: scalar(`node-${from}`), to_node: scalar(`node-${to}`) }
-  const doc = A.from<BoardDoc>({ meta: { title: scalar('Summer sale launch') }, nodes, connections })
-  return new BoardReplicas({ id: 'b-launch', doc, contents })
+  for (const [index, [from, to]] of (includeContent ? CONNECTIONS : []).entries()) {
+    records[`edge-${index}`] = { type: 'connector', from: { id: `node-${from}` }, to: { id: `node-${to}` } }
+  }
+  return records
+}
+
+/** The sample board, open. Waits for the Automerge WASM, as opening a board does. */
+export async function sampleBoard({ includeContent = true } = {}): Promise<OpenBoard> {
+  await automergeReady
+  const contents = new Map((includeContent ? NODES : []).map((node) => [node.id, contentDoc(node)]))
+  const replicas = new BoardReplicas({ id: SAMPLE_BOARD_ID, contents })
+  return createOpenBoard({ replicas, records: sampleRecords({ includeContent }), cursor: 0 })
 }

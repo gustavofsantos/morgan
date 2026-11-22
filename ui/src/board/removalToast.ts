@@ -1,9 +1,10 @@
-// The "Note deleted · Undo" toast after a removal on the board, and what ⌘Z restores. It keeps the
-// last removal after the toast hides, so ⌘Z still restores it after other edits. Restoring is the
-// caller's job (replicas.restore); this machine only remembers what to restore and when to hide.
+// The "Note deleted · Undo" toast after a removal on the board, and what its Undo restores: exactly
+// that removal, even after other edits. ⌘Z undoes the last board edit through the scene store's
+// history, and hides the toast when that edit was the removal. Restoring is the caller's job
+// (boardEdits.restore); this machine only remembers what to restore and when to hide.
 import { assign, setup } from 'xstate'
 import type { NodeKind } from './model'
-import type { Removal } from './replicas'
+import type { Removal } from './boardEdits'
 
 /** How long the toast stays up. */
 export const TOAST_MS = 8000

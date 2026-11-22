@@ -1,6 +1,5 @@
-// Derives the DOM board's nodes and connections (model.ts) from scene records, so the existing board
-// can read the scene store at cutover. Mirrors `readNodes` and `readConnections` in model.ts: archived
-// or malformed entries are skipped, not fatal, and a connector counts only between two visible nodes.
+// Derives the DOM board's nodes and connections (model.ts) from scene records. Archived or malformed
+// entries are skipped, not fatal, and a connector counts only between two visible nodes.
 import { isOrderKey } from '../fractional'
 import type { BoardConnection, BoardNode, NodeKind, NodeMode } from '../model'
 import type { SceneRecord } from './types'
@@ -29,12 +28,24 @@ function byDrawingOrder(a: BoardNode, b: BoardNode): number {
   return a.id < b.id ? -1 : 1
 }
 
-/** The board's visible nodes in drawing order (by `z`, then id), as `readNodes` returns them. */
-export function sceneNodes(records: readonly SceneRecord[]): BoardNode[] {
-  return records.flatMap((record) => nodeOf(record) ?? []).toSorted(byDrawingOrder)
+/** Derived nodes by record object. A record is replaced on every change, so an unchanged record keeps its node object. */
+export type NodeCache = WeakMap<SceneRecord, BoardNode | null>
+
+function cachedNode(record: SceneRecord, cache: NodeCache | undefined): BoardNode | undefined {
+  if (!cache) return nodeOf(record)
+  const known = cache.get(record)
+  if (known !== undefined) return known ?? undefined
+  const node = nodeOf(record)
+  cache.set(record, node ?? null)
+  return node
 }
 
-/** The connectors between two of `nodes`, as `readConnections` returns them. */
+/** The board's visible nodes in drawing order (by `z`, then id). With a cache, unchanged records give the same node objects. */
+export function sceneNodes(records: readonly SceneRecord[], cache?: NodeCache): BoardNode[] {
+  return records.flatMap((record) => cachedNode(record, cache) ?? []).toSorted(byDrawingOrder)
+}
+
+/** The connectors between two of `nodes`. */
 export function sceneConnections(records: readonly SceneRecord[], nodes: readonly BoardNode[]): BoardConnection[] {
   const visible = new Set(nodes.map((node) => node.id))
   const connections: BoardConnection[] = []

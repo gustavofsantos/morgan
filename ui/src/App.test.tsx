@@ -3,8 +3,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import * as A from '@automerge/automerge/slim'
 import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
 import App from './App'
-import { toBase64 } from './board/base64'
-import { scalar, type BoardDoc } from './board/model'
 import { settingsState } from './settings/fixtures'
 
 const tauri = vi.hoisted(() => ({ inside: true, invoke: vi.fn() }))
@@ -22,9 +20,9 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+/** The board's records as `open_board_records` (and `open_default_board`) return them. */
 function snapshot() {
-  const board = A.from<BoardDoc>({ meta: { title: scalar('Loaded board') }, nodes: {}, connections: {} })
-  return { boardId: 'b1', board: toBase64(A.save(board)), contents: {}, cursor: 3 }
+  return { boardId: 'b1', records: { b1: { type: 'board', title: 'Loaded board' } }, contents: {}, cursor: 3 }
 }
 
 describe('App', () => {
@@ -52,15 +50,18 @@ describe('App', () => {
   it('opens the board, saves local changes, and polls for changes from the MCP server', async () => {
     tauri.invoke.mockImplementation(async (command: string) => {
       if (command === 'open_default_board') return snapshot()
-      if (command === 'poll_board_changes') return { cursor: 4, docs: [] }
+      if (command === 'poll_board_changes') return { cursor: 4, docs: [], ops: [] }
       return undefined
     })
     render(<App />)
     await screen.findByText('Loaded board')
-    // Saving: place a post-it with the keyboard and click.
+    // Saving: place a post-it with the keyboard and click. Its content is saved before the batch that places it.
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n' }))
     screen.getByRole('main').click()
-    await waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith('save_changes', expect.anything()), { timeout: 2000 })
+    await waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith('write_board_ops', expect.objectContaining({ boardId: 'b1' })), { timeout: 2000 })
+    const commands = tauri.invoke.mock.calls.map(([command]) => command as string)
+    expect(commands.indexOf('save_changes')).toBeGreaterThanOrEqual(0)
+    expect(commands.indexOf('save_changes')).toBeLessThan(commands.indexOf('write_board_ops'))
     await waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith('poll_board_changes', { boardId: 'b1', cursor: 3 }), { timeout: 2000 })
   })
 
@@ -68,7 +69,7 @@ describe('App', () => {
     tauri.invoke.mockImplementation(async (command: string) => {
       if (command === 'open_default_board') return snapshot()
       if (command === 'save_changes') throw new Error('locked')
-      return { cursor: 3, docs: [] }
+      return { cursor: 3, docs: [], ops: [] }
     })
     render(<App />)
     await screen.findByText('Loaded board')
@@ -81,7 +82,7 @@ describe('App', () => {
     const opened = (settings = settingsState(), polled: unknown = null) =>
       tauri.invoke.mockImplementation(async (command: string) => {
         if (command === 'open_default_board') return snapshot()
-        if (command === 'poll_board_changes') return { cursor: 3, docs: [] }
+        if (command === 'poll_board_changes') return { cursor: 3, docs: [], ops: [] }
         if (command === 'read_settings') return settings
         if (command === 'poll_settings') return polled
         return undefined
@@ -135,8 +136,8 @@ describe('App', () => {
     const opened = () =>
       tauri.invoke.mockImplementation(async (command: string) => {
         if (command === 'open_default_board') return snapshot()
-        if (command === 'open_board') return snapshot()
-        if (command === 'poll_board_changes') return { cursor: 3, docs: [] }
+        if (command === 'open_board_records') return snapshot()
+        if (command === 'poll_board_changes') return { cursor: 3, docs: [], ops: [] }
         if (command === 'list_boards') return listed
         if (command === 'tags_tree') return []
         if (command === 'untagged_items') return []
@@ -151,7 +152,7 @@ describe('App', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Whiteboards' }))
       expect(await screen.findByRole('heading', { name: 'All whiteboards' })).toBeTruthy()
       fireEvent.click(await screen.findByRole('button', { name: /^Loaded board/ }))
-      await waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith('open_board', { boardId: 'b1' }))
+      await waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith('open_board_records', { boardId: 'b1' }))
       expect(await screen.findByText('Loaded board')).toBeTruthy()
       expect(screen.queryByRole('heading', { name: 'All whiteboards' })).toBeNull()
     })

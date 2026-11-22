@@ -1,0 +1,135 @@
+// The person's board edits: each is one scene store batch (one undo step), plus the content docs
+// it creates or archives. Board records change only through `scene.applyLocal`; content docs stay
+// Automerge replicas.
+import type { ContentKind } from './content'
+import { keyBetween } from './fractional'
+import { stackKey, type NodeMode, type NodeSize } from './model'
+import type { OpenBoard } from './openBoard'
+import {
+  archivePatches, connectorPatch, kindPatches, labelPatch, movePatches, placementPatch, resizePatch, toggleModePatch,
+} from './boardPatches'
+import type { SceneRecord } from './scene/types'
+import { uuidv7 } from './uuid'
+
+export type Board = Pick<OpenBoard, 'scene' | 'replicas' | 'view'>
+
+/** What one `archive` call removed: node and connector ids, and the note contents archived with them. */
+export type Removal = { nodes: string[]; connections: string[]; notes: string[] }
+
+type At = { x: number; y: number }
+
+/** Creates the content docs and their nodes in one batch, stacked on top in the given order. Returns the node ids. */
+export function placeContents(board: Board, items: readonly (At & { kind: ContentKind })[]): string[] {
+  const createdAt = Date.now()
+  let z: string | null = stackKey(board.view.getSnapshot().nodes, true)
+  const patches = items.map(({ kind, x, y }) => {
+    const id = uuidv7(createdAt)
+    const contentId = board.replicas.createContent({ kind, id: uuidv7(createdAt), createdAt })
+    const patch = placementPatch({ id, kind, contentId, x, y, z: z as string, createdAt })
+    z = keyBetween(z, null) ?? null
+    return patch
+  })
+  board.scene.applyLocal(patches)
+  return patches.map((patch) => patch.recordId)
+}
+
+/** Creates a document or post-it and its node together. */
+export const createNode = (board: Board, kind: ContentKind, at: At): string => placeContents(board, [{ kind, ...at }])[0]
+
+/** Places an existing session on the board. A session node has no content doc. */
+export function createSessionNode(board: Board, sessionId: string, at: At): string {
+  const createdAt = Date.now()
+  const id = uuidv7(createdAt)
+  const z = stackKey(board.view.getSnapshot().nodes, true)
+  board.scene.applyLocal([placementPatch({ id, kind: 'session', contentId: sessionId, ...at, z, createdAt })])
+  return id
+}
+
+/** Connects two nodes on the board. Returns the connector id, or undefined when they cannot be connected. */
+export function createConnection(board: Board, from: string, to: string): string | undefined {
+  const view = board.view.getSnapshot()
+  if (from === to || !view.node(from) || !view.node(to)) return undefined
+  const id = uuidv7()
+  board.scene.applyLocal([connectorPatch({ id, from, to, createdAt: Date.now() })])
+  return id
+}
+
+export function labelConnection(board: Board, id: string, label: string): void {
+  if (board.scene.get(id)?.type !== 'connector') return
+  board.scene.applyLocal([labelPatch(id, label)])
+}
+
+/** Drop and nudge: every moved node in one batch. */
+export function moveNodes(board: Board, ids: readonly string[], delta: At): void {
+  const view = board.view.getSnapshot()
+  board.scene.applyLocal(movePatches(ids.flatMap((id) => view.node(id) ?? []), delta))
+}
+
+export function resizeNode(board: Board, id: string, change: { mode: NodeMode; size: NodeSize }): void {
+  const patch = resizePatch(board.scene.get(id), change.mode, change.size)
+  if (patch) board.scene.applyLocal([patch])
+}
+
+export function toggleNodeMode(board: Board, id: string): void {
+  const patch = toggleModePatch(board.scene.get(id))
+  if (patch) board.scene.applyLocal([patch])
+}
+
+/** Converts a post-it to a document in place: its content, then every node on this board that shows it. */
+export function promotePostit(board: Board, contentId: string): void {
+  if (!board.replicas.promotePostit(contentId)) return
+  board.scene.applyLocal(kindPatches(board.scene.records(), contentId, 'doc'))
+}
+
+const active = (record: SceneRecord | undefined): record is SceneRecord => record !== undefined && record.fields.archived_at == null
+
+/** Post-it contents that no visible node shows any more, and that are here and not archived. */
+function orphanedNotes(board: Board, contentIds: Iterable<string>): string[] {
+  const shown = new Set(board.view.getSnapshot().nodes.map((node) => node.contentId))
+  return [...new Set(contentIds)].filter((id) => !shown.has(id) && board.replicas.snapshot().contents.has(id) && !board.replicas.isArchived(id))
+}
+
+const noteContent = (record: SceneRecord): string | undefined =>
+  record.type === 'node' && record.fields.kind === 'postit' && typeof record.fields.content_id === 'string' ? record.fields.content_id : undefined
+
+/**
+ * Removes nodes and connectors from the board: sets `archived_at` on them in one batch. A note
+ * lives on this board, so a removed note's content is archived too, unless another visible node
+ * here still shows it. Documents stay in the library. Returns exactly what changed, for `restore`;
+ * null when nothing did.
+ */
+export function archive(board: Board, nodeIds: readonly string[], connectionIds: readonly string[]): Removal | null {
+  const nodes = nodeIds.map((id) => board.scene.get(id)).filter((record) => active(record) && record.type === 'node') as SceneRecord[]
+  const connectors = connectionIds.map((id) => board.scene.get(id)).filter((record) => active(record) && record.type === 'connector') as SceneRecord[]
+  if (nodes.length === 0 && connectors.length === 0) return null
+  const at = Date.now()
+  board.scene.applyLocal(archivePatches([...nodes, ...connectors], at))
+  const notes = orphanedNotes(board, nodes.flatMap((record) => noteContent(record) ?? []))
+  board.replicas.archiveContents(notes, at)
+  return { nodes: nodes.map((record) => record.id), connections: connectors.map((record) => record.id), notes }
+}
+
+/** Puts back exactly what `archive` removed, as a new batch. Later edits elsewhere are kept. */
+export function restore(board: Board, removal: Removal): void {
+  const records = [...removal.nodes, ...removal.connections].map((id) => board.scene.get(id)).filter((record) => record?.fields.archived_at != null) as SceneRecord[]
+  board.scene.applyLocal(archivePatches(records, null))
+  board.replicas.restoreContents(removal.notes)
+}
+
+/**
+ * After undo or redo: a note's content follows its node. A post-it node that came back gets its
+ * content back; one that went away archives its content when no other visible node shows it.
+ */
+export function followNotes(board: Board, touched: Iterable<string>): void {
+  const back: string[] = []
+  const gone: string[] = []
+  for (const id of touched) {
+    const record = board.scene.get(id)
+    const content = record && noteContent(record)
+    if (!content) continue
+    if (active(record)) back.push(content)
+    else gone.push(content)
+  }
+  board.replicas.restoreContents(back)
+  board.replicas.archiveContents(orphanedNotes(board, gone), Date.now())
+}

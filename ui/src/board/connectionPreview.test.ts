@@ -1,61 +1,56 @@
-import * as A from '@automerge/automerge/slim'
-import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import type { BoardView } from './boardView'
 import { connectionPainter } from './connectionPreview'
-import { scalar, type BoardDoc } from './model'
+import type { BoardNode } from './model'
 
-beforeAll(() => A.initializeBase64Wasm(automergeWasmBase64))
+const node = (id: string, x: number, y: number): BoardNode => ({ id, kind: 'doc', contentId: 'c', x, y, w: 100, h: 100, mode: 'minimized', z: 'a0' })
 
-const node = (x: number, y: number) => ({
-  kind: scalar('doc'), content_id: scalar('c'), x, y, w: 100, h: 100, mode: scalar('minimized'), z: scalar('a0'),
-})
+function viewOf(nodes: BoardNode[]): BoardView {
+  return { nodes, edges: [{ id: 'e', from: 'a', to: 'b', label: '' }], title: '', node: (id) => nodes.find((item) => item.id === id) }
+}
 
 function setup() {
-  const doc = A.from<BoardDoc>({
-    meta: { title: scalar('b') },
-    nodes: { a: node(0, 0), b: { ...node(300, 0), z: scalar('a1') } },
-    connections: { e: { from_node: scalar('a'), to_node: scalar('b') } },
-  })
+  const view = viewOf([node('a', 0, 0), { ...node('b', 300, 0), z: 'a1' }])
   const world = document.createElement('div')
   world.innerHTML = `<g data-edge-id="e"><line></line><line></line></g><div data-edge-chip="e"></div><line data-edge-draft></line>`
   const line = world.querySelector('line')!
-  return { doc, world, line, chip: world.querySelector<HTMLElement>('[data-edge-chip]')!, draftLine: world.querySelector('[data-edge-draft]')!, paint: connectionPainter(world) }
+  return { view, world, line, chip: world.querySelector<HTMLElement>('[data-edge-chip]')!, draftLine: world.querySelector('[data-edge-draft]')!, paint: connectionPainter(world) }
 }
 
 describe('connection painter', () => {
   it('does nothing when idle', () => {
-    const { doc, line, paint } = setup()
-    paint(doc, null, null, null)
+    const { view, line, paint } = setup()
+    paint(view, null, null, null)
     expect(line.getAttribute('x1')).toBeNull()
   })
 
   it('follows a dragged node and its label chip in the same frame', () => {
-    const { doc, line, chip, paint } = setup()
-    paint(doc, { ids: ['a'], offset: { x: 0, y: 200 } }, null, null)
+    const { view, line, chip, paint } = setup()
+    paint(view, { ids: ['a'], offset: { x: 0, y: 200 } }, null, null)
     expect(Number(line.getAttribute('y1'))).toBeGreaterThan(100)
     expect(chip.style.top).not.toBe('')
   })
 
   it('follows a resized node, then settles when the gesture ends', () => {
-    const { doc, line, paint } = setup()
-    paint(doc, null, { id: 'b', w: 100, h: 400 }, null)
+    const { view, line, paint } = setup()
+    paint(view, null, { id: 'b', w: 100, h: 400 }, null)
     const during = line.getAttribute('y2')
-    paint(doc, null, null, null)
+    paint(view, null, null, null)
     expect(line.getAttribute('y2')).not.toBe(during)
   })
 
   it('shows and hides the draft line while connecting', () => {
-    const { doc, draftLine, paint } = setup()
-    paint(doc, null, null, { from: 'a', point: { x: 500, y: 500 } })
+    const { view, draftLine, paint } = setup()
+    paint(view, null, null, { from: 'a', point: { x: 500, y: 500 } })
     expect(draftLine.getAttribute('visibility')).toBe('visible')
     expect(draftLine.getAttribute('x2')).toBe('500')
-    paint(doc, null, null, null)
+    paint(view, null, null, null)
     expect(draftLine.getAttribute('visibility')).toBe('hidden')
   })
 
   it('hides the draft when its source node is gone', () => {
-    const { doc, draftLine, paint } = setup()
-    paint(doc, null, null, { from: 'missing', point: { x: 1, y: 1 } })
+    const { view, draftLine, paint } = setup()
+    paint(view, null, null, { from: 'missing', point: { x: 1, y: 1 } })
     expect(draftLine.getAttribute('visibility')).toBe('hidden')
   })
 })

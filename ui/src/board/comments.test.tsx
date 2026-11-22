@@ -3,10 +3,10 @@ import * as A from '@automerge/automerge/slim'
 import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Board } from './Board'
-import { readNodes, scalar, type BoardDoc } from './model'
-import { BoardReplicas } from './replicas'
+import { createNode } from './boardEdits'
+import { scalar } from './content'
 import { addThread, readThreads } from './threads'
-import { uuidv7 } from './uuid'
+import { testBoard } from '../test/openBoard'
 
 vi.mock('./automerge', () => import('../test/automergeMock'))
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => undefined), isTauri: () => true }))
@@ -15,12 +15,12 @@ afterEach(cleanup)
 
 describe('comments in document focus', () => {
   it('posts, replies, resolves and reopens a document thread', () => {
-    const board = A.from<BoardDoc>({ meta: { title: scalar('Board') }, nodes: {}, connections: {} })
-    const replicas = new BoardReplicas({ id: uuidv7(), doc: board, contents: new Map() })
-    replicas.createNode('doc', 20, 20)
-    const node = readNodes(replicas.snapshot().doc)[0]
+    const board = testBoard({ title: 'Board' })
+    const { replicas } = board
+    createNode(board, 'doc', { x: 20, y: 20 })
+    const node = board.view.getSnapshot().nodes[0]
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 1 })
-    render(<Board replicas={replicas} />)
+    render(<Board board={board} />)
     fireEvent.doubleClick(screen.getByRole('article', { name: 'Untitled document' }))
     fireEvent.click(screen.getByRole('button', { name: 'Comments · 0' }))
     fireEvent.click(screen.getByRole('button', { name: 'Comment on the whole document' }))
@@ -40,15 +40,16 @@ describe('comments in document focus', () => {
   })
 
   it('shows an existing quote anchor and opens its thread from the marker', () => {
-    const replicas = new BoardReplicas({ id: uuidv7(), doc: A.from<BoardDoc>({ meta: {}, nodes: {}, connections: {} }), contents: new Map() })
-    replicas.createNode('doc', 20, 20)
-    const node = readNodes(replicas.snapshot().doc)[0]
+    const board = testBoard({ title: '' })
+    const { replicas } = board
+    createNode(board, 'doc', { x: 20, y: 20 })
+    const node = board.view.getSnapshot().nodes[0]
     replicas.changeContent(node.contentId, (doc) => {
       doc.blocks!.b = { order: scalar('a0'), type: scalar('paragraph'), text: 'The quoted words' }
       addThread(doc, { document: node.contentId, block: 'b', quote: 'quoted' }, { label: 'Text', location: 'Title', excerpt: 'The quoted words' }, 'Maya: check this price')
     })
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 1 })
-    render(<Board replicas={replicas} />)
+    render(<Board board={board} />)
     fireEvent.doubleClick(screen.getByRole('article', { name: 'Untitled document' }))
     expect(document.querySelector('.comment-quote')?.textContent).toBe('quoted')
     fireEvent.click(screen.getByRole('button', { name: '1 comments' }))
@@ -57,12 +58,13 @@ describe('comments in document focus', () => {
   })
 
   it('creates a block thread and retains its context if the block is archived', () => {
-    const replicas = new BoardReplicas({ id: uuidv7(), doc: A.from<BoardDoc>({ meta: {}, nodes: {}, connections: {} }), contents: new Map() })
-    replicas.createNode('doc', 20, 20)
-    const node = readNodes(replicas.snapshot().doc)[0]
+    const board = testBoard({ title: '' })
+    const { replicas } = board
+    createNode(board, 'doc', { x: 20, y: 20 })
+    const node = board.view.getSnapshot().nodes[0]
     replicas.changeContent(node.contentId, (doc) => { doc.blocks!.b = { order: scalar('a0'), type: scalar('paragraph'), text: 'The target' } })
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 1 })
-    render(<Board replicas={replicas} />)
+    render(<Board board={board} />)
     fireEvent.doubleClick(screen.getByRole('article', { name: 'Untitled document' }))
     fireEvent.click(screen.getByRole('button', { name: 'Comments · 0' }))
     fireEvent.click(screen.getByRole('button', { name: 'Select a target' }))

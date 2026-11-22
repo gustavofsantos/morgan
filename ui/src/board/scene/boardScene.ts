@@ -1,21 +1,21 @@
-// The scene store wired to the core for one board: open its records, write our batches, and poll the
-// ops that others wrote. Only this file and the scene's `core.ts` calls connect the two.
-import { openBoardRecords, pollBoardChanges, writeBoardOps } from '../core'
-import { createSceneStore, type SceneStore } from './store'
+// An open board wired to the core: open its records and content docs, and poll what others wrote.
+// One poll feeds both sides under one cursor (the scene store's): content doc changes go to the
+// replicas, board ops to the scene store. Our own batches go out through the board's save queue.
+import { openBoardRecords, openDefaultBoard, pollBoardChanges } from '../core'
+import { fromBase64 } from '../base64'
+import { createOpenBoard, type OpenBoard } from '../openBoard'
+import { loadReplicas } from '../loadReplicas'
 
-/** Opens a board's records into a new scene store. Our batches go to the core as `write_board_ops`. */
-export async function openBoardScene(boardId: string, onRejected?: (batchId: string, error: unknown) => void): Promise<SceneStore> {
-  const opened = await openBoardRecords(boardId)
-  const store = createSceneStore({
-    write: (batch) => writeBoardOps(boardId, batch.batchId, batch.ops),
-    onRejected,
-  })
-  store.load(opened.records, opened.cursor)
-  return store
+/** Opens a board's records and content docs; the launch board when `boardId` is null. */
+export async function openBoardScene(boardId: string | null): Promise<OpenBoard> {
+  const opened = boardId === null ? await openDefaultBoard() : await openBoardRecords(boardId)
+  const replicas = await loadReplicas(opened.boardId, opened.contents)
+  return createOpenBoard({ replicas, records: opened.records, cursor: opened.cursor })
 }
 
-/** One poll: applies the ops written since the store's cursor. Throws when the core is unreachable; the cursor stays put. */
-export async function pollBoardScene(boardId: string, store: SceneStore): Promise<void> {
-  const update = await pollBoardChanges(boardId, store.cursor)
-  store.applyRemote(update.ops, update.cursor)
+/** One poll: applies the content changes and ops written since the board's cursor. Throws when the core is unreachable; the cursor stays put. */
+export async function pollBoardScene(board: OpenBoard): Promise<void> {
+  const update = await pollBoardChanges(board.id, board.scene.cursor)
+  board.replicas.receive(update.docs.map(({ docId, changes }) => ({ docId, bytes: fromBase64(changes) })))
+  board.scene.applyRemote(update.ops, update.cursor)
 }

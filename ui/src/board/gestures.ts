@@ -1,8 +1,8 @@
 import type { ActorRefFrom } from 'xstate'
 import { connectionPainter } from './connectionPreview'
 import type { connectionsMachine } from './connections'
-import { NODE_SIZES, readNode, readNodes } from './model'
-import type { BoardReplicas } from './replicas'
+import { NODE_SIZES } from './model'
+import type { OpenBoard } from './openBoard'
 import type { removalToastMachine } from './removalToast'
 import type { selectionMachine } from './selection'
 import { isCreationTool, screenToWorld, type viewportMachine, type Tool } from './viewport'
@@ -25,13 +25,14 @@ export type Machines = {
   actor: ActorRefFrom<typeof viewportMachine>
   selection: ActorRefFrom<typeof selectionMachine>
   connections: ActorRefFrom<typeof connectionsMachine>
-  replicas: BoardReplicas
+  /** The open board: its scene store (records), content replicas and view. */
+  board: OpenBoard
   /** The undo toast and ⌘Z memory for removals. */
   removals: ActorRefFrom<typeof removalToastMachine>
 }
 
 /** Routes board gestures and paints their intermediate positions directly to the DOM. Returns the cleanup. */
-export function bindViewport(board: HTMLElement, { actor, selection, connections, replicas }: Machines): () => void {
+export function bindViewport(board: HTMLElement, { actor, selection, connections, board: open }: Machines): () => void {
   const world = board.querySelector<HTMLElement>('.board__world')
   const ghost = board.querySelector<HTMLElement>('.board__ghost')
   const marquee = board.querySelector<HTMLElement>('.board__marquee')
@@ -106,7 +107,7 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
       marquee.style.height = `${bounds.h}px`
     }
     const { ids, offset } = snapshot.context
-    paintConnections(replicas.snapshot().doc, dragging ? { ids, offset } : null, resize, connections.getSnapshot().context.draft)
+    paintConnections(open.view.getSnapshot(), dragging ? { ids, offset } : null, resize, connections.getSnapshot().context.draft)
   }
   paintViewport()
   const schedulePaint = () => {
@@ -167,11 +168,11 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
       const point = selectionPoint(position)
       if (node?.dataset.nodeId) {
         const handle = event.target.closest('[data-resize-handle]')
-        const resize = handle ? readNode(replicas.snapshot().doc, node.dataset.nodeId) : null
+        const resize = handle ? open.view.getSnapshot().node(node.dataset.nodeId) : undefined
         if (resize) selection.send({ type: 'PRESS_RESIZE', point, node: resize })
         else selection.send({ type: 'PRESS_NODE', point, id: node.dataset.nodeId, shift: event.shiftKey })
       } else {
-        const nodes = event.shiftKey ? readNodes(replicas.snapshot().doc) : undefined
+        const nodes = event.shiftKey ? open.view.getSnapshot().nodes : undefined
         selection.send({ type: 'PRESS_CANVAS', point, nodes })
       }
     }

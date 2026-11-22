@@ -1,17 +1,19 @@
 import { createSession } from '../session/sessionCore'
-import { moveBoardNodes } from './selection'
-import { readConnections, readNode, readNodes } from './model'
-import { archiveCommand, enterCommand, renameCommand, type BoardState, type Command, type KeyFacts } from './commandRules'
+import { archiveCommand, enterCommand, historyCommand, renameCommand, type BoardState, type Command, type KeyFacts } from './commandRules'
+import {
+  archive, createConnection, createNode, createSessionNode, followNotes, moveNodes, promotePostit, resizeNode, restore, toggleNodeMode,
+} from './boardEdits'
+import type { MenuAction } from './contextMenu'
 import type { Machines } from './gestures'
 import { removalMessage } from './removalToast'
 
-export function bindPlacement({ actor, selection, connections, replicas }: Machines): () => void {
+export function bindPlacement({ actor, selection, connections, board }: Machines): () => void {
   const create = actor.on('placeNode', ({ kind, x, y }) => {
     if (kind === 'session') {
-      // The session is created in the store first; its node goes through the board doc like any node.
+      // The session is created in the store first; its node is a board record like any node.
       void createSession('').then(
         (session) => {
-          const id = replicas.createSessionNode(session.id, x, y)
+          const id = createSessionNode(board, session.id, { x, y })
           connections.send({ type: 'CLEAR' })
           selection.send({ type: 'NODE_CREATED', id, kind })
         },
@@ -19,19 +21,18 @@ export function bindPlacement({ actor, selection, connections, replicas }: Machi
       )
       return
     }
-    const id = replicas.createNode(kind, x, y)
+    const id = createNode(board, kind, { x, y })
     connections.send({ type: 'CLEAR' })
     selection.send({ type: 'NODE_CREATED', id, kind })
   })
-  const move = selection.on('moveNodes', ({ ids, delta }) => {
-    replicas.changeBoard((doc) => moveBoardNodes(doc.nodes, ids, delta))
-  })
-  const connect = connections.on('createConnection', ({ from, to }) => replicas.createConnection(from, to))
-  const resize = selection.on('resizeNode', ({ id, mode, size }) => replicas.resizeNode(id, mode, size))
+  // One batch per gesture: the selection machine emits a move or a resize once, on release.
+  const move = selection.on('moveNodes', ({ ids, delta }) => moveNodes(board, ids, delta))
+  const connect = connections.on('createConnection', ({ from, to }) => void createConnection(board, from, to))
+  const resize = selection.on('resizeNode', ({ id, mode, size }) => resizeNode(board, id, { mode, size }))
   const space = actor.on('spaceTap', () => {
     const snapshot = selection.getSnapshot()
     const { ids, editingId } = snapshot.context
-    if (snapshot.matches('idle') && ids.length === 1 && !editingId) replicas.toggleNodeMode(ids[0])
+    if (snapshot.matches('idle') && ids.length === 1 && !editingId) toggleNodeMode(board, ids[0])
   })
   return () => {
     connect.unsubscribe()
@@ -55,12 +56,13 @@ function keyFacts(event: KeyboardEvent): KeyFacts {
   }
 }
 
-/** Reads the current state of the machines and replicas for the rules in commandRules.ts. */
-export function boardState({ actor, selection, connections, replicas }: Machines): BoardState {
+/** Reads the current state of the machines and the board view for the rules in commandRules.ts. */
+export function boardState({ actor, selection, connections, board }: Machines): BoardState {
   const { tool, spaceHeld } = actor.getSnapshot().context
   const nodes = selection.getSnapshot()
   const edges = connections.getSnapshot().context
-  const doc = replicas.snapshot()
+  const view = board.view.getSnapshot()
+  const contents = board.replicas.snapshot().contents
   return {
     tool,
     spaceHeld,
@@ -70,17 +72,35 @@ export function boardState({ actor, selection, connections, replicas }: Machines
     selectedEdgeId: edges.selectedId,
     editingEdgeId: edges.editingId,
     get edgeExists() {
-      return !!edges.selectedId && readConnections(doc.doc, readNodes(doc.doc)).some((edge) => edge.id === edges.selectedId)
+      return !!edges.selectedId && view.edges.some((edge) => edge.id === edges.selectedId)
     },
     node: (id) => {
-      const node = readNode(doc.doc, id)
-      return node ? { ...node, contentLoaded: doc.contents.has(node.contentId) } : undefined
+      const node = view.node(id)
+      return node ? { ...node, contentLoaded: contents.has(node.contentId) } : undefined
     },
   }
 }
 
+/**
+ * Undo or redo one board batch. A note's content follows its node (an Automerge side effect the
+ * scene store's history does not replay); the removal toast hides once its removal is undone.
+ */
+function stepHistory({ board, removals }: Machines, direction: 'undo' | 'redo'): boolean {
+  const touched = new Set<string>()
+  const stop = board.scene.subscribeAll((ids) => ids.forEach((id) => touched.add(id)))
+  const stepped = direction === 'undo' ? board.scene.undo() : board.scene.redo()
+  stop()
+  if (!stepped) return false
+  followNotes(board, touched)
+  const last = removals.getSnapshot().context.last
+  const view = board.view.getSnapshot()
+  if (last && last.nodes.every((id) => view.node(id)) && last.nodes.some((id) => touched.has(id))) removals.send({ type: 'UNDONE' })
+  return true
+}
+
 /** Applies a decision from commandRules.ts. Returns whether the event should be consumed. */
-export function applyCommand(command: Command, { selection, connections, replicas, removals }: Machines): boolean {
+export function applyCommand(command: Command, machines: Machines): boolean {
+  const { selection, connections, board, removals } = machines
   switch (command.type) {
     case 'SELECT_EDGE':
       selection.send({ type: 'CLEAR_NODES' })
@@ -90,25 +110,26 @@ export function applyCommand(command: Command, { selection, connections, replica
       connections.send({ type: 'EDIT', id: command.id })
       return true
     case 'EDIT_POSTIT':
-      connections.send({ type: 'CLEAR' })
-      selection.send({ type: 'EDIT_POSTIT', id: command.id })
-      return true
     case 'EDIT_TITLE':
       // `editingId` is the node being edited in place: a post-it's text, a document's title.
       connections.send({ type: 'CLEAR' })
       selection.send({ type: 'EDIT_POSTIT', id: command.id })
       return true
+    case 'UNDO':
+      return stepHistory(machines, 'undo')
+    case 'REDO':
+      return stepHistory(machines, 'redo')
     case 'UNDO_ARCHIVE': {
       const last = removals.getSnapshot().context.last
       if (!last) return false
-      replicas.restore(last)
+      restore(board, last)
       removals.send({ type: 'UNDONE' })
       return true
     }
     case 'ARCHIVE': {
-      const doc = replicas.snapshot().doc
-      const kinds = command.nodeIds.flatMap((id) => readNode(doc, id)?.kind ?? [])
-      const removal = replicas.archive(command.nodeIds, command.connectionIds)
+      const view = board.view.getSnapshot()
+      const kinds = command.nodeIds.flatMap((id) => view.node(id)?.kind ?? [])
+      const removal = archive(board, command.nodeIds, command.connectionIds)
       selection.send({ type: 'CLEAR_NODES' })
       connections.send({ type: 'CLEAR' })
       if (removal) removals.send({ type: 'REMOVED', removal, message: removalMessage(kinds, removal.connections.length) })
@@ -117,12 +138,21 @@ export function applyCommand(command: Command, { selection, connections, replica
   }
 }
 
-/** One window keydown listener for Enter, Delete/Backspace and undo; the rules are in commandRules.ts. */
+/** A context-menu action on a node, other than opening it in focus (the board's own panel). */
+export function applyMenuAction(action: Exclude<MenuAction, 'open-focus'>, node: { id: string; contentId: string }, machines: Machines): void {
+  if (action === 'rename') applyCommand({ type: 'EDIT_TITLE', id: node.id }, machines)
+  else if (action === 'toggle-mode') toggleNodeMode(machines.board, node.id)
+  else if (action === 'edit') applyCommand({ type: 'EDIT_POSTIT', id: node.id }, machines)
+  else if (action === 'convert') promotePostit(machines.board, node.contentId)
+  else applyCommand({ type: 'ARCHIVE', nodeIds: [node.id], connectionIds: [] }, machines)
+}
+
+/** One window keydown listener for Enter, F2, Delete/Backspace, and undo and redo; the rules are in commandRules.ts. */
 export function bindCommandKeys(machines: Machines): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     const keys = keyFacts(event)
     const state = boardState(machines)
-    const command = enterCommand(keys, state) ?? renameCommand(keys, state) ?? archiveCommand(keys, state)
+    const command = enterCommand(keys, state) ?? renameCommand(keys, state) ?? historyCommand(keys) ?? archiveCommand(keys, state)
     if (command && applyCommand(command, machines)) event.preventDefault()
   }
   window.addEventListener('keydown', onKeyDown)

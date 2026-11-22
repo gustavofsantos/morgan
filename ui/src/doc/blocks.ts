@@ -3,7 +3,7 @@
 // to write them); `text` is collaborative Text.
 import * as A from '@automerge/automerge/slim'
 import { isOrderKey } from '../board/fractional'
-import { readString, type ContentDoc } from '../board/model'
+import { readString, type ContentDoc } from '../board/content'
 
 export const BLOCK_TYPES = ['paragraph', 'heading', 'list_item', 'code', 'quote', 'callout', 'question', 'decision', 'agent_note', 'table'] as const
 export type BlockType = (typeof BLOCK_TYPES)[number]

@@ -1,6 +1,6 @@
 import { Plugin } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
-import type { ContentDoc } from '../board/model'
+import type { ContentDoc } from '../board/content'
 import { readThreads } from '../board/threads'
 
 /** Decorations stay in the view; the shared thread map remains the source of truth. */

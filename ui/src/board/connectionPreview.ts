@@ -1,5 +1,5 @@
+import type { BoardView } from './boardView'
 import { anchor, connectionGeometry, type NodeRect } from './connections'
-import { readConnections, readNodes, type BoardDoc } from './model'
 
 type Offset = { x: number; y: number }
 type Drag = { ids: readonly string[]; offset: Offset }
@@ -15,18 +15,18 @@ function setLine(line: Element, start: Offset, end: Offset) {
 
 /** Paints only edges of changed nodes, in the viewport's gesture frame. */
 export function connectionPainter(world: HTMLElement) {
-  let lastDoc: BoardDoc | undefined
+  let lastView: BoardView | undefined
   let nodesById = new Map<string, NodeRect>()
-  let edges: ReturnType<typeof readConnections> = []
+  let edges: BoardView['edges'] = []
   let painted = new Set<string>()
   let draftVisible = false
-  return (doc: BoardDoc, drag: Drag | null, resize: ResizePreview | null, draft: Draft | null) => {
+  return (view: BoardView, drag: Drag | null, resize: ResizePreview | null, draft: Draft | null) => {
     if (!drag && !resize && !draft && !painted.size && !draftVisible) return
-    if (lastDoc !== doc) {
-      const nodes = readNodes(doc)
-      nodesById = new Map(nodes.map((node) => [node.id, node]))
-      edges = readConnections(doc, nodes)
-      lastDoc = doc
+    // The view is a new object after every scene change, so it is its own version.
+    if (lastView !== view) {
+      nodesById = new Map(view.nodes.map((node) => [node.id, node]))
+      edges = view.edges
+      lastView = view
     }
 
     const moving = new Set(drag?.ids)

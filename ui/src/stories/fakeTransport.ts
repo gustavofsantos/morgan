@@ -132,6 +132,12 @@ function applyToRecords(records: RecordSnapshot, op: Pick<Op, 'recordId' | 'reco
   }
 }
 
+/** A board's records as `open_board_records` returns them; content docs are not faked. */
+function openRecords(boardId: string, atSeq?: number) {
+  const seq = atSeq ?? store.changeSeq
+  return { boardId, records: recordsAt(boardId, seq), contents: {}, cursor: seq }
+}
+
 /** Writes a batch as one op per record patch, `prev` taken from the records as they stand (the core's rule). */
 function writeBatch(boardId: string, batchId: string, patches: Patch[]): { seqFirst: number; seqLast: number } {
   const current = recordsAt(boardId)
@@ -242,17 +248,16 @@ const handlers: Record<string, Handler> = {
   removed_items: () => [],
   other_board_count: () => 1,
   board_counts: () => store.items.filter((item) => item.placements.length > 0).map((item) => ({ content_id: item.content_id, boards: new Set(item.placements.map((placement) => placement.board_id)).size })),
-  // The open board lives in the story's replicas; nothing is stored.
+  // Content docs live in the story's replicas; nothing is stored.
   save_changes: () => null,
   poll_board_changes: ({ boardId, cursor }) => ({
     cursor: store.changeSeq,
     docs: [],
     ops: store.boardOps.filter((op) => op.boardId === text(boardId) && op.seq > Number(cursor)).map(({ boardId: _board, ...op }) => op),
   }),
-  open_board_records: ({ boardId, atSeq }) => {
-    const seq = atSeq === undefined ? store.changeSeq : Number(atSeq)
-    return { boardId: text(boardId), records: recordsAt(text(boardId), seq), contents: {}, cursor: seq }
-  },
+  open_board_records: ({ boardId, atSeq }) => openRecords(text(boardId), atSeq === undefined ? undefined : Number(atSeq)),
+  // The launch board: the first board listed.
+  open_default_board: () => openRecords(board(store.boards[0]?.board_id ?? '').board_id),
   write_board_ops: ({ boardId, batchId, ops }) => writeBatch(text(boardId), text(batchId), ops as Patch[]),
   read_doc_presence: () => [],
   publish_doc_presence: () => null,

@@ -1,7 +1,7 @@
 import { useActorRef, useSelector } from '@xstate/react'
 import { useElementBinding } from './elementBinding'
 import { addThread, commentMachine, readThreads, replyThread, resolveThread, type Anchor, type ThreadContext, type ThreadDraft } from './threads'
-import type { ContentDoc } from './model'
+import type { ContentDoc } from './content'
 import type { BoardReplicas } from './replicas'
 
 type Props = { content: ContentDoc; contentId: string; title: string; replicas: BoardReplicas; initialDraft?: ThreadDraft | null }

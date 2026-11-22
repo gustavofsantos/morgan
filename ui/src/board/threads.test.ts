@@ -3,7 +3,7 @@ import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
 import { createActor } from 'xstate'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { addThread, commentMachine, readThreads, replyThread, resolveThread } from './threads'
-import { scalar, type ContentDoc } from './model'
+import { scalar, type ContentDoc } from './content'
 
 beforeAll(() => A.initializeBase64Wasm(automergeWasmBase64))
 

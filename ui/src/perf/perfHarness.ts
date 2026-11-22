@@ -1,8 +1,8 @@
 // Dev-only perf harness: `window.morganPerf` (load a generated board, clear it) and a frame-time
 // overlay. Loaded only under `import.meta.env.DEV` (main.tsx, board/useBoard.ts), so production
 // bundles do not contain it. Wiring only: the logic is in frameStats.ts and generateBoard.ts.
-import { readConnections, readNodes } from '../board/model'
-import type { BoardReplicas } from '../board/replicas'
+import { archive } from '../board/boardEdits'
+import type { OpenBoard } from '../board/openBoard'
 import { reportEvent } from '../telemetry'
 import { startFrameMetrics } from '../telemetryDev'
 import { formatFrameSummary } from './frameStats'
@@ -23,27 +23,27 @@ declare global {
 
 type Ids = { nodes: string[]; connections: string[] }
 
-let board: BoardReplicas | null = null
+let board: OpenBoard | null = null
 let generated: Ids = { nodes: [], connections: [] }
 
 /** Called by useBoard when the default board is in memory. `openedAt` starts the open timer. */
-export function attachBoard(replicas: BoardReplicas, openedAt?: number): void {
-  board = replicas
-  if (openedAt !== undefined) void reportFirstFrame(replicas, openedAt, 'open')
+export function attachBoard(opened: OpenBoard, openedAt?: number): void {
+  board = opened
+  if (openedAt !== undefined) void reportFirstFrame(opened, openedAt, 'open')
 }
 
 /** Two rAF callbacks: the first runs before React's commit is painted, the second after the paint. */
-function reportFirstFrame(replicas: BoardReplicas, startedAt: number, source: 'open' | 'generate'): Promise<number> {
+function reportFirstFrame(opened: OpenBoard, startedAt: number, source: 'open' | 'generate'): Promise<number> {
   return new Promise((resolve) => {
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         const duration = performance.now() - startedAt
-        const nodes = readNodes(replicas.snapshot().doc)
+        const view = opened.view.getSnapshot()
         reportEvent('ui.board_first_frame', {
           duration_ms: Math.round(duration),
           source,
-          nodes: nodes.length,
-          connections: readConnections(replicas.snapshot().doc, nodes).length,
+          nodes: view.nodes.length,
+          connections: view.edges.length,
         })
         resolve(duration)
       }),
@@ -53,17 +53,17 @@ function reportFirstFrame(replicas: BoardReplicas, startedAt: number, source: 'o
 
 async function load(nodes = 500, connections = 300): Promise<number> {
   if (!board) throw new Error('perf: no board is open yet')
-  const replicas = board
+  const opened = board
   const started = performance.now()
-  const added = loadGeneratedBoard(replicas, generateBoard(nodes, connections))
+  const added = loadGeneratedBoard(opened, generateBoard(nodes, connections))
   generated = { nodes: [...generated.nodes, ...added.nodes], connections: [...generated.connections, ...added.connections] }
-  return reportFirstFrame(replicas, started, 'generate')
+  return reportFirstFrame(opened, started, 'generate')
 }
 
 function clear(): number {
   if (!board) return 0
   const count = generated.nodes.length
-  board.archive(generated.nodes, generated.connections)
+  archive(board, generated.nodes, generated.connections)
   generated = { nodes: [], connections: [] }
   return count
 }

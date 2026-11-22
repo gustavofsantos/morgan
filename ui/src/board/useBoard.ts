@@ -1,13 +1,12 @@
 import { coreAvailable } from '../transport'
-import { openBoard, openDefaultBoard, pollBoardChanges, saveChanges } from './core'
 import { useActorRef, useSelector } from '@xstate/react'
 import { useCallback, useSyncExternalStore } from 'react'
 import { fromCallback, fromPromise } from 'xstate'
 import { boardLoaderMachine } from './boardLoader'
-import { A, automergeReady } from './automerge'
-import { fromBase64 } from './base64'
-import type { BoardDoc, ContentDoc } from './model'
-import { BoardReplicas } from './replicas'
+import type { ContentDoc } from './content'
+import type { OpenBoard } from './openBoard'
+import type { BoardReplicas } from './replicas'
+import { openBoardScene, pollBoardScene } from './scene/boardScene'
 import { saveMachine } from './saveMachine'
 import { reportEvent, startFrameMetrics } from '../telemetry'
 
@@ -17,7 +16,7 @@ const POLL_INTERVAL_MS = 250
 
 export type BoardState =
   | { kind: 'loading' }
-  | { kind: 'ready'; replicas: BoardReplicas }
+  | { kind: 'ready'; board: OpenBoard }
   | { kind: 'home' }
   | { kind: 'knowledge' }
   | { kind: 'error'; message: string }
@@ -27,61 +26,47 @@ export const isHomeShortcut = (event: KeyboardEvent) =>
   event.key.toLowerCase() === 'h' && (event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey
 
 /** Loads the named board, or the launch board when `boardId` is null. */
-async function loadBoard(boardId: string | null): Promise<{ replicas: BoardReplicas; cursor: number }> {
+async function loadBoard(boardId: string | null): Promise<OpenBoard> {
   const started = performance.now()
-  const [snapshot] = await Promise.all([boardId ? openBoard(boardId) : openDefaultBoard(), automergeReady])
-  const contents = new Map<string, A.Doc<ContentDoc>>()
-  for (const [id, bytes] of Object.entries(snapshot.contents)) contents.set(id, A.load<ContentDoc>(fromBase64(bytes)))
-  const replicas = new BoardReplicas({ id: snapshot.boardId, doc: A.load<BoardDoc>(fromBase64(snapshot.board)), contents })
+  const board = await openBoardScene(boardId)
   reportEvent('ui.board_open', {
     duration_ms: Math.round(performance.now() - started),
-    board_id: snapshot.boardId,
-    docs: contents.size + 1,
+    board_id: board.id,
+    docs: board.replicas.snapshot().contents.size,
+    records: board.scene.records().length,
   })
-  if (import.meta.env.DEV) void import('../perf/perfHarness').then((harness) => harness.attachBoard(replicas, started))
-  return { replicas, cursor: snapshot.cursor }
+  if (import.meta.env.DEV) void import('../perf/perfHarness').then((harness) => harness.attachBoard(board, started))
+  return board
 }
 
-/** Sends every unacknowledged change in one call, so the core stores them in one transaction. */
-async function flush(replicas: BoardReplicas): Promise<void> {
-  const pending = replicas.pending()
-  if (pending.length === 0) return
-  await saveChanges(pending)
-  replicas.ack(pending)
+/** Polls the open board until stopped. A failed poll keeps the cursor, so the next one retries the same range. */
+function syncBoard(board: OpenBoard): () => void {
+  let polling = false
+  let stopped = false
+  const poll = async () => {
+    if (polling || stopped) return
+    polling = true
+    try {
+      await pollBoardScene(board)
+    } catch {
+      // Keep the cursor on failure so the next poll retries the same range.
+    } finally {
+      polling = false
+    }
+  }
+  const interval = window.setInterval(() => void poll(), POLL_INTERVAL_MS)
+  return () => {
+    stopped = true
+    window.clearInterval(interval)
+  }
 }
 
 const boardLoader = boardLoaderMachine.provide({
   guards: { insideApp: coreAvailable },
   actors: {
     load: fromPromise(({ input }) => loadBoard(input.boardId)),
-    flush: fromPromise(({ input }) => (input.replicas ? flush(input.replicas) : Promise.resolve())),
-    sync: fromCallback(({ input }) => {
-      const { replicas } = input
-      if (!replicas) return undefined
-      const boardId = replicas.snapshot().id
-      let cursor = input.cursor
-      let polling = false
-      let stopped = false
-      const poll = async () => {
-        if (polling) return
-        polling = true
-        try {
-          const update = await pollBoardChanges(boardId, cursor)
-          if (stopped) return
-          replicas.receive(update.docs.map(({ docId, changes }) => ({ docId, bytes: fromBase64(changes) })))
-          cursor = update.cursor
-        } catch {
-          // Keep the cursor on failure so the next poll retries the same range.
-        } finally {
-          polling = false
-        }
-      }
-      const interval = window.setInterval(() => void poll(), POLL_INTERVAL_MS)
-      return () => {
-        stopped = true
-        window.clearInterval(interval)
-      }
-    }),
+    flush: fromPromise(({ input }) => (input.board ? input.board.saves.idle() : Promise.resolve())),
+    sync: fromCallback(({ input }) => (input.board ? syncBoard(input.board) : undefined)),
     shortcut: fromCallback(({ sendBack }) => {
       const onKey = (event: KeyboardEvent) => {
         if (!isHomeShortcut(event)) return
@@ -110,13 +95,13 @@ export type BoardLoader = {
 export function useBoardLoader(): BoardLoader {
   const loader = useActorRef(boardLoader)
   const snapshot = useSelector(loader, (state) => state)
-  const { replicas, error } = snapshot.context
+  const { board, error } = snapshot.context
   const switchTo = (boardId: string) => loader.send({ type: 'SWITCH', boardId })
   const goHome = () => loader.send({ type: 'HOME' })
   const goKnowledge = () => loader.send({ type: 'KNOWLEDGE' })
   const nav = { switchTo, goHome, goKnowledge }
   const notice = snapshot.matches('ready') || snapshot.matches('home') ? error : ''
-  if (snapshot.matches('ready') && replicas) return { state: { kind: 'ready', replicas }, ...nav, notice }
+  if (snapshot.matches('ready') && board) return { state: { kind: 'ready', board }, ...nav, notice }
   if (snapshot.matches('home')) return { state: { kind: 'home' }, ...nav, notice }
   if (snapshot.matches('knowledge')) return { state: { kind: 'knowledge' }, ...nav, notice }
   if (snapshot.matches('failed')) return { state: { kind: 'error', message: error }, ...nav, notice }
@@ -124,24 +109,25 @@ export function useBoardLoader(): BoardLoader {
 }
 
 export type BoardSession = {
-  doc: BoardDoc
-  /** Last save error; local changes are kept and retried. Null when saving works. */
+  /** Last content save error; local changes are kept and retried. Null when saving works. */
   saveError: string | null
+  /** Why the core refused the last board edit, which was rolled back; empty when none. */
+  rejected: string
 }
 
-/** Live docs of an open board, saved to the core in the background. */
-export function useBoardSession(replicas: BoardReplicas): BoardSession {
-  const doc = useSyncExternalStore(replicas.subscribe, () => replicas.snapshot().doc)
+/** Saves an open board's content docs in the background (its board edits go out per batch), and reports failures. */
+export function useBoardSession(board: OpenBoard): BoardSession {
   const saver = useActorRef(
     saveMachine.provide({
       actors: {
-        flush: fromPromise(() => flush(replicas)),
-        changes: fromCallback(({ sendBack }) => replicas.subscribe(() => sendBack({ type: 'CHANGED' }))),
+        flush: fromPromise(() => board.saves.saveContents()),
+        changes: fromCallback(({ sendBack }) => board.replicas.subscribe(() => sendBack({ type: 'CHANGED' }))),
       },
     }),
   )
   const saveError = useSelector(saver, (snapshot) => snapshot.context.error)
-  return { doc, saveError }
+  const rejected = useSyncExternalStore(board.rejections.subscribe, board.rejections.get)
+  return { saveError, rejected }
 }
 
 /** Subscribe to one content document, optionally selecting a stable primitive value. */

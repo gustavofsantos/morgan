@@ -1,6 +1,6 @@
 import * as A from '@automerge/automerge/slim'
 import { isOrderKey, keyBetween } from '../board/fractional'
-import { readString, scalar, type ContentDoc } from '../board/model'
+import { readString, scalar, type ContentDoc } from '../board/content'
 import { uuidv7 } from '../board/uuid'
 
 export type TableRow = { id: string; order: string; cells: Record<string, string> }

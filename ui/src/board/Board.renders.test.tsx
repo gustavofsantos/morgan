@@ -3,11 +3,11 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as A from '@automerge/automerge/slim'
 import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
 import { Board } from './Board'
-import { readNodes, scalar, type BoardDoc, type ContentDoc } from './model'
-import { BoardReplicas } from './replicas'
-import { uuidv7 } from './uuid'
+import { createConnection, createNode, moveNodes } from './boardEdits'
 import { previewLines } from '../doc/blocks'
 import type * as Blocks from '../doc/blocks'
+import { NodeTags } from '../tags/NodeTags'
+import { testBoard } from '../test/openBoard'
 
 vi.mock('./automerge', () => import('../test/automergeMock'))
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => undefined), isTauri: () => true }))
@@ -16,25 +16,47 @@ vi.mock('../doc/blocks', async (actual) => {
   const blocks = await actual<typeof Blocks>()
   return { ...blocks, previewLines: vi.fn(blocks.previewLines) }
 })
+// Every node renders its tags once per render, whatever changed; DocPreview memoizes on content, so a move shows only here.
+vi.mock('../tags/NodeTags', () => ({ NodeTags: vi.fn(() => null) }))
 
 beforeAll(() => A.initializeBase64Wasm(automergeWasmBase64))
 afterEach(cleanup)
 
+/** A board with 20 documents in a row, the first two connected. */
+function rowOfDocs() {
+  const board = testBoard({ title: 'Summer sale launch' })
+  const ids = Array.from({ length: 20 }, (_, index) => createNode(board, 'doc', { x: index * 300, y: 0 }))
+  createConnection(board, ids[0], ids[1])
+  return { board, ids }
+}
+
 describe('Board renders (#86)', () => {
   it('re-renders only the card whose content changed when a doc is edited', () => {
-    const doc = A.from<BoardDoc>({ meta: { title: scalar('Board') }, nodes: {}, connections: {} })
-    const replicas = new BoardReplicas({ id: uuidv7(), doc, contents: new Map<string, A.Doc<ContentDoc>>() })
-    for (let index = 0; index < 20; index++) replicas.createNode('doc', index * 300, 0)
-    const [first, second] = readNodes(replicas.snapshot().doc)
-    replicas.createConnection(first.id, second.id)
-    render(<Board replicas={replicas} />)
+    const { board } = rowOfDocs()
+    const [first] = board.view.getSnapshot().nodes
+    render(<Board board={board} />)
     const rendered = vi.mocked(previewLines)
     expect(rendered).toHaveBeenCalledTimes(20)
     rendered.mockClear()
 
-    act(() => replicas.changeContent(first.contentId, (content) => { content.title = 'Edited' }))
+    act(() => board.replicas.changeContent(first.contentId, (content) => { content.title = 'Edited' }))
 
     expect(rendered).toHaveBeenCalledTimes(1)
-    expect(rendered.mock.calls[0][0]).toBe(replicas.snapshot().contents.get(first.contentId))
+    expect(rendered.mock.calls[0][0]).toBe(board.replicas.snapshot().contents.get(first.contentId))
+  })
+
+  it('re-renders only the moved node when one node moves (#178)', () => {
+    const { board, ids } = rowOfDocs()
+    render(<Board board={board} />)
+    const tags = vi.mocked(NodeTags)
+    expect(tags).toHaveBeenCalledTimes(20)
+    tags.mockClear()
+
+    act(() => moveNodes(board, [ids[5]], { x: 40, y: 0 }))
+
+    const moved = board.view.getSnapshot().node(ids[5])
+    expect(moved?.x).toBe(5 * 300 + 40)
+    expect(tags).toHaveBeenCalledTimes(1)
+    expect(tags.mock.calls[0][0]).toMatchObject({ contentId: moved?.contentId })
   })
 })
