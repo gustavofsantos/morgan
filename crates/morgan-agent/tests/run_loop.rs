@@ -653,3 +653,40 @@ async fn random_runs_keep_every_invariant() {
         }
     }
 }
+
+#[tokio::test]
+async fn a_run_that_keeps_calling_tools_stops_at_its_turn_limit_and_says_why() {
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let call = |id: &str| Reply::new().tool_call(id, "echo", json!({"n": id})).done();
+    // The model never stops asking: only the limit ends the run, after exactly two requests.
+    let mut provider = ScriptedProvider::new("scripted", [call("c1"), call("c2"), call("c3")]);
+    let mut tools = echo(&calls);
+    let settings = settings();
+    let mut history = Vec::new();
+    let mut events = Vec::new();
+    let result = Run::new(&mut provider, &mut tools, &settings)
+        .max_requests(2)
+        .turn(&mut history, Some(prompt("loop")), |event| {
+            events.push(event)
+        })
+        .await;
+
+    assert_eq!(result, Err(RunError::TurnLimit(2)));
+    assert_eq!(provider.requests().len(), 2, "no third request");
+    assert_eq!(calls.lock().unwrap().len(), 2);
+    // Every call has its result, so the next request (after "continue") has nothing dangling.
+    let answered = history
+        .iter()
+        .filter(|item| matches!(item, Item::ToolResult { .. }))
+        .count();
+    assert_eq!(answered, 2);
+    assert!(matches!(
+        &events[events.len() - 2],
+        AgentEvent::Error(RunError::TurnLimit(2))
+    ));
+    assert_eq!(state(events.last().unwrap()), Some(RunState::Failed));
+    let AgentEvent::Error(error) = &events[events.len() - 2] else {
+        unreachable!()
+    };
+    assert!(error.to_string().contains("2 requests"), "{error}");
+}

@@ -162,10 +162,22 @@ same tools as `morgan mcp`. Issues: milestones M3.0 to M3.6 on GitHub. Decisions
   is shown) and a request view (what each request sends; compaction plugs in here). It keeps the same
   invariants however a run ends: Running first and the final state last, every tool call answered,
   tools run only after the provider confirms the response. A tool never fails a run: unknown tools,
-  non-object arguments and panics become error results the model reads. A run without a prompt
+  non-object arguments and panics become error results the model reads. A run makes at most 40
+  requests to the model (`run::MAX_REQUESTS`), then ends as failed with "stopped after N requests";
+  Retry or a new message continues it, and every call is answered by then. A run without a prompt
   continues the stored transcript (Retry); a message that never reached a run (signed out, offline
   before the request) is still stored. `tools::ToolSet` builds tools from closures and
   `scripted::Reply` scripts a response for tests and the dev fake model.
+- **Agent tools** (`morgan-agent::registry_tools::RegistryTools`). In-app runs call the shared registry
+  with the session as the actor (edits carry the session's title as author) and the default set
+  `morgan_tools::AGENT_TOOLS`: board, doc and knowledge tools, with no `settings.*`, `health` or
+  `session.*`. Each run's executor opens its own store connection, so a run never waits on the app's
+  lock; its writes reach the app through `doc_changes` like MCP writes do. A call that fails comes back
+  as an error result the model can read: bad arguments name the tool and point at its schema, an unknown
+  or disallowed tool is "tool not found". A `doc.patch` is a CRDT merge, so a person's concurrent edit
+  never fails it; but when an op named a block archived since `base_heads`, the result lists it under
+  `conflicts` with what to do (`doc.read`, then patch at the new heads). A run stopped mid-write lets
+  that one atomic write finish, records the call as interrupted, and the model re-reads before retrying.
 - **Attribution and undo.** Agent writes are CRDT changes tagged with session and turn, with doc
   heads recorded before and after each turn. That feeds the Changes tab and **Revert turn** (approach
   chosen by spike #43).

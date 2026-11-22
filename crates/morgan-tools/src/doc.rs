@@ -180,6 +180,28 @@ pub(crate) enum DocOp {
 }
 
 impl DocOp {
+    /// The blocks this op reads or changes, by id. A block that was archived after the patch's
+    /// `base_heads` is the one way a patch loses to a newer edit: the CRDT merges everything else.
+    fn target_blocks(&self) -> Vec<&str> {
+        match self {
+            Self::Insert { after, .. } => after.as_deref().into_iter().collect(),
+            Self::Move { block_id, after } => std::iter::once(block_id.as_str())
+                .chain(after.as_deref())
+                .collect(),
+            // Archiving what is already archived is the edit the model asked for.
+            Self::Archive { .. } => Vec::new(),
+            Self::ReplaceText { block_id, .. }
+            | Self::SetMark { block_id, .. }
+            | Self::Convert { block_id, .. }
+            | Self::SetAttrs { block_id, .. }
+            | Self::AddColumn { block_id }
+            | Self::InsertRow { block_id, .. }
+            | Self::MoveRow { block_id, .. }
+            | Self::ArchiveRow { block_id, .. }
+            | Self::ReplaceCell { block_id, .. } => vec![block_id.as_str()],
+        }
+    }
+
     pub(crate) fn apply(self, content: &mut Content, author: &str) -> Result<()> {
         match self {
             Self::Insert {
@@ -291,6 +313,18 @@ pub(crate) struct DocView {
     heads: Vec<String>,
     blocks: Vec<BlockView>,
     threads: Vec<ThreadView>,
+    /// Only on a `doc.patch` result, and only when an op named a block that is no longer in the
+    /// document: someone archived it after `base_heads`, so the edit has no visible effect.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    conflicts: Vec<PatchConflict>,
+}
+
+/// An op of a patch that lost to a newer edit.
+#[derive(Serialize, schemars::JsonSchema)]
+struct PatchConflict {
+    block_id: String,
+    /// What happened and what to do next.
+    reason: String,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -374,6 +408,7 @@ impl DocView {
             title: content.text(),
             heads: content.heads(),
             blocks,
+            conflicts: Vec::new(),
             threads: content
                 .threads()
                 .into_iter()
@@ -559,6 +594,11 @@ fn doc_patch(cx: &mut ToolContext<'_>, args: PatchArgs) -> std::result::Result<D
         .map(str::trim)
         .filter(|name| !name.is_empty())
         .unwrap_or(cx.actor.name());
+    let targets: Vec<String> = args
+        .ops
+        .iter()
+        .flat_map(|op| op.target_blocks().into_iter().map(str::to_owned))
+        .collect();
     let (_, content) = cx
         .store
         .edit_doc(&args.doc_id, Some(&args.base_heads), |content| {
@@ -566,7 +606,9 @@ fn doc_patch(cx: &mut ToolContext<'_>, args: PatchArgs) -> std::result::Result<D
                 .into_iter()
                 .try_for_each(|op| op.apply(content, author))
         })?;
-    Ok(DocView::from_content(content)?)
+    let mut view = DocView::from_content(content)?;
+    view.conflicts = lost_blocks(&view, targets);
+    Ok(view)
 }
 
 fn doc_comment(
@@ -625,4 +667,23 @@ fn doc_set_presence(
     Ok(PresenceList {
         cursors: cursors.into_iter().map(DocPresence::from).collect(),
     })
+}
+
+/// The target blocks the merged document no longer shows, each once, in the order they were named.
+fn lost_blocks(view: &DocView, targets: Vec<String>) -> Vec<PatchConflict> {
+    let mut lost: Vec<String> = Vec::new();
+    for id in targets {
+        if !view.blocks.iter().any(|block| block.id == id) && !lost.contains(&id) {
+            lost.push(id);
+        }
+    }
+    lost.into_iter()
+        .map(|block_id| PatchConflict {
+            reason: format!(
+                "block {block_id} is no longer in the document (it was archived after base_heads), \
+                 so this edit has no visible effect. Call doc.read, then patch again at the new heads."
+            ),
+            block_id,
+        })
+        .collect()
 }

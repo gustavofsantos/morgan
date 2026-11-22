@@ -1,7 +1,7 @@
 //! The shared registry without any transport: callers, allowlists and attribution.
 
 use morgan_core::Store;
-use morgan_tools::{Actor, Caller, Registry, ToolError};
+use morgan_tools::{AGENT_TOOLS, Actor, Caller, Registry, ToolError};
 use serde_json::{Value, json};
 
 fn store() -> (tempfile::TempDir, Store) {
@@ -175,4 +175,25 @@ fn doc_edits_are_attributed_to_the_calling_actor_unless_the_call_names_an_author
     };
     assert_eq!(author_of("Second"), Some(json!("Jun")));
     assert_eq!(author_of("First"), Some(json!("Maya's agent")));
+}
+
+#[test]
+fn the_agent_tool_set_names_real_tools_and_leaves_out_settings_and_session_tools() {
+    let registry = Registry::standard();
+    let everyone = Caller::new(Actor::agent());
+    for name in AGENT_TOOLS {
+        assert!(
+            registry.tool(&everyone, name).is_some(),
+            "{name} is not registered"
+        );
+    }
+    let agent = Caller::new(Actor::new("Copy assistant")).allow(AGENT_TOOLS.iter().copied());
+    let listed: Vec<_> = registry.tools(&agent).map(|tool| tool.name()).collect();
+    assert_eq!(listed.len(), AGENT_TOOLS.len());
+    for name in &listed {
+        assert!(
+            !name.starts_with("settings.") && !name.starts_with("session.") && *name != "health",
+            "{name} must not reach in-app agents"
+        );
+    }
 }

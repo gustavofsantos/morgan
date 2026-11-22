@@ -246,6 +246,8 @@ pub enum RunError {
     Storage,
     #[error("the run was stopped")]
     Stopped,
+    #[error("the run stopped after {0} requests to the model; send a message to continue")]
+    TurnLimit(u32),
     #[error("there is no message to answer")]
     NothingToAnswer,
 }

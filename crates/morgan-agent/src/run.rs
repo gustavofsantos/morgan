@@ -16,7 +16,9 @@
 //! - an item is persisted before it enters the history and before its event is emitted;
 //! - every tool call in the history gets exactly one result before the run returns;
 //! - tools run only after the provider confirmed the response (`ProviderEvent::Completed`);
-//! - the first event is `State(Running)` and the last is the final state.
+//! - the first event is `State(Running)` and the last is the final state;
+//! - a run makes at most [`MAX_REQUESTS`] requests (or its [`Run::max_requests`]), then ends as
+//!   [`RunError::TurnLimit`] with every call answered.
 
 use std::{
     collections::HashSet,
@@ -31,6 +33,10 @@ use crate::agent::{
     AgentEvent, AssistantItem, Item, Prompt, Provider, ProviderEvent, ProviderRequest, RunControl,
     RunError, RunState, Settings, ToolCall, ToolExecutor, ToolOutcome,
 };
+
+/// How many requests to the model one run may make before it stops. A request is one turn of
+/// the loop: the model answers, and if it called tools, the results go back in the next request.
+pub const MAX_REQUESTS: u32 = 40;
 
 /// The result a tool call gets when its run ends before the tool answered.
 pub const INTERRUPTED: &str = "Tool call interrupted.";
@@ -119,6 +125,7 @@ pub struct Run<'r> {
     control: RunControl,
     view: &'r dyn RequestView,
     persist: Persist<'r>,
+    max_requests: u32,
 }
 
 impl<'r> Run<'r> {
@@ -135,7 +142,15 @@ impl<'r> Run<'r> {
             control: RunControl::new(),
             view: &Replayable,
             persist: Box::new(|_, _| Ok(())),
+            max_requests: MAX_REQUESTS,
         }
+    }
+
+    /// Stops the run with [`RunError::TurnLimit`] instead of making request number `limit` + 1.
+    /// [`MAX_REQUESTS`] by default.
+    pub fn max_requests(mut self, limit: u32) -> Self {
+        self.max_requests = limit;
+        self
     }
 
     /// Lets `control` stop this run and hold follow-ups for it.
@@ -178,6 +193,7 @@ impl<'r> Run<'r> {
             control,
             view,
             persist,
+            max_requests,
         } = self;
         let span = info_span!(
             "agent.run",
@@ -196,6 +212,7 @@ impl<'r> Run<'r> {
             history,
             emit,
             persist,
+            max_requests,
             requests: 0,
             tool_calls: 0,
         };
@@ -245,6 +262,7 @@ fn outcome(result: &Result<(), RunError>) -> &'static str {
     match result {
         Ok(()) => "completed",
         Err(RunError::Stopped) => "stopped",
+        Err(RunError::TurnLimit(_)) => "turn_limit",
         Err(RunError::Provider(_)) => "provider_error",
         Err(RunError::Storage) => "storage_error",
         Err(_) => "failed",
@@ -261,6 +279,7 @@ struct Loop<'r, E> {
     history: &'r mut Vec<Item>,
     emit: E,
     persist: Persist<'r>,
+    max_requests: u32,
     requests: u32,
     tool_calls: u32,
 }
@@ -281,6 +300,9 @@ impl<E: FnMut(AgentEvent)> Loop<'_, E> {
             .collect();
         loop {
             self.control.check()?;
+            if self.requests >= self.max_requests {
+                return Err(RunError::TurnLimit(self.max_requests));
+            }
             self.requests += 1;
             // The request span closes before the tools run, so tool spans are its siblings.
             let span = info_span!(

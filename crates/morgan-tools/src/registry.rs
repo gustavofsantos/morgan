@@ -14,6 +14,34 @@ use rmcp::schemars::JsonSchema;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 
+/// The tools an in-app agent gets by default: reading and editing boards, nodes, post-its,
+/// connections and documents, and finding items. Every write is a reversible board or document
+/// edit. Left out on purpose: `settings.*` (the person's configuration), `health`, and tags;
+/// `session.*` and anything about credentials are never registered here at all.
+pub const AGENT_TOOLS: &[&str] = &[
+    "board.read",
+    "boards.list",
+    "boards.create",
+    "boards.rename",
+    "boards.pin",
+    "boards.archive",
+    "boards.unarchive",
+    "boards.duplicate",
+    "node.create",
+    "node.move",
+    "postit.create",
+    "postit.promote",
+    "connection.create",
+    "doc.read",
+    "doc.patch",
+    "doc.comment",
+    "doc.reply",
+    "doc.resolve",
+    "doc.presence",
+    "doc.set_presence",
+    "knowledge.search",
+];
+
 /// A JSON Schema object, shared by every listing of the tool.
 pub type Schema = Arc<Map<String, Value>>;
 

@@ -17,4 +17,4 @@ mod tags;
 
 pub use boards::BoardInfo;
 pub use presence::{DocPresence, PublishPresence};
-pub use registry::{Actor, Caller, Registry, Schema, Tool, ToolContext, ToolError};
+pub use registry::{AGENT_TOOLS, Actor, Caller, Registry, Schema, Tool, ToolContext, ToolError};

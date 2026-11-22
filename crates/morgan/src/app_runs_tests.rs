@@ -344,7 +344,7 @@ impl RunDriver for Flaky {
                 .expect("a provider per run"),
         ))
     }
-    fn tools(&self) -> Box<dyn ToolExecutor + Send> {
+    fn tools(&self, _: &std::path::Path, _: &str) -> Box<dyn ToolExecutor + Send> {
         Box::new(morgan_agent::tools::ToolSet::new().with(
             morgan_agent::agent::ToolDefinition {
                 name: "echo".into(),
@@ -466,3 +466,6 @@ fn a_run_hands_back_its_final_state_for_the_manager_to_publish_under_its_lock() 
         assert_eq!(types(&published), vec!["state", "item_completed", "error"]);
     });
 }
+
+#[path = "app_agent_tools_tests.rs"]
+mod agent_tools;

@@ -4,6 +4,7 @@ pub mod agent;
 pub mod chatgpt;
 pub mod credentials;
 pub mod events;
+pub mod registry_tools;
 pub mod responses;
 pub mod run;
 pub mod scripted;

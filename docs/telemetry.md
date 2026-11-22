@@ -49,7 +49,7 @@ never document or post-it text.
 | `ui.board_open`, `ui.automerge_wasm_init` | event | `duration_ms`, `board_id`, `docs` (UI events carry their fields as JSON in `fields`) |
 | `ui.frames` | event | `fields`: `frames`, `median_ms`, `p95_ms`, `over_budget_pct`, `window_ms` |
 | `ui.board_first_frame` | event | `fields`: `duration_ms`, `source` (`open` \| `generate`), `nodes`, `connections`. Time to the second painted frame after the board is in React |
-| `agent.run` | span | `history_items`, `tools`, `requests`, `tool_calls`, `outcome` (`completed` \| `stopped` \| `provider_error` \| `storage_error` \| `failed`): one run of the agent loop |
+| `agent.run` | span | `history_items`, `tools`, `requests`, `tool_calls`, `outcome` (`completed` \| `stopped` \| `turn_limit` \| `provider_error` \| `storage_error` \| `failed`): one run of the agent loop |
 | `agent.request` | span | `request` (1-based), `history_items`, `first_delta_ms` (request start to the first streamed delta; absent when none streamed), `deltas`, `items`: one model request. Closes before the request's tools run |
 | `agent.tool` | span | `tool` (the tool's name, or `unregistered` for a name the model made up), `outcome` (`ok` \| `error` \| `unavailable` \| `invalid_arguments` \| `panicked`): one tool call |
 | `agent.publish` | span | none: one run event fanned out to the session's subscribers (about 0.03 ms) |

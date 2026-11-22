@@ -7,7 +7,7 @@
 
 use std::{
     collections::HashMap,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard},
 };
 
@@ -18,10 +18,12 @@ use morgan_agent::{
         RunState, ToolExecutor,
     },
     events::RunHub,
+    registry_tools::RegistryTools,
     session::{record_failed_prompt, run_session_turn_with_control},
     tools::NoTools,
 };
 use morgan_core::{Store, sessions::SessionState};
+use morgan_tools::Actor;
 
 use super::{AppState, lock};
 
@@ -35,10 +37,32 @@ pub(crate) trait RunDriver: Send + Sync + 'static {
     fn default_model(&self) -> BoxFuture<'_, Result<String, ProviderError>>;
     /// The provider for one run, answering `prompt` (none for a retry).
     fn provider(&self, prompt: Option<&Prompt>) -> Result<Box<dyn Provider + '_>, ProviderError>;
-    /// The tools one run may call. None until in-app agents get the shared registry (#61).
-    fn tools(&self) -> Box<dyn ToolExecutor + Send> {
-        Box::new(NoTools)
+    /// The tools one run may call: the shared registry's board and doc tools, run with the
+    /// session as the actor. They work on their own connection to the store at `store_path`, so
+    /// a run never waits on the app's lock; the app sees their writes the way it sees MCP's.
+    fn tools(&self, store_path: &Path, session_title: &str) -> Box<dyn ToolExecutor + Send> {
+        registry_tools(store_path, session_title)
     }
+}
+
+/// The default tools of a run. Without a store connection the run still goes on, with no tools.
+pub(crate) fn registry_tools(
+    store_path: &Path,
+    session_title: &str,
+) -> Box<dyn ToolExecutor + Send> {
+    match Store::open(store_path) {
+        Ok(store) => Box::new(RegistryTools::new(store, actor_for(session_title))),
+        Err(error) => {
+            tracing::warn!(%error, "could not open the store for a run's tools");
+            Box::new(NoTools)
+        }
+    }
+}
+
+/// The name edits made by a session carry: the session's own title, so the app labels them.
+fn actor_for(session_title: &str) -> Actor {
+    let title = session_title.trim();
+    Actor::new(if title.is_empty() { "Agent" } else { title })
 }
 
 /// The driver when no connection is available.
@@ -219,7 +243,13 @@ impl RunManager {
         };
         let succeeded = match self.prepare(store, session_id, prompt.as_ref()).await {
             Ok(mut provider) => {
-                let mut tools = self.driver.tools();
+                let mut tools: Box<dyn ToolExecutor + Send> =
+                    match (store.status(), store.session(session_id)) {
+                        (Ok(status), Ok(session)) => {
+                            self.driver.tools(&status.path, &session.title)
+                        }
+                        _ => Box::new(NoTools),
+                    };
                 run_session_turn_with_control(
                     store,
                     session_id,

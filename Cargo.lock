@@ -2370,6 +2370,7 @@ dependencies = [
  "futures-util",
  "jsonwebtoken",
  "morgan-core",
+ "morgan-tools",
  "open",
  "reqwest",
  "ring",
