@@ -265,3 +265,44 @@ fn a_session_left_running_by_a_crash_is_interrupted_at_launch_and_can_be_resumed
     });
     assert_eq!(state_of(&state, &session.id), "completed");
 }
+
+/// Streams one tool call, then waits for ever.
+fn calling_a_tool() -> ScriptedProvider {
+    ScriptedProvider::new(
+        "scripted",
+        [vec![Ok(ProviderEvent::Item(AssistantItem::ToolCall(
+            morgan_agent::agent::ToolCall {
+                id: "c1".into(),
+                name: "node_create".into(),
+                arguments: json!({}),
+            },
+        )))]],
+    )
+    .hanging()
+}
+
+#[test]
+fn a_quit_closes_the_open_tool_call_with_an_error_result() {
+    let (_dir, state, id) = setup(scripted([calling_a_tool()]));
+    runtime().block_on(async {
+        let mut subscription = state.join_session(&id).unwrap();
+        state
+            .send_session_message(id.clone(), "build".into())
+            .unwrap();
+        until(&mut subscription, |e| {
+            e["type"] == "item_completed" && e["item"].get("Assistant").is_some()
+        })
+        .await;
+    });
+    assert_eq!(state.interrupt_runs_for_quit().unwrap(), 1);
+    assert_eq!(state_of(&state, &id), "interrupted");
+    let snapshot = serde_json::to_value(&state.join_session(&id).unwrap().snapshot).unwrap();
+    let result = snapshot["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item.get("ToolResult").is_some())
+        .expect("the call was answered");
+    assert_eq!(result["ToolResult"]["call_id"], "c1");
+    assert!(result["ToolResult"]["outcome"].get("Error").is_some());
+}

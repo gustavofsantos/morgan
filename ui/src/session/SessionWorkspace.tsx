@@ -11,6 +11,7 @@ import type { sessionStreamMachine, SessionView } from './sessionStream'
 import { transcriptScrollMachine } from './transcriptScroll'
 import './session.css'
 
+const TOOL_LABEL = { running: 'Running', error: 'Failed', done: 'Done', interrupted: 'Interrupted' } as const
 const RUN_LABEL: Record<SessionState, string> = { interrupted: 'Interrupted', idle: 'Ready', completed: 'Ready', running: 'Running', stopped: 'Stopped', failed: 'Failed' }
 
 type Props = {
@@ -23,10 +24,11 @@ type Props = {
   orbRef: RefObject<HTMLElement | null>
 }
 
-function toolStatus(view: SessionView, callId: string, index: number): 'running' | 'error' | 'done' {
+function toolStatus(view: SessionView, callId: string, index: number): 'running' | 'error' | 'done' | 'interrupted' {
   if (view.tools.includes(callId)) return 'running'
   const result = view.items.slice(index + 1).find((item): item is Extract<TranscriptItem, { ToolResult: unknown }> => 'ToolResult' in item && item.ToolResult.call_id === callId)
-  return result && 'Error' in result.ToolResult.outcome ? 'error' : 'done'
+  if (!result) return view.state === 'running' ? 'running' : 'interrupted'
+  return 'Error' in result.ToolResult.outcome ? 'error' : 'done'
 }
 
 function Assistant({ item, name }: { item: AssistantItem; name: string }) {
@@ -91,7 +93,7 @@ function Transcript({ view, name }: { view: SessionView; name: string }) {
             return (
               <div key={key} className="agent-tool">
                 <code>{call.name}</code>
-                <span data-outcome={status}>{status === 'running' ? 'Running' : status === 'error' ? 'Failed' : 'Done'}</span>
+                <span data-outcome={status}>{TOOL_LABEL[status]}</span>
               </div>
             )
           }

@@ -568,8 +568,14 @@ fn warn_before_quit(app: &tauri::AppHandle, hold: impl FnOnce()) {
 /// The quit the user confirmed: stops the runs, marks their sessions interrupted, and exits.
 #[cfg(feature = "gui")]
 #[tauri::command]
-async fn quit_app(app: tauri::AppHandle, state: tauri::State<'_, AppState>) -> Result<(), String> {
-    state.interrupt_runs_for_quit()?;
+async fn quit_app(app: tauri::AppHandle) -> Result<(), String> {
+    // Waiting for runs to stop blocks, so it must not sit on an async worker.
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        tauri::Manager::state::<AppState>(&handle).interrupt_runs_for_quit()
+    })
+    .await
+    .map_err(|error| error.to_string())??;
     app.exit(0);
     Ok(())
 }

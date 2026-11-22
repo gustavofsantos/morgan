@@ -257,6 +257,12 @@ describe('session orb', () => {
       expect(sendSessionMessage).toHaveBeenLastCalledWith('s1', 'Continue where you left off.')
     })
 
+    it('shows a tool call with no result as Interrupted when the session is not running', async () => {
+      await open()
+      events(snapshot({ state: 'interrupted', items: [{ User: { text: 'go', attachments: [] } }, { Assistant: { ToolCall: { id: 'c9', name: 'node_create', arguments: {} } } }] }))
+      expect(screen.getAllByText('Interrupted').some((node) => node.getAttribute('data-outcome') === 'interrupted')).toBe(true)
+    })
+
     it('reports a send the core refused, with the message back in the box', async () => {
       vi.mocked(sendSessionMessage).mockRejectedValueOnce('No model connection is available.')
       await open()
