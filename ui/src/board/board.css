@@ -24,6 +24,12 @@
 }
 .board[data-grid='off'] { background-image: none; }
 .board__world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+/* The canvas layer (#151): under the DOM world, never a pointer target. Zoomed out it draws every
+   component and connection, so the DOM connection layer is hidden there. */
+.board__canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.board[data-overview] .board__connections { display: none; }
+/* Every component's accessible name, visually hidden (the canvas has none). */
+.board__index { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .board__marquee {
   position: absolute;
   left: 0;

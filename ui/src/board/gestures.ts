@@ -6,6 +6,7 @@ import type { OpenBoard } from './openBoard'
 import type { removalToastMachine } from './removalToast'
 import type { selectionMachine } from './selection'
 import { isCreationTool, screenToWorld, type viewportMachine, type Tool } from './viewport'
+import { nodeIdAt } from './render/hit'
 
 export const INITIAL_VIEW = { x: 120, y: 120, scale: 1 }
 const GRID = 24
@@ -143,13 +144,12 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
   const onPointerDown = (event: PointerEvent) => {
     // Toolbar and chips are app chrome, not canvas: their clicks must not start a pan.
     if (capture || !(event.target instanceof Element) || event.target.closest('[data-board-chrome]')) return
-    const node = event.target.closest<HTMLElement>('[data-node-id]')
     const edge = event.target.closest('[data-edge-id], [data-edge-chip]')
     const position = local(event)
+    const nodeId = nodeIdAt(event.target, selectionPoint(position).world, open)
     const { tool, spaceHeld } = actor.getSnapshot().context
     const primary = !spaceHeld && event.button === 0
     const selecting = primary && tool === 'pointer' && !edge
-    const nodeId = node?.dataset.nodeId
     const connecting = primary && tool === 'connection' && !!nodeId
     // A right-press on a node selects it, so the context menu acts on what it points at.
     if (event.button === 2 && nodeId && !spaceHeld) {
@@ -161,16 +161,16 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
       type: 'POINTER_DOWN',
       button: event.button,
       shift: event.shiftKey,
-      target: node ? 'node' : edge ? 'connection' : 'canvas',
+      target: nodeId ? 'node' : edge ? 'connection' : 'canvas',
       ...position,
     })
     if (selecting) {
       const point = selectionPoint(position)
-      if (node?.dataset.nodeId) {
+      if (nodeId) {
         const handle = event.target.closest('[data-resize-handle]')
-        const resize = handle ? open.view.getSnapshot().node(node.dataset.nodeId) : undefined
+        const resize = handle ? open.view.getSnapshot().node(nodeId) : undefined
         if (resize) selection.send({ type: 'PRESS_RESIZE', point, node: resize })
-        else selection.send({ type: 'PRESS_NODE', point, id: node.dataset.nodeId, shift: event.shiftKey })
+        else selection.send({ type: 'PRESS_NODE', point, id: nodeId, shift: event.shiftKey })
       } else {
         const nodes = event.shiftKey ? open.view.getSnapshot().nodes : undefined
         selection.send({ type: 'PRESS_CANVAS', point, nodes })
@@ -185,7 +185,7 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
     if (!panning && !selecting && !connecting) return
 
     // Capture on the pressed node descendant to preserve its native click and double-click targets.
-    const element = (selecting || connecting) && node ? event.target : board
+    const element = (selecting || connecting) && nodeId ? event.target : board
     capture = { id: event.pointerId, element }
     element.setPointerCapture(event.pointerId)
     if (panning) event.preventDefault()

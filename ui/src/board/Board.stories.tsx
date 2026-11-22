@@ -3,6 +3,7 @@ import { sampleBoard } from '../stories/sampleBoard'
 import { createSessionNode } from './boardEdits'
 import type { OpenBoard } from './openBoard'
 import { Board } from './Board'
+import { rememberLeftView } from './viewport'
 
 const meta = {
   title: 'Board/Board',
@@ -46,6 +47,19 @@ export const AgentWriting: Story = {
       }],
     },
   },
+}
+
+/**
+ * Zoomed out below the level-of-detail scale (#151): no component is mounted in the DOM; the canvas
+ * draws every document, note and connection as a preview. Zoom in past 50% and they become live again.
+ */
+export const ZoomedOut: Story = {
+  args: { board: unused },
+  loaders: [async () => {
+    const board = await sampleBoard()
+    rememberLeftView(board.id, { x: 260, y: 220, scale: 0.3 })
+    return { board }
+  }],
 }
 
 /** Two session nodes show the resting Fold and its live surface deformation. */

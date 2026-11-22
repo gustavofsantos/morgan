@@ -65,8 +65,9 @@ test('the scripted agent edits one block while the person types in another', asy
   // The mark follows the writes, not the run: it leaves about 5 s after the last patch.
   await expect(editor.locator('.pm-agent-block')).toHaveCount(0, { timeout: 10_000 })
 
-  // The run finished, and the merged document is what the store holds.
-  await expect(orb).toHaveAttribute('aria-label', 'New session, Ready', { timeout: 10_000 })
+  // The run finished (the orb sits behind the focus panel, so it is not mounted: ask the core), and the
+  // merged document is what the store holds.
+  await expect.poll(async () => (await command<{ state: string }[]>(page, 'session_summaries', { ids: [sessionId] }))[0]?.state, { timeout: 10_000 }).not.toBe('running')
   await page.reload()
   await page.getByRole('article', { name: 'Product descriptions' }).dblclick()
   const reopened = page.locator('.focus-panel .ProseMirror')

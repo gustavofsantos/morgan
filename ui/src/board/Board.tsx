@@ -14,11 +14,11 @@ import { BoardSwitcher } from './BoardSwitcher'
 import { RemovedList } from './RemovedList'
 import { removalToastMachine } from './removalToast'
 import { Toolbar, ZoomLabel } from './Toolbar'
-import { NodeView } from './NodeView'
+import { BoardIndex, NodeLayer } from './NodeLayer'
+import { useBoardRenderer } from './render/useBoardRenderer'
 import { useSessionSummaries } from './useSessionSummaries'
 import { useActiveWriters } from './useActiveWriters'
-import { writerFor } from './activeWriters'
-import { boardCountFor, tagsFor, useTagIndex } from '../tags/useTagIndex'
+import { useTagIndex } from '../tags/useTagIndex'
 import { applyCommand, applyMenuAction, bindCommandKeys, bindPlacement, boardState } from './commands'
 import { doubleClickAction, edgeSelectCommand } from './commandRules'
 import { focusMachine } from './focus'
@@ -90,6 +90,7 @@ export function Board({
     if (action === 'open-focus') openFocus(node.id, true)
     else applyMenuAction(action, node, machines)
   }
+  const renderer = useBoardRenderer({ actor, selection, board })
   const boardRef = useElementBinding((main) => {
     const onKey = (event: KeyboardEvent) => {
       const state = focus.getSnapshot().context
@@ -128,7 +129,7 @@ export function Board({
       }
     }
     window.addEventListener('keydown', onKey)
-    const stops = [() => window.removeEventListener('keydown', onKey), bindViewport(main, machines), bindPlacement(machines), bindCommandKeys(machines)]
+    const stops = [() => window.removeEventListener('keydown', onKey), renderer.mount(main), bindViewport(main, machines), bindPlacement(machines), bindCommandKeys(machines)]
     return () => stops.forEach((stop) => stop())
   })
   const ids = useSelector(selection, ({ context }) => context.marquee?.ids ?? context.ids)
@@ -218,24 +219,11 @@ export function Board({
     >
       <div className="board__world">
         <ConnectionLayer actor={connections} nodes={nodes} edges={edges} board={board} focusedNodes={selectedIds} selectEdge={selectEdge} />
-        {nodes.map((node) => (
-          <NodeView
-            key={node.id}
-            node={node}
-            selected={selectedIds.has(node.id)}
-            editing={editingId === node.id}
-            replicas={replicas}
-            selection={selection}
-            tags={tagsFor(tagIndex, node.contentId)}
-            allTags={tagIndex.tags}
-            boards={boardCountFor(tagIndex, node.contentId)}
-            session={node.kind === 'session' ? sessions[node.contentId] : undefined}
-            writer={node.kind === 'session' ? undefined : writerFor(writers, node, boardId)}
-          />
-        ))}
+        <NodeLayer boardId={boardId} nodes={nodes} visible={renderer.visible} selectedIds={selectedIds} editingId={editingId} replicas={replicas} selection={selection} tagIndex={tagIndex} sessions={sessions} writers={writers} />
         <div className="board__marquee" aria-hidden="true" hidden />
       </div>
       <div className="board__ghost" aria-hidden="true" hidden />
+      <BoardIndex nodes={nodes} replicas={replicas} selectedIds={selectedIds} />
       {nodes.length === 0 && <p className="board__empty">Empty board. Press D for a document or N for a post-it.</p>}
       <BoardSwitcher currentId={boardId} title={title} onOpen={onSwitchBoard} onHome={onGoHome} extra={<RemovedList key={boardId} boardId={boardId} />} />
       {toast ? (

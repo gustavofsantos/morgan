@@ -387,3 +387,27 @@ build. The WebKitGTK engine also runs `pnpm tauri build --no-bundle --features d
 probe is `tools/browser/board-probe.js`; it only observes, and the bench slices what it recorded by
 wall-clock windows, so both engines share the measurement code. A failed check (marquee count, drag
 distance, zoom level, node counts, view change) stops the run instead of printing numbers.
+
+## Canvas renderer, first step (#151)
+
+`pnpm bench:board --engine webkitgtk --runs 2` on the same machine and fixture as the M1.5 baseline above
+(Tauri release build, WebKitGTK 2.52.6, Xvfb, software rendering, 2,000 nodes and 600 connections), after the
+renderer change: components below 50% zoom drawn on a canvas, components above it mounted only near the
+viewport. Load 3.06 → 0.71 (run 1) and 0.71 → 0.64 (run 2). Frame cells are median / p95, share over 20 ms.
+
+| Gesture | Baseline (#140) | Run 1 | Run 2 | Target |
+| --- | --- | --- | --- | --- |
+| Open | 2,014–2,015 ms | 2,204 ms | 2,144 ms | < 200 ms |
+| Pan at 100% | 31 / 37–38 ms, 95–97% | 17 / 33 ms, 19% | 17 / 34 ms, 23% | 16 ms p95 |
+| Zoom from 100% | 46–48 / 70–78 ms, 86–88% | 18 / 43 ms, 44% | 22 / 36 ms, 55% | 16 ms p95 |
+| Pan at 10% | 41–61 / 241–278 ms, 89–100% | 17 / 18 ms, 1% | 17 / 18 ms, 0% | 16 ms p95 |
+| Zoom from 10% | 34–49 / 215–225 ms, 87–90% | 26 / 34 ms, 62% | 20 / 34 ms, 49% | 16 ms p95 |
+| Drag 200 (at 10%) | 441 / 452–476 ms | 16 / 19 ms, 2% | 16 / 20 ms, 2% | 16 ms p95 |
+| Click to post-it | 111–183 ms | 38–68 ms (median 53) | 39–66 ms (median 51) | next frame |
+| Delete 500 | 989–997 ms | 181 ms | 182 ms | |
+| Ctrl+Z restore 500 (paste proxy) | 1,163–1,197 ms | 203 ms | 218 ms | < 100 ms |
+
+Pan at 10% and the 200-item drag meet the budget. Still over: pan and zoom at 100% (DOM components near the
+viewport), zoom from 10% (frames crossing in and out of culling), click-to-node, bulk edits, and open time, which
+is dominated by loading 2,000 content docs before the first paint. These carry into the rest of #151 (connectors
+and selection on the canvas at every zoom, lazy content load) and #152.

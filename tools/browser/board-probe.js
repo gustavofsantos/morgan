@@ -18,7 +18,8 @@
   if (window.__mb) return
 
   const now = () => performance.timeOrigin + performance.now()
-  const nodes = () => document.querySelectorAll('[data-node-id]')
+  // Every component is listed in the board's hidden index (#151), mounted in the DOM or drawn on the canvas.
+  const nodes = () => document.querySelectorAll('[data-board-item]')
   const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
   const record = { frames: [], changes: [], inputs: [], viewChanges: 0, dragChanges: 0 }
   const lastInput = { t: 0, pointerOrKey: 0 }
@@ -65,7 +66,21 @@
 
   const centre = (rect) => ({ x: Math.round((rect.left + rect.right) / 2), y: Math.round((rect.top + rect.bottom) / 2) })
   // Nodes in reading order (rows share one top edge), so "the first N" is a rectangle of whole rows.
-  const rowMajor = () => [...nodes()].map((el) => el.getBoundingClientRect()).sort((a, b) => a.top - b.top || a.left - b.left)
+  // Screen rectangles from each item's world geometry and the world's transform.
+  const screenRects = () => {
+    const world = document.querySelector('.board__world')
+    const board = document.querySelector('.board')?.getBoundingClientRect()
+    const match = /translate\(([-\d.e]+)px, ([-\d.e]+)px\) scale\(([-\d.e]+)\)/.exec(world?.style.transform ?? '')
+    if (!match || !board) return []
+    const [tx, ty, s] = match.slice(1).map(Number)
+    return [...nodes()].map((el) => {
+      const d = el.dataset
+      const left = board.left + tx + Number(d.x) * s
+      const top = board.top + ty + Number(d.y) * s
+      return { left, top, right: left + Number(d.w) * s, bottom: top + Number(d.h) * s, selected: el.hasAttribute('data-selected') }
+    })
+  }
+  const rowMajor = () => screenRects().sort((a, b) => a.top - b.top || a.left - b.left)
   // A screen rectangle from empty canvas just above-left of the first `size` nodes to past their far corner.
   const marquee = (rects, size) => {
     const picked = rects.slice(0, size)
@@ -79,10 +94,12 @@
   // Empty canvas points spread over the viewport, for wheel and click input.
   const emptyPoints = (wanted) => {
     const found = []
+    const rects = screenRects()
+    const onItem = (x, y) => rects.some((r) => x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4)
     for (let y = 140; y < innerHeight - 80; y += 40) {
       for (let x = 80; x < innerWidth - 80; x += 60) {
         const el = document.elementFromPoint(x, y)
-        if (!el?.closest('.board') || el.closest('[data-node-id], [data-board-chrome], button, input, textarea, [contenteditable], svg path, svg text')) continue
+        if (!el?.closest('.board') || onItem(x, y) || el.closest('[data-node-id], [data-board-chrome], button, input, textarea, [contenteditable], svg path, svg text')) continue
         found.push({ x, y })
       }
     }
@@ -92,17 +109,17 @@
 
   const geometry = () => {
     const rects = rowMajor()
-    const selected = document.querySelector('[data-node-id][data-selected]')
+    const selected = rects.find((rect) => rect.selected)
     return {
       t: Math.round(now()),
       origin: Math.round(performance.timeOrigin),
       nodes: rects.length,
-      selected: document.querySelectorAll('[data-node-id][data-selected]').length,
+      selected: document.querySelectorAll('[data-board-item][data-selected]').length,
       zoom: document.querySelector('[aria-label="Zoom"]')?.textContent?.trim() ?? '',
       viewport: { width: innerWidth, height: innerHeight },
       marquee200: marquee(rects, 200),
       marquee500: marquee(rects, 500),
-      selectedCentre: selected ? centre(selected.getBoundingClientRect()) : null,
+      selectedCentre: selected ? centre(selected) : null,
       empty: emptyPoints(12),
     }
   }
