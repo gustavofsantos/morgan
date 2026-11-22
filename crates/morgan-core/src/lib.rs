@@ -15,6 +15,7 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 pub mod attribution;
 pub mod blocks;
 pub mod board;
+pub mod board_log;
 pub mod boards;
 pub mod changes;
 pub mod conflicts;
@@ -150,6 +151,28 @@ const MIGRATIONS: &[&str] = &[
      CREATE TABLE dismissed_conflicts (
        doc_id TEXT NOT NULL REFERENCES docs(id), block_id TEXT NOT NULL, agent_hash TEXT NOT NULL,
        PRIMARY KEY (doc_id, block_id, agent_hash)
+     );",
+    // Board records as an append-only op log (docs/data-model.md, "Board op log"). `seq` comes
+    // from the shared change sequence (see `board_log::sequence`), so it is not AUTOINCREMENT here.
+    "CREATE TABLE board_ops (
+       seq INTEGER PRIMARY KEY,
+       board_id TEXT NOT NULL,
+       record_id TEXT NOT NULL,
+       record_type TEXT NOT NULL,
+       \"set\" TEXT NOT NULL,
+       prev TEXT NOT NULL,
+       batch_id TEXT NOT NULL,
+       actor TEXT NOT NULL,
+       message TEXT,
+       ts INTEGER NOT NULL
+     );
+     CREATE INDEX board_ops_by_board ON board_ops (board_id, seq);
+     CREATE INDEX board_ops_by_batch ON board_ops (batch_id);
+     CREATE TABLE board_snapshots (
+       board_id TEXT NOT NULL,
+       seq INTEGER NOT NULL,
+       records TEXT NOT NULL,
+       PRIMARY KEY (board_id, seq)
      );",
 ];
 
@@ -758,6 +781,10 @@ mod library_tests;
 #[cfg(test)]
 mod knowledge_tests;
 
+#[cfg(test)]
+mod board_log_index_tests;
+#[cfg(test)]
+mod board_log_tests;
 #[cfg(test)]
 mod removal_tests;
 #[cfg(test)]

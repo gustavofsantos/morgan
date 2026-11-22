@@ -7,6 +7,7 @@ use rusqlite::params;
 use crate::{
     Result, Store,
     board::{Board, Content, OpenedBoard, TrackedDoc},
+    board_log::{BoardOp, read, sequence},
     replay_doc,
 };
 
@@ -15,15 +16,14 @@ pub struct BoardChanges {
     pub cursor: i64,
     /// Incremental bytes grouped by doc, with referenced content before the board.
     pub docs: Vec<(String, Vec<u8>)>,
+    /// The board's record ops after the cursor, in seq order (`board_log`).
+    pub ops: Vec<BoardOp>,
 }
 
 impl Store {
+    /// The newest `seq` of `doc_changes` or `board_ops`: one cursor for both.
     pub fn latest_change_seq(&self) -> Result<i64> {
-        Ok(self
-            .conn
-            .query_row("SELECT COALESCE(MAX(seq), 0) FROM doc_changes", [], |row| {
-                row.get(0)
-            })?)
+        sequence::latest_seq(&self.conn)
     }
 
     /// Applies changes from SQLite to the open replica without writing them back.
@@ -37,14 +37,12 @@ impl Store {
         // Compaction and writers may alter the log while we poll. Read the
         // high-water mark, deltas and new content from one SQLite snapshot.
         let tx = self.conn.transaction()?;
-        let latest: i64 =
-            tx.query_row("SELECT COALESCE(MAX(seq), 0) FROM doc_changes", [], |row| {
-                row.get(0)
-            })?;
+        let latest = sequence::latest_seq(&tx)?;
         if latest <= cursor {
             return Ok(BoardChanges {
                 cursor,
                 docs: Vec::new(),
+                ops: Vec::new(),
             });
         }
         // Only a poll that finds new rows is traced; idle 250 ms ticks stay silent.
@@ -52,6 +50,7 @@ impl Store {
             tracing::info_span!("core.poll_apply", from_seq = cursor, to_seq = latest).entered();
 
         let board_id = opened.board.id().to_owned();
+        let ops = read::ops_between(&tx, &board_id, cursor, latest)?;
         let mut deltas = HashMap::<String, Vec<u8>>::new();
         {
             let mut statement = tx.prepare_cached(
@@ -113,6 +112,7 @@ impl Store {
         Ok(BoardChanges {
             cursor: latest,
             docs,
+            ops,
         })
     }
 }

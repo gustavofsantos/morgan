@@ -12,6 +12,7 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 
 use automerge::AutoCommit;
 
+use crate::board_log::{placements, sequence};
 use crate::library::{index_board, index_content};
 use crate::tags::{self, TagIndex};
 use crate::{Result, Store, replay_doc};
@@ -96,9 +97,7 @@ fn catch_up(tx: &Transaction<'_>) -> Result<()> {
     let _span = tracing::debug_span!("index.catch_up").entered();
     ensure_schema(tx)?;
     let from = indexed_seq(tx)?;
-    let latest: i64 = tx.query_row("SELECT COALESCE(MAX(seq), 0) FROM doc_changes", [], |row| {
-        row.get(0)
-    })?;
+    let latest = sequence::latest_seq(tx)?;
     if latest <= from {
         return Ok(());
     }
@@ -142,6 +141,8 @@ fn catch_up(tx: &Transaction<'_>) -> Result<()> {
             index_doc(tx, id, kind, doc)?;
         }
     }
+    // Boards with an op log have no docs row: their placements come from their node records.
+    placements::index_op_boards(tx, from, latest)?;
     set_meta(tx, INDEXED_SEQ_KEY, &latest.to_string())?;
     Ok(())
 }
