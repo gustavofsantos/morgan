@@ -33,7 +33,13 @@
   font: 13px Inter, system-ui, sans-serif;
 }
 
-.knowledge__main { overflow-x: auto; }
+/* The screen fills the window and each column scrolls on its own, so the header, the filters and
+   the preview stay put while the list scrolls. Narrow windows stack the columns (below) and let the
+   page scroll instead. */
+.knowledge { height: 100vh; min-height: 0; }
+.knowledge .home__body { flex-wrap: nowrap; overflow: hidden; }
+.knowledge .home__nav, .knowledge-preview { overflow-y: auto; }
+.knowledge__main { overflow: auto; }
 .knowledge-table { width: 100%; border-collapse: separate; border-spacing: 0 6px; table-layout: fixed; }
 .knowledge-table th {
   padding: 0 12px;
@@ -159,6 +165,9 @@
 .knowledge-preview__place button:disabled { opacity: 0.5; cursor: default; }
 
 @media (max-width: 1100px) {
+  .knowledge { height: auto; min-height: 100vh; }
+  .knowledge .home__body { flex-wrap: wrap; overflow: visible; }
+  .knowledge .home__nav, .knowledge__main, .knowledge-preview { overflow-y: visible; }
   .knowledge-preview { flex-basis: 100%; border-top: 1px solid var(--line); border-left: 0; }
 }
 @media (max-width: 720px) {
