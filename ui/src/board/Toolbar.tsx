@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import { useSelector } from '@xstate/react'
 import type { ActorRefFrom } from 'xstate'
-import { CommentIcon, CursorIcon, FileIcon, HandIcon, LineSegmentIcon, NoteIcon, RobotIcon } from '../icons'
+import { CommentIcon, CursorIcon, FileIcon, HandIcon, LinkIcon, NoteIcon, SphereIcon } from '../icons'
 import type { Tool, viewportMachine } from './viewport'
 
 type ViewportActor = ActorRefFrom<typeof viewportMachine>
@@ -10,9 +10,9 @@ const TOOLS: { tool: Tool; label: string; key: string; icon: React.ReactNode }[]
   { tool: 'pointer', label: 'Pointer', key: 'V', icon: <CursorIcon size={18} /> },
   { tool: 'hand', label: 'Hand, navigate only', key: 'H', icon: <HandIcon size={18} /> },
   { tool: 'doc', label: 'Document', key: 'D', icon: <FileIcon size={18} /> },
-  { tool: 'connection', label: 'Connection', key: 'C', icon: <LineSegmentIcon size={18} /> },
+  { tool: 'connection', label: 'Connection', key: 'C', icon: <LinkIcon size={18} /> },
   { tool: 'postit', label: 'Post-it', key: 'N', icon: <NoteIcon size={18} /> },
-  { tool: 'session', label: 'Agent session', key: 'S', icon: <RobotIcon size={18} /> },
+  { tool: 'session', label: 'Agent session', key: 'S', icon: <SphereIcon size={18} /> },
   { tool: 'comment', label: 'Comment', key: 'M', icon: <CommentIcon size={18} /> },
 ]
 

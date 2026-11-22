@@ -6,6 +6,7 @@ import { fromCallback, fromPromise } from 'xstate'
 import { flattenTags, editedAgo } from '../home/homeList'
 import { watchChanges } from '../home/homeCore'
 import { SectionNav } from '../home/SectionNav'
+import { FileIcon, NoteIcon } from '../icons'
 import { TagChips } from '../tags/TagChips'
 import { navIndentPx } from '../tags/tagLabel'
 import {
@@ -223,15 +224,7 @@ function KindIcon({ kind }: { kind: KnowledgeKind }) {
   return (
     <span className="knowledge-row__kind">
       <span className="visually-hidden">{kindLabel(kind)}</span>
-      {kind === 'doc' ? (
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 256 256" fill="currentColor">
-          <path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z" />
-        </svg>
-      ) : (
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 256 256" fill="currentColor">
-          <path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H156.69A15.86,15.86,0,0,0,168,219.31L219.31,168A15.86,15.86,0,0,0,224,156.69V48A16,16,0,0,0,208,32ZM48,48H208V152H160a8,8,0,0,0-8,8v48H48ZM196.69,168,168,196.69V168Z" />
-        </svg>
-      )}
+      {kind === 'doc' ? <FileIcon size={14} /> : <NoteIcon size={14} />}
     </span>
   )
 }

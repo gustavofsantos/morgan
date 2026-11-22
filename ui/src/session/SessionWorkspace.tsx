@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import type { ActorRefFrom } from 'xstate'
 import { ChangesPanel } from './ChangesPanel'
 import type { changesMachine } from './changesMachine'
-import { ArrowClockwiseIcon, ArrowRightIcon, CaretRightIcon, FileIcon, MinimizeIcon, SidebarIcon, StopIcon } from '../icons'
+import { ArrowClockwiseIcon, CaretRightIcon, FileIcon, MinimizeIcon, PaperPlaneTiltIcon, SidebarIcon, StopIcon } from '../icons'
 import { ConnectionUsageIndicator } from '../settings/ConnectionUsageIndicator'
 import { connectionMachine } from '../settings/connectionMachine'
 import { requestSettings } from '../settings/openSettings'
@@ -412,7 +412,7 @@ export function SessionWorkspace({ title, stream, composer, composerControls, ed
                 )}
                 <div className="agent-send-control">
                   <button type="submit" className="agent-send" aria-label="Send message" aria-describedby={sendHintId} aria-keyshortcuts="Control+Enter Meta+Enter" disabled={sending || draft.trim() === ''}>
-                    <ArrowRightIcon size={16} />
+                    <PaperPlaneTiltIcon size={16} />
                   </button>
                   <span id={sendHintId} className="agent-send-hint" role="tooltip">Ctrl or Cmd + Enter to send</span>
                 </div>

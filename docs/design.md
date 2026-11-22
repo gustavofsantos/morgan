@@ -126,12 +126,13 @@ Phosphor is MIT licensed (© 2020-2024 Phosphor Icons). Keep the licence comment
 
 | Meaning                              | Phosphor name       |
 | ------------------------------------ | ------------------- |
-| Document (node, kind, tool)          | `file`              |
-| Post-it / note                       | `note-blank`        |
+| Document (node, kind, tool)          | `file-text`         |
+| Post-it / note                       | `note`              |
 | Pointer tool                         | `cursor`            |
 | Hand tool                            | `hand`              |
-| Connection tool                      | `line-segment`      |
-| Agent session tool                   | `robot`             |
+| Connection tool                      | `link`              |
+| Agent session tool                   | `sphere`            |
+| Comment                              | `chat-teardrop`     |
 | Diagram (kind)                       | `tree-structure`    |
 | Session record (kind)                | `clipboard-text`    |
 | Whiteboard (launcher result)         | `layout`            |
@@ -144,7 +145,7 @@ Phosphor is MIT licensed (© 2020-2024 Phosphor Icons). Keep the licence comment
 | Search / open launcher               | `magnifying-glass`  |
 | Toggle the Activity sidebar          | `sidebar` (mirrored) |
 | Tree row, tool call collapsed / expanded | `caret-right` / `caret-down` |
-| Go to / send                         | `arrow-right`       |
+| Send message                         | `paper-plane-tilt`  |
 | More options                         | `dots-three`        |
 | Session branch                       | `git-branch`        |
 | Session changes                      | `git-diff`          |
