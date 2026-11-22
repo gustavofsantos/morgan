@@ -125,6 +125,11 @@ test('long transcript, streaming and five running orbs', async ({ page }) => {
     await page.mouse.wheel(step % 20 < 10 ? 12 : -12, step % 20 < 10 ? 8 : -8)
   }
   results.pan5Orbs = await panning
+  const zooming = frames(page, 3000, '')
+  await page.keyboard.down('Control')
+  for (let step = 0; step < 60; step++) await page.mouse.wheel(0, step % 20 < 10 ? -20 : 20)
+  await page.keyboard.up('Control')
+  results.zoom5Orbs = await zooming
   results.firstPaintMs = firstPaints()
 
   const text = JSON.stringify(results, null, 2)
