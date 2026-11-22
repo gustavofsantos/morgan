@@ -320,6 +320,8 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   only tab stop and its panel follows it in the focus order. #65 and #67 fill the panels.
 - **Focus order (M3.2):** opening focuses the heading; then Collapse, the message box (Stop and Send
   when enabled), any alert action before the composer, the selected tab, its panel.
+- **Stories:** Session/SessionWorkspace draws Empty, Conversation, Running, WaitingOnModel,
+  Interrupted, UsageLimit, Offline, SignedOut, LongMessage and ConnectionLost.
 - **Interrupted (M3.2):** closing the window while a run is active opens a dialog, "A session is
   running" (**Keep running** / **Quit and interrupt**). A quit marks the session Interrupted; its
   caption reads Interrupted and its workspace shows a notice with **Resume**. Nothing resumes by itself.
