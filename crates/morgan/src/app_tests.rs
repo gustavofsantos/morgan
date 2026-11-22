@@ -249,10 +249,10 @@ fn removed_items_and_restore_go_through_the_core() {
 #[test]
 fn sessions_are_created_and_summarized_through_the_core() {
     let (_dir, state) = state();
-    let created = state.create_session("  Ledger retry ".to_owned()).unwrap();
+    let created = state.create_session("  Orders retry ".to_owned()).unwrap();
     let blank = state.create_session("  ".to_owned()).unwrap();
     let json = serde_json::to_value(&created).unwrap();
-    assert_eq!(json["title"], "Ledger retry");
+    assert_eq!(json["title"], "Orders retry");
     assert_eq!(json["state"], "idle");
     assert_eq!(
         serde_json::to_value(&blank).unwrap()["title"],

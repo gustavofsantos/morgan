@@ -13,7 +13,7 @@ export type TagInputProps = {
   tags: readonly TagRef[]
   /** Tags already on the item. They are left out of the rows. */
   applied: readonly TagRef[]
-  /** Accessible name of the field, e.g. "Add tag to Invoice review". */
+  /** Accessible name of the field, e.g. "Add tag to Shipment review". */
   label: string
   /** Called with the chosen tag: an existing one, or one just created. */
   onChoose: (tag: TagRef) => void
@@ -67,7 +67,7 @@ export function TagInput({ tags, applied, label, onChoose, onCancel, allowCreate
         aria-expanded={options.length > 0}
         aria-controls={listId}
         aria-activedescendant={options.length > 0 ? optionId(active) : undefined}
-        placeholder="Tag path, e.g. ledger/posting"
+        placeholder="Tag path, e.g. orders/returns"
         value={query}
         disabled={creating}
         onChange={(event) => actor.send({ type: 'INPUT', value: event.target.value })}

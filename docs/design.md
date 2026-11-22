@@ -601,6 +601,25 @@ Design, prototypes and the production UI share one source: components in `ui/src
 states drawn as Storybook stories next to them (`Foo.stories.tsx`). Nothing is a separate sketch to
 port later: when a prototype is right, it already is the component, and you wire it into the app.
 
+### Sample data
+
+Every example in stories, tests and docs belongs to one hypothetical shop, so screens read as a real
+product and nothing leans on a domain the app is not about: **Lumen & Co.**, an online store for
+home goods. Keep it consistent, and keep finance (billing, ledgers, invoices, ERP) out of it.
+
+- **People:** Maya (merchandiser, owns product pages), Priya (warehouse operations), Tomás
+  (support lead), Jun (storefront developer). Agents work for them: they draft product copy,
+  summarise threads, check stock.
+- **Boards:** Summer sale launch, Returns and exchanges flow, Checkout redesign, Peak season retro.
+- **Documents:** Launch checklist, Returns policy, Checkout steps, Glossary, Product descriptions.
+- **Tags:** `catalog`, `catalog/pricing`, `catalog/inventory`, `design`, `team`, `urgent`.
+- **Workflows to draw from:** launching a sale, handling a return or an exchange, picking and
+  packing an order, restocking a SKU, writing product copy, answering a support ticket.
+
+The fake core's library (`ui/src/stories/fakeTransport.ts`) and the sample board
+(`ui/src/stories/sampleBoard.ts`) are built from this list; extend them rather than inventing a
+new world.
+
 ### Live preview
 
 ```sh

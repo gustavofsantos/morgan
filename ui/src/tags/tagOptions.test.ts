@@ -3,10 +3,10 @@ import type { TagNode, TagRef } from './core'
 import { flattenTree, normalizePath, tagOptions } from './tagOptions'
 
 const tags: TagRef[] = [
-  { id: 'l', path: 'ledger' },
-  { id: 'lp', path: 'ledger/posting' },
-  { id: 'b', path: 'billing' },
-  { id: 'bs', path: 'billing/sap' },
+  { id: 'l', path: 'orders' },
+  { id: 'lp', path: 'orders/returns' },
+  { id: 'b', path: 'catalog' },
+  { id: 'bs', path: 'catalog/sku' },
   { id: 'pe', path: 'people' },
 ]
 
@@ -15,7 +15,7 @@ const paths = (options: ReturnType<typeof tagOptions>) =>
 
 describe('normalizePath', () => {
   it('trims segments and drops empty ones', () => {
-    expect(normalizePath(' Ledger / posting/ ')).toBe('Ledger/posting')
+    expect(normalizePath(' Orders / returns/ ')).toBe('Orders/returns')
     expect(normalizePath('//')).toBe('')
   })
 })
@@ -25,48 +25,48 @@ describe('flattenTree', () => {
     const tree: TagNode[] = [
       {
         id: 'l',
-        name: 'ledger',
-        path: 'ledger',
+        name: 'orders',
+        path: 'orders',
         count: 0,
         total: 1,
-        children: [{ id: 'lp', name: 'posting', path: 'ledger/posting', count: 1, total: 1, children: [] }],
+        children: [{ id: 'lp', name: 'returns', path: 'orders/returns', count: 1, total: 1, children: [] }],
       },
     ]
     expect(flattenTree(tree)).toEqual([
-      { id: 'l', path: 'ledger' },
-      { id: 'lp', path: 'ledger/posting' },
+      { id: 'l', path: 'orders' },
+      { id: 'lp', path: 'orders/returns' },
     ])
   })
 })
 
 describe('tagOptions', () => {
   it('lists unapplied tags for an empty query, with no create row', () => {
-    expect(paths(tagOptions('', tags, ['b']))).toEqual(['billing/sap', 'ledger', 'ledger/posting', 'people'])
+    expect(paths(tagOptions('', tags, ['b']))).toEqual(['catalog/sku', 'orders', 'orders/returns', 'people'])
   })
 
   it('matches any part of a nested path', () => {
-    expect(paths(tagOptions('post', tags, []))).toEqual(['ledger/posting', 'create:post'])
-    expect(paths(tagOptions('sap', tags, []))).toEqual(['billing/sap', 'create:sap'])
+    expect(paths(tagOptions('ret', tags, []))).toEqual(['orders/returns', 'create:ret'])
+    expect(paths(tagOptions('sku', tags, []))).toEqual(['catalog/sku', 'create:sku'])
   })
 
   it('puts the exact path first, then prefixes, then other matches', () => {
-    expect(paths(tagOptions('ledger', tags, []))).toEqual(['ledger', 'ledger/posting'])
-    expect(paths(tagOptions('billing', tags, []))).toEqual(['billing', 'billing/sap'])
+    expect(paths(tagOptions('orders', tags, []))).toEqual(['orders', 'orders/returns'])
+    expect(paths(tagOptions('catalog', tags, []))).toEqual(['catalog', 'catalog/sku'])
   })
 
   it('matches case-insensitively and ignores spaces around segments', () => {
-    expect(paths(tagOptions(' LEDGER / Post ', tags, []))).toEqual(['ledger/posting', 'create:LEDGER/Post'])
+    expect(paths(tagOptions(' ORDERS / Ret ', tags, []))).toEqual(['orders/returns', 'create:ORDERS/Ret'])
   })
 
   it('offers a create row only when no tag has exactly that path', () => {
-    expect(paths(tagOptions('ledger/costs', tags, []))).toEqual(['create:ledger/costs'])
-    expect(paths(tagOptions('ledger/post', tags, []))).toEqual(['ledger/posting', 'create:ledger/post'])
-    expect(paths(tagOptions('Ledger', tags, []))).not.toContain('create:Ledger')
+    expect(paths(tagOptions('orders/carts', tags, []))).toEqual(['create:orders/carts'])
+    expect(paths(tagOptions('orders/ret', tags, []))).toEqual(['orders/returns', 'create:orders/ret'])
+    expect(paths(tagOptions('Orders', tags, []))).not.toContain('create:Orders')
   })
 
   it('leaves out tags already applied, and offers no create row for an applied exact match', () => {
-    expect(paths(tagOptions('ledger', tags, ['l']))).toEqual(['ledger/posting'])
-    expect(paths(tagOptions('ledger', tags, ['l', 'lp']))).toEqual([])
+    expect(paths(tagOptions('orders', tags, ['l']))).toEqual(['orders/returns'])
+    expect(paths(tagOptions('orders', tags, ['l', 'lp']))).toEqual([])
   })
 
   it('shows at most eight rows', () => {

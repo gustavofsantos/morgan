@@ -33,12 +33,12 @@ const orb = (session: SessionSummary | undefined, selected = false) =>
 
 describe('session orb', () => {
   it('is a button that reports it is not expanded, named for the session and its status', () => {
-    orb({ id: 's1', title: 'Ledger retry', state: 'running' })
-    const button = screen.getByRole('button', { name: 'Ledger retry, Running' })
+    orb({ id: 's1', title: 'Orders retry', state: 'running' })
+    const button = screen.getByRole('button', { name: 'Orders retry, Running' })
     expect(button.getAttribute('aria-expanded')).toBe('false')
     expect(button.getAttribute('data-node-id')).toBe('n1')
     expect(button.getAttribute('data-run')).toBe('running')
-    expect(screen.getByText('Ledger retry')).toBeTruthy()
+    expect(screen.getByText('Orders retry')).toBeTruthy()
     expect(screen.getByText('Running')).toBeTruthy()
   })
 
@@ -84,12 +84,12 @@ describe('session orb', () => {
 
   describe('workspace', () => {
     let emit: (event: SessionEvent) => void = () => {}
-    const summary: SessionSummary = { id: 's1', title: 'Ledger retry', state: 'idle' }
+    const summary: SessionSummary = { id: 's1', title: 'Orders retry', state: 'idle' }
     const events = (...list: SessionEvent[]) => { act(() => list.forEach(emit)); nextFrame() }
     const snapshot = (over: Partial<Extract<SessionEvent, { type: 'snapshot' }>> = {}): SessionEvent => ({ type: 'snapshot', state: 'idle', items: [], partial: [], queued: [], ...over })
     const open = async () => {
       render(<SessionOrb nodeId="n1" sessionId="s1" selected={false} style={{}} session={summary} />)
-      fireEvent.click(screen.getByRole('button', { name: /Ledger retry/ }))
+      fireEvent.click(screen.getByRole('button', { name: /Orders retry/ }))
       await screen.findByRole('log', { name: 'Transcript' })
     }
     const type = (text: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value: text } })
@@ -103,9 +103,9 @@ describe('session orb', () => {
       const board = vi.fn()
       window.addEventListener('keydown', board)
       await open()
-      const orb = screen.getByRole('button', { name: /Ledger retry/ })
+      const orb = screen.getByRole('button', { name: /Orders retry/ })
       expect(orb.getAttribute('aria-expanded')).toBe('true')
-      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Ledger retry' }))
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Orders retry' }))
       fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' })
       expect(screen.queryByRole('log')).toBeNull()
       expect(orb.getAttribute('aria-expanded')).toBe('false')
@@ -116,7 +116,7 @@ describe('session orb', () => {
 
     it('does not open when the press was a drag, but opens on a still click and on the keyboard', () => {
       render(<SessionOrb nodeId="n1" sessionId="s1" selected={false} style={{}} session={summary} />)
-      const orb = screen.getByRole('button', { name: /Ledger retry/ })
+      const orb = screen.getByRole('button', { name: /Orders retry/ })
       fireEvent.pointerDown(orb, { clientX: 10, clientY: 10 })
       fireEvent.click(orb, { clientX: 90, clientY: 60 })
       expect(orb.getAttribute('aria-expanded')).toBe('false')
@@ -143,7 +143,7 @@ describe('session orb', () => {
     it('shows the empty state, then streams text and finishes it as a message', async () => {
       await open()
       events(snapshot())
-      expect(screen.getByText('Ask Ledger retry to work on this board')).toBeTruthy()
+      expect(screen.getByText('Ask Orders retry to work on this board')).toBeTruthy()
       events({ type: 'state', state: 'running' }, { type: 'text_delta', item_id: 'a', text: 'Looking' })
       expect(screen.getByText('Looking')).toBeTruthy()
       expect(screen.getByRole('status').textContent).toContain('Running')
@@ -194,7 +194,7 @@ describe('session orb', () => {
       events({ type: 'state', state: 'running' })
       fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' })
       events({ type: 'text_delta', item_id: 'a', text: 'while away' })
-      fireEvent.click(screen.getByRole('button', { name: /Ledger retry/ }))
+      fireEvent.click(screen.getByRole('button', { name: /Orders retry/ }))
       expect((await screen.findByRole<HTMLTextAreaElement>('textbox')).value).toBe('half typed')
       expect(screen.getByText('while away')).toBeTruthy()
       expect(subscribeSession).toHaveBeenCalledTimes(1)
@@ -252,7 +252,7 @@ describe('session orb', () => {
       await open()
       events(snapshot({ state: 'interrupted' }))
       expect(screen.getByRole('status').textContent).toContain('Interrupted')
-      expect(screen.getByRole('button', { name: 'Ledger retry, Interrupted' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Orders retry, Interrupted' })).toBeTruthy()
       fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
       expect(sendSessionMessage).toHaveBeenLastCalledWith('s1', 'Continue where you left off.')
     })

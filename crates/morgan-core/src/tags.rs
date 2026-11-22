@@ -11,7 +11,7 @@
 //!   keep the id, so unarchiving brings the taggings back.
 //! - Merging A into B sets `A.merged_into = B` and archives A. A has no active children (move or
 //!   archive them first). The indexer resolves A to B, so no item is rewritten.
-//! - Filtering by a tag includes its descendants (`billing` matches `billing/sap`).
+//! - Filtering by a tag includes its descendants (`catalog` matches `catalog/sku`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -41,7 +41,7 @@ pub struct TagNode {
     pub children: Vec<TagNode>,
 }
 
-/// A tag, by id and full path (`billing/sap`).
+/// A tag, by id and full path (`catalog/sku`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TagRef {
     pub id: String,
@@ -514,7 +514,7 @@ impl Store {
         Ok(tag_id)
     }
 
-    /// The id of the active tag at `path` (`billing/sap`). With `create`, missing segments are
+    /// The id of the active tag at `path` (`catalog/sku`). With `create`, missing segments are
     /// created in one write. Segments match case-insensitively.
     pub fn tag_id_for_path(&mut self, path: &str, create: bool) -> Result<String> {
         let segments = path_segments(path)?;

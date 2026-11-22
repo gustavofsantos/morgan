@@ -7,7 +7,7 @@ import './tags.css'
 export type TagChipsProps = {
   /** The tags to show, in the order given. Renders nothing when empty. */
   tags: readonly TagRef[]
-  /** Accessible name of the list, e.g. "Tags of Invoice review". */
+  /** Accessible name of the list, e.g. "Tags of Shipment review". */
   label: string
   /** Removes the tag from the item. Leave out for read-only chips. */
   onRemove?: (tag: TagRef) => void
@@ -25,7 +25,7 @@ const NO_TAGS: TagRef[] = []
 /** The open chip options menu, and whether its merge picker is showing. */
 type Menu = { tagId: string; merging: boolean; error: string | null }
 
-/** Tag chips for a node footer or a board card: `#ledger/posting`, each with an optional remove. */
+/** Tag chips for a node footer or a board card: `#orders/returns`, each with an optional remove. */
 export function TagChips({ tags, label, onRemove, onMerge, allTags = NO_TAGS }: TagChipsProps) {
   const [menu, setMenu] = useState<Menu | null>(null)
   if (tags.length === 0) return null

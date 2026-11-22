@@ -11,17 +11,17 @@ describe('createTagPath', () => {
   it('reuses existing segments and creates only the missing ones, under their parents', async () => {
     invokeCore.mockImplementation(async (command: string) => {
       if (command === 'tags_tree') {
-        return [{ id: 'l', name: 'ledger', path: 'ledger', count: 0, total: 0, children: [] }]
+        return [{ id: 'l', name: 'orders', path: 'orders', count: 0, total: 0, children: [] }]
       }
-      if (command === 'create_tag') return 'new-posting'
+      if (command === 'create_tag') return 'new-returns'
       return undefined
     })
 
-    await expect(createTagPath(' Ledger / posting ')).resolves.toEqual({
-      id: 'new-posting',
-      path: 'Ledger/posting',
+    await expect(createTagPath(' Orders / returns ')).resolves.toEqual({
+      id: 'new-returns',
+      path: 'Orders/returns',
     })
-    expect(invokeCore).toHaveBeenCalledWith('create_tag', { parentId: 'l', name: 'posting' })
+    expect(invokeCore).toHaveBeenCalledWith('create_tag', { parentId: 'l', name: 'returns' })
     expect(invokeCore.mock.calls.filter(([command]) => command === 'create_tag')).toHaveLength(1)
   })
 
@@ -32,9 +32,9 @@ describe('createTagPath', () => {
       return undefined
     })
 
-    await expect(createTagPath('ledger/posting')).resolves.toEqual({ id: 'id-posting', path: 'ledger/posting' })
-    expect(invokeCore).toHaveBeenCalledWith('create_tag', { parentId: null, name: 'ledger' })
-    expect(invokeCore).toHaveBeenCalledWith('create_tag', { parentId: 'id-ledger', name: 'posting' })
+    await expect(createTagPath('orders/returns')).resolves.toEqual({ id: 'id-returns', path: 'orders/returns' })
+    expect(invokeCore).toHaveBeenCalledWith('create_tag', { parentId: null, name: 'orders' })
+    expect(invokeCore).toHaveBeenCalledWith('create_tag', { parentId: 'id-orders', name: 'returns' })
   })
 
   it('refuses an empty path without touching the core', async () => {

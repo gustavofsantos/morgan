@@ -76,28 +76,28 @@ fn filters_by_tag_subtree_and_requires_every_tag() {
             (NodeKind::Doc, "C"),
         ],
     );
-    let billing = store.create_tag(None, "billing").unwrap();
-    let sap = store.create_tag(Some(&billing), "sap").unwrap();
+    let catalog = store.create_tag(None, "catalog").unwrap();
+    let sku = store.create_tag(Some(&catalog), "sku").unwrap();
     let urgent = store.create_tag(None, "urgent").unwrap();
-    store.apply_tag(&items[0], &sap).unwrap();
-    store.apply_tag(&items[1], &billing).unwrap();
+    store.apply_tag(&items[0], &sku).unwrap();
+    store.apply_tag(&items[1], &catalog).unwrap();
     store.apply_tag(&items[1], &urgent).unwrap();
 
     let query = |tag_ids: Vec<String>| KnowledgeQuery {
         tag_ids,
         ..Default::default()
     };
-    let by_billing = store.knowledge(&query(vec![billing.clone()])).unwrap();
-    assert_eq!(ids(&by_billing), sorted(vec![&items[0], &items[1]]));
-    let by_sap = store.knowledge(&query(vec![sap.clone()])).unwrap();
-    assert_eq!(ids(&by_sap), [items[0].as_str()]);
+    let by_catalog = store.knowledge(&query(vec![catalog.clone()])).unwrap();
+    assert_eq!(ids(&by_catalog), sorted(vec![&items[0], &items[1]]));
+    let by_sku = store.knowledge(&query(vec![sku.clone()])).unwrap();
+    assert_eq!(ids(&by_sku), [items[0].as_str()]);
     let both = store
-        .knowledge(&query(vec![billing.clone(), urgent.clone()]))
+        .knowledge(&query(vec![catalog.clone(), urgent.clone()]))
         .unwrap();
     assert_eq!(ids(&both), [items[1].as_str()]);
 
     // A merged tag resolves to its target.
-    store.merge_tag(&urgent, &sap).unwrap();
+    store.merge_tag(&urgent, &sku).unwrap();
     let merged = store.knowledge(&query(vec![urgent])).unwrap();
     assert_eq!(ids(&merged), sorted(vec![&items[0], &items[1]]));
 
@@ -112,8 +112,8 @@ fn filters_by_kind_text_and_limit() {
     let (_, items) = save_board(
         &mut store,
         &[
-            (NodeKind::Doc, "Ledger plan"),
-            (NodeKind::PostIt, "ledger idea"),
+            (NodeKind::Doc, "Orders plan"),
+            (NodeKind::PostIt, "orders idea"),
             (NodeKind::Doc, "Travel"),
         ],
     );
@@ -126,22 +126,22 @@ fn filters_by_kind_text_and_limit() {
         .unwrap();
     assert_eq!(ids(&postits), [items[1].as_str()]);
 
-    let ledger = store
+    let orders = store
         .knowledge(&KnowledgeQuery {
-            text: Some("ledg".to_owned()),
+            text: Some("orde".to_owned()),
             ..Default::default()
         })
         .unwrap();
-    assert_eq!(ids(&ledger), sorted(vec![&items[0], &items[1]]));
+    assert_eq!(ids(&orders), sorted(vec![&items[0], &items[1]]));
 
-    let ledger_docs = store
+    let orders_docs = store
         .knowledge(&KnowledgeQuery {
-            text: Some("ledger".to_owned()),
+            text: Some("orders".to_owned()),
             kind: Some(NodeKind::Doc),
             ..Default::default()
         })
         .unwrap();
-    assert_eq!(ids(&ledger_docs), [items[0].as_str()]);
+    assert_eq!(ids(&orders_docs), [items[0].as_str()]);
 
     let blank = store
         .knowledge(&KnowledgeQuery {

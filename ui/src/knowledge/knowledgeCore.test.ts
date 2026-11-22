@@ -24,7 +24,7 @@ function item(id: string, extra: Partial<KnowledgeItem> = {}): KnowledgeItem {
   return { content_id: id, kind: 'doc', title: id, updated_at: 1, archived_at: null, tags: [], placements: [], ...extra }
 }
 
-const tree = [{ id: 't1', name: 'billing', path: 'billing', count: 0, total: 0, children: [] }]
+const tree = [{ id: 't1', name: 'catalog', path: 'catalog', count: 0, total: 0, children: [] }]
 
 beforeEach(() => call.mockReset())
 
@@ -33,8 +33,8 @@ describe('toQuery', () => {
     expect(toQuery(NO_FILTERS)).toEqual({ kind: 'doc' })
     expect(toQuery({ ...NO_FILTERS, text: '  ' })).toEqual({ kind: 'doc' })
     expect(
-      toQuery({ text: 'ledger', tag: { id: 't1', path: 'billing' }, placement: { kind: 'board', boardId: 'b1' }, archived: true }),
-    ).toEqual({ kind: 'doc', text: 'ledger', tag_ids: ['t1'], board_id: 'b1', archived: true })
+      toQuery({ text: 'orders', tag: { id: 't1', path: 'catalog' }, placement: { kind: 'board', boardId: 'b1' }, archived: true }),
+    ).toEqual({ kind: 'doc', text: 'orders', tag_ids: ['t1'], board_id: 'b1', archived: true })
     expect(toQuery({ ...NO_FILTERS, placement: { kind: 'unplaced' } })).toEqual({ kind: 'doc', unplaced: true })
   })
 
@@ -57,7 +57,7 @@ describe('loadKnowledge', () => {
       }
       return undefined
     })
-    const filters = { ...NO_FILTERS, text: 'mat', tag: { id: 't1', path: 'billing' }, placement: { kind: 'board' as const, boardId: 'b1' } }
+    const filters = { ...NO_FILTERS, text: 'mat', tag: { id: 't1', path: 'catalog' }, placement: { kind: 'board' as const, boardId: 'b1' } }
     const { data, filters: used } = await loadKnowledge(filters)
     expect(data.items.map((i) => i.content_id)).toEqual(['match'])
     expect(data.all).toHaveLength(2)
@@ -94,14 +94,14 @@ describe('loadKnowledge', () => {
 
 describe('counts and labels', () => {
   const all = [
-    item('a', { tags: [{ id: 't2', path: 'billing/sap' }, { id: 't1', path: 'billing' }] }),
-    item('b', { kind: 'postit', tags: [{ id: 't3', path: 'billingual' }], placements: [{ board_id: 'b1', node_id: 'n1' }] }),
+    item('a', { tags: [{ id: 't2', path: 'catalog/sku' }, { id: 't1', path: 'catalog' }] }),
+    item('b', { kind: 'postit', tags: [{ id: 't3', path: 'catalogue' }], placements: [{ board_id: 'b1', node_id: 'n1' }] }),
   ]
 
   it('counts each item once under a tag and its descendants', () => {
-    expect(tagCount(all, 'billing')).toBe(1)
-    expect(tagCount(all, 'billing/sap')).toBe(1)
-    expect(tagCount(all, 'billingual')).toBe(1)
+    expect(tagCount(all, 'catalog')).toBe(1)
+    expect(tagCount(all, 'catalog/sku')).toBe(1)
+    expect(tagCount(all, 'catalogue')).toBe(1)
   })
 
   it('counts unplaced items and labels kinds', () => {

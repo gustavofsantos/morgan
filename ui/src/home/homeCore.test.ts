@@ -19,14 +19,14 @@ describe('loadHome', () => {
   it('reads the boards, the tag tree, untagged boards, and each board\'s tags', async () => {
     call.mockImplementation(async (command: string, args?: unknown) => {
       if (command === 'list_boards') return [info]
-      if (command === 'tags_tree') return [{ id: 't1', name: 'billing', path: 'billing', count: 0, total: 0, children: [] }]
+      if (command === 'tags_tree') return [{ id: 't1', name: 'catalog', path: 'catalog', count: 0, total: 0, children: [] }]
       if (command === 'untagged_items') return [{ target_id: 'b1', target_kind: 'board', title: 'Roadmap' }, { target_id: 'd1', target_kind: 'doc', title: 'Doc' }]
-      if (command === 'tags_of') return [{ id: 't1', path: 'billing' }].filter(() => (args as { targetId: string }).targetId === 'b2')
+      if (command === 'tags_of') return [{ id: 't1', path: 'catalog' }].filter(() => (args as { targetId: string }).targetId === 'b2')
       return undefined
     })
     const data = await loadHome()
     expect(data.boards).toEqual([info])
-    expect(data.tags.map((node) => node.path)).toEqual(['billing'])
+    expect(data.tags.map((node) => node.path)).toEqual(['catalog'])
     expect([...data.untagged]).toEqual(['b1'])
     expect(data.tagsByBoard.get('b1')).toEqual([])
     expect(data.loadedAt).toBeGreaterThan(0)

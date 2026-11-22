@@ -3,8 +3,8 @@ import { navIndentPx, shortTagPath } from './tagLabel'
 
 describe('shortTagPath', () => {
   it('keeps a path of two segments or fewer as it is', () => {
-    expect(shortTagPath('ledger')).toBe('ledger')
-    expect(shortTagPath('ledger/posting')).toBe('ledger/posting')
+    expect(shortTagPath('orders')).toBe('orders')
+    expect(shortTagPath('orders/returns')).toBe('orders/returns')
   })
 
   it('keeps the last two segments of a deeper path', () => {

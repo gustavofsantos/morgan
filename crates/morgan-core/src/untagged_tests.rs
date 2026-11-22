@@ -21,7 +21,7 @@ fn save_board_with(store: &mut Store, title: &str, kind: NodeKind, text: &str) -
 fn lists_untagged_boards_docs_and_post_its_boards_first() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
-    let (board, doc) = save_board_with(&mut store, "Ledger", NodeKind::Doc, "Q3 notes");
+    let (board, doc) = save_board_with(&mut store, "Orders", NodeKind::Doc, "Q3 notes");
     let (_, post_it) = save_board_with(&mut store, "Other", NodeKind::PostIt, "call bank");
 
     let items = store.untagged_items().unwrap();
@@ -30,7 +30,7 @@ fn lists_untagged_boards_docs_and_post_its_boards_first() {
     assert!(
         items
             .iter()
-            .any(|item| item.target_id == board && item.title == "Ledger")
+            .any(|item| item.target_id == board && item.title == "Orders")
     );
     assert!(
         items
@@ -48,8 +48,8 @@ fn lists_untagged_boards_docs_and_post_its_boards_first() {
 fn tagging_takes_an_item_out_and_removing_the_tag_puts_it_back() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
-    let (board, _) = save_board_with(&mut store, "Ledger", NodeKind::Doc, "Q3 notes");
-    let tag = store.create_tag(None, "billing").unwrap();
+    let (board, _) = save_board_with(&mut store, "Orders", NodeKind::Doc, "Q3 notes");
+    let tag = store.create_tag(None, "catalog").unwrap();
 
     store.apply_tag(&board, &tag).unwrap();
     assert!(
@@ -74,7 +74,7 @@ fn tagging_takes_an_item_out_and_removing_the_tag_puts_it_back() {
 fn an_item_whose_only_tag_is_archived_is_untagged() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
-    let (board, _) = save_board_with(&mut store, "Ledger", NodeKind::Doc, "Q3 notes");
+    let (board, _) = save_board_with(&mut store, "Orders", NodeKind::Doc, "Q3 notes");
     let tag = store.create_tag(None, "old").unwrap();
     store.apply_tag(&board, &tag).unwrap();
     store.archive_tag(&tag).unwrap();

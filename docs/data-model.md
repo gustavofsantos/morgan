@@ -48,7 +48,7 @@ Tag decisions (#23):
   optional `merged_into`). Names are unique among siblings.
 - **Taggings:** each board, doc and post-it keeps its own `tag_ids`. The `taggings` index is derived
   from them.
-- **Filter:** filtering by a parent tag includes its descendants (`billing` matches `billing/sap`),
+- **Filter:** filtering by a parent tag includes its descendants (`catalog` matches `catalog/sku`),
   and tree counts roll up.
 - **Merge:** merging A into B is an alias. The tags doc sets A's `merged_into = B` and archives A.
   The indexer resolves A to B, so tagged items are not rewritten.
@@ -89,7 +89,7 @@ Streaming deltas stay in memory. Rebuilding derived indexes leaves sessions unto
 |--------------|------------------------------------------|
 | `placements` | content_id, board_id, node_id (active nodes, on any board, archived boards included) |
 | `library`    | content_id, kind, title, updated_at, archived_at (docs and post-its, archived included) |
-| `tag_paths`  | tag_id, parent_id, path (`billing/sap`)  |
+| `tag_paths`  | tag_id, parent_id, path (`catalog/sku`)  |
 | `taggings`   | target_id, target_kind, tag_id           |
 | `search`     | FTS5: title, body text; rowid = `library` rowid |
 

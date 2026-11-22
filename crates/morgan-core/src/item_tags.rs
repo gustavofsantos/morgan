@@ -13,7 +13,7 @@ pub struct ItemTag {
     pub target_id: String,
     /// The tag id.
     pub id: String,
-    /// The tag's full path, such as `ledger/posting`.
+    /// The tag's full path, such as `orders/returns`.
     pub path: String,
 }
 

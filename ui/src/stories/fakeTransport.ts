@@ -40,7 +40,7 @@ export function defaultSettings(): SettingsState {
   }
 }
 
-/** The sample library. Times are relative to now, so "edited 2h ago" reads the same every day. */
+/** The sample library: the shop of docs/design.md, "Sample data".  Times are relative to now, so "edited 2h ago" reads the same every day. */
 export function sampleSeed(now = Date.now()): Required<FakeCoreSeed> {
   const board = (board_id: string, title: string, node_count: number, age: number, extra: Partial<BoardInfo> = {}): BoardInfo => ({
     board_id, title, pinned: false, archived_at: null, node_count, updated_at: now - age, ...extra,
@@ -51,36 +51,36 @@ export function sampleSeed(now = Date.now()): Required<FakeCoreSeed> {
   })
   return {
     boards: [
-      board('b-reversal', 'Invoice reversal', 14, 12 * MINUTE, { pinned: true }),
-      board('b-ledger', 'Ledger posting design', 9, 3 * HOUR),
-      board('b-onboarding', 'Onboarding flow', 6, 2 * DAY),
-      board('b-retro', 'Q3 retro', 3, 9 * DAY),
-      board('b-old', 'Spike: offline sync', 5, 30 * DAY, { archived_at: now - 20 * DAY }),
+      board('b-launch', 'Summer sale launch', 14, 12 * MINUTE, { pinned: true }),
+      board('b-returns', 'Returns and exchanges flow', 9, 3 * HOUR),
+      board('b-checkout', 'Checkout redesign', 6, 2 * DAY),
+      board('b-peak', 'Peak season retro', 3, 9 * DAY),
+      board('b-old', 'Spike: wishlist sync', 5, 30 * DAY, { archived_at: now - 20 * DAY }),
     ],
     tags: [
-      { id: 't-billing', path: 'billing' },
-      { id: 't-sap', path: 'billing/sap' },
-      { id: 't-ledger', path: 'billing/ledger' },
+      { id: 't-catalog', path: 'catalog' },
+      { id: 't-pricing', path: 'catalog/pricing' },
+      { id: 't-inventory', path: 'catalog/inventory' },
       { id: 't-design', path: 'design' },
       { id: 't-team', path: 'team' },
     ],
     items: [
-      doc('c-reversal', 'Reversal examples', 12 * MINUTE, ['b-reversal']),
-      doc('c-posting', 'Posting rules', 3 * HOUR, ['b-ledger', 'b-reversal']),
-      doc('c-glossary', 'Glossary', DAY, ['b-ledger']),
-      doc('c-flow', 'Onboarding steps', 2 * DAY, ['b-onboarding']),
-      doc('c-draft', 'Unplaced draft', 4 * DAY, []),
-      doc('c-retro', 'Retro notes', 9 * DAY, ['b-retro']),
-      doc('c-archived', 'Old sync spike', 30 * DAY, ['b-old'], { archived_at: now - 20 * DAY }),
+      doc('c-launch', 'Launch checklist', 12 * MINUTE, ['b-launch']),
+      doc('c-returns', 'Returns policy', 3 * HOUR, ['b-returns', 'b-launch']),
+      doc('c-glossary', 'Glossary', DAY, ['b-returns']),
+      doc('c-checkout', 'Checkout steps', 2 * DAY, ['b-checkout']),
+      doc('c-draft', 'Gift card idea', 4 * DAY, []),
+      doc('c-peak', 'Peak season notes', 9 * DAY, ['b-peak']),
+      doc('c-archived', 'Wishlist sync spike', 30 * DAY, ['b-old'], { archived_at: now - 20 * DAY }),
     ],
     itemTags: [
-      { target_id: 'b-reversal', tag_id: 't-sap' },
-      { target_id: 'b-ledger', tag_id: 't-ledger' },
-      { target_id: 'b-onboarding', tag_id: 't-design' },
-      { target_id: 'c-reversal', tag_id: 't-sap' },
-      { target_id: 'c-posting', tag_id: 't-ledger' },
-      { target_id: 'c-posting', tag_id: 't-billing' },
-      { target_id: 'c-flow', tag_id: 't-design' },
+      { target_id: 'b-launch', tag_id: 't-pricing' },
+      { target_id: 'b-returns', tag_id: 't-inventory' },
+      { target_id: 'b-checkout', tag_id: 't-design' },
+      { target_id: 'c-launch', tag_id: 't-pricing' },
+      { target_id: 'c-returns', tag_id: 't-inventory' },
+      { target_id: 'c-returns', tag_id: 't-catalog' },
+      { target_id: 'c-checkout', tag_id: 't-design' },
     ],
     settings: defaultSettings(),
   }

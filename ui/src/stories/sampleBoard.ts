@@ -11,21 +11,21 @@ type SampleNode = { id: string; kind: ContentKind; x: number; y: number; mode?: 
 
 const NODES: SampleNode[] = [
   {
-    id: 'c-reversal', kind: 'doc', x: 80, y: 80, mode: 'expanded', title: 'Reversal examples',
+    id: 'c-launch', kind: 'doc', x: 80, y: 80, mode: 'expanded', title: 'Launch checklist',
     blocks: [
-      { type: 'heading', level: 2, text: 'When a posting is reversed' },
-      { text: 'A reversal books the opposite entry on the same ledger, dated today, and links back to the original.' },
-      { type: 'list_item', text: 'Partial reversals keep the remaining amount open.' },
-      { type: 'list_item', text: 'A reversed reversal is a new posting, never an undo.' },
-      { type: 'callout', text: 'Agents propose reversals; a person confirms them.' },
+      { type: 'heading', level: 2, text: 'Before the summer sale goes live' },
+      { text: 'Maya owns the product pages. Priya confirms stock for every promoted SKU two days ahead.' },
+      { type: 'list_item', text: 'The free shipping banner is live by Friday at 9:00.' },
+      { type: 'list_item', text: 'Out-of-stock items leave the sale grid but stay in search.' },
+      { type: 'callout', text: 'Agents draft product copy; Maya approves it.' },
     ],
   },
-  { id: 'c-posting', kind: 'doc', x: 700, y: 120, title: 'Posting rules', blocks: [{ text: 'Every posting names a ledger, an amount and a reason.' }, { type: 'quote', text: 'Nothing is deleted; corrections are new entries.' }] },
-  { id: 'n-open', kind: 'postit', x: 700, y: 420, text: 'Ask finance: do reversals need a second approver?' },
-  { id: 'n-todo', kind: 'postit', x: 1010, y: 420, text: 'Check the SAP export before Friday' },
+  { id: 'c-returns', kind: 'doc', x: 700, y: 120, title: 'Returns policy', blocks: [{ text: 'Customers have 30 days to return unused items for a refund or an exchange.' }, { type: 'quote', text: 'Exchanges ship before the return arrives.' }] },
+  { id: 'n-open', kind: 'postit', x: 700, y: 420, text: 'Ask Priya: can the warehouse pack gift notes?' },
+  { id: 'n-todo', kind: 'postit', x: 1010, y: 420, text: 'Check stock for the 12 sale SKUs before Friday' },
 ]
 
-const CONNECTIONS: [string, string][] = [['c-reversal', 'c-posting'], ['c-posting', 'n-open']]
+const CONNECTIONS: [string, string][] = [['c-launch', 'c-returns'], ['c-returns', 'n-open']]
 
 function contentDoc(node: SampleNode): A.Doc<ContentDoc> {
   if (node.kind === 'postit') return A.from<ContentDoc>({ kind: scalar('postit'), created_at: Date.now(), text: node.text ?? '' })
@@ -58,6 +58,6 @@ export async function sampleBoard(): Promise<BoardReplicas> {
   }
   const connections: BoardDoc['connections'] = {}
   for (const [index, [from, to]] of CONNECTIONS.entries()) connections[`edge-${index}`] = { from_node: scalar(`node-${from}`), to_node: scalar(`node-${to}`) }
-  const doc = A.from<BoardDoc>({ meta: { title: scalar('Invoice reversal') }, nodes, connections })
-  return new BoardReplicas({ id: 'b-reversal', doc, contents })
+  const doc = A.from<BoardDoc>({ meta: { title: scalar('Summer sale launch') }, nodes, connections })
+  return new BoardReplicas({ id: 'b-launch', doc, contents })
 }

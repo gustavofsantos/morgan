@@ -6,7 +6,7 @@ export type TagOption = { kind: 'tag'; tag: TagRef } | { kind: 'create'; path: s
 
 export const MAX_OPTIONS = 8
 
-/** Trims each segment and drops empty ones: `" Ledger / posting/ "` becomes `Ledger/posting`. */
+/** Trims each segment and drops empty ones: `" Orders / returns/ "` becomes `Orders/returns`. */
 export function normalizePath(query: string): string {
   return query
     .split('/')
@@ -31,7 +31,7 @@ function rank(path: string, needle: string): number {
 
 /**
  * The autocomplete rows for `query`. Matches any part of a tag's path (so `post` finds
- * `ledger/posting`), skips tags already applied, and offers a create row only when no tag has
+ * `orders/returns`), skips tags already applied, and offers a create row only when no tag has
  * exactly that path. With an empty query it lists the unapplied tags and never offers a create row.
  * `allowCreate: false` (a merge target) never offers one.
  */

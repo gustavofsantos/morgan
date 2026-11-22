@@ -49,7 +49,7 @@ describe('knowledge machine', () => {
 
     actor.send({ type: 'TEXT', text: 'le' })
     await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS - 10)
-    actor.send({ type: 'TEXT', text: 'ledger' })
+    actor.send({ type: 'TEXT', text: 'orders' })
     expect(actor.getSnapshot().matches('debouncing')).toBe(true)
     await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS - 10)
     expect(load).not.toHaveBeenCalled()
@@ -57,8 +57,8 @@ describe('knowledge machine', () => {
 
     await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))
     expect(load).toHaveBeenCalledTimes(1)
-    expect(load.mock.calls[0]?.[0].text).toBe('ledger')
-    expect(actor.getSnapshot().context.data.items[0]?.title).toBe('ledger')
+    expect(load.mock.calls[0]?.[0].text).toBe('orders')
+    expect(actor.getSnapshot().context.data.items[0]?.title).toBe('orders')
   })
 
   it('never lets an older search land over a newer one', async () => {
@@ -88,9 +88,9 @@ describe('knowledge machine', () => {
   it('combines filters, and Everything clears them but keeps the text', async () => {
     const { actor, load } = start()
     await ready(actor)
-    actor.send({ type: 'FILTER', filters: { tag: { id: 't1', path: 'billing' }, archived: true } })
+    actor.send({ type: 'FILTER', filters: { tag: { id: 't1', path: 'catalog' }, archived: true } })
     await ready(actor)
-    expect(actor.getSnapshot().context.filters).toEqual({ ...NO_FILTERS, tag: { id: 't1', path: 'billing' }, archived: true })
+    expect(actor.getSnapshot().context.filters).toEqual({ ...NO_FILTERS, tag: { id: 't1', path: 'catalog' }, archived: true })
     expect(load).toHaveBeenLastCalledWith(actor.getSnapshot().context.filters)
 
     actor.send({ type: 'TEXT', text: 'plan' })

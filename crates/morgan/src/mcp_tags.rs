@@ -51,7 +51,7 @@ pub(crate) struct ApplyTagArgs {
     target_id: String,
     /// Tag id. Give this or `path`, not both.
     tag_id: Option<String>,
-    /// Tag path such as `ledger/posting`. Give this or `tag_id`, not both.
+    /// Tag path such as `orders/returns`. Give this or `tag_id`, not both.
     path: Option<String>,
     /// With `path`: create the missing tags of the path. Defaults to false.
     create: Option<bool>,
@@ -70,7 +70,7 @@ pub(crate) struct RemoveTagArgs {
 pub(crate) struct TagItemsArgs {
     /// Tag id. Give this or `path`, not both.
     tag_id: Option<String>,
-    /// Tag path such as `billing`. Matches the tag and its descendants.
+    /// Tag path such as `catalog`. Matches the tag and its descendants.
     path: Option<String>,
 }
 
@@ -282,7 +282,7 @@ impl MorganMcp {
 
     #[tool(
         name = "tag.apply",
-        description = "Tag a board, doc or post-it by tag_id, or by path such as ledger/posting. With path and create=true, missing tags of the path are created. Applying twice stores the tag once"
+        description = "Tag a board, doc or post-it by tag_id, or by path such as orders/returns. With path and create=true, missing tags of the path are created. Applying twice stores the tag once"
     )]
     fn tag_apply(
         &self,

@@ -172,7 +172,7 @@ fn a_duplicate_shares_docs_copies_notes_and_keeps_layout_under_new_ids_with_the_
     let (_dir, mut store) = store();
     let original = store.open_default_board().unwrap();
     let id = original.board.id().to_owned();
-    let tag = store.create_tag(None, "billing").unwrap();
+    let tag = store.create_tag(None, "catalog").unwrap();
     store.apply_tag(&id, &tag).unwrap();
     let seeded = original.board.nodes();
     store
@@ -229,7 +229,7 @@ fn a_duplicate_shares_docs_copies_notes_and_keeps_layout_under_new_ids_with_the_
         .into_iter()
         .map(|tag| tag.path)
         .collect();
-    assert_eq!(tags, vec!["billing"]);
+    assert_eq!(tags, vec!["catalog"]);
 
     // The original keeps its title, nodes, connection and tags.
     let after = store.open_board(&id).unwrap();

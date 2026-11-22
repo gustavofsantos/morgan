@@ -7,7 +7,7 @@ export const CHIP_SEGMENTS = 2
 /** Tree depth past which Home stops indenting, so deep names keep their width. */
 export const MAX_NAV_INDENT_DEPTH = 3
 
-/** `ledger/posting` stays as is; `a/b/c/d/e` shows as `…/d/e`. */
+/** `orders/returns` stays as is; `a/b/c/d/e` shows as `…/d/e`. */
 export function shortTagPath(path: string): string {
   const segments = path.split('/')
   return segments.length <= CHIP_SEGMENTS ? path : `…/${segments.slice(-CHIP_SEGMENTS).join('/')}`

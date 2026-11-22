@@ -46,10 +46,10 @@ export const Conversation: Story = {
   loaders: [() => workspace([{
     type: 'snapshot', state: 'completed', partial: [], queued: [],
     items: [
-      { User: prompt('Summarise the reversal examples on this board.') },
-      { Assistant: { ToolCall: { id: 'call-1', name: 'doc.read', arguments: { doc: 'Reversal examples' } } } },
+      { User: prompt('Summarise the launch checklist on this board.') },
+      { Assistant: { ToolCall: { id: 'call-1', name: 'doc.read', arguments: { doc: 'Launch checklist' } } } },
       { ToolResult: { call_id: 'call-1', outcome: { Success: 'ok' } } },
-      reply('A reversal books the opposite entry on the same ledger and links back to the original. Partial reversals keep the rest open.'),
+      reply('Three items are still open: the free shipping banner, stock checks for the 12 sale SKUs and whether the warehouse can pack gift notes.'),
     ],
   }])],
 }
@@ -58,16 +58,16 @@ export const Conversation: Story = {
 export const Running: Story = {
   args: unused,
   loaders: [() => workspace([{
-    type: 'snapshot', state: 'running', queued: [prompt('Then draft the posting rules.')],
-    items: [{ User: prompt('Compare the SAP and ledger flows.') }],
-    partial: [{ item_id: 'a1', text: 'The SAP flow posts first and reconciles later, while the ledger' }],
+    type: 'snapshot', state: 'running', queued: [prompt('Then draft the returns FAQ.')],
+    items: [{ User: prompt('Compare the old and new checkout flows.') }],
+    partial: [{ item_id: 'a1', text: 'The new flow drops the account wall, so guests reach the shipping step a screen earlier, while the old' }],
   }])],
 }
 
 /** The app closed while the run was active: nothing resumes by itself. */
 export const Interrupted: Story = {
   args: unused,
-  loaders: [() => workspace([{ type: 'snapshot', state: 'interrupted', items: [{ User: prompt('Refactor the posting rules.') }, reply('Starting with the ledger rules…')], partial: [], queued: [] }])],
+  loaders: [() => workspace([{ type: 'snapshot', state: 'interrupted', items: [{ User: prompt('Rewrite the product descriptions for the sale.') }, reply('Starting with the kitchen category…')], partial: [], queued: [] }])],
 }
 
 export const UsageLimit: Story = {

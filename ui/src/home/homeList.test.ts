@@ -42,9 +42,9 @@ describe('boardsFor', () => {
     board('loose'),
   ]
   const tagged = {
-    'tagged-deep': [ref('t2', 'billing/sap/ledger')],
-    'tagged-parent': [ref('t1', 'billing')],
-    archived: [ref('t1', 'billing')],
+    'tagged-deep': [ref('t2', 'catalog/sku/orders')],
+    'tagged-parent': [ref('t1', 'catalog')],
+    archived: [ref('t1', 'catalog')],
   }
   const d = data(boards, tagged, ['a', 'pinned', 'loose'])
 
@@ -65,13 +65,13 @@ describe('boardsFor', () => {
   })
 
   it('a parent tag includes boards tagged with a tag below it, and not siblings that share a prefix', () => {
-    const billing = boardsFor(d, { kind: 'tag', tagId: 't1', path: 'billing' }).map((item) => item.board_id)
-    expect(billing.toSorted()).toEqual(['tagged-deep', 'tagged-parent'])
+    const catalog = boardsFor(d, { kind: 'tag', tagId: 't1', path: 'catalog' }).map((item) => item.board_id)
+    expect(catalog.toSorted()).toEqual(['tagged-deep', 'tagged-parent'])
     expect(boardsFor(d, { kind: 'tag', tagId: 'x', path: 'bill' })).toEqual([])
   })
 
   it('a tag filter leaves out archived boards', () => {
-    expect(boardsFor(d, { kind: 'tag', tagId: 't1', path: 'billing' }).map((item) => item.board_id)).not.toContain('archived')
+    expect(boardsFor(d, { kind: 'tag', tagId: 't1', path: 'catalog' }).map((item) => item.board_id)).not.toContain('archived')
   })
 })
 
@@ -79,30 +79,30 @@ describe('tagCount', () => {
   it('counts active boards under the path, once each', () => {
     const d = data(
       [board('one'), board('two'), board('gone', { archived_at: 1 })],
-      { one: [ref('a', 'billing'), ref('b', 'billing/sap')], two: [ref('b', 'billing/sap')], gone: [ref('a', 'billing')] },
+      { one: [ref('a', 'catalog'), ref('b', 'catalog/sku')], two: [ref('b', 'catalog/sku')], gone: [ref('a', 'catalog')] },
     )
-    expect(tagCount(d, 'billing')).toBe(2)
-    expect(tagCount(d, 'billing/sap')).toBe(2)
+    expect(tagCount(d, 'catalog')).toBe(2)
+    expect(tagCount(d, 'catalog/sku')).toBe(2)
     expect(tagCount(d, 'research')).toBe(0)
   })
 })
 
 describe('flattenTags', () => {
-  const tree = [node('1', 'billing', [node('2', 'billing/sap', [node('3', 'billing/sap/ledger')])]), node('4', 'research')]
+  const tree = [node('1', 'catalog', [node('2', 'catalog/sku', [node('3', 'catalog/sku/orders')])]), node('4', 'research')]
 
   it('shows every tag, indented, when nothing is collapsed', () => {
     const rows = flattenTags(tree, new Set())
     expect(rows.map((row) => [row.node.path, row.depth])).toEqual([
-      ['billing', 0],
-      ['billing/sap', 1],
-      ['billing/sap/ledger', 2],
+      ['catalog', 0],
+      ['catalog/sku', 1],
+      ['catalog/sku/orders', 2],
       ['research', 0],
     ])
   })
 
   it('hides the children of a collapsed tag', () => {
     const rows = flattenTags(tree, new Set(['1']))
-    expect(rows.map((row) => row.node.path)).toEqual(['billing', 'research'])
+    expect(rows.map((row) => row.node.path)).toEqual(['catalog', 'research'])
     expect(rows[0]?.expanded).toBe(false)
   })
 })

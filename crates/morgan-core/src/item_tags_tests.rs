@@ -20,15 +20,15 @@ fn save_doc(store: &mut Store, title: &str) -> String {
 fn lists_each_active_tag_of_each_item_with_its_path() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
-    let doc = save_doc(&mut store, "Invoice");
-    let sap = store.tag_id_for_path("billing/sap", true).unwrap();
+    let doc = save_doc(&mut store, "Shipment");
+    let sku = store.tag_id_for_path("catalog/sku", true).unwrap();
     let urgent = store.create_tag(None, "urgent").unwrap();
-    store.apply_tag(&doc, &sap).unwrap();
+    store.apply_tag(&doc, &sku).unwrap();
     store.apply_tag(&doc, &urgent).unwrap();
 
     let rows = store.item_tags().unwrap();
     let paths: Vec<&str> = rows.iter().map(|row| row.path.as_str()).collect();
-    assert_eq!(paths, ["billing/sap", "urgent"]);
+    assert_eq!(paths, ["catalog/sku", "urgent"]);
     assert!(rows.iter().all(|row| row.target_id == doc));
 }
 
@@ -36,7 +36,7 @@ fn lists_each_active_tag_of_each_item_with_its_path() {
 fn merged_and_archived_tags_resolve_or_drop_out() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
-    let doc = save_doc(&mut store, "Invoice");
+    let doc = save_doc(&mut store, "Shipment");
     let old = store.create_tag(None, "old").unwrap();
     let new = store.create_tag(None, "new").unwrap();
     let gone = store.create_tag(None, "gone").unwrap();

@@ -12,7 +12,7 @@ export type TagNode = {
   children: TagNode[]
 }
 
-/** A tag by id and full path (`billing/sap`). */
+/** A tag by id and full path (`catalog/sku`). */
 export type TagRef = { id: string; path: string }
 
 /** A board, doc or post-it that carries a tag. */

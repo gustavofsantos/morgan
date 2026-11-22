@@ -152,56 +152,56 @@ fn new_doc(mcp: &mut Mcp, title: &str) -> String {
 fn tags_are_created_applied_and_listed_through_mcp() {
     let dir = tempfile::tempdir().unwrap();
     let mut mcp = Mcp::spawn(dir.path());
-    let billing = tag_id(&mcp.tool("tag.create", json!({"name":"billing"})));
-    let sap = tag_id(&mcp.tool("tag.create", json!({"name":"sap","parent_id":billing})));
-    let doc = new_doc(&mut mcp, "Invoice review");
+    let catalog = tag_id(&mcp.tool("tag.create", json!({"name":"catalog"})));
+    let sku = tag_id(&mcp.tool("tag.create", json!({"name":"sku","parent_id":catalog})));
+    let doc = new_doc(&mut mcp, "Shipment review");
 
-    let applied = mcp.tool("tag.apply", json!({"target_id":doc,"tag_id":sap}));
-    assert_eq!(applied["tag_id"], sap.as_str());
+    let applied = mcp.tool("tag.apply", json!({"target_id":doc,"tag_id":sku}));
+    assert_eq!(applied["tag_id"], sku.as_str());
 
-    let items = mcp.tool("tags.items", json!({"path":"billing"}));
-    assert_eq!(items["tag_id"], billing.as_str());
+    let items = mcp.tool("tags.items", json!({"path":"catalog"}));
+    assert_eq!(items["tag_id"], catalog.as_str());
     assert_eq!(items["items"][0]["target_id"], doc.as_str());
-    assert_eq!(items["items"][0]["title"], "Invoice review");
+    assert_eq!(items["items"][0]["title"], "Shipment review");
 
     let of = mcp.tool("tags.of", json!({"target_id":doc}));
-    assert_eq!(of["tags"][0]["path"], "billing/sap");
+    assert_eq!(of["tags"][0]["path"], "catalog/sku");
 
     let tree = mcp.tool("tags.tree", json!({}));
-    assert_eq!(tree_names(&tree), vec!["billing"]);
-    let billing_node = &tree["tags"][0];
+    assert_eq!(tree_names(&tree), vec!["catalog"]);
+    let catalog_node = &tree["tags"][0];
     assert_eq!(
         (
-            billing_node["count"].as_u64(),
-            billing_node["total"].as_u64()
+            catalog_node["count"].as_u64(),
+            catalog_node["total"].as_u64()
         ),
         (Some(0), Some(1))
     );
-    assert_eq!(billing_node["children"][0]["count"], 1);
+    assert_eq!(catalog_node["children"][0]["count"], 1);
 }
 
 #[test]
 fn applying_by_path_creates_missing_tags_only_with_create() {
     let dir = tempfile::tempdir().unwrap();
     let mut mcp = Mcp::spawn(dir.path());
-    let doc = new_doc(&mut mcp, "Posting");
+    let doc = new_doc(&mut mcp, "Returns");
 
     let refused = mcp.tool_refused(
         "tag.apply",
-        json!({"target_id":doc,"path":"ledger/posting"}),
+        json!({"target_id":doc,"path":"orders/returns"}),
     );
-    assert!(refused.contains("no tag at ledger/posting"), "{refused}");
+    assert!(refused.contains("no tag at orders/returns"), "{refused}");
     assert_eq!(mcp.tool("tags.tree", json!({}))["tags"], json!([]));
 
     let applied = mcp.tool(
         "tag.apply",
-        json!({"target_id":doc,"path":"ledger/posting","create":true}),
+        json!({"target_id":doc,"path":"orders/returns","create":true}),
     );
     assert!(applied["tag_id"].is_string());
     let tree = mcp.tool("tags.tree", json!({}));
-    assert_eq!(tree["tags"][0]["children"][0]["path"], "ledger/posting");
+    assert_eq!(tree["tags"][0]["children"][0]["path"], "orders/returns");
     assert_eq!(
-        mcp.tool("tags.items", json!({"path":"ledger"}))["items"][0]["target_id"],
+        mcp.tool("tags.items", json!({"path":"orders"}))["items"][0]["target_id"],
         doc.as_str()
     );
 }
@@ -212,7 +212,7 @@ fn a_bad_target_creates_no_tags_when_applying_by_path() {
     let mut mcp = Mcp::spawn(dir.path());
     let refused = mcp.tool_refused(
         "tag.apply",
-        json!({"target_id":"not-an-item","path":"ledger/posting","create":true}),
+        json!({"target_id":"not-an-item","path":"orders/returns","create":true}),
     );
     assert!(refused.contains("not a board, doc or post-it"), "{refused}");
     assert_eq!(mcp.tool("tags.tree", json!({}))["tags"], json!([]));
@@ -259,23 +259,23 @@ fn tag_tools_reject_invalid_requests_with_a_message() {
 fn rename_move_archive_and_merge_follow_the_alias_rules() {
     let dir = tempfile::tempdir().unwrap();
     let mut mcp = Mcp::spawn(dir.path());
-    let billing = tag_id(&mcp.tool("tag.create", json!({"name":"billing"})));
-    let sap = tag_id(&mcp.tool("tag.create", json!({"name":"sap","parent_id":billing})));
-    let ledger = tag_id(&mcp.tool("tag.create", json!({"name":"ledger"})));
-    let doc = new_doc(&mut mcp, "Ledger");
-    mcp.tool("tag.apply", json!({"target_id":doc,"tag_id":sap}));
+    let catalog = tag_id(&mcp.tool("tag.create", json!({"name":"catalog"})));
+    let sku = tag_id(&mcp.tool("tag.create", json!({"name":"sku","parent_id":catalog})));
+    let orders = tag_id(&mcp.tool("tag.create", json!({"name":"orders"})));
+    let doc = new_doc(&mut mcp, "Orders");
+    mcp.tool("tag.apply", json!({"target_id":doc,"tag_id":sku}));
 
-    let renamed = mcp.tool("tag.rename", json!({"tag_id":billing,"name":"finance"}));
-    assert_eq!(renamed["path"], "finance");
-    let moved = mcp.tool("tag.move", json!({"tag_id":sap}));
-    assert_eq!(moved["path"], "sap");
+    let renamed = mcp.tool("tag.rename", json!({"tag_id":catalog,"name":"fulfilment"}));
+    assert_eq!(renamed["path"], "fulfilment");
+    let moved = mcp.tool("tag.move", json!({"tag_id":sku}));
+    assert_eq!(moved["path"], "sku");
 
-    let merged = mcp.tool("tag.merge", json!({"from_id":sap,"into_id":ledger}));
+    let merged = mcp.tool("tag.merge", json!({"from_id":sku,"into_id":orders}));
     assert!(merged["path"].is_null());
     let of = mcp.tool("tags.of", json!({"target_id":doc}));
-    assert_eq!(of["tags"][0]["id"], ledger.as_str());
+    assert_eq!(of["tags"][0]["id"], orders.as_str());
 
-    let archived = mcp.tool("tag.archive", json!({"tag_id":ledger}));
+    let archived = mcp.tool("tag.archive", json!({"tag_id":orders}));
     assert!(archived["path"].is_null());
     assert_eq!(
         mcp.tool("tags.of", json!({"target_id":doc}))["tags"],
@@ -283,11 +283,11 @@ fn rename_move_archive_and_merge_follow_the_alias_rules() {
     );
     assert_eq!(
         tree_names(&mcp.tool("tags.tree", json!({}))),
-        vec!["finance"]
+        vec!["fulfilment"]
     );
 
-    let removed = mcp.tool("tag.remove", json!({"target_id":doc,"tag_id":ledger}));
-    assert_eq!(removed["tag_id"], ledger.as_str());
+    let removed = mcp.tool("tag.remove", json!({"target_id":doc,"tag_id":orders}));
+    assert_eq!(removed["tag_id"], orders.as_str());
 }
 
 #[test]
@@ -332,41 +332,41 @@ fn untagged_lists_items_until_they_get_an_active_tag() {
 fn knowledge_search_finds_items_by_text_tags_kind_and_placement() {
     let dir = tempfile::tempdir().unwrap();
     let mut mcp = Mcp::spawn(dir.path());
-    let invoice = new_doc(&mut mcp, "Invoice review");
+    let shipment = new_doc(&mut mcp, "Shipment review");
     let postit = mcp.tool(
         "node.create",
-        json!({"kind":"postit","x":400,"y":0,"text":"invoice follow-up"}),
+        json!({"kind":"postit","x":400,"y":0,"text":"shipment follow-up"}),
     )["content_id"]
         .as_str()
         .unwrap()
         .to_owned();
     mcp.tool(
         "tag.apply",
-        json!({"target_id":invoice,"path":"billing/sap","create":true}),
+        json!({"target_id":shipment,"path":"catalog/sku","create":true}),
     );
 
-    let found = mcp.tool("knowledge.search", json!({"query":"invo"}));
+    let found = mcp.tool("knowledge.search", json!({"query":"ship"}));
     let items = found["items"].as_array().unwrap();
     assert_eq!(items.len(), 2, "{found}");
     let doc = items
         .iter()
-        .find(|item| item["content_id"] == invoice.as_str())
+        .find(|item| item["content_id"] == shipment.as_str())
         .unwrap();
     assert_eq!(doc["kind"], "doc");
-    assert_eq!(doc["title"], "Invoice review");
-    assert_eq!(doc["tags"][0]["path"], "billing/sap");
+    assert_eq!(doc["title"], "Shipment review");
+    assert_eq!(doc["tags"][0]["path"], "catalog/sku");
     let board_id = doc["placements"][0]["board_id"]
         .as_str()
         .unwrap()
         .to_owned();
     assert!(doc["placements"][0]["node_id"].is_string());
 
-    let by_tag = mcp.tool("knowledge.search", json!({"tags":["billing"]}));
+    let by_tag = mcp.tool("knowledge.search", json!({"tags":["catalog"]}));
     assert_eq!(by_tag["items"].as_array().unwrap().len(), 1);
-    assert_eq!(by_tag["items"][0]["content_id"], invoice.as_str());
+    assert_eq!(by_tag["items"][0]["content_id"], shipment.as_str());
     let postits = mcp.tool(
         "knowledge.search",
-        json!({"query":"invoice","kind":"postit"}),
+        json!({"query":"shipment","kind":"postit"}),
     );
     assert_eq!(postits["items"][0]["content_id"], postit.as_str());
     assert_eq!(postits["items"].as_array().unwrap().len(), 1);
@@ -387,9 +387,9 @@ fn knowledge_search_finds_items_by_text_tags_kind_and_placement() {
     let board = &boards["boards"][0];
     assert_eq!(board["board_id"], board_id.as_str());
     assert_eq!(board["tags"], json!([]));
-    mcp.tool("tag.apply", json!({"target_id":board_id,"path":"billing"}));
+    mcp.tool("tag.apply", json!({"target_id":board_id,"path":"catalog"}));
     let boards = mcp.tool("boards.list", json!({}));
-    assert_eq!(boards["boards"][0]["tags"][0]["path"], "billing");
+    assert_eq!(boards["boards"][0]["tags"][0]["path"], "catalog");
     assert!(boards["boards"][0]["pinned"].is_boolean());
 }
 

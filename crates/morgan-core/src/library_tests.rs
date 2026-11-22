@@ -40,14 +40,14 @@ fn ids(items: &[LibraryItem]) -> Vec<&str> {
 fn library_lists_docs_and_post_its_with_title_kind_and_change_time() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
-    let (_, _, doc) = save_board_with(&mut store, NodeKind::Doc, "Invoice runbook");
+    let (_, _, doc) = save_board_with(&mut store, NodeKind::Doc, "Shipment runbook");
     let (_, _, postit) = save_board_with(&mut store, NodeKind::PostIt, "call bank\nabout fees");
 
     let items = store.library().unwrap();
     assert_eq!(items.len(), 2, "boards are not library items");
     let doc_item = items.iter().find(|item| item.content_id == doc).unwrap();
     assert_eq!(doc_item.kind, "doc");
-    assert_eq!(doc_item.title, "Invoice runbook");
+    assert_eq!(doc_item.title, "Shipment runbook");
     assert!(doc_item.updated_at > 0);
     assert_eq!(doc_item.archived_at, None);
     let postit_item = items.iter().find(|item| item.content_id == postit).unwrap();
@@ -60,8 +60,8 @@ fn search_matches_title_body_and_table_cells_by_word_prefix_ignoring_accents() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
     let (_, _, doc) = save_board_with(&mut store, NodeKind::Doc, "Reunião de orçamento");
-    add_paragraph(&mut store, &doc, "Discuss the SAP ledger migration");
-    let (_, _, table_doc) = save_board_with(&mut store, NodeKind::Doc, "Vendors");
+    add_paragraph(&mut store, &doc, "Discuss the SKU orders migration");
+    let (_, _, table_doc) = save_board_with(&mut store, NodeKind::Doc, "Suppliers");
     store
         .edit_doc(&table_doc, None, |content| {
             let table = content.insert_block(None, BlockType::Table, "")?;
@@ -70,7 +70,7 @@ fn search_matches_title_body_and_table_cells_by_word_prefix_ignoring_accents() {
             content.replace_table_cell(&table, &row, &column, 0, 0, "Acme Corporation")
         })
         .unwrap();
-    let (_, _, postit) = save_board_with(&mut store, NodeKind::PostIt, "todo\nreconcile ledger");
+    let (_, _, postit) = save_board_with(&mut store, NodeKind::PostIt, "todo\nrestock orders");
 
     assert_eq!(ids(&store.search("reuniao", 10).unwrap()), [doc.as_str()]);
     assert_eq!(ids(&store.search("ORÇA", 10).unwrap()), [doc.as_str()]);
@@ -80,17 +80,17 @@ fn search_matches_title_body_and_table_cells_by_word_prefix_ignoring_accents() {
         [table_doc.as_str()]
     );
     assert_eq!(
-        ids(&store.search("reconcile", 10).unwrap()),
+        ids(&store.search("restock", 10).unwrap()),
         [postit.as_str()]
     );
     // Every word must match.
     assert_eq!(
-        ids(&store.search("ledger sap", 10).unwrap()),
+        ids(&store.search("orders sku", 10).unwrap()),
         [doc.as_str()]
     );
-    let both = store.search("ledger", 10).unwrap();
+    let both = store.search("orders", 10).unwrap();
     assert_eq!(both.len(), 2);
-    assert_eq!(store.search("ledger", 1).unwrap().len(), 1);
+    assert_eq!(store.search("orders", 1).unwrap().len(), 1);
 }
 
 #[test]
@@ -98,11 +98,11 @@ fn a_title_match_ranks_above_a_body_match() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
     let (_, _, body) = save_board_with(&mut store, NodeKind::Doc, "Notes");
-    add_paragraph(&mut store, &body, "the budget for next year");
-    let (_, _, title) = save_board_with(&mut store, NodeKind::Doc, "Budget");
+    add_paragraph(&mut store, &body, "the promo calendar for next year");
+    let (_, _, title) = save_board_with(&mut store, NodeKind::Doc, "Promo");
 
     assert_eq!(
-        ids(&store.search("budget", 10).unwrap()),
+        ids(&store.search("promo", 10).unwrap()),
         [title.as_str(), body.as_str()]
     );
 }
@@ -274,7 +274,7 @@ fn search_over_thousands_of_docs_is_fast() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
     let words = [
-        "ledger", "invoice", "travel", "budget", "roadmap", "hiring", "vendor",
+        "orders", "shipment", "travel", "promo", "roadmap", "hiring", "supplier",
     ];
     // Content docs stored straight into the log in one transaction: placing thousands of nodes on
     // a board is quadratic and far too slow for a test.
@@ -299,7 +299,7 @@ fn search_over_thousands_of_docs_is_fast() {
     store.catch_up_index().unwrap();
 
     let mut slowest = Duration::ZERO;
-    for query in ["ledger", "inv", "budget hiring", "note 2999", "nothing"] {
+    for query in ["orders", "ship", "promo hiring", "note 2999", "nothing"] {
         let started = Instant::now();
         let hits = store.search(query, 50).unwrap();
         slowest = slowest.max(started.elapsed());

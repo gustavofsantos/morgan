@@ -29,7 +29,7 @@ pub(crate) struct KnowledgeSearchArgs {
     /// matches as a prefix, ignoring case and accents; every word must match. Omit to list items
     /// without a text filter, most recently changed first.
     query: Option<String>,
-    /// Tag paths such as `billing/sap`. Every tag must match; a tag also matches its descendants.
+    /// Tag paths such as `catalog/sku`. Every tag must match; a tag also matches its descendants.
     tags: Option<Vec<String>>,
     /// Tag ids, combined with `tags`. A merged tag resolves to its target.
     tag_ids: Option<Vec<String>>,

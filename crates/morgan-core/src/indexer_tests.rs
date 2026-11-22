@@ -129,18 +129,18 @@ fn watermark(store: &Store) -> i64 {
 
 /// A tree with a merge, a rename and an archive, touching items on both sides of each change.
 fn populate(store: &mut Store) -> (String, String) {
-    let billing = store.create_tag(None, "billing").unwrap();
-    let sap = store.create_tag(Some(&billing), "sap").unwrap();
+    let catalog = store.create_tag(None, "catalog").unwrap();
+    let sku = store.create_tag(Some(&catalog), "sku").unwrap();
     let travel = store.create_tag(None, "travel").unwrap();
-    let doc = save_doc(store, "Invoice");
+    let doc = save_doc(store, "Shipment");
     let postit_doc = save_doc(store, "Trip");
-    store.apply_tag(&doc, &sap).unwrap();
+    store.apply_tag(&doc, &sku).unwrap();
     store.apply_tag(&postit_doc, &travel).unwrap();
-    store.rename_tag(&sap, "SAP").unwrap();
-    let ledger = store.create_tag(Some(&billing), "ledger").unwrap();
-    store.apply_tag(&doc, &ledger).unwrap();
-    // Merging `sap` into `ledger` must re-point the items tagged with `sap`, without touching them.
-    store.merge_tag(&sap, &ledger).unwrap();
+    store.rename_tag(&sku, "SKU").unwrap();
+    let orders = store.create_tag(Some(&catalog), "orders").unwrap();
+    store.apply_tag(&doc, &orders).unwrap();
+    // Merging `sku` into `orders` must re-point the items tagged with `sku`, without touching them.
+    store.merge_tag(&sku, &orders).unwrap();
     (doc, postit_doc)
 }
 
@@ -157,15 +157,15 @@ fn watermark_follows_the_log_and_derived_rows_match_the_tree() {
     assert_eq!(
         path_of.len(),
         3,
-        "billing, ledger and travel are active; sap is merged"
+        "catalog, orders and travel are active; sku is merged"
     );
-    assert!(path_of.contains(&"billing/ledger"));
-    // The item tagged with the merged `sap` resolves to `ledger`.
+    assert!(path_of.contains(&"catalog/orders"));
+    // The item tagged with the merged `sku` resolves to `orders`.
     assert!(taggings.iter().any(|(target, _, tag)| {
         target == &doc
             && paths
                 .iter()
-                .any(|(id, _, path)| id == tag && path == "billing/ledger")
+                .any(|(id, _, path)| id == tag && path == "catalog/orders")
     }));
     assert!(
         !taggings

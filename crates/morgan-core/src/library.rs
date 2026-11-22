@@ -64,7 +64,7 @@ impl Store {
     }
 
     /// Docs and post-its whose title or body match every word of `query`, best match first.
-    /// Each word matches as a prefix (`inv` finds `invoice`), ignoring case and accents. Query
+    /// Each word matches as a prefix (`ship` finds `shipment`), ignoring case and accents. Query
     /// syntax is not interpreted: quotes, `-`, `:` and `AND` are plain text. A query with no
     /// words matches nothing.
     pub fn search(&mut self, query: &str, limit: usize) -> Result<Vec<LibraryItem>> {

@@ -11,7 +11,7 @@ afterEach(() => {
   invokeCore.mockReset()
 })
 
-const allTags: TagRef[] = [{ id: 'l', path: 'ledger' }]
+const allTags: TagRef[] = [{ id: 'l', path: 'orders' }]
 
 describe('NodeTags', () => {
   it('says how many boards the content sits on, only when more than one', () => {
@@ -26,7 +26,7 @@ describe('NodeTags', () => {
     render(<NodeTags contentId="doc-1" title="Notes" tags={[]} allTags={allTags} />)
     fireEvent.click(screen.getByRole('button', { name: 'Add tag to Notes' }))
     const field = screen.getByRole('combobox', { name: 'Add tag to Notes' })
-    fireEvent.change(field, { target: { value: 'ledger' } })
+    fireEvent.change(field, { target: { value: 'orders' } })
     fireEvent.keyDown(field, { key: 'Enter' })
 
     await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toContain('tag is archived'))
@@ -37,7 +37,7 @@ describe('NodeTags', () => {
   it('shows a remove failure in the footer', async () => {
     invokeCore.mockRejectedValue(new Error('no such item'))
     render(<NodeTags contentId="post-1" title="post-it" tags={allTags} allTags={allTags} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Remove tag ledger' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove tag orders' }))
     await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toContain('no such item'))
     expect(invokeCore).toHaveBeenCalledWith('remove_tag', { targetId: 'post-1', tagId: 'l' })
   })
@@ -45,9 +45,9 @@ describe('NodeTags', () => {
   it('clears the error after a later write succeeds', async () => {
     invokeCore.mockRejectedValueOnce(new Error('busy')).mockResolvedValue(undefined)
     render(<NodeTags contentId="post-1" title="post-it" tags={allTags} allTags={allTags} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Remove tag ledger' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove tag orders' }))
     await vi.waitFor(() => expect(screen.getByRole('alert')).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: 'Remove tag ledger' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove tag orders' }))
     await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   })
 })

@@ -18,7 +18,8 @@ Read it before any UI work and keep it true. `pnpm design` starts Storybook at
 http://localhost:6006: stories sit next to the components in `ui/src` (`*.stories.tsx`) and run
 against an in-memory fake core, so prototypes and production share one source and a prototype that
 works is already bundle-ready (details in docs/design.md, "Working on the design"). Roadmap:
-[docs/roadmap.md](docs/roadmap.md).
+[docs/roadmap.md](docs/roadmap.md). Examples in stories, tests and docs use the one sample shop
+(docs/design.md, "Sample data"), never finance.
 
 Telemetry: [docs/telemetry.md](docs/telemetry.md) (dev-only spans and logs, `pnpm telemetry`). Check it before
 and after perf-sensitive changes.

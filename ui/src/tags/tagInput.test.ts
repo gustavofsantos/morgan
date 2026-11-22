@@ -4,8 +4,8 @@ import type { TagRef } from './core'
 import { tagInputMachine } from './tagInput'
 import type { TagOption } from './tagOptions'
 
-const existing: TagOption = { kind: 'tag', tag: { id: 'lp', path: 'ledger/posting' } }
-const create: TagOption = { kind: 'create', path: 'ledger/costs' }
+const existing: TagOption = { kind: 'tag', tag: { id: 'lp', path: 'orders/returns' } }
+const create: TagOption = { kind: 'create', path: 'orders/carts' }
 
 /** A machine with fake create. The deferred promise lets a test settle the create by hand. */
 function start(createPath = vi.fn<(path: string) => Promise<TagRef>>()) {
@@ -19,8 +19,8 @@ describe('tag input machine', () => {
     const { actor, context } = start()
     actor.send({ type: 'MOVE', step: 1, count: 3 })
     expect(context().highlighted).toBe(1)
-    actor.send({ type: 'INPUT', value: 'post' })
-    expect(context()).toMatchObject({ query: 'post', highlighted: 0 })
+    actor.send({ type: 'INPUT', value: 'ret' })
+    expect(context()).toMatchObject({ query: 'ret', highlighted: 0 })
   })
 
   it('wraps the highlight around the rows in both directions', () => {
@@ -36,9 +36,9 @@ describe('tag input machine', () => {
   it('chooses an existing tag, reports it, and clears the query', () => {
     const { actor, context } = start()
     const onChoose = vi.fn()
-    actor.send({ type: 'INPUT', value: 'post' })
+    actor.send({ type: 'INPUT', value: 'ret' })
     actor.send({ type: 'CONFIRM', option: existing, onChoose })
-    expect(onChoose).toHaveBeenCalledWith({ id: 'lp', path: 'ledger/posting' })
+    expect(onChoose).toHaveBeenCalledWith({ id: 'lp', path: 'orders/returns' })
     expect(context()).toMatchObject({ query: '', highlighted: 0 })
     expect(actor.getSnapshot().value).toBe('editing')
   })
@@ -56,14 +56,14 @@ describe('tag input machine', () => {
     const createPath = vi.fn(async (path: string) => ({ id: 'new', path }))
     const { actor, context } = start(createPath)
     const onChoose = vi.fn()
-    actor.send({ type: 'INPUT', value: 'ledger/costs' })
+    actor.send({ type: 'INPUT', value: 'orders/carts' })
     actor.send({ type: 'CONFIRM', option: create, onChoose })
 
     expect(actor.getSnapshot().value).toBe('creating')
-    expect(context().creating).toBe('ledger/costs')
-    expect(createPath).toHaveBeenCalledWith('ledger/costs')
+    expect(context().creating).toBe('orders/carts')
+    expect(createPath).toHaveBeenCalledWith('orders/carts')
 
-    await vi.waitFor(() => expect(onChoose).toHaveBeenCalledWith({ id: 'new', path: 'ledger/costs' }))
+    await vi.waitFor(() => expect(onChoose).toHaveBeenCalledWith({ id: 'new', path: 'orders/carts' }))
     expect(actor.getSnapshot().value).toBe('editing')
     expect(context()).toMatchObject({ query: '', creating: null, error: null })
   })
@@ -72,11 +72,11 @@ describe('tag input machine', () => {
     let finish: (tag: TagRef) => void = () => undefined
     const createPath = vi.fn(() => new Promise<TagRef>((resolve) => (finish = resolve)))
     const { actor, context } = start(createPath)
-    actor.send({ type: 'INPUT', value: 'ledger/costs' })
+    actor.send({ type: 'INPUT', value: 'orders/carts' })
     actor.send({ type: 'CONFIRM', option: create, onChoose: vi.fn() })
     actor.send({ type: 'INPUT', value: 'other' })
-    expect(context().query).toBe('ledger/costs')
-    finish({ id: 'new', path: 'ledger/costs' })
+    expect(context().query).toBe('orders/carts')
+    finish({ id: 'new', path: 'orders/carts' })
     await vi.waitFor(() => expect(actor.getSnapshot().value).toBe('editing'))
   })
 
@@ -86,11 +86,11 @@ describe('tag input machine', () => {
     })
     const { actor, context } = start(createPath)
     const onChoose = vi.fn()
-    actor.send({ type: 'INPUT', value: 'ledger/costs' })
+    actor.send({ type: 'INPUT', value: 'orders/carts' })
     actor.send({ type: 'CONFIRM', option: create, onChoose })
     await vi.waitFor(() => expect(context().error).toBe('tag name is taken'))
     expect(actor.getSnapshot().value).toBe('editing')
-    expect(context()).toMatchObject({ query: 'ledger/costs', creating: null })
+    expect(context()).toMatchObject({ query: 'orders/carts', creating: null })
     expect(onChoose).not.toHaveBeenCalled()
   })
 

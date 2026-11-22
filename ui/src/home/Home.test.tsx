@@ -48,12 +48,12 @@ describe('Home', () => {
     await show(
       home([
         board('Roadmap', { node_count: 18, updated_at: NOW - 4 * MINUTE }),
-        board('Ledger', { pinned: true, node_count: 9, updated_at: NOW - 60 * MINUTE }),
+        board('Orders', { pinned: true, node_count: 9, updated_at: NOW - 60 * MINUTE }),
       ]),
     )
     const list = await screen.findByRole('list', { name: 'All whiteboards' })
     const rows = within(list).getAllByRole('listitem')
-    expect(rows[0]?.textContent).toContain('Ledger')
+    expect(rows[0]?.textContent).toContain('Orders')
     expect(rows[0]?.textContent).toContain('9 nodes · edited 1 h ago')
     expect(rows[1]?.textContent).toContain('18 nodes · edited 4 min ago')
   })
@@ -102,7 +102,7 @@ describe('Home', () => {
   })
 
   it('keeps long board names to one line, with the full name as the title', async () => {
-    const long = 'Quarterly ledger reconciliation for every subsidiary in the group, draft 7 (final-final)'
+    const long = 'Weekly returns review for every warehouse in the region, draft 7 (final-final)'
     await show(home([board(long, { title: long })]))
     const name = await screen.findByTitle(long)
     expect(name.textContent).toBe(long)
@@ -124,7 +124,7 @@ describe('Home', () => {
   })
 
   it('filters by Pinned, Archived and a tag, with counts in the nav', async () => {
-    const billing = tag('t1', 'billing', [tag('t2', 'billing/sap')])
+    const catalog = tag('t1', 'catalog', [tag('t2', 'catalog/sku')])
     const data = home(
       [
         board('pinned', { pinned: true }),
@@ -132,8 +132,8 @@ describe('Home', () => {
         board('deep'),
         board('gone', { archived_at: 3 }),
       ],
-      { deep: [{ id: 't2', path: 'billing/sap' }] },
-      [billing],
+      { deep: [{ id: 't2', path: 'catalog/sku' }] },
+      [catalog],
       ['plain', 'pinned'],
     )
     await show(data)
@@ -141,11 +141,11 @@ describe('Home', () => {
     expect(within(nav).getByRole('button', { name: /^Pinned\s*\d/ }).textContent).toContain('1')
     expect(within(nav).getByRole('button', { name: /^Archived\s*\d/ }).textContent).toContain('1')
 
-    fireEvent.click(within(nav).getByRole('button', { name: /^billing\s*\d/ }))
-    const list = screen.getByRole('list', { name: '#billing' })
+    fireEvent.click(within(nav).getByRole('button', { name: /^catalog\s*\d/ }))
+    const list = screen.getByRole('list', { name: '#catalog' })
     expect(within(list).getAllByRole('button', { name: /^deep/ })).toHaveLength(1)
-    expect(within(nav).getByRole('button', { name: /^billing\s*\d/ }).textContent).toContain('1')
-    expect(within(nav).getByRole('button', { name: /^billing\s*\d/ }).getAttribute('aria-current')).toBe('page')
+    expect(within(nav).getByRole('button', { name: /^catalog\s*\d/ }).textContent).toContain('1')
+    expect(within(nav).getByRole('button', { name: /^catalog\s*\d/ }).getAttribute('aria-current')).toBe('page')
 
     fireEvent.click(within(nav).getByRole('button', { name: /^Archived\s*\d/ }))
     expect(within(screen.getByRole('list', { name: 'Archived' })).getByRole('button', { name: /^gone/ })).toBeTruthy()
@@ -159,13 +159,13 @@ describe('Home', () => {
   })
 
   it('collapses a parent tag to hide its children', async () => {
-    await show(home([board('a')], {}, [tag('t1', 'billing', [tag('t2', 'billing/sap')])]))
-    const toggle = await screen.findByRole('button', { name: 'Collapse billing' })
-    expect(screen.getByRole('button', { name: /sap/ })).toBeTruthy()
+    await show(home([board('a')], {}, [tag('t1', 'catalog', [tag('t2', 'catalog/sku')])]))
+    const toggle = await screen.findByRole('button', { name: 'Collapse catalog' })
+    expect(screen.getByRole('button', { name: /sku/ })).toBeTruthy()
     fireEvent.click(toggle)
-    expect(screen.queryByRole('button', { name: /sap/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Expand billing' }))
-    expect(screen.getByRole('button', { name: /sap/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /sku/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Expand catalog' }))
+    expect(screen.getByRole('button', { name: /sku/ })).toBeTruthy()
   })
 
   it('renames a board from its menu and saves the new name', async () => {
@@ -209,15 +209,15 @@ describe('Home', () => {
   })
 
   it('shows a row\'s tags, and removes one from Edit tags', async () => {
-    const tagged = { b1: [{ id: 't1', path: 'billing' }] }
-    const tags = [tag('t1', 'billing')]
+    const tagged = { b1: [{ id: 't1', path: 'catalog' }] }
+    const tags = [tag('t1', 'catalog')]
     run.mockResolvedValue({ data: home([board('b1', { title: 'Roadmap' })], tagged, tags), createdId: null })
     await show(home([board('b1', { title: 'Roadmap' })], tagged, tags))
     expect(await screen.findByRole('list', { name: 'Tags of Roadmap' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Options for Roadmap' }))
     fireEvent.click(screen.getByRole('menuitem', { name: /Edit tags/ }))
     expect(screen.getByRole('combobox', { name: 'Add tag to Roadmap' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Remove tag billing' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove tag catalog' }))
     await waitFor(() => expect(run).toHaveBeenCalledWith({ kind: 'untag', boardId: 'b1', tagId: 't1' }))
   })
 

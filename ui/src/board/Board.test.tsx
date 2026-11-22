@@ -301,13 +301,13 @@ describe('Board', () => {
     const element = nodeElement(container, nodesOf(replicas)[0].id)
     chooseFromMenu(element, 'Rename')
     const input = screen.getByRole('textbox', { name: 'Document title' })
-    fireEvent.change(input, { target: { value: 'Budget plan' } })
+    fireEvent.change(input, { target: { value: 'Promo plan' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(screen.queryByRole('textbox', { name: 'Document title' })).toBeNull()
-    expect(screen.getByRole('article', { name: 'Budget plan' })).toBeTruthy()
+    expect(screen.getByRole('article', { name: 'Promo plan' })).toBeTruthy()
     // F2 starts it again on the selected document.
     press('F2')
-    expect(screen.getByRole('textbox', { name: 'Document title' })).toHaveProperty('value', 'Budget plan')
+    expect(screen.getByRole('textbox', { name: 'Document title' })).toHaveProperty('value', 'Promo plan')
   })
 
   it('renames a document from the title in focus', () => {

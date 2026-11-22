@@ -9,8 +9,8 @@ describe('tags core wrappers', () => {
   beforeEach(() => invokeCore.mockReset().mockResolvedValue(undefined))
 
   it('sends each command with its camelCase arguments', async () => {
-    await tags.createTag(null, 'billing')
-    expect(invokeCore).toHaveBeenLastCalledWith('create_tag', { parentId: null, name: 'billing' })
+    await tags.createTag(null, 'catalog')
+    expect(invokeCore).toHaveBeenLastCalledWith('create_tag', { parentId: null, name: 'catalog' })
 
     await tags.moveTag('t1', 'p1')
     expect(invokeCore).toHaveBeenLastCalledWith('move_tag', { tagId: 't1', parentId: 'p1' })
@@ -35,7 +35,7 @@ describe('tags core wrappers', () => {
   })
 
   it('returns what the core returns', async () => {
-    const tree = [{ id: 't1', name: 'billing', path: 'billing', count: 0, total: 2, children: [] }]
+    const tree = [{ id: 't1', name: 'catalog', path: 'catalog', count: 0, total: 2, children: [] }]
     invokeCore.mockResolvedValueOnce(tree)
     await expect(tags.tagsTree()).resolves.toEqual(tree)
     expect(invokeCore).toHaveBeenLastCalledWith('tags_tree')

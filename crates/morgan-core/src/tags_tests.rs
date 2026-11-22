@@ -46,24 +46,24 @@ fn names_are_trimmed_and_cannot_be_empty_or_contain_a_slash() {
     let mut store = open_store(&dir);
     assert!(invalid_tag(store.create_tag(None, "   ")).contains("empty"));
     assert!(invalid_tag(store.create_tag(None, "a/b")).contains("'/'"));
-    let id = store.create_tag(None, "  billing  ").unwrap();
+    let id = store.create_tag(None, "  catalog  ").unwrap();
     let tree = store.tag_tree().unwrap();
     assert_eq!(tree[0].id, id);
-    assert_eq!(tree[0].name, "billing");
-    assert_eq!(tree[0].path, "billing");
+    assert_eq!(tree[0].name, "catalog");
+    assert_eq!(tree[0].path, "catalog");
 }
 
 #[test]
 fn sibling_names_are_unique_case_insensitively_but_cousins_may_repeat() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
-    let billing = store.create_tag(None, "Billing").unwrap();
+    let catalog = store.create_tag(None, "Catalog").unwrap();
     let travel = store.create_tag(None, "travel").unwrap();
-    store.create_tag(Some(&billing), "SAP").unwrap();
-    assert!(invalid_tag(store.create_tag(None, "billing")).contains("already exists"));
-    assert!(invalid_tag(store.create_tag(Some(&billing), "sap")).contains("already exists"));
+    store.create_tag(Some(&catalog), "SKU").unwrap();
+    assert!(invalid_tag(store.create_tag(None, "catalog")).contains("already exists"));
+    assert!(invalid_tag(store.create_tag(Some(&catalog), "sku")).contains("already exists"));
     // The same name under another parent is a different tag.
-    store.create_tag(Some(&travel), "sap").unwrap();
+    store.create_tag(Some(&travel), "sku").unwrap();
 }
 
 #[test]
@@ -79,23 +79,23 @@ fn an_archived_sibling_does_not_block_its_name() {
 fn rename_changes_paths_below_it_and_touches_no_item() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
-    let billing = store.create_tag(None, "billing").unwrap();
-    let sap = store.create_tag(Some(&billing), "sap").unwrap();
-    let doc = save_doc(&mut store, "Invoice");
-    store.apply_tag(&doc, &sap).unwrap();
+    let catalog = store.create_tag(None, "catalog").unwrap();
+    let sku = store.create_tag(Some(&catalog), "sku").unwrap();
+    let doc = save_doc(&mut store, "Shipment");
+    store.apply_tag(&doc, &sku).unwrap();
     let before = change_count(&store, &doc);
 
-    store.rename_tag(&billing, "finance").unwrap();
+    store.rename_tag(&catalog, "fulfilment").unwrap();
 
     assert_eq!(
         change_count(&store, &doc),
         before,
         "the item's CRDT must not change"
     );
-    let items = store.tag_items(&sap).unwrap();
+    let items = store.tag_items(&sku).unwrap();
     assert_eq!(items.len(), 1);
     let tags = store.tags_of(&doc).unwrap();
-    assert_eq!(tags[0].path, "finance/sap");
+    assert_eq!(tags[0].path, "fulfilment/sku");
 }
 
 #[test]
@@ -144,24 +144,24 @@ fn archive_hides_the_subtree_and_its_items_but_keeps_their_tag_ids() {
 fn merge_is_an_alias_that_items_follow_without_being_rewritten() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
-    let sap = store.create_tag(None, "sap").unwrap();
-    let ledger = store.create_tag(None, "ledger").unwrap();
-    let doc = save_doc(&mut store, "Ledger review");
-    store.apply_tag(&doc, &sap).unwrap();
+    let sku = store.create_tag(None, "sku").unwrap();
+    let orders = store.create_tag(None, "orders").unwrap();
+    let doc = save_doc(&mut store, "Orders review");
+    store.apply_tag(&doc, &sku).unwrap();
     let before = change_count(&store, &doc);
 
-    store.merge_tag(&sap, &ledger).unwrap();
+    store.merge_tag(&sku, &orders).unwrap();
 
     assert_eq!(change_count(&store, &doc), before);
     let tags = store.tags_of(&doc).unwrap();
     assert_eq!(tags.len(), 1);
-    assert_eq!(tags[0].id, ledger);
-    let items = store.tag_items(&sap).unwrap();
+    assert_eq!(tags[0].id, orders);
+    let items = store.tag_items(&sku).unwrap();
     assert_eq!(
         items[0].target_id, doc,
         "a merged tag still answers queries"
     );
-    assert!(invalid_tag(store.apply_tag(&doc, &sap).map(|_| ())).contains("archived"));
+    assert!(invalid_tag(store.apply_tag(&doc, &sku).map(|_| ())).contains("archived"));
 }
 
 #[test]
@@ -239,25 +239,25 @@ fn only_boards_docs_and_post_its_take_tags() {
 fn a_parent_rolls_up_items_of_its_descendants_once_each() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
-    let billing = store.create_tag(None, "billing").unwrap();
-    let sap = store.create_tag(Some(&billing), "sap").unwrap();
-    let ledger = store.create_tag(Some(&sap), "ledger").unwrap();
+    let catalog = store.create_tag(None, "catalog").unwrap();
+    let sku = store.create_tag(Some(&catalog), "sku").unwrap();
+    let orders = store.create_tag(Some(&sku), "orders").unwrap();
     let both = save_doc(&mut store, "Both");
     let deep = save_doc(&mut store, "Deep");
-    store.apply_tag(&both, &billing).unwrap();
-    store.apply_tag(&both, &sap).unwrap();
-    store.apply_tag(&deep, &ledger).unwrap();
+    store.apply_tag(&both, &catalog).unwrap();
+    store.apply_tag(&both, &sku).unwrap();
+    store.apply_tag(&deep, &orders).unwrap();
 
     let tree = store.tag_tree().unwrap();
-    let billing_node = &tree[0];
-    assert_eq!(billing_node.path, "billing");
-    assert_eq!((billing_node.count, billing_node.total), (1, 2));
-    let sap_node = &billing_node.children[0];
-    assert_eq!(sap_node.path, "billing/sap");
-    assert_eq!((sap_node.count, sap_node.total), (1, 2));
-    assert_eq!(sap_node.children[0].total, 1);
+    let catalog_node = &tree[0];
+    assert_eq!(catalog_node.path, "catalog");
+    assert_eq!((catalog_node.count, catalog_node.total), (1, 2));
+    let sku_node = &catalog_node.children[0];
+    assert_eq!(sku_node.path, "catalog/sku");
+    assert_eq!((sku_node.count, sku_node.total), (1, 2));
+    assert_eq!(sku_node.children[0].total, 1);
 
-    let filtered = store.tag_items(&billing).unwrap();
+    let filtered = store.tag_items(&catalog).unwrap();
     let mut ids: Vec<&str> = filtered
         .iter()
         .map(|item| item.target_id.as_str())
@@ -272,20 +272,20 @@ fn a_parent_rolls_up_items_of_its_descendants_once_each() {
 fn tag_ids_for_paths_create_missing_segments_only_when_asked() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir);
-    let missing = invalid_tag(store.tag_id_for_path("ledger/posting", false));
+    let missing = invalid_tag(store.tag_id_for_path("orders/returns", false));
     assert!(missing.contains("no tag at"));
 
-    let posting = store.tag_id_for_path("ledger/posting", true).unwrap();
+    let returns = store.tag_id_for_path("orders/returns", true).unwrap();
     assert_eq!(
-        store.tag_id_for_path("LEDGER/Posting", false).unwrap(),
-        posting
+        store.tag_id_for_path("ORDERS/Returns", false).unwrap(),
+        returns
     );
-    let again = store.tag_id_for_path("ledger/posting", true).unwrap();
-    assert_eq!(again, posting, "an existing path is reused, not duplicated");
+    let again = store.tag_id_for_path("orders/returns", true).unwrap();
+    assert_eq!(again, returns, "an existing path is reused, not duplicated");
     let tree = store.tag_tree().unwrap();
-    assert_eq!(names(&tree), vec!["ledger"]);
+    assert_eq!(names(&tree), vec!["orders"]);
     assert_eq!(tree[0].children.len(), 1);
-    assert!(invalid_tag(store.tag_id_for_path("ledger//posting", true)).contains("empty"));
+    assert!(invalid_tag(store.tag_id_for_path("orders//returns", true)).contains("empty"));
 }
 
 #[test]

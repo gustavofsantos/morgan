@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ItemTag, TagRef } from './core'
 import { groupByTarget, tagIndexMachine, type TagIndexRead } from './tagIndex'
 
-const tags: TagRef[] = [{ id: 'lp', path: 'ledger/posting' }]
-const items: ItemTag[] = [{ target_id: 'doc', id: 'lp', path: 'ledger/posting' }]
+const tags: TagRef[] = [{ id: 'lp', path: 'orders/returns' }]
+const items: ItemTag[] = [{ target_id: 'doc', id: 'lp', path: 'orders/returns' }]
 
 /** Starts the machine with a fake read; each test drives the timer with `advance`. */
 function start(read: (since: number | null) => Promise<TagIndexRead>) {
@@ -24,7 +24,7 @@ describe('tag index machine', () => {
     const { context } = start(read)
     await advance()
     expect(read).toHaveBeenCalledWith(null)
-    expect(context()).toMatchObject({ seq: 4, tags, tagsByTarget: { doc: [{ id: 'lp', path: 'ledger/posting' }] } })
+    expect(context()).toMatchObject({ seq: 4, tags, tagsByTarget: { doc: [{ id: 'lp', path: 'orders/returns' }] } })
   })
 
   it('reads again only with the last sequence it saw, and keeps the same objects when nothing moved', async () => {
@@ -43,16 +43,16 @@ describe('tag index machine', () => {
   })
 
   it('replaces the data when a tag changed', async () => {
-    const renamed: TagRef[] = [{ id: 'lp', path: 'ledger/entries' }]
+    const renamed: TagRef[] = [{ id: 'lp', path: 'orders/items' }]
     const read = vi
       .fn<(since: number | null) => Promise<TagIndexRead>>()
       .mockResolvedValueOnce({ seq: 4, tags, items })
-      .mockResolvedValueOnce({ seq: 5, tags: renamed, items: [{ target_id: 'doc', id: 'lp', path: 'ledger/entries' }] })
+      .mockResolvedValueOnce({ seq: 5, tags: renamed, items: [{ target_id: 'doc', id: 'lp', path: 'orders/items' }] })
     const { context } = start(read)
     await advance()
     await advance()
     expect(context().tags).toEqual(renamed)
-    expect(context().tagsByTarget.doc).toEqual([{ id: 'lp', path: 'ledger/entries' }])
+    expect(context().tagsByTarget.doc).toEqual([{ id: 'lp', path: 'orders/items' }])
   })
 
   it('keeps each content\'s board count, and replaces it when a placement changes', async () => {
