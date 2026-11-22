@@ -505,6 +505,12 @@ filter with no results says "Nothing matches." with `Show everything`.
   node row locates it. A document that is not on the open board says "Not on this board". The Context tab
   is #67; Terminal is M5. Locating pans the view to the node and flashes a ring once
   (`data-located`; a still ring under reduced motion).
+- **Revert turn (M3.3, #66):** a "Revert turn" button sits at the right of the turn picker and undoes
+  the shown turn (`revert_turn`, one ordinary change per doc, so it syncs and a second press changes
+  nothing). There is no confirmation: the revert is itself an edit. Below the picker a note says
+  "Reverted 3 items. Later edits were kept." and, when someone edited an item after the agent, "Left as
+  they are, edited after the agent: 1 item" with the items listed; nothing is overwritten. The note
+  stays until another turn is picked. A failed revert says "Could not revert this turn. Nothing changed."
 - **Editing marks (M3.3, #64):** while an agent writes to a node, the node shows an orange pill at its
   bottom left: a `warn-dot` and "Ledger retry editing" (an `output`, so it is announced). In an open
   editor the block being written to gets a `warn-border` outline, a tint and the same label above its

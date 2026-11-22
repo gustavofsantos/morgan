@@ -20,6 +20,12 @@ export type TurnSummary = { turn: number; docs: number }
 export const sessionTurns = (sessionId: string) => invokeCore<TurnSummary[]>('session_turns', { sessionId })
 export const turnChanges = (sessionId: string, turn: number) => invokeCore<TurnChanges>('turn_changes', { sessionId, turn })
 
+/** What reverting a turn did: items put back, and items left alone because someone edited them since. */
+export type RevertedItem = { doc_id: string; target: 'block' | 'node' | 'connection' | 'doc'; target_id: string }
+export type SkippedItem = RevertedItem & { reason: string }
+export type TurnRevert = { session_id: string; turn: number; reverted: RevertedItem[]; skipped: SkippedItem[] }
+export const revertTurn = (sessionId: string, turn: number) => invokeCore<TurnRevert>('revert_turn', { sessionId, turn })
+
 /** A block, node or connection an agent wrote to in the last few seconds. */
 export type ActiveWriter = { session_id: string; doc_id: string; target_id: string; writer_name: string }
 export const activeWriters = () => invokeCore<ActiveWriter[]>('active_writers')

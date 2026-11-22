@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createRef, useState } from 'react'
 import { createActor } from 'xstate'
 import { activityTabsMachine } from './activityTabs'
-import type { TurnChanges, TurnSummary } from './changesCore'
+import type { TurnChanges, TurnRevert, TurnSummary } from './changesCore'
 import { changesMachine } from './changesMachine'
 import { composerMachine } from './composer'
 import { ComposerModelControls, type ComposerIntegration, type ComposerModelSelection } from './ComposerModelControls'
@@ -21,7 +21,7 @@ const replaying = (events: SessionEvent[]): SessionSubscribe => (_id, onEvent) =
 }
 
 /** The workspace is driven by four machines; a story builds them with a scripted stream. */
-function workspace(events: SessionEvent[], changed: { turns: TurnSummary[]; changes: Record<number, TurnChanges> } = { turns: [], changes: {} }) {
+function workspace(events: SessionEvent[], changed: { turns: TurnSummary[]; changes: Record<number, TurnChanges>; revert?: TurnRevert } = { turns: [], changes: {} }) {
   const stream = createActor(sessionStreamMachine, { input: { sessionId: 's1', subscribe: replaying(events) } }).start()
   const done = () => Promise.resolve(null)
   const composer = createActor(composerMachine, { input: { sessionId: 's1', send: done, stop: done, retry: done } }).start()
@@ -32,6 +32,7 @@ function workspace(events: SessionEvent[], changed: { turns: TurnSummary[]; chan
       sessionId: 's1',
       readTurns: () => Promise.resolve(changed.turns),
       readChanges: (_id, turn) => Promise.resolve(changed.changes[turn] ?? { session_id: 's1', turn, items: [] }),
+      revert: (_id, turn) => Promise.resolve(changed.revert ?? { session_id: 's1', turn, reverted: [], skipped: [] }),
     },
   }).start()
   changes.send({ type: 'WATCH' })
@@ -391,6 +392,29 @@ export const ChangesTab: Story = {
       { turns: [{ turn: 2, docs: 2 }, { turn: 1, docs: 1 }], changes: { 2: edited(2, [launchChecklist, boardEdits]), 1: edited(1, [{ ...launchChecklist, edits: launchChecklist.edits.slice(0, 1) }]) } },
     )
     parts.activity.send({ type: 'SELECT', tab: 'changes' })
+    return parts
+  }],
+}
+
+/** A turn reverted while a person had edited one block since: the notice lists what was left alone. */
+export const ChangesReverted: Story = {
+  args: unused,
+  loaders: [() => {
+    const parts = workspace(
+      [{ type: 'snapshot', state: 'completed', partial: [], queued: [], items: [{ User: prompt('Tidy the launch checklist.') }, reply('Done.')] }],
+      {
+        turns: [{ turn: 1, docs: 1 }],
+        changes: { 1: edited(1, [launchChecklist]) },
+        revert: {
+          session_id: 's1',
+          turn: 1,
+          reverted: [{ doc_id: 'launch', target: 'block', target_id: '0198c1a2-aaaa' }],
+          skipped: [{ doc_id: 'launch', target: 'block', target_id: '0198c1a2-bbbb', reason: 'edited after the agent changed it' }],
+        },
+      },
+    )
+    parts.activity.send({ type: 'SELECT', tab: 'changes' })
+    parts.changes.send({ type: 'REVERT' })
     return parts
   }],
 }

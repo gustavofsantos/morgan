@@ -1,18 +1,22 @@
 import { createActor, waitFor } from 'xstate'
 import { describe, expect, it, vi } from 'vitest'
-import type { TurnChanges, TurnSummary } from './changesCore'
+import type { TurnChanges, TurnRevert, TurnSummary } from './changesCore'
 import { changesMachine, shownTurn } from './changesMachine'
 
 const changes = (turn: number): TurnChanges => ({ session_id: 's', turn, items: [{ doc_id: 'd', kind: 'doc', title: `Doc ${turn}`, placements: [], edits: [] }] })
 
-function start(turns: TurnSummary[], options: { fail?: boolean } = {}) {
+function start(turns: TurnSummary[], options: { fail?: boolean; failRevert?: boolean } = {}) {
   const readTurns = vi.fn(async () => {
     if (options.fail) throw new Error('offline')
     return turns
   })
   const readChanges = vi.fn(async (_session: string, turn: number) => changes(turn))
-  const actor = createActor(changesMachine, { input: { sessionId: 's', readTurns, readChanges, intervalMs: 5 } }).start()
-  return { actor, readTurns, readChanges, context: () => actor.getSnapshot().context }
+  const revert = vi.fn(async (_session: string, turn: number): Promise<TurnRevert> => {
+    if (options.failRevert) throw new Error('offline')
+    return { session_id: 's', turn, reverted: [{ doc_id: 'd', target: 'block', target_id: 'b' }], skipped: [] }
+  })
+  const actor = createActor(changesMachine, { input: { sessionId: 's', readTurns, readChanges, revert, intervalMs: 5 } }).start()
+  return { actor, readTurns, readChanges, revert, context: () => actor.getSnapshot().context }
 }
 
 describe('changes machine', () => {
@@ -87,5 +91,37 @@ describe('shownTurn', () => {
     expect(shownTurn([{ turn: 3, docs: 1 }, { turn: 2, docs: 1 }], 2)).toBe(2)
     expect(shownTurn([{ turn: 3, docs: 1 }], 2)).toBe(3)
     expect(shownTurn([], 1)).toBeNull()
+  })
+
+  it('reverts the shown turn, keeps the result, and clears it when the reader moves on', async () => {
+    const { actor, revert, context } = start([{ turn: 2, docs: 1 }, { turn: 1, docs: 1 }])
+    actor.send({ type: 'WATCH' })
+    await waitFor(actor, (snapshot) => snapshot.context.changes?.turn === 2)
+    actor.send({ type: 'REVERT' })
+    await waitFor(actor, (snapshot) => snapshot.context.reverted !== null)
+    expect(revert).toHaveBeenCalledWith('s', 2)
+    expect(context().reverted?.reverted).toHaveLength(1)
+    actor.send({ type: 'SELECT', turn: 1 })
+    expect(context().reverted).toBeNull()
+    actor.stop()
+  })
+
+  it('reports a failed revert and keeps showing the turn', async () => {
+    const { actor, context } = start([{ turn: 1, docs: 1 }], { failRevert: true })
+    actor.send({ type: 'WATCH' })
+    await waitFor(actor, (snapshot) => snapshot.context.changes !== null)
+    actor.send({ type: 'REVERT' })
+    await waitFor(actor, (snapshot) => snapshot.context.revertFailed)
+    expect(context().changes?.turn).toBe(1)
+    actor.stop()
+  })
+
+  it('has nothing to revert when no turn edited anything', async () => {
+    const { actor, revert } = start([])
+    actor.send({ type: 'WATCH' })
+    await waitFor(actor, (snapshot) => snapshot.matches('waiting'))
+    actor.send({ type: 'REVERT' })
+    expect(revert).not.toHaveBeenCalled()
+    actor.stop()
   })
 })

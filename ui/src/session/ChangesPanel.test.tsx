@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createActor } from 'xstate'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LocatorContext } from '../board/locate'
-import type { ChangedItem, TurnChanges, TurnSummary } from './changesCore'
+import type { ChangedItem, TurnChanges, TurnRevert, TurnSummary } from './changesCore'
 import { changesMachine } from './changesMachine'
 import { ChangesPanel } from './ChangesPanel'
 
@@ -30,12 +30,13 @@ const board: ChangedItem = {
   ],
 }
 
-function shown(turns: TurnSummary[], byTurn: Record<number, ChangedItem[]>, locate = vi.fn(), boardId: string | null = 'b1') {
+function shown(turns: TurnSummary[], byTurn: Record<number, ChangedItem[]>, locate = vi.fn(), boardId: string | null = 'b1', revert: (turn: number) => Promise<TurnRevert> = (turn) => Promise.resolve({ session_id: 's', turn, reverted: [], skipped: [] })) {
   const actor = createActor(changesMachine, {
     input: {
       sessionId: 's',
       readTurns: () => Promise.resolve(turns),
       readChanges: (_s, turn): Promise<TurnChanges> => Promise.resolve({ session_id: 's', turn, items: byTurn[turn] ?? [] }),
+      revert: (_s, turn) => revert(turn),
       intervalMs: 20,
     },
   }).start()
@@ -104,5 +105,27 @@ describe('changes panel', () => {
     const { actor } = shown([{ turn: 1, docs: 1 }], { 1: [long] })
     expect(await screen.findByText('8 more lines')).toBeTruthy()
     actor.stop()
+  })
+
+  it('reverts the shown turn and says what it kept and what it left', async () => {
+    const revert = vi.fn((turn: number): Promise<TurnRevert> => Promise.resolve({
+      session_id: 's',
+      turn,
+      reverted: [{ doc_id: 'd1', target: 'block', target_id: 'aaaaaaaa-1' }],
+      skipped: [{ doc_id: 'd1', target: 'block', target_id: 'bbbbbbbb-2', reason: 'edited after the agent changed it' }],
+    }))
+    shown([{ turn: 1, docs: 1 }], { 1: [doc] }, vi.fn(), 'b1', revert)
+    fireEvent.click(await screen.findByRole('button', { name: 'Revert turn' }))
+    const notice = await screen.findByRole('status')
+    expect(revert).toHaveBeenCalledWith(1)
+    expect(within(notice).getByText(/Reverted 1 item/)).toBeTruthy()
+    expect(within(notice).getByText(/Left as they are.*1 item/)).toBeTruthy()
+    expect(within(notice).getByText(/edited after the agent changed it/)).toBeTruthy()
+  })
+
+  it('says when a revert fails', async () => {
+    shown([{ turn: 1, docs: 1 }], { 1: [doc] }, vi.fn(), 'b1', () => Promise.reject(new Error('locked')))
+    fireEvent.click(await screen.findByRole('button', { name: 'Revert turn' }))
+    expect(await screen.findByText('Could not revert this turn. Nothing changed.')).toBeTruthy()
   })
 })

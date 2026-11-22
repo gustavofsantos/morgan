@@ -5,7 +5,7 @@
 //   collapsed ─OPEN→ open ─CLOSE→ collapsed
 // The Changes tab reads (`changes` child) only while open.
 import { sendTo, setup, type ActorRefFrom } from 'xstate'
-import { sessionTurns, turnChanges } from './changesCore'
+import { revertTurn, sessionTurns, turnChanges } from './changesCore'
 import { changesMachine, type ChangesInput } from './changesMachine'
 import { activityTabsMachine } from './activityTabs'
 import { composerMachine } from './composer'
@@ -58,7 +58,7 @@ export const sessionWorkspaceMachine = setup({
     {
       id: 'changes',
       src: 'changes',
-      input: ({ context }) => ({ sessionId: context.sessionId, readTurns: sessionTurns, readChanges: turnChanges, ...context.changes }),
+      input: ({ context }) => ({ sessionId: context.sessionId, readTurns: sessionTurns, readChanges: turnChanges, revert: revertTurn, ...context.changes }),
     },
     // Started after `activity`, so it can reach it: activating a tool line selects that tab.
     { id: 'tools', src: 'tools', input: ({ self }) => ({ activity: self.system.get('activity') as ActorRefFrom<typeof activityTabsMachine> | undefined }) },

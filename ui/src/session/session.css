@@ -209,6 +209,12 @@
 .agent-turn-picker select { min-height: 32px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--fg); font: inherit; }
 .agent-turn-picker select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .agent-changes-error { color: var(--warn); font-size: 12px; }
+.agent-revert { margin-left: auto; font-size: 12px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--fg); cursor: pointer; }
+.agent-revert:hover:not(:disabled) { background: var(--hover, rgba(127, 127, 127, 0.12)); }
+.agent-revert:disabled { opacity: 0.6; cursor: default; }
+.agent-revert-result { font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.agent-revert-result p { margin: 0; }
+.agent-revert-skipped { color: var(--warn); }
 .agent-changes-none { color: var(--fg-muted); font-size: 13px; }
 .agent-change-item { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; }
 .agent-item-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; text-align: left; }

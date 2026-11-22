@@ -245,6 +245,7 @@ const handlers: Record<string, Handler> = {
   session_summaries: () => [],
   session_turns: () => [],
   turn_changes: ({ sessionId, turn }) => ({ session_id: text(sessionId), turn: Number(turn), items: [] }),
+  revert_turn: ({ sessionId, turn }) => ({ session_id: text(sessionId), turn: Number(turn), reverted: [], skipped: [] }),
   active_writers: () => store.writers,
   doc_conflicts: ({ docId }) => store.conflicts.filter((conflict) => conflict.doc_id === docId),
   keep_both_versions: () => null,

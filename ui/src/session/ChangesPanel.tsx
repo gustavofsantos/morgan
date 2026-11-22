@@ -2,7 +2,7 @@ import { useContext } from 'react'
 import { useSelector } from '@xstate/react'
 import type { ActorRefFrom } from 'xstate'
 import { LocatorContext } from '../board/locate'
-import type { ChangedItem, Edit } from './changesCore'
+import type { ChangedItem, Edit, TurnRevert } from './changesCore'
 import type { changesMachine } from './changesMachine'
 import { shownTurn } from './changesMachine'
 import { blockLines, boardEditText, changeWord, itemSummary, locateTarget, MARKER, shownLines, turnLabel, type DiffLine } from './changesView'
@@ -100,12 +100,35 @@ function Item({ item }: { item: ChangedItem }) {
   )
 }
 
+const noun = (count: number, one: string) => `${count} ${count === 1 ? one : `${one}s`}`
+
+/** What the last revert did: what went back, and what it left because someone edited it since. */
+function RevertNotice({ result }: { result: TurnRevert }) {
+  const { reverted, skipped } = result
+  return (
+    <output className="agent-revert-result">
+      <p>{reverted.length === 0 ? 'Nothing to revert.' : `Reverted ${noun(reverted.length, 'item')}. Later edits were kept.`}</p>
+      {skipped.length > 0 && (
+        <>
+          <p className="agent-revert-skipped">Left as they are, edited after the agent: {noun(skipped.length, 'item')}.</p>
+          <ul className="agent-edits">
+            {skipped.map((item) => <li key={`${item.doc_id}-${item.target}-${item.target_id}`} className="agent-edit"><span className="agent-edit-word">{item.target} {item.target_id.slice(0, 8)}: {item.reason}</span></li>)}
+          </ul>
+        </>
+      )}
+    </output>
+  )
+}
+
 /** The Changes tab: the docs, post-its and board edits of one turn, block by block. */
 export function ChangesPanel({ changes }: Props) {
   const turns = useSelector(changes, (snapshot) => snapshot.context.turns)
   const selected = useSelector(changes, (snapshot) => snapshot.context.selected)
   const shown = useSelector(changes, (snapshot) => snapshot.context.changes)
   const failed = useSelector(changes, (snapshot) => snapshot.context.failed)
+  const reverted = useSelector(changes, (snapshot) => snapshot.context.reverted)
+  const revertFailed = useSelector(changes, (snapshot) => snapshot.context.revertFailed)
+  const reverting = useSelector(changes, (snapshot) => snapshot.matches('reverting'))
   if (turns.length === 0) {
     return (
       <div className="agent-empty">
@@ -123,7 +146,12 @@ export function ChangesPanel({ changes }: Props) {
         <select id="agent-turn-select" value={turn ?? ''} onChange={(event) => changes.send({ type: 'SELECT', turn: Number(event.target.value) })}>
           {turns.map((entry) => <option key={entry.turn} value={entry.turn}>{turnLabel(entry.turn, entry.docs)}</option>)}
         </select>
+        <button type="button" className="agent-revert" disabled={reverting || turn === null} onClick={() => changes.send({ type: 'REVERT' })}>
+          {reverting ? 'Reverting' : 'Revert turn'}
+        </button>
       </div>
+      {revertFailed && <p className="agent-changes-error">Could not revert this turn. Nothing changed.</p>}
+      {reverted && <RevertNotice result={reverted} />}
       {failed && <p className="agent-changes-error">Could not refresh. Showing the last read.</p>}
       {shown && shown.turn === turn && shown.items.length === 0 && <p className="agent-changes-none">This turn left nothing to show.</p>}
       {shown?.turn === turn && shown.items.map((item) => <Item key={item.doc_id} item={item} />)}
