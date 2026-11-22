@@ -85,6 +85,12 @@ export const Interrupted: Story = {
   loaders: [() => workspace([{ type: 'snapshot', state: 'interrupted', items: [{ User: prompt('Rewrite the product descriptions for the sale.') }, reply('Starting with the kitchen category…')], partial: [], queued: [] }])],
 }
 
+/** Stop or a dropped stream mid-reply: the text the reader saw stays, captioned. */
+export const CutOffReply: Story = {
+  args: unused,
+  loaders: [() => workspace([{ type: 'snapshot', state: 'stopped', items: [{ User: prompt('Rewrite the product descriptions for the sale.') }, { Assistant: { Text: { text: 'Starting with the kitchen category: the linen napkins', item_id: 'a1', cut_off: true } } }], partial: [], queued: [] }])],
+}
+
 export const UsageLimit: Story = {
   args: unused,
   loaders: [() => workspace([

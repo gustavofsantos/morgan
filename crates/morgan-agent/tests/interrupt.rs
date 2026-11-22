@@ -76,6 +76,7 @@ fn answer() -> Vec<Result<ProviderEvent, morgan_agent::agent::ProviderError>> {
         Ok(ProviderEvent::Item(AssistantItem::Text {
             item_id: "a".into(),
             text: "ok".into(),
+            cut_off: false,
         })),
         Ok(ProviderEvent::Completed),
     ]
@@ -140,7 +141,7 @@ async fn resume(store: &mut Store, id: &str) -> Vec<Item> {
 }
 
 #[tokio::test]
-async fn stop_during_text_keeps_no_partial_text_and_resumes() {
+async fn stop_during_text_keeps_the_partial_text_as_cut_off_and_resumes() {
     let (_dir, mut store, id) = setup();
     let mut provider = ScriptedProvider::new(
         "c",
@@ -178,18 +179,17 @@ async fn stop_during_text_keeps_no_partial_text_and_resumes() {
     ));
     assert_eq!(store.session(&id).unwrap().state, SessionState::Stopped);
     let stored = load_transcript(&store, &id).unwrap();
-    assert!(
-        !stored
-            .iter()
-            .any(|i| matches!(i, Item::Assistant(AssistantItem::Text { .. })))
-    );
+    assert!(stored.iter().any(|i| matches!(
+        i,
+        Item::Assistant(AssistantItem::Text { text, item_id, cut_off: true })
+            if text == "Lin" && item_id == "a"
+    )));
     let request = resume(&mut store, &id).await;
-    // The reasoning item has no following output, so it is not replayed.
-    assert!(
-        !request
-            .iter()
-            .any(|i| matches!(i, Item::Assistant(AssistantItem::Reasoning(_))))
-    );
+    // The next request tells the model what it already said.
+    assert!(request.iter().any(|i| matches!(
+        i,
+        Item::Assistant(AssistantItem::Text { text, cut_off: true, .. }) if text == "Lin"
+    )));
 }
 
 #[tokio::test]

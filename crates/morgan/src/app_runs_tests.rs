@@ -42,6 +42,7 @@ fn reply(text: &str) -> ScriptedProvider {
             Ok(ProviderEvent::Item(AssistantItem::Text {
                 item_id: "r".into(),
                 text: text.into(),
+                cut_off: false,
             })),
             Ok(ProviderEvent::Completed),
         ]],

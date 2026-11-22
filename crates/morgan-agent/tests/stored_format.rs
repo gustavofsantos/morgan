@@ -83,6 +83,7 @@ fn expected_items() -> Vec<Item> {
         Item::Assistant(AssistantItem::Text {
             text: "Done.".into(),
             item_id: "msg_1".into(),
+            cut_off: false,
         }),
         Item::Notice("Settings changed.".into()),
     ]

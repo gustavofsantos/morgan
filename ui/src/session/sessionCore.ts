@@ -22,7 +22,8 @@ export const stopSession = (sessionId: string) => invokeCore<null>('stop_session
 export type Attachment = { media_type: string; data: string }
 export type Prompt = { text: string; attachments: Attachment[] }
 export type AssistantItem =
-  | { Text: { text: string; item_id: string } }
+  /** `cut_off` is present (true) when the run stopped or its stream failed mid-text. */
+  | { Text: { text: string; item_id: string; cut_off?: boolean } }
   | { Reasoning: { summary: string | null; replay: null } }
   | { ToolCall: { id: string; name: string; arguments: unknown } }
 export type ToolOutcome = { Success: unknown } | { Error: string }

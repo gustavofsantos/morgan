@@ -325,6 +325,29 @@ async fn a_stream_that_fails_or_ends_early_never_runs_its_calls() {
 }
 
 #[tokio::test]
+async fn a_stream_that_fails_mid_text_keeps_the_text_as_cut_off() {
+    let mut provider = ScriptedProvider::new(
+        "c",
+        [Reply::new()
+            .deltas("m", "Back to the", 20)
+            .fail(failure(ProviderErrorKind::StreamInterrupted))],
+    );
+    let outcome = run(
+        &mut provider,
+        &mut NoTools,
+        vec![],
+        Some(prompt("Check stock")),
+    )
+    .await;
+    assert!(outcome.result.is_err());
+    assert_invariants(&outcome, 0);
+    assert!(matches!(
+        outcome.history.last(),
+        Some(Item::Assistant(AssistantItem::Text { text, cut_off: true, .. })) if text == "Back to the"
+    ));
+}
+
+#[tokio::test]
 async fn bad_calls_become_error_results_the_model_can_read() {
     let calls = Arc::new(Mutex::new(Vec::new()));
     let mut tools = echo(&calls).with(definition("explode"), |_| {
@@ -518,6 +541,7 @@ fn replayable_drops_notices_lone_reasoning_and_reasoning_from_other_connections(
         Item::Assistant(AssistantItem::Text {
             text: "t".into(),
             item_id: "m".into(),
+            cut_off: false,
         })
     };
     let history = vec![

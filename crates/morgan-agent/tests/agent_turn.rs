@@ -96,6 +96,7 @@ async fn turn_answers_each_call_and_streams_a_final_response_using_full_history(
                 Ok(ProviderEvent::Item(AssistantItem::Text {
                     item_id: "answer".into(),
                     text: "7 and 9".into(),
+                    cut_off: false,
                 })),
                 Ok(ProviderEvent::Usage(usage)),
                 Ok(ProviderEvent::Completed),

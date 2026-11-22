@@ -61,9 +61,20 @@ pub struct Attachment {
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub enum AssistantItem {
-    Text { text: String, item_id: String },
+    Text {
+        text: String,
+        item_id: String,
+        /// The run stopped or its stream failed while this text was streaming: it is what the
+        /// reader saw, not a complete answer.
+        #[serde(default, skip_serializing_if = "is_false")]
+        cut_off: bool,
+    },
     Reasoning(Reasoning),
     ToolCall(ToolCall),
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]

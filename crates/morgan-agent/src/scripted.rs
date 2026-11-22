@@ -38,6 +38,7 @@ impl Reply {
             .push(Ok(ProviderEvent::Item(AssistantItem::Text {
                 item_id: item_id.to_owned(),
                 text: text.to_owned(),
+                cut_off: false,
             })));
         self
     }

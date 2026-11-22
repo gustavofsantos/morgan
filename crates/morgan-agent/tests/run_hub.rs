@@ -49,6 +49,7 @@ fn text_item(text: &str) -> Result<ProviderEvent, ProviderError> {
     Ok(ProviderEvent::Item(AssistantItem::Text {
         item_id: "a".into(),
         text: text.into(),
+        cut_off: false,
     }))
 }
 
@@ -306,6 +307,7 @@ fn text_that_completed_after_registering_is_not_shown_twice() {
             &serde_json::to_value(Item::Assistant(AssistantItem::Text {
                 item_id: "a".into(),
                 text: "all".into(),
+                cut_off: false,
             }))
             .unwrap(),
         )

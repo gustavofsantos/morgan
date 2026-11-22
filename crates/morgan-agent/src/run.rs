@@ -14,6 +14,7 @@
 //!
 //! Invariants every run keeps, whatever ends it (completion, Stop, a provider error, a storage error):
 //! - an item is persisted before it enters the history and before its event is emitted;
+//! - text that was streaming when the run ended is stored as a cut-off item;
 //! - every tool call in the history gets exactly one result before the run returns;
 //! - tools run only after the provider confirmed the response (`ProviderEvent::Completed`);
 //! - the first event is `State(Running)` and the last is the final state;
@@ -215,6 +216,7 @@ impl<'r> Run<'r> {
             max_requests,
             requests: 0,
             tool_calls: 0,
+            streaming: Vec::new(),
         };
         state.emit(AgentEvent::State(RunState::Running));
         let initial = state.finish_unanswered().and_then(|()| match prompt {
@@ -237,7 +239,9 @@ impl<'r> Run<'r> {
             },
             Err(error) => Err(error),
         };
-        if result.is_err() && state.finish_unanswered().is_err() {
+        if result.is_err()
+            && (state.keep_streamed_text().is_err() || state.finish_unanswered().is_err())
+        {
             result = Err(RunError::Storage);
         }
         span.record("requests", state.requests);
@@ -282,6 +286,9 @@ struct Loop<'r, E> {
     max_requests: u32,
     requests: u32,
     tool_calls: u32,
+    /// Text streamed for items the provider has not completed, in arrival order. A stop drops
+    /// the request mid-stream, so the run keeps this outside the request to save it afterwards.
+    streaming: Vec<(String, String)>,
 }
 
 impl<E: FnMut(AgentEvent)> Loop<'_, E> {
@@ -350,6 +357,10 @@ impl<E: FnMut(AgentEvent)> Loop<'_, E> {
                         span.record("first_delta_ms", millis(started.elapsed()));
                     }
                     deltas += 1;
+                    match self.streaming.iter_mut().find(|(id, _)| *id == item_id) {
+                        Some((_, streamed)) => streamed.push_str(&text),
+                        None => self.streaming.push((item_id.clone(), text.clone())),
+                    }
                     self.emit(AgentEvent::TextDelta { item_id, text });
                 }
                 ProviderEvent::Item(item) => {
@@ -360,10 +371,14 @@ impl<E: FnMut(AgentEvent)> Loop<'_, E> {
                         calls.push(call.clone());
                     }
                     items += 1;
+                    if let AssistantItem::Text { item_id, .. } = &item {
+                        self.streaming.retain(|(id, _)| id != item_id);
+                    }
                     self.append(Item::Assistant(item))?;
                 }
                 ProviderEvent::Usage(usage) => self.emit(AgentEvent::Usage(usage)),
                 ProviderEvent::Completed => {
+                    self.streaming.clear();
                     span.record("deltas", deltas);
                     span.record("items", items);
                     return Ok(calls);
@@ -424,6 +439,21 @@ impl<E: FnMut(AgentEvent)> Loop<'_, E> {
             call_id: call.id,
             succeeded,
         });
+        Ok(())
+    }
+
+    /// Stores text that was streaming when the run ended as a cut-off assistant item, so the
+    /// reader keeps what they saw and the next request tells the model what it already said.
+    fn keep_streamed_text(&mut self) -> Result<(), RunError> {
+        for (item_id, text) in std::mem::take(&mut self.streaming) {
+            if !text.is_empty() {
+                self.append(Item::Assistant(AssistantItem::Text {
+                    text,
+                    item_id,
+                    cut_off: true,
+                }))?;
+            }
+        }
         Ok(())
     }
 

@@ -298,6 +298,7 @@ fn decode_item(item: &Value, id: &str) -> Result<Option<AssistantItem>, Provider
             AssistantItem::Text {
                 item_id: string(item, "id").ok_or_else(invalid_output)?,
                 text,
+                cut_off: false,
             }
         }
         Some("reasoning") => {

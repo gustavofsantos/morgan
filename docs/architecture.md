@@ -161,7 +161,8 @@ same tools as `morgan mcp`. Issues: milestones M3.0 to M3.6 on GitHub. Decisions
   settings, plus optional control (Stop, queued follow-ups), persistence (each item stored before it
   is shown) and a request view (what each request sends; compaction plugs in here). It keeps the same
   invariants however a run ends: Running first and the final state last, every tool call answered,
-  tools run only after the provider confirms the response. A tool never fails a run: unknown tools,
+  text that was streaming when a run stopped or its stream failed stored as a `cut_off` assistant
+  item (the transcript captions it "Cut off"; the next request sends it), tools run only after the provider confirms the response. A tool never fails a run: unknown tools,
   non-object arguments and panics become error results the model reads. A run makes at most 40
   requests to the model (`run::MAX_REQUESTS`), then ends as failed with "stopped after N requests";
   Retry or a new message continues it, and every call is answered by then. A run without a prompt

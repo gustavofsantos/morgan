@@ -111,6 +111,7 @@ async fn completed_items_are_durable_before_events_and_replay_after_restart_with
                 Ok(ProviderEvent::Item(AssistantItem::Text {
                     item_id: "answer".into(),
                     text: "private answer".into(),
+                    cut_off: false,
                 })),
                 Ok(ProviderEvent::Completed),
             ],
@@ -266,7 +267,7 @@ async fn completed_calls_survive_an_interrupted_stream_with_an_interrupted_resul
     assert_eq!(tool.calls, 0);
     drop(store);
     let mut reopened = Store::open(&path).unwrap();
-    assert_eq!(load_transcript(&reopened, &session.id).unwrap().len(), 3);
+    assert_eq!(load_transcript(&reopened, &session.id).unwrap().len(), 4);
     let mut next = ScriptedProvider::new("connection", [vec![Ok(ProviderEvent::Completed)]]);
     run_session_turn(
         &mut reopened,
@@ -283,7 +284,7 @@ async fn completed_calls_survive_an_interrupted_stream_with_an_interrupted_resul
         Item::ToolResult { call_id, outcome: ToolOutcome::Error(message) }
             if call_id == "interrupted" && message == "Tool call interrupted."
     )));
-    assert_eq!(load_transcript(&reopened, &session.id).unwrap().len(), 4);
+    assert_eq!(load_transcript(&reopened, &session.id).unwrap().len(), 5);
 }
 
 #[tokio::test]

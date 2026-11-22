@@ -27,6 +27,16 @@ function fakeScheduler() {
 }
 
 describe('folding run events into a session view', () => {
+  it('swaps streaming text for the stored cut-off item when a run is stopped', () => {
+    const cutOff: TranscriptItem = { Assistant: { Text: { item_id: 'a', text: 'Lin', cut_off: true } } }
+    const view = applySessionEvents(emptySessionView, [
+      { type: 'state', state: 'running' }, delta('a', 'Lin'),
+      { type: 'item_completed', index: 0, item: cutOff }, { type: 'state', state: 'stopped' },
+    ])
+    expect(view.partial).toEqual({})
+    expect(view.items).toEqual([cutOff])
+  })
+
   it('tracks queued follow-ups from the snapshot, new ones, the one that starts and the ones a stop cancels', () => {
     const prompt = (text: string) => ({ text, attachments: [] })
     let view = applySessionEvents(emptySessionView, [{ type: 'snapshot', state: 'running', items: [], partial: [], queued: [prompt('a')] }])

@@ -187,6 +187,7 @@ pub(crate) mod scripted {
                 item_id: format!("seed-answer-{exchange}"),
                 text: "Checked. These product cards match the spring catalogue prices. "
                     .repeat(1 + exchange % 6),
+                cut_off: false,
             }),
         }
     }

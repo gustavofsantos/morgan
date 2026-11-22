@@ -47,7 +47,10 @@ const Assistant = ({ item, name }: { item: AssistantItem; name: string }) => {
   if ('Text' in item) {
     return (
       <article className="agent-message">
-        <header><strong>{name}</strong></header>
+        <header>
+          <strong>{name}</strong>
+          {item.Text.cut_off && <span className="agent-tag" data-tag="cut-off">Cut off</span>}
+        </header>
         <p>{item.Text.text}</p>
       </article>
     )
