@@ -9,6 +9,10 @@ use serde_json::json;
 use tokio::net::TcpListener;
 
 #[tokio::test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 async fn requests_use_the_selected_credential_and_send_complete_stateless_history() {
     let upstream = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let base_url = format!("http://{}/v1", upstream.local_addr().unwrap());

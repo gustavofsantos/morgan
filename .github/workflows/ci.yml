@@ -28,6 +28,13 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/git/db
           key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
+      # Lints and complexity limits (clippy.toml), with every feature set that compiles other code.
+      - name: Clippy
+        run: |
+          rustup component add clippy
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo clippy --workspace --all-targets --locked --features morgan/dev-telemetry -- -D warnings
+          cargo clippy -p morgan --all-targets --locked --no-default-features --features dev-browser,dev-telemetry -- -D warnings
       - run: cargo test --workspace --locked
       - uses: taiki-e/install-action@cargo-llvm-cov
       - name: Production code coverage (80% lines)

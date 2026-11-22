@@ -44,6 +44,26 @@ Fix findings; do not disable rules to get green.
 First lint rule: **no `useEffect`** (also `useLayoutEffect`). If a component needs an effect, it needs an XState machine
 instead (side effects as machine actions/actors). Legacy files are downgraded to warnings in `ui/.oxlintrc.json` until migrated.
 
+Complexity limits. The linters fail code that grows past them, so keep code small from the start:
+
+| | UI (`ui/.oxlintrc.json`) | Rust (`clippy.toml`) |
+| --- | --- | --- |
+| Branches per function | complexity 12 | cognitive complexity 15 |
+| Lines per function | 80 | 80 |
+| Parameters | 3 | 5 |
+| Nesting | depth 3, 3 nested callbacks | 5 blocks |
+| Per file | 250 lines, 12 runtime imports, no nested ternaries | |
+
+Tests and stories are exempt from the size and import limits, not from complexity. The edit hook reports a finding
+as soon as you save the file (oxlint for `ui/src`, clippy for the edited crate's file); CI and the pre-commit hook run
+`pnpm lint` and `cargo clippy --workspace --all-targets -- -D warnings`. To get under a limit: pull the rules out
+of a component into a pure, tested function (like `session/transcriptRows.ts`); split a component by what it shows;
+pass an options object instead of a fourth parameter; return early instead of nesting; move side effects into an
+XState machine. Code that was over a limit when the limits came in is pinned: in `ui/.oxlintrc.json` an override with
+the file's current value, in Rust `#[expect(clippy::…, reason = "legacy …")]`. A pinned file can shrink, never grow.
+When you shrink one, lower or delete its pin (a fulfilled Rust `expect` fails the build until removed). Never add a
+pin, raise one, or loosen a limit to get green: split the code.
+
 ## Where the work is
 
 All planned work lives as GitHub issues in `gustavofsantos/morgan`, grouped by milestone:

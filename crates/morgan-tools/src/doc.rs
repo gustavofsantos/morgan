@@ -202,6 +202,10 @@ impl DocOp {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "legacy: over the complexity limit; shrink it, never grow it"
+    )]
     pub(crate) fn apply(self, content: &mut Content, author: &str) -> Result<()> {
         match self {
             Self::Insert {

@@ -583,6 +583,10 @@ impl Store {
     }
 
     /// Re-parents a tag; `None` moves it to the root. Rejects a move under itself or its descendants.
+    #[expect(
+        clippy::excessive_nesting,
+        reason = "legacy: over the complexity limit; shrink it, never grow it"
+    )]
     pub fn move_tag(&mut self, tag_id: &str, parent_id: Option<&str>) -> Result<()> {
         self.write_tags(|doc| {
             let records = read_records(doc);

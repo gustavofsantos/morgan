@@ -10,6 +10,10 @@ fn store() -> (tempfile::TempDir, Store) {
 }
 
 #[test]
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 fn boards_are_created_renamed_pinned_and_archived_as_board_fields() {
     let (dir, mut store) = store();
     let seeded = store.open_default_board().unwrap();
@@ -183,6 +187,10 @@ fn archive_entry(store: &mut Store, board_id: &str, map_key: &str, entry_id: &st
 }
 
 #[test]
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 fn a_duplicate_shares_docs_copies_notes_and_keeps_layout_under_new_ids_with_the_same_tags() {
     let (_dir, mut store) = store();
     let original = store.open_default_board().unwrap();

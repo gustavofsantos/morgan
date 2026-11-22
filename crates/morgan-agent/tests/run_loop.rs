@@ -103,6 +103,10 @@ fn state(event: &AgentEvent) -> Option<RunState> {
 }
 
 /// The invariants every run keeps, whatever ended it.
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 fn assert_invariants(outcome: &Outcome, start_len: usize) {
     let events = &outcome.events;
     // Running first, the final state last, and no other state in between.

@@ -31,3 +31,6 @@ anyhow = "1.0.104"
 aws-lc-rs = { version = "1.19", features = ["ring-io"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread"] }
 tracing-subscriber = { version = "0.3", features = ["fmt"] }
+
+[lints]
+workspace = true

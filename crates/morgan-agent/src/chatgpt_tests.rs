@@ -123,6 +123,10 @@ fn openid_signature_issuer_audience_expiration_and_nonce_are_required() {
 }
 
 #[tokio::test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 async fn oauth_exchanges_the_issued_client_and_uses_the_latest_refresh_token() {
     use axum::{body::Bytes, routing::post};
     use serde_json::json;

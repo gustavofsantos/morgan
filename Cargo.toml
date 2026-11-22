@@ -6,3 +6,13 @@ members = ["crates/morgan-core", "crates/morgan", "crates/morgan-agent", "crates
 version = "0.1.0"
 edition = "2024"
 license = "UNLICENSED"
+
+# Complexity limits (thresholds in clippy.toml). CI and the pre-commit hook run clippy with
+# `-D warnings`, so going over a limit fails. Code that was over when the limits came in carries
+# `#[expect(clippy::…, reason = "legacy …")]`: shrink it and delete the expect, never add one.
+[workspace.lints.clippy]
+cognitive_complexity = "warn"
+too_many_lines = "warn"
+too_many_arguments = "warn"
+excessive_nesting = "warn"
+type_complexity = "warn"

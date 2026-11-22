@@ -1,0 +1,6 @@
+# Complexity limits for new Rust code; lint levels are in the workspace Cargo.toml.
+cognitive-complexity-threshold = 15
+too-many-lines-threshold = 80
+too-many-arguments-threshold = 5
+excessive-nesting-threshold = 5
+type-complexity-threshold = 250

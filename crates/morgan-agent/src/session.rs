@@ -79,6 +79,10 @@ pub fn append_item(store: &mut Store, id: &str, index: usize, item: &Item) -> Re
 }
 
 /// Runs a turn against the persisted transcript. Streaming deltas are never stored.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 pub async fn run_session_turn(
     store: &mut Store,
     id: &str,
@@ -93,6 +97,10 @@ pub async fn run_session_turn(
 
 /// Like [`run_session_turn`], but the run can be stopped through `control`. With no prompt, the
 /// run continues the stored transcript (a retry after a failed request).
+#[expect(
+    clippy::too_many_arguments,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 pub async fn run_session_turn_with_control(
     store: &mut Store,
     id: &str,

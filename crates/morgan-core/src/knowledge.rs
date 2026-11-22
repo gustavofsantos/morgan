@@ -60,6 +60,10 @@ pub struct KnowledgeItem {
 impl Store {
     /// Docs and post-its matching `query`. With text, best match first; otherwise most recently
     /// changed first.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "legacy: over the complexity limit; shrink it, never grow it"
+    )]
     pub fn knowledge(&mut self, query: &KnowledgeQuery) -> Result<Vec<KnowledgeItem>> {
         self.catch_up_index()?;
         let _span = tracing::debug_span!("knowledge.query").entered();

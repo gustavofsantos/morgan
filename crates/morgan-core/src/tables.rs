@@ -95,6 +95,10 @@ impl Content {
     }
 
     /// Splices cell text using Unicode scalar offsets, as with block text.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "legacy: over the complexity limit; shrink it, never grow it"
+    )]
     pub fn replace_table_cell(
         &mut self,
         table_id: &str,

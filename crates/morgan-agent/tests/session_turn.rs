@@ -67,6 +67,10 @@ impl std::io::Write for Capture {
 }
 
 #[tokio::test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 async fn completed_items_are_durable_before_events_and_replay_after_restart_without_text_in_telemetry()
  {
     let capture = Capture(Arc::new(Mutex::new(Vec::new())));

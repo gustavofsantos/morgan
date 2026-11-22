@@ -60,6 +60,10 @@ fn provider<'a>(store: &'a dyn CredentialStore, base_url: String) -> OpenAiRespo
 }
 
 #[tokio::test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 async fn real_spike_streams_drive_a_complete_stateless_tool_turn_over_mock_http() {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let base = format!("http://{}/v1", listener.local_addr().unwrap());

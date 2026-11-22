@@ -333,6 +333,10 @@ impl<E: FnMut(AgentEvent)> Loop<'_, E> {
 
     /// One request: streams deltas, persists each complete item, and returns the tool calls once
     /// the provider confirmed completion.
+    #[expect(
+        clippy::excessive_nesting,
+        reason = "legacy: over the complexity limit; shrink it, never grow it"
+    )]
     async fn request(&mut self, call_ids: &mut HashSet<String>) -> Result<Vec<ToolCall>, RunError> {
         let started = Instant::now();
         let mut events = {

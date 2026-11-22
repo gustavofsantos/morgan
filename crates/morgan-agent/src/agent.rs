@@ -372,6 +372,10 @@ pub enum AgentEvent {
 
 /// Runs an in-memory turn, for provider tests and transient transcripts. Persistent app sessions
 /// use [`crate::session::run_session_turn`]; anything else builds a [`crate::run::Run`].
+#[expect(
+    clippy::too_many_arguments,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 pub async fn run_turn(
     provider: &mut dyn Provider,
     tools: &mut dyn ToolExecutor,

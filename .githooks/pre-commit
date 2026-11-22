@@ -1,6 +1,11 @@
 #!/bin/sh
-# Front-end static analysis on commit. Enabled by `pnpm install` (see "prepare" in package.json).
-# Runs only when UI files are staged.
-if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^ui/.*\.(ts|tsx|json)$'; then
-  pnpm --filter morgan-ui lint && pnpm --filter morgan-ui typecheck
+# Static analysis on commit. Enabled by `pnpm install` (see "prepare" in package.json).
+# Each half runs only when its files are staged.
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+if echo "$staged" | grep -qE '^ui/.*\.(ts|tsx|json)$'; then
+  pnpm --filter morgan-ui lint && pnpm --filter morgan-ui typecheck || exit 1
+fi
+# Lints and complexity limits (clippy.toml, [workspace.lints] in Cargo.toml).
+if echo "$staged" | grep -qE '(^crates/.*\.rs$|Cargo\.toml$|^clippy\.toml$)'; then
+  cargo clippy --workspace --all-targets --locked --quiet -- -D warnings || exit 1
 fi

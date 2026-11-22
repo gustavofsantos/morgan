@@ -153,6 +153,10 @@ mod dev {
     }
 
     impl JsonLines {
+        #[expect(
+            clippy::too_many_arguments,
+            reason = "legacy: over the complexity limit; shrink it, never grow it"
+        )]
         fn write(
             &self,
             mut fields: Map<String, Value>,

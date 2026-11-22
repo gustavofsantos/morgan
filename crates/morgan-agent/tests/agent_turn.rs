@@ -69,6 +69,10 @@ fn call(id: &str, name: &str, number: i64) -> ProviderEvent {
 }
 
 #[tokio::test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 async fn turn_answers_each_call_and_streams_a_final_response_using_full_history() {
     let usage = Usage {
         input_tokens: 12,

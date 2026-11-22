@@ -249,6 +249,10 @@ impl Content {
     }
 
     /// Sets or removes an Automerge mark without changing the underlying text.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "legacy: over the complexity limit; shrink it, never grow it"
+    )]
     pub fn set_block_mark(
         &mut self,
         block_id: &str,

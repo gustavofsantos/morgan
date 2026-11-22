@@ -74,6 +74,10 @@ pub(crate) fn touched_targets(patches: &[Patch]) -> BTreeSet<(TargetKind, String
 }
 
 /// Marks the targets of a write as being edited by `writer`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 pub(crate) fn record_activity(
     tx: &rusqlite::Transaction<'_>,
     session_id: &str,

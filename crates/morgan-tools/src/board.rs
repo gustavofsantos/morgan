@@ -340,6 +340,10 @@ fn connection_create(
     })
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 fn create_node(
     store: &mut Store,
     board_id: Option<&str>,

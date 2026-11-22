@@ -367,6 +367,10 @@ fn agents_can_format_comment_on_and_report_presence_in_a_document() {
 }
 
 #[test]
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 fn agents_read_and_update_the_same_settings_file_people_edit() {
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("config.toml");
@@ -406,6 +410,10 @@ fn agents_read_and_update_the_same_settings_file_people_edit() {
 }
 
 #[test]
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 fn agents_duplicate_a_board_and_keep_the_original() {
     let dir = tempfile::tempdir().unwrap();
     let mut mcp = Mcp::spawn(dir.path());
@@ -451,6 +459,10 @@ fn agents_duplicate_a_board_and_keep_the_original() {
 }
 
 #[test]
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 fn agents_list_create_rename_pin_and_archive_boards() {
     let dir = tempfile::tempdir().unwrap();
     let mut mcp = Mcp::spawn(dir.path());

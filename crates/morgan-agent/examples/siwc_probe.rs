@@ -100,6 +100,10 @@ struct Probe<'a> {
 }
 
 impl Probe<'_> {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "legacy: over the complexity limit; shrink it, never grow it"
+    )]
     async fn round_trip(
         &self,
         encrypted: bool,

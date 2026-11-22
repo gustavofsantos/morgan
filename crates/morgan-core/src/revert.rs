@@ -167,6 +167,11 @@ fn skipped(doc_id: &str, target: &(String, String), reason: &str) -> SkippedItem
 const EDITED_SINCE: &str = "edited after the agent changed it";
 
 /// Decides, for one doc, what to put back. Pure reads; `apply` does the writes.
+#[expect(
+    clippy::cognitive_complexity,
+    clippy::too_many_lines,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 fn plan_doc(
     doc: &mut AutoCommit,
     doc_id: &str,
@@ -262,6 +267,10 @@ fn plan_doc(
 }
 
 /// Writes the plans; a plan whose parent object vanished is reported as skipped instead.
+#[expect(
+    clippy::excessive_nesting,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 fn apply(
     doc: &mut AutoCommit,
     doc_id: &str,

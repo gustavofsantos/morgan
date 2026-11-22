@@ -329,6 +329,10 @@ fn untagged_lists_items_until_they_get_an_active_tag() {
 }
 
 #[test]
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "legacy: over the complexity limit; shrink it, never grow it"
+)]
 fn knowledge_search_finds_items_by_text_tags_kind_and_placement() {
     let dir = tempfile::tempdir().unwrap();
     let mut mcp = Mcp::spawn(dir.path());
