@@ -336,6 +336,144 @@ describe('session orb', () => {
       expect(screen.getByRole('tab', { name: 'Context' }).getAttribute('aria-selected')).toBe('true')
     })
 
+    describe('tool calls', () => {
+      const call = (id: string, name: string, args: unknown = {}) => ({ Assistant: { ToolCall: { id, name, arguments: args } } }) as const
+      const done = (call_id: string, value: unknown) => ({ ToolResult: { call_id, outcome: { Success: value } } }) as const
+      const failed = (call_id: string, message: string) => ({ ToolResult: { call_id, outcome: { Error: message } } }) as const
+      const checklist = { doc_id: 'doc-checklist', title: 'Launch checklist', heads: ['h1'], blocks: [{ id: 'b1', text: 'Free shipping banner' }] }
+      const line = (name: RegExp | string) => screen.getByRole<HTMLButtonElement>('button', { name })
+
+      it('shows each call as one line with its status, and nothing else until it is opened', async () => {
+        await open()
+        events(snapshot({
+          state: 'completed',
+          items: [
+            { User: { text: 'Tick off the checklist', attachments: [] } },
+            call('c1', 'doc.read', { doc_id: 'd1' }), done('c1', checklist),
+            call('c2', 'doc.patch', { doc_id: 'd1', ops: [{ op: 'replace_text' }, { op: 'archive' }] }), done('c2', { ...checklist, conflicts: [{ block_id: 'b2' }] }),
+          ],
+        }))
+        expect(line('Read Launch checklist Done').getAttribute('aria-expanded')).toBe('false')
+        expect(line('Edited 2 blocks, 1 conflict Done')).toBeTruthy()
+        expect(screen.queryByText('Arguments')).toBeNull()
+        expect(screen.queryByText('Result')).toBeNull()
+      })
+
+      it('opens a line to its arguments and result, and opens the Activity view it belongs to', async () => {
+        await open()
+        events(snapshot({ state: 'completed', items: [call('c1', 'doc.read', { doc_id: 'd1' }), done('c1', checklist), call('c2', 'postit.create', { x: 1, y: 2, text: 'Check stock' }), done('c2', { node_id: 'n9' })] }))
+        expect(screen.getByRole('tab', { name: 'Changes' }).getAttribute('aria-selected')).toBe('true')
+        fireEvent.click(line(/^Read Launch checklist/))
+        const read = line(/^Read Launch checklist/)
+        expect(read.getAttribute('aria-expanded')).toBe('true')
+        expect(read.getAttribute('aria-current')).toBe('true')
+        expect(screen.getByRole('tab', { name: 'Context' }).getAttribute('aria-selected')).toBe('true')
+        expect(screen.getByText('Arguments')).toBeTruthy()
+        expect(screen.getByText(/"doc_id": "d1"/)).toBeTruthy()
+        expect(screen.getByText('Result')).toBeTruthy()
+        expect(screen.getByText(/"title": "Launch checklist"/)).toBeTruthy()
+        // Another line takes over: it is the current one, and an edit opens Changes.
+        fireEvent.click(line(/^Added a post-it/))
+        expect(line(/^Added a post-it/).getAttribute('aria-current')).toBe('true')
+        expect(line(/^Read Launch checklist/).hasAttribute('aria-current')).toBe(false)
+        expect(screen.getByRole('tab', { name: 'Changes' }).getAttribute('aria-selected')).toBe('true')
+        // Activating a line again closes it.
+        fireEvent.click(line(/^Added a post-it/))
+        expect(line(/^Added a post-it/).getAttribute('aria-expanded')).toBe('false')
+        expect(line(/^Read Launch checklist/).getAttribute('aria-expanded')).toBe('true')
+      })
+
+      it('opens a line with the keyboard', async () => {
+        await open()
+        events(snapshot({ state: 'completed', items: [call('c1', 'doc.read', { doc_id: 'd1' }), done('c1', checklist)] }))
+        const read = line(/^Read Launch checklist/)
+        read.focus()
+        // Enter and Space on a button arrive as a click.
+        fireEvent.click(read)
+        expect(read.getAttribute('aria-expanded')).toBe('true')
+        expect(document.getElementById(read.getAttribute('aria-controls') ?? '')?.hasAttribute('hidden')).toBe(false)
+      })
+
+      it('shows a running call as Running without changing the line, then Done in the same place', async () => {
+        await open()
+        events(snapshot({ state: 'running', items: [{ User: { text: 'Read it', attachments: [] } }, call('c1', 'doc.read', { doc_id: 'd1' })] }), { type: 'tool_started', call_id: 'c1' })
+        const running = line('Reading a document Running')
+        const status = running.querySelector('.agent-tool-status')
+        expect(status?.textContent).toBe('Running')
+        expect(running.querySelector('.agent-tool-progress')?.getAttribute('aria-hidden')).toBe('true')
+        fireEvent.click(running)
+        expect(screen.getByText('Waiting for the result…')).toBeTruthy()
+        events({ type: 'item_completed', index: 2, item: done('c1', checklist) }, { type: 'tool_finished', call_id: 'c1', succeeded: true })
+        const finished = line('Read Launch checklist Done')
+        expect(finished).toBe(running)
+        expect(finished.querySelector('.agent-tool-status')).toBe(status)
+        expect(finished.querySelector('.agent-tool-progress')).toBeNull()
+        expect(screen.getByText(/"title": "Launch checklist"/)).toBeTruthy()
+      })
+
+      it('shows the error of a failed call without opening it, and no result block', async () => {
+        await open()
+        events(snapshot({ state: 'completed', items: [call('c1', 'node.move', { node_id: 'n-404', x: 1, y: 2 }), failed('c1', 'post-it node is missing: n-404')] }))
+        expect(line('Moving a node Failed').getAttribute('aria-expanded')).toBe('false')
+        expect(screen.getByText('post-it node is missing: n-404')).toBeTruthy()
+        fireEvent.click(line(/^Moving a node/))
+        expect(screen.getByText('Arguments')).toBeTruthy()
+        expect(screen.queryByText('Result')).toBeNull()
+        expect(screen.getAllByText('post-it node is missing: n-404')).toHaveLength(1)
+      })
+
+      it('says a call never answered when its run ended', async () => {
+        await open()
+        events(snapshot({ state: 'stopped', items: [call('c1', 'boards.rename', { board_id: 'b1', title: 'Summer sale launch (final)' })] }))
+        fireEvent.click(line(/^Renaming a board to Summer sale launch \(final\)|^Renaming a board/))
+        expect(screen.getByText('No result: the run ended first.')).toBeTruthy()
+      })
+
+      it('says so when a call has no arguments or no result to show', async () => {
+        await open()
+        events(snapshot({ state: 'completed', items: [call('c1', 'boards.list'), done('c1', {})] }))
+        fireEvent.click(line(/^Listed boards|^Listing boards/))
+        expect(screen.getByText('No arguments.')).toBeTruthy()
+        expect(screen.getByText('Done, with no result to show.')).toBeTruthy()
+      })
+
+      it('clips a long result and a long error, and expands and clips them again on request', async () => {
+        await open()
+        const lines = Array.from({ length: 40 }, (_, index) => `Block ${index + 1}: hand-poured soy candle`)
+        const long = { ...checklist, blocks: lines }
+        const message = `document is missing: ${'the library has no document with this id; '.repeat(20)}`.trim()
+        events(snapshot({ state: 'completed', items: [call('c1', 'doc.read', { doc_id: 'd1' }), done('c1', long), call('c2', 'doc.read', { doc_id: 'd2' }), failed('c2', message)] }))
+        fireEvent.click(line(/^Read Launch checklist/))
+        const result = () => screen.getAllByText(/Block 1:/)[0]?.textContent ?? ''
+        expect(result()).not.toContain('Block 40')
+        const more = screen.getAllByRole('button', { name: /^Show all \(/ })
+        expect(more).toHaveLength(2)
+        expect(screen.getAllByText(/^document is missing/)[0]?.textContent).not.toBe(message)
+        fireEvent.click(more[0])
+        expect(result()).toContain('Block 40')
+        expect(screen.getByRole('button', { name: 'Show less' }).getAttribute('aria-expanded')).toBe('true')
+        fireEvent.click(screen.getByRole('button', { name: 'Show less' }))
+        expect(result()).not.toContain('Block 40')
+        fireEvent.click(screen.getAllByRole('button', { name: /^Show all \(/ })[0])
+        fireEvent.click(screen.getAllByRole('button', { name: /^Show all \(/ })[0])
+        expect(screen.getByText(message)).toBeTruthy()
+      })
+
+      it('keeps lines open, the current line and the Activity view when collapsed and reopened', async () => {
+        await open()
+        events(snapshot({ state: 'completed', items: [call('c1', 'doc.read', { doc_id: 'd1' }), done('c1', checklist)] }))
+        fireEvent.click(line(/^Read Launch checklist/))
+        fireEvent.click(screen.getByRole('button', { name: 'Collapse session' }))
+        fireEvent.click(screen.getByRole('button', { name: /Orders retry/ }))
+        await screen.findByRole('log', { name: 'Transcript' })
+        events(snapshot({ state: 'completed', items: [call('c1', 'doc.read', { doc_id: 'd1' }), done('c1', checklist)] }))
+        const read = line(/^Read Launch checklist/)
+        expect(read.getAttribute('aria-expanded')).toBe('true')
+        expect(read.getAttribute('aria-current')).toBe('true')
+        expect(screen.getByRole('tab', { name: 'Context' }).getAttribute('aria-selected')).toBe('true')
+      })
+    })
+
     it('scrolls the transcript with Page Up and Page Down from the message box', async () => {
       await open()
       const log = screen.getByRole('log', { name: 'Transcript' })

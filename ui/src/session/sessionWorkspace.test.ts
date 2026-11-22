@@ -46,6 +46,18 @@ describe('session workspace', () => {
     expect(actor.getSnapshot().children['activity']?.getSnapshot().context.tab).toBe('context')
   })
 
+  it('opens the activity view of a tool line that is activated, and keeps the lines open across collapsing', () => {
+    const { actor } = start()
+    actor.send({ type: 'OPEN' })
+    const tools = actor.getSnapshot().children['tools']
+    tools?.send({ type: 'ACTIVATE', call: 'c1', view: 'context' })
+    actor.send({ type: 'CLOSE' })
+    actor.send({ type: 'OPEN' })
+    expect(actor.getSnapshot().children['activity']?.getSnapshot().context.tab).toBe('context')
+    expect(actor.getSnapshot().children['tools']?.getSnapshot().context.open).toEqual(['c1'])
+    expect(actor.getSnapshot().children['tools']?.getSnapshot().context.current).toBe('c1')
+  })
+
   it('keeps following the run while collapsed', () => {
     const { actor, emit } = start()
     actor.send({ type: 'OPEN' })

@@ -117,3 +117,13 @@ export function ArrowRightIcon({ size }: IconProps) {
 export function StopIcon({ size }: IconProps) {
   return <Phosphor size={size}><path d="M200,40H56A16,16,0,0,0,40,56V200a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm0,160H56V56H200V200Z" /></Phosphor>
 }
+
+/** Phosphor `caret-right`, bold: a collapsed row. */
+export function CaretRightIcon({ size }: IconProps) {
+  return <Phosphor size={size}><path d="M184.49,136.49l-80,80a12,12,0,0,1-17-17L159,128,87.51,56.49a12,12,0,1,1,17-17l80,80A12,12,0,0,1,184.49,136.49Z" /></Phosphor>
+}
+
+/** Phosphor `caret-down`, bold: an expanded row. */
+export function CaretDownIcon({ size }: IconProps) {
+  return <Phosphor size={size}><path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z" /></Phosphor>
+}

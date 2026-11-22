@@ -6,6 +6,7 @@ import { composerMachine } from './composer'
 import type { SessionEvent, SessionSubscribe } from './sessionCore'
 import { sessionStreamMachine } from './sessionStream'
 import { SessionWorkspace } from './SessionWorkspace'
+import { toolDisclosureMachine } from './toolDisclosure'
 
 const prompt = (text: string) => ({ text, attachments: [] })
 const reply = (text: string, item_id = 'a1') => ({ Assistant: { Text: { text, item_id } } })
@@ -16,13 +17,14 @@ const replaying = (events: SessionEvent[]): SessionSubscribe => (_id, onEvent) =
   return () => {}
 }
 
-/** The workspace is driven by three machines; a story builds them with a scripted stream. */
+/** The workspace is driven by four machines; a story builds them with a scripted stream. */
 function workspace(events: SessionEvent[]) {
   const stream = createActor(sessionStreamMachine, { input: { sessionId: 's1', subscribe: replaying(events) } }).start()
   const done = () => Promise.resolve(null)
   const composer = createActor(composerMachine, { input: { sessionId: 's1', send: done, stop: done, retry: done } }).start()
   const activity = createActor(activityTabsMachine).start()
-  return { stream, composer, activity }
+  const tools = createActor(toolDisclosureMachine, { input: { activity } }).start()
+  return { stream, composer, activity, tools }
 }
 
 const meta = {
@@ -123,4 +125,113 @@ export const LongMessage: Story = {
       reply(`${'The carrier picked up every parcel on time except the two oversized lamps. '.repeat(8)}\n\nhttps://tracking.example/${'a1b2c3d4'.repeat(40)}\n\n${'Both lamps ship on Monday. '.repeat(4)}`),
     ],
   }])],
+}
+
+const call = (id: string, name: string, args: unknown) => ({ Assistant: { ToolCall: { id, name, arguments: args } } })
+const done = (call_id: string, result: unknown) => ({ ToolResult: { call_id, outcome: { Success: result } } })
+const failed = (call_id: string, message: string) => ({ ToolResult: { call_id, outcome: { Error: message } } })
+
+const checklist = {
+  doc_id: 'doc-checklist',
+  title: 'Launch checklist',
+  heads: ['9c14559de47a8294dffb6fd8b84c602e3d0f816073e982c606feeff15489b02f'],
+  blocks: [
+    { id: 'b1', type: 'paragraph', attrs: {}, text: 'Free shipping banner live on the home page' },
+    { id: 'b2', type: 'paragraph', attrs: {}, text: 'Stock check for the 12 sale SKUs' },
+  ],
+  threads: [],
+}
+
+/** Finished calls, one line each: a read, a search, an edit that lost a block to a newer edit, a post-it and a link. */
+export const ToolCalls: Story = {
+  args: unused,
+  loaders: [() => workspace([{
+    type: 'snapshot', state: 'completed', partial: [], queued: [],
+    items: [
+      { User: prompt('Tick off what is done on the launch checklist and add a stock-count note.') },
+      call('c1', 'knowledge.search', { query: 'launch checklist' }),
+      done('c1', { items: [{ content_id: 'doc-checklist', kind: 'doc', title: 'Launch checklist' }] }),
+      call('c2', 'doc.read', { doc_id: 'doc-checklist' }),
+      done('c2', checklist),
+      call('c3', 'doc.patch', { doc_id: 'doc-checklist', base_heads: checklist.heads, ops: [{ op: 'replace_text', block_id: 'b1', start: 0, end: 4, text: 'Done:' }, { op: 'archive', block_id: 'b2' }] }),
+      done('c3', { ...checklist, conflicts: [{ block_id: 'b2', reason: 'block b2 is no longer in the document' }] }),
+      call('c4', 'postit.create', { x: 640, y: 80, text: 'Check stock counts for the 12 sale SKUs' }),
+      done('c4', { board_id: 'board-1', node_id: 'n-9', content_id: 'p-9' }),
+      call('c5', 'connection.create', { from_node: 'n-1', to_node: 'n-9' }),
+      done('c5', { board_id: 'board-1', connection_id: 'k-1' }),
+      reply('Ticked the banner item and added a stock-count note next to the checklist. The stock-check block was archived while I worked, so my edit to it did not land.'),
+    ],
+  }])],
+}
+
+/** A call that is still running: the line keeps its height, and the status slot its width. */
+export const ToolCallRunning: Story = {
+  args: unused,
+  loaders: [() => {
+    const parts = workspace([{
+      type: 'snapshot', state: 'running', partial: [], queued: [],
+      items: [{ User: prompt('Read the returns policy and summarise the exchange window.') }, call('c1', 'doc.read', { doc_id: 'doc-returns' })],
+    }, { type: 'tool_started', call_id: 'c1' }])
+    return parts
+  }],
+}
+
+/** A call that failed shows its error without opening the line. */
+export const ToolCallFailed: Story = {
+  args: unused,
+  loaders: [() => workspace([{
+    type: 'snapshot', state: 'completed', partial: [], queued: [],
+    items: [
+      { User: prompt('Move the free shipping post-it next to the banner doc.') },
+      call('c1', 'node.move', { node_id: 'n-404', x: 120, y: 80 }),
+      failed('c1', 'post-it node is missing: n-404'),
+      reply('I could not find that post-it on this board, so nothing moved. Which one did you mean?'),
+    ],
+  }])],
+}
+
+/** A run that ended before a call answered: the line says so, and Resume or a new message continues. */
+export const ToolCallInterrupted: Story = {
+  args: unused,
+  loaders: [() => workspace([{
+    type: 'snapshot', state: 'stopped', partial: [], queued: [],
+    items: [{ User: prompt('Rename the Summer sale launch board.') }, call('c1', 'boards.rename', { board_id: 'board-1', title: 'Summer sale launch (final)' })],
+  }])],
+}
+
+/** Long arguments and results are clipped with an expand control; the error clips the same way. */
+export const ToolCallLong: Story = {
+  args: unused,
+  loaders: [() => {
+    const parts = workspace([{
+      type: 'snapshot', state: 'completed', partial: [], queued: [],
+      items: [
+        { User: prompt('Rewrite every product description for the sale.') },
+        call('c1', 'doc.patch', { doc_id: 'doc-descriptions', base_heads: checklist.heads, ops: Array.from({ length: 12 }, (_, index) => ({ op: 'replace_text', block_id: `b${index}`, start: 0, end: 80, text: 'Hand-poured soy candle in a reusable amber jar, 40 hours of burn time.' })) }),
+        done('c1', { ...checklist, blocks: Array.from({ length: 12 }, (_, index) => ({ id: `b${index}`, type: 'paragraph', attrs: {}, text: `Product ${index + 1}: hand-poured soy candle in a reusable amber jar.` })) }),
+        call('c2', 'doc.read', { doc_id: 'doc-missing' }),
+        failed('c2', `document doc-missing is missing: ${'the library has no document with this id; '.repeat(14)}`),
+      ],
+    }])
+    parts.tools.send({ type: 'ACTIVATE', call: 'c1', view: 'changes' })
+    return parts
+  }],
+}
+
+/** Activating a read opens its line and the Context view; the line is the current one. */
+export const ToolCallOpen: Story = {
+  args: unused,
+  loaders: [() => {
+    const parts = workspace([{
+      type: 'snapshot', state: 'completed', partial: [], queued: [],
+      items: [
+        { User: prompt('What is left on the launch checklist?') },
+        call('c1', 'doc.read', { doc_id: 'doc-checklist' }),
+        done('c1', checklist),
+        reply('Two items: the free shipping banner and the stock check for the 12 sale SKUs.'),
+      ],
+    }])
+    parts.tools.send({ type: 'ACTIVATE', call: 'c1', view: 'context' })
+    return parts
+  }],
 }

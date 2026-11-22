@@ -11,12 +11,13 @@ const text: TranscriptItem = { Assistant: { Text: { text: 'done', item_id: 'm' }
 describe('transcript view', () => {
   it('reads every call outcome in one pass', () => {
     const outcomes = toolOutcomes([user, call('a'), call('b'), result('a', true), result('b', false)])
-    expect([...outcomes]).toEqual([['a', 'done'], ['b', 'error']])
+    expect([...outcomes]).toEqual([['a', { Success: {} }], ['b', { Error: 'no' }]])
   })
 
   it('says a call runs while its tool runs or its result is due, and was interrupted otherwise', () => {
     const outcomes = toolOutcomes([result('a', true)])
     expect(toolStatus('a', outcomes, [], 'completed')).toBe('done')
+    expect(toolStatus('c', toolOutcomes([result('c', false)]), [], 'completed')).toBe('error')
     expect(toolStatus('a', outcomes, ['a'], 'running')).toBe('running')
     expect(toolStatus('b', outcomes, [], 'running')).toBe('running')
     expect(toolStatus('b', outcomes, [], 'stopped')).toBe('interrupted')

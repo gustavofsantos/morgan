@@ -11,15 +11,18 @@ import type { composerMachine } from './composer'
 import type { AssistantItem, Prompt, SessionState, TranscriptItem } from './sessionCore'
 import type { sessionStreamMachine } from './sessionStream'
 import { transcriptScrollMachine } from './transcriptScroll'
-import { awaitingModel, pageScroll, recovery, toolOutcomes, toolStatus, type ToolStatus } from './transcriptView'
+import { ToolLine } from './ToolLine'
+import type { toolDisclosureMachine } from './toolDisclosure'
+import { partKey } from './toolLines'
+import { awaitingModel, pageScroll, recovery, toolOutcomes, toolStatus } from './transcriptView'
 import './session.css'
 
-const TOOL_LABEL: Record<ToolStatus, string> = { running: 'Running', error: 'Failed', done: 'Done', interrupted: 'Interrupted' }
 const RUN_LABEL: Record<SessionState, string> = { interrupted: 'Interrupted', idle: 'Ready', completed: 'Ready', running: 'Running', stopped: 'Stopped', failed: 'Failed' }
 const TAB_LABEL: Record<ActivityTab, string> = { changes: 'Changes', context: 'Context' }
 
 type Stream = ActorRefFrom<typeof sessionStreamMachine>
 type Composer = ActorRefFrom<typeof composerMachine>
+type Tools = ActorRefFrom<typeof toolDisclosureMachine>
 
 type Props = {
   title: string
@@ -27,6 +30,8 @@ type Props = {
   composer: Composer
   /** The activity pane's tab selection; it lives in the workspace machine so collapsing keeps it. */
   activity: ActorRefFrom<typeof activityTabsMachine>
+  /** Which tool lines are open and which is current; it lives in the workspace machine too. */
+  tools: Tools
   /** Collapses the workspace and returns focus to the orb. */
   onCollapse: () => void
   /** Focus lands here when the workspace opens; the orb's button is the way back. */
@@ -62,34 +67,43 @@ function Message({ prompt, tag }: { prompt: Prompt; tag?: 'queued' | 'cancelled'
  * One stored item. Memoized: an item never changes once stored and a call's status changes rarely,
  * so a streamed frame re-renders none of the rows above it.
  */
-const Row = memo(function Row({ item, name, status }: { item: TranscriptItem; name: string; status: ToolStatus | null }) {
+const Row = memo(function Row({ item, name }: { item: TranscriptItem; name: string }) {
   if ('User' in item) return <Message prompt={item.User} />
-  if ('Assistant' in item) {
-    if ('ToolCall' in item.Assistant && status) {
-      return (
-        <div className="agent-tool">
-          <code>{item.Assistant.ToolCall.name}</code>
-          <span data-outcome={status}>{TOOL_LABEL[status]}</span>
-        </div>
-      )
-    }
-    return <Assistant item={item.Assistant} name={name} />
-  }
+  if ('Assistant' in item) return <Assistant item={item.Assistant} name={name} />
   if ('Notice' in item) return <p className="agent-notice">{item.Notice}</p>
   return null
 })
 
-/** The stored items. Re-renders when an item lands or a tool starts or ends, not on each delta. */
-function Items({ stream, name }: { stream: Stream; name: string }) {
+/** The stored items. Re-renders when an item lands, a tool starts or ends, or a line opens; not on each delta. */
+function Items({ stream, tools, name }: { stream: Stream; tools: Tools; name: string }) {
   const items = useSelector(stream, (snapshot) => snapshot.context.view.items)
   const running = useSelector(stream, (snapshot) => snapshot.context.view.tools)
   const state = useSelector(stream, (snapshot) => snapshot.context.view.state)
+  const open = useSelector(tools, (snapshot) => snapshot.context.open)
+  const current = useSelector(tools, (snapshot) => snapshot.context.current)
+  const full = useSelector(tools, (snapshot) => snapshot.context.full)
   const outcomes = useMemo(() => toolOutcomes(items), [items])
   return items.map((item, index) => {
-    const call = 'Assistant' in item && 'ToolCall' in item.Assistant ? item.Assistant.ToolCall.id : null
-    const status = call === null ? null : toolStatus(call, outcomes, running, state)
     // Items only grow at the end, so a position names an item for good.
-    return <Row key={`item-${index}`} item={item} name={name} status={status} />
+    const key = `item-${index}`
+    if ('Assistant' in item && 'ToolCall' in item.Assistant) {
+      const call = item.Assistant.ToolCall
+      return (
+        <ToolLine
+          key={key}
+          id={call.id}
+          name={call.name}
+          args={call.arguments}
+          outcome={outcomes.get(call.id) ?? null}
+          status={toolStatus(call.id, outcomes, running, state)}
+          open={open.includes(call.id)}
+          current={current === call.id}
+          full={{ arguments: full.includes(partKey(call.id, 'arguments')), result: full.includes(partKey(call.id, 'result')), error: full.includes(partKey(call.id, 'error')) }}
+          tools={tools}
+        />
+      )
+    }
+    return <Row key={key} item={item} name={name} />
   })
 }
 
@@ -126,7 +140,7 @@ function Tail({ stream, name }: { stream: Stream; name: string }) {
   )
 }
 
-function Transcript({ stream, name }: { stream: Stream; name: string }) {
+function Transcript({ stream, tools, name }: { stream: Stream; tools: Tools; name: string }) {
   const empty = useSelector(stream, ({ context: { view } }) => view.items.length === 0 && Object.keys(view.partial).length === 0 && view.queued.length === 0 && view.cancelled.length === 0 && view.state !== 'running')
   if (empty) {
     return (
@@ -138,7 +152,7 @@ function Transcript({ stream, name }: { stream: Stream; name: string }) {
   }
   return (
     <>
-      <Items stream={stream} name={name} />
+      <Items stream={stream} tools={tools} name={name} />
       <Tail stream={stream} name={name} />
     </>
   )
@@ -245,7 +259,7 @@ function Activity({ activity, headingId }: { activity: Props['activity']; headin
  * collapsing loses nothing. Each part selects only what it shows, so a streamed frame re-renders
  * the tail of the transcript and not the items above it.
  */
-export function SessionWorkspace({ title, stream, composer, activity, onCollapse, orbRef }: Props) {
+export function SessionWorkspace({ title, stream, composer, activity, tools, onCollapse, orbRef }: Props) {
   const state = useSelector(stream, (snapshot) => snapshot.context.view.state) ?? 'idle'
   const draft = useSelector(composer, (snapshot) => snapshot.context.draft)
   const sending = useSelector(composer, (snapshot) => snapshot.matches('sending'))
@@ -301,7 +315,7 @@ export function SessionWorkspace({ title, stream, composer, activity, onCollapse
         <section className="agent-conversation" aria-label="Conversation">
           <div className="agent-transcript" ref={scrollerRef} role="log" aria-label="Transcript">
             <div>
-              <Transcript stream={stream} name={title} />
+              <Transcript stream={stream} tools={tools} name={title} />
               <Alerts stream={stream} composer={composer} connection={connection} />
             </div>
           </div>

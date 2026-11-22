@@ -142,7 +142,7 @@ Phosphor is MIT licensed (© 2020-2024 Phosphor Icons). Keep the licence comment
 | Full screen                          | `corners-out`       |
 | Close                                | `x`                 |
 | Search / open launcher               | `magnifying-glass`  |
-| Tree row collapsed / expanded        | `caret-right` / `caret-down` |
+| Tree row, tool call collapsed / expanded | `caret-right` / `caret-down` |
 | Go to / send                         | `arrow-right`       |
 | More options                         | `dots-three`        |
 | Session branch                       | `git-branch`        |
@@ -315,6 +315,26 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   stored transcript again with no new message. A lost event stream says to reopen the app.
   Plain keys typed in the panel never reach the board; Escape collapses and focuses the orb. Page Up
   and Page Down in the message box scroll the transcript.
+- **Tool calls (M3.3):** every call is one 34 px line in the transcript, a disclosure `button`: caret
+  (`caret-right` / `caret-down`, 12 px), a summary, and a status slot fixed at 76 px (Running, Done,
+  Failed, Interrupted), so a call that starts, finishes or fails moves nothing (the line's height, the
+  slot's width and the summary's left edge are the same in every status). The summary is words, not a
+  tool name: "Read Launch checklist", "Edited 2 blocks, 1 conflict", "Added a post-it: Check stock",
+  "Connected two nodes" (`session/toolLines.ts`). It is in the present tense ("Reading a document")
+  until the call is done, so a failed or interrupted call never claims success. A tool the app has no
+  words for shows its name. Titles and names inside a summary are other people's or the model's text:
+  one line, cut at 60 characters, never markup. A running call draws a 2 px sweep on the line's bottom
+  edge, out of the flow (still, not moving, under reduced motion). A failed call shows its error under
+  the line without opening it. **Activating** a line (click, Enter or Space) opens or closes its block
+  (**Arguments**, then **Result**), marks the line `aria-current="true"` and selects the Activity tab
+  it belongs to: edits open Changes, reads open Context, and a call with no matching view leaves the
+  tab alone. The tab itself keeps `aria-selected`, as every tablist does; the line is the "current"
+  item of the transcript. Arguments and results are indented JSON (text as it is) in `mono` 12 px,
+  clipped at 480 characters or 10 lines with **Show all (N more characters)** / **Show less**
+  (`aria-expanded`); an error clips the same way. Which lines are open, which is current and which texts
+  are shown in full live in the workspace machine (`toolDisclosure`), so collapsing keeps them. Stories:
+  Session/SessionWorkspace draws ToolCalls, ToolCallRunning, ToolCallFailed, ToolCallInterrupted,
+  ToolCallLong and ToolCallOpen.
 - **Activity pane (M3.2 shell):** 440 px (320 px under 1180 px wide, hidden under 860 px), heading
   Activity, tabs **Changes** and **Context** (Terminal is M5) with empty panels: "No changes yet" and
   "No context attached". The arrows switch tabs (wrapping), Home and End jump; the selected tab is the

@@ -1,24 +1,26 @@
 // Pure reads of a session view for the workspace: how each tool call ended, whether the run is
 // waiting on the model, and what a failed run offers. Kept apart from the component so each is
 // computed once per change and tested without the DOM.
-import type { ErrorKind, SessionState, TranscriptItem } from './sessionCore'
+import type { ErrorKind, SessionState, ToolOutcome, TranscriptItem } from './sessionCore'
 import type { SessionView } from './sessionStream'
 
 export type ToolStatus = 'running' | 'error' | 'done' | 'interrupted'
 
-/** How each answered call ended, by call id. One pass over the items. */
-export function toolOutcomes(items: readonly TranscriptItem[]): ReadonlyMap<string, 'error' | 'done'> {
-  const outcomes = new Map<string, 'error' | 'done'>()
+/** How each answered call ended, by call id: its result or its error. One pass over the items. */
+export function toolOutcomes(items: readonly TranscriptItem[]): ReadonlyMap<string, ToolOutcome> {
+  const outcomes = new Map<string, ToolOutcome>()
   for (const item of items) {
-    if ('ToolResult' in item) outcomes.set(item.ToolResult.call_id, 'Error' in item.ToolResult.outcome ? 'error' : 'done')
+    if ('ToolResult' in item) outcomes.set(item.ToolResult.call_id, item.ToolResult.outcome)
   }
   return outcomes
 }
 
 /** A call's status: running while its tool runs or its result is due, interrupted if the run ended without one. */
-export function toolStatus(callId: string, outcomes: ReadonlyMap<string, 'error' | 'done'>, running: readonly string[], state: SessionState | null): ToolStatus {
+export function toolStatus(callId: string, outcomes: ReadonlyMap<string, ToolOutcome>, running: readonly string[], state: SessionState | null): ToolStatus {
   if (running.includes(callId)) return 'running'
-  return outcomes.get(callId) ?? (state === 'running' ? 'running' : 'interrupted')
+  const outcome = outcomes.get(callId)
+  if (outcome) return 'Error' in outcome ? 'error' : 'done'
+  return state === 'running' ? 'running' : 'interrupted'
 }
 
 /**
