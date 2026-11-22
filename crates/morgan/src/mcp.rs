@@ -28,7 +28,7 @@ impl MorganMcp {
             store: Mutex::new(store),
             registry: Registry::standard(),
             // Claude Code and other MCP clients are agents: they may use every tool.
-            caller: Caller::new(Actor::agent()),
+            caller: Caller::new(Actor::claude_code()),
         }
     }
 

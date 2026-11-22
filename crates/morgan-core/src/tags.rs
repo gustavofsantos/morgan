@@ -246,7 +246,7 @@ fn tag_entry(doc: &AutoCommit, id: &str) -> Result<ObjId> {
 }
 
 fn new_tags_doc() -> Result<AutoCommit> {
-    let mut doc = AutoCommit::new();
+    let mut doc = crate::attribution::new_doc();
     doc.put_object(ROOT, "tags", ObjType::Map)?;
     Ok(doc)
 }

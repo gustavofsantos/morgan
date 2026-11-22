@@ -355,7 +355,11 @@ pub(crate) mod scripted {
             Ok(pace(say(&format!("You said: {text}")), 40))
         }
 
-        fn tools(&self, _: &std::path::Path, _: &str) -> Box<dyn ToolExecutor + Send> {
+        fn tools(
+            &self,
+            _: &std::path::Path,
+            _: &crate::app::runs::SessionTurn,
+        ) -> Box<dyn ToolExecutor + Send> {
             Box::new(ToolSet::new().with(
                 ToolDefinition {
                     name: "echo".to_owned(),

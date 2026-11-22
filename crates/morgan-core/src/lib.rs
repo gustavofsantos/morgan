@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use automerge::{ObjType, ROOT, ReadDoc, transaction::Transactable};
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
+pub mod attribution;
 pub mod blocks;
 pub mod board;
 pub mod boards;
@@ -130,6 +131,13 @@ const MIGRATIONS: &[&str] = &[
        BEGIN SELECT RAISE(ABORT, 'session items are append-only'); END;
      CREATE TRIGGER session_items_no_delete BEFORE DELETE ON session_items
        BEGIN SELECT RAISE(ABORT, 'session items are append-only'); END;",
+    // Source data, not a derived index: what each agent turn started from and ended at, per doc.
+    "CREATE TABLE turn_heads (
+       session_id TEXT NOT NULL, turn INTEGER NOT NULL,
+       doc_id TEXT NOT NULL REFERENCES docs(id),
+       heads_before TEXT NOT NULL, heads_after TEXT NOT NULL,
+       PRIMARY KEY (session_id, turn, doc_id)
+     );",
 ];
 
 const COMPACTION_THRESHOLD: i64 = 500;
@@ -429,6 +437,8 @@ impl Store {
                 tracked: TrackedDoc::loaded(doc_id.to_owned(), base),
             };
             let result = edit(&mut branch)?;
+            // Merging closes the branch's pending ops without a message, so commit them first.
+            branch.tracked.stamp_pending();
             latest.tracked.doc_mut().merge(branch.tracked.doc_mut())?;
             result
         } else {
@@ -605,6 +615,10 @@ pub(crate) fn append_changes(
     doc.stamp_pending();
     let bytes = doc.unsaved_changes();
     if !bytes.is_empty() {
+        if let Some(turn) = attribution::current().and_then(|a| a.turn) {
+            let after = doc.heads();
+            attribution::record_turn_heads(tx, &turn, doc.id(), doc.saved_heads(), &after)?;
+        }
         tx.execute(
             "INSERT INTO doc_changes (doc_id, bytes) VALUES (?1, ?2)",
             params![doc.id(), bytes],

@@ -344,7 +344,7 @@ impl RunDriver for Flaky {
                 .expect("a provider per run"),
         ))
     }
-    fn tools(&self, _: &std::path::Path, _: &str) -> Box<dyn ToolExecutor + Send> {
+    fn tools(&self, _: &std::path::Path, _: &super::SessionTurn) -> Box<dyn ToolExecutor + Send> {
         Box::new(morgan_agent::tools::ToolSet::new().with(
             morgan_agent::agent::ToolDefinition {
                 name: "echo".into(),
@@ -469,3 +469,27 @@ fn a_run_hands_back_its_final_state_for_the_manager_to_publish_under_its_lock() 
 
 #[path = "app_agent_tools_tests.rs"]
 mod agent_tools;
+
+#[test]
+fn a_run_is_the_turn_of_the_messages_the_person_has_sent() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("morgan.sqlite3")).unwrap();
+    let session = store.create_session("Copy", json!({})).unwrap();
+    assert_eq!(turn_number(&store, &session.id), 1, "a first run is turn 1");
+    for (seq, kind) in ["user", "assistant", "user"].iter().enumerate() {
+        store
+            .append_session_item(&session.id, seq as i64, kind, &json!({}))
+            .unwrap();
+    }
+    assert_eq!(turn_number(&store, &session.id), 2);
+    let actor = actor_for(&SessionTurn {
+        id: session.id.clone(),
+        title: "  ".into(),
+        turn: 2,
+    });
+    assert_eq!(actor.name(), "Agent");
+    assert_eq!(
+        actor.attribution().unwrap().message,
+        format!("session:{} turn:2", session.id)
+    );
+}

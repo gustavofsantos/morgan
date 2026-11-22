@@ -40,18 +40,21 @@ pub(crate) trait RunDriver: Send + Sync + 'static {
     /// The tools one run may call: the shared registry's board and doc tools, run with the
     /// session as the actor. They work on their own connection to the store at `store_path`, so
     /// a run never waits on the app's lock; the app sees their writes the way it sees MCP's.
-    fn tools(&self, store_path: &Path, session_title: &str) -> Box<dyn ToolExecutor + Send> {
-        registry_tools(store_path, session_title)
+    ///
+    /// `turn` is the number of messages the person has sent the session (1 for the first run),
+    /// so every change of a run carries `session:<id> turn:<n>` (see `morgan_core::attribution`).
+    fn tools(&self, store_path: &Path, session: &SessionTurn) -> Box<dyn ToolExecutor + Send> {
+        registry_tools(store_path, session)
     }
 }
 
 /// The default tools of a run. Without a store connection the run still goes on, with no tools.
 pub(crate) fn registry_tools(
     store_path: &Path,
-    session_title: &str,
+    session: &SessionTurn,
 ) -> Box<dyn ToolExecutor + Send> {
     match Store::open(store_path) {
-        Ok(store) => Box::new(RegistryTools::new(store, actor_for(session_title))),
+        Ok(store) => Box::new(RegistryTools::new(store, actor_for(session))),
         Err(error) => {
             tracing::warn!(%error, "could not open the store for a run's tools");
             Box::new(NoTools)
@@ -59,10 +62,22 @@ pub(crate) fn registry_tools(
     }
 }
 
-/// The name edits made by a session carry: the session's own title, so the app labels them.
-fn actor_for(session_title: &str) -> Actor {
-    let title = session_title.trim();
-    Actor::new(if title.is_empty() { "Agent" } else { title })
+/// The session and turn one run works for.
+pub(crate) struct SessionTurn {
+    pub id: String,
+    pub title: String,
+    pub turn: i64,
+}
+
+/// The actor edits made by a session carry: its own title, so the app labels them, and its
+/// session and turn, so each change is attributed to them.
+fn actor_for(session: &SessionTurn) -> Actor {
+    let title = session.title.trim();
+    Actor::session_turn(
+        if title.is_empty() { "Agent" } else { title },
+        &session.id,
+        session.turn,
+    )
 }
 
 /// The driver when no connection is available.
@@ -246,7 +261,15 @@ impl RunManager {
                 let mut tools: Box<dyn ToolExecutor + Send> =
                     match (store.status(), store.session(session_id)) {
                         (Ok(status), Ok(session)) => {
-                            self.driver.tools(&status.path, &session.title)
+                            let turn = turn_number(store, session_id);
+                            self.driver.tools(
+                                &status.path,
+                                &SessionTurn {
+                                    id: session_id.to_owned(),
+                                    title: session.title,
+                                    turn,
+                                },
+                            )
                         }
                         _ => Box::new(NoTools),
                     };
@@ -295,6 +318,16 @@ impl RunManager {
         }
         self.driver.provider(prompt)
     }
+}
+
+/// How many messages the person has sent the session, counting the one this run answers. A retry
+/// answers the last message again, so it is the same turn.
+fn turn_number(store: &Store, session_id: &str) -> i64 {
+    store
+        .session_items(session_id)
+        .map(|items| items.iter().filter(|item| item.kind == "user").count() as i64)
+        .unwrap_or(0)
+        .max(1)
 }
 
 fn fail(store: &mut Store, session_id: &str, error: RunError, emit: &mut impl FnMut(AgentEvent)) {

@@ -8,6 +8,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use morgan_core::attribution::{self, Attribution};
 use morgan_core::{Error, Store};
 use rmcp::handler::server::common::{schema_for_empty_input, schema_for_input, schema_for_output};
 use rmcp::schemars::JsonSchema;
@@ -45,15 +46,46 @@ pub const AGENT_TOOLS: &[&str] = &[
 /// A JSON Schema object, shared by every listing of the tool.
 pub type Schema = Arc<Map<String, Value>>;
 
+/// The change message of `morgan mcp` writes.
+pub const MCP_MESSAGE: &str = "mcp:claude-code";
+
 /// Who is calling a tool, for attribution: the author name on edits that record one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Actor {
     name: String,
+    attribution: Option<Attribution>,
 }
 
 impl Actor {
+    /// An actor whose writes are not attributed (they keep the replica's own actor id).
     pub fn new(name: impl Into<String>) -> Self {
-        Self { name: name.into() }
+        Self {
+            name: name.into(),
+            attribution: None,
+        }
+    }
+
+    /// An in-app agent session's turn. Its edits use the session's actor id and carry
+    /// `session:<id> turn:<n>` as the change message, and the turn's heads are recorded.
+    pub fn session_turn(name: impl Into<String>, session_id: &str, turn: i64) -> Self {
+        Self {
+            name: name.into(),
+            attribution: Some(Attribution::session_turn(session_id, turn)),
+        }
+    }
+
+    /// Claude Code through `morgan mcp`: its own actor id per process, so its edits are told
+    /// apart from a person's and from in-app sessions'.
+    pub fn claude_code() -> Self {
+        Self {
+            name: Self::agent().name,
+            attribution: Some(Attribution::process(MCP_MESSAGE)),
+        }
+    }
+
+    /// What the store should attribute this actor's writes to, if anything.
+    pub fn attribution(&self) -> Option<&Attribution> {
+        self.attribution.as_ref()
     }
 
     /// The default agent identity, used when nobody says otherwise.
@@ -321,7 +353,9 @@ impl Registry {
                 store,
                 actor: caller.actor(),
             };
-            (tool.handler)(&mut context, arguments)
+            attribution::with_attribution(caller.actor().attribution().cloned(), || {
+                (tool.handler)(&mut context, arguments)
+            })
         });
         span.record(
             "outcome",

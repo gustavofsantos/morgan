@@ -78,6 +78,7 @@ doc (Automerge)
 | `meta`        | key, value — `default_board` (the board opened last; the app opens it at launch), `indexed_seq` |
 | `sessions`    | id, title, state (`idle` \| `running` \| `completed` \| `failed` \| `stopped`), agent_settings (JSON), created_at, archived_at |
 | `session_items` | session_id, seq, kind, payload (JSON); append-only completed transcript items |
+| `turn_heads`  | session_id, turn, doc_id → docs, heads_before, heads_after (JSON arrays of change hashes); one row per agent turn and touched doc |
 
 Sessions and their transcripts are source data, not derived indexes. The transcript has one writer;
 the store rejects stale sequence positions and persists each completed item in its own transaction.
@@ -92,6 +93,22 @@ Streaming deltas stay in memory. Rebuilding derived indexes leaves sessions unto
 | `tag_paths`  | tag_id, parent_id, path (`catalog/sku`)  |
 | `taggings`   | target_id, target_kind, tag_id           |
 | `search`     | FTS5: title, body text; rowid = `library` rowid |
+
+## Attribution
+
+Agent writes are told apart from a person's, and from each other, inside the Automerge changes
+themselves (#63; revert approach in [spikes/43](spikes/43-revert-agent-turn.md)):
+
+- **Actor id.** An in-app session writes under a stable actor id derived from its session id; `morgan mcp`
+  (Claude Code) writes under its own random actor id per process. A person's UI replica keeps its own.
+  One live writer per actor: Automerge numbers an actor's changes in sequence.
+- **Change message.** `session:<id> turn:<n>` for an in-app turn (`n` counts the messages the person
+  has sent the session; a retry is the same turn), `mcp:claude-code` for `morgan mcp`. Revert finds a
+  turn's changes by it.
+- **Heads per turn.** In the same transaction as each append, `turn_heads` records the doc's heads
+  before the turn's first write and after its latest. Untouched docs get no row.
+- **Compaction.** Actor and message live in the change, and compaction keeps every change, so
+  attribution and recorded heads stay valid after rows are folded into a snapshot.
 
 ## Settings (not in SQLite)
 

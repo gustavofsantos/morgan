@@ -197,3 +197,90 @@ fn the_agent_tool_set_names_real_tools_and_leaves_out_settings_and_session_tools
         );
     }
 }
+
+#[test]
+fn a_session_actor_writes_under_its_session_actor_and_records_its_turn_heads() {
+    let registry = Registry::standard();
+    let (_dir, mut store) = store();
+    let session = "0198c1a2-7b3d-7c1e-8f00-1234567890ab";
+    let agent = Caller::new(Actor::session_turn("Copy assistant", session, 3));
+
+    let created = call(
+        &registry,
+        &mut store,
+        &agent,
+        "node.create",
+        json!({"kind":"doc","x":0,"y":0}),
+    )
+    .unwrap();
+    let id = created["content_id"].as_str().unwrap().to_owned();
+    let read = call(
+        &registry,
+        &mut store,
+        &agent,
+        "doc.read",
+        json!({"doc_id":id}),
+    )
+    .unwrap();
+    call(
+        &registry,
+        &mut store,
+        &agent,
+        "doc.patch",
+        json!({"doc_id":id,"base_heads":read["heads"],"ops":[
+            {"op":"insert","block_type":"paragraph","text":"First"}
+        ]}),
+    )
+    .unwrap();
+
+    let changes = store.change_authors(&id).unwrap();
+    assert!(!changes.is_empty());
+    let message = format!("session:{session} turn:3");
+    assert!(
+        changes
+            .iter()
+            .all(|c| c.message.as_deref() == Some(message.as_str()))
+    );
+    let heads = store.turn_heads(session, 3).unwrap();
+    assert!(
+        heads
+            .iter()
+            .any(|h| h.doc_id == id && !h.heads_after.is_empty())
+    );
+}
+
+#[test]
+fn claude_code_writes_under_its_own_actor_not_a_sessions() {
+    let registry = Registry::standard();
+    let (_dir, mut store) = store();
+    let mcp = Caller::new(Actor::claude_code());
+    let session = Caller::new(Actor::session_turn(
+        "Agent",
+        "0198c1a2-7b3d-7c1e-8f00-1234567890ab",
+        1,
+    ));
+
+    let mut ids = Vec::new();
+    for caller in [&mcp, &session] {
+        let created = call(
+            &registry,
+            &mut store,
+            caller,
+            "node.create",
+            json!({"kind":"doc","x":0,"y":0}),
+        )
+        .unwrap();
+        ids.push(created["content_id"].as_str().unwrap().to_owned());
+    }
+    let authored = |id: &str| store.change_authors(id).unwrap().remove(0);
+    let (from_mcp, from_session) = (authored(&ids[0]), authored(&ids[1]));
+    assert_eq!(from_mcp.message.as_deref(), Some("mcp:claude-code"));
+    assert_ne!(from_mcp.actor, from_session.actor);
+    assert!(
+        store
+            .turn_heads("0198c1a2-7b3d-7c1e-8f00-1234567890ab", 1)
+            .unwrap()
+            .iter()
+            .all(|h| h.doc_id != ids[0])
+    );
+}

@@ -103,6 +103,8 @@ pub struct TrackedDoc {
     doc: AutoCommit,
     saved_heads: Vec<ChangeHash>,
     is_new: bool,
+    /// The change message of an attributed writer (see [`crate::attribution`]).
+    message: Option<String>,
 }
 
 impl TrackedDoc {
@@ -112,7 +114,9 @@ impl TrackedDoc {
             doc,
             saved_heads: Vec::new(),
             is_new: true,
+            message: None,
         }
+        .attributed()
     }
 
     pub(crate) fn loaded(id: String, mut doc: AutoCommit) -> Self {
@@ -122,7 +126,32 @@ impl TrackedDoc {
             doc,
             saved_heads,
             is_new: false,
+            message: None,
         }
+        .attributed()
+    }
+
+    /// Under an active [`crate::attribution::with_attribution`] scope, writes as its actor with
+    /// its message. Set before any edit, because an op keeps the actor it was made under.
+    fn attributed(mut self) -> Self {
+        if let Some(attribution) = crate::attribution::current() {
+            let actor = crate::attribution::actor_id(&attribution);
+            // `set_actor` closes any pending transaction, so skip it for a doc already made
+            // under the actor (see `attribution::new_doc`).
+            if *self.doc.get_actor() != actor {
+                self.doc.set_actor(actor);
+            }
+            self.message = Some(attribution.message);
+        }
+        self
+    }
+
+    pub(crate) fn saved_heads(&self) -> &[ChangeHash] {
+        &self.saved_heads
+    }
+
+    pub(crate) fn heads(&mut self) -> Vec<ChangeHash> {
+        self.doc.get_heads()
     }
 
     /// An independent copy, for staging changes that may be rejected.
@@ -132,6 +161,7 @@ impl TrackedDoc {
             doc: other.doc.clone(),
             saved_heads: other.saved_heads.clone(),
             is_new: other.is_new,
+            message: other.message.clone(),
         }
     }
 
@@ -190,8 +220,11 @@ impl TrackedDoc {
     /// change's timestamp (which `updated_at` reads) is when the core wrote it. Automerge
     /// stamps 0 otherwise. A no-op when nothing is pending.
     pub(crate) fn stamp_pending(&mut self) {
-        self.doc
-            .commit_with(CommitOptions::default().with_time(now_ms()));
+        let mut options = CommitOptions::default().with_time(now_ms());
+        if let Some(message) = &self.message {
+            options = options.with_message(message.clone());
+        }
+        self.doc.commit_with(options);
     }
 
     pub(crate) fn mark_saved(&mut self) {
@@ -207,7 +240,7 @@ pub struct Board {
 impl Board {
     pub(crate) fn create(title: &str) -> Result<Self> {
         let title = clean_title(title)?;
-        let mut doc = AutoCommit::new();
+        let mut doc = crate::attribution::new_doc();
         let meta = doc.put_object(ROOT, "meta", ObjType::Map)?;
         doc.put(&meta, "title", title)?;
         doc.put_object(ROOT, "nodes", ObjType::Map)?;
@@ -215,6 +248,15 @@ impl Board {
         Ok(Self {
             tracked: TrackedDoc::created(new_id(), doc),
         })
+    }
+
+    /// The Automerge revision of the board, as hex change hashes.
+    pub fn heads(&mut self) -> Vec<String> {
+        self.tracked
+            .heads()
+            .iter()
+            .map(ToString::to_string)
+            .collect()
     }
 
     pub fn id(&self) -> &str {
@@ -553,7 +595,7 @@ impl Content {
                 "a session node has no content doc".to_owned(),
             ));
         }
-        let mut doc = AutoCommit::new();
+        let mut doc = crate::attribution::new_doc();
         doc.put(ROOT, "kind", kind.as_str())?;
         doc.put(ROOT, "created_at", now_ms())?;
         let field = Self::text_field(kind);
