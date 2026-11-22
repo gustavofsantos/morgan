@@ -76,12 +76,12 @@ describe('Board', () => {
     const id = replicas.createNode('doc', 100, 100)
     const contentId = nodesOf(replicas).find((node) => node.id === id)!.contentId
     replicas.changeContent(contentId, (doc) => {
-      doc.blocks!.a = { order: scalar('a0'), type: scalar('heading'), text: 'Plan', attrs: { level: 1 } }
-      doc.blocks!.b = { order: scalar('a1'), type: scalar('paragraph'), text: 'First thought' }
+      doc.blocks!.a = { order: scalar('a0'), type: scalar('heading'), text: 'Launch checklist', attrs: { level: 1 } }
+      doc.blocks!.b = { order: scalar('a1'), type: scalar('paragraph'), text: 'Photos first, then prices' }
     })
     render(<Board replicas={replicas} />)
-    expect(screen.getByText('Plan')).toBeTruthy()
-    expect(screen.getByText('First thought')).toBeTruthy()
+    expect(screen.getByText('Launch checklist')).toBeTruthy()
+    expect(screen.getByText('Photos first, then prices')).toBeTruthy()
   })
 
   it('mounts a live editor when a doc is expanded and removes it when minimized', () => {
@@ -168,12 +168,12 @@ describe('Board', () => {
     render(<Board replicas={replicas} />)
     placeNode('n', 100, 100)
     const input = screen.getByLabelText('Post-it text')
-    fireEvent.change(input, { target: { value: 'hello' } })
+    fireEvent.change(input, { target: { value: 'Restock the linen napkins' } })
     expect(replicas.snapshot().contents.size).toBe(1)
-    expect([...replicas.snapshot().contents.values()][0].text).toBe('hello')
+    expect([...replicas.snapshot().contents.values()][0].text).toBe('Restock the linen napkins')
     fireEvent.keyDown(input, { key: 'Escape' })
     expect(screen.queryByLabelText('Post-it text')).toBeNull()
-    expect(screen.getByText('hello')).toBeTruthy()
+    expect(screen.getByText('Restock the linen napkins')).toBeTruthy()
   })
 
   it('selects a node on click, nudges it with arrows, and archives it with Delete, then restores with undo', () => {
@@ -202,7 +202,7 @@ describe('Board', () => {
     const { container } = render(<Board replicas={replicas} />)
     placeNode('n', 100, 100)
     const [note] = nodesOf(replicas)
-    act(() => { replicas.updatePostit(note.contentId, 'call bank') })
+    act(() => { replicas.updatePostit(note.contentId, 'call the courier') })
     press('Escape')
     const element = container.querySelector(`[data-node-id="${note.id}"]`)!
     chooseFromMenu(element, 'Delete note')
@@ -214,7 +214,7 @@ describe('Board', () => {
     act(() => { fireEvent.click(within(toast).getByRole('button', { name: 'Undo' })) })
     expect(nodesOf(replicas)).toHaveLength(1)
     expect(replicas.snapshot().contents.get(note.contentId)?.archived_at).toBeUndefined()
-    expect(screen.getByText('call bank')).toBeTruthy()
+    expect(screen.getByText('call the courier')).toBeTruthy()
   })
 
   it('removes a document from the board with its context menu', () => {
@@ -301,13 +301,13 @@ describe('Board', () => {
     const element = nodeElement(container, nodesOf(replicas)[0].id)
     chooseFromMenu(element, 'Rename')
     const input = screen.getByRole('textbox', { name: 'Document title' })
-    fireEvent.change(input, { target: { value: 'Promo plan' } })
+    fireEvent.change(input, { target: { value: 'Returns policy' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(screen.queryByRole('textbox', { name: 'Document title' })).toBeNull()
-    expect(screen.getByRole('article', { name: 'Promo plan' })).toBeTruthy()
+    expect(screen.getByRole('article', { name: 'Returns policy' })).toBeTruthy()
     // F2 starts it again on the selected document.
     press('F2')
-    expect(screen.getByRole('textbox', { name: 'Document title' })).toHaveProperty('value', 'Promo plan')
+    expect(screen.getByRole('textbox', { name: 'Document title' })).toHaveProperty('value', 'Returns policy')
   })
 
   it('renames a document from the title in focus', () => {
@@ -316,9 +316,9 @@ describe('Board', () => {
     placeNode('d', 100, 100)
     fireEvent.doubleClick(nodeElement(container, nodesOf(replicas)[0].id).querySelector('.node__header')!)
     const input = document.querySelector<HTMLInputElement>('.focus-panel__title')!
-    fireEvent.change(input, { target: { value: 'Roadmap' } })
-    expect(screen.getByRole('article', { name: 'Roadmap, in focus' })).toBeTruthy()
-    expect(screen.getByRole('article', { name: 'Roadmap' })).toBeTruthy()
+    fireEvent.change(input, { target: { value: 'Summer sale launch' } })
+    expect(screen.getByRole('article', { name: 'Summer sale launch, in focus' })).toBeTruthy()
+    expect(screen.getByRole('article', { name: 'Summer sale launch' })).toBeTruthy()
   })
 
   it('shows a placement preview with the node tool active, at the size a click would create', () => {

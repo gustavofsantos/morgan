@@ -100,7 +100,7 @@ test('long transcript, streaming and five running orbs', async ({ page }) => {
 
   // Streaming a long reply at the bottom of the 500 items.
   const input = workspace.getByRole('textbox')
-  await input.fill('long: please')
+  await input.fill('long: describe the spring catalogue')
   await input.press('Control+Enter')
   await expect(transcript).toContainText('The spring catalogue', { timeout: 10_000 })
   results.stream500 = await frames(page, 2000, '')
@@ -114,7 +114,7 @@ test('long transcript, streaming and five running orbs', async ({ page }) => {
   for (const orbId of orbs) {
     const run = await page.request.post(`/__morgan_dev/sessions/${orbId}/scripted-run`, {
       headers: { Origin: origin },
-      data: { text: 'working '.repeat(50), chunk_chars: 1, delay_ms: 50 },
+      data: { text: 'restocking '.repeat(50), chunk_chars: 1, delay_ms: 50 },
     })
     expect(run.status()).toBe(202)
   }

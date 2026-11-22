@@ -45,20 +45,20 @@ test('edits persist across reload and MCP writes reach the open board', async ({
   await page.keyboard.press('n')
   await page.mouse.click(350, 250)
   await expect(page.getByRole('article', { name: 'Empty post-it' })).toBeVisible()
-  await page.getByRole('textbox', { name: 'Post-it text' }).fill('Persisted note')
+  await page.getByRole('textbox', { name: 'Post-it text' }).fill('Photograph the oak boards')
   await page.keyboard.press('Escape')
   await page.keyboard.press('d')
   const saved = page.waitForResponse((response) => response.url().endsWith('/commands/save_changes') && response.ok())
   await page.mouse.click(700, 250)
   await expect(page.getByRole('article', { name: 'Untitled document' })).toBeVisible()
-  await expect(page.getByRole('article', { name: 'Post-it: Persisted note' })).toBeVisible()
+  await expect(page.getByRole('article', { name: 'Post-it: Photograph the oak boards' })).toBeVisible()
   // A successful save response means the core committed the changes to SQLite.
   await saved
   await page.reload()
-  await expect(page.getByRole('article', { name: 'Post-it: Persisted note' })).toBeVisible()
+  await expect(page.getByRole('article', { name: 'Post-it: Photograph the oak boards' })).toBeVisible()
   await expect(page.getByRole('article', { name: 'Untitled document' })).toBeVisible()
-  await mcpCall('postit.create', { x: 700, y: 400, text: 'From MCP' })
-  await expect(page.getByRole('article', { name: 'Post-it: From MCP' })).toBeVisible({ timeout: 5000 })
+  await mcpCall('postit.create', { x: 700, y: 400, text: 'Gift wrap options' })
+  await expect(page.getByRole('article', { name: 'Post-it: Gift wrap options' })).toBeVisible({ timeout: 5000 })
 })
 
 test('fixtures reset the board and reject requests from other origins', async ({ page, request, baseURL }) => {
@@ -91,20 +91,20 @@ test('a doc is edited in the live editor, split into blocks, and persists across
   await page.keyboard.up('Control')
   await expect(page.getByRole('status', { name: 'Zoom' })).not.toHaveText('100%')
   await editor.click()
-  await page.keyboard.type('# Plan')
+  await page.keyboard.type('# Launch checklist')
   await page.keyboard.press('Enter')
-  await page.keyboard.type('First thought')
+  await page.keyboard.type('Photos first, then prices')
   await page.keyboard.press('Enter')
-  await page.keyboard.type('- bullet one!')
+  await page.keyboard.type('- linen napkins!')
   // Saves are throttled (100 ms windows): wait past the last window, then for the save to be acknowledged.
   await page.waitForTimeout(400)
-  await expect(editor.locator('h1')).toHaveText('Plan')
-  await expect(editor.locator('p')).toHaveText('First thought')
-  await expect(editor.locator('.pm-li__text')).toHaveText('bullet one!')
+  await expect(editor.locator('h1')).toHaveText('Launch checklist')
+  await expect(editor.locator('p')).toHaveText('Photos first, then prices')
+  await expect(editor.locator('.pm-li__text')).toHaveText('linen napkins!')
   await page.reload()
   const reopened = page.getByRole('article', { name: 'Untitled document' })
-  await expect(reopened.getByText('Plan')).toBeVisible()
-  await expect(page.getByRole('textbox', { name: 'Document body' }).locator('.pm-li__text')).toHaveText('bullet one!')
+  await expect(reopened.getByText('Launch checklist')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Document body' }).locator('.pm-li__text')).toHaveText('linen napkins!')
 })
 
 test('focus supports custom blocks, inline formatting, and document comments', async ({ page, request, baseURL }) => {
@@ -125,25 +125,25 @@ test('focus supports custom blocks, inline formatting, and document comments', a
   await page.keyboard.type('/decision')
   await expect(page.getByRole('option', { name: 'Decision' })).toBeVisible()
   await page.keyboard.press('Enter')
-  await page.keyboard.type('Pick a direction')
+  await page.keyboard.type('Price the aprons')
   await page.keyboard.press('Home')
   await page.keyboard.press('Shift+End')
   await page.keyboard.press('ControlOrMeta+b')
-  await expect(editor.locator('strong')).toHaveText('Pick a direction')
-  await expect(card.getByText('Pick a direction', { exact: true })).toBeVisible()
+  await expect(editor.locator('strong')).toHaveText('Price the aprons')
+  await expect(card.getByText('Price the aprons', { exact: true })).toBeVisible()
   await expect(focus.getByText('3 words', { exact: true })).toBeVisible()
   await expect(revision).not.toHaveText(initialRevision)
   await focus.getByRole('button', { name: 'Comments · 0' }).click()
   await focus.getByRole('button', { name: 'Comment on the whole document' }).click()
-  await focus.getByRole('textbox', { name: 'Comment' }).fill('Revisit next week')
+  await focus.getByRole('textbox', { name: 'Comment' }).fill('Check the price with Priya')
   const board = await mcpCall('board.read', {})
   const docId = board.nodes[0].content_id
   await focus.getByRole('button', { name: 'Post comment' }).click()
-  await expect(focus.getByText('Revisit next week')).toBeVisible()
+  await expect(focus.getByText('Check the price with Priya')).toBeVisible()
   await expect.poll(async () => (await mcpCall('doc.read', { doc_id: docId })).threads.length).toBe(1)
   await page.reload()
   await page.getByRole('article', { name: 'Untitled document' }).locator('.node__header').dblclick()
-  await expect(editor.locator('strong')).toHaveText('Pick a direction')
+  await expect(editor.locator('strong')).toHaveText('Price the aprons')
   await expect(focus.getByRole('button', { name: 'Comments · 1' })).toBeVisible()
 })
 
@@ -202,10 +202,10 @@ test('an MCP writer’s cursor appears in the open editor and expires', async ({
   const card = page.getByRole('article', { name: 'Product descriptions', exact: true })
   await card.locator('.node__header').dblclick()
   await mcpCall('doc.set_presence', {
-    doc_id: docId, session_id: 'e2e-writer', writer_name: 'Test agent',
+    doc_id: docId, session_id: 'e2e-writer', writer_name: 'Jun',
     block_id: doc.blocks[0].id, anchor: 0, head: 7,
   })
-  const cursor = page.getByLabel('Test agent editing')
+  const cursor = page.getByLabel('Jun editing')
   await expect(cursor).toBeVisible()
   await expect(cursor).toBeHidden({ timeout: 7000 })
 })
@@ -223,7 +223,7 @@ test('both editors move the same block and undo keeps an MCP edit and comment', 
   const headingText = `${heading.text} updated`
   await mcpCall('doc.comment', {
     anchor: { document: docId, block: heading.id, quote: 'Product descriptions' },
-    body: 'Keep this heading',
+    body: 'Keep this heading, Maya',
   })
   const card = page.getByRole('article', { name: 'Product descriptions', exact: true })
   await card.click({ button: 'right' })

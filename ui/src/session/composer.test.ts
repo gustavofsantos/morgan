@@ -16,15 +16,15 @@ describe('composer', () => {
   it('keeps the draft as it is typed', () => {
     const { actor } = start()
     actor.send({ type: 'TYPE', text: 'hel' })
-    actor.send({ type: 'TYPE', text: 'hello' })
-    expect(actor.getSnapshot().context.draft).toBe('hello')
+    actor.send({ type: 'TYPE', text: 'Price the aprons' })
+    expect(actor.getSnapshot().context.draft).toBe('Price the aprons')
   })
 
   it('sends the trimmed draft, clears it at once and is ready again when the core answers', async () => {
     const { actor, send } = start()
-    actor.send({ type: 'TYPE', text: '  hello  ' })
+    actor.send({ type: 'TYPE', text: '  Price the aprons  ' })
     actor.send({ type: 'SEND' })
-    expect(send).toHaveBeenCalledWith('s1', 'hello')
+    expect(send).toHaveBeenCalledWith('s1', 'Price the aprons')
     expect(actor.getSnapshot().value).toBe('sending')
     expect(actor.getSnapshot().context.draft).toBe('')
     await flush()
@@ -45,11 +45,11 @@ describe('composer', () => {
 
   it('gives the message back with the reason when the core refuses it', async () => {
     const { actor } = start({ send: () => Promise.reject('A session is archived.') })
-    actor.send({ type: 'TYPE', text: 'hello' })
+    actor.send({ type: 'TYPE', text: 'Price the aprons' })
     actor.send({ type: 'SEND' })
     await flush()
-    expect(actor.getSnapshot().context).toMatchObject({ draft: 'hello', error: 'A session is archived.' })
-    actor.send({ type: 'TYPE', text: 'hello again' })
+    expect(actor.getSnapshot().context).toMatchObject({ draft: 'Price the aprons', error: 'A session is archived.' })
+    actor.send({ type: 'TYPE', text: 'Price the bowls' })
     expect(actor.getSnapshot().context.error).toBe('')
   })
 

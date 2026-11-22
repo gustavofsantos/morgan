@@ -98,7 +98,7 @@ class Peer {
 /** The editor and the Automerge doc show the same thing. */
 const expectInSync = (peer: Peer) => expect(peer.state.doc.toJSON()).toEqual(toPMDoc(peer.am).toJSON())
 
-const three = () => new Peer(docOf([{ id: 'a', text: 'alpha' }, { id: 'b', text: 'beta' }, { id: 'c', text: 'gamma' }]))
+const three = () => new Peer(docOf([{ id: 'a', text: 'plate' }, { id: 'b', text: 'mugs' }, { id: 'c', text: 'bowls' }]))
 
 describe('toPMDoc', () => {
   it('maps block types and attrs, clamps heading levels, and shows an empty doc as one empty paragraph', () => {
@@ -140,7 +140,7 @@ describe('toPMDoc', () => {
     const doc = docOf([
       { id: 'c', type: 'callout', text: 'Heads up' },
       { id: 'q', type: 'question', text: 'Why?' },
-      { id: 'd', type: 'decision', text: 'Ship it', attrs: { status: 'accepted' } },
+      { id: 'd', type: 'decision', text: 'Go live', attrs: { status: 'accepted' } },
       { id: 'a', type: 'agent_note', text: 'Reviewed', attrs: { author: 'Morgan' } },
     ])
     const pm = toPMDoc(doc)
@@ -198,7 +198,7 @@ describe('typing (the step path)', () => {
     const peer = three()
     const before = A.getHeads(peer.am)
     peer.type(1, 2, 'XY')
-    expect(peer.texts).toEqual(['alpha', 'beXYta', 'gamma'])
+    expect(peer.texts).toEqual(['plate', 'muXYgs', 'bowls'])
     expect(peer.changes).toBe(1)
     const patches = A.diff(peer.am, before, A.getHeads(peer.am))
     expect(patches.length).toBeGreaterThan(0)
@@ -209,7 +209,7 @@ describe('typing (the step path)', () => {
   it('deletes and replaces ranges', () => {
     const peer = three()
     peer.dispatch(peer.state.tr.delete(peer.pos(0, 1), peer.pos(0, 3)))
-    expect(peer.texts[0]).toBe('aha')
+    expect(peer.texts[0]).toBe('pte')
     peer.dispatch(peer.state.tr.replaceWith(peer.pos(2, 0), peer.pos(2, 5), schema.text('G')))
     expect(peer.texts[2]).toBe('G')
     expectInSync(peer)
@@ -246,13 +246,13 @@ describe('typing (the step path)', () => {
     const peer = three()
     peer.am = A.change(peer.am, (draft) => A.splice(draft, ['blocks', 'b', 'text'], 0, 0, 'Z'))
     peer.type(1, 0, 'Q')
-    expect(peer.texts[1]).toBe('Qbeta')
+    expect(peer.texts[1]).toBe('Qmugs')
   })
 })
 
 describe('structure (reconcile by id)', () => {
   it('moves a selected table and keeps the table selected at its new position', () => {
-    const peer = new Peer(docOf([{ id: 'a', text: 'alpha' }, { id: 't', type: 'table', extra: { rows: {} } }]))
+    const peer = new Peer(docOf([{ id: 'a', text: 'plate' }, { id: 't', type: 'table', extra: { rows: {} } }]))
     peer.dispatch(peer.state.tr.setSelection(NodeSelection.create(peer.state.doc, peer.pos(1) - 1)))
     expect(moveBlock(-1)(peer.state, (tr) => peer.dispatch(tr))).toBe(true)
     expect(peer.ids).toEqual(['t', 'a'])
@@ -265,7 +265,7 @@ describe('structure (reconcile by id)', () => {
     const peer = three()
     peer.put(1, 2)
     splitBlock(peer.state, (tr) => peer.dispatch(tr))
-    expect(peer.texts).toEqual(['alpha', 'be', 'ta', 'gamma'])
+    expect(peer.texts).toEqual(['plate', 'mu', 'gs', 'bowls'])
     const [a, first, second, c] = peer.blocks
     expect(first.id).toBe('b')
     expect(new Set(peer.ids).size).toBe(4)
@@ -278,7 +278,7 @@ describe('structure (reconcile by id)', () => {
     const peer = three()
     peer.put(1, 0)
     joinBackward(peer.state, (tr) => peer.dispatch(tr))
-    expect(peer.texts).toEqual(['alphabeta', 'gamma'])
+    expect(peer.texts).toEqual(['platemugs', 'bowls'])
     expect(peer.ids).toEqual(['a', 'c'])
     expect((peer.am.blocks!.b as { archived_at?: unknown }).archived_at).toBeTypeOf('number')
     expectInSync(peer)
@@ -287,7 +287,7 @@ describe('structure (reconcile by id)', () => {
   it('changes block type and attrs in place', () => {
     const peer = three()
     peer.dispatch(peer.state.tr.setNodeMarkup(peer.pos(1) - 1, schema.nodes.heading, { id: 'b', level: 2 }))
-    expect(peer.blocks[1]).toMatchObject({ id: 'b', type: 'heading', attrs: { level: 2 }, text: 'beta' })
+    expect(peer.blocks[1]).toMatchObject({ id: 'b', type: 'heading', attrs: { level: 2 }, text: 'mugs' })
     peer.dispatch(peer.state.tr.setNodeMarkup(peer.pos(1) - 1, schema.nodes.list_item, { id: 'b', list: 'check', checked: true }))
     expect(peer.blocks[1]).toMatchObject({ type: 'list_item', attrs: { list: 'check', checked: true } })
     peer.dispatch(peer.state.tr.setNodeMarkup(peer.pos(1) - 1, schema.nodes.paragraph, { id: 'b' }))
@@ -298,7 +298,7 @@ describe('structure (reconcile by id)', () => {
 
   it('preserves an agent note author while reconciling another block edit', () => {
     const peer = new Peer(docOf([
-      { id: 'a', text: 'alpha' },
+      { id: 'a', text: 'plate' },
       { id: 'n', type: 'agent_note', text: 'Reviewed', attrs: { author: 'Morgan' } },
     ]))
     peer.put(0, 2)
@@ -314,10 +314,10 @@ describe('structure (reconcile by id)', () => {
     // Move block a to the end: delete it and insert the same node after c, in one transaction.
     left.dispatch(left.state.tr.delete(from, from + node.nodeSize).insert(left.state.doc.content.size - node.nodeSize, node))
     expect(left.ids).toEqual(['b', 'c', 'a'])
-    expect(left.texts).toEqual(['beta', 'gamma', 'alpha'])
+    expect(left.texts).toEqual(['mugs', 'bowls', 'plate'])
     const entry = left.am.blocks!.a as { text: string; archived_at?: unknown }
     expect(entry.archived_at).toBeUndefined()
-    expect(entry.text).toBe('alpha')
+    expect(entry.text).toBe('plate')
 
     const patches = A.diff(left.am, A.getHeads(right.am), A.getHeads(left.am))
     expect(patches.map((patch) => patch.path.join('/'))).toEqual(['blocks/a/order'])
@@ -334,7 +334,7 @@ describe('structure (reconcile by id)', () => {
     right.receive(left)
     for (const peer of [left, right]) {
       expect(peer.ids).toEqual(['a', 'c', 'b'])
-      expect(peer.texts).toEqual(['alpha', 'gamma', 'beXta'])
+      expect(peer.texts).toEqual(['plate', 'bowls', 'muXgs'])
       expectInSync(peer)
     }
   })
@@ -343,7 +343,7 @@ describe('structure (reconcile by id)', () => {
     const peer = three()
     const copy = peer.state.doc.child(0)
     peer.dispatch(peer.state.tr.insert(peer.pos(2) - 1 + peer.state.doc.child(2).nodeSize, copy))
-    expect(peer.texts).toEqual(['alpha', 'beta', 'gamma', 'alpha'])
+    expect(peer.texts).toEqual(['plate', 'mugs', 'bowls', 'plate'])
     expect(new Set(peer.ids).size).toBe(4)
     expect(peer.ids.slice(0, 3)).toEqual(['a', 'b', 'c'])
   })
@@ -355,7 +355,7 @@ describe('structure (reconcile by id)', () => {
     expect(peer.ids).toEqual(['a', 'c'])
     undo(peer.state, (tr) => peer.dispatch(tr))
     expect(peer.ids).toEqual(['a', 'b', 'c'])
-    expect(peer.texts).toEqual(['alpha', 'beta', 'gamma'])
+    expect(peer.texts).toEqual(['plate', 'mugs', 'bowls'])
     expect((peer.am.blocks!.b as { archived_at?: unknown }).archived_at).toBeUndefined()
     redo(peer.state, (tr) => peer.dispatch(tr))
     expect(peer.ids).toEqual(['a', 'c'])
@@ -371,7 +371,7 @@ describe('structure (reconcile by id)', () => {
   })
 
   it('leaves blocks of an unknown type and tables alone', () => {
-    const doc = docOf([{ id: 'a', text: 'alpha' }, { id: 't', type: 'table' }, { id: 'f', text: 'future', attrs: { source: 'peer' }, extra: { type: scalar('diagram') } }, { id: 'c', text: 'gamma' }])
+    const doc = docOf([{ id: 'a', text: 'plate' }, { id: 't', type: 'table' }, { id: 'f', text: 'future', attrs: { source: 'peer' }, extra: { type: scalar('diagram') } }, { id: 'c', text: 'bowls' }])
     const peer = new Peer(doc)
     expect(peer.ids).toEqual(['a', 't', 'f', 'c'])
     peer.put(0, 2)
@@ -391,7 +391,7 @@ describe('remote changes', () => {
     const left = three()
     left.am = A.change(left.am, (draft) => {
       A.mark(draft, ['blocks', 'b', 'text'], { start: 0, end: 2, expand: 'none' }, 'bold', true)
-      addThread(draft, { document: 'doc', block: 'b', quote: 'be' }, { label: 'Text', location: 'Doc', excerpt: 'be' }, 'Review this')
+      addThread(draft, { document: 'doc', block: 'b', quote: 'mu' }, { label: 'Text', location: 'Doc', excerpt: 'mu' }, 'Check price')
     })
     left.sync()
     const right = left.fork()
@@ -406,20 +406,20 @@ describe('remote changes', () => {
     left.receive(right)
     right.receive(left)
     expect(right.ids).toEqual(['a', 'c', 'b'])
-    expect(right.texts).toEqual(['alpha', 'gamma', 'RbeLta'])
+    expect(right.texts).toEqual(['plate', 'bowls', 'RmuLgs'])
     const marks = left.blocks[2].marks
     expect(undo(left.state, (tr) => left.dispatch(tr))).toBe(true)
     expect(left.ids).toEqual(['a', 'b', 'c'])
-    expect(left.texts).toEqual(['alpha', 'RbeLta', 'gamma'])
+    expect(left.texts).toEqual(['plate', 'RmuLgs', 'bowls'])
     expect(left.blocks[1].marks).toEqual(marks)
-    expect(readThreads(left.am)).toMatchObject([{ anchor: { block: 'b', quote: 'be' }, targetMissing: false }])
+    expect(readThreads(left.am)).toMatchObject([{ anchor: { block: 'b', quote: 'mu' }, targetMissing: false }])
     expectInSync(left)
 
     expect(redo(left.state, (tr) => left.dispatch(tr))).toBe(true)
     expect(left.ids).toEqual(['a', 'c', 'b'])
     expect(undo(left.state, (tr) => left.dispatch(tr))).toBe(true)
     expect(undo(left.state, (tr) => left.dispatch(tr))).toBe(true)
-    expect(left.texts).toEqual(['alpha', 'Rbeta', 'gamma'])
+    expect(left.texts).toEqual(['plate', 'Rmugs', 'bowls'])
     expectInSync(left)
   })
 
@@ -429,7 +429,7 @@ describe('remote changes', () => {
     left.put(1, 3)
     right.type(1, 0, 'ZZ')
     left.receive(right)
-    expect(left.texts[1]).toBe('ZZbeta')
+    expect(left.texts[1]).toBe('ZZmugs')
     expect(left.state.selection.from).toBe(left.pos(1, 5))
     expectInSync(left)
   })
@@ -442,7 +442,7 @@ describe('remote changes', () => {
     right.type(0, 0, 'ZZ')
     left.receive(right)
     expect(left.state.selection.from).toBe(before + 2)
-    expect(left.state.doc.child(2).textContent).toBe('gamma')
+    expect(left.state.doc.child(2).textContent).toBe('bowls')
   })
 
   it('applies an insert, an archive and a reorder written outside the editor', () => {
@@ -474,9 +474,9 @@ describe('remote changes', () => {
     left.type(1, 4, '!')
     right.type(2, 0, 'Z')
     left.receive(right)
-    expect(left.texts).toEqual(['alpha', 'beta!', 'Zgamma'])
+    expect(left.texts).toEqual(['plate', 'mugs!', 'Zbowls'])
     undo(left.state, (tr) => left.dispatch(tr))
-    expect(left.texts).toEqual(['alpha', 'beta', 'Zgamma'])
+    expect(left.texts).toEqual(['plate', 'mugs', 'Zbowls'])
     expectInSync(left)
   })
 })

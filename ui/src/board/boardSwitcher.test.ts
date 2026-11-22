@@ -31,15 +31,15 @@ describe('board switcher machine', () => {
   })
 
   it('runs a command, then shows the boards the core returns', async () => {
-    const after = [board('a', { title: 'Roadmap' })]
+    const after = [board('a', { title: 'Summer sale launch' })]
     const { actor, run } = switcher([board('a')], () => after)
     actor.send({ type: 'OPEN' })
     await vi.waitFor(() => expect(actor.getSnapshot().matches({ open: 'idle' })).toBe(true))
 
-    actor.send({ type: 'COMMAND', command: { kind: 'rename', boardId: 'a', title: 'Roadmap' } })
+    actor.send({ type: 'COMMAND', command: { kind: 'rename', boardId: 'a', title: 'Summer sale launch' } })
     await vi.waitFor(() => expect(actor.getSnapshot().matches({ open: 'idle' })).toBe(true))
 
-    expect(run).toHaveBeenCalledWith({ kind: 'rename', boardId: 'a', title: 'Roadmap' })
+    expect(run).toHaveBeenCalledWith({ kind: 'rename', boardId: 'a', title: 'Summer sale launch' })
     expect(actor.getSnapshot().context.boards).toEqual(after)
     expect(actor.getSnapshot().context.pending).toBeNull()
   })

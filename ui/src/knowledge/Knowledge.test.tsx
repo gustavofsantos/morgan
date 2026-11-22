@@ -47,9 +47,9 @@ const returns = item('d1', {
     { board_id: 'b2', node_id: 'n2' },
   ],
 })
-const idea = item('p1', { title: 'call bank', updated_at: NOW - 2 * 60 * MINUTE })
+const idea = item('p1', { title: 'call the courier', updated_at: NOW - 2 * 60 * MINUTE })
 const library = [returns, idea]
-const boards = [board('b1', 'Platform fulfilment'), board('b2', 'Orders design', { archived_at: 5 }), board('b3', 'Roadmap')]
+const boards = [board('b1', 'Platform fulfilment'), board('b2', 'Orders design', { archived_at: 5 }), board('b3', 'Summer sale launch')]
 
 function data(items: KnowledgeItem[], extra: Partial<KnowledgeData> = {}): KnowledgeData {
   return { items, all: library, tags: [catalog], boards, loadedAt: NOW, ...extra }
@@ -204,10 +204,10 @@ describe('Knowledge', () => {
     const preview = screen.getByRole('complementary', { name: 'Preview' })
     const select = within(preview).getByRole('combobox', { name: 'Place on a board…' })
     const options = within(select).getAllByRole('option').map((option) => option.textContent)
-    expect(options).toEqual(['Roadmap'])
+    expect(options).toEqual(['Summer sale launch'])
     fireEvent.click(within(preview).getByRole('button', { name: 'Place' }))
     await waitFor(() => expect(place).toHaveBeenCalledWith('b3', 'd1'))
-    expect((await screen.findByRole('status')).textContent).toBe('Placed on Roadmap')
+    expect((await screen.findByRole('status')).textContent).toBe('Placed on Summer sale launch')
   })
 
   it('offers no placement when the item already sits on every active board', async () => {

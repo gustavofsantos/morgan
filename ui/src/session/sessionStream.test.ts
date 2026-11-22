@@ -42,20 +42,20 @@ describe('folding run events into a session view', () => {
 
   it('starts from the snapshot: stored items and the text still streaming', () => {
     const view = applySessionEvents(emptySessionView, [
-      { type: 'snapshot', state: 'running', items: [user('hi')], partial: [{ item_id: 'a', text: 'hel' }], queued: [] },
+      { type: 'snapshot', state: 'running', items: [user('How many mugs?')], partial: [{ item_id: 'a', text: 'hel' }], queued: [] },
     ])
-    expect(view).toMatchObject({ state: 'running', items: [user('hi')], partial: { a: 'hel' }, closed: false })
+    expect(view).toMatchObject({ state: 'running', items: [user('How many mugs?')], partial: { a: 'hel' }, closed: false })
   })
 
   it('streams text, then replaces it with the completed item', () => {
     let view = applySessionEvents(emptySessionView, [
-      { type: 'snapshot', state: 'idle', items: [user('hi')], partial: [], queued: [] },
+      { type: 'snapshot', state: 'idle', items: [user('How many mugs?')], partial: [], queued: [] },
       { type: 'state', state: 'running' },
-      delta('a', 'hel'), delta('a', 'lo'),
+      delta('a', 'Mugs'), delta('a', ': 12'),
     ])
-    expect(view.partial).toEqual({ a: 'hello' })
-    view = applySessionEvents(view, [{ type: 'item_completed', index: 1, item: text('a', 'hello') }, { type: 'state', state: 'completed' }])
-    expect(view.items).toEqual([user('hi'), text('a', 'hello')])
+    expect(view.partial).toEqual({ a: 'Mugs: 12' })
+    view = applySessionEvents(view, [{ type: 'item_completed', index: 1, item: text('a', 'Mugs: 12') }, { type: 'state', state: 'completed' }])
+    expect(view.items).toEqual([user('How many mugs?'), text('a', 'Mugs: 12')])
     expect(view.partial).toEqual({})
     expect(view.state).toBe('completed')
   })
@@ -91,8 +91,8 @@ describe('frame batcher', () => {
     const t = fakeScheduler()
     const flush = vi.fn()
     const batcher = createFrameBatcher(t.scheduler, flush)
-    batcher.push(delta('a', 'he'))
-    batcher.push(delta('a', 'llo'))
+    batcher.push(delta('a', 'Mugs'))
+    batcher.push(delta('a', ': 12'))
     batcher.push({ type: 'tool_started', call_id: 'c' })
     batcher.push(delta('a', '!'))
     batcher.push(delta('b', '?'))
@@ -100,7 +100,7 @@ describe('frame batcher', () => {
     expect(t.frames.size).toBe(1)
     t.frame()
     expect(flush).toHaveBeenCalledTimes(1)
-    expect(flush.mock.calls[0]?.[0]).toEqual([delta('a', 'hello'), { type: 'tool_started', call_id: 'c' }, delta('a', '!'), delta('b', '?')])
+    expect(flush.mock.calls[0]?.[0]).toEqual([delta('a', 'Mugs: 12'), { type: 'tool_started', call_id: 'c' }, delta('a', '!'), delta('b', '?')])
     expect(t.timers.size).toBe(0)
   })
 

@@ -6,7 +6,7 @@ vi.mock('../transport', () => ({ invokeCore: vi.fn() }))
 
 const call = vi.mocked(invokeCore)
 
-const info = { board_id: 'b1', title: 'Roadmap', pinned: false, archived_at: null, node_count: 2, updated_at: 5 }
+const info = { board_id: 'b1', title: 'Summer sale launch', pinned: false, archived_at: null, node_count: 2, updated_at: 5 }
 
 beforeEach(() => {
   call.mockReset()
@@ -20,7 +20,7 @@ describe('loadHome', () => {
     call.mockImplementation(async (command: string, args?: unknown) => {
       if (command === 'list_boards') return [info]
       if (command === 'tags_tree') return [{ id: 't1', name: 'catalog', path: 'catalog', count: 0, total: 0, children: [] }]
-      if (command === 'untagged_items') return [{ target_id: 'b1', target_kind: 'board', title: 'Roadmap' }, { target_id: 'd1', target_kind: 'doc', title: 'Doc' }]
+      if (command === 'untagged_items') return [{ target_id: 'b1', target_kind: 'board', title: 'Summer sale launch' }, { target_id: 'd1', target_kind: 'doc', title: 'Doc' }]
       if (command === 'tags_of') return [{ id: 't1', path: 'catalog' }].filter(() => (args as { targetId: string }).targetId === 'b2')
       return undefined
     })

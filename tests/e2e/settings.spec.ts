@@ -56,14 +56,14 @@ test('settings open with Ctrl+, and follow the file, whoever edits it', async ({
   await expect(page.getByRole('main', { name: 'Empty board' })).toHaveAttribute('data-grid', 'off')
 
   // A hand edit shows up in the open app without a reload.
-  await writeFile(config, '# my notes stay\n[canvas]\ngrid = true\n')
+  await writeFile(config, '# notes from Maya stay\n[canvas]\ngrid = true\n')
   await expect(page.getByRole('main', { name: 'Empty board' })).not.toHaveAttribute('data-grid', 'off', { timeout: 5000 })
 
   // So does an agent's edit, and it keeps the comment.
   const saved = await mcpCall('settings.update', { canvas_grid: false })
   expect(saved.canvas_grid).toBe(false)
   await expect(page.getByRole('main', { name: 'Empty board' })).toHaveAttribute('data-grid', 'off', { timeout: 5000 })
-  expect(await readFile(config, 'utf8')).toContain('# my notes stay')
+  expect(await readFile(config, 'utf8')).toContain('# notes from Maya stay')
 
   // A broken file is reported and never overwritten.
   await writeFile(config, '[canvas\n')

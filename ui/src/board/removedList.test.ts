@@ -3,7 +3,7 @@ import { createActor, fromPromise } from 'xstate'
 import type { RemovedItem } from './core'
 import { removedListMachine } from './removedList'
 
-const note: RemovedItem = { node_id: 'n1', content_id: 'c1', kind: 'postit', title: 'call bank', removed_at: 2 }
+const note: RemovedItem = { node_id: 'n1', content_id: 'c1', kind: 'postit', title: 'call the courier', removed_at: 2 }
 
 function start(list: () => Promise<RemovedItem[]>, restore: (input: { boardId: string; nodeId: string }) => Promise<void> = async () => undefined) {
   const restoreSpy = vi.fn(restore)

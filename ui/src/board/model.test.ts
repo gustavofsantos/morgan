@@ -47,9 +47,9 @@ describe('readNodes', () => {
 
 describe('contentTitle', () => {
   it('uses a doc title and a post-it first line', () => {
-    const doc = A.from<ContentDoc>({ kind: scalar('doc'), title: 'Getting started' })
+    const doc = A.from<ContentDoc>({ kind: scalar('doc'), title: 'Launch checklist' })
     const postit = A.from<ContentDoc>({ kind: scalar('postit'), text: 'First line\nsecond' })
-    expect(contentTitle(doc)).toBe('Getting started')
+    expect(contentTitle(doc)).toBe('Launch checklist')
     expect(contentTitle(postit)).toBe('First line')
   })
 })

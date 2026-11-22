@@ -175,12 +175,12 @@ describe('session orb', () => {
 
     it('shows follow-ups as Queued while a run is active; Stop marks them Cancelled and a new message can start a run', async () => {
       await open()
-      events(snapshot({ state: 'running', queued: [{ text: 'then this', attachments: [] }] }))
+      events(snapshot({ state: 'running', queued: [{ text: 'Then photograph them', attachments: [] }] }))
       expect(screen.getByText('Follow-ups are queued while the agent runs.')).toBeTruthy()
       expect(screen.getByText('Queued')).toBeTruthy()
       fireEvent.click(screen.getByRole('button', { name: /Stop run/ }))
       expect(stopSession).toHaveBeenCalledWith('s1')
-      events({ type: 'follow_up_cancelled', prompt: { text: 'then this', attachments: [] } }, { type: 'state', state: 'stopped' })
+      events({ type: 'follow_up_cancelled', prompt: { text: 'Then photograph them', attachments: [] } }, { type: 'state', state: 'stopped' })
       expect(screen.queryByText('Queued')).toBeNull()
       expect(screen.getByText('Cancelled')).toBeTruthy()
       expect(screen.getByRole('status').textContent).toContain('Stopped')
@@ -192,12 +192,12 @@ describe('session orb', () => {
 
     it('keeps the draft, the run and the stream when collapsed and reopened', async () => {
       await open()
-      type('half typed')
+      type('Price the bo')
       events({ type: 'state', state: 'running' })
       fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' })
       events({ type: 'text_delta', item_id: 'a', text: 'while away' })
       fireEvent.click(screen.getByRole('button', { name: /Orders retry/ }))
-      expect((await screen.findByRole<HTMLTextAreaElement>('textbox')).value).toBe('half typed')
+      expect((await screen.findByRole<HTMLTextAreaElement>('textbox')).value).toBe('Price the bo')
       expect(screen.getByText('while away')).toBeTruthy()
       expect(subscribeSession).toHaveBeenCalledTimes(1)
     })
@@ -268,10 +268,10 @@ describe('session orb', () => {
     it('reports a send the core refused, with the message back in the box', async () => {
       vi.mocked(sendSessionMessage).mockRejectedValueOnce('No model connection is available.')
       await open()
-      type('hello')
+      type('Price the aprons')
       fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
       expect((await screen.findByRole('alert')).textContent).toContain('No model connection is available.')
-      expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('hello')
+      expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('Price the aprons')
     })
 
     it('offers Retry for a run that could not reach the model, with a hint, and Retry runs again', async () => {

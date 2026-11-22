@@ -62,10 +62,10 @@ describe('board loader machine', () => {
     })).start()
     await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))
 
-    actor.send({ type: 'SWITCH', boardId: 'roadmap' })
+    actor.send({ type: 'SWITCH', boardId: 'summer-sale' })
 
     await vi.waitFor(() => expect(actor.getSnapshot().context.replicas).toBe(second))
-    expect(order).toEqual(['load launch', 'flush first', 'load roadmap'])
+    expect(order).toEqual(['load launch', 'flush first', 'load summer-sale'])
     expect(actor.getSnapshot().matches('ready')).toBe(true)
     expect(actor.getSnapshot().context.error).toBe('')
   })
@@ -106,7 +106,7 @@ describe('board loader machine', () => {
     })).start()
     await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))
 
-    actor.send({ type: 'SWITCH', boardId: 'roadmap' })
+    actor.send({ type: 'SWITCH', boardId: 'summer-sale' })
 
     await vi.waitFor(() => expect(actor.getSnapshot().context.error).toBe(SWITCH_FAILED))
     expect(load).toHaveBeenCalledTimes(1)
@@ -172,7 +172,7 @@ describe('board loader machine', () => {
     actor.send({ type: 'HOME' })
     expect(actor.getSnapshot().matches('home')).toBe(true)
     actor.send({ type: 'KNOWLEDGE' })
-    actor.send({ type: 'SWITCH', boardId: 'roadmap' })
+    actor.send({ type: 'SWITCH', boardId: 'summer-sale' })
 
     await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))
     expect(actor.getSnapshot().context.fromHome).toBe(false)
@@ -199,7 +199,7 @@ describe('board loader machine', () => {
     await vi.waitFor(() => expect(actor.getSnapshot().matches('home')).toBe(true))
     expect(actor.getSnapshot().context.error).toBe(HOME_OPEN_FAILED)
 
-    actor.send({ type: 'SWITCH', boardId: 'roadmap' })
+    actor.send({ type: 'SWITCH', boardId: 'summer-sale' })
 
     await vi.waitFor(() => expect(actor.getSnapshot().matches('ready')).toBe(true))
     expect(actor.getSnapshot().context.error).toBe('')

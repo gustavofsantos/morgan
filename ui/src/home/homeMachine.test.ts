@@ -4,7 +4,7 @@ import type { BoardInfo } from '../board/core'
 import { homeMachine, type HomeCommand } from './homeMachine'
 import type { HomeData } from './homeList'
 
-const board: BoardInfo = { board_id: 'b1', title: 'Roadmap', pinned: false, archived_at: null, node_count: 3, updated_at: 1 }
+const board: BoardInfo = { board_id: 'b1', title: 'Summer sale launch', pinned: false, archived_at: null, node_count: 3, updated_at: 1 }
 const data = (title: string): HomeData => ({ boards: [{ ...board, title }], tags: [], tagsByBoard: new Map(), untagged: new Set(), loadedAt: 0 })
 
 function start(overrides: {

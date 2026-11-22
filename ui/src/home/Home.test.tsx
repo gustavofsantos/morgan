@@ -47,7 +47,7 @@ describe('Home', () => {
   it('lists pinned boards first, with node count and when they were edited', async () => {
     await show(
       home([
-        board('Roadmap', { node_count: 18, updated_at: NOW - 4 * MINUTE }),
+        board('Summer sale launch', { node_count: 18, updated_at: NOW - 4 * MINUTE }),
         board('Orders', { pinned: true, node_count: 9, updated_at: NOW - 60 * MINUTE }),
       ]),
     )
@@ -59,8 +59,8 @@ describe('Home', () => {
   })
 
   it('opens a board when its row is clicked', async () => {
-    const { openBoard } = await show(home([board('b1', { title: 'Roadmap' })]))
-    fireEvent.click(await screen.findByRole('button', { name: /^Roadmap/ }))
+    const { openBoard } = await show(home([board('b1', { title: 'Summer sale launch' })]))
+    fireEvent.click(await screen.findByRole('button', { name: /^Summer sale launch/ }))
     expect(openBoard).toHaveBeenCalledWith('b1')
   })
 
@@ -71,11 +71,11 @@ describe('Home', () => {
   })
 
   it('says every board is archived, and View archived shows them', async () => {
-    await show(home([board('old', { title: 'Old plan', archived_at: 5 })]))
+    await show(home([board('old', { title: 'Peak season retro', archived_at: 5 })]))
     expect(await screen.findByText('Every whiteboard is archived.')).toBeTruthy()
     expect(screen.queryByRole('list', { name: 'All whiteboards' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'View archived' }))
-    expect(within(screen.getByRole('list', { name: 'Archived' })).getByRole('button', { name: /^Old plan/ })).toBeTruthy()
+    expect(within(screen.getByRole('list', { name: 'Archived' })).getByRole('button', { name: /^Peak season retro/ })).toBeTruthy()
   })
 
   it('offers Show all from an empty tag, pinned or untagged filter', async () => {
@@ -95,9 +95,9 @@ describe('Home', () => {
     render(<Home openBoard={vi.fn()} />)
     expect(await screen.findByText('Whiteboards could not be read.')).toBeTruthy()
     expect(screen.getByText('store locked')).toBeTruthy()
-    load.mockResolvedValue(home([board('b1', { title: 'Roadmap' })]))
+    load.mockResolvedValue(home([board('b1', { title: 'Summer sale launch' })]))
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('button', { name: /^Roadmap/ })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /^Summer sale launch/ })).toBeTruthy()
     expect(screen.queryByText('Whiteboards could not be read.')).toBeNull()
   })
 
@@ -170,8 +170,8 @@ describe('Home', () => {
 
   it('renames a board from its menu and saves the new name', async () => {
     run.mockResolvedValue({ data: home([board('b1', { title: 'Q3' })]), createdId: null })
-    await show(home([board('b1', { title: 'Roadmap' })]))
-    fireEvent.click(await screen.findByRole('button', { name: 'Options for Roadmap' }))
+    await show(home([board('b1', { title: 'Summer sale launch' })]))
+    fireEvent.click(await screen.findByRole('button', { name: 'Options for Summer sale launch' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }))
     const input = screen.getByRole('textbox', { name: 'Whiteboard name' })
     fireEvent.change(input, { target: { value: '  Q3  ' } })
@@ -180,22 +180,22 @@ describe('Home', () => {
   })
 
   it('pins and archives from the menu, and offers Unarchive for an archived board', async () => {
-    const roadmap = board('b1', { title: 'Roadmap' })
+    const roadmap = board('b1', { title: 'Summer sale launch' })
     const old = board('b2', { title: 'Old', archived_at: 2 })
     run.mockResolvedValue({ data: home([{ ...roadmap, pinned: true }, old]), createdId: null })
     await show(home([roadmap, old]))
-    fireEvent.click(await screen.findByRole('button', { name: 'Options for Roadmap' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Options for Summer sale launch' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Pin' }))
     await waitFor(() => expect(run).toHaveBeenCalledWith({ kind: 'pin', boardId: 'b1', pinned: true }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Options for Roadmap' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Options for Summer sale launch' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Archive' }))
     await waitFor(() => expect(run).toHaveBeenCalledWith({ kind: 'archive', boardId: 'b1', archived: true }))
   })
 
   it('duplicates a board from its menu', async () => {
-    run.mockResolvedValue({ data: home([board('b1', { title: 'Roadmap' }), board('copy', { title: 'Roadmap copy' })]), createdId: null })
-    const { openBoard } = await show(home([board('b1', { title: 'Roadmap' })]))
-    fireEvent.click(await screen.findByRole('button', { name: 'Options for Roadmap' }))
+    run.mockResolvedValue({ data: home([board('b1', { title: 'Summer sale launch' }), board('copy', { title: 'Summer sale launch copy' })]), createdId: null })
+    const { openBoard } = await show(home([board('b1', { title: 'Summer sale launch' })]))
+    fireEvent.click(await screen.findByRole('button', { name: 'Options for Summer sale launch' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }))
     await waitFor(() => expect(run).toHaveBeenCalledWith({ kind: 'duplicate', boardId: 'b1' }))
     expect(openBoard).not.toHaveBeenCalled()
@@ -211,12 +211,12 @@ describe('Home', () => {
   it('shows a row\'s tags, and removes one from Edit tags', async () => {
     const tagged = { b1: [{ id: 't1', path: 'catalog' }] }
     const tags = [tag('t1', 'catalog')]
-    run.mockResolvedValue({ data: home([board('b1', { title: 'Roadmap' })], tagged, tags), createdId: null })
-    await show(home([board('b1', { title: 'Roadmap' })], tagged, tags))
-    expect(await screen.findByRole('list', { name: 'Tags of Roadmap' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Options for Roadmap' }))
+    run.mockResolvedValue({ data: home([board('b1', { title: 'Summer sale launch' })], tagged, tags), createdId: null })
+    await show(home([board('b1', { title: 'Summer sale launch' })], tagged, tags))
+    expect(await screen.findByRole('list', { name: 'Tags of Summer sale launch' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Options for Summer sale launch' }))
     fireEvent.click(screen.getByRole('menuitem', { name: /Edit tags/ }))
-    expect(screen.getByRole('combobox', { name: 'Add tag to Roadmap' })).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Add tag to Summer sale launch' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Remove tag catalog' }))
     await waitFor(() => expect(run).toHaveBeenCalledWith({ kind: 'untag', boardId: 'b1', tagId: 't1' }))
   })

@@ -142,7 +142,7 @@ describe('board replicas', () => {
 
   it('creates a new doc with its blocks map and tag list, so peers never both create them lazily', () => {
     const { replicas } = loaded()
-    const contentId = replicas.createContent('doc', 'Notes')
+    const contentId = replicas.createContent('doc', 'Launch checklist')
     const doc = replicas.snapshot().contents.get(contentId)
     expect(doc?.blocks).toEqual({})
     expect(doc?.tag_ids).toEqual([])
@@ -238,7 +238,7 @@ describe('board replicas', () => {
     const peerBoard = A.change(A.clone(initial.doc), (doc) => {
       doc.nodes.n2 = nodeFields(contentId, 'a1')
     })
-    const peerContent = A.from<ContentDoc>({ kind: scalar('postit'), text: 'From MCP' })
+    const peerContent = A.from<ContentDoc>({ kind: scalar('postit'), text: 'Gift wrap options' })
     const snapshot = vi.fn(replicas.snapshot)
     replicas.subscribe(snapshot)
 
@@ -249,13 +249,13 @@ describe('board replicas', () => {
 
     expect(snapshot).toHaveBeenCalledTimes(1)
     expect(snapshot.mock.results[0].value.doc.nodes.n2.content_id).toEqual(scalar(contentId))
-    expect(postitText(replicas.snapshot().contents.get(contentId))).toBe('From MCP')
+    expect(postitText(replicas.snapshot().contents.get(contentId))).toBe('Gift wrap options')
     expect(replicas.pending()).toEqual([])
 
     replicas.changeContent(contentId, (content) => {
-      A.splice(content, ['text'], 8, 0, '!')
+      A.splice(content, ['text'], 17, 0, '!')
     })
-    expect(postitText(replicas.snapshot().contents.get(contentId))).toBe('From MCP!')
+    expect(postitText(replicas.snapshot().contents.get(contentId))).toBe('Gift wrap options!')
     expect(replicas.pending().map((pending) => pending.docId)).toEqual([contentId])
   })
 

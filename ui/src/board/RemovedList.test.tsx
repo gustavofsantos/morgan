@@ -13,7 +13,7 @@ afterEach(() => {
 describe('RemovedList', () => {
   it('lists removed notes and documents and restores one', async () => {
     let removed = [
-      { node_id: 'n1', content_id: 'c1', kind: 'postit', title: 'call bank', removed_at: 2 },
+      { node_id: 'n1', content_id: 'c1', kind: 'postit', title: 'call the courier', removed_at: 2 },
       { node_id: 'n2', content_id: 'c2', kind: 'doc', title: ' ', removed_at: 1 },
     ]
     invokeCore.mockImplementation(async (command: string) => {
@@ -24,11 +24,11 @@ describe('RemovedList', () => {
     render(<RemovedList boardId="b1" />)
     fireEvent.click(screen.getByRole('button', { name: 'Removed' }))
     const dialog = await screen.findByRole('dialog', { name: 'Removed from this board' })
-    await waitFor(() => expect(dialog.textContent).toContain('call bank'))
+    await waitFor(() => expect(dialog.textContent).toContain('call the courier'))
     expect(dialog.textContent).toContain('Untitled document')
 
     fireEvent.click(within(dialog).getAllByRole('button', { name: 'Restore' })[0])
-    await waitFor(() => expect(dialog.textContent).not.toContain('call bank'))
+    await waitFor(() => expect(dialog.textContent).not.toContain('call the courier'))
     expect(invokeCore).toHaveBeenCalledWith('restore_node', { boardId: 'b1', nodeId: 'n1' })
 
     fireEvent.keyDown(dialog, { key: 'Escape' })

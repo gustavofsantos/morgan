@@ -21,17 +21,17 @@ test('send, stream, queue a follow-up, and stop', async ({ page }) => {
   const transcript = workspace.getByRole('log', { name: 'Transcript' })
 
   // A short run completes.
-  await input.fill('hello there')
+  await input.fill('which mugs are low?')
   await input.press('Control+Enter')
-  await expect(transcript).toContainText('You said: hello there', { timeout: 10_000 })
+  await expect(transcript).toContainText('You said: which mugs are low?', { timeout: 10_000 })
   await expect(orb).toHaveAttribute('aria-label', 'New session, Ready', { timeout: 10_000 })
 
   // A long run streams; a second message is queued behind it; Stop ends the run and cancels the queue.
-  await input.fill('slow: take your time')
+  await input.fill('slow: review every product page')
   await input.press('Control+Enter')
   await expect(transcript).toContainText('Still working on it.', { timeout: 10_000 })
   await expect(orb).toHaveAttribute('aria-label', 'New session, Running')
-  await input.fill('and then this')
+  await input.fill('then price the aprons')
   await input.press('Control+Enter')
   await expect(transcript.getByText('Queued')).toBeVisible()
   await workspace.getByRole('button', { name: 'Stop' }).click()
@@ -62,20 +62,20 @@ async function openNewSession(page: import('@playwright/test').Page, x: number, 
 test('offline, signed out and a dropped stream keep the message and offer Retry', async ({ page }) => {
   const { workspace, input, transcript } = await openNewSession(page, 520, 520)
 
-  await input.fill('offline: are you there?')
+  await input.fill('offline: check stock for the mugs')
   await input.press('Control+Enter')
   const alert = workspace.getByRole('alert')
   await expect(alert).toContainText('Could not reach OpenAI.')
   await expect(alert).toContainText('Check your connection, then retry.')
-  await expect(transcript).toContainText('offline: are you there?')
+  await expect(transcript).toContainText('offline: check stock for the mugs')
   await alert.getByRole('button', { name: 'Retry' }).click()
   await expect(transcript).toContainText('Picking up where we left off.', { timeout: 10_000 })
   await expect(workspace.getByRole('alert')).toHaveCount(0)
 
-  await input.fill('signedout: hello')
+  await input.fill('signedout: price the aprons')
   await input.press('Control+Enter')
   await expect(alert).toContainText('Sign in to ChatGPT again to continue.')
-  await expect(transcript).toContainText('signedout: hello')
+  await expect(transcript).toContainText('signedout: price the aprons')
   // Signing in happens in Settings, where the connection's own sign-in control lives.
   await alert.getByRole('button', { name: 'Open Settings' }).click()
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
@@ -83,7 +83,7 @@ test('offline, signed out and a dropped stream keep the message and offer Retry'
   await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCount(0)
   await expect(workspace).toBeVisible()
 
-  await input.fill('drop: tell me a story')
+  await input.fill('drop: draft the napkin copy')
   await input.press('Control+Enter')
   await expect(alert).toContainText('ended before completion', { timeout: 10_000 })
   await expect(alert.getByRole('button', { name: 'Retry' })).toBeVisible()
@@ -91,14 +91,14 @@ test('offline, signed out and a dropped stream keep the message and offer Retry'
 
 test('a long reply wraps inside the panel and a tool call shows its outcome', async ({ page }) => {
   const { workspace, input, transcript, orb } = await openNewSession(page, 560, 300)
-  await input.fill('long: write a lot')
+  await input.fill('long: describe the spring catalogue')
   await input.press('Control+Enter')
   await expect(orb).toHaveAttribute('aria-label', 'New session, Ready', { timeout: 20_000 })
   // Nothing in the transcript is wider than the transcript.
   const overflow = await transcript.evaluate((log) => log.scrollWidth - log.clientWidth)
   expect(overflow).toBeLessThanOrEqual(0)
 
-  await input.fill('tool: check')
+  await input.fill('tool: check stock')
   await input.press('Control+Enter')
   await expect(transcript).toContainText('The echo tool answered. Done.', { timeout: 10_000 })
   await expect(workspace.locator('.agent-tool')).toContainText('echo')
@@ -147,7 +147,7 @@ test('focus order, names and the activity tabs from the keyboard', async ({ page
 test('with reduced motion, nothing animates while a run streams', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const { input, transcript, orb } = await openNewSession(page, 640, 180)
-  await input.fill('slow: take your time')
+  await input.fill('slow: review every product page')
   await input.press('Control+Enter')
   await expect(transcript).toContainText('Still working on it.', { timeout: 10_000 })
   await expect(orb).toHaveAttribute('aria-label', 'New session, Running')

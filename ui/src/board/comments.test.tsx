@@ -45,14 +45,14 @@ describe('comments in document focus', () => {
     const node = readNodes(replicas.snapshot().doc)[0]
     replicas.changeContent(node.contentId, (doc) => {
       doc.blocks!.b = { order: scalar('a0'), type: scalar('paragraph'), text: 'The quoted words' }
-      addThread(doc, { document: node.contentId, block: 'b', quote: 'quoted' }, { label: 'Text', location: 'Title', excerpt: 'The quoted words' }, 'A note')
+      addThread(doc, { document: node.contentId, block: 'b', quote: 'quoted' }, { label: 'Text', location: 'Title', excerpt: 'The quoted words' }, 'Maya: check this price')
     })
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 1 })
     render(<Board replicas={replicas} />)
     fireEvent.doubleClick(screen.getByRole('article', { name: 'Untitled document' }))
     expect(document.querySelector('.comment-quote')?.textContent).toBe('quoted')
     fireEvent.click(screen.getByRole('button', { name: '1 comments' }))
-    expect(screen.getByText('A note')).toBeTruthy()
+    expect(screen.getByText('Maya: check this price')).toBeTruthy()
     expect(document.querySelector('.comment-quote--active')?.textContent).toBe('quoted')
   })
 
