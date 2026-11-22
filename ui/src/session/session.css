@@ -1,5 +1,6 @@
-/* The expanded session workspace. Follows docs/design.md, "Agent session prototype";
-   the activity pane is not part of this file: it arrives with the Changes, Terminal and Context issues. */
+/* The expanded session workspace. Follows docs/design.md, "Agent session prototype".
+   The activity pane has Changes and Context with empty panels until #65 and #67 fill them;
+   Terminal is M5. */
 .agent-workspace {
   --surface: #ffffff;
   --bg: #fafaf8;
@@ -20,12 +21,13 @@
   --warn-border: #f1c9b5;
   --danger: #b42318;
   --ok: #0f766e;
+  --surface-active: #f1f1ee;
   --mono: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
   position: fixed;
   z-index: 20;
   inset: 72px 32px 88px 32px;
   margin: 0 auto;
-  max-width: 880px;
+  max-width: 1240px;
   display: grid;
   grid-template-rows: 64px minmax(0, 1fr);
   overflow: hidden;
@@ -59,7 +61,22 @@
 .agent-icon-button { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--fg-muted); }
 .agent-icon-button:hover, .agent-secondary:hover { background: var(--surface-hover); }
 .agent-icon-button:active, .agent-send:active { transform: scale(.97); }
+.agent-body { display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr) 440px; }
 .agent-conversation { min-height: 0; min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+@media (max-width: 1180px) { .agent-body { grid-template-columns: minmax(0, 1fr) 320px; } }
+/* Too narrow for two panes: the conversation keeps the room. */
+@media (max-width: 860px) { .agent-body { grid-template-columns: minmax(0, 1fr); } .agent-inspector { display: none; } }
+
+.agent-inspector { min-height: 0; min-width: 0; display: grid; grid-template-rows: 44px 42px minmax(0, 1fr); background: var(--bg); border-left: 1px solid var(--border); }
+.agent-pane-header { display: flex; align-items: center; padding: 0 20px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.agent-pane-header h2 { font-size: 13px; }
+.agent-tabs { display: flex; align-items: stretch; gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.agent-tabs button { display: flex; gap: 6px; align-items: center; padding: 0 6px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--fg-muted); font-size: 12px; }
+.agent-tabs button[aria-selected='true'] { color: var(--accent-strong); border-bottom-color: var(--accent); font-weight: 600; }
+.agent-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+.agent-inspector-panel { min-height: 0; overflow: auto; }
+.agent-inspector-panel:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.agent-inspector-panel .agent-empty { padding: 24px; }
 
 .agent-transcript { min-height: 0; overflow: auto; padding: 22px 26px; scrollbar-gutter: stable; overscroll-behavior: contain; }
 .agent-transcript:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -70,12 +87,19 @@
 .agent-tag { font-size: 11px; font-weight: 500; }
 .agent-tag[data-tag='queued'] { color: var(--warn); }
 .agent-tag[data-tag='cancelled'] { color: var(--fg-muted); }
-.agent-reasoning { max-width: 640px; margin: -10px 0 18px; color: var(--fg-muted); font-size: 12px; font-style: italic; overflow-wrap: anywhere; }
+.agent-reasoning { max-width: 640px; margin: -10px 0 18px; color: var(--fg-muted); font-size: 12px; font-style: italic; overflow-wrap: anywhere; white-space: pre-wrap; }
 .agent-tool { display: flex; align-items: center; gap: 8px; max-width: 640px; min-height: 34px; margin-bottom: 14px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; }
-.agent-tool code { font: 12px var(--mono); }
+.agent-tool code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--mono); }
+.agent-tool span { margin-left: auto; flex: none; }
 .agent-tool [data-outcome='error'] { color: var(--danger); }
 .agent-tool [data-outcome='running'] { color: var(--warn); }
-.agent-notice { max-width: 640px; margin: 0 0 18px; color: var(--fg-muted); font-size: 12px; }
+.agent-notice { max-width: 640px; margin: 0 0 18px; color: var(--fg-muted); font-size: 12px; overflow-wrap: anywhere; }
+/* Waiting on the model: no spinner, a quiet line that breathes unless motion is reduced. */
+.agent-pending { max-width: 640px; margin: 0 0 18px; color: var(--fg-muted); font-size: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .agent-pending { animation: agent-breathe 1.6s ease-in-out infinite; }
+  @keyframes agent-breathe { 50% { opacity: .45; } }
+}
 .agent-streaming::after { content: ''; display: inline-block; width: 7px; height: 14px; margin-left: 2px; vertical-align: -2px; background: var(--connector); }
 @media (prefers-reduced-motion: no-preference) {
   .agent-streaming::after { animation: agent-caret 1s steps(2, jump-none) infinite; }
@@ -89,6 +113,11 @@
 .agent-alert[data-kind='failure'] { border-color: #f3c6c0; background: #fdf4f3; color: var(--danger); }
 .agent-alert a { margin-left: auto; color: var(--accent-strong); white-space: nowrap; }
 .agent-alert a:first-child { margin-left: 0; font-weight: 600; }
+.agent-alert-text { min-width: 0; overflow-wrap: anywhere; }
+.agent-alert-hint { color: var(--fg-muted); }
+.agent-alert-actions { display: flex; gap: 6px; margin-left: auto; flex: none; }
+.agent-alert-actions:empty { display: none; }
+.agent-retry { border-color: var(--border-strong); background: var(--surface); color: var(--fg); }
 
 .agent-composer { padding: 12px 20px 10px; border-top: 1px solid var(--line); }
 .agent-composer-box { border: 1px solid var(--border-strong); border-radius: 10px; }

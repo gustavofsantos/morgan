@@ -1,0 +1,69 @@
+// Pure reads of a session view for the workspace: how each tool call ended, whether the run is
+// waiting on the model, and what a failed run offers. Kept apart from the component so each is
+// computed once per change and tested without the DOM.
+import type { ErrorKind, SessionState, TranscriptItem } from './sessionCore'
+import type { SessionView } from './sessionStream'
+
+export type ToolStatus = 'running' | 'error' | 'done' | 'interrupted'
+
+/** How each answered call ended, by call id. One pass over the items. */
+export function toolOutcomes(items: readonly TranscriptItem[]): ReadonlyMap<string, 'error' | 'done'> {
+  const outcomes = new Map<string, 'error' | 'done'>()
+  for (const item of items) {
+    if ('ToolResult' in item) outcomes.set(item.ToolResult.call_id, 'Error' in item.ToolResult.outcome ? 'error' : 'done')
+  }
+  return outcomes
+}
+
+/** A call's status: running while its tool runs or its result is due, interrupted if the run ended without one. */
+export function toolStatus(callId: string, outcomes: ReadonlyMap<string, 'error' | 'done'>, running: readonly string[], state: SessionState | null): ToolStatus {
+  if (running.includes(callId)) return 'running'
+  return outcomes.get(callId) ?? (state === 'running' ? 'running' : 'interrupted')
+}
+
+/**
+ * True while a run waits on the model: nothing streams, no tool runs, and the last item is one the
+ * model must answer (or there is none yet).
+ */
+export function awaitingModel(view: Pick<SessionView, 'state' | 'items' | 'partial' | 'tools'>): boolean {
+  if (view.state !== 'running' || view.tools.length > 0) return false
+  for (const _ in view.partial) return false
+  const last = view.items.at(-1)
+  return last === undefined || 'User' in last || 'ToolResult' in last
+}
+
+/** What a failed run offers. The core words the error; the kind only picks the way out. */
+export type Recovery = {
+  /** The action to put first, if any. */
+  primary: 'manage_usage' | 'sign_in' | 'enable_plan' | null
+  /** Whether running the stored transcript again can help. */
+  retry: boolean
+  /** A short provider-neutral hint shown after the core's message. */
+  hint: string | null
+}
+
+export function recovery(kind: ErrorKind | null): Recovery {
+  switch (kind) {
+    case 'usage_limit':
+      return { primary: 'manage_usage', retry: false, hint: null }
+    case 'signed_out':
+      return { primary: 'sign_in', retry: true, hint: 'Sign in again, then retry.' }
+    case 'plan_disabled':
+      return { primary: 'enable_plan', retry: true, hint: null }
+    case 'retryable':
+    case 'stream_interrupted':
+      return { primary: null, retry: true, hint: 'Check your connection, then retry.' }
+    case 'not_eligible':
+    case 'unsupported_capability':
+      return { primary: null, retry: false, hint: null }
+    default:
+      return { primary: null, retry: true, hint: null }
+  }
+}
+
+/** How far Page Up or Page Down moves the transcript: most of a screen, keeping a line of context. */
+export function pageScroll(key: string, scroller: Pick<HTMLElement, 'clientHeight'> | null): number | null {
+  if (!scroller || (key !== 'PageUp' && key !== 'PageDown')) return null
+  const distance = Math.max(40, scroller.clientHeight - 40)
+  return key === 'PageUp' ? -distance : distance
+}

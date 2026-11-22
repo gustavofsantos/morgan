@@ -38,3 +38,124 @@ test('send, stream, queue a follow-up, and stop', async ({ page }) => {
   await expect(transcript.getByText('Cancelled')).toBeVisible()
   await expect(orb).toHaveAttribute('aria-label', 'New session, Stopped', { timeout: 10_000 })
 })
+
+/** Places a new session on a fresh empty board and opens its workspace. */
+async function openNewSession(page: import('@playwright/test').Page, x: number, y: number) {
+  await page.goto('/')
+  // Other specs leave nodes on the shared board; start from an empty one so the click lands on the canvas.
+  const reset = await page.request.post('/__morgan_dev/reset', { headers: { Origin: new URL(page.url()).origin }, data: { fixture: 'empty' } })
+  expect(reset.ok()).toBe(true)
+  await page.reload()
+  await expect(page.getByRole('toolbar')).toBeVisible()
+  const ids = () => page.locator('.node--session').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-session-id') ?? ''))
+  const known = await ids()
+  await page.getByRole('button', { name: 'Agent session' }).click()
+  await page.locator('.board').click({ position: { x, y } })
+  await expect.poll(async () => (await ids()).length).toBe(known.length + 1)
+  const id = (await ids()).find((sessionId) => !known.includes(sessionId))
+  const orb = page.locator(`.node--session[data-session-id="${id}"]`)
+  await orb.click()
+  const workspace = page.locator('.agent-workspace')
+  return { orb, workspace, input: workspace.getByRole('textbox'), transcript: workspace.getByRole('log', { name: 'Transcript' }) }
+}
+
+test('offline, signed out and a dropped stream keep the message and offer Retry', async ({ page }) => {
+  const { workspace, input, transcript } = await openNewSession(page, 520, 520)
+
+  await input.fill('offline: are you there?')
+  await input.press('Control+Enter')
+  const alert = workspace.getByRole('alert')
+  await expect(alert).toContainText('Could not reach OpenAI.')
+  await expect(alert).toContainText('Check your connection, then retry.')
+  await expect(transcript).toContainText('offline: are you there?')
+  await alert.getByRole('button', { name: 'Retry' }).click()
+  await expect(transcript).toContainText('Picking up where we left off.', { timeout: 10_000 })
+  await expect(workspace.getByRole('alert')).toHaveCount(0)
+
+  await input.fill('signedout: hello')
+  await input.press('Control+Enter')
+  await expect(alert).toContainText('Sign in to ChatGPT again to continue.')
+  await expect(alert.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  await expect(transcript).toContainText('signedout: hello')
+
+  await input.fill('drop: tell me a story')
+  await input.press('Control+Enter')
+  await expect(alert).toContainText('ended before completion', { timeout: 10_000 })
+  await expect(alert.getByRole('button', { name: 'Retry' })).toBeVisible()
+})
+
+test('a long reply wraps inside the panel and a tool call shows its outcome', async ({ page }) => {
+  const { workspace, input, transcript, orb } = await openNewSession(page, 560, 300)
+  await input.fill('long: write a lot')
+  await input.press('Control+Enter')
+  await expect(orb).toHaveAttribute('aria-label', 'New session, Ready', { timeout: 20_000 })
+  // Nothing in the transcript is wider than the transcript.
+  const overflow = await transcript.evaluate((log) => log.scrollWidth - log.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+
+  await input.fill('tool: check')
+  await input.press('Control+Enter')
+  await expect(transcript).toContainText('The echo tool answered. Done.', { timeout: 10_000 })
+  await expect(workspace.locator('.agent-tool')).toContainText('echo')
+  await expect(workspace.locator('.agent-tool [data-outcome="done"]')).toHaveText('Done')
+  await expect(transcript).toContainText('Checking the board with the echo tool.')
+})
+
+test('focus order, names and the activity tabs from the keyboard', async ({ page }) => {
+  const { workspace } = await openNewSession(page, 1000, 430)
+  await expect(workspace.getByRole('heading', { name: 'New session' })).toBeFocused()
+  const order: string[] = []
+  for (let n = 0; n < 4; n++) {
+    await page.keyboard.press('Tab')
+    order.push(await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement
+      return `${el.getAttribute('role') ?? el.tagName.toLowerCase()}:${el.getAttribute('aria-label') ?? el.textContent?.trim() ?? ''}`
+    }))
+  }
+  // Collapse, the message box (Send is off while the box is empty), the selected tab, its panel.
+  expect(order).toEqual(['button:Collapse session', 'textarea:', 'tab:Changes', 'tabpanel:No changes yetEdits this session makes to boards and documents show here, turn by turn.'])
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('ArrowRight')
+  await expect(workspace.getByRole('tab', { name: 'Context' })).toBeFocused()
+  await expect(workspace.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'true')
+  await expect(workspace.getByRole('tabpanel')).toContainText('No context attached')
+  await page.keyboard.press('ArrowLeft')
+  await expect(workspace.getByRole('tab', { name: 'Changes' })).toBeFocused()
+
+  await expect(workspace).toMatchAriaSnapshot(`
+    - heading "New session" [level=1]
+    - status: Ready
+    - button "Collapse session"
+    - region "Conversation":
+      - log "Transcript"
+      - textbox "Message New session"
+      - button "Send message" [disabled]
+    - complementary "Activity":
+      - heading "Activity" [level=2]
+      - tablist "Activity views":
+        - tab "Changes" [selected]
+        - tab "Context"
+      - tabpanel "Changes"
+  `)
+})
+
+test('with reduced motion, nothing animates while a run streams', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const { input, transcript, orb } = await openNewSession(page, 640, 180)
+  await input.fill('slow: take your time')
+  await input.press('Control+Enter')
+  await expect(transcript).toContainText('Still working on it.', { timeout: 10_000 })
+  await expect(orb).toHaveAttribute('aria-label', 'New session, Running')
+  // No CSS animation or transition runs (the caret, the pending line, the panel entrance).
+  const running = await page.evaluate(() => document.getAnimations().filter((animation) => animation.playState === 'running').map((animation) => (animation as CSSAnimation).animationName ?? 'transition'))
+  expect(running).toEqual([])
+  // The orb draws one still frame: two looks a moment apart are the same picture. The WebGL scene
+  // must be live, or the comparison would pass on a blank canvas.
+  await expect(orb.locator('.agent-orb')).toHaveAttribute('data-gl', 'true')
+  const canvas = orb.locator('canvas')
+  const first = await canvas.evaluate((element) => (element as HTMLCanvasElement).toDataURL())
+  await page.waitForTimeout(500)
+  const second = await canvas.evaluate((element) => (element as HTMLCanvasElement).toDataURL())
+  expect(second).toBe(first)
+  await page.getByRole('button', { name: 'Stop run' }).click()
+})

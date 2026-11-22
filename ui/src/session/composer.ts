@@ -4,6 +4,8 @@
 //
 //   idle ─SEND (draft not empty)→ sending ─(sent)→ idle
 //                                    └─(failed)→ idle, the message back in the draft with the reason
+//   idle ─RETRY→ retrying ─(accepted)→ idle
+//                    └─(refused)→ idle, with the reason
 //
 // STOP is a call in any state, not a transition: the stream reports the run ending.
 import { assign, fromPromise, setup } from 'xstate'
@@ -12,6 +14,8 @@ export type ComposerInput = {
   sessionId: string
   send: (sessionId: string, text: string) => Promise<unknown>
   stop: (sessionId: string) => Promise<unknown>
+  /** Runs the stored transcript again, with no new message. */
+  retry: (sessionId: string) => Promise<unknown>
 }
 type Context = ComposerInput & {
   draft: string
@@ -19,7 +23,7 @@ type Context = ComposerInput & {
   pending: string
   error: string
 }
-type Events = { type: 'TYPE'; text: string } | { type: 'SEND' } | { type: 'STOP' } | { type: 'RESUME' }
+type Events = { type: 'TYPE'; text: string } | { type: 'SEND' } | { type: 'STOP' } | { type: 'RESUME' } | { type: 'RETRY' }
 
 /** What Resume sends: a run needs a message, and this one asks the agent to carry on. */
 export const RESUME_TEXT = 'Continue where you left off.'
@@ -31,6 +35,7 @@ export const composerMachine = setup({
   guards: { hasText: ({ context }) => context.draft.trim() !== '' },
   actors: {
     send: fromPromise<unknown, { run: ComposerInput['send']; sessionId: string; text: string }>(({ input }) => input.run(input.sessionId, input.text)),
+    retry: fromPromise<unknown, { run: ComposerInput['retry']; sessionId: string }>(({ input }) => input.run(input.sessionId)),
   },
   actions: {
     stop: ({ context }) => void context.stop(context.sessionId).catch(() => undefined),
@@ -50,6 +55,15 @@ export const composerMachine = setup({
         // Starts a new run on the saved history; the saved text is sent as the next message.
         RESUME: { target: 'sending', actions: assign({ pending: RESUME_TEXT, error: '' }) },
         SEND: { guard: 'hasText', target: 'sending', actions: assign({ pending: ({ context }) => context.draft.trim(), draft: '', error: '' }) },
+        RETRY: { target: 'retrying', actions: assign({ error: '' }) },
+      },
+    },
+    retrying: {
+      invoke: {
+        src: 'retry',
+        input: ({ context }) => ({ run: context.retry, sessionId: context.sessionId }),
+        onDone: 'idle',
+        onError: { target: 'idle', actions: assign({ error: ({ event }) => reason(event.error) }) },
       },
     },
     sending: {

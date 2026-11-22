@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createRef } from 'react'
 import { createActor } from 'xstate'
+import { activityTabsMachine } from './activityTabs'
 import { composerMachine } from './composer'
 import type { SessionEvent, SessionSubscribe } from './sessionCore'
 import { sessionStreamMachine } from './sessionStream'
@@ -15,17 +16,19 @@ const replaying = (events: SessionEvent[]): SessionSubscribe => (_id, onEvent) =
   return () => {}
 }
 
-/** The workspace is driven by two machines; a story builds them with a scripted stream. */
+/** The workspace is driven by three machines; a story builds them with a scripted stream. */
 function workspace(events: SessionEvent[]) {
   const stream = createActor(sessionStreamMachine, { input: { sessionId: 's1', subscribe: replaying(events) } }).start()
-  const composer = createActor(composerMachine, { input: { sessionId: 's1', send: () => Promise.resolve(null), stop: () => Promise.resolve(null) } }).start()
-  return { stream, composer }
+  const done = () => Promise.resolve(null)
+  const composer = createActor(composerMachine, { input: { sessionId: 's1', send: done, stop: done, retry: done } }).start()
+  const activity = createActor(activityTabsMachine).start()
+  return { stream, composer, activity }
 }
 
 const meta = {
   title: 'Session/SessionWorkspace',
   component: SessionWorkspace,
-  parameters: { docs: { description: { component: 'The expanded agent session: transcript above a pinned composer. It draws what the run stream and composer machines hold.' } } },
+  parameters: { docs: { description: { component: 'The expanded agent session: transcript above a pinned composer, and the activity pane. It draws what the run stream, composer and activity-tab machines hold.' } } },
   args: { title: 'Claude', onCollapse: () => undefined, orbRef: createRef<HTMLElement>() },
   render: (args, { loaded }) => <SessionWorkspace {...args} {...(loaded as ReturnType<typeof workspace>)} />,
 } satisfies Meta<typeof SessionWorkspace>
@@ -84,4 +87,40 @@ export const ConnectionLost: Story = {
     const stream = createActor(sessionStreamMachine, { input: { sessionId: 's1', subscribe: (_id, _onEvent, onClose) => { queueMicrotask(() => onClose(new Error('lost'))); return () => {} } } }).start()
     return { ...workspace([]), stream }
   }],
+}
+
+/** The run waits on the model: nothing streams yet and no tool runs. */
+export const WaitingOnModel: Story = {
+  args: unused,
+  loaders: [() => workspace([{ type: 'snapshot', state: 'running', items: [{ User: prompt('Which products have no photos yet?') }], partial: [], queued: [] }])],
+}
+
+/** The request could not reach the model: the message stays, with Retry. */
+export const Offline: Story = {
+  args: unused,
+  loaders: [() => workspace([
+    { type: 'snapshot', state: 'failed', items: [{ User: prompt('List the orders waiting on stock.') }], partial: [], queued: [] },
+    { type: 'error', kind: 'retryable', message: 'Could not reach OpenAI.' },
+  ])],
+}
+
+/** The connection is signed out: Sign in, then Retry. */
+export const SignedOut: Story = {
+  args: unused,
+  loaders: [() => workspace([
+    { type: 'snapshot', state: 'failed', items: [{ User: prompt('Draft the gift-card terms.') }], partial: [], queued: [] },
+    { type: 'error', kind: 'signed_out', message: 'Sign in to ChatGPT again to continue.' },
+  ])],
+}
+
+/** A long answer with paragraphs and an unbroken string wraps inside the panel. */
+export const LongMessage: Story = {
+  args: unused,
+  loaders: [() => workspace([{
+    type: 'snapshot', state: 'completed', partial: [], queued: [],
+    items: [
+      { User: prompt('Paste the tracking links for last week.') },
+      reply(`${'The carrier picked up every parcel on time except the two oversized lamps. '.repeat(8)}\n\nhttps://tracking.example/${'a1b2c3d4'.repeat(40)}\n\n${'Both lamps ship on Monday. '.repeat(4)}`),
+    ],
+  }])],
 }

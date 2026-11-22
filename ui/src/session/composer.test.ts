@@ -4,11 +4,12 @@ import { composerMachine, RESUME_TEXT } from './composer'
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-function start(overrides: { send?: (id: string, text: string) => Promise<unknown>; stop?: (id: string) => Promise<unknown> } = {}) {
+function start(overrides: { send?: (id: string, text: string) => Promise<unknown>; stop?: (id: string) => Promise<unknown>; retry?: (id: string) => Promise<unknown> } = {}) {
   const send = vi.fn(overrides.send ?? (() => Promise.resolve(null)))
   const stop = vi.fn(overrides.stop ?? (() => Promise.resolve(null)))
-  const actor = createActor(composerMachine, { input: { sessionId: 's1', send, stop } }).start()
-  return { actor, send, stop }
+  const retry = vi.fn(overrides.retry ?? (() => Promise.resolve(null)))
+  const actor = createActor(composerMachine, { input: { sessionId: 's1', send, stop, retry } }).start()
+  return { actor, send, stop, retry }
 }
 
 describe('composer', () => {
@@ -77,5 +78,29 @@ describe('composer', () => {
     expect(actor.getSnapshot().context.draft).toBe('a draft stays')
     await flush()
     expect(actor.getSnapshot().value).toBe('idle')
+  })
+
+  it('retries with no new message, keeps the draft, and reports a refusal', async () => {
+    const { actor, retry, send } = start({ retry: () => Promise.reject(new Error('The session is already running.')) })
+    actor.send({ type: 'TYPE', text: 'half-typed' })
+    actor.send({ type: 'RETRY' })
+    expect(retry).toHaveBeenCalledWith('s1')
+    expect(send).not.toHaveBeenCalled()
+    expect(actor.getSnapshot().value).toBe('retrying')
+    // A second press while the first is in flight does nothing.
+    actor.send({ type: 'RETRY' })
+    expect(retry).toHaveBeenCalledTimes(1)
+    await flush()
+    expect(actor.getSnapshot().value).toBe('idle')
+    expect(actor.getSnapshot().context.draft).toBe('half-typed')
+    expect(actor.getSnapshot().context.error).toBe('The session is already running.')
+  })
+
+  it('is ready again once a retry is accepted', async () => {
+    const { actor } = start()
+    actor.send({ type: 'RETRY' })
+    await flush()
+    expect(actor.getSnapshot().value).toBe('idle')
+    expect(actor.getSnapshot().context.error).toBe('')
   })
 })

@@ -12,6 +12,8 @@ export const createSession = (title: string) => invokeCore<SessionSummary>('crea
 export const sessionSummaries = (ids: string[]) => invokeCore<SessionSummary[]>('session_summaries', { ids })
 /** Starts a run of the session, or queues the message behind the run in flight. */
 export const sendSessionMessage = (sessionId: string, text: string) => invokeCore<null>('send_session_message', { sessionId, text })
+/** Runs the session again on its stored transcript with no new message: the way back from a failed run. */
+export const retrySession = (sessionId: string) => invokeCore<null>('retry_session', { sessionId })
 /** Stops the run in flight; what is queued behind it is cancelled. */
 export const stopSession = (sessionId: string) => invokeCore<null>('stop_session', { sessionId })
 

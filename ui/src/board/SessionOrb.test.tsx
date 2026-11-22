@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { sendSessionMessage, stopSession, subscribeSession, type SessionEvent, type SessionSummary } from '../session/sessionCore'
+import { retrySession, sendSessionMessage, stopSession, subscribeSession, type SessionEvent, type SessionSummary } from '../session/sessionCore'
 import type { connectionMachine, ConnectionAction, ConnectionView } from '../settings/connectionMachine'
 import { SessionOrb } from './SessionOrb'
 
@@ -8,6 +8,7 @@ vi.mock('../session/sessionCore', () => ({
   subscribeSession: vi.fn(() => () => {}),
   sendSessionMessage: vi.fn(() => Promise.resolve(null)),
   stopSession: vi.fn(() => Promise.resolve(null)),
+  retrySession: vi.fn(() => Promise.resolve(null)),
 }))
 vi.mock('../settings/connectionMachine', async (importOriginal) => {
   const original = await importOriginal<{ connectionMachine: typeof connectionMachine }>()
@@ -97,6 +98,7 @@ describe('session orb', () => {
       vi.mocked(subscribeSession).mockImplementation((_id, onEvent) => { emit = onEvent; return () => {} })
       vi.mocked(sendSessionMessage).mockClear()
       vi.mocked(stopSession).mockClear()
+      vi.mocked(retrySession).mockClear()
     })
 
     it('opens when the orb is activated and collapses on Escape with focus back on the orb, and the board never sees the key', async () => {
@@ -131,9 +133,9 @@ describe('session orb', () => {
       const board = vi.fn()
       window.addEventListener('keydown', board)
       await open()
-      fireEvent.keyDown(screen.getByRole('heading'), { key: 'd' })
+      fireEvent.keyDown(screen.getByRole('heading', { name: 'Ledger retry' }), { key: 'd' })
       expect(board).not.toHaveBeenCalled()
-      fireEvent.keyDown(screen.getByRole('heading'), { key: 'k', metaKey: true })
+      fireEvent.keyDown(screen.getByRole('heading', { name: 'Ledger retry' }), { key: 'k', metaKey: true })
       expect(board).toHaveBeenCalledTimes(1)
       fireEvent.click(screen.getByRole('button', { name: 'Collapse session' }))
       expect(screen.queryByRole('log')).toBeNull()
@@ -270,6 +272,76 @@ describe('session orb', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
       expect((await screen.findByRole('alert')).textContent).toContain('No model connection is available.')
       expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('hello')
+    })
+
+    it('offers Retry for a run that could not reach the model, with a hint, and Retry runs again', async () => {
+      await open()
+      events(
+        snapshot({ state: 'failed', items: [{ User: { text: 'hi', attachments: [] } }] }),
+        { type: 'error', message: 'Could not reach OpenAI.', kind: 'retryable' },
+      )
+      const alert = screen.getByRole('alert')
+      expect(alert.textContent).toContain('Could not reach OpenAI.')
+      expect(alert.textContent).toContain('Check your connection, then retry.')
+      fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }))
+      expect(retrySession).toHaveBeenCalledWith('s1')
+      expect(sendSessionMessage).not.toHaveBeenCalled()
+      // A new run clears the failure.
+      events({ type: 'state', state: 'running' })
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('offers Sign in and Retry when signed out, and no Retry for a usage limit', async () => {
+      await open()
+      events(snapshot({ state: 'failed' }), { type: 'error', message: 'Sign in to ChatGPT again to continue.', kind: 'signed_out' })
+      const alert = screen.getByRole('alert')
+      expect(within(alert).getByRole('button', { name: 'Sign in' })).toBeTruthy()
+      expect(within(alert).getByRole('button', { name: 'Retry' })).toBeTruthy()
+      fireEvent.click(within(alert).getByRole('button', { name: 'Sign in' }))
+      events({ type: 'state', state: 'running' }, { type: 'error', message: 'Limit.', kind: 'usage_limit' }, { type: 'state', state: 'failed' })
+      expect(within(screen.getByRole('alert')).queryByRole('button', { name: 'Retry' })).toBeNull()
+    })
+
+    it('says the agent is working while the run waits on the model, and not once text streams', async () => {
+      await open()
+      events(snapshot({ state: 'running', items: [{ User: { text: 'hi', attachments: [] } }] }))
+      expect(screen.getByText('Ledger retry is working…')).toBeTruthy()
+      events({ type: 'text_delta', item_id: 'm', text: 'Hel' })
+      expect(screen.queryByText('Ledger retry is working…')).toBeNull()
+      expect(screen.getByText('Hel')).toBeTruthy()
+    })
+
+    it('switches activity tabs with the arrow keys and keeps the tab when reopened', async () => {
+      await open()
+      const changes = screen.getByRole('tab', { name: 'Changes' })
+      expect(changes.getAttribute('aria-selected')).toBe('true')
+      expect(screen.getByRole('tabpanel').textContent).toContain('No changes yet')
+      changes.focus()
+      fireEvent.keyDown(changes, { key: 'ArrowRight' })
+      const context = screen.getByRole('tab', { name: 'Context' })
+      expect(context.getAttribute('aria-selected')).toBe('true')
+      expect(context.getAttribute('tabindex')).toBe('0')
+      expect(changes.getAttribute('tabindex')).toBe('-1')
+      expect(document.activeElement).toBe(context)
+      expect(screen.getByRole('tabpanel').textContent).toContain('No context attached')
+      fireEvent.keyDown(context, { key: 'Home' })
+      expect(changes.getAttribute('aria-selected')).toBe('true')
+      fireEvent.click(context)
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse session' }))
+      fireEvent.click(screen.getByRole('button', { name: /Ledger retry/ }))
+      await screen.findByRole('log', { name: 'Transcript' })
+      expect(screen.getByRole('tab', { name: 'Context' }).getAttribute('aria-selected')).toBe('true')
+    })
+
+    it('scrolls the transcript with Page Up and Page Down from the message box', async () => {
+      await open()
+      const log = screen.getByRole('log', { name: 'Transcript' })
+      const scrollBy = vi.fn()
+      Object.assign(log, { scrollBy })
+      Object.defineProperty(log, 'clientHeight', { value: 400 })
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'PageUp' })
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'PageDown' })
+      expect(scrollBy.mock.calls).toEqual([[{ top: -360 }], [{ top: 360 }]])
     })
   })
 })

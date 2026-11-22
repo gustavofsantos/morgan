@@ -1,37 +1,39 @@
 import { useActorRef, useSelector } from '@xstate/react'
-import { useCallback, useId, useRef, type KeyboardEvent, type RefObject } from 'react'
+import { memo, useCallback, useId, useMemo, useRef, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { ActorRefFrom } from 'xstate'
-import { ArrowRightIcon, MinimizeIcon, StopIcon } from '../icons'
+import { ArrowClockwiseIcon, ArrowRightIcon, MinimizeIcon, StopIcon } from '../icons'
 import { ConnectionUsageIndicator } from '../settings/ConnectionUsageIndicator'
 import { connectionMachine } from '../settings/connectionMachine'
+import { ACTIVITY_TABS, tabAfterKey, type activityTabsMachine, type ActivityTab } from './activityTabs'
 import type { composerMachine } from './composer'
 import type { AssistantItem, Prompt, SessionState, TranscriptItem } from './sessionCore'
-import type { sessionStreamMachine, SessionView } from './sessionStream'
+import type { sessionStreamMachine } from './sessionStream'
 import { transcriptScrollMachine } from './transcriptScroll'
+import { awaitingModel, pageScroll, recovery, toolOutcomes, toolStatus, type ToolStatus } from './transcriptView'
 import './session.css'
 
-const TOOL_LABEL = { running: 'Running', error: 'Failed', done: 'Done', interrupted: 'Interrupted' } as const
+const TOOL_LABEL: Record<ToolStatus, string> = { running: 'Running', error: 'Failed', done: 'Done', interrupted: 'Interrupted' }
 const RUN_LABEL: Record<SessionState, string> = { interrupted: 'Interrupted', idle: 'Ready', completed: 'Ready', running: 'Running', stopped: 'Stopped', failed: 'Failed' }
+const TAB_LABEL: Record<ActivityTab, string> = { changes: 'Changes', context: 'Context' }
+const PRIMARY_LABEL = { manage_usage: 'Manage usage', sign_in: 'Sign in', enable_plan: 'Enable plan usage' } as const
+
+type Stream = ActorRefFrom<typeof sessionStreamMachine>
+type Composer = ActorRefFrom<typeof composerMachine>
 
 type Props = {
   title: string
-  stream: ActorRefFrom<typeof sessionStreamMachine>
-  composer: ActorRefFrom<typeof composerMachine>
+  stream: Stream
+  composer: Composer
+  /** The activity pane's tab selection; it lives in the workspace machine so collapsing keeps it. */
+  activity: ActorRefFrom<typeof activityTabsMachine>
   /** Collapses the workspace and returns focus to the orb. */
   onCollapse: () => void
   /** Focus lands here when the workspace opens; the orb's button is the way back. */
   orbRef: RefObject<HTMLElement | null>
 }
 
-function toolStatus(view: SessionView, callId: string, index: number): 'running' | 'error' | 'done' | 'interrupted' {
-  if (view.tools.includes(callId)) return 'running'
-  const result = view.items.slice(index + 1).find((item): item is Extract<TranscriptItem, { ToolResult: unknown }> => 'ToolResult' in item && item.ToolResult.call_id === callId)
-  if (!result) return view.state === 'running' ? 'running' : 'interrupted'
-  return 'Error' in result.ToolResult.outcome ? 'error' : 'done'
-}
-
-function Assistant({ item, name }: { item: AssistantItem; name: string }) {
+const Assistant = ({ item, name }: { item: AssistantItem; name: string }) => {
   if ('Text' in item) {
     return (
       <article className="agent-message">
@@ -57,23 +59,75 @@ function Message({ prompt, tag }: { prompt: Prompt; tag?: 'queued' | 'cancelled'
 }
 
 /**
- * Keys for a list that only grows at its end, where a position names an entry for good. A queue
- * shrinks at its head, so there the key is the text and how many equal messages came before it.
+ * One stored item. Memoized: an item never changes once stored and a call's status changes rarely,
+ * so a streamed frame re-renders none of the rows above it.
  */
-function keyed<T>(list: readonly T[], kind: 'item' | 'queued' | 'cancelled') {
-  const seen = new Map<string, number>()
-  return list.map((item, index) => {
-    if (kind === 'item') return { key: `${kind}-${index}`, item, index }
-    const text = (item as Prompt).text
-    const count = seen.get(text) ?? 0
-    seen.set(text, count + 1)
-    return { key: `${kind}-${count}-${text}`, item, index }
+const Row = memo(function Row({ item, name, status }: { item: TranscriptItem; name: string; status: ToolStatus | null }) {
+  if ('User' in item) return <Message prompt={item.User} />
+  if ('Assistant' in item) {
+    if ('ToolCall' in item.Assistant && status) {
+      return (
+        <div className="agent-tool">
+          <code>{item.Assistant.ToolCall.name}</code>
+          <span data-outcome={status}>{TOOL_LABEL[status]}</span>
+        </div>
+      )
+    }
+    return <Assistant item={item.Assistant} name={name} />
+  }
+  if ('Notice' in item) return <p className="agent-notice">{item.Notice}</p>
+  return null
+})
+
+/** The stored items. Re-renders when an item lands or a tool starts or ends, not on each delta. */
+function Items({ stream, name }: { stream: Stream; name: string }) {
+  const items = useSelector(stream, (snapshot) => snapshot.context.view.items)
+  const running = useSelector(stream, (snapshot) => snapshot.context.view.tools)
+  const state = useSelector(stream, (snapshot) => snapshot.context.view.state)
+  const outcomes = useMemo(() => toolOutcomes(items), [items])
+  return items.map((item, index) => {
+    const call = 'Assistant' in item && 'ToolCall' in item.Assistant ? item.Assistant.ToolCall.id : null
+    const status = call === null ? null : toolStatus(call, outcomes, running, state)
+    // Items only grow at the end, so a position names an item for good.
+    return <Row key={`item-${index}`} item={item} name={name} status={status} />
   })
 }
 
-function Transcript({ view, name }: { view: SessionView; name: string }) {
-  const streaming = Object.entries(view.partial)
-  const empty = view.items.length === 0 && streaming.length === 0 && view.queued.length === 0 && view.cancelled.length === 0
+/**
+ * Keys for a queue, which shrinks at its head: the text and how many equal messages came before it.
+ */
+function keyedPrompts(list: readonly Prompt[], kind: 'queued' | 'cancelled') {
+  const seen = new Map<string, number>()
+  return list.map((prompt) => {
+    const count = seen.get(prompt.text) ?? 0
+    seen.set(prompt.text, count + 1)
+    return { key: `${kind}-${count}-${prompt.text}`, prompt }
+  })
+}
+
+/** What is still moving: streamed text, the wait for the model, and the queue. Re-renders per frame. */
+function Tail({ stream, name }: { stream: Stream; name: string }) {
+  const partial = useSelector(stream, (snapshot) => snapshot.context.view.partial)
+  const queued = useSelector(stream, (snapshot) => snapshot.context.view.queued)
+  const cancelled = useSelector(stream, (snapshot) => snapshot.context.view.cancelled)
+  const waiting = useSelector(stream, (snapshot) => awaitingModel(snapshot.context.view))
+  return (
+    <>
+      {Object.entries(partial).map(([id, text]) => (
+        <article key={id} className="agent-message">
+          <header><strong>{name}</strong></header>
+          <p className="agent-streaming">{text}</p>
+        </article>
+      ))}
+      {waiting && <p className="agent-pending">{name} is working…</p>}
+      {keyedPrompts(queued, 'queued').map(({ key, prompt }) => <Message key={key} prompt={prompt} tag="queued" />)}
+      {keyedPrompts(cancelled, 'cancelled').map(({ key, prompt }) => <Message key={key} prompt={prompt} tag="cancelled" />)}
+    </>
+  )
+}
+
+function Transcript({ stream, name }: { stream: Stream; name: string }) {
+  const empty = useSelector(stream, ({ context: { view } }) => view.items.length === 0 && Object.keys(view.partial).length === 0 && view.queued.length === 0 && view.cancelled.length === 0 && view.state !== 'running')
   if (empty) {
     return (
       <div className="agent-empty">
@@ -84,63 +138,140 @@ function Transcript({ view, name }: { view: SessionView; name: string }) {
   }
   return (
     <>
-      {keyed(view.items, 'item').map(({ key, item, index }) => {
-        if ('User' in item) return <Message key={key} prompt={item.User} />
-        if ('Assistant' in item) {
-          if ('ToolCall' in item.Assistant) {
-            const call = item.Assistant.ToolCall
-            const status = toolStatus(view, call.id, index)
-            return (
-              <div key={key} className="agent-tool">
-                <code>{call.name}</code>
-                <span data-outcome={status}>{TOOL_LABEL[status]}</span>
-              </div>
-            )
-          }
-          return <Assistant key={key} item={item.Assistant} name={name} />
-        }
-        if ('Notice' in item) return <p key={key} className="agent-notice">{item.Notice}</p>
-        return null
-      })}
-      {streaming.map(([id, text]) => (
-        <article key={id} className="agent-message">
-          <header><strong>{name}</strong></header>
-          <p className="agent-streaming">{text}</p>
-        </article>
-      ))}
-      {keyed(view.queued, 'queued').map(({ key, item }) => <Message key={key} prompt={item} tag="queued" />)}
-      {keyed(view.cancelled, 'cancelled').map(({ key, item }) => <Message key={key} prompt={item} tag="cancelled" />)}
+      <Items stream={stream} name={name} />
+      <Tail stream={stream} name={name} />
     </>
   )
 }
 
+/** The run's ending, when it needs the reader: interrupted, a lost stream, or a failure with its way out. */
+function Alerts({ stream, composer, connection }: { stream: Stream; composer: Composer; connection: ActorRefFrom<typeof connectionMachine> }) {
+  const state = useSelector(stream, (snapshot) => snapshot.context.view.state)
+  const error = useSelector(stream, (snapshot) => snapshot.context.view.error)
+  const closed = useSelector(stream, (snapshot) => snapshot.context.view.closed)
+  const busy = useSelector(composer, (snapshot) => !snapshot.matches('idle'))
+  const usage = useSelector(connection, (snapshot) => snapshot.context.view?.usage ?? null)
+  const way = recovery(error?.kind ?? null)
+  const retry = way.retry && state === 'failed'
+  return (
+    <>
+      {state === 'interrupted' && (
+        <p className="agent-alert" data-kind="interrupted">
+          <span>Morgan closed while this session was running. It has not resumed.</span>
+          <button type="button" className="agent-secondary agent-resume" disabled={busy} onClick={() => composer.send({ type: 'RESUME' })}>Resume</button>
+        </p>
+      )}
+      {closed && <p className="agent-alert" role="alert" data-kind="failure">Lost the connection to this session's updates. Close the app and open it again to reconnect.</p>}
+      {error && (
+        <div className="agent-alert" role="alert" data-kind={error.kind === 'usage_limit' ? 'limit' : 'failure'}>
+          {way.primary === 'manage_usage' && usage && (
+            <a href={usage.url} onClick={(event) => { event.preventDefault(); connection.send({ type: 'REQUEST', action: 'manage_usage' }) }}>Manage usage</a>
+          )}
+          <span className="agent-alert-text">
+            {error.message}
+            {way.hint && <span className="agent-alert-hint"> {way.hint}</span>}
+          </span>
+          <span className="agent-alert-actions">
+            {(way.primary === 'sign_in' || way.primary === 'enable_plan') && (
+              <button type="button" className="agent-secondary agent-resume" onClick={() => way.primary && way.primary !== 'manage_usage' && connection.send({ type: 'REQUEST', action: way.primary })}>
+                {PRIMARY_LABEL[way.primary]}
+              </button>
+            )}
+            {retry && (
+              <button type="button" className="agent-secondary agent-retry" disabled={busy} onClick={() => composer.send({ type: 'RETRY' })}>
+                <ArrowClockwiseIcon size={14} /> Retry
+              </button>
+            )}
+          </span>
+        </div>
+      )}
+    </>
+  )
+}
+
+/** Changes and Context, as tabs. The panels fill in with #65 and #67; until then they say what will show. */
+function Activity({ activity, headingId }: { activity: Props['activity']; headingId: string }) {
+  const tab = useSelector(activity, (snapshot) => snapshot.context.tab)
+  const prefix = useId()
+  const tabId = (name: ActivityTab) => `${prefix}-tab-${name}`
+  const panelId = (name: ActivityTab) => `${prefix}-panel-${name}`
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const next = tabAfterKey(tab, event.key)
+    if (!next) return
+    event.preventDefault()
+    activity.send({ type: 'KEY', key: event.key })
+    document.getElementById(tabId(next))?.focus()
+  }
+  return (
+    <aside className="agent-inspector" aria-labelledby={headingId}>
+      <header className="agent-pane-header"><h2 id={headingId}>Activity</h2></header>
+      <div className="agent-tabs" role="tablist" aria-label="Activity views">
+        {ACTIVITY_TABS.map((name) => (
+          <button
+            key={name}
+            type="button"
+            role="tab"
+            id={tabId(name)}
+            aria-controls={panelId(name)}
+            aria-selected={tab === name}
+            tabIndex={tab === name ? 0 : -1}
+            onClick={() => activity.send({ type: 'SELECT', tab: name })}
+            onKeyDown={onKeyDown}
+          >
+            {TAB_LABEL[name]}
+          </button>
+        ))}
+      </div>
+      {ACTIVITY_TABS.map((name) => (
+        <section key={name} id={panelId(name)} className="agent-inspector-panel" role="tabpanel" aria-labelledby={tabId(name)} hidden={tab !== name} tabIndex={0}>
+          {name === 'changes' ? (
+            <div className="agent-empty">
+              <strong>No changes yet</strong>
+              <p>Edits this session makes to boards and documents show here, turn by turn.</p>
+            </div>
+          ) : (
+            <div className="agent-empty">
+              <strong>No context attached</strong>
+              <p>Nodes you attach to a message show here.</p>
+            </div>
+          )}
+        </section>
+      ))}
+    </aside>
+  )
+}
+
 /**
- * The expanded session: the transcript above a pinned composer. It draws what the run stream and the
- * composer machine hold; both live in the orb's workspace machine, so collapsing loses nothing.
+ * The expanded session: the transcript above a pinned composer, and the activity pane. It draws
+ * what the run stream and the composer machine hold; both live in the orb's workspace machine, so
+ * collapsing loses nothing. Each part selects only what it shows, so a streamed frame re-renders
+ * the tail of the transcript and not the items above it.
  */
-export function SessionWorkspace({ title, stream, composer, onCollapse, orbRef }: Props) {
-  const view = useSelector(stream, (snapshot) => snapshot.context.view)
+export function SessionWorkspace({ title, stream, composer, activity, onCollapse, orbRef }: Props) {
+  const state = useSelector(stream, (snapshot) => snapshot.context.view.state) ?? 'idle'
   const draft = useSelector(composer, (snapshot) => snapshot.context.draft)
   const sending = useSelector(composer, (snapshot) => snapshot.matches('sending'))
   const sendError = useSelector(composer, (snapshot) => snapshot.context.error)
   const connection = useActorRef(connectionMachine)
   const usage = useSelector(connection, (snapshot) => snapshot.context.view?.usage ?? null)
   const scroll = useActorRef(transcriptScrollMachine)
-  const scrollerRef = useCallback((scroller: HTMLDivElement | null) => {
-    if (!scroller) return undefined
-    scroll.send({ type: 'ATTACH', scroller })
-    return () => scroll.send({ type: 'DETACH' })
+  const scroller = useRef<HTMLDivElement | null>(null)
+  const scrollerRef = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return undefined
+    scroller.current = element
+    scroll.send({ type: 'ATTACH', scroller: element })
+    return () => {
+      scroller.current = null
+      scroll.send({ type: 'DETACH' })
+    }
   }, [scroll])
   const headingId = useId()
+  const activityId = useId()
   const promptId = useId()
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const headingRef = useCallback((heading: HTMLElement | null) => heading?.focus({ preventScroll: true }), [])
 
-  const state = view.state ?? 'idle'
   const running = state === 'running'
-  // The core words the error; the kind only chooses what to offer. Manage usage comes from the connection.
-  const error = view.error?.message ?? null
-  const offerUsage = view.error?.kind === 'usage_limit' && usage !== null
   const manage = () => connection.send({ type: 'REQUEST', action: 'manage_usage' })
   const send = () => composer.send({ type: 'SEND' })
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -168,61 +299,58 @@ export function SessionWorkspace({ title, stream, composer, onCollapse, orbRef }
           <MinimizeIcon size={16} />
         </button>
       </header>
-      <section className="agent-conversation" aria-label="Conversation">
-        <div className="agent-transcript" ref={scrollerRef} role="log" aria-label="Transcript">
-          <div>
-            <Transcript view={view} name={title} />
-            {state === 'interrupted' && (
-              <p className="agent-alert" data-kind="interrupted">
-                <span>Morgan closed while this session was running. It has not resumed.</span>
-                <button type="button" className="agent-secondary agent-resume" disabled={sending} onClick={() => composer.send({ type: 'RESUME' })}>Resume</button>
-              </p>
-            )}
-            {view.closed && <p className="agent-alert" role="alert" data-kind="failure">Lost the connection to this session's updates. Close the app and open it again to reconnect.</p>}
-            {error && (
-              <p className="agent-alert" role="alert" data-kind={view.error?.kind === 'usage_limit' ? 'limit' : 'failure'}>
-                {offerUsage && <a href={usage.url} onClick={(event) => { event.preventDefault(); manage() }}>Manage usage</a>}
-                <span>{error}</span>
-              </p>
-            )}
-          </div>
-        </div>
-        <form className="agent-composer" onSubmit={(event) => { event.preventDefault(); send(); inputRef.current?.focus() }}>
-          <div className="agent-composer-box">
-            <label className="agent-sr-only" htmlFor={promptId}>Message {title}</label>
-            <textarea
-              id={promptId}
-              ref={inputRef}
-              rows={2}
-              placeholder={`Message ${title}…`}
-              value={draft}
-              onChange={(event) => composer.send({ type: 'TYPE', text: event.target.value })}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) {
-                  event.preventDefault()
-                  send()
-                }
-              }}
-            />
-            <div className="agent-composer-actions">
-              {running && (
-                <button type="button" className="agent-secondary" onClick={() => { composer.send({ type: 'STOP' }); inputRef.current?.focus() }}>
-                  <StopIcon size={14} /> Stop run
-                </button>
-              )}
-              <button type="submit" className="agent-send" aria-label="Send message" title="Send message (Ctrl or Cmd + Enter)" disabled={sending || draft.trim() === ''}>
-                <ArrowRightIcon size={16} />
-              </button>
+      <div className="agent-body">
+        <section className="agent-conversation" aria-label="Conversation">
+          <div className="agent-transcript" ref={scrollerRef} role="log" aria-label="Transcript">
+            <div>
+              <Transcript stream={stream} name={title} />
+              <Alerts stream={stream} composer={composer} connection={connection} />
             </div>
           </div>
-          <div className="agent-composer-meta">
-            <span className={sendError ? 'agent-composer-error' : undefined} role={sendError ? 'alert' : undefined}>
-              {sendError || (running ? 'Follow-ups are queued while the agent runs.' : 'Ctrl or Cmd + Enter to send')}
-            </span>
-            {usage && <ConnectionUsageIndicator usage={usage} onManage={manage} />}
-          </div>
-        </form>
-      </section>
+          <form className="agent-composer" onSubmit={(event) => { event.preventDefault(); send(); inputRef.current?.focus() }}>
+            <div className="agent-composer-box">
+              <label className="agent-sr-only" htmlFor={promptId}>Message {title}</label>
+              <textarea
+                id={promptId}
+                ref={inputRef}
+                rows={2}
+                placeholder={`Message ${title}…`}
+                value={draft}
+                onChange={(event) => composer.send({ type: 'TYPE', text: event.target.value })}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) {
+                    event.preventDefault()
+                    send()
+                  }
+                  // The transcript is not a tab stop; Page Up and Page Down scroll it from the message box.
+                  const page = pageScroll(event.key, scroller.current)
+                  if (page !== null) {
+                    event.preventDefault()
+                    scroller.current?.scrollBy({ top: page })
+                  }
+                }}
+              />
+              <div className="agent-composer-actions">
+                {running && (
+                  <button type="button" className="agent-secondary" onClick={() => { composer.send({ type: 'STOP' }); inputRef.current?.focus() }}>
+                    <StopIcon size={14} /> Stop run
+                  </button>
+                )}
+                <button type="submit" className="agent-send" aria-label="Send message" title="Send message (Ctrl or Cmd + Enter)" disabled={sending || draft.trim() === ''}>
+                  <ArrowRightIcon size={16} />
+                </button>
+              </div>
+            </div>
+            <div className="agent-composer-meta">
+              <span className={sendError ? 'agent-composer-error' : undefined} role={sendError ? 'alert' : undefined}>
+                {sendError || (running ? 'Follow-ups are queued while the agent runs.' : 'Ctrl or Cmd + Enter to send')}
+              </span>
+              {usage && <ConnectionUsageIndicator usage={usage} onManage={manage} />}
+            </div>
+          </form>
+        </section>
+        <Activity activity={activity} headingId={activityId} />
+      </div>
     </section>,
     document.body,
   )

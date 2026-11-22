@@ -37,6 +37,15 @@ describe('session workspace', () => {
     expect(actor.getSnapshot().children['composer']?.getSnapshot().context.draft).toBe('half-typed')
   })
 
+  it('keeps the selected activity tab across collapsing and reopening', () => {
+    const { actor } = start()
+    actor.send({ type: 'OPEN' })
+    actor.getSnapshot().children['activity']?.send({ type: 'KEY', key: 'ArrowRight' })
+    actor.send({ type: 'CLOSE' })
+    actor.send({ type: 'OPEN' })
+    expect(actor.getSnapshot().children['activity']?.getSnapshot().context.tab).toBe('context')
+  })
+
   it('keeps following the run while collapsed', () => {
     const { actor, emit } = start()
     actor.send({ type: 'OPEN' })
