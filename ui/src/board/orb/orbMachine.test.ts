@@ -1,14 +1,13 @@
 import { createActor } from 'xstate'
 import { describe, expect, it, vi } from 'vitest'
 import type { OrbHub } from './orbHub'
-import { orbMachine, readOrbView } from './orbMachine'
+import { orbMachine } from './orbMachine'
 
 function node() {
   const button = document.createElement('button')
   button.className = 'node node--session'
   button.dataset['run'] = 'idle'
   const orb = document.createElement('span')
-  orb.style.setProperty('--orb-ink', ' #123456 ')
   const canvas = document.createElement('canvas')
   orb.append(canvas)
   button.append(orb)
@@ -19,7 +18,7 @@ function node() {
 function fakeHub(ready: () => Promise<void>) {
   const handle = { refresh: vi.fn(), dispose: vi.fn() }
   const readyMock = vi.fn(ready)
-  const register = vi.fn((_canvas: HTMLCanvasElement) => handle)
+  const register = vi.fn((_canvas: HTMLCanvasElement, _isRunning: () => boolean) => handle)
   const hub = { ready: readyMock, register } as unknown as OrbHub
   return { hub, handle, register }
 }
@@ -42,18 +41,18 @@ describe('orb machine', () => {
     expect(handle.dispose).toHaveBeenCalled()
   })
 
-  it('redraws when the node reports a run or selection change', async () => {
-    const { hub, handle } = fakeHub(() => Promise.resolve())
+  it('reads the session run state and refreshes when it changes', async () => {
+    const { hub, handle, register } = fakeHub(() => Promise.resolve())
     const { button, canvas } = node()
     const actor = createActor(orbMachine, { input: { hub } }).start()
     actor.send({ type: 'ATTACH', canvas })
     await settle()
+    const isRunning = register.mock.calls[0][1]
+    expect(isRunning()).toBe(false)
     button.dataset['run'] = 'running'
     await settle()
+    expect(isRunning()).toBe(true)
     expect(handle.refresh).toHaveBeenCalledTimes(1)
-    button.setAttribute('data-selected', '')
-    await settle()
-    expect(handle.refresh).toHaveBeenCalledTimes(2)
     actor.stop()
   })
 
@@ -80,19 +79,5 @@ describe('orb machine', () => {
     await settle()
     expect(actor.getSnapshot().value).toBe('idle')
     expect(register).not.toHaveBeenCalled()
-  })
-})
-
-describe('reading an orb', () => {
-  it('takes run and selection from the node and colours from the orb element', () => {
-    const { button, canvas } = node()
-    expect(readOrbView(canvas)).toMatchObject({ running: false, selected: false, ink: '#123456', surface: '#ffffff' })
-    button.dataset['run'] = 'running'
-    button.setAttribute('data-selected', '')
-    expect(readOrbView(canvas)).toMatchObject({ running: true, selected: true })
-  })
-
-  it('reads a canvas outside a session node as still and unselected', () => {
-    expect(readOrbView(document.createElement('canvas'))).toMatchObject({ running: false, selected: false })
   })
 })

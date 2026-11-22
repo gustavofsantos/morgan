@@ -1,8 +1,6 @@
 import type { MotionValue } from 'motion/react'
 import { describe, expect, it, vi } from 'vitest'
-import { createOrbHub, type OrbFrame, type OrbHubDeps, type OrbView } from './orbHub'
-
-const view = (patch: Partial<OrbView> = {}): OrbView => ({ running: false, selected: false, ink: '#000', surface: '#fff', wash: '#eee', ...patch })
+import { createOrbHub, type OrbFrame, type OrbHubDeps } from './orbHub'
 
 function setup(options: { reduced?: boolean; hidden?: boolean; loadFails?: boolean } = {}) {
   const frames: OrbFrame[] = []
@@ -29,15 +27,16 @@ function setup(options: { reduced?: boolean; hidden?: boolean; loadFails?: boole
     devicePixelRatio: () => 1,
   }
   const drawImage = vi.fn()
-  const canvas = { width: 0, height: 0, getContext: () => ({ drawImage }) } as unknown as HTMLCanvasElement
-  let current = view()
+  const clearRect = vi.fn()
+  const canvas = { width: 0, height: 0, getContext: () => ({ drawImage, clearRect }) } as unknown as HTMLCanvasElement
+  let running = false
   const hub = createOrbHub(deps)
   const frame = (time: number) => {
     const callback = pending
     pending = null
     callback?.(time)
   }
-  return { hub, gl, frames, canvas, drawImage, state, listeners, eases, stops, frame, isPending: () => pending !== null, set: (next: OrbView) => { current = next }, read: () => current }
+  return { hub, gl, frames, canvas, drawImage, clearRect, state, listeners, eases, stops, frame, isPending: () => pending !== null, setRunning: (next: boolean) => { running = next }, read: () => running }
 }
 
 async function registered(options?: Parameters<typeof setup>[0]) {
@@ -51,7 +50,8 @@ describe('orb hub', () => {
   it('paints a still frame at once, sized for the screen, then stops asking for frames', async () => {
     const t = await registered()
     expect(t.frames).toHaveLength(1)
-    expect(t.frames[0]).toMatchObject({ size: 82, energy: 0, phase: expect.any(Number) })
+    expect(t.frames[0]).toMatchObject({ size: 82, energy: 0, phase: 0 })
+    expect(t.clearRect).toHaveBeenCalledWith(0, 0, 82, 82)
     expect(t.drawImage).toHaveBeenCalledTimes(1)
     t.frame(16) // the dirty repaint
     t.frame(32)
@@ -60,7 +60,7 @@ describe('orb hub', () => {
 
   it('eases a running orb in, keeps its phase moving, and settles when the run ends', async () => {
     const t = await registered()
-    t.set(view({ running: true }))
+    t.setRunning(true)
     t.handle.refresh()
     expect(t.eases.at(-1)?.target).toBe(1)
     t.frame(16)
@@ -73,7 +73,7 @@ describe('orb hub', () => {
     expect(t.frames.at(-1)?.phase).toBeGreaterThan(before)
     expect(t.isPending()).toBe(true)
 
-    t.set(view({ running: false }))
+    t.setRunning(false)
     t.handle.refresh()
     expect(t.eases.at(-1)?.target).toBe(0)
     t.frame(80)
@@ -88,7 +88,7 @@ describe('orb hub', () => {
 
   it('stays still with reduced motion, and follows the setting when it changes', async () => {
     const t = await registered({ reduced: true })
-    t.set(view({ running: true }))
+    t.setRunning(true)
     t.handle.refresh()
     t.frame(16)
     t.frame(32)
@@ -103,7 +103,7 @@ describe('orb hub', () => {
 
   it('draws nothing while the tab is hidden, and resumes when it shows', async () => {
     const t = await registered()
-    t.set(view({ running: true }))
+    t.setRunning(true)
     t.handle.refresh()
     t.state.hidden = true
     t.listeners.tab()
@@ -124,7 +124,7 @@ describe('orb hub', () => {
   it('does not draw an orb that is off screen until it returns', async () => {
     const t = await registered()
     t.listeners.visible(false)
-    t.set(view({ selected: true }))
+    t.setRunning(true)
     t.handle.refresh()
     const drawn = t.frames.length
     t.frame(16)
@@ -132,12 +132,11 @@ describe('orb hub', () => {
     t.listeners.visible(true)
     t.frame(32)
     expect(t.frames.length).toBeGreaterThan(drawn)
-    expect(t.frames.at(-1)?.selected).toBe(true)
   })
 
   it('stops everything when the last orb goes, and frees the scene on release', async () => {
     const t = await registered()
-    t.set(view({ running: true }))
+    t.setRunning(true)
     t.handle.refresh()
     t.handle.dispose()
     expect(t.hub.orbCount).toBe(0)

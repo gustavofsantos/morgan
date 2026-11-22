@@ -5,6 +5,7 @@
 //
 // A story seeds it with `parameters: { core: { boards: [] } }`; the preview resets it per story.
 import type { BoardInfo } from '../board/core'
+import type { SessionSummary } from '../session/sessionCore'
 import type { ActiveWriter, BlockConflict } from '../session/changesCore'
 import type { KnowledgeItem, KnowledgeQuery } from '../knowledge/knowledgeCore'
 import type { SettingsState, SettingsUpdate } from '../settings/core'
@@ -25,6 +26,7 @@ export type FakeCoreSeed = {
   settings?: SettingsState
   /** Blocks and nodes agents are writing to now (the editing marks). */
   writers?: ActiveWriter[]
+  sessions?: SessionSummary[]
   /** Conflict cards, by doc id. */
   conflicts?: BlockConflict[]
 }
@@ -90,6 +92,7 @@ export function sampleSeed(now = Date.now()): Required<FakeCoreSeed> {
     settings: defaultSettings(),
     writers: [],
     conflicts: [],
+    sessions: [],
   }
 }
 
@@ -241,8 +244,7 @@ const handlers: Record<string, Handler> = {
   read_settings: () => store.settings,
   update_settings: ({ update }) => updateSettings(update as SettingsUpdate),
   poll_settings: ({ revision }) => (store.settings.revision === revision ? null : store.settings),
-  // Sessions: the list is empty here; a session story drives the stream itself.
-  session_summaries: () => [],
+  session_summaries: ({ ids }) => store.sessions.filter((session) => Array.isArray(ids) && ids.includes(session.id)),
   session_turns: () => [],
   turn_changes: ({ sessionId, turn }) => ({ session_id: text(sessionId), turn: Number(turn), items: [] }),
   revert_turn: ({ sessionId, turn }) => ({ session_id: text(sessionId), turn: Number(turn), reverted: [], skipped: [] }),

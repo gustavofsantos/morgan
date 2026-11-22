@@ -46,3 +46,22 @@ export const AgentWriting: Story = {
     },
   },
 }
+
+/** Two session nodes show the resting Fold and its live surface deformation. */
+export const AgentOrbs: Story = {
+  args: { replicas: unused },
+  loaders: [async () => {
+    const replicas = await sampleBoard({ includeContent: false })
+    replicas.createSessionNode('stock-check', 220, 200)
+    replicas.createSessionNode('product-copy', 410, 200)
+    return { replicas }
+  }],
+  parameters: {
+    core: {
+      sessions: [
+        { id: 'stock-check', title: 'Stock check', state: 'running' },
+        { id: 'product-copy', title: 'Product copy', state: 'idle' },
+      ],
+    },
+  },
+}

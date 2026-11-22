@@ -7,15 +7,11 @@
 // - Reduced motion, an idle run and a hidden tab draw one still frame and stop.
 import { motionValue, type MotionValue } from 'motion/react'
 
-/** What the scene draws for one orb. Colours are CSS colour strings. */
+/** The size and motion of a single orb frame. */
 export type OrbFrame = {
   size: number
   phase: number
   energy: number
-  selected: boolean
-  ink: string
-  surface: string
-  wash: string
 }
 
 export type GlOrb = {
@@ -23,9 +19,6 @@ export type GlOrb = {
   render(frame: OrbFrame): CanvasImageSource
   dispose(): void
 }
-
-/** What an orb looks like right now, read from the DOM when it changes. */
-export type OrbView = { running: boolean; selected: boolean; ink: string; surface: string; wash: string }
 
 export type OrbHandle = { refresh(): void; dispose(): void }
 
@@ -47,7 +40,7 @@ export type OrbHubDeps = {
 type Orb = {
   canvas: HTMLCanvasElement
   context: CanvasRenderingContext2D
-  read: () => OrbView
+  isRunning: () => boolean
   energy: MotionValue<number>
   phase: number
   visible: boolean
@@ -59,7 +52,6 @@ type Orb = {
 
 const SIZE_CSS_PX = 82
 const MAX_DPR = 2
-const PHASE_SPEED = 1.1
 
 export function createOrbHub(deps: OrbHubDeps) {
   const orbs = new Set<Orb>()
@@ -77,15 +69,15 @@ export function createOrbHub(deps: OrbHubDeps) {
 
   const draw = (orb: Orb, dt: number) => {
     if (!gl) return
-    const view = orb.read()
     const energy = orb.energy.get()
-    orb.phase += dt * energy * PHASE_SPEED
+    orb.phase += dt * energy
     const size = Math.round(SIZE_CSS_PX * Math.min(deps.devicePixelRatio(), MAX_DPR))
     if (orb.canvas.width !== size) {
       orb.canvas.width = size
       orb.canvas.height = size
     }
-    const source = gl.render({ size, phase: orb.phase, energy, selected: view.selected, ink: view.ink, surface: view.surface, wash: view.wash })
+    const source = gl.render({ size, phase: orb.phase, energy })
+    orb.context.clearRect(0, 0, size, size)
     orb.context.drawImage(source, 0, 0, size, size)
     orb.dirty = false
   }
@@ -109,8 +101,7 @@ export function createOrbHub(deps: OrbHubDeps) {
   }
 
   const retarget = (orb: Orb) => {
-    const view = orb.read()
-    const target = view.running && !deps.reducedMotion() ? 1 : 0
+    const target = orb.isRunning() && !deps.reducedMotion() ? 1 : 0
     orb.stopEase()
     orb.dirty = true
     if (target === orb.energy.get()) {
@@ -146,12 +137,12 @@ export function createOrbHub(deps: OrbHubDeps) {
     /** Loads the scene once. Rejects when WebGL or three.js cannot load. */
     ready,
 
-    /** Starts drawing `canvas`. Call after `ready()` resolved. `read` is called on each draw. */
-    register(canvas: HTMLCanvasElement, read: () => OrbView): OrbHandle {
+    /** Starts drawing `canvas`. Call after `ready()` resolved. `isRunning` is read on refresh. */
+    register(canvas: HTMLCanvasElement, isRunning: () => boolean): OrbHandle {
       const context = canvas.getContext('2d')
       if (!context) throw new Error('A 2D canvas is not available')
       const orb: Orb = {
-        canvas, context, read, energy: motionValue(0), phase: Math.random() * 6, visible: true, moving: false, dirty: true,
+        canvas, context, isRunning, energy: motionValue(0), phase: 0, visible: true, moving: false, dirty: true,
         stopEase: () => {}, stopWatch: () => {},
       }
       orb.stopWatch = deps.watchVisible(canvas, (visible) => {

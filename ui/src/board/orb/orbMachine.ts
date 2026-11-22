@@ -4,27 +4,12 @@
 //   idle ─ATTACH→ loading ─(scene ready)→ live ─DETACH→ idle
 //                    └─(no WebGL, load failed)→ failed ─DETACH→ idle
 //
-// What the orb looks like (running, selected, colours) is read from the DOM, which React already
-// renders from the board, so the machine watches the node's attributes instead of taking props.
+// React puts the run state on the node. The machine observes that attribute to drive motion.
 import { assign, fromCallback, fromPromise, setup } from 'xstate'
-import type { OrbHub, OrbView } from './orbHub'
+import type { OrbHub } from './orbHub'
 
 type Context = { hub: OrbHub; canvas: HTMLCanvasElement | null }
 type Events = { type: 'ATTACH'; canvas: HTMLCanvasElement } | { type: 'DETACH' }
-
-/** Reads an orb's look from its node button and the orb element's custom properties. */
-export function readOrbView(canvas: HTMLCanvasElement): OrbView {
-  const node = canvas.closest<HTMLElement>('.node--session')
-  const style = getComputedStyle(canvas.parentElement ?? canvas)
-  const color = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback
-  return {
-    running: node?.dataset['run'] === 'running',
-    selected: node?.hasAttribute('data-selected') ?? false,
-    ink: color('--orb-ink', '#52525b'),
-    surface: color('--orb-surface', '#ffffff'),
-    wash: color('--orb-wash', '#f5f7fe'),
-  }
-}
 
 export const orbMachine = setup({
   types: { context: {} as Context, events: {} as Events, input: {} as { hub: OrbHub } },
@@ -33,11 +18,10 @@ export const orbMachine = setup({
     draw: fromCallback<{ type: 'UNUSED' }, Context>(({ input }) => {
       const canvas = input.canvas
       if (!canvas) return undefined
-      const handle = input.hub.register(canvas, () => readOrbView(canvas))
-      // The node button carries `data-run` and `data-selected`; either changing redraws the orb.
-      const node = canvas.closest('.node--session')
+      const node = canvas.closest<HTMLElement>('.node--session')
+      const handle = input.hub.register(canvas, () => node?.dataset['run'] === 'running')
       const observer = new MutationObserver(() => handle.refresh())
-      if (node) observer.observe(node, { attributes: true, attributeFilter: ['data-run', 'data-selected'] })
+      if (node) observer.observe(node, { attributes: true, attributeFilter: ['data-run'] })
       return () => {
         observer.disconnect()
         handle.dispose()

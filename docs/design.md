@@ -294,14 +294,13 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
 - The sphere stays at its board position in both views. Its selection uses the `accent` border
   and halo. A caption gives the session name and run state. Running uses the `warn-dot` and
   the label “Running.” Ready and Stopped use their own labels.
-- While the agent runs, layers inside the orb slowly expand and drift. The motion eases to rest
-  when the run ends, rather than freezing. With reduced motion enabled, the orb stays still.
-  On the board the orb is a lazily loaded three.js scene (`board/orb/`): one shared WebGL
-  context draws every orb with a single fragment shader, and each orb copies its frame into its
-  own 2D canvas. Motion eases the orb's `energy` between 0 and 1 and the shader phase advances
-  with it. One frame loop runs only while an orb is on screen and moving; an idle, Ready or
-  Stopped orb, a hidden tab and reduced motion draw one still frame. If WebGL 2 or three.js
-  cannot load, the CSS orb of `session.css` stays.
+- The board uses Fold, a rounded blue ceramic orb with pleats. While the agent runs, the pleats
+  travel and deepen across one continuous surface. They ease to rest when the run ends.
+  The orb shares its model and lighting with Storybook's Orb Studio. The lazily loaded Three.js
+  scene (`board/orb/`) draws every session orb with one shared WebGL context. Motion eases the
+  orb's energy between 0 and 1, and the deformation phase advances with it. The frame loop runs
+  only while a visible orb is moving. Reduced motion shows a still orb, and CSS renders a still
+  fallback when WebGL 2 is unavailable.
 - **Built (M3.2):** the workspace is a fixed panel over the board (`session/SessionWorkspace.tsx`):
   header (name, run status, collapse), transcript (`role="log"`, pinned to the bottom only while the
   reader is there), composer with Stop run, Send and the plan indicator from the connection, and the

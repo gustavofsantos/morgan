@@ -44,12 +44,12 @@ function contentDoc(node: SampleNode): A.Doc<ContentDoc> {
 }
 
 /** The sample board's replicas. Waits for the Automerge WASM, as opening a board does. */
-export async function sampleBoard(): Promise<BoardReplicas> {
+export async function sampleBoard({ includeContent = true } = {}): Promise<BoardReplicas> {
   await automergeReady
   const contents = new Map<string, A.Doc<ContentDoc>>()
   let z: string | null = null
   const nodes: BoardDoc['nodes'] = {}
-  for (const node of NODES) {
+  for (const node of includeContent ? NODES : []) {
     contents.set(node.id, contentDoc(node))
     z = keyBetween(z, null) as string
     const mode = node.mode ?? 'minimized'
@@ -57,7 +57,7 @@ export async function sampleBoard(): Promise<BoardReplicas> {
     nodes[`node-${node.id}`] = { kind: scalar(node.kind), content_id: scalar(node.id), x: node.x, y: node.y, w, h, mode: scalar(mode), z: scalar(z), created_at: Date.now() }
   }
   const connections: BoardDoc['connections'] = {}
-  for (const [index, [from, to]] of CONNECTIONS.entries()) connections[`edge-${index}`] = { from_node: scalar(`node-${from}`), to_node: scalar(`node-${to}`) }
+  for (const [index, [from, to]] of (includeContent ? CONNECTIONS : []).entries()) connections[`edge-${index}`] = { from_node: scalar(`node-${from}`), to_node: scalar(`node-${to}`) }
   const doc = A.from<BoardDoc>({ meta: { title: scalar('Summer sale launch') }, nodes, connections })
   return new BoardReplicas({ id: 'b-launch', doc, contents })
 }
