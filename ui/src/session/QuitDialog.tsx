@@ -8,10 +8,13 @@ const shell: QuitGuardInput = {
     if (!isTauri()) return () => {}
     let stop = () => {}
     let gone = false
-    void listen<number>('quit-while-running', (event) => handler(event.payload)).then((unlisten) => {
-      if (gone) unlisten()
-      else stop = unlisten
-    })
+    void listen<number>('quit-while-running', (event) => handler(event.payload))
+      .then((unlisten) => {
+        if (gone) unlisten()
+        else stop = unlisten
+      })
+      // No event bridge (a shell without it): nothing will hold a quit back, so there is nothing to warn about.
+      .catch(() => undefined)
     return () => {
       gone = true
       stop()
