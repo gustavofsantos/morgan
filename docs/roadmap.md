@@ -17,9 +17,8 @@ each milestone was sketched with.
 
 - **M1.5 Whiteboard and board engine:** first the engine (the board leaves Automerge for an op log
   kept forever; Canvas2D renderer with a DOM overlay for live components; interaction core; component
-  contract), then shapes, connectors, formatted text, group and arrange, frames, clipboard and drop,
-  components (todo list, tables, files, transclusion, browser) and board history. Plan:
-  [ideas/whiteboard.md](ideas/whiteboard.md).
+  contract), then shapes, connectors, formatted text, group and arrange, frames, clipboard, dropping
+  images, files, links and docs, and board history. Plan: [ideas/whiteboard.md](ideas/whiteboard.md).
 
 **MCP bridge (M1 → M2), used from Claude Code.** M1: `boards.list`, `node.create` / `read` / `move`,
 `doc.read`, `doc.patch(block_id, base_version)`, `connection.create`, `postit.create`, `tags.tree`,
@@ -65,9 +64,16 @@ an imported folder; the sandbox comes later.
 - **M5.4 Version control and review:** branches, commits, diffs as nodes, comments routed to sessions
   (#130 to #134).
 
-## M6 · Custom agents for custom workflows
+## M6 · Custom components
 
-Define agents for your own workflows (to detail).
+New component kinds on the board, built on M1.5's component contract: todo list (a list on a board,
+built to grow into a cross-board view and todos handed to agents), tables from a CSV and from live data,
+a browser window (after a spike). Plan: [ideas/whiteboard.md](ideas/whiteboard.md#next-m6-custom-components).
+
+## Custom agents for custom workflows (unnumbered)
+
+Define agents for your own workflows (to detail). This was M6 until the owner named the components
+milestone M6; it gets a number when it is planned.
 
 ## M7 · Harness extensions
 

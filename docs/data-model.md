@@ -121,6 +121,26 @@ themselves (#63; revert approach in [spikes/43](spikes/43-revert-agent-turn.md))
 - **Compaction.** Actor and message live in the change, and compaction keeps every change, so
   attribution and recorded heads stay valid after rows are folded into a snapshot.
 
+## Board op log (planned, M1.5)
+
+Decided in #137, built in #146; until then boards are Automerge docs as described above. Plan:
+[ideas/whiteboard.md](ideas/whiteboard.md).
+
+- **Boards leave Automerge.** A board becomes a set of records (`node`, `shape`, `text`, `connector`,
+  `frame`, `group`, and the board's own metadata: title, pin, archive, tags) kept as an append-only log of
+  ops in SQLite, resolved last-writer-wins per field. Docs, post-its and todo lists keep their Automerge
+  content.
+- **One change sequence.** Board ops take their `seq` from the same sequence as `doc_changes`, so the
+  app's poll, the indexer's `indexed_seq` and agents follow one log.
+- **One row per record patch:** board, record id and type, the new field values (JSON), the values they
+  replaced (JSON, the inverse), batch id, actor, message (`session:<id> turn:<n>`, `mcp:claude-code`) and
+  timestamp. A batch (one drag, one paste, one tool call) is one undo step and one unit for Revert turn.
+- **Kept forever.** A snapshot every 500 ops per board speeds up loading; ops are never deleted or
+  folded, so a board can be read as of any past `seq` (history and restore).
+- **Migration.** Each existing board is converted once into records and an `import` batch, keeping ids;
+  its Automerge bytes stay.
+- The exact record fields and columns are written here by #146.
+
 ## Settings (not in SQLite)
 
 Settings are a TOML file, `~/.config/morgan/config.toml`, shared by the app and `morgan mcp`. See
