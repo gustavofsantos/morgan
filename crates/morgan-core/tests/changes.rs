@@ -256,7 +256,9 @@ fn an_agent_editing_a_block_a_person_just_created_is_no_conflict() {
             .0
     });
     f.store
-        .edit_doc(&f.doc_id, None, |doc| doc.replace_text(&added, 16, 16, " today"))
+        .edit_doc(&f.doc_id, None, |doc| {
+            doc.replace_text(&added, 16, 16, " today")
+        })
         .unwrap();
     assert!(f.store.doc_conflicts(&f.doc_id).unwrap().is_empty());
 }

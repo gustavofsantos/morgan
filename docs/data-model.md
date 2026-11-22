@@ -112,8 +112,11 @@ themselves (#63; revert approach in [spikes/43](spikes/43-revert-agent-turn.md))
 - **What a turn changed.** `turn_changes` reads the recorded heads into block-, node- and
   connection-level diffs (added, removed, moved, edited) by loading the doc at each heads. It is
   derived on demand, not stored.
-- **Conflicts.** `doc_conflicts` looks at changes from the last 10 minutes: a block that an agent
-  change (message `session:` or `mcp:`) and another change both touched within 40 s is a conflict.
+- **Conflicts.** `doc_conflicts` (`morgan-core/src/conflicts.rs`) looks at changes from the last
+  10 minutes: a block that an agent change and a person's change both edited within 40 s is a
+  conflict. The change that adds a block does not count as editing it. Who wrote a change is
+  `attribution::ChangeOrigin`, read from the message (`session:<id> turn:<n>`, `mcp:`, none for a
+  person); the writers' messages come from the same module, so a new agent source is one place.
   Automerge stamps seconds in the UI and milliseconds in the core, so both are normalized.
 - **Compaction.** Actor and message live in the change, and compaction keeps every change, so
   attribution and recorded heads stay valid after rows are folded into a snapshot.

@@ -17,6 +17,7 @@ pub mod blocks;
 pub mod board;
 pub mod boards;
 pub mod changes;
+pub mod conflicts;
 pub mod fractional;
 mod indexer;
 pub mod item_tags;

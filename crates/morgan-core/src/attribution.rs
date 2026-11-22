@@ -69,9 +69,63 @@ impl Attribution {
     }
 }
 
+const SESSION_PREFIX: &str = "session:";
+const TURN_SEPARATOR: &str = " turn:";
+const MCP_PREFIX: &str = "mcp:";
+
+/// The change message of `morgan mcp` writes.
+pub const MCP_MESSAGE: &str = "mcp:claude-code";
+
 /// The change message of an agent turn. Revert finds a turn's changes by it.
 pub fn turn_message(session_id: &str, turn: i64) -> String {
-    format!("session:{session_id} turn:{turn}")
+    format!("{SESSION_PREFIX}{session_id}{TURN_SEPARATOR}{turn}")
+}
+
+/// Who wrote a change, read back from its message: the inverse of the messages above. A change
+/// with no message, or one this module did not write, is a person's (the app's own replica).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ChangeOrigin {
+    Person,
+    /// An in-app session's turn.
+    Session(TurnRef),
+    /// An agent with no session, such as `morgan mcp`.
+    Process,
+}
+
+impl ChangeOrigin {
+    pub fn of(message: Option<&str>) -> Self {
+        let Some(message) = message else {
+            return Self::Person;
+        };
+        if let Some(rest) = message.strip_prefix(SESSION_PREFIX) {
+            return match rest
+                .split_once(TURN_SEPARATOR)
+                .and_then(|(id, turn)| Some((id, turn.parse().ok()?)))
+            {
+                Some((id, turn)) => Self::Session(TurnRef {
+                    session_id: id.to_owned(),
+                    turn,
+                }),
+                // A session message this version cannot read is still an agent's.
+                None => Self::Process,
+            };
+        }
+        if message.starts_with(MCP_PREFIX) {
+            return Self::Process;
+        }
+        Self::Person
+    }
+
+    pub fn is_agent(&self) -> bool {
+        !matches!(self, Self::Person)
+    }
+
+    pub fn session(&self) -> Option<&TurnRef> {
+        match self {
+            Self::Session(turn) => Some(turn),
+            _ => None,
+        }
+    }
 }
 
 /// The actor id of a session: its UUID bytes, so the same session always writes as the same actor.

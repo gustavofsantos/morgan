@@ -2,7 +2,9 @@
 //! turn records the heads it started from and ended at per doc, and all of it survives compaction.
 
 use morgan_core::Store;
-use morgan_core::attribution::{Attribution, session_actor, with_attribution};
+use morgan_core::attribution::{
+    Attribution, ChangeOrigin, MCP_MESSAGE, TurnRef, session_actor, turn_message, with_attribution,
+};
 use morgan_core::blocks::BlockType;
 use morgan_core::board::NodeKind;
 
@@ -191,4 +193,34 @@ fn attribution_survives_compaction_into_a_snapshot() {
         recorded,
         "the heads are still valid"
     );
+}
+
+/// The origin is read back from the same messages the writers use, so a new writer cannot be
+/// mistaken for a person by conflict detection without this test noticing.
+#[test]
+fn a_change_message_reads_back_as_its_origin() {
+    assert_eq!(
+        ChangeOrigin::of(Some(&turn_message(SESSION, 3))),
+        ChangeOrigin::Session(TurnRef {
+            session_id: SESSION.to_owned(),
+            turn: 3
+        })
+    );
+    assert_eq!(
+        ChangeOrigin::of(Some(&Attribution::session_turn(SESSION, 1).message)),
+        ChangeOrigin::Session(TurnRef {
+            session_id: SESSION.to_owned(),
+            turn: 1
+        })
+    );
+    assert_eq!(ChangeOrigin::of(Some(MCP_MESSAGE)), ChangeOrigin::Process);
+    assert_eq!(
+        ChangeOrigin::of(Some("session:broken")),
+        ChangeOrigin::Process
+    );
+    assert_eq!(ChangeOrigin::of(None), ChangeOrigin::Person);
+    assert_eq!(ChangeOrigin::of(Some("Rename board")), ChangeOrigin::Person);
+    assert!(ChangeOrigin::of(Some(MCP_MESSAGE)).is_agent());
+    assert!(!ChangeOrigin::Person.is_agent());
+    assert_eq!(ChangeOrigin::Process.session(), None);
 }

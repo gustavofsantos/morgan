@@ -33,7 +33,8 @@ mod sessions;
 #[path = "app_tags.rs"]
 mod tags;
 pub(crate) use knowledge::{KnowledgeArgs, PlacedNodeInfo};
-pub(crate) use morgan_core::changes::{ActiveWriter, BlockConflict, TurnChanges, TurnSummary};
+pub(crate) use morgan_core::changes::{ActiveWriter, TurnChanges, TurnSummary};
+pub(crate) use morgan_core::conflicts::BlockConflict;
 pub(crate) use morgan_core::knowledge::KnowledgeItem;
 pub(crate) use morgan_core::library::BoardCount;
 pub(crate) use morgan_core::removal::RemovedItem;

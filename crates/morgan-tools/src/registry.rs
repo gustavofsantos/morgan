@@ -46,8 +46,8 @@ pub const AGENT_TOOLS: &[&str] = &[
 /// A JSON Schema object, shared by every listing of the tool.
 pub type Schema = Arc<Map<String, Value>>;
 
-/// The change message of `morgan mcp` writes.
-pub const MCP_MESSAGE: &str = "mcp:claude-code";
+/// The change message of `morgan mcp` writes; `attribution` owns the format.
+pub use morgan_core::attribution::MCP_MESSAGE;
 
 /// Who is calling a tool, for attribution: the author name on edits that record one.
 #[derive(Clone, Debug, PartialEq, Eq)]

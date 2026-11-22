@@ -5,7 +5,8 @@
 use morgan_core::sessions::{Session, SessionState};
 use serde::Serialize;
 
-use morgan_core::changes::{ActiveWriter, BlockConflict, TurnChanges, TurnSummary};
+use morgan_core::changes::{ActiveWriter, TurnChanges, TurnSummary};
+use morgan_core::conflicts::BlockConflict;
 use morgan_core::revert::TurnRevert;
 
 use super::{AppState, lock};
