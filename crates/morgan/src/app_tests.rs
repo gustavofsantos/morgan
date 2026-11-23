@@ -373,3 +373,23 @@ fn a_scripted_run_streams_to_a_joined_subscriber_in_order_and_is_stored() {
     assert_eq!(snapshot["state"], "completed");
     assert_eq!(snapshot["items"].as_array().unwrap().len(), 2);
 }
+
+#[test]
+fn board_history_and_restore_go_through_the_core() {
+    let (_dir, state) = state();
+    let board = open_board_snapshot(&state, None).unwrap().board_id;
+    let page = state.board_history(board.clone(), None, None).unwrap();
+    let first = page.entries.last().unwrap().seq_last;
+    state
+        .rename_board(board.clone(), "Summer sale launch".to_owned())
+        .unwrap();
+    let restored = state.restore_board_version(board.clone(), first).unwrap();
+    assert!(restored.is_some());
+    let newest = &state
+        .board_history(board.clone(), Some(1), None)
+        .unwrap()
+        .entries[0];
+    assert_eq!(newest.summary, "restored an earlier version");
+    assert!(state.board_history("nope".to_owned(), None, None).is_err());
+    assert!(state.restore_board_version(board, 0).is_err());
+}

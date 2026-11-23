@@ -21,6 +21,8 @@ use serde_json::{Map, Value};
 /// `session.*` and anything about credentials are never registered here at all.
 pub const AGENT_TOOLS: &[&str] = &[
     "board.read",
+    "board.history",
+    "board.restore",
     "boards.list",
     "boards.create",
     "boards.rename",
@@ -317,6 +319,7 @@ impl Registry {
         crate::health::register(&mut tools);
         crate::doc::register(&mut tools);
         crate::board::register(&mut tools);
+        crate::board_history::register(&mut tools);
         crate::board_items::register(&mut tools);
         crate::boards::register(&mut tools);
         crate::session::register(&mut tools);

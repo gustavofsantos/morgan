@@ -7,6 +7,8 @@
 
 pub(crate) mod boards_op;
 pub(crate) mod duplicate;
+pub(crate) mod history;
+mod history_summary;
 pub(crate) mod index;
 pub(crate) mod items;
 pub(crate) mod migrate;
@@ -15,6 +17,7 @@ pub(crate) mod placements;
 pub(crate) mod read;
 pub mod region;
 pub(crate) mod resolve;
+mod restore;
 pub(crate) mod revert;
 pub(crate) mod sequence;
 pub(crate) mod snapshot;
@@ -31,6 +34,9 @@ use serde_json::{Map, Value};
 
 use crate::{Result, Store};
 
+pub use history::{
+    DEFAULT_HISTORY_LIMIT, HistoryEntry, HistoryPage, HistoryWriter, MAX_HISTORY_LIMIT,
+};
 pub use items::{ItemUpdate, NewItem};
 pub use resolve::Record;
 

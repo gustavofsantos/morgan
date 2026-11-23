@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use morgan_core::Store;
 use morgan_core::board::OpenedBoard;
-pub(crate) use morgan_core::board_log::{BoardOp, OpInput, SeqRange};
+pub(crate) use morgan_core::board_log::{BoardOp, HistoryPage, OpInput, SeqRange};
 pub(crate) use morgan_core::item_tags::ItemTag;
 pub(crate) use morgan_core::settings::SettingsUpdate;
 use morgan_core::settings::{self, SettingsView};
@@ -23,6 +23,8 @@ mod connections;
 #[cfg(all(debug_assertions, feature = "dev-browser"))]
 #[path = "app_dev_runs.rs"]
 pub(crate) mod dev_runs;
+#[path = "app_history.rs"]
+mod history;
 #[path = "app_knowledge.rs"]
 mod knowledge;
 #[path = "app_run_stream.rs"]
@@ -265,6 +267,8 @@ macro_rules! app_commands {
             poll_board_changes(board_id: String, cursor: i64) -> BoardUpdates,
             write_board_ops(board_id: String, batch_id: String, ops: Vec<OpInput>) -> SeqRange,
             open_board_records(board_id: String, at_seq: Option<i64>) -> BoardRecordsSnapshot,
+            board_history(board_id: String, limit: Option<usize>, before: Option<i64>) -> HistoryPage,
+            restore_board_version(board_id: String, at_seq: i64) -> Option<SeqRange>,
             latest_change_seq() -> i64,
             other_board_count(doc_id: String, board_id: String) -> usize,
             read_doc_presence(doc_id: String) -> Vec<DocPresence>,

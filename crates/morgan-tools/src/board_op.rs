@@ -43,8 +43,9 @@ pub(crate) fn read(
     cx: &mut ToolContext<'_>,
     board_id: &str,
     area: &Area,
+    at_seq: Option<i64>,
 ) -> Result<OpRead, ToolError> {
-    let records = cx.store.read_items(board_id, area)?;
+    let records = cx.store.read_items_at(board_id, area, at_seq)?;
     if matches!(area, Area::All) && records.len() > READ_LIMIT {
         return Ok(OpRead {
             note: Some(format!(

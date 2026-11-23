@@ -39,6 +39,15 @@ impl Writer {
         }
     }
 
+    /// The current scope's writer, or the person with `message` when there is none (a write the
+    /// app makes for the person, such as a restore).
+    pub(crate) fn current_or_person(message: String) -> Self {
+        match attribution::current() {
+            Some(_) => Self::current(),
+            None => Self::person(Some(message)),
+        }
+    }
+
     /// The person in the app. `message` is set only on writes the app makes for them, such as
     /// `revert session:<id> turn:<n>`.
     pub(crate) fn person(message: Option<String>) -> Self {

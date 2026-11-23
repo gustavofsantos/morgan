@@ -32,6 +32,9 @@ struct BoardArgs {
     region: Option<RegionArg>,
     /// Read only the items inside this frame (the frame included).
     frame_id: Option<String>,
+    /// Read the board as it was at this seq (a `board.history` entry's `seq_last`) instead of
+    /// now. Document and post-it text is always the current text.
+    at_seq: Option<i64>,
 }
 
 impl BoardArgs {
@@ -241,7 +244,12 @@ pub(crate) fn register(tools: &mut Vec<Tool>) {
 
 fn board_read(cx: &mut ToolContext<'_>, args: BoardArgs) -> Result<BoardView, ToolError> {
     if let Some(board_id) = op_board_id(cx, args.board_id.as_deref())? {
-        return op_board_read(cx, board_id, &args.area());
+        return op_board_read(cx, board_id, &args.area(), args.at_seq);
+    }
+    if args.at_seq.is_some() {
+        return Err(ToolError::invalid(
+            "this board has no history yet; open it in Morgan once to move it onto the board log",
+        ));
     }
     let opened = open_board(cx.store, args.board_id.as_deref())?;
     let nodes: Vec<NodeView> = opened
@@ -300,11 +308,12 @@ fn op_board_read(
     cx: &mut ToolContext<'_>,
     board_id: String,
     area: &Area,
+    at_seq: Option<i64>,
 ) -> Result<BoardView, ToolError> {
-    let read = board_op::read(cx, &board_id, area)?;
+    let read = board_op::read(cx, &board_id, area, at_seq)?;
     let title = cx
         .store
-        .board_record(&board_id)?
+        .board_record_at(&board_id, at_seq)?
         .and_then(|record| {
             record
                 .get("title")

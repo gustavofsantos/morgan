@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, Row, params};
 use serde_json::{Map, Value};
 
 use super::placements::placed_content;
@@ -24,19 +24,25 @@ pub(crate) fn ops_between(
     let mut rows = statement.query(params![board_id, from, to])?;
     let mut ops = Vec::new();
     while let Some(row) = rows.next()? {
-        ops.push(BoardOp {
-            seq: row.get(0)?,
-            record_id: row.get(1)?,
-            record_type: row.get(2)?,
-            set: parse_map(&row.get::<_, String>(3)?)?,
-            prev: parse_map(&row.get::<_, String>(4)?)?,
-            batch_id: row.get(5)?,
-            actor: row.get(6)?,
-            message: row.get(7)?,
-            ts: row.get(8)?,
-        });
+        ops.push(op_from_row(row, 0)?);
     }
     Ok(ops)
+}
+
+/// One `board_ops` row read as `seq, record_id, record_type, set, prev, batch_id, actor, message,
+/// ts`, starting at column `first`.
+pub(crate) fn op_from_row(row: &Row<'_>, first: usize) -> Result<BoardOp> {
+    Ok(BoardOp {
+        seq: row.get(first)?,
+        record_id: row.get(first + 1)?,
+        record_type: row.get(first + 2)?,
+        set: parse_map(&row.get::<_, String>(first + 3)?)?,
+        prev: parse_map(&row.get::<_, String>(first + 4)?)?,
+        batch_id: row.get(first + 5)?,
+        actor: row.get(first + 6)?,
+        message: row.get(first + 7)?,
+        ts: row.get(first + 8)?,
+    })
 }
 
 fn parse_map(text: &str) -> Result<Map<String, Value>> {

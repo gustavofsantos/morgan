@@ -836,6 +836,8 @@ mod knowledge_tests;
 #[cfg(test)]
 mod board_log_boards_tests;
 #[cfg(test)]
+mod board_log_history_tests;
+#[cfg(test)]
 mod board_log_index_tests;
 #[cfg(test)]
 mod board_log_migrate_tests;

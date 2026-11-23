@@ -243,6 +243,18 @@ add fields and record types; they never change the meaning of an existing field.
   `atSeq` loads the board as of a past seq (history).
 - `poll_board_changes({ boardId, cursor })` gains `ops: [{ seq, recordId, recordType, set, prev,
   batchId, actor, message, ts }]` next to the content doc changes, under the same cursor.
+- `board_history({ boardId, limit?, before? })` → `{ entries: [{ batchId, seqFirst, seqLast, ts, writer:
+  { kind, name, sessionId, turn }, summary, ops }], nextBefore }` (#154): the board's batches newest first
+  (50 a page, at most 200). A batch's seqs are contiguous (one IMMEDIATE transaction), so a page reads ops
+  backwards and stops at the batch after the limit. `writer.kind` is `person` (name "You"), `agent` (the
+  session's title from `sessions`, or "Claude Code" for `mcp:claude-code`) or `import` ("Morgan").
+  `summary` is read from the batch's ops alone ("moved 12 items", "added 4 shapes", "renamed the board to
+  …"); `restore seq:<n>` and `revert …` messages name themselves. `board.history` in MCP.
+- `restore_board_version({ boardId, atSeq })` → `{ seqFirst, seqLast } | null` (#154): one new batch that
+  sets every field that differs from the board at `atSeq` back (`null` where it was absent) and archives
+  records created since; nothing is rewritten or deleted. The person's restore has message
+  `restore seq:<n>`; an agent's carries its own attribution. Undo is a restore to `seqFirst - 1`.
+  Content docs are not restored. `board.restore` in MCP; `board.read` takes `at_seq` to read a version.
 
 **Cutover.** The op log is built next to the Automerge board, not instead of it. The app keeps reading
 and writing the Automerge board until one cutover commit switches every board write path (UI, tools,

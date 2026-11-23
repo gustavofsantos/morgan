@@ -77,3 +77,45 @@ fn write_500_ops_and_load_2000_records() {
         median(load_times)
     );
 }
+
+#[test]
+#[ignore = "timing; run in release mode with --ignored --nocapture"]
+fn open_a_past_version_of_a_2000_item_board_with_a_long_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("morgan.sqlite3")).unwrap();
+    let create: Vec<OpInput> = (0..2000).map(|n| shape_op(n, n as i64)).collect();
+    for chunk in create.chunks(500) {
+        store
+            .write_board_ops(BOARD, &uuid::Uuid::now_v7().to_string(), chunk)
+            .unwrap();
+    }
+    // A long history: 2,000 small batches (moves of 10 items), 40,000 ops after the create.
+    for run in 0..2000usize {
+        let batch: Vec<OpInput> = (0..10)
+            .map(|n| shape_op((run * 10 + n) % 2000, run as i64))
+            .collect();
+        store
+            .write_board_ops(BOARD, &uuid::Uuid::now_v7().to_string(), &batch)
+            .unwrap();
+    }
+    let page = store.board_history(BOARD, Some(200), None).unwrap();
+    let middle = page.entries.last().unwrap().seq_last - 7_777;
+
+    let mut open_times = Vec::new();
+    let mut history_times = Vec::new();
+    for _ in 0..RUNS {
+        let started = Instant::now();
+        let records = store.open_board_records(BOARD, Some(middle)).unwrap();
+        open_times.push(started.elapsed());
+        assert_eq!(records.records.len(), 2000);
+        let started = Instant::now();
+        store.board_history(BOARD, None, Some(middle)).unwrap();
+        history_times.push(started.elapsed());
+    }
+    let open = median(open_times);
+    println!(
+        "board history: open a past version of 2,000 items median {open:?}; 50-batch history page median {:?}",
+        median(history_times)
+    );
+    assert!(open < Duration::from_millis(200), "budget is 200 ms (#154)");
+}

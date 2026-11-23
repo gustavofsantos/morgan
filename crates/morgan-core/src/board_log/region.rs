@@ -128,8 +128,28 @@ pub fn select(state: &State, area: &Area) -> Result<Vec<(String, Record)>> {
 impl Store {
     /// The board's active items in `area` (every item for `Area::All`).
     pub fn read_items(&self, board_id: &str, area: &Area) -> Result<Vec<(String, Record)>> {
-        let state = snapshot::load(&self.conn, board_id, None, true)?.state;
+        self.read_items_at(board_id, area, None)
+    }
+
+    /// The board's active items in `area` as of `at_seq` (the latest when `None`), with the
+    /// board's own record, for reading a past version (#154).
+    pub fn read_items_at(
+        &self,
+        board_id: &str,
+        area: &Area,
+        at_seq: Option<i64>,
+    ) -> Result<Vec<(String, Record)>> {
+        let state = snapshot::load(&self.conn, board_id, at_seq, true)?.state;
         select(&state, area)
+    }
+
+    /// The board's own record as of `at_seq` (the latest when `None`).
+    pub fn board_record_at(&self, board_id: &str, at_seq: Option<i64>) -> Result<Option<Record>> {
+        if !super::write::has_ops(&self.conn, board_id)? {
+            return Ok(None);
+        }
+        let mut state = snapshot::load(&self.conn, board_id, at_seq, true)?.state;
+        Ok(state.remove(board_id))
     }
 
     /// A document's title or a post-it's full text, for summaries.
