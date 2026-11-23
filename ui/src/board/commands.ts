@@ -1,5 +1,5 @@
 import { createSession } from '../session/sessionCore'
-import { archiveCommand, enterCommand, historyCommand, renameCommand, type BoardState, type Command, type KeyFacts } from './commandRules'
+import { archiveCommand, enterCommand, historyCommand, renameCommand, selectAllCommand, type BoardState, type Command, type KeyFacts } from './commandRules'
 import {
   archive, createConnection, createNode, createSessionNode, followNotes, moveNodes, promotePostit, resizeNode, restore, toggleNodeMode,
 } from './boardEdits'
@@ -98,6 +98,14 @@ function stepHistory({ board, removals }: Machines, direction: 'undo' | 'redo'):
   return true
 }
 
+function undoArchive({ board, removals }: Machines): boolean {
+  const last = removals.getSnapshot().context.last
+  if (!last) return false
+  restore(board, last)
+  removals.send({ type: 'UNDONE' })
+  return true
+}
+
 /** Applies a decision from commandRules.ts. Returns whether the event should be consumed. */
 export function applyCommand(command: Command, machines: Machines): boolean {
   const { selection, connections, board, removals } = machines
@@ -119,13 +127,12 @@ export function applyCommand(command: Command, machines: Machines): boolean {
       return stepHistory(machines, 'undo')
     case 'REDO':
       return stepHistory(machines, 'redo')
-    case 'UNDO_ARCHIVE': {
-      const last = removals.getSnapshot().context.last
-      if (!last) return false
-      restore(board, last)
-      removals.send({ type: 'UNDONE' })
+    case 'UNDO_ARCHIVE':
+      return undoArchive(machines)
+    case 'SELECT_ALL':
+      connections.send({ type: 'CLEAR' })
+      selection.send({ type: 'SELECT', ids: board.view.getSnapshot().nodes.map((node) => node.id) })
       return true
-    }
     case 'ARCHIVE': {
       const view = board.view.getSnapshot()
       const kinds = command.nodeIds.flatMap((id) => view.node(id)?.kind ?? [])
@@ -147,12 +154,12 @@ export function applyMenuAction(action: Exclude<MenuAction, 'open-focus'>, node:
   else applyCommand({ type: 'ARCHIVE', nodeIds: [node.id], connectionIds: [] }, machines)
 }
 
-/** One window keydown listener for Enter, F2, Delete/Backspace, and undo and redo; the rules are in commandRules.ts. */
+/** One window keydown listener for Enter, F2, ⌘A, Delete/Backspace, and undo and redo; the rules are in commandRules.ts. */
 export function bindCommandKeys(machines: Machines): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     const keys = keyFacts(event)
     const state = boardState(machines)
-    const command = enterCommand(keys, state) ?? renameCommand(keys, state) ?? historyCommand(keys) ?? archiveCommand(keys, state)
+    const command = enterCommand(keys, state) ?? renameCommand(keys, state) ?? historyCommand(keys) ?? selectAllCommand(keys) ?? archiveCommand(keys, state)
     if (command && applyCommand(command, machines)) event.preventDefault()
   }
   window.addEventListener('keydown', onKeyDown)

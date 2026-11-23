@@ -41,6 +41,7 @@ export type Command =
   | { type: 'UNDO' }
   | { type: 'REDO' }
   | { type: 'ARCHIVE'; nodeIds: readonly string[]; connectionIds: readonly string[] }
+  | { type: 'SELECT_ALL' }
 
 export function enterCommand(keys: KeyFacts, state: BoardState): Command | null {
   if (keys.key !== 'Enter' || keys.repeat || keys.meta || keys.ctrl || keys.alt || keys.inControl) return null
@@ -97,4 +98,19 @@ export function doubleClickAction(facts: DoubleClickFacts, state: Pick<BoardStat
 /** Clicking an edge selects it (or edits its label); only the pointer tool does, and not while space pans. */
 export function edgeSelectCommand(id: string, edit: boolean, state: Pick<BoardState, 'tool' | 'spaceHeld'>): Command | null {
   return state.tool !== 'pointer' || state.spaceHeld ? null : { type: 'SELECT_EDGE', id, edit }
+}
+
+/** ⌘A / Ctrl+A selects every item on the board; a text field keeps its own select-all. */
+export function selectAllCommand(keys: KeyFacts): Command | null {
+  if (keys.defaultPrevented || keys.alt || keys.shift || keys.inTextField || !(keys.meta || keys.ctrl)) return null
+  return keys.key.toLowerCase() === 'a' ? { type: 'SELECT_ALL' } : null
+}
+
+/**
+ * Whether Escape clears the selected items: one step per press, so not while it cancels a gesture or
+ * returns another tool to the Pointer, and not while an item is edited in place.
+ */
+export function escapeClearsSelection(state: Pick<BoardState, 'tool' | 'nodeIds' | 'nodesIdle' | 'editingNodeId'> & { gesture: boolean }): boolean {
+  if (state.gesture || state.tool !== 'pointer' || !state.nodesIdle || state.editingNodeId) return false
+  return state.nodeIds.length > 0
 }

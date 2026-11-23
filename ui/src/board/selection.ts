@@ -8,7 +8,8 @@ type Bounds = Point & { w: number; h: number }
 type NodeBounds = Bounds & { id: string }
 
 type NodePress = { type: 'PRESS_NODE'; point: Pointer; id: string; shift: boolean }
-type CanvasPress = { type: 'PRESS_CANVAS'; point: Pointer; nodes?: readonly NodeBounds[] | undefined }
+/** A press on empty canvas starts a marquee over `nodes`; with Shift it adds to the selection. */
+type CanvasPress = { type: 'PRESS_CANVAS'; point: Pointer; nodes: readonly NodeBounds[]; shift?: boolean | undefined }
 type ResizePress = {
   type: 'PRESS_RESIZE'
   point: Pointer
@@ -27,6 +28,7 @@ type Event =
   | { type: 'NODE_CREATED'; id: string; kind: NodeKind }
   | { type: 'EDIT_POSTIT'; id: string }
   | { type: 'CLEAR_NODES' }
+  | { type: 'SELECT'; ids: readonly string[] }
   | { type: 'FINISH_EDIT' }
 
 type Selection = {
@@ -69,9 +71,10 @@ function touches(a: Bounds, b: Bounds): boolean {
 
 function marqueeAt(context: Selection, point: Pointer) {
   const press = context.press
-  if (press?.type !== 'PRESS_CANVAS' || !press.nodes) return null
+  if (press?.type !== 'PRESS_CANVAS') return null
   const bounds = marqueeBetween(press.point.world, point.world)
-  const ids = press.nodes.filter((node) => touches(bounds, node)).map((node) => node.id)
+  const touched = press.nodes.filter((node) => touches(bounds, node)).map((node) => node.id)
+  const ids = press.shift ? [...new Set([...context.ids, ...touched])] : touched
   const previous = context.marquee?.ids ?? context.ids
   return { bounds, ids: ids.length === previous.length && ids.every((id, i) => id === previous[i]) ? previous : ids }
 }
@@ -172,10 +175,8 @@ export const selectionMachine = setup({
       on: {
         PRESS_NODE: { target: 'nodePressed', actions: 'beginPress' },
         PRESS_RESIZE: { target: 'resizing', actions: 'beginResize' },
-        PRESS_CANVAS: [
-          { guard: ({ event }) => event.nodes !== undefined, target: 'marquee', actions: 'beginPress' },
-          { target: 'canvasPressed', actions: 'beginPress' },
-        ],
+        PRESS_CANVAS: { target: 'marquee', actions: 'beginPress' },
+        SELECT: { actions: assign(({ event }) => ({ ids: event.ids, editingId: null })) },
         NUDGE: { guard: ({ context }) => context.ids.length > 0 && !context.editingId, actions: 'nudge' },
       },
     },
@@ -203,15 +204,6 @@ export const selectionMachine = setup({
         RELEASE: [
           { guard: 'changedSize', target: 'idle', actions: ['resizeNode', 'finishGesture'] },
           { target: 'idle', actions: 'finishGesture' },
-        ],
-      },
-    },
-    canvasPressed: {
-      on: {
-        MOVE: { guard: 'movedPastThreshold', target: 'idle', actions: 'finishGesture' },
-        RELEASE: [
-          { guard: 'movedPastThreshold', target: 'idle', actions: 'finishGesture' },
-          { target: 'idle', actions: ['clearSelection', 'finishGesture'] },
         ],
       },
     },

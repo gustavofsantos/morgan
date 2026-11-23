@@ -45,8 +45,11 @@ describe('viewport machine', () => {
     expect(view(actor).scale).toBe(MIN_SCALE)
   })
 
-  it('pans by dragging empty canvas with the pointer tool', () => {
+  it('leaves a drag on empty canvas to the marquee with the pointer tool, and pans with the comment tool', () => {
     const actor = start()
+    actor.send({ type: 'POINTER_DOWN', px: 10, py: 10, button: 0, target: 'canvas' })
+    expect(actor.getSnapshot().matches({ gesture: 'idle' })).toBe(true)
+    actor.send({ type: 'SELECT_TOOL', tool: 'comment' })
     actor.send({ type: 'POINTER_DOWN', px: 10, py: 10, button: 0, target: 'canvas' })
     expect(actor.getSnapshot().matches({ gesture: 'panning' })).toBe(true)
     actor.send({ type: 'POINTER_MOVE', px: 60, py: 30 })
@@ -99,6 +102,7 @@ describe('viewport machine', () => {
 
   it('cancels a pan without moving further when the pointer is lost', () => {
     const actor = start()
+    actor.send({ type: 'SELECT_TOOL', tool: 'hand' })
     actor.send({ type: 'POINTER_DOWN', px: 0, py: 0, button: 0, target: 'canvas' })
     actor.send({ type: 'POINTER_MOVE', px: 10, py: 0 })
     actor.send({ type: 'POINTER_CANCEL' })

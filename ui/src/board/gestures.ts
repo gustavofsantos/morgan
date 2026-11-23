@@ -5,6 +5,7 @@ import type { OpenBoard } from './openBoard'
 import type { removalToastMachine } from './removalToast'
 import type { selectionMachine } from './selection'
 import { screenToWorld, type viewportMachine, type Tool } from './viewport'
+import { escapeClearsSelection } from './commandRules'
 import { handleTarget, selectionFacts } from './interaction/handles'
 import { hitAt, nodeIdAt, type Hit } from './render/hit'
 
@@ -32,6 +33,13 @@ export type Machines = {
   removals: ActorRefFrom<typeof removalToastMachine>
 }
 
+/** The facts for the Escape rule, read before Escape cancels anything. */
+function escapeFacts({ actor, selection }: Pick<Machines, 'actor' | 'selection'>, gesture: boolean) {
+  const snapshot = selection.getSnapshot()
+  const { ids, editingId } = snapshot.context
+  return { tool: actor.getSnapshot().context.tool, nodeIds: ids, nodesIdle: snapshot.matches('idle'), editingNodeId: editingId, gesture }
+}
+
 type SelectionPoint = { screen: { x: number; y: number }; world: { x: number; y: number } }
 
 /** A Pointer-tool press: a handle starts a resize, a node a press (drag or click), the canvas a marquee or a clear. */
@@ -41,7 +49,7 @@ function pressSelection({ selection, board }: Pick<Machines, 'selection' | 'boar
   const node = hit.kind === 'handle' ? view.node(hit.id) : undefined
   if (hit.kind === 'handle' && node) selection.send({ type: 'PRESS_RESIZE', point, node, handle: hit.handle })
   else if (hit.kind === 'node' || hit.kind === 'handle') selection.send({ type: 'PRESS_NODE', point, id: hit.id, shift })
-  else selection.send({ type: 'PRESS_CANVAS', point, nodes: shift ? view.nodes : undefined })
+  else selection.send({ type: 'PRESS_CANVAS', point, nodes: view.nodes, shift })
 }
 
 /** Routes board gestures and paints their intermediate positions directly to the DOM. Returns the cleanup. */
@@ -207,6 +215,7 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.defaultPrevented || isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return
     if (event.key === 'Escape') {
+      if (escapeClearsSelection(escapeFacts({ actor, selection }, capture !== null))) selection.send({ type: 'CLEAR_NODES' })
       cancelGesture()
       actor.send({ type: 'SPACE_CANCEL' })
       actor.send({ type: 'ESCAPE' })

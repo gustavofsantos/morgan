@@ -104,7 +104,7 @@ async function seed() {
 
 // --- engines -------------------------------------------------------------------------------
 // Each engine offers: drain() → probe batch, wheel(point, steps), drag(from, to, steps), click(point),
-// key(name), close(). drag with shift is a marquee on empty canvas (a plain drag there pans). steps are { dx, dy, ctrl } wheel notches, sent about 16 ms apart.
+// key(name), close(). drag on empty canvas is a marquee (the bench holds Shift, which also works). steps are { dx, dy, ctrl } wheel notches, sent about 16 ms apart.
 
 async function chromiumEngine(dataDir) {
   const { chromium } = await import('@playwright/test')

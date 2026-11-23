@@ -34,16 +34,29 @@ describe('selection machine', () => {
     expect(ids(actor)).toEqual(['a'])
   })
 
-  it('clears on a blank click but keeps selection when the blank press becomes a pan', () => {
+  it('clears on a blank click; a blank drag that touches nothing selects nothing', () => {
     const { actor } = start()
     clickNode(actor, 'a')
-    actor.send({ type: 'PRESS_CANVAS', point: point(0, 0) })
-    actor.send({ type: 'MOVE', point: point(20, 0) })
-    actor.send({ type: 'RELEASE', point: point(20, 0) })
-    expect(ids(actor)).toEqual(['a'])
-    actor.send({ type: 'PRESS_CANVAS', point: point(0, 0) })
+    actor.send({ type: 'PRESS_CANVAS', point: point(0, 0), nodes: [] })
     actor.send({ type: 'RELEASE', point: point(0, 0) })
     expect(ids(actor)).toEqual([])
+    clickNode(actor, 'a')
+    actor.send({ type: 'PRESS_CANVAS', point: point(0, 0), nodes: [] })
+    actor.send({ type: 'MOVE', point: point(20, 0) })
+    actor.send({ type: 'RELEASE', point: point(20, 0) })
+    expect(ids(actor)).toEqual([])
+  })
+
+  it('adds a Shift-marquee to the selection, and selects everything on SELECT', () => {
+    const { actor } = start()
+    clickNode(actor, 'a')
+    actor.send({ type: 'PRESS_CANVAS', point: point(0, 0), nodes: [{ id: 'b', x: 5, y: 5, w: 3, h: 3 }], shift: true })
+    actor.send({ type: 'MOVE', point: point(10, 10) })
+    expect(actor.getSnapshot().context.marquee?.ids).toEqual(['a', 'b'])
+    actor.send({ type: 'RELEASE', point: point(10, 10) })
+    expect(ids(actor)).toEqual(['a', 'b'])
+    actor.send({ type: 'SELECT', ids: ['a', 'b', 'c'] })
+    expect(ids(actor)).toEqual(['a', 'b', 'c'])
   })
 
   it('marquee-selects all touched nodes, including an edge hit, at the current scale', () => {

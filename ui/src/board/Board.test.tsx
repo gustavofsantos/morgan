@@ -258,6 +258,25 @@ describe('Board', () => {
     expect(nodesOf(board)[0]).toMatchObject({ x: node.x - 20, y: node.y, w: node.w + 60, h: node.h + 30 })
   })
 
+  it('selects with a drag on empty canvas, ⌘A, and clears with Escape', () => {
+    const board = emptyBoard()
+    const { container } = render(<Board board={board} />)
+    placeNode('d', 100, 100)
+    placeNode('d', 500, 100)
+    press('Escape')
+    const selected = () => container.querySelectorAll('.node[data-selected]').length
+    expect(selected()).toBe(0)
+    const canvas = main()
+    act(() => { fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: 90, clientY: 90 }) })
+    act(() => { fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 140, clientY: 140 }) })
+    act(() => { fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 140, clientY: 140 }) })
+    expect(selected()).toBe(1)
+    press('a', { metaKey: true })
+    expect(selected()).toBe(2)
+    press('Escape')
+    expect(selected()).toBe(0)
+  })
+
   it('toggles a doc between minimized and expanded from the context menu', () => {
     const board = emptyBoard()
     const { container } = render(<Board board={board} />)

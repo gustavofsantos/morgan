@@ -175,8 +175,12 @@ Phosphor is MIT licensed (© 2020-2024 Phosphor Icons). Keep the licence comment
   right. Active tool gets `surface-active`; hover `surface-hover`; focus-visible 2 px `accent`
   outline, offset 2.
 - Cursor: `grab` / `grabbing` under the hand tool or while panning.
-- With Pointer active, Shift-drag on empty canvas draws a selection marquee with a 1 px
-  `accent` border and 10% `accent` fill. Nodes that touch the marquee show the usual selection ring.
+- With Pointer active, a drag on empty canvas draws a selection marquee with a 1 px `accent`
+  border and 10% `accent` fill; Shift adds what it touches to the selection. Nodes that touch the
+  marquee show the usual selection ring. Pan with the wheel, Space-drag, the middle button or Hand.
+- ⌘A / Ctrl+A selects every item (a text field keeps its own). Escape steps back one thing per
+  press: cancel the gesture, return another tool to Pointer, clear a connection, then clear the
+  selected items.
 - Empty board: centred 13 px `fg-muted` hint.
 - Loading: no spinner. Until the snapshot arrives the window shows the board ground (`bg` + dot
   grid), so the board appears in place. Open failure: centred `Board could not open`, the error

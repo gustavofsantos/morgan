@@ -58,8 +58,9 @@ export const viewportMachine = setup({
       if (event.type !== 'POINTER_DOWN') return false
       if (event.button === MIDDLE_BUTTON) return true
       if (event.button !== 0) return false
-      return context.tool === 'hand' || context.spaceHeld
-        || (context.tool === 'pointer' && event.target === 'canvas' && !event.shift)
+      // With the Pointer tool a drag on empty canvas draws a marquee (#152); the Comment tool keeps
+      // drag-to-pan so a target is always in reach (docs/design.md, "Comment Tool").
+      return context.tool === 'hand' || context.spaceHeld || (context.tool === 'comment' && event.target === 'canvas')
     },
   },
   actions: {

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { archiveCommand, doubleClickAction, edgeSelectCommand, enterCommand, historyCommand, type BoardState, type KeyFacts } from './commandRules'
+import { archiveCommand, doubleClickAction, edgeSelectCommand, enterCommand, escapeClearsSelection, historyCommand, selectAllCommand, type BoardState, type KeyFacts } from './commandRules'
 
 const key = (over: Partial<KeyFacts>): KeyFacts => ({
   key: 'Enter', repeat: false, meta: false, ctrl: false, alt: false, shift: false,
@@ -74,4 +74,23 @@ test('edges are selected or edited only with the pointer tool and no space pan',
   expect(edgeSelectCommand('e', true, state())).toEqual({ type: 'SELECT_EDGE', id: 'e', edit: true })
   expect(edgeSelectCommand('e', false, state({ tool: 'connection' }))).toBeNull()
   expect(edgeSelectCommand('e', false, state({ spaceHeld: true }))).toBeNull()
+})
+
+test('⌘A or Ctrl+A selects everything, but not in a text field or with other modifiers', () => {
+  expect(selectAllCommand(key({ key: 'a', meta: true }))).toEqual({ type: 'SELECT_ALL' })
+  expect(selectAllCommand(key({ key: 'A', ctrl: true }))).toEqual({ type: 'SELECT_ALL' })
+  expect(selectAllCommand(key({ key: 'a' }))).toBeNull()
+  expect(selectAllCommand(key({ key: 'a', meta: true, inTextField: true }))).toBeNull()
+  expect(selectAllCommand(key({ key: 'a', meta: true, shift: true }))).toBeNull()
+  expect(selectAllCommand(key({ key: 'a', meta: true, defaultPrevented: true }))).toBeNull()
+})
+
+test('Escape clears selected items only when it has nothing else to do', () => {
+  const facts = { ...state({ nodeIds: ['p'] }), gesture: false }
+  expect(escapeClearsSelection(facts)).toBe(true)
+  expect(escapeClearsSelection({ ...facts, gesture: true })).toBe(false)
+  expect(escapeClearsSelection({ ...facts, tool: 'postit' })).toBe(false)
+  expect(escapeClearsSelection({ ...facts, editingNodeId: 'p' })).toBe(false)
+  expect(escapeClearsSelection({ ...facts, nodesIdle: false })).toBe(false)
+  expect(escapeClearsSelection({ ...facts, nodeIds: [] })).toBe(false)
 })
