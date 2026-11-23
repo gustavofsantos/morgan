@@ -45,50 +45,10 @@ describe('viewport machine', () => {
     expect(view(actor).scale).toBe(MIN_SCALE)
   })
 
-  it('leaves a drag on empty canvas to the marquee with the pointer tool, and pans with the comment tool', () => {
+  it('pans by a screen delta (the Hand tool drives it)', () => {
     const actor = start()
-    actor.send({ type: 'POINTER_DOWN', px: 10, py: 10, button: 0, target: 'canvas' })
-    expect(actor.getSnapshot().matches({ gesture: 'idle' })).toBe(true)
-    actor.send({ type: 'SELECT_TOOL', tool: 'comment' })
-    actor.send({ type: 'POINTER_DOWN', px: 10, py: 10, button: 0, target: 'canvas' })
-    expect(actor.getSnapshot().matches({ gesture: 'panning' })).toBe(true)
-    actor.send({ type: 'POINTER_MOVE', px: 60, py: 30 })
-    actor.send({ type: 'POINTER_UP' })
+    actor.send({ type: 'PAN_BY', dx: 50, dy: 20 })
     expect(view(actor)).toEqual({ x: 50, y: 20, scale: 1 })
-    expect(actor.getSnapshot().matches({ gesture: 'idle' })).toBe(true)
-  })
-
-  it('does not pan when the pointer tool presses on a node', () => {
-    const actor = start()
-    actor.send({ type: 'POINTER_DOWN', px: 10, py: 10, button: 0, target: 'node' })
-    actor.send({ type: 'POINTER_MOVE', px: 60, py: 30 })
-    expect(view(actor)).toEqual({ x: 0, y: 0, scale: 1 })
-  })
-
-  it('reserves shift-drag on empty canvas for selection', () => {
-    const actor = start()
-    actor.send({ type: 'POINTER_DOWN', px: 0, py: 0, button: 0, target: 'canvas', shift: true })
-    actor.send({ type: 'POINTER_MOVE', px: 60, py: 30 })
-    expect(view(actor)).toEqual({ x: 0, y: 0, scale: 1 })
-  })
-
-  it('pans from anywhere with the hand tool, the middle button, or while space is held', () => {
-    const hand = start()
-    hand.send({ type: 'SELECT_TOOL', tool: 'hand' })
-    hand.send({ type: 'POINTER_DOWN', px: 0, py: 0, button: 0, target: 'node' })
-    hand.send({ type: 'POINTER_MOVE', px: 5, py: 5 })
-    expect(view(hand)).toMatchObject({ x: 5, y: 5 })
-
-    const middle = start()
-    middle.send({ type: 'POINTER_DOWN', px: 0, py: 0, button: 1, target: 'node' })
-    middle.send({ type: 'POINTER_MOVE', px: 7, py: 0 })
-    expect(view(middle)).toMatchObject({ x: 7 })
-
-    const space = start()
-    space.send({ type: 'SPACE_DOWN' })
-    space.send({ type: 'POINTER_DOWN', px: 0, py: 0, button: 0, target: 'node' })
-    space.send({ type: 'POINTER_MOVE', px: 0, py: 9 })
-    expect(view(space)).toMatchObject({ y: 9 })
   })
 
   it('switches tools from the toolbar and the keyboard', () => {
@@ -98,16 +58,6 @@ describe('viewport machine', () => {
     expect(actor.getSnapshot().context.tool).toBe('hand')
     actor.send({ type: 'SELECT_TOOL', tool: 'pointer' })
     expect(actor.getSnapshot().context.tool).toBe('pointer')
-  })
-
-  it('cancels a pan without moving further when the pointer is lost', () => {
-    const actor = start()
-    actor.send({ type: 'SELECT_TOOL', tool: 'hand' })
-    actor.send({ type: 'POINTER_DOWN', px: 0, py: 0, button: 0, target: 'canvas' })
-    actor.send({ type: 'POINTER_MOVE', px: 10, py: 0 })
-    actor.send({ type: 'POINTER_CANCEL' })
-    actor.send({ type: 'POINTER_MOVE', px: 99, py: 0 })
-    expect(view(actor)).toMatchObject({ x: 10 })
   })
 })
 
@@ -152,11 +102,8 @@ it('emits a mode toggle intent only for a quick Space tap without a pan', () => 
   expect(taps).toHaveLength(1)
 
   actor.send({ type: 'SPACE_DOWN' })
-  actor.send({ type: 'POINTER_DOWN', px: 0, py: 0, button: 0, target: 'node' })
-  actor.send({ type: 'POINTER_MOVE', px: 5, py: 10 })
-  actor.send({ type: 'POINTER_UP' })
+  actor.send({ type: 'SPACE_USED' })
   actor.send({ type: 'SPACE_UP' })
-  expect(view(actor)).toEqual({ x: 5, y: 10, scale: 1 })
   expect(taps).toHaveLength(1)
 
   actor.send({ type: 'SPACE_DOWN' })

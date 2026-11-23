@@ -10,6 +10,13 @@ vi.mock('./board/automerge', () => import('./test/automergeMock'))
 vi.mock('@tauri-apps/api/core', () => ({ invoke: tauri.invoke, isTauri: () => tauri.inside }))
 
 beforeAll(() => A.initializeBase64Wasm(automergeWasmBase64))
+
+/** A click on the board with a creation tool: the place tool places on release. */
+function placeClick() {
+  const board = screen.getByRole('main')
+  fireEvent.pointerDown(board, { pointerId: 1, button: 0 })
+  fireEvent.pointerUp(board, { pointerId: 1, button: 0 })
+}
 beforeEach(() => {
   tauri.inside = true
   tauri.invoke.mockReset()
@@ -57,7 +64,7 @@ describe('App', () => {
     await screen.findByText('Loaded board')
     // Saving: place a post-it with the keyboard and click. Its content is saved before the batch that places it.
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n' }))
-    screen.getByRole('main').click()
+    placeClick()
     await waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith('write_board_ops', expect.objectContaining({ boardId: 'b1' })), { timeout: 2000 })
     const commands = tauri.invoke.mock.calls.map(([command]) => command as string)
     expect(commands.indexOf('save_changes')).toBeGreaterThanOrEqual(0)
@@ -74,7 +81,7 @@ describe('App', () => {
     render(<App />)
     await screen.findByText('Loaded board')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n' }))
-    screen.getByRole('main').click()
+    placeClick()
     expect(await screen.findByText(/Not saved yet/, {}, { timeout: 2000 })).toBeTruthy()
   })
 

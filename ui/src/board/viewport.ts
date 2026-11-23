@@ -6,8 +6,6 @@ export type View = { x: number; y: number; scale: number }
 export type Tool = 'pointer' | 'hand' | 'doc' | 'postit' | 'session' | 'connection' | 'comment'
 /** The tools that place a node on a canvas click. */
 export const isCreationTool = (tool: Tool): tool is 'doc' | 'postit' | 'session' => tool === 'doc' || tool === 'postit' || tool === 'session'
-/** What the press landed on: empty canvas, or something on the board. */
-export type PressTarget = 'canvas' | 'node' | 'connection'
 
 export const MIN_SCALE = 0.1
 export const MAX_SCALE = 4
@@ -26,22 +24,21 @@ export function zoomAt(view: View, factor: number, px: number, py: number): View
 
 type Events =
   | { type: 'WHEEL'; dx: number; dy: number; zoom: boolean; px: number; py: number }
-  | { type: 'POINTER_DOWN'; px: number; py: number; button: number; target: PressTarget; shift?: boolean }
-  | { type: 'POINTER_MOVE'; px: number; py: number }
+  /** The Hand tool's drag (interaction/tools.ts), in screen pixels. */
+  | { type: 'PAN_BY'; dx: number; dy: number }
   | { type: 'CANVAS_CLICK'; px: number; py: number }
   | { type: 'RESET_ZOOM'; px: number; py: number }
   | { type: 'ESCAPE' }
   | { type: 'SET_VIEW'; view: View }
-  | { type: 'POINTER_UP' }
-  | { type: 'POINTER_CANCEL' }
   | { type: 'SELECT_TOOL'; tool: Tool }
   | { type: 'SPACE_DOWN' }
   | { type: 'SPACE_UP' }
   | { type: 'SPACE_CANCEL' }
+  /** A press panned while Space was down: Space is held, not tapped. */
+  | { type: 'SPACE_USED' }
 
-type Context = { view: View; tool: Tool; spaceHeld: boolean; last: { px: number; py: number } }
+type Context = { view: View; tool: Tool; spaceHeld: boolean }
 
-const MIDDLE_BUTTON = 1
 const SPACE_TAP_MS = 220
 
 export const viewportMachine = setup({
@@ -52,16 +49,6 @@ export const viewportMachine = setup({
       | { type: 'placeNode'; kind: 'doc' | 'postit' | 'session'; x: number; y: number }
       | { type: 'spaceTap' },
     input: {} as { view: View },
-  },
-  guards: {
-    startsPan: ({ context, event }) => {
-      if (event.type !== 'POINTER_DOWN') return false
-      if (event.button === MIDDLE_BUTTON) return true
-      if (event.button !== 0) return false
-      // With the Pointer tool a drag on empty canvas draws a marquee (#152); the Comment tool keeps
-      // drag-to-pan so a target is always in reach (docs/design.md, "Comment Tool").
-      return context.tool === 'hand' || context.spaceHeld || (context.tool === 'comment' && event.target === 'canvas')
-    },
   },
   actions: {
     placeNode: emit(({ context, event }) => {
@@ -77,24 +64,19 @@ export const viewportMachine = setup({
         : { ...context.view, x: context.view.x - event.dx, y: context.view.y - event.dy }
       return { view }
     }),
-    grab: assign(({ event }) => (event.type === 'POINTER_DOWN' ? { last: { px: event.px, py: event.py } } : {})),
-    drag: assign(({ context, event }) => {
-      if (event.type !== 'POINTER_MOVE') return {}
-      const view = {
-        ...context.view,
-        x: context.view.x + event.px - context.last.px,
-        y: context.view.y + event.py - context.last.py,
-      }
-      return { view, last: { px: event.px, py: event.py } }
+    panBy: assign(({ context, event }) => {
+      if (event.type !== 'PAN_BY') return {}
+      return { view: { ...context.view, x: context.view.x + event.dx, y: context.view.y + event.dy } }
     }),
     selectTool: assign(({ event }) => (event.type === 'SELECT_TOOL' ? { tool: event.tool } : {})),
     releaseSpace: assign({ spaceHeld: false }),
   },
 }).createMachine({
   id: 'viewport',
-  context: ({ input }) => ({ view: input.view, tool: 'pointer', spaceHeld: false, last: { px: 0, py: 0 } }),
+  context: ({ input }) => ({ view: input.view, tool: 'pointer', spaceHeld: false }),
   on: {
     WHEEL: { actions: 'wheel' },
+    PAN_BY: { actions: 'panBy' },
     RESET_ZOOM: { actions: assign(({ context, event }) => (event.type === 'RESET_ZOOM' ? { view: zoomAt(context.view, 1 / context.view.scale, event.px, event.py) } : {})) },
     SET_VIEW: { actions: assign(({ event }) => ({ view: event.view })) },
     SELECT_TOOL: { actions: 'selectTool' },
@@ -116,27 +98,12 @@ export const viewportMachine = setup({
         pressed: {
           after: { [SPACE_TAP_MS]: 'held' },
           on: {
-            POINTER_DOWN: { guard: 'startsPan', target: 'held' },
+            SPACE_USED: 'held',
             SPACE_UP: { target: 'idle', actions: ['releaseSpace', emit({ type: 'spaceTap' })] },
           },
         },
         held: {
           on: { SPACE_UP: { target: 'idle', actions: 'releaseSpace' } },
-        },
-      },
-    },
-    gesture: {
-      initial: 'idle',
-      states: {
-        idle: {
-          on: { POINTER_DOWN: { guard: 'startsPan', target: 'panning', actions: 'grab' } },
-        },
-        panning: {
-          on: {
-            POINTER_MOVE: { actions: 'drag' },
-            POINTER_UP: 'idle',
-            POINTER_CANCEL: 'idle',
-          },
         },
       },
     },

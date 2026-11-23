@@ -49,9 +49,13 @@ const chooseFromMenu = (element: Element, name: string) => {
 }
 const nodeElement = (container: HTMLElement, id: string) => container.querySelector(`[data-node-id="${id}"]`)!
 
-function placeNode(tool: 'd' | 'n', x: number, y: number) {
+/** A click with a creation tool: the place tool takes the press and places on release. */
+function placeNode(tool: 'd' | 'n' | 's', x: number, y: number) {
   press(tool)
-  act(() => { fireEvent.click(main(), { clientX: x, clientY: y }) })
+  const at = { pointerId: 9, button: 0, clientX: x, clientY: y }
+  act(() => { fireEvent.pointerDown(main(), at) })
+  act(() => { fireEvent.pointerUp(main(), at) })
+  act(() => { fireEvent.click(main(), at) })
 }
 
 describe('Board', () => {
@@ -132,8 +136,8 @@ describe('Board', () => {
     const board = emptyBoard()
     const { container } = render(<Board board={board} />)
     expect(screen.getByRole('button', { name: 'Agent session' })).toBeTruthy()
-    press('s')
-    await act(async () => { fireEvent.click(main(), { clientX: 200, clientY: 200 }) })
+    placeNode('s', 200, 200)
+    await act(async () => undefined)
     const [node] = nodesOf(board)
     expect(node).toMatchObject({ kind: 'session', contentId: 'session-1' })
     expect(board.replicas.snapshot().contents.size).toBe(0)
@@ -156,8 +160,8 @@ describe('Board', () => {
     })
     const board = emptyBoard()
     render(<Board board={board} />)
-    press('s')
-    await act(async () => { fireEvent.click(main(), { clientX: 200, clientY: 200 }) })
+    placeNode('s', 200, 200)
+    await act(async () => undefined)
     expect(nodesOf(board)).toHaveLength(0)
     vi.mocked(invoke).mockImplementation(async () => undefined)
   })
