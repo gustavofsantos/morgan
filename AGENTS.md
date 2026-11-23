@@ -68,6 +68,8 @@ pin, raise one, or loosen a limit to get green: split the code.
 
 All planned work lives as GitHub issues in `gustavofsantos/morgan`, grouped by milestone:
 `M1.1 Canvas core` → `M1.2 Documents` → `M1.3 Tags and Home` → `M1.4 Knowledge`.
+Priority set by the owner: after `M1.5 Whiteboard and board engine`, take the `Terminal:` issues in
+`M6 Custom components` (#181 to #187) before any other milestone.
 Each issue is self-contained: why, requirements (EARS: "WHEN …, THE … SHALL …"), notes, and a
 `Depends on #n` line. The quoted "Project context" block at the end of every issue summarizes the
 architecture; the engineering doc above stays the source for decisions.

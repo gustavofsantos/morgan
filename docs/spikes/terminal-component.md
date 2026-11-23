@@ -1,7 +1,7 @@
 # Discovery: a terminal component on the board that can run Claude Code
 
-Status: **discovery, before planning.** No GitHub issues yet. Candidate milestone: M6 Custom components
-([roadmap](../roadmap.md#m6--custom-components)). The goal is a terminal on the board good enough to run Claude
+Status: **planned.** Issues #181 to #187 in M6 Custom components, taken right after M1.5
+([roadmap](../roadmap.md#m6--custom-components)); agent access decided in #180. The goal is a terminal on the board good enough to run Claude
 Code, vim, htop, less and tmux as in a desktop terminal. The probes were throwaway code outside the repository; the
 code that matters is in the appendix.
 
@@ -11,6 +11,9 @@ code that matters is in the appendix.
   period, then SIGKILL to everything left in each terminal's session, `nohup` jobs included. Only processes that
   deliberately left the session (daemons such as `docker compose up -d`) keep running. After a relaunch the node
   shows the last screen and Restart.
+- **Agents cannot use a terminal, nor read it (#180).** Agents run commands and get the result back through the
+  shell tool (#122), and only that. No `terminal.*` tools; `board.read` shows a terminal node's kind, position and
+  size only. A deliberate exception to MCP parity.
 - **Result first, performance second.** The app is still being built: no frame budgets or throughput targets for
   the terminal yet. The one bar is no visible lag: typing, output and scrolling feel like a desktop terminal.
 
@@ -79,13 +82,12 @@ flowchart LR
     pty -- "raw bytes per frame (Tauri channel)" --> xt
     vt -- "state_formatted() on attach or catch-up" --> xt
     xt -- "input, resize" --> pty
-    vt --> agents["terminal.read (screen text)"]
     vt --> preview["canvas preview below 50% zoom"]
 ```
 
 - **The core owns each terminal.** It holds the PTY and a `vt100` model updated as output arrives. The model is
-  what agents read, what the canvas preview below 50% zoom paints, and what rebuilds the view when the overlay
-  remounts it. The process keeps running while no view is mounted.
+  what the canvas preview below 50% zoom paints and what rebuilds the view when the overlay remounts it; agents
+  never read it (#180). The process keeps running while no view is mounted.
 - **xterm.js is only the view.** Raw bytes in, input and resize out. On attach the core sends
   `state_formatted()`, then live bytes.
 - **Zoom changes the font size, never the grid.** CSS scale during a gesture, font size when the view settles,
@@ -144,8 +146,6 @@ running, and is what the owner chose (a terminal never outlives the app). Proces
 - Real webviews: a quick look in WebKitGTK and WKWebView for visible lag and WebGL context limits (not a
   benchmark).
 - macOS: the session sweep (`libproc` plus `getsid`) and the process probe, not run there.
-- Owner decision still open: what agents may do with a terminal (recommended: read freely; writing counts as a
-  shell command under the permission modes, attributed, and is a documented exception to "reversible").
 
 ## Environment
 

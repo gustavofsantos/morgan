@@ -69,8 +69,8 @@ an imported folder; the sandbox comes later.
 New component kinds on the board, built on M1.5's component contract: todo list (a list on a board,
 built to grow into a cross-board view and todos handed to agents), tables from a CSV and from live data,
 a browser window (after a spike). Plan: [ideas/whiteboard.md](ideas/whiteboard.md#next-m6-custom-components).
-Under discovery, not yet planned: a terminal that can run Claude Code
-([findings](spikes/terminal-component.md)).
+A terminal that can run Claude Code (#181 to #187, [findings](spikes/terminal-component.md)) comes first, right
+after M1.5.
 
 ## Custom agents for custom workflows (unnumbered)
 

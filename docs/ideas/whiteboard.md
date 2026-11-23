@@ -163,3 +163,4 @@ New component kinds, each built on the component contract (#153):
 | #168 | Table from a CSV (static) |
 | #174 | Live-data table; its first source is still open (#143, owner) |
 | #144, #170 | Spike, then the browser window |
+| #181 to #187 | Terminal that runs Claude Code, first after M1.5 ([findings](../spikes/terminal-component.md)) |
