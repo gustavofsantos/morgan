@@ -17,12 +17,12 @@ import { Toolbar } from './Toolbar'
 import { BoardIndex } from './BoardIndex'
 import { boardMouseHandlers } from './boardMouse'
 import { useBoardRenderer } from './render/useBoardRenderer'
-import { applyCommand, applyMenuAction, bindCommandKeys, bindPlacement, boardState } from './commands'
-import { edgeSelectCommand } from './commandRules'
+import { bindCommandKeys, bindPlacement, chooseMenuAction, selectEdge as selectEdgeOf } from './commands'
 import { focusMachine } from './focus'
-import { contextMenuMachine, type MenuAction } from './contextMenuMachine'
+import { contextMenuMachine } from './contextMenuMachine'
 import { ContextMenu } from './ContextMenu'
 import { LiveFocusPanel } from './LiveFocusPanel'
+import { newTerminalMachine } from '../terminal/newTerminal'
 import './board.css'
 
 function selectCommentTarget() {
@@ -93,19 +93,12 @@ export function Board({
     () => null,
   )
   const removals = useActorRef(removalToastMachine)
-  const machines = { actor, selection, connections, board, removals }
-  const runMenuAction = (action: MenuAction, node: { id: string; contentId: string }) => {
-    if (action === 'open-focus') openFocus(node.id, true)
-    else applyMenuAction(action, node, machines)
-  }
+  const machines = { actor, selection, connections, board, removals, terminals: useActorRef(newTerminalMachine) }
   const renderer = useBoardRenderer({ actor, selection, connections, board })
   const ids = useSelector(selection, ({ context }) => context.marquee?.ids ?? context.ids)
   const selectedIds = useMemo(() => new Set(ids), [ids])
   const editingId = useSelector(selection, ({ context }) => context.editingId)
-  function selectEdge(id: string, edit: boolean) {
-    const command = edgeSelectCommand(id, edit, boardState(machines))
-    if (command) applyCommand(command, machines)
-  }
+  const selectEdge = (id: string, edit: boolean) => selectEdgeOf(machines, id, edit)
   const title = view.title || 'Board'
   const focusedNode = nodes.find((node) => node.id === focusState.id)
   const closeFocus = () => {
@@ -187,10 +180,8 @@ export function Board({
           target={menuState.context.target}
           onClose={() => menu.send({ type: 'CLOSE' })}
           onChoose={(action) => {
-            const target = menuState.context.target
             menu.send({ type: 'CLOSE' })
-            const node = target && view.item(target.nodeId)
-            if (node) runMenuAction(action, node)
+            chooseMenuAction({ action, target: menuState.context.target, openFocus }, machines)
           }}
         />
       )}

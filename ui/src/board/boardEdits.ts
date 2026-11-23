@@ -38,12 +38,12 @@ export function placeContents(board: Board, items: readonly (At & { kind: Conten
 /** Creates a document or post-it and its node together. */
 export const createNode = (board: Board, kind: ContentKind, at: At): string => placeContents(board, [{ kind, ...at }])[0]
 
-/** Places an existing session on the board. A session node has no content doc. */
-export function createSessionNode(board: Board, sessionId: string, at: At): string {
+/** Places an existing session or terminal row on the board. Neither node has a content doc. */
+export function createPointerNode(board: Board, pointer: { kind: 'session' | 'terminal'; id: string }, at: At): string {
   const createdAt = Date.now()
   const id = uuidv7(createdAt)
   const z = stackKey(board.view.getSnapshot().items, true)
-  board.scene.applyLocal([placementPatch({ id, kind: 'session', contentId: sessionId, ...at, z, createdAt })])
+  board.scene.applyLocal([placementPatch({ id, kind: pointer.kind, contentId: pointer.id, ...at, z, createdAt })])
   return id
 }
 

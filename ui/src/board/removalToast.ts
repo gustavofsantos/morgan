@@ -62,11 +62,27 @@ export function removalMessage(kinds: readonly string[], connections: number): s
   return shapesMessage(kinds) ?? componentsMessage(kinds, connections)
 }
 
+/** Nodes that point at a session or a terminal row rather than content: "Session removed from board". */
+const POINTERS = [
+  { kind: 'session', one: 'Session', many: 'sessions' },
+  { kind: 'terminal', one: 'Terminal', many: 'terminals' },
+]
+
+/** The message when every removed item is one pointer kind. */
+function pointersMessage(kinds: readonly string[]): string | undefined {
+  for (const { kind, one, many } of POINTERS) {
+    const count = kinds.filter((item) => item === kind).length
+    if (count > 0 && count === kinds.length) return count === 1 ? `${one} removed from board` : `${count} ${many} removed from board`
+  }
+  return undefined
+}
+
 function componentsMessage(kinds: readonly string[], connections: number): string {
-  const sessions = kinds.filter((kind) => kind === 'session').length
-  if (sessions > 0 && sessions === kinds.length) return sessions === 1 ? 'Session removed from board' : `${sessions} sessions removed from board`
+  const only = pointersMessage(kinds)
+  if (only) return only
+  const pointers = kinds.filter((kind) => POINTERS.some((pointer) => pointer.kind === kind)).length
   const notes = kinds.filter((kind) => kind === 'postit').length
-  const docs = kinds.length - notes - sessions
+  const docs = kinds.length - notes - pointers
   if (kinds.length === 0) return connections === 1 ? 'Connection removed' : `${connections} connections removed`
   if (docs === 0) return notes === 1 ? 'Note deleted' : `${notes} notes deleted`
   if (notes === 0) return docs === 1 ? 'Document removed from board' : `${docs} documents removed from board`

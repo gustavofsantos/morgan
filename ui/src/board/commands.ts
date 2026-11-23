@@ -1,32 +1,32 @@
 import { createSession } from '../session/sessionCore'
-import { archiveCommand, enterCommand, historyCommand, renameCommand, selectAllCommand, type BoardState, type Command, type KeyFacts } from './commandRules'
+import { archiveCommand, edgeSelectCommand, enterCommand, historyCommand, renameCommand, selectAllCommand, type BoardState, type Command, type KeyFacts } from './commandRules'
 import {
-  archive, createConnection, createNode, createSessionNode, createShape, createText, followNotes, moveNodes, nudgeNodes, promotePostit, resizeNodes, restore, toggleNodeMode, updateConnector,
+  archive, createConnection, createNode, createPointerNode, createShape, createText, followNotes, moveNodes, nudgeNodes, promotePostit, resizeNodes, restore, toggleNodeMode, updateConnector,
 } from './boardEdits'
 import { NEW_CONNECTOR_ARROWS } from './connectors/spec'
-import type { MenuAction } from './contextMenuMachine'
+import { BOARD_TARGET, type MenuAction, type MenuTarget } from './contextMenuMachine'
 import type { Machines } from './gestures'
 import { bindPreview } from './interaction/preview'
+import type { CreationKind } from './viewport'
 import { removalMessage } from './removalToast'
 
-export function bindPlacement({ actor, selection, connections, board }: Machines): () => void {
+export function bindPlacement({ actor, selection, connections, board, terminals }: Machines): () => void {
+  const placed = (id: string, kind: CreationKind) => {
+    connections.send({ type: 'CLEAR' })
+    selection.send({ type: 'NODE_CREATED', id, kind })
+  }
   const create = actor.on('placeNode', ({ kind, x, y }) => {
     if (kind === 'session') {
       // The session is created in the store first; its node is a board record like any node.
-      void createSession('').then(
-        (session) => {
-          const id = createSessionNode(board, session.id, { x, y })
-          connections.send({ type: 'CLEAR' })
-          selection.send({ type: 'NODE_CREATED', id, kind })
-        },
-        () => undefined,
-      )
-      return
+      void createSession('').then((session) => placed(createPointerNode(board, { kind, id: session.id }, { x, y }), kind), () => undefined)
+    } else if (kind === 'terminal') {
+      // A terminal asks for its folder first (#182); its row is created, then its node placed.
+      terminals.send({ type: 'OPEN', at: { x, y } })
+    } else {
+      placed(createNode(board, kind, { x, y }), kind)
     }
-    const id = createNode(board, kind, { x, y })
-    connections.send({ type: 'CLEAR' })
-    selection.send({ type: 'NODE_CREATED', id, kind })
   })
+  const terminal = terminals.on('created', ({ terminal: row, at }) => placed(createPointerNode(board, { kind: 'terminal', id: row.id }, at), 'terminal'))
   const shape = actor.on('placeShape', ({ shape: type, ...box }) => {
     const id = createShape(board, type, box)
     connections.send({ type: 'CLEAR' })
@@ -57,6 +57,7 @@ export function bindPlacement({ actor, selection, connections, board }: Machines
   })
   return () => {
     stopPreview()
+    terminal.unsubscribe()
     connect.unsubscribe()
     text.unsubscribe()
     reconnect.unsubscribe()
@@ -176,8 +177,29 @@ function archiveItems(command: Extract<Command, { type: 'ARCHIVE' }>, { selectio
   if (removal) removals.send({ type: 'REMOVED', removal, message: removalMessage(kinds, removal.connections.length) })
 }
 
+/** What the person chose in the context menu, and how the board opens a node in focus. */
+export type MenuChoice = { action: MenuAction; target: MenuTarget | null; openFocus: (id: string, animate: boolean) => void }
+
+/** A context-menu choice: on the board itself ("New terminal" at the spot right-clicked), or on its node. */
+export function chooseMenuAction({ action, target, openFocus }: MenuChoice, machines: Machines): void {
+  if (target?.kind === BOARD_TARGET) {
+    if (action === 'new-terminal' && target.at) machines.terminals.send({ type: 'OPEN', at: target.at })
+    return
+  }
+  const node = target && machines.board.view.getSnapshot().item(target.nodeId)
+  if (!node) return
+  if (action === 'open-focus') openFocus(node.id, true)
+  else if (action !== 'new-terminal') applyMenuAction(action, node, machines)
+}
+
+/** Selects (or starts editing) a connection, by the rules in commandRules.ts. */
+export function selectEdge(machines: Machines, id: string, edit: boolean): void {
+  const command = edgeSelectCommand(id, edit, boardState(machines))
+  if (command) applyCommand(command, machines)
+}
+
 /** A context-menu action on a node, other than opening it in focus (the board's own panel). */
-export function applyMenuAction(action: Exclude<MenuAction, 'open-focus'>, node: { id: string; contentId: string }, machines: Machines): void {
+export function applyMenuAction(action: Exclude<MenuAction, 'open-focus' | 'new-terminal'>, node: { id: string; contentId: string }, machines: Machines): void {
   if (action === 'rename') applyCommand({ type: 'EDIT_TITLE', id: node.id }, machines)
   else if (action === 'toggle-mode') toggleNodeMode(machines.board, node.id)
   else if (action === 'edit') applyCommand({ type: 'EDIT_POSTIT', id: node.id }, machines)

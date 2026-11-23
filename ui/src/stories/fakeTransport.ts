@@ -316,6 +316,13 @@ const handlers: Record<string, Handler> = {
   read_settings: () => store.settings,
   update_settings: ({ update }) => updateSettings(update as SettingsUpdate),
   poll_settings: ({ revision }) => (store.settings.revision === revision ? null : store.settings),
+  // Terminals (#182): Jun works in ~/code/storefront; a folder outside the sample machine is refused.
+  terminal_defaults: () => ({ folder: '/home/jun/code/storefront' }),
+  create_terminal: ({ folder, cols, rows }) => {
+    const path = text(folder).replace(/^~(?=\/|$)/, '/home/jun')
+    if (!path.startsWith('/home/jun')) throw new Error(`${path} is not a folder on this machine`)
+    return { id: `terminal-${crypto.randomUUID()}`, folder: path, title: path.split('/').filter(Boolean).at(-1) ?? path, cols: Number(cols), rows: Number(rows), state: 'new' }
+  },
   session_summaries: ({ ids }) => store.sessions.filter((session) => Array.isArray(ids) && ids.includes(session.id)),
   session_turns: () => [],
   turn_changes: ({ sessionId, turn }) => ({ session_id: text(sessionId), turn: Number(turn), items: [] }),

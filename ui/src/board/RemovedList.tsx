@@ -64,5 +64,7 @@ export function RemovedList({ boardId }: { boardId: string }) {
   )
 }
 
-const kindLabel = (kind: RemovedItem['kind']) => (kind === 'postit' ? 'Note' : kind === 'session' ? 'Session' : 'Document')
-const emptyTitle = (kind: RemovedItem['kind']) => (kind === 'postit' ? 'Empty note' : kind === 'session' ? 'Untitled session' : 'Untitled document')
+const KIND_LABELS: Record<RemovedItem['kind'], string> = { doc: 'Document', postit: 'Note', session: 'Session', terminal: 'Terminal' }
+const EMPTY_TITLES: Record<RemovedItem['kind'], string> = { doc: 'Untitled document', postit: 'Empty note', session: 'Untitled session', terminal: 'Terminal' }
+const kindLabel = (kind: RemovedItem['kind']) => KIND_LABELS[kind] ?? 'Document'
+const emptyTitle = (kind: RemovedItem['kind']) => EMPTY_TITLES[kind] ?? 'Untitled document'

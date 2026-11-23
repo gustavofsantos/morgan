@@ -151,6 +151,7 @@ Phosphor is MIT licensed (© 2020-2024 Phosphor Icons). Keep the licence comment
 | Session branch                       | `git-branch`        |
 | Session changes                      | `git-diff`          |
 | Session terminal                     | `terminal`          |
+| Terminal (board node, tool)          | `terminal-window`   |
 | Stop run                             | `stop`              |
 
 **Not icons, so not Phosphor:** the node resize grip (two diagonal strokes on a 12 px viewBox,
@@ -216,8 +217,11 @@ chooses, Escape or a press outside closes. On the board the webview's own menu n
 |-----------------|---------------------------------------------------------------------|
 | Document        | Open in focus (Enter), Rename (F2), Expand or Minimize (Space), Remove from board (Del) |
 | Post-it         | Edit (Enter), Convert to document, Delete note (Del)                |
+| Terminal        | Remove from board (Del); the view and lifecycle add theirs (#184, #186) |
+| Open canvas     | New terminal (at the spot right-clicked)                            |
 
 Only the Pointer tool opens it. Board chrome (toolbar, chips, tags) keeps the default behaviour.
+On open canvas the menu is labelled "Board actions"; on a node, "Node actions".
 
 ### Nodes
 
@@ -231,6 +235,7 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
 | Document | 290 × 230; icon, title, skeleton preview lines, tag + comment count footer | 760 × 600; header (title, `vNN · live`, minimize), live editor, word-count footer |
 | Post-it  | ~180 × 150; first lines            | 360 × 300; full text, editable      |
 | Session  | 82 px sphere, name and run status  | Transcript, composer and activity (M3) |
+| Terminal | 656 × 424 (80×24 at 13 px); one size in both modes until the view (#184) | |
 | Record   | title + diff stats                 | Facts, claims, transcript (M4)      |
 
 - **Doc node, minimized:** `surface`, 1 px `border`, radius 10, padding 14/16, gap 10. Header: 14 px
@@ -291,6 +296,23 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   An empty table tells the user to add a column or row. Focused cells use a 2 px `accent` outline.
 - Resizing uses the selection's transform handles (see Interaction). The minimum sizes are
   160 × 100 for a document and 100 × 80 for a post-it.
+- **Terminal (#182):** a dark screen: `#18181b` fill, 1 px `#3f3f46` border, radius 10; a 24 px
+  header (14 px `terminal-window` icon and "Terminal", 11/600 `#a1a1aa`, bottom rule `#27272a`), then
+  the screen in JetBrains Mono 13/16 px with 8 px padding. Until the live view lands (#184) the screen
+  reads "Not started" in `#71717a`. Default size 656 × 424 fits 80×24 cells (8 × 16 px at 13 px);
+  the minimum 176 × 120 fits 20×5. Selected: the usual `accent` border and halo. Its accessible name
+  is "Terminal". Zoomed out it is a plain `surface` card. Its folder, title and screen live in a
+  machine-local row, never on the board; agents see only its box (#180).
+- **New terminal (#182):** the toolbar's Terminal tool (`terminal-window`, after Agent session, no
+  key) then a click on the canvas, or "New terminal" in the open canvas's right-click menu, opens a
+  dialog over the board: 440 px, `surface`, 1 px `border-strong`, radius 12, padding 20, the menu's
+  shadow, on a 60% `bg` scrim. "New terminal" (15/600), "Your shell starts in this folder." in
+  `fg-muted`, a Folder input (40 px, JetBrains Mono 12 px) filled with the last terminal's folder (else
+  home; `~` works), then Cancel and Create (primary). Enter creates, Escape cancels; the board's keys
+  are held while it is open. A folder the core refuses keeps the dialog open: the input turns
+  `danger` (`aria-invalid`) and the reason shows under it (`role="alert"`). Create places the node
+  where the click was, selected; it does not start the shell (the view does, #184). Stories:
+  Terminal/New terminal (asking, creating, folder refused) and Board/Board (Terminal).
 - **Unsupported item (#153):** a node of a kind this build does not know (a newer Morgan wrote it)
   shows as a neutral placeholder: `surface`, 1 px dashed `connector` border, radius 10, the kind's
   name centred in JetBrains Mono 13 px `fg`, and "Open this board in a newer Morgan to see it." in

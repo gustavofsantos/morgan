@@ -1,14 +1,14 @@
 // The board's nodes and connections as the DOM board shows them, derived from the scene store's
 // records (scene/adapter.ts). Content docs are read in content.ts. Each kind's sizes come from its
 // component spec (components/registry.ts).
-import { componentOf, DOC, POSTIT, SESSION } from './components/registry'
+import { componentOf, DOC, POSTIT, SESSION, TERMINAL } from './components/registry'
 import type { ContentKind } from './content'
 import { keyBetween } from './fractional'
 import type { ShapeStyle } from './shapePalette'
 import type { Align, TextBlock } from './text/blocks'
 
 /** The component kinds this build knows. A node may carry another (a newer build's): see `BoardNode.kind`. */
-export type NodeKind = ContentKind | 'session'
+export type NodeKind = ContentKind | 'session' | 'terminal'
 export type NodeMode = 'minimized' | 'expanded'
 export type NodeSize = { w: number; h: number }
 
@@ -16,6 +16,7 @@ export const NODE_SIZES: Record<NodeKind, Record<NodeMode | 'minimum', NodeSize>
   doc: DOC.sizes,
   postit: POSTIT.sizes,
   session: SESSION.sizes,
+  terminal: TERMINAL.sizes,
 }
 
 export type BoardNode = {

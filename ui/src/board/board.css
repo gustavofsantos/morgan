@@ -597,3 +597,32 @@ button.board__title:focus-visible { outline: 2px solid var(--accent); outline-of
 .board-text__li[data-list='ordered'] > .board-text__mark::before { content: counter(ordered) '.'; }
 .board-text__li[data-list='check'] > .board-text__mark { top: 0.35em; left: 0.1em; width: 0.7em; height: 0.7em; box-sizing: border-box; border: max(1px, 0.0714em) solid currentColor; cursor: pointer; }
 .board-text__li[data-list='check'][data-checked='true'] > .board-text__mark { border-color: var(--board-accent); background: var(--board-accent); }
+
+/* A terminal (#182): a dark screen under a 24 px header. The live view is #184. */
+.node--terminal {
+  display: flex;
+  flex-direction: column;
+  background: #18181b;
+  border: 1px solid #3f3f46;
+  border-radius: 10px;
+  color: #e4e4e7;
+  overflow: hidden;
+}
+.node__terminal-header { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; flex: none; border-bottom: 1px solid #27272a; color: #a1a1aa; font-size: 11px; font-weight: 600; }
+.node__terminal-screen { margin: 0; padding: 8px; color: #71717a; font: 13px/16px 'JetBrains Mono Variable', ui-monospace, monospace; }
+
+/* "New terminal" (#182): asks for the folder, centred over the board. */
+.terminal-dialog__backdrop { position: absolute; inset: 0; z-index: 40; display: grid; place-items: start center; padding-top: 120px; background: rgb(236 236 232 / 0.6); }
+.terminal-dialog { position: static; width: min(440px, calc(100vw - 32px)); margin: 0; padding: 0; background: var(--node-bg); color: var(--node-fg); border: 1px solid var(--node-border-strong); border-radius: 12px; box-shadow: 0 8px 24px rgb(0 0 0 / 12%); font-size: 13px; }
+.terminal-dialog__form { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
+.terminal-dialog h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.terminal-dialog p { margin: 0; color: var(--node-muted); }
+.terminal-dialog label { display: flex; flex-direction: column; gap: 6px; font-weight: 500; }
+.terminal-dialog input { height: 40px; padding: 0 10px; border: 1px solid var(--node-border-strong); border-radius: 8px; background: var(--node-bg); color: inherit; font: 12px 'JetBrains Mono Variable', ui-monospace, monospace; }
+.terminal-dialog input:focus-visible { outline: 2px solid var(--board-accent); outline-offset: 1px; }
+.terminal-dialog input[aria-invalid] { border-color: #b42318; }
+.terminal-dialog__error { color: #b42318 !important; }
+.terminal-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; }
+.terminal-dialog__actions button { height: 36px; padding: 0 14px; border: 1px solid var(--node-border-strong); border-radius: 8px; background: var(--node-bg); color: inherit; font: 500 13px 'Inter Variable', Inter, sans-serif; cursor: pointer; }
+.terminal-dialog__actions button[type='submit'] { background: var(--node-fg); border-color: var(--node-fg); color: #fff; }
+.terminal-dialog__actions button:disabled { opacity: 0.5; cursor: default; }

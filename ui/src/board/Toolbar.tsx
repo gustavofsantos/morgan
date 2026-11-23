@@ -1,13 +1,13 @@
 import { Fragment } from 'react'
 import { useSelector } from '@xstate/react'
 import type { ActorRefFrom } from 'xstate'
-import { CommentIcon, CursorIcon, FileIcon, HandIcon, LinkIcon, NoteIcon, SphereIcon, TextIcon } from '../icons'
+import { CommentIcon, CursorIcon, FileIcon, HandIcon, LinkIcon, NoteIcon, SphereIcon, TerminalIcon, TextIcon } from '../icons'
 import { ShapeToolButton } from './ShapeToolButton'
 import type { Tool, viewportMachine } from './viewport'
 
 type ViewportActor = ActorRefFrom<typeof viewportMachine>
 
-const TOOLS: { tool: Tool; label: string; key: string; icon: React.ReactNode }[] = [
+const TOOLS: { tool: Tool; label: string; key?: string; icon: React.ReactNode }[] = [
   { tool: 'pointer', label: 'Pointer', key: 'V', icon: <CursorIcon size={18} /> },
   { tool: 'hand', label: 'Hand, navigate only', key: 'H', icon: <HandIcon size={18} /> },
   { tool: 'doc', label: 'Document', key: 'D', icon: <FileIcon size={18} /> },
@@ -15,6 +15,7 @@ const TOOLS: { tool: Tool; label: string; key: string; icon: React.ReactNode }[]
   { tool: 'postit', label: 'Post-it', key: 'N', icon: <NoteIcon size={18} /> },
   { tool: 'text', label: 'Text', key: 'T', icon: <TextIcon size={18} /> },
   { tool: 'session', label: 'Agent session', key: 'S', icon: <SphereIcon size={18} /> },
+  { tool: 'terminal', label: 'Terminal', icon: <TerminalIcon size={18} /> },
   { tool: 'comment', label: 'Comment', key: 'M', icon: <CommentIcon size={18} /> },
 ]
 
@@ -30,7 +31,7 @@ export function Toolbar({ actor, selectComment }: { actor: ViewportActor; select
             className="toolbar__button"
             aria-label={label}
             aria-pressed={active === tool}
-            title={`${label.split(',')[0]} (${key})`}
+            title={key ? `${label.split(',')[0]} (${key})` : label}
             onClick={() => tool === 'comment' && selectComment ? selectComment() : actor.send({ type: 'SELECT_TOOL', tool })}
           >
             {icon}

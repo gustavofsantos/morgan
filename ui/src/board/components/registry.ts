@@ -113,8 +113,28 @@ export const SESSION: ComponentSpec = {
   name: () => 'Agent session',
 }
 
+// A terminal (#182): fits 80×24 at the default font (13 px, 8 × 16 px cells) inside 8 px of padding
+// and a 24 px header, and 20×5 at the minimum, as the core declares. Its folder and screen live in a
+// machine-local `terminals` row; a copy is a new terminal in the same folder, not started. The view
+// (#184) and the lifecycle (#186) add its menu items.
+const TERMINAL_BOX = { w: 656, h: 424 }
+
+export const TERMINAL: ComponentSpec = {
+  kind: 'terminal',
+  label: 'Terminal',
+  content: 'none',
+  sizes: { minimized: TERMINAL_BOX, expanded: TERMINAL_BOX, minimum: { w: 176, h: 120 } },
+  resizable: true,
+  indexing: { library: false, search: false, tags: false },
+  creates: CREATES_NOTHING,
+  copy: 'duplicate',
+  canvas: { shape: 'card', fill: 'nodeBg', stroke: 'nodeBorder', radius: 10, bars: false },
+  menu: () => [REMOVE],
+  name: () => 'Terminal',
+}
+
 /** Every component kind this build knows, in the order the canvas draws their previews. */
-export const COMPONENTS: readonly ComponentSpec[] = [DOC, POSTIT, SESSION]
+export const COMPONENTS: readonly ComponentSpec[] = [DOC, POSTIT, SESSION, TERMINAL]
 
 const BY_KIND = new Map<string, ComponentSpec>(COMPONENTS.map((spec) => [spec.kind, spec]))
 

@@ -87,13 +87,15 @@ export function itemSummary(item: ChangedItem): string {
   return parts.join(', ')
 }
 
+const NODE_NOUNS: Record<string, string> = { postit: 'a post-it', session: 'a session', terminal: 'a terminal' }
+
 /** The words of a node or connection change. */
 export function boardEditText(edit: Extract<Edit, { type: 'node' | 'connection' }>): string {
   if (edit.type === 'connection') {
     const label = edit.label ? ` "${edit.label}"` : ''
     return `${changeWord(edit.change)} a connection${label}`
   }
-  const what = edit.node_kind === 'postit' ? 'a post-it' : edit.node_kind === 'session' ? 'a session' : 'a document'
+  const what = NODE_NOUNS[edit.node_kind ?? ''] ?? 'a document'
   const title = edit.title ? `: ${edit.title}` : ''
   if (edit.change === 'moved') return `Moved ${what}${title}`
   return `${changeWord(edit.change)} ${what}${title}`

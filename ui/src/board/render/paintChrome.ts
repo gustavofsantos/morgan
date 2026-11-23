@@ -9,6 +9,7 @@ import { drawConnectorChrome, type ConnectorChrome } from './paintConnectorChrom
 import { beginFrame, type Point } from './paintScene'
 import type { Theme } from './theme'
 import type { View } from './visibleNodes'
+import type { CreationKind } from '../viewport'
 
 export type ChromeFrame = {
   view: View
@@ -17,7 +18,7 @@ export type ChromeFrame = {
   /** The marquee, in world coordinates. */
   marquee: { x: number; y: number; w: number; h: number } | null
   /** Where a click would place a node of this kind, in board pixels. */
-  ghost: { kind: 'doc' | 'postit' | 'session'; at: Point } | null
+  ghost: { kind: CreationKind; at: Point } | null
   /** The connection under the pointer, as its world polyline. */
   hoverEdge: readonly Point[] | null
   /** The selected connector's grips and the anchor dots in view (#156). */

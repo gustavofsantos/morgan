@@ -3,9 +3,10 @@
 import { assign, emit, setup } from 'xstate'
 
 export type View = { x: number; y: number; scale: number }
-export type Tool = 'pointer' | 'hand' | 'doc' | 'postit' | 'session' | 'connection' | 'comment' | 'shape' | 'text'
-/** The tools that place a node on a canvas click. */
-export const isCreationTool = (tool: Tool): tool is 'doc' | 'postit' | 'session' => tool === 'doc' || tool === 'postit' || tool === 'session'
+export type Tool = 'pointer' | 'hand' | 'doc' | 'postit' | 'session' | 'terminal' | 'connection' | 'comment' | 'shape' | 'text'
+/** The tools that place a node on a canvas click, named by the kind they place. */
+export type CreationKind = 'doc' | 'postit' | 'session' | 'terminal'
+export const isCreationTool = (tool: Tool): tool is CreationKind => tool === 'doc' || tool === 'postit' || tool === 'session' || tool === 'terminal'
 
 /** A shape being drawn or about to be placed (#155), in world units. */
 export type ShapeDraft = { shape: string; x: number; y: number; w: number; h: number }
@@ -61,7 +62,7 @@ export const viewportMachine = setup({
     context: {} as Context,
     events: {} as Events,
     emitted: {} as
-      | { type: 'placeNode'; kind: 'doc' | 'postit' | 'session'; x: number; y: number }
+      | { type: 'placeNode'; kind: CreationKind; x: number; y: number }
       | { type: 'placeShape'; shape: string; x: number; y: number; w: number; h: number }
       | { type: 'placeText'; at: { x: number; y: number }; width: number | null }
       | { type: 'spaceTap' },

@@ -1,4 +1,4 @@
-import { menuItems, type MenuAction, type MenuTarget } from './contextMenuMachine'
+import { BOARD_TARGET, menuItems, type MenuAction, type MenuTarget } from './contextMenuMachine'
 
 const MENU_W = 220
 const ROW_H = 32
@@ -32,7 +32,7 @@ export function ContextMenu({ x, y, target, onChoose, onClose }: {
       <div
         role="menu"
         tabIndex={-1}
-        aria-label="Node actions"
+        aria-label={target.kind === BOARD_TARGET ? 'Board actions' : 'Node actions'}
         className="context-menu"
         style={{ left, top, width: MENU_W }}
         onPointerDown={(event) => event.stopPropagation()}

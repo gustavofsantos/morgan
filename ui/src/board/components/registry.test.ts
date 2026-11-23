@@ -2,15 +2,15 @@
 // from a newer build gets an inert placeholder.
 import { describe, expect, it } from 'vitest'
 import { scalar, type ContentDoc } from '../content'
-import { menuItems } from '../contextMenuMachine'
+import { BOARD_TARGET, menuItems } from '../contextMenuMachine'
 import { NODE_SIZES } from '../model'
 import { COMPONENTS, componentOf, isKnownKind } from './registry'
 import { VIEWS, viewOf } from './views'
 import { PlaceholderNode } from './PlaceholderNode'
 
 describe('component registry', () => {
-  it('declares doc, post-it and session once each, each with a view', () => {
-    expect(COMPONENTS.map((spec) => spec.kind)).toEqual(['doc', 'postit', 'session'])
+  it('declares doc, post-it, session and terminal once each, each with a view', () => {
+    expect(COMPONENTS.map((spec) => spec.kind)).toEqual(['doc', 'postit', 'session', 'terminal'])
     for (const spec of COMPONENTS) {
       expect(componentOf(spec.kind)).toBe(spec)
       expect(viewOf(spec.kind)).toBe(VIEWS[spec.kind as keyof typeof VIEWS])
@@ -24,6 +24,24 @@ describe('component registry', () => {
     expect(componentOf('session').sizes.expanded).toEqual({ w: 148, h: 136 })
     expect(componentOf('postit').copy).toBe('duplicate')
     expect(componentOf('session').indexing.tags).toBe(false)
+  })
+
+  it('declares a terminal as the core does: 80×24 by default, 20×5 at least, copied, not indexed (#182)', () => {
+    const terminal = componentOf('terminal')
+    expect(terminal.sizes).toEqual({ minimized: { w: 656, h: 424 }, expanded: { w: 656, h: 424 }, minimum: { w: 176, h: 120 } })
+    expect(terminal.content).toBe('none')
+    expect(terminal.schema).toBeUndefined()
+    expect(terminal.copy).toBe('duplicate')
+    expect(terminal.indexing).toEqual({ library: false, search: false, tags: false })
+    expect(terminal.resizable).toBe(true)
+    expect(terminal.canvas.shape).toBe('card')
+    expect(terminal.label).toBe('Terminal')
+    expect(terminal.name(undefined)).toBe('Terminal')
+    expect(menuItems({ nodeId: 't1', kind: 'terminal', mode: 'minimized' }).map((item) => item.action)).toEqual(['remove'])
+  })
+
+  it('offers New terminal on the open board, nothing else', () => {
+    expect(menuItems({ nodeId: '', kind: BOARD_TARGET, mode: 'minimized', at: { x: 0, y: 0 } })).toEqual([{ action: 'new-terminal', label: 'New terminal' }])
   })
 
   it('declares the starting shape of Automerge content, as the core does', () => {

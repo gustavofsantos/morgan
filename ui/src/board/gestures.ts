@@ -1,13 +1,8 @@
 // Board gestures: paints the view and the gesture previews to the DOM, and routes the wheel and the
 // keys. Pointer presses go through the tool router (interaction/router.ts).
-import type { ActorRefFrom } from 'xstate'
+import type { Machines } from './machines'
 import { connectionPainter } from './connectionPreview'
 import { cursorFor, TOOL_KEYS } from './cursor'
-import type { connectionsMachine } from './connections'
-import type { OpenBoard } from './openBoard'
-import type { removalToastMachine } from './removalToast'
-import type { selectionMachine } from './selection'
-import type { viewportMachine } from './viewport'
 import { escapeClearsSelection } from './commandRules'
 import { bindTools } from './interaction/router'
 import { resizePainter } from './interaction/resizePaint'
@@ -19,15 +14,7 @@ const LINE_HEIGHT = 16
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 
-export type Machines = {
-  actor: ActorRefFrom<typeof viewportMachine>
-  selection: ActorRefFrom<typeof selectionMachine>
-  connections: ActorRefFrom<typeof connectionsMachine>
-  /** The open board: its scene store (records), content replicas and view. */
-  board: OpenBoard
-  /** The undo toast and ⌘Z memory for removals. */
-  removals: ActorRefFrom<typeof removalToastMachine>
-}
+export type { Machines } from './machines'
 
 /** The facts for the Escape rule, read before Escape cancels anything. */
 function escapeFacts({ actor, selection }: Pick<Machines, 'actor' | 'selection'>, gesture: boolean) {

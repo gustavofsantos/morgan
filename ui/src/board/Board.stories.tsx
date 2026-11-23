@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { sampleBoard } from '../stories/sampleBoard'
-import { createSessionNode } from './boardEdits'
+import { createPointerNode } from './boardEdits'
 import { stackKey } from './model'
 import type { OpenBoard } from './openBoard'
 import { Board } from './Board'
@@ -68,8 +68,8 @@ export const AgentOrbs: Story = {
   args: { board: unused },
   loaders: [async () => {
     const board = await sampleBoard({ includeContent: false })
-    createSessionNode(board, 'stock-check', { x: 220, y: 200 })
-    createSessionNode(board, 'product-copy', { x: 410, y: 200 })
+    createPointerNode(board, { kind: 'session', id: 'stock-check' }, { x: 220, y: 200 })
+    createPointerNode(board, { kind: 'session', id: 'product-copy' }, { x: 410, y: 200 })
     return { board }
   }],
   parameters: {
@@ -197,5 +197,28 @@ export const UnknownKind: Story = {
   play: async ({ canvasElement }) => {
     const placeholder = await element(canvasElement, '.node--placeholder')
     if (!placeholder.textContent?.includes('video')) throw new Error('the placeholder does not name its kind')
+  },
+}
+
+/**
+ * Jun's terminal in `~/code/storefront` placed on the sample board (#182): a terminal node, not
+ * started yet (the live view is #184). Right-click open canvas for "New terminal", or use the
+ * Terminal tool.
+ */
+export const Terminal: Story = {
+  args: { board: unused },
+  loaders: [async () => {
+    const board = await sampleBoard()
+    const z = stackKey(board.view.getSnapshot().nodes, true)
+    board.scene.applyLocal([{
+      recordId: 'node-terminal',
+      recordType: 'node',
+      set: { type: 'node', kind: 'terminal', content_id: 'terminal-storefront', x: 1010, y: 120, w: 656, h: 424, mode: 'minimized', z, created_at: Date.now() },
+    }])
+    return { board }
+  }],
+  play: async ({ canvasElement }) => {
+    const terminal = await element(canvasElement, '.node--terminal')
+    if (!terminal.textContent?.includes('Not started')) throw new Error('the terminal does not say it has not started')
   },
 }

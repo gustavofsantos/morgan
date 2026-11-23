@@ -2,7 +2,7 @@ import * as A from '@automerge/automerge/slim'
 import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  archive, createConnection, createNode, createSessionNode, followNotes, labelConnection, updateConnector, moveNodes, placeContents, promotePostit,
+  archive, createConnection, createNode, createPointerNode, followNotes, labelConnection, updateConnector, moveNodes, placeContents, promotePostit,
   nudgeNodes, resizeNode, resizeNodes, restore, toggleNodeMode,
 } from './boardEdits'
 import { contentKind, scalar, type ContentDoc } from './content'
@@ -81,7 +81,7 @@ describe('node sizes and modes', () => {
   it('resizes the selection’s items in one batch; a session there only moves (#158)', () => {
     const { board } = loaded()
     const doc = createNode(board, 'doc', { x: 300, y: 0 })
-    const session = createSessionNode(board, 's-maya', { x: 0, y: 300 })
+    const session = createPointerNode(board, { kind: 'session', id: 's-maya' }, { x: 0, y: 300 })
     const orb = node(board, session)!
     resizeNodes(board, [
       { id: 'n1', mode: 'minimized', box: { x: 0, y: 0, w: 360, h: 300 } },
@@ -273,7 +273,7 @@ describe('session nodes', () => {
   it('places a session without a content doc, and a size toggle leaves it alone', () => {
     const { board } = loaded()
     const contents = board.replicas.snapshot().contents.size
-    const id = createSessionNode(board, 'session-1', { x: 30, y: 40 })
+    const id = createPointerNode(board, { kind: 'session', id: 'session-1' }, { x: 30, y: 40 })
     expect(node(board, id)).toMatchObject({ kind: 'session', contentId: 'session-1', x: 30, y: 40, w: 148, h: 136, mode: 'minimized' })
     expect(board.replicas.snapshot().contents.size).toBe(contents)
     toggleNodeMode(board, id)
@@ -283,7 +283,7 @@ describe('session nodes', () => {
 
   it('removes a session node and restores it, leaving no content to archive', () => {
     const { board } = loaded()
-    const id = createSessionNode(board, 'session-1', { x: 0, y: 0 })
+    const id = createPointerNode(board, { kind: 'session', id: 'session-1' }, { x: 0, y: 0 })
     const removal = archive(board, [id], [])
     expect(removal).toMatchObject({ nodes: [id], notes: [] })
     expect(node(board, id)).toBeUndefined()

@@ -6,12 +6,14 @@ import { DocNode } from './DocNode'
 import { PlaceholderNode } from './PlaceholderNode'
 import { PostitNode } from './PostitNode'
 import { SessionNode } from './SessionNode'
+import { TerminalNode } from './TerminalNode'
 import type { ComponentViewProps } from './viewProps'
 
 export const VIEWS: Record<NodeKind, ComponentType<ComponentViewProps>> = {
   doc: DocNode,
   postit: PostitNode,
   session: SessionNode,
+  terminal: TerminalNode,
 }
 
 /** The view for a node's kind; the placeholder for a kind this build does not know. */

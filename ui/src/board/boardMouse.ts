@@ -5,7 +5,7 @@ import type { ActorRefFrom } from 'xstate'
 import { applyCommand, boardState } from './commands'
 import { doubleClickAction } from './commandRules'
 import { contentTitle } from './content'
-import type { contextMenuMachine } from './contextMenuMachine'
+import { BOARD_TARGET, type contextMenuMachine } from './contextMenuMachine'
 import type { focusMachine } from './focus'
 import type { Machines } from './gestures'
 import { nodeIdAt } from './render/hit'
@@ -26,6 +26,14 @@ function nodeUnder(event: ReactMouseEvent, machines: Machines) {
   const point = screenToWorld(machines.actor.getSnapshot().context.view, event.clientX - rect.left, event.clientY - rect.top)
   const id = nodeIdAt(event.target, point, machines.board)
   return id ? machines.board.view.getSnapshot().item(id) : undefined
+}
+
+/** Right-click on open canvas (not chrome): the board's own menu, remembering the world point. */
+function openBoardMenu(event: ReactMouseEvent, machines: Machines, menu: MouseDeps['menu']) {
+  if (!(event.target instanceof Element) || event.target.closest('[data-board-chrome]')) return
+  const rect = event.currentTarget.getBoundingClientRect()
+  const at = screenToWorld(machines.actor.getSnapshot().context.view, event.clientX - rect.left, event.clientY - rect.top)
+  menu.send({ type: 'OPEN', x: event.clientX, y: event.clientY, target: { nodeId: '', kind: BOARD_TARGET, mode: 'minimized', at } })
 }
 
 export function boardMouseHandlers({ machines, focus, menu, openFocus }: MouseDeps) {
@@ -60,7 +68,11 @@ export function boardMouseHandlers({ machines, focus, menu, openFocus }: MouseDe
       if (!(event.target instanceof Element)) return
       event.preventDefault() // never the webview's own menu on the board
       const found = nodeUnder(event, machines)
-      if (!found || actor.getSnapshot().context.tool !== 'pointer') return
+      if (actor.getSnapshot().context.tool !== 'pointer') return
+      if (!found) {
+        openBoardMenu(event, machines, menu)
+        return
+      }
       // The context-menu key reports no pointer position: open at the node instead.
       const rect = event.target.closest('[data-node-id]')?.getBoundingClientRect()
       const keyboard = event.clientX === 0 && event.clientY === 0 && rect
