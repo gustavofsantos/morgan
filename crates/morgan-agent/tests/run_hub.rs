@@ -2,10 +2,10 @@ use futures_util::future::BoxFuture;
 use morgan_agent::{
     agent::{
         AgentEvent, AssistantItem, Item, Prompt, ProviderError, ProviderErrorKind, ProviderEvent,
-        Reasoning, ReasoningReplay, RunControl, RunError, RunState, Settings, ToolCall,
-        ToolDefinition, ToolExecutor, ToolOutcome,
+        Reasoning, ReasoningReplay, RunControl, RunError, RunState, SessionUsage, Settings,
+        ToolCall, ToolDefinition, ToolExecutor, ToolOutcome,
     },
-    events::{PartialText, RunHub, SessionEvent, Subscription},
+    events::{ErrorKind, PartialText, RunErrorKind, RunHub, SessionEvent, Subscription},
     scripted::ScriptedProvider,
     session::{create_session, run_session_turn_with_control},
 };
@@ -28,6 +28,7 @@ fn settings() -> Settings {
         model: "scripted".into(),
         instructions: None,
         reasoning_effort: None,
+        budget: Default::default(),
     }
 }
 
@@ -120,7 +121,7 @@ fn the_wire_shape_is_pinned_for_the_ui() {
     assert_eq!(
         to_json(SessionEvent::Error {
             message: "no".into(),
-            kind: Some(ProviderErrorKind::UsageLimit)
+            kind: Some(ErrorKind::Provider(ProviderErrorKind::UsageLimit))
         }),
         json!({"type": "error", "message": "no", "kind": "usage_limit"})
     );
@@ -136,12 +137,56 @@ fn the_wire_shape_is_pinned_for_the_ui() {
                 text: "Then draft the copy".into(),
                 attachments: vec![]
             }],
+            usage: SessionUsage::default(),
         }),
         json!({
             "type": "snapshot", "state": "stopped", "items": [{"Notice": "n"}],
             "partial": [{"item_id": "a", "text": "t"}],
-            "queued": [{"text": "Then draft the copy", "attachments": []}]
+            "queued": [{"text": "Then draft the copy", "attachments": []}],
+            "usage": {"input_tokens": 0, "output_tokens": 0, "cached_input_tokens": 0,
+                      "reasoning_tokens": 0, "requests": 0}
         })
+    );
+}
+
+#[test]
+fn the_wire_shape_of_budgets_pauses_and_usage_is_pinned_for_the_ui() {
+    let to_json = |event: SessionEvent| serde_json::to_value(event).unwrap();
+    assert_eq!(
+        to_json(SessionEvent::Error {
+            message: "budget".into(),
+            kind: Some(ErrorKind::Run(RunErrorKind::Budget))
+        }),
+        json!({"type": "error", "message": "budget", "kind": "budget"})
+    );
+    assert_eq!(
+        to_json(SessionEvent::State {
+            state: SessionState::Paused
+        }),
+        json!({"type": "state", "state": "paused"})
+    );
+    assert_eq!(
+        to_json(SessionEvent::Retrying {
+            attempt: 1,
+            attempts: 3,
+            delay_ms: 2000
+        }),
+        json!({"type": "retrying", "attempt": 1, "attempts": 3, "delay_ms": 2000})
+    );
+    assert_eq!(
+        to_json(SessionEvent::SessionUsage {
+            usage: SessionUsage {
+                input_tokens: 1200,
+                output_tokens: 80,
+                cached_input_tokens: 900,
+                reasoning_tokens: 10,
+                requests: 2,
+            }
+        }),
+        json!({"type": "session_usage", "usage": {
+            "input_tokens": 1200, "output_tokens": 80, "cached_input_tokens": 900,
+            "reasoning_tokens": 10, "requests": 2
+        }})
     );
 }
 
@@ -154,7 +199,15 @@ fn agent_errors_become_a_message_and_a_provider_kind() {
     .into();
     assert!(matches!(
         provider,
-        SessionEvent::Error { kind: Some(ProviderErrorKind::SignedOut), message } if message == "signed out"
+        SessionEvent::Error { kind: Some(ErrorKind::Provider(ProviderErrorKind::SignedOut)), message } if message == "signed out"
+    ));
+    assert!(matches!(
+        SessionEvent::from(AgentEvent::Error(RunError::TokenLimit(5))),
+        SessionEvent::Error { kind: Some(ErrorKind::Run(RunErrorKind::Budget)), .. }
+    ));
+    assert!(matches!(
+        SessionEvent::from(AgentEvent::State(RunState::Paused)),
+        SessionEvent::State { state: SessionState::Paused }
     ));
     let other: SessionEvent = AgentEvent::Error(RunError::IncompleteStream).into();
     assert!(matches!(other, SessionEvent::Error { kind: None, .. }));

@@ -33,6 +33,7 @@ impl From<Session> for SessionInfo {
                 SessionState::Failed => "failed",
                 SessionState::Stopped => "stopped",
                 SessionState::Interrupted => "interrupted",
+                SessionState::Paused => "paused",
             },
             id: session.id,
             title: session.title,

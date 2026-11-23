@@ -15,10 +15,37 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use crate::{
     agent::{
-        AgentEvent, AssistantItem, Item, Prompt, ProviderErrorKind, RunError, RunState, Usage,
+        AgentEvent, AssistantItem, Item, Prompt, ProviderErrorKind, RunError, RunState,
+        SessionUsage, Usage,
     },
-    session::load_transcript,
+    session::{load_transcript, load_usage},
 };
+
+/// Why a run ended in error, so the UI can offer the way out: what the provider said, or one of
+/// the run's own reasons. Serialized as one snake_case string either way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ErrorKind {
+    Provider(ProviderErrorKind),
+    Run(RunErrorKind),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RunErrorKind {
+    /// The run reached its request or token budget; continuing goes on from where it paused.
+    Budget,
+}
+
+impl ErrorKind {
+    fn of(error: &RunError) -> Option<Self> {
+        match error {
+            RunError::Provider(provider) => Some(Self::Provider(provider.kind)),
+            RunError::TurnLimit(_) | RunError::TokenLimit(_) => Some(Self::Run(RunErrorKind::Budget)),
+            _ => None,
+        }
+    }
+}
 
 /// Text of an item that has started streaming and has not completed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,6 +64,8 @@ pub enum SessionEvent {
         partial: Vec<PartialText>,
         /// Follow-ups waiting behind the active run, oldest first.
         queued: Vec<Prompt>,
+        /// The session's token totals so far.
+        usage: SessionUsage,
     },
     State {
         state: SessionState,
@@ -59,6 +88,14 @@ pub enum SessionEvent {
     Usage {
         usage: Usage,
     },
+    SessionUsage {
+        usage: SessionUsage,
+    },
+    Retrying {
+        attempt: u32,
+        attempts: u32,
+        delay_ms: u64,
+    },
     FollowUpQueued {
         prompt: Prompt,
     },
@@ -68,7 +105,7 @@ pub enum SessionEvent {
     },
     Error {
         message: String,
-        kind: Option<ProviderErrorKind>,
+        kind: Option<ErrorKind>,
     },
 }
 
@@ -79,6 +116,7 @@ impl From<RunState> for SessionState {
             RunState::Completed => Self::Completed,
             RunState::Failed => Self::Failed,
             RunState::Stopped => Self::Stopped,
+            RunState::Paused => Self::Paused,
         }
     }
 }
@@ -97,14 +135,21 @@ impl From<AgentEvent> for SessionEvent {
                 Self::ToolFinished { call_id, succeeded }
             }
             AgentEvent::Usage(usage) => Self::Usage { usage },
+            AgentEvent::SessionUsage(usage) => Self::SessionUsage { usage },
+            AgentEvent::Retrying {
+                attempt,
+                attempts,
+                delay_ms,
+            } => Self::Retrying {
+                attempt,
+                attempts,
+                delay_ms,
+            },
             AgentEvent::FollowUpQueued { prompt } => Self::FollowUpQueued { prompt },
             AgentEvent::FollowUpStarted => Self::FollowUpStarted,
             AgentEvent::FollowUpCancelled { prompt } => Self::FollowUpCancelled { prompt },
             AgentEvent::Error(error) => Self::Error {
-                kind: match &error {
-                    RunError::Provider(provider) => Some(provider.kind),
-                    _ => None,
-                },
+                kind: ErrorKind::of(&error),
                 message: error.to_string(),
             },
         }
@@ -115,6 +160,8 @@ impl From<AgentEvent> for SessionEvent {
 struct Live {
     partial: Vec<PartialText>,
     queued: Vec<Prompt>,
+    /// The totals the running session last reported; newer than the store until its run ends.
+    usage: Option<SessionUsage>,
     subscribers: Vec<UnboundedSender<SessionEvent>>,
 }
 
@@ -177,8 +224,11 @@ impl RunHub {
             } => live.partial.retain(|partial| partial.item_id != *item_id),
             SessionEvent::State { state } if *state != SessionState::Running => {
                 live.partial.clear();
+                // The run stored its totals before it published its end.
+                live.usage = None;
             }
             SessionEvent::FollowUpQueued { prompt } => live.queued.push(prompt.clone()),
+            SessionEvent::SessionUsage { usage } => live.usage = Some(*usage),
             SessionEvent::FollowUpStarted | SessionEvent::FollowUpCancelled { .. }
                 if !live.queued.is_empty() =>
             {
@@ -211,11 +261,11 @@ impl RunHub {
     /// persisted and published in between shows up in both and the repeat is dropped.
     pub fn join(&self, store: &Store, session_id: &str) -> Result<Subscription, RunError> {
         let (sender, events) = unbounded_channel();
-        let (mut partial, queued) = {
+        let (mut partial, queued, live_usage) = {
             let mut sessions = self.sessions();
             let live = sessions.entry(session_id.to_owned()).or_default();
             live.subscribers.push(sender);
-            (live.partial.clone(), live.queued.clone())
+            (live.partial.clone(), live.queued.clone(), live.usage)
         };
         let session = store.session(session_id).map_err(|_| RunError::Storage)?;
         let items: Vec<Item> = load_transcript(store, session_id)?
@@ -229,12 +279,17 @@ impl RunHub {
             })
         });
         let known_items = items.len();
+        let usage = match live_usage {
+            Some(usage) => usage,
+            None => load_usage(store, session_id)?,
+        };
         Ok(Subscription {
             snapshot: SessionEvent::Snapshot {
                 state: session.state,
                 items,
                 partial,
                 queued,
+                usage,
             },
             events,
             known_items,

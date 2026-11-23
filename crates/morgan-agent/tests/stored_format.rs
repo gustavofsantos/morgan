@@ -96,6 +96,7 @@ fn store_with(rows: &[(&str, Value)]) -> (tempfile::TempDir, Store, String) {
         model: "m".into(),
         instructions: None,
         reasoning_effort: None,
+        budget: Default::default(),
     };
     let id = create_session(&mut store, "s", &settings).unwrap().id;
     for (seq, (kind, payload)) in rows.iter().enumerate() {

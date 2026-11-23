@@ -18,8 +18,11 @@
 //! - every tool call in the history gets exactly one result before the run returns;
 //! - tools run only after the provider confirmed the response (`ProviderEvent::Completed`);
 //! - the first event is `State(Running)` and the last is the final state;
-//! - a run makes at most [`MAX_REQUESTS`] requests (or its [`Run::max_requests`]), then ends as
-//!   [`RunError::TurnLimit`] with every call answered.
+//! - a run makes at most its budget's requests ([`crate::agent::Budget`], or [`Run::max_requests`])
+//!   and spends at most its budget's tokens, then pauses as [`RunError::TurnLimit`] or
+//!   [`RunError::TokenLimit`] with every call answered;
+//! - a request the provider refuses as retryable before streaming is asked again after each of
+//!   [`RETRY_DELAYS`] (announced as [`AgentEvent::Retrying`]), then the run fails with that error.
 
 use std::{
     collections::HashSet,
@@ -31,13 +34,18 @@ use futures_util::{FutureExt, StreamExt};
 use tracing::{Instrument, Span, field::Empty, info_span};
 
 use crate::agent::{
-    AgentEvent, AssistantItem, Item, Prompt, Provider, ProviderEvent, ProviderRequest, RunControl,
-    RunError, RunState, Settings, ToolCall, ToolExecutor, ToolOutcome,
+    AgentEvent, AssistantItem, Item, Prompt, Provider, ProviderErrorKind, ProviderEvent,
+    ProviderRequest, ProviderStream, RunControl, RunError, RunState, Settings, ToolCall,
+    ToolExecutor, ToolOutcome,
 };
 
-/// How many requests to the model one run may make before it stops. A request is one turn of
-/// the loop: the model answers, and if it called tools, the results go back in the next request.
-pub const MAX_REQUESTS: u32 = 40;
+/// How long a run waits before asking again after the provider refused a request as retryable
+/// (a 503, an unreachable server). One retry per entry, so the wait is bounded.
+pub const RETRY_DELAYS: [Duration; 3] = [
+    Duration::from_secs(2),
+    Duration::from_secs(5),
+    Duration::from_secs(10),
+];
 
 /// The result a tool call gets when its run ends before the tool answered.
 pub const INTERRUPTED: &str = "Tool call interrupted.";
@@ -127,6 +135,7 @@ pub struct Run<'r> {
     view: &'r dyn RequestView,
     persist: Persist<'r>,
     max_requests: u32,
+    retry_delays: &'r [Duration],
 }
 
 impl<'r> Run<'r> {
@@ -143,14 +152,22 @@ impl<'r> Run<'r> {
             control: RunControl::new(),
             view: &Replayable,
             persist: Box::new(|_, _| Ok(())),
-            max_requests: MAX_REQUESTS,
+            max_requests: settings.budget.max_requests,
+            retry_delays: &RETRY_DELAYS,
         }
     }
 
-    /// Stops the run with [`RunError::TurnLimit`] instead of making request number `limit` + 1.
-    /// [`MAX_REQUESTS`] by default.
+    /// Pauses the run with [`RunError::TurnLimit`] instead of making request number `limit` + 1.
+    /// The settings' budget by default.
     pub fn max_requests(mut self, limit: u32) -> Self {
         self.max_requests = limit;
+        self
+    }
+
+    /// The waits before each retry of a request refused as retryable; [`RETRY_DELAYS`] by default.
+    /// Empty means no retry.
+    pub fn retry_delays(mut self, delays: &'r [Duration]) -> Self {
+        self.retry_delays = delays;
         self
     }
 
@@ -195,6 +212,7 @@ impl<'r> Run<'r> {
             view,
             persist,
             max_requests,
+            retry_delays,
         } = self;
         let span = info_span!(
             "agent.run",
@@ -214,7 +232,9 @@ impl<'r> Run<'r> {
             emit,
             persist,
             max_requests,
+            retry_delays,
             requests: 0,
+            tokens: 0,
             tool_calls: 0,
             streaming: Vec::new(),
         };
@@ -253,6 +273,10 @@ impl<'r> Run<'r> {
                 control.cancel_queued(&mut state.emit);
                 state.emit(AgentEvent::State(RunState::Stopped));
             }
+            Err(error) if error.pauses() => {
+                state.emit(AgentEvent::Error(error.clone()));
+                state.emit(AgentEvent::State(RunState::Paused));
+            }
             Err(error) => {
                 state.emit(AgentEvent::Error(error.clone()));
                 state.emit(AgentEvent::State(RunState::Failed));
@@ -267,6 +291,7 @@ fn outcome(result: &Result<(), RunError>) -> &'static str {
         Ok(()) => "completed",
         Err(RunError::Stopped) => "stopped",
         Err(RunError::TurnLimit(_)) => "turn_limit",
+        Err(RunError::TokenLimit(_)) => "token_limit",
         Err(RunError::Provider(_)) => "provider_error",
         Err(RunError::Storage) => "storage_error",
         Err(_) => "failed",
@@ -284,7 +309,10 @@ struct Loop<'r, E> {
     emit: E,
     persist: Persist<'r>,
     max_requests: u32,
+    retry_delays: &'r [Duration],
     requests: u32,
+    /// Input plus output tokens the run's requests reported, for the token budget.
+    tokens: u64,
     tool_calls: u32,
     /// Text streamed for items the provider has not completed, in arrival order. A stop drops
     /// the request mid-stream, so the run keeps this outside the request to save it afterwards.
@@ -309,6 +337,9 @@ impl<E: FnMut(AgentEvent)> Loop<'_, E> {
             self.control.check()?;
             if self.requests >= self.max_requests {
                 return Err(RunError::TurnLimit(self.max_requests));
+            }
+            if self.tokens >= self.settings.budget.max_tokens {
+                return Err(RunError::TokenLimit(self.settings.budget.max_tokens));
             }
             self.requests += 1;
             // The request span closes before the tools run, so tool spans are its siblings.
@@ -339,18 +370,7 @@ impl<E: FnMut(AgentEvent)> Loop<'_, E> {
     )]
     async fn request(&mut self, call_ids: &mut HashSet<String>) -> Result<Vec<ToolCall>, RunError> {
         let started = Instant::now();
-        let mut events = {
-            let history = self
-                .view
-                .select(self.history, self.provider.connection_id());
-            self.provider
-                .stream(ProviderRequest {
-                    history: &history,
-                    tools: self.tools.definitions(),
-                    settings: self.settings,
-                })
-                .await?
-        };
+        let mut events = self.open_stream().await?;
         let span = Span::current();
         let (mut deltas, mut items) = (0_u32, 0_u32);
         let mut calls = Vec::new();
@@ -380,7 +400,10 @@ impl<E: FnMut(AgentEvent)> Loop<'_, E> {
                     }
                     self.append(Item::Assistant(item))?;
                 }
-                ProviderEvent::Usage(usage) => self.emit(AgentEvent::Usage(usage)),
+                ProviderEvent::Usage(usage) => {
+                    self.tokens = self.tokens.saturating_add(usage.total());
+                    self.emit(AgentEvent::Usage(usage));
+                }
                 ProviderEvent::Completed => {
                     self.streaming.clear();
                     span.record("deltas", deltas);
@@ -390,6 +413,41 @@ impl<E: FnMut(AgentEvent)> Loop<'_, E> {
             }
         }
         Err(RunError::IncompleteStream)
+    }
+
+    /// Opens the request's stream. A refusal the provider marks retryable (a 503, an unreachable
+    /// server) is asked again after each of the run's retry delays; nothing was streamed yet, so
+    /// asking again repeats nothing. The last refusal fails the request.
+    async fn open_stream(&mut self) -> Result<ProviderStream, RunError> {
+        let history = self
+            .view
+            .select(self.history, self.provider.connection_id());
+        let attempts = u32::try_from(self.retry_delays.len()).unwrap_or(u32::MAX);
+        let mut delays = self.retry_delays.iter().zip(1..);
+        loop {
+            let opened = self
+                .provider
+                .stream(ProviderRequest {
+                    history: &history,
+                    tools: self.tools.definitions(),
+                    settings: self.settings,
+                })
+                .await;
+            let error = match opened {
+                Err(error) if error.kind == ProviderErrorKind::Retryable => error,
+                opened => return Ok(opened?),
+            };
+            let Some((delay, attempt)) = delays.next() else {
+                return Err(error.into());
+            };
+            tracing::info!(attempt, attempts, "provider unavailable; retrying");
+            (self.emit)(AgentEvent::Retrying {
+                attempt,
+                attempts,
+                delay_ms: millis(*delay),
+            });
+            tokio::time::sleep(*delay).await;
+        }
     }
 
     /// Runs one call and records its result. A tool never fails the run: whatever goes wrong

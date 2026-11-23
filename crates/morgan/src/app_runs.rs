@@ -1,14 +1,18 @@
 //! Starting, queueing and stopping agent runs for the app. One run per session at a time: a message
 //! sent while a run is active waits in that run's queue and starts when the run completes normally.
 //!
+//! A run that pauses (its budget, a plan usage limit) keeps its queue: the messages wait here until
+//! the next run of the session, which answers them in order after its own.
+//!
 //! A run uses its own store connection, so it never holds the app's store lock while it waits for
 //! the model. The queue lives in memory (sessions run only while the app is open); every
 //! subscriber reads it from the run hub, so a reopened workspace shows the same Queued messages.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard},
+    time::Duration,
 };
 
 use futures_util::future::BoxFuture;
@@ -19,7 +23,8 @@ use morgan_agent::{
     },
     events::RunHub,
     registry_tools::RegistryTools,
-    session::{record_failed_prompt, run_session_turn_with_control},
+    run::RETRY_DELAYS,
+    session::{RunOptions, record_failed_prompt, run_session_turn_with_control},
     tools::NoTools,
 };
 use morgan_core::{Store, sessions::SessionState};
@@ -37,6 +42,10 @@ pub(crate) trait RunDriver: Send + Sync + 'static {
     fn default_model(&self) -> BoxFuture<'_, Result<String, ProviderError>>;
     /// The provider for one run, answering `prompt` (none for a retry).
     fn provider(&self, prompt: Option<&Prompt>) -> Result<Box<dyn Provider + '_>, ProviderError>;
+    /// The waits before each retry of a request the model refused as retryable.
+    fn retry_delays(&self) -> &'static [Duration] {
+        &RETRY_DELAYS
+    }
     /// The tools one run may call: the shared registry's board and doc tools, run with the
     /// session as the actor. They work on their own connection to the store at `store_path`, so
     /// a run never waits on the app's lock; the app sees their writes the way it sees MCP's.
@@ -107,6 +116,8 @@ pub(crate) struct RunManager {
     driver: Arc<dyn RunDriver>,
     /// The sessions with a run in flight, and how to stop it.
     active: Mutex<HashMap<String, RunControl>>,
+    /// Follow-ups of paused sessions, oldest first. Only touched under the `active` lock.
+    paused: Mutex<HashMap<String, VecDeque<Prompt>>>,
     runtime: Option<tokio::runtime::Runtime>,
 }
 
@@ -122,6 +133,7 @@ impl RunManager {
             hub,
             driver,
             active: Mutex::default(),
+            paused: Mutex::default(),
             runtime: Some(runtime),
         })
     }
@@ -130,6 +142,38 @@ impl RunManager {
         self.active
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn paused(&self) -> MutexGuard<'_, HashMap<String, VecDeque<Prompt>>> {
+        self.paused
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// The first prompt of a new run and its control, taking up what a pause left queued: the
+    /// held messages go first (they were sent first), then `prompt`. A retry (no prompt) continues
+    /// the transcript and the held messages follow it.
+    fn resume(&self, session_id: &str, prompt: Option<Prompt>) -> (Option<Prompt>, RunControl) {
+        let control = RunControl::new();
+        let mut held = self.paused().remove(session_id).unwrap_or_default();
+        let first = match prompt {
+            Some(prompt) if !held.is_empty() => {
+                self.hub.publish(session_id, AgentEvent::FollowUpStarted);
+                self.hub.publish(
+                    session_id,
+                    AgentEvent::FollowUpQueued {
+                        prompt: prompt.clone(),
+                    },
+                );
+                held.push_back(prompt);
+                held.pop_front()
+            }
+            prompt => prompt,
+        };
+        for prompt in held {
+            control.enqueue(prompt);
+        }
+        (first, control)
     }
 
     /// Starts a run of `session_id`, or queues `prompt` behind the run in flight. With no prompt
@@ -152,7 +196,7 @@ impl RunManager {
                 .publish(session_id, AgentEvent::FollowUpQueued { prompt });
             return Ok(());
         }
-        let control = RunControl::new();
+        let (prompt, control) = self.resume(session_id, prompt);
         active.insert(session_id.to_owned(), control.clone());
         drop(active);
         let manager = Arc::clone(self);
@@ -222,11 +266,19 @@ impl RunManager {
             // client that sees `failed` or `completed` can retry or send at once and is never told
             // the session is still running.
             let mut active = self.active();
+            let paused = matches!(ended, Some(AgentEvent::State(RunState::Paused)));
             if let Some(ended) = ended {
                 self.hub.publish(&session_id, ended);
             }
             if succeeded {
                 next = control.next_follow_up().map(Some);
+            } else if paused {
+                // Held for the next run, which `resume` starts with them.
+                let held: VecDeque<Prompt> =
+                    std::iter::from_fn(|| control.next_follow_up()).collect();
+                if !held.is_empty() {
+                    self.paused().insert(session_id.clone(), held);
+                }
             } else {
                 control.cancel_queued(&mut self.hub.sink(&session_id));
             }
@@ -251,9 +303,7 @@ impl RunManager {
         let mut publish = self.hub.sink(session_id);
         let mut ended = None;
         let mut sink = |event: AgentEvent| match event {
-            AgentEvent::State(RunState::Completed | RunState::Failed | RunState::Stopped) => {
-                ended = Some(event);
-            }
+            AgentEvent::State(state) if state != RunState::Running => ended = Some(event),
             event => publish(event),
         };
         let succeeded = match self.prepare(store, session_id, prompt.as_ref()).await {
@@ -279,7 +329,10 @@ impl RunManager {
                     provider.as_mut(),
                     tools.as_mut(),
                     prompt,
-                    control,
+                    RunOptions {
+                        control: control.clone(),
+                        retry_delays: self.driver.retry_delays().to_vec(),
+                    },
                     &mut sink,
                 )
                 .await

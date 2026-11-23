@@ -206,6 +206,12 @@ const MIGRATIONS: &[&str] = &[
        name TEXT NOT NULL,
        created_at INTEGER NOT NULL
      );",
+    // A session's token totals (#73), JSON owned by the agent loop. Source data, like the
+    // transcript. `IF NOT EXISTS`: tests replay later migrations on a store.
+    "CREATE TABLE IF NOT EXISTS session_usage (
+       session_id TEXT PRIMARY KEY REFERENCES sessions(id),
+       usage TEXT NOT NULL
+     );",
 ];
 
 /// The migration whose step also moves every board onto the op log (index into `MIGRATIONS`).

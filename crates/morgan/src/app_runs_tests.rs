@@ -494,3 +494,101 @@ fn a_run_is_the_turn_of_the_messages_the_person_has_sent() {
         format!("session:{} turn:2", session.id)
     );
 }
+
+/// Starts streaming, then the plan's usage limit ends the request.
+fn limited() -> ScriptedProvider {
+    let limit = ProviderError {
+        kind: ProviderErrorKind::UsageLimit,
+        ..ProviderError::new("Your ChatGPT plan usage limit was reached.")
+    };
+    ScriptedProvider::new(
+        "scripted",
+        [vec![
+            Ok(ProviderEvent::TextDelta {
+                item_id: "r".into(),
+                text: "so".into(),
+            }),
+            Err(limit),
+        ]],
+    )
+    .paced(Duration::from_millis(150))
+}
+
+async fn idle(state: &AppState) {
+    for _ in 0..200 {
+        if state.runs.active().is_empty() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("the run did not end");
+}
+
+fn user_texts(state: &AppState, id: &str) -> Vec<String> {
+    let snapshot = serde_json::to_value(&state.join_session(id).unwrap().snapshot).unwrap();
+    snapshot["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|item| item["User"]["text"].as_str().map(str::to_owned))
+        .collect()
+}
+
+#[test]
+fn a_usage_limit_pauses_and_keeps_the_queue_for_the_next_message() {
+    let (_dir, state, id) = setup(scripted([
+        limited(),
+        reply("two"),
+        reply("three"),
+        reply("four"),
+    ]));
+    runtime().block_on(async {
+        let mut subscription = state.join_session(&id).unwrap();
+        state.send_session_message(id.clone(), "one".into()).unwrap();
+        until(&mut subscription, |e| e["type"] == "text_delta").await;
+        state.send_session_message(id.clone(), "two".into()).unwrap();
+        state.send_session_message(id.clone(), "three".into()).unwrap();
+        let events = until(&mut subscription, |e| state_is(e, "paused")).await;
+        assert!(!types(&events).contains(&"follow_up_cancelled"));
+        let error = events.iter().find(|e| e["type"] == "error").unwrap();
+        assert_eq!(error["kind"], "usage_limit");
+        idle(&state).await;
+        assert_eq!(state_of(&state, &id), "paused");
+        let held = serde_json::to_value(&state.join_session(&id).unwrap().snapshot).unwrap();
+        assert_eq!(held["queued"], json!([
+            {"text": "two", "attachments": []},
+            {"text": "three", "attachments": []},
+        ]));
+
+        // A new message resumes: the held messages first, in order, then the new one.
+        state.send_session_message(id.clone(), "four".into()).unwrap();
+        for _ in 0..3 {
+            until(&mut subscription, |e| state_is(e, "completed")).await;
+        }
+        idle(&state).await;
+    });
+    assert_eq!(user_texts(&state, &id), ["one", "two", "three", "four"]);
+    let snapshot = serde_json::to_value(&state.join_session(&id).unwrap().snapshot).unwrap();
+    assert_eq!(snapshot["queued"], json!([]));
+}
+
+#[test]
+fn continue_after_a_pause_answers_the_transcript_then_the_held_messages() {
+    let (_dir, state, id) = setup(scripted([limited(), reply("again"), reply("two")]));
+    runtime().block_on(async {
+        let mut subscription = state.join_session(&id).unwrap();
+        state.send_session_message(id.clone(), "one".into()).unwrap();
+        until(&mut subscription, |e| e["type"] == "text_delta").await;
+        state.send_session_message(id.clone(), "two".into()).unwrap();
+        until(&mut subscription, |e| state_is(e, "paused")).await;
+        idle(&state).await;
+
+        state.retry_session(id.clone()).unwrap();
+        let events = until(&mut subscription, |e| state_is(e, "completed")).await;
+        assert!(!types(&events).contains(&"follow_up_started"));
+        let events = until(&mut subscription, |e| state_is(e, "completed")).await;
+        assert_eq!(types(&events).first(), Some(&"follow_up_started"));
+        idle(&state).await;
+    });
+    assert_eq!(user_texts(&state, &id), ["one", "two"]);
+}

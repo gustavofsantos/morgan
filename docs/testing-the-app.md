@@ -38,9 +38,10 @@ The app starts runs with `send_session_message`, `retry_session` (no new message
 
 | prefix | what happens |
 |---|---|
-| `fail:` | usage-limit error before the request |
+| `fail:` | usage-limit error before the request; the session pauses |
 | `signedout:` | signed out before the request |
-| `offline:` | the request cannot reach the model (retryable) |
+| `offline:` | the request cannot reach the model (retryable); it is asked again twice (200 and 400 ms), then fails |
+| `budget:` | `echo` calls that each report 8M tokens, so the default token budget pauses the run after three requests; Continue answers "Picking up where we left off." |
 | `drop:` | the reply starts, then the stream drops |
 | `slow:` | a long reply (about four seconds), to queue a message and press Stop |
 | `long:` | a very long reply with paragraphs and one 400-character word |

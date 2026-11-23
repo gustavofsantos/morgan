@@ -103,3 +103,36 @@ fn running_sessions_become_interrupted_and_only_those() {
     );
     assert!(store.interrupt_running_sessions().unwrap().is_empty());
 }
+
+#[test]
+fn a_paused_session_and_its_usage_survive_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("morgan.sqlite3");
+    let mut store = Store::open(&path).unwrap();
+    let mut session = store.create_session("Restock plan", json!({})).unwrap();
+    assert_eq!(store.session_usage(&session.id).unwrap(), None);
+
+    session.state = SessionState::Paused;
+    store.update_session(&session).unwrap();
+    let usage = json!({"input_tokens": 1200, "output_tokens": 80, "cached_input_tokens": 900});
+    store.set_session_usage(&session.id, &usage).unwrap();
+    drop(store);
+
+    let store = Store::open(&path).unwrap();
+    assert_eq!(store.session(&session.id).unwrap().state, SessionState::Paused);
+    assert_eq!(store.session_usage(&session.id).unwrap(), Some(usage));
+}
+
+#[test]
+fn usage_of_a_missing_session_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("morgan.sqlite3")).unwrap();
+    assert!(matches!(
+        store.session_usage("missing"),
+        Err(Error::SessionMissing)
+    ));
+    assert!(matches!(
+        store.set_session_usage("missing", &json!({})),
+        Err(Error::SessionMissing)
+    ));
+}

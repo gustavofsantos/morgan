@@ -47,6 +47,7 @@ fn settings() -> Settings {
         model: "scripted".into(),
         instructions: None,
         reasoning_effort: None,
+        budget: Default::default(),
     }
 }
 fn prompt(text: &str) -> Prompt {

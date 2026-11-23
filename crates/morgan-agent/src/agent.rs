@@ -159,6 +159,34 @@ pub struct Settings {
     pub model: String,
     pub instructions: Option<String>,
     pub reasoning_effort: Option<String>,
+    /// How far one run may go before it pauses. Sessions saved before budgets get the defaults.
+    #[serde(default)]
+    pub budget: Budget,
+}
+
+/// The most one run may spend before it pauses with [`RunError::TurnLimit`] or
+/// [`RunError::TokenLimit`]. The person continues it from there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Budget {
+    /// Requests to the model. A fix-and-test loop easily takes a hundred.
+    pub max_requests: u32,
+    /// Input plus output tokens over all of the run's requests, as the provider reports them.
+    pub max_tokens: u64,
+}
+
+impl Budget {
+    pub const DEFAULT_MAX_REQUESTS: u32 = 300;
+    pub const DEFAULT_MAX_TOKENS: u64 = 20_000_000;
+}
+
+impl Default for Budget {
+    fn default() -> Self {
+        Self {
+            max_requests: Self::DEFAULT_MAX_REQUESTS,
+            max_tokens: Self::DEFAULT_MAX_TOKENS,
+        }
+    }
 }
 
 pub struct ProviderRequest<'a> {
@@ -197,6 +225,40 @@ pub struct Usage {
     pub output_tokens: u64,
     pub cached_input_tokens: Option<u64>,
     pub reasoning_tokens: Option<u64>,
+}
+
+impl Usage {
+    /// Input plus output: what one request spent, and what its run's token budget counts.
+    pub fn total(&self) -> u64 {
+        self.input_tokens.saturating_add(self.output_tokens)
+    }
+}
+
+/// A session's token totals over every request it made, kept with the session.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SessionUsage {
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    /// Input tokens the provider served from its prompt cache (part of `input_tokens`).
+    pub cached_input_tokens: u64,
+    pub reasoning_tokens: u64,
+    pub requests: u64,
+}
+
+impl SessionUsage {
+    /// Adds one request's usage.
+    pub fn add(&mut self, usage: &Usage) {
+        self.input_tokens = self.input_tokens.saturating_add(usage.input_tokens);
+        self.output_tokens = self.output_tokens.saturating_add(usage.output_tokens);
+        self.cached_input_tokens = self
+            .cached_input_tokens
+            .saturating_add(usage.cached_input_tokens.unwrap_or(0));
+        self.reasoning_tokens = self
+            .reasoning_tokens
+            .saturating_add(usage.reasoning_tokens.unwrap_or(0));
+        self.requests = self.requests.saturating_add(1);
+    }
 }
 
 #[derive(Clone, Debug, Error, PartialEq, Eq, Serialize, Deserialize)]
@@ -257,8 +319,10 @@ pub enum RunError {
     Storage,
     #[error("the run was stopped")]
     Stopped,
-    #[error("the run stopped after {0} requests to the model; send a message to continue")]
+    #[error("This run reached its budget of {0} requests to the model. Continue to let it go on.")]
     TurnLimit(u32),
+    #[error("This run reached its budget of {0} tokens. Continue to let it go on.")]
+    TokenLimit(u64),
     #[error("there is no message to answer")]
     NothingToAnswer,
 }
@@ -330,12 +394,26 @@ impl RunControl {
     }
 }
 
+impl RunError {
+    /// Whether the run pauses instead of failing: it reached its budget or the plan's usage limit.
+    /// A paused session keeps what was queued behind it and waits for the person to continue.
+    pub fn pauses(&self) -> bool {
+        match self {
+            RunError::TurnLimit(_) | RunError::TokenLimit(_) => true,
+            RunError::Provider(error) => error.kind == ProviderErrorKind::UsageLimit,
+            _ => false,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RunState {
     Running,
     Completed,
     Failed,
     Stopped,
+    /// Reached its budget or a usage limit; see [`RunError::pauses`].
+    Paused,
 }
 
 pub enum AgentEvent {
@@ -357,6 +435,15 @@ pub enum AgentEvent {
         succeeded: bool,
     },
     Usage(Usage),
+    /// The session's totals after a request's usage was added. Sent by session runs only.
+    SessionUsage(SessionUsage),
+    /// The model could not be reached; the run waits `delay_ms` and asks again. `attempt` counts
+    /// from 1 up to `attempts`; after the last the run fails with the provider's error.
+    Retrying {
+        attempt: u32,
+        attempts: u32,
+        delay_ms: u64,
+    },
     /// A follow-up was queued behind the active run.
     FollowUpQueued {
         prompt: Prompt,

@@ -158,9 +158,11 @@ impl AppState {
 ///
 /// | prefix       | what happens                                                            |
 /// |--------------|-------------------------------------------------------------------------|
-/// | `fail:`      | the run fails with a usage-limit error before the request               |
+/// | `fail:`      | the run pauses with a usage-limit error before the request              |
 /// | `signedout:` | the run fails as signed out before the request                          |
-/// | `offline:`   | the request cannot reach the model (retryable)                          |
+/// | `offline:`   | the request cannot reach the model (retryable), after every retry       |
+/// | `budget:`    | echo tool calls that each report 8M tokens, so the default token budget |
+/// |              | (20M) pauses the run after three requests                               |
 /// | `drop:`      | the reply starts streaming, then the connection drops                   |
 /// | `slow:`      | a long reply over about four seconds, to queue a message and press Stop |
 /// | `long:`      | a very long reply with paragraphs and one unbroken 400-character word  |
@@ -169,8 +171,11 @@ impl AppState {
 /// |              | `doc.patch` calls appending to the block, about 300 ms apart            |
 ///
 /// The tools are `echo` and the shared registry run as the session, as a real run gets them.
-/// A retry (no prompt) answers "Picking up where we left off."
+/// A retry (no prompt) answers "Picking up where we left off." Retries of a refused request wait
+/// [`FAKE_RETRY_DELAYS`], so a check does not wait the real backoff.
 pub(crate) struct FakeDriver;
+
+const FAKE_RETRY_DELAYS: [Duration; 2] = [Duration::from_millis(200), Duration::from_millis(400)];
 
 fn failure(kind: ProviderErrorKind, message: &str) -> ProviderError {
     ProviderError {
@@ -186,6 +191,10 @@ impl crate::app::runs::RunDriver for FakeDriver {
 
     fn default_model(&self) -> BoxFuture<'_, Result<String, ProviderError>> {
         Box::pin(async { Ok("fake".to_owned()) })
+    }
+
+    fn retry_delays(&self) -> &'static [Duration] {
+        &FAKE_RETRY_DELAYS
     }
 
     fn provider(&self, prompt: Option<&Prompt>) -> Result<Box<dyn Provider + '_>, ProviderError> {
@@ -212,9 +221,14 @@ impl crate::app::runs::RunDriver for FakeDriver {
             ));
         }
         if text.starts_with("offline:") {
-            return Ok(Box::new(ScriptedProvider::new("fake", []).refusing(
-                failure(ProviderErrorKind::Retryable, "Could not reach OpenAI."),
-            )));
+            let offline = || failure(ProviderErrorKind::Retryable, "Could not reach OpenAI.");
+            let refusals = (0..=FAKE_RETRY_DELAYS.len()).map(|_| offline());
+            return Ok(Box::new(
+                refusals.fold(ScriptedProvider::new("fake", []), ScriptedProvider::refusing),
+            ));
+        }
+        if text.starts_with("budget:") {
+            return Ok(pace(echo_until_paused(), 40));
         }
         if text.starts_with("drop:") {
             let script = Reply::new()
@@ -267,6 +281,19 @@ impl crate::app::runs::RunDriver for FakeDriver {
             store_path, session,
         )))
     }
+}
+
+/// The `budget:` model: an `echo` call per request, each reporting 8M tokens, so the default
+/// token budget pauses the run after three requests with every call answered.
+fn echo_until_paused() -> ScriptedProvider {
+    (0..4).fold(ScriptedProvider::new("fake", []), |model, n| {
+        model.then(
+            Reply::new()
+                .tool_call(&format!("budget-call-{n}"), "echo", json!({ "n": n }))
+                .usage(7_999_000, 1_000)
+                .done(),
+        )
+    })
 }
 
 /// `echo` in front of the registry tools.

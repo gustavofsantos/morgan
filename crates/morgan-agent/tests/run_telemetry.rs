@@ -46,6 +46,7 @@ async fn spans_carry_first_delta_time_counts_and_outcomes_but_no_text() {
         model: "scripted".into(),
         instructions: Some("private instructions".into()),
         reasoning_effort: None,
+        budget: Default::default(),
     };
     let mut provider = ScriptedProvider::new(
         "c",

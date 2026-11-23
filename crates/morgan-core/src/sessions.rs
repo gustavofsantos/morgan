@@ -19,6 +19,9 @@ pub enum SessionState {
     Stopped,
     /// The app quit, or died, while a run was active. Nothing resumes it by itself.
     Interrupted,
+    /// The run stopped at its budget or at a plan usage limit. What was queued behind it waits;
+    /// the person continues it (or sends a message) when ready.
+    Paused,
 }
 
 impl SessionState {
@@ -30,6 +33,7 @@ impl SessionState {
             Self::Failed => "failed",
             Self::Stopped => "stopped",
             Self::Interrupted => "interrupted",
+            Self::Paused => "paused",
         }
     }
 
@@ -41,6 +45,7 @@ impl SessionState {
             "failed" => Ok(Self::Failed),
             "stopped" => Ok(Self::Stopped),
             "interrupted" => Ok(Self::Interrupted),
+            "paused" => Ok(Self::Paused),
             _ => Err(Error::InvalidSessionData),
         }
     }
@@ -130,6 +135,48 @@ impl Store {
             return Err(Error::SessionMissing);
         }
         Ok(())
+    }
+
+    /// The session's token totals as its agent loop last stored them, or `None` before the first.
+    /// The loop owns the JSON shape (`morgan_agent::session::SessionUsage`).
+    pub fn session_usage(&self, id: &str) -> Result<Option<Value>> {
+        self.require_session(id)?;
+        let usage: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT usage FROM session_usage WHERE session_id = ?1",
+                [id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        usage
+            .map(|usage| serde_json::from_str(&usage).map_err(|_| Error::InvalidSessionData))
+            .transpose()
+    }
+
+    /// Replaces the session's token totals.
+    pub fn set_session_usage(&mut self, id: &str, usage: &Value) -> Result<()> {
+        self.require_session(id)?;
+        let usage = serde_json::to_string(usage).map_err(|_| Error::InvalidSessionData)?;
+        self.conn.execute(
+            "INSERT INTO session_usage (session_id, usage) VALUES (?1, ?2)
+             ON CONFLICT (session_id) DO UPDATE SET usage = excluded.usage",
+            params![id, usage],
+        )?;
+        Ok(())
+    }
+
+    fn require_session(&self, id: &str) -> Result<()> {
+        let exists: bool = self.conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sessions WHERE id = ?1)",
+            [id],
+            |row| row.get(0),
+        )?;
+        if exists {
+            Ok(())
+        } else {
+            Err(Error::SessionMissing)
+        }
     }
 
     /// Appends exactly one completed item, rejecting a stale transcript position.

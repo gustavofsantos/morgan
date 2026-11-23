@@ -21,6 +21,7 @@ fn settings() -> Settings {
         model: "scripted".into(),
         instructions: None,
         reasoning_effort: None,
+        budget: Default::default(),
     }
 }
 
@@ -55,6 +56,9 @@ fn failure(kind: ProviderErrorKind) -> ProviderError {
     }
 }
 
+/// Retries without waiting, so a refused request is asked again at once.
+const NO_WAIT: [std::time::Duration; 2] = [std::time::Duration::ZERO; 2];
+
 /// What a run did: its result, its events, the history it left and what it persisted.
 struct Outcome {
     result: Result<(), RunError>,
@@ -74,6 +78,7 @@ async fn run(
     let mut events = Vec::new();
     let mut persisted = Vec::new();
     let result = Run::new(provider, tools, &settings)
+        .retry_delays(&NO_WAIT)
         .persist(|index, item| {
             persisted.push((index, item.clone()));
             Ok(())
@@ -102,6 +107,16 @@ fn state(event: &AgentEvent) -> Option<RunState> {
     }
 }
 
+/// The state a run with `result` ends in.
+fn final_state(result: &Result<(), RunError>) -> RunState {
+    match result {
+        Ok(()) => RunState::Completed,
+        Err(RunError::Stopped) => RunState::Stopped,
+        Err(error) if error.pauses() => RunState::Paused,
+        Err(_) => RunState::Failed,
+    }
+}
+
 /// The invariants every run keeps, whatever ended it.
 #[expect(
     clippy::cognitive_complexity,
@@ -114,13 +129,9 @@ fn assert_invariants(outcome: &Outcome, start_len: usize) {
     let last = state(events.last().unwrap()).expect("the last event is a state");
     assert_ne!(last, RunState::Running);
     assert_eq!(events.iter().filter_map(state).count(), 2);
-    match &outcome.result {
-        Ok(()) => assert_eq!(last, RunState::Completed),
-        Err(RunError::Stopped) => assert_eq!(last, RunState::Stopped),
-        Err(_) => {
-            assert_eq!(last, RunState::Failed);
-            assert!(matches!(events[events.len() - 2], AgentEvent::Error(_)));
-        }
+    assert_eq!(last, final_state(&outcome.result));
+    if matches!(last, RunState::Failed | RunState::Paused) {
+        assert!(matches!(events[events.len() - 2], AgentEvent::Error(_)));
     }
     // Every item was persisted at its index before it was emitted, in order, with no gap.
     let emitted: Vec<usize> = events
@@ -275,8 +286,11 @@ async fn a_retry_with_nothing_to_answer_is_refused_without_asking_the_model() {
 
 #[tokio::test]
 async fn a_request_that_cannot_open_fails_with_its_kind_and_keeps_the_message() {
-    let mut provider =
-        ScriptedProvider::new("c", []).refusing(failure(ProviderErrorKind::Retryable));
+    // Refused on the first ask and on each retry.
+    let mut provider = ScriptedProvider::new("c", [])
+        .refusing(failure(ProviderErrorKind::Retryable))
+        .refusing(failure(ProviderErrorKind::Retryable))
+        .refusing(failure(ProviderErrorKind::Retryable));
     let outcome = run(
         &mut provider,
         &mut NoTools,
@@ -712,7 +726,8 @@ async fn a_run_that_keeps_calling_tools_stops_at_its_turn_limit_and_says_why() {
         &events[events.len() - 2],
         AgentEvent::Error(RunError::TurnLimit(2))
     ));
-    assert_eq!(state(events.last().unwrap()), Some(RunState::Failed));
+    // A budget pauses the run; the person continues it.
+    assert_eq!(state(events.last().unwrap()), Some(RunState::Paused));
     let AgentEvent::Error(error) = &events[events.len() - 2] else {
         unreachable!()
     };

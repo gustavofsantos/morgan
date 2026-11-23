@@ -129,6 +129,7 @@ async fn real_spike_streams_drive_a_complete_stateless_tool_turn_over_mock_http(
         model: "b".into(),
         instructions: Some("Use Morgan tools.".into()),
         reasoning_effort: Some("high".into()),
+        budget: Default::default(),
     };
     let mut items = Vec::new();
     let mut events = Vec::new();
