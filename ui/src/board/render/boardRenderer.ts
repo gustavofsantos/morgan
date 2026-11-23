@@ -1,140 +1,161 @@
-// The board's canvas layer (#151). Plain TypeScript, no React: it listens to the viewport, the selection
-// and the scene, and once per animation frame (only when something changed) it
-// - recomputes which components the DOM mounts (`VisibleNodes`), and
-// - below the level-of-detail scale, paints every component and connection on the canvas.
-// While the view moves the canvas renders at device pixel ratio 1; it redraws sharp once the view has
-// been still for `SETTLE_MS` (spike #138: higher ratios are presentation-bound on the software path).
+// The board's renderer (#151). Plain TypeScript, no React. Once per animation frame, and only when
+// something changed, it
+// - decides which components are live DOM (`visibleNodes`) and mounts or unmounts their roots
+//   (`overlay`, a few per frame),
+// - paints the lower canvas: connections, and previews of the components that are not mounted (all of
+//   them below the level-of-detail scale),
+// - paints the upper canvas: marquee, placement preview, hovered connection.
+// While the view moves the canvases render at device pixel ratio 1 and redraw sharp once it has been
+// still for `SETTLE_MS` (spike #138: higher ratios are presentation-bound on the software path).
 import type { ActorRefFrom } from 'xstate'
+import type { connectionsMachine } from '../connections'
+import type { BoardLocator } from '../locate'
 import type { OpenBoard } from '../openBoard'
 import type { selectionMachine } from '../selection'
-import type { viewportMachine } from '../viewport'
+import { isCreationTool, type viewportMachine } from '../viewport'
+import { createBoardServices } from './boardServices'
+import { createCanvasLayer, type CanvasLayer } from './canvasLayer'
 import { isOverview, SETTLE_MS } from './lod'
-import { clearCanvas, paintOverview } from './paintOverview'
-import { readTheme, type Theme } from './theme'
-import { createVisibleNodes, type View, type VisibleNodes } from './visibleNodes'
+import { createOverlay, type Overlay } from './overlay'
+import { overlayElement } from './OverlayNode'
+import { paintChrome } from './paintChrome'
+import { paintScene } from './paintScene'
+import { trackPointer, type PointerState } from './pointer'
+import { readTheme } from './theme'
+import { createVisibleNodes, type View } from './visibleNodes'
 
 export type RendererDeps = {
   actor: ActorRefFrom<typeof viewportMachine>
   selection: ActorRefFrom<typeof selectionMachine>
+  connections: ActorRefFrom<typeof connectionsMachine>
   board: OpenBoard
-  visible: VisibleNodes
 }
 
-type CanvasState = { ctx: CanvasRenderingContext2D; canvas: HTMLCanvasElement; theme: Theme }
-
-function createCanvas(host: HTMLElement): CanvasState | null {
-  const canvas = document.createElement('canvas')
-  canvas.className = 'board__canvas'
-  canvas.setAttribute('aria-hidden', 'true')
-  host.prepend(canvas)
-  const ctx = canvas.getContext('2d')
-  return ctx ? { ctx, canvas, theme: readTheme(host) } : null
+export type MountExtras = {
+  selectEdge: (id: string, edit: boolean) => void
+  locator: BoardLocator
 }
 
-/** Sizes the backing store for `dpr`; returns false when the host has no size yet. */
-function fit(state: CanvasState, host: HTMLElement, dpr: number): boolean {
-  const width = Math.round(host.clientWidth * dpr)
-  const height = Math.round(host.clientHeight * dpr)
-  if (width === 0 || height === 0) return false
-  if (state.canvas.width !== width) state.canvas.width = width
-  if (state.canvas.height !== height) state.canvas.height = height
-  return true
+/** New component roots per frame; the canvas previews the rest until their turn. */
+const MOUNT_BUDGET = 2
+
+/** Everything at once without a size; nothing while the view moves (the canvas previews new components meanwhile, spike #138); a few per frame once it settles. */
+function mountBudget(all: boolean, moving: boolean): number {
+  if (all) return Infinity
+  return moving ? 0 : MOUNT_BUDGET
 }
+
+type Layers = { lower: CanvasLayer | null; upper: CanvasLayer | null }
 
 /** The viewport in world units, for culling. */
 function worldRect(view: View, host: HTMLElement) {
   return { x: -view.x / view.scale, y: -view.y / view.scale, w: host.clientWidth / view.scale, h: host.clientHeight / view.scale }
 }
 
-function selectionOf(selection: RendererDeps['selection']) {
-  const snapshot = selection.getSnapshot()
-  const { marquee, ids, offset } = snapshot.context
-  return { selected: new Set(marquee?.ids ?? ids), drag: snapshot.matches('dragging') ? offset : null }
+function previewsOf(inView: ReadonlySet<string>, overlay: Overlay): Set<string> {
+  const mounted = overlay.mounted()
+  const previews = new Set<string>()
+  for (const id of inView) if (!mounted.has(id)) previews.add(id)
+  return previews
 }
 
-/** Mounts the canvas inside `host` (the `.board` element) and keeps it painted. Returns the cleanup. */
-export function mountBoardRenderer(host: HTMLElement, deps: RendererDeps): () => void {
-  const state = createCanvas(host)
+function paintLower(layer: CanvasLayer, deps: RendererDeps, at: { host: HTMLElement; overlay: Overlay; dpr: number }) {
+  if (!layer.fit(at.dpr)) return
+  const view = deps.actor.getSnapshot().context.view
+  const { nodes, edges } = deps.board.view.getSnapshot()
+  const inView = new Set(deps.board.scene.query.queryRect(worldRect(view, at.host)))
+  const selection = deps.selection.getSnapshot()
+  const { marquee, ids, offset, resizePreview } = selection.context
+  const { selectedId, draft } = deps.connections.getSnapshot().context
+  paintScene(layer.ctx, {
+    view, dpr: at.dpr, nodes, edges, inView, previews: previewsOf(inView, at.overlay),
+    selected: new Set(marquee?.ids ?? ids), selectedEdge: selectedId, drag: selection.matches('dragging') ? offset : null,
+    resize: resizePreview, draft, theme: readTheme(at.host),
+  })
+}
+
+function paintUpper(layer: CanvasLayer, deps: RendererDeps, at: { host: HTMLElement; pointer: PointerState; dpr: number }) {
+  if (!layer.fit(at.dpr)) return
+  const { view, tool, spaceHeld } = deps.actor.getSnapshot().context
+  const hover = at.pointer.hover()
+  const ghost = isCreationTool(tool) && hover && !spaceHeld ? { kind: tool, at: hover } : null
+  const marquee = deps.selection.getSnapshot().context.marquee?.bounds ?? null
+  const hoverEdge = tool === 'pointer' ? at.pointer.hoverEdge() : null
+  paintChrome(layer.ctx, { view, dpr: at.dpr, theme: readTheme(at.host), marquee, ghost, hoverEdge })
+}
+
+/** Mounts the renderer on the `.board` element; returns the cleanup. */
+function mountRenderer(host: HTMLElement, deps: RendererDeps, extras: MountExtras): () => void {
+  const world = host.querySelector<HTMLElement>('.board__world') ?? host
+  const layer = document.createElement('div')
+  layer.className = 'board__overlay'
+  world.append(layer)
+  const services = createBoardServices(deps.board.view)
+  services.start()
+  const overlay = createOverlay(layer, (id) => overlayElement(id, { board: deps.board, selection: deps.selection, services, locator: extras.locator }))
+  const layers: Layers = { lower: createCanvasLayer(host, 'scene', true), upper: createCanvasLayer(host, 'chrome', false) }
+  const visible = createVisibleNodes({
+    view: () => deps.actor.getSnapshot().context.view,
+    size: () => ({ width: host.clientWidth, height: host.clientHeight }),
+    query: deps.board.scene.query,
+    // The component being edited stays mounted wherever the view goes (its input has focus).
+    pinned: () => {
+      const { editingId } = deps.selection.getSnapshot().context
+      return editingId ? [editingId] : []
+    },
+  })
   let frame = 0
   let settle = 0
   let lastView: View | null = null
   let movedAt = 0
-  let painted = false
-
   const paint = (now: number) => {
     const view = deps.actor.getSnapshot().context.view
-    if (view !== lastView) movedAt = now
+    // The view the board opens with is not movement: its components mount right away.
+    if (lastView && view !== lastView) movedAt = now
     lastView = view
-    deps.visible.update()
-    const overview = isOverview(view.scale)
-    host.toggleAttribute('data-overview', overview)
-    if (!state) return
-    if (!overview) {
-      if (painted) clearCanvas(state.ctx)
-      painted = false
-      return
-    }
+    visible.update()
+    const shown = visible.getSnapshot()
+    host.toggleAttribute('data-overview', isOverview(view.scale))
+    const order = deps.board.view.getSnapshot().nodes.flatMap((node) => (shown.all || shown.ids.has(node.id) ? node.id : []))
     const moving = now - movedAt < SETTLE_MS
+    const budget = mountBudget(shown.all, moving)
+    const waiting = overlay.sync(order, { budget, keep: moving && !shown.overview })
     const dpr = moving ? 1 : window.devicePixelRatio || 1
-    if (!fit(state, host, dpr)) return
-    const { nodes, edges } = deps.board.view.getSnapshot()
-    const inView = new Set(deps.board.scene.query.queryRect(worldRect(view, host)))
-    paintOverview(state.ctx, { view, dpr, nodes, edges, inView, theme: state.theme, ...selectionOf(deps.selection) })
-    painted = true
+    if (layers.lower) paintLower(layers.lower, deps, { host, overlay, dpr })
+    if (layers.upper) paintUpper(layers.upper, deps, { host, pointer, dpr })
     window.clearTimeout(settle)
-    if (moving) settle = window.setTimeout(schedule, SETTLE_MS)
+    if (waiting) schedule()
+    else if (moving) settle = window.setTimeout(schedule, SETTLE_MS)
   }
   function schedule() {
+    // Without a size (tests, first layout) everything mounts at once, right away.
+    if (host.clientWidth === 0) return paint(performance.now())
     if (frame) return
     frame = requestAnimationFrame((now) => {
       frame = 0
       paint(now)
     })
   }
-  const onTheme = () => {
-    if (state) state.theme = readTheme(host)
-    schedule()
-  }
-  const scheme = window.matchMedia?.('(prefers-color-scheme: dark)')
-  scheme?.addEventListener('change', onTheme)
+  const pointer = trackPointer(host, { actor: deps.actor, board: deps.board, selectEdge: extras.selectEdge, changed: schedule })
   window.addEventListener('resize', schedule)
-  const stops = [
-    deps.actor.subscribe(schedule),
-    deps.selection.subscribe(schedule),
-    { unsubscribe: deps.board.view.subscribe(schedule) },
-  ]
+  const stops = [deps.actor.subscribe(schedule), deps.selection.subscribe(schedule), deps.connections.subscribe(schedule), { unsubscribe: deps.board.view.subscribe(schedule) }]
   schedule()
   return () => {
     stops.forEach((stop) => stop.unsubscribe())
-    scheme?.removeEventListener('change', onTheme)
+    pointer.stop()
     window.removeEventListener('resize', schedule)
     cancelAnimationFrame(frame)
     window.clearTimeout(settle)
-    state?.canvas.remove()
+    overlay.clear()
+    services.stop()
+    layers.lower?.remove()
+    layers.upper?.remove()
+    layer.remove()
     host.removeAttribute('data-overview')
   }
 }
 
-/** The renderer of one open board: its visible-set store, and `mount` for the board element. */
-export function createBoardRenderer({ actor, selection, board }: Omit<RendererDeps, 'visible'>) {
-  let host: HTMLElement | null = null
-  const visible = createVisibleNodes({
-    view: () => actor.getSnapshot().context.view,
-    size: () => ({ width: host?.clientWidth ?? 0, height: host?.clientHeight ?? 0 }),
-    query: board.scene.query,
-    // The component being edited stays mounted wherever the view goes (its input has focus).
-    pinned: () => {
-      const { editingId } = selection.getSnapshot().context
-      return editingId ? [editingId] : []
-    },
-  })
-  const mount = (element: HTMLElement) => {
-    host = element
-    const stop = mountBoardRenderer(element, { actor, selection, board, visible })
-    return () => {
-      stop()
-      host = null
-    }
-  }
-  return { visible, mount }
+/** The renderer of one open board; `mount` binds it to the board element. */
+export function createBoardRenderer(deps: RendererDeps) {
+  return { mount: (host: HTMLElement, extras: MountExtras) => mountRenderer(host, deps, extras) }
 }

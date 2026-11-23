@@ -1,0 +1,70 @@
+// The upper canvas, above the DOM components (#151): what follows the pointer. The marquee, the
+// placement preview (the node a click would create) and the connection under the pointer. Redrawn on
+// pointer moves without touching the lower canvas.
+import { NODE_SIZES } from '../model'
+import { beginFrame, type Point } from './paintScene'
+import type { Theme } from './theme'
+import type { View } from './visibleNodes'
+
+export type ChromeFrame = {
+  view: View
+  dpr: number
+  theme: Theme
+  /** The marquee, in world coordinates. */
+  marquee: { x: number; y: number; w: number; h: number } | null
+  /** Where a click would place a node of this kind, in board pixels. */
+  ghost: { kind: 'doc' | 'postit' | 'session'; at: Point } | null
+  /** The connection under the pointer, as a world segment. */
+  hoverEdge: { start: Point; end: Point } | null
+}
+
+function drawMarquee(ctx: CanvasRenderingContext2D, frame: ChromeFrame) {
+  const { marquee, view, theme } = frame
+  if (!marquee) return
+  ctx.globalAlpha = 0.1
+  ctx.fillStyle = theme.accent
+  ctx.fillRect(marquee.x, marquee.y, marquee.w, marquee.h)
+  ctx.globalAlpha = 1
+  ctx.lineWidth = 1 / view.scale
+  ctx.strokeStyle = theme.accent
+  ctx.strokeRect(marquee.x, marquee.y, marquee.w, marquee.h)
+}
+
+function drawHoverEdge(ctx: CanvasRenderingContext2D, frame: ChromeFrame) {
+  const { hoverEdge, view, theme } = frame
+  if (!hoverEdge) return
+  ctx.beginPath()
+  ctx.moveTo(hoverEdge.start.x, hoverEdge.start.y)
+  ctx.lineTo(hoverEdge.end.x, hoverEdge.end.y)
+  ctx.lineWidth = Math.max(1.5, 1 / view.scale)
+  ctx.strokeStyle = theme.accent
+  ctx.stroke()
+}
+
+/** The placement preview, in screen space so its dash stays crisp at any zoom. */
+function drawGhost(ctx: CanvasRenderingContext2D, frame: ChromeFrame) {
+  const { ghost, view, theme, dpr } = frame
+  if (!ghost) return
+  const { w, h } = NODE_SIZES[ghost.kind].minimized
+  const postit = ghost.kind === 'postit'
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.beginPath()
+  ctx.roundRect(ghost.at.x, ghost.at.y, w * view.scale, h * view.scale, postit ? 4 : 10)
+  ctx.globalAlpha = postit ? 0.7 : 0.06
+  ctx.fillStyle = postit ? theme.postitBg : theme.accent
+  ctx.fill()
+  ctx.globalAlpha = 0.85
+  ctx.setLineDash([6, 4])
+  ctx.lineWidth = 1.5
+  ctx.strokeStyle = postit ? theme.postitBorder : theme.accent
+  ctx.stroke()
+  ctx.setLineDash([])
+  ctx.globalAlpha = 1
+}
+
+export function paintChrome(ctx: CanvasRenderingContext2D, frame: ChromeFrame) {
+  beginFrame(ctx, frame.view, frame.dpr)
+  drawMarquee(ctx, frame)
+  drawHoverEdge(ctx, frame)
+  drawGhost(ctx, frame)
+}

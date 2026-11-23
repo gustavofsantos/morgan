@@ -1,0 +1,74 @@
+// What the pointer is over, for the upper canvas, and clicks on connections drawn on the canvas.
+// Listens on the board element before the gesture router (registered first), so a click or
+// double-click on a connection selects it and goes no further.
+import type { ActorRefFrom } from 'xstate'
+import type { OpenBoard } from '../openBoard'
+import { screenToWorld, type viewportMachine } from '../viewport'
+import { edgeAtPoint, edgeIdAt } from './hit'
+import type { Point } from './paintScene'
+
+export type PointerDeps = {
+  actor: ActorRefFrom<typeof viewportMachine>
+  board: OpenBoard
+  /** Selects a connection; `edit` opens its label editor. */
+  selectEdge: (id: string, edit: boolean) => void
+  /** Asks for a repaint of the upper canvas. */
+  changed: () => void
+}
+
+export type PointerState = {
+  /** The pointer over open canvas, in board pixels; null over a component, chrome or outside. */
+  hover: () => Point | null
+  /** The connection line under the pointer, as a world segment. */
+  hoverEdge: () => { start: Point; end: Point } | null
+  stop: () => void
+}
+
+const OVER_SOMETHING = '[data-board-chrome], [data-node-id], [data-edge-chip]'
+
+export function trackPointer(host: HTMLElement, deps: PointerDeps): PointerState {
+  let hover: Point | null = null
+  let hoverEdge: { start: Point; end: Point } | null = null
+  const local = (event: MouseEvent) => {
+    const rect = host.getBoundingClientRect()
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top }
+  }
+  const world = (event: MouseEvent) => {
+    const { x, y } = local(event)
+    return screenToWorld(deps.actor.getSnapshot().context.view, x, y)
+  }
+  const onMove = (event: PointerEvent) => {
+    const over = event.target instanceof Element && event.target.closest(OVER_SOMETHING)
+    hover = over || event.pointerType === 'touch' ? null : local(event)
+    const scale = deps.actor.getSnapshot().context.view.scale
+    hoverEdge = hover ? (edgeAtPoint(deps.board, world(event), scale) ?? null) : null
+    deps.changed()
+  }
+  const onLeave = () => {
+    hover = null
+    hoverEdge = null
+    deps.changed()
+  }
+  const onEdgeClick = (event: MouseEvent) => {
+    const { tool, view } = deps.actor.getSnapshot().context
+    if (tool !== 'pointer' || !(event.target instanceof Element)) return
+    const id = edgeIdAt(event.target, world(event), { board: deps.board, scale: view.scale })
+    if (!id || event.target.closest('[data-edge-chip]')) return
+    event.stopImmediatePropagation()
+    deps.selectEdge(id, event.type === 'dblclick')
+  }
+  host.addEventListener('pointermove', onMove)
+  host.addEventListener('pointerleave', onLeave)
+  host.addEventListener('click', onEdgeClick)
+  host.addEventListener('dblclick', onEdgeClick)
+  return {
+    hover: () => hover,
+    hoverEdge: () => hoverEdge,
+    stop() {
+      host.removeEventListener('pointermove', onMove)
+      host.removeEventListener('pointerleave', onLeave)
+      host.removeEventListener('click', onEdgeClick)
+      host.removeEventListener('dblclick', onEdgeClick)
+    },
+  }
+}

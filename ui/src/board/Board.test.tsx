@@ -196,7 +196,7 @@ describe('Board', () => {
     expect(screen.queryByText(/removed from board/)).toBeNull()
   })
 
-  it('deletes a note from its context menu, and Undo in the toast brings it back with its text', () => {
+  it('deletes a note from its context menu, and Undo in the toast brings it back with its text', async () => {
     const board = emptyBoard()
     const { container } = render(<Board board={board} />)
     placeNode('n', 100, 100)
@@ -211,9 +211,10 @@ describe('Board', () => {
     expect(toast.className).toContain('board__toast')
 
     act(() => { fireEvent.click(within(toast).getByRole('button', { name: 'Undo' })) })
+    await act(async () => undefined) // the removed component's root unmounts in a microtask
     expect(nodesOf(board)).toHaveLength(1)
     expect(board.replicas.snapshot().contents.get(note.contentId)?.archived_at).toBeUndefined()
-    expect(screen.getByText('call the courier')).toBeTruthy()
+    expect(within(container.querySelector<HTMLElement>('.board__world')!).getByText('call the courier')).toBeTruthy()
   })
 
   it('removes a document from the board with its context menu', () => {
@@ -320,28 +321,6 @@ describe('Board', () => {
     expect(screen.getByRole('article', { name: 'Summer sale launch' })).toBeTruthy()
   })
 
-  it('shows a placement preview with the node tool active, at the size a click would create', () => {
-    // The board repaints in a frame; id 0 keeps its "frame pending" flag clear under a synchronous mock.
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
-    const { container } = render(<Board board={emptyBoard()} />)
-    const ghost = container.querySelector<HTMLElement>('.board__ghost')!
-    expect(ghost.hidden).toBe(true)
-    press('d')
-    act(() => { fireEvent.pointerMove(main(), { pointerId: 1, clientX: 200, clientY: 150 }) })
-    expect(ghost.hidden).toBe(false)
-    expect(ghost.dataset.kind).toBe('doc')
-    expect(ghost.style.transform).toBe('translate(200px, 150px)')
-    expect(ghost.style.width).toBe('290px')
-    press('n')
-    expect(ghost.dataset.kind).toBe('postit')
-    expect(ghost.style.width).toBe('180px')
-    act(() => { fireEvent.pointerLeave(main()) })
-    expect(ghost.hidden).toBe(true)
-    press('v')
-    act(() => { fireEvent.pointerMove(main(), { pointerId: 1, clientX: 200, clientY: 150 }) })
-    expect(ghost.hidden).toBe(true)
-  })
-
   it('converts a note to a document from its context menu', () => {
     const board = emptyBoard()
     const { container } = render(<Board board={board} />)
@@ -375,7 +354,8 @@ describe('Board', () => {
     expect(edgesOf(board)).toHaveLength(1)
 
     press('v')
-    const edge = container.querySelector('[data-edge-id]')!
+    // The line is on the canvas; the board's index lists the connection as a button.
+    const edge = screen.getByRole('button', { name: /^Connection from / })
     fireEvent.doubleClick(edge)
     const input = screen.getByLabelText('Connection label')
     fireEvent.change(input, { target: { value: 'depends on' } })
@@ -383,7 +363,7 @@ describe('Board', () => {
     expect(edgesOf(board)[0].label).toBe('depends on')
     expect(screen.getByRole('button', { name: 'Select connection depends on' })).toBeTruthy()
 
-    fireEvent.click(edge)
+    fireEvent.click(screen.getByRole('button', { name: 'depends on' }))
     press('Delete')
     expect(edgesOf(board)).toHaveLength(0)
   })

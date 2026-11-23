@@ -1,11 +1,9 @@
 import { coreAvailable } from '../transport'
 import { useActorRef, useSelector } from '@xstate/react'
-import { useCallback, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 import { fromCallback, fromPromise } from 'xstate'
 import { boardLoaderMachine } from './boardLoader'
-import type { ContentDoc } from './content'
 import type { OpenBoard } from './openBoard'
-import type { BoardReplicas } from './replicas'
 import { openBoardScene, pollBoardScene } from './scene/boardScene'
 import { saveMachine } from './saveMachine'
 import { reportEvent, startFrameMetrics } from '../telemetry'
@@ -130,8 +128,4 @@ export function useBoardSession(board: OpenBoard): BoardSession {
   return { saveError, rejected }
 }
 
-/** Subscribe to one content document, optionally selecting a stable primitive value. */
-export function useContent<T>(replicas: BoardReplicas, id: string, select: (doc: ContentDoc | undefined) => T): T {
-  const subscribe = useCallback((listener: () => void) => replicas.subscribeContent(id, listener), [replicas, id])
-  return useSyncExternalStore(subscribe, () => select(replicas.snapshot().contents.get(id)))
-}
+export { useContent } from './useContent'

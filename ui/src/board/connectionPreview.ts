@@ -1,27 +1,18 @@
 import type { BoardView } from './boardView'
-import { anchor, connectionGeometry, type NodeRect } from './connections'
+import { connectionGeometry, type NodeRect } from './connections'
 
 type Offset = { x: number; y: number }
 type Drag = { ids: readonly string[]; offset: Offset }
 export type ResizePreview = { id: string; w: number; h: number }
-type Draft = { from: string; point: Offset }
 
-function setLine(line: Element, start: Offset, end: Offset) {
-  line.setAttribute('x1', String(start.x))
-  line.setAttribute('y1', String(start.y))
-  line.setAttribute('x2', String(end.x))
-  line.setAttribute('y2', String(end.y))
-}
-
-/** Paints only edges of changed nodes, in the viewport's gesture frame. */
+/** Moves the label chips of connections whose nodes are being dragged or resized; the lines are on the canvas. */
 export function connectionPainter(world: HTMLElement) {
   let lastView: BoardView | undefined
   let nodesById = new Map<string, NodeRect>()
   let edges: BoardView['edges'] = []
   let painted = new Set<string>()
-  let draftVisible = false
-  return (view: BoardView, drag: Drag | null, resize: ResizePreview | null, draft: Draft | null) => {
-    if (!drag && !resize && !draft && !painted.size && !draftVisible) return
+  return (view: BoardView, drag: Drag | null, resize: ResizePreview | null) => {
+    if (!drag && !resize && !painted.size) return
     // The view is a new object after every scene change, so it is its own version.
     if (lastView !== view) {
       nodesById = new Map(view.nodes.map((node) => [node.id, node]))
@@ -44,11 +35,8 @@ export function connectionPainter(world: HTMLElement) {
       const from = rect(edge.from)
       const to = rect(edge.to)
       if (!from || !to) continue
-      const { start, end, middle } = connectionGeometry(from, to)
-      const id = CSS.escape(edge.id)
-      const group = world.querySelector(`[data-edge-id="${id}"]`)
-      group?.querySelectorAll('line').forEach((line) => setLine(line, start, end))
-      const chip = world.querySelector<HTMLElement>(`[data-edge-chip="${id}"]`)
+      const { middle } = connectionGeometry(from, to)
+      const chip = world.querySelector<HTMLElement>(`[data-edge-chip="${CSS.escape(edge.id)}"]`)
       if (chip) {
         chip.style.left = `${middle.x}px`
         chip.style.top = `${middle.y}px`
@@ -56,13 +44,5 @@ export function connectionPainter(world: HTMLElement) {
       if (changed) next.add(edge.id)
     }
     painted = next
-
-    if (draft || draftVisible) {
-      const preview = world.querySelector('[data-edge-draft]')
-      const startNode = draft && rect(draft.from)
-      draftVisible = !!(draft && startNode)
-      preview?.setAttribute('visibility', draftVisible ? 'visible' : 'hidden')
-      if (preview && draft && startNode) setLine(preview, anchor(startNode, draft.point), draft.point)
-    }
   }
 }

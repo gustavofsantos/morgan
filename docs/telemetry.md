@@ -411,3 +411,27 @@ Pan at 10% and the 200-item drag meet the budget. Still over: pan and zoom at 10
 viewport), zoom from 10% (frames crossing in and out of culling), click-to-node, bulk edits, and open time, which
 is dominated by loading 2,000 content docs before the first paint. These carry into the rest of #151 (connectors
 and selection on the canvas at every zoom, lazy content load) and #152.
+
+## Canvas renderer, complete (#151)
+
+Same bench, machine and fixture as above, after the rest of #151: connections on the lower canvas at every zoom,
+marquee, placement preview and hovered connection on an upper canvas, one React root per mounted component,
+and no component mounting while the view moves (the canvas previews new components until the view settles,
+150 ms). Load 2.41 → 0.42 (run 1) and 0.42 → 0.18 (run 2). Frame intervals are whole milliseconds and Xvfb paces
+frames at 16.7 ms, so 17 ms is one frame.
+
+| Gesture | Baseline (#140) | First step | Run 1 | Run 2 |
+| --- | --- | --- | --- | --- |
+| Open | 2,014–2,015 ms | 2,144–2,204 ms | 1,541 ms | 1,559 ms |
+| Pan at 100% | 31 / 37–38 ms | 17 / 33–34 ms | 17 / 18 ms, 3% | 17 / 18 ms, 2% |
+| Zoom from 100% | 46–48 / 70–78 ms | 18–22 / 36–43 ms | 17 / 18 ms, 0% | 17 / 17 ms, 0% |
+| Pan at 10% | 41–61 / 241–278 ms | 17 / 18 ms | 17 / 18 ms, 1% | 17 / 17 ms, 0% |
+| Zoom from 10% | 34–49 / 215–225 ms | 20–26 / 34 ms | 17 / 17 ms, 0% | 17 / 17 ms, 0% |
+| Drag 200 (at 10%) | 441 / 452–476 ms | 16 / 19–20 ms | 16 / 19 ms, 2% | 16 / 19 ms, 3% |
+| Click to post-it | 111–183 ms | median ~52 ms | median 41 ms | median 39 ms |
+| Delete 500 | 989–997 ms | 181–182 ms | 193 ms | 174 ms |
+| Ctrl+Z restore 500 | 1,163–1,197 ms | 203–218 ms | 239 ms | 207 ms |
+
+What moved pan at 100% from 33 to 18 ms p95: mounting React components while the view moves (confirmed by
+turning it off alone). Deferring unmounts and time-slicing mounts did not change it. Still over the M1.5
+targets and outside #151: open time (< 200 ms), click-to-new-item (next frame) and bulk edits (< 100 ms).

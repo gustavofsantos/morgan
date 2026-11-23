@@ -77,7 +77,7 @@
       const d = el.dataset
       const left = board.left + tx + Number(d.x) * s
       const top = board.top + ty + Number(d.y) * s
-      return { left, top, right: left + Number(d.w) * s, bottom: top + Number(d.h) * s, selected: el.hasAttribute('data-selected') }
+      return { id: d.boardItem, left, top, right: left + Number(d.w) * s, bottom: top + Number(d.h) * s, selected: el.hasAttribute('data-selected') }
     })
   }
   const rowMajor = () => screenRects().sort((a, b) => a.top - b.top || a.left - b.left)
@@ -96,10 +96,23 @@
     const found = []
     const rects = screenRects()
     const onItem = (x, y) => rects.some((r) => x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4)
+    // Connections are drawn on the canvas (#151): keep clear of the line between their items' centres.
+    const byId = new Map(rects.map((r) => [r.id, r]))
+    const segments = [...document.querySelectorAll('[data-edge-item]')].flatMap((el) => {
+      const a = byId.get(el.dataset.from)
+      const b = byId.get(el.dataset.to)
+      return a && b ? [[centre(a), centre(b)]] : []
+    })
+    const nearLine = (x, y) => segments.some(([a, b]) => {
+      const dx = b.x - a.x
+      const dy = b.y - a.y
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+      return Math.hypot(x - (a.x + t * dx), y - (a.y + t * dy)) < 12
+    })
     for (let y = 140; y < innerHeight - 80; y += 40) {
       for (let x = 80; x < innerWidth - 80; x += 60) {
         const el = document.elementFromPoint(x, y)
-        if (!el?.closest('.board') || onItem(x, y) || el.closest('[data-node-id], [data-board-chrome], button, input, textarea, [contenteditable], svg path, svg text')) continue
+        if (!el?.closest('.board') || onItem(x, y) || nearLine(x, y) || el.closest('[data-node-id], [data-board-chrome], button, input, textarea, [contenteditable], svg path, svg text')) continue
         found.push({ x, y })
       }
     }

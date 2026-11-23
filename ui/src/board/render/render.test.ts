@@ -1,21 +1,18 @@
-// The renderer's rules (#151): what the DOM mounts, what the canvas paints zoomed out, and which node a
-// pointer hits when nothing is mounted. Runs without a real canvas: a recording context stands in.
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createActor } from 'xstate'
+// The renderer's pure rules (#151): what the DOM mounts, what the canvases paint, and what a pointer hits
+// when nothing is mounted. Runs without a real canvas: a recording context stands in.
+import { describe, expect, it } from 'vitest'
 import { createBoardView } from '../boardView'
 import type { OpenBoard } from '../openBoard'
 import { createSceneStore } from '../scene/store'
 import type { RecordSnapshot } from '../scene/types'
-import { selectionMachine } from '../selection'
-import { viewportMachine } from '../viewport'
-import { createBoardRenderer } from './boardRenderer'
-import { nodeAtPoint, nodeIdAt } from './hit'
+import { edgeAtPoint, edgeIdAt, nodeAtPoint, nodeIdAt } from './hit'
 import { isOverview } from './lod'
-import { paintOverview, type OverviewFrame } from './paintOverview'
+import { paintChrome, type ChromeFrame } from './paintChrome'
+import { paintScene, type SceneFrame } from './paintScene'
 import { readTheme } from './theme'
 import { sameVisible, visibleIds } from './visibleNodes'
 
-// The Summer sale launch board: a checklist, a note, Maya's agent session and one connection.
+// The Summer sale launch board: a checklist, a note, Maya's agent session, a note on top, one connection.
 const RECORDS: RecordSnapshot = {
   b1: { type: 'board', title: 'Summer sale launch' },
   n1: { type: 'node', kind: 'doc', content_id: 'c-checklist', x: 0, y: 0, w: 290, h: 230, mode: 'minimized', z: 'a0' },
@@ -31,20 +28,21 @@ function openBoard(): OpenBoard {
   return { id: 'b1', scene, view: createBoardView(scene, 'b1') } as unknown as OpenBoard
 }
 
-/** A 2D context that records the calls the painter makes. */
+/** A 2D context that records the calls the painters make. */
 function recordingContext() {
   const calls: string[] = []
   const target: Record<string, unknown> = { canvas: { width: 1280, height: 800 } }
   const ctx = new Proxy(target, {
-    get: (target, key: string) => (key in target ? target[key] : (..._args: unknown[]) => void calls.push(key)),
-    set: (target, key: string, value) => {
-      target[key] = value
+    get: (object, key: string) => (key in object ? object[key] : (..._args: unknown[]) => void calls.push(key)),
+    set: (object, key: string, value) => {
+      object[key] = value
       return true
     },
   })
   return { ctx: ctx as unknown as CanvasRenderingContext2D, calls }
 }
 
+const count = (calls: string[], name: string) => calls.filter((call) => call === name).length
 const theme = readTheme(document.body)
 const size = { width: 1280, height: 800 }
 
@@ -75,31 +73,79 @@ describe('visible components', () => {
   })
 })
 
-describe('overview painting', () => {
+describe('lower canvas', () => {
   const board = openBoard()
-  const frame = (patch: Partial<OverviewFrame> = {}): OverviewFrame => ({
+  const frame = (patch: Partial<SceneFrame> = {}): SceneFrame => ({
     view: { x: 0, y: 0, scale: 0.2 },
     dpr: 1,
     ...board.view.getSnapshot(),
     inView: new Set(['n1', 'n2', 'n3', 'n4']),
+    previews: new Set(['n1', 'n2', 'n3', 'n4']),
     selected: new Set(),
+    selectedEdge: null,
     drag: null,
+    resize: null,
+    draft: null,
     theme,
     ...patch,
   })
-  it('draws every component in view and its connections', () => {
+  it('draws every preview and every connection', () => {
     const { ctx, calls } = recordingContext()
-    paintOverview(ctx, frame())
-    expect(calls.filter((call) => call === 'roundRect')).toHaveLength(3)
-    expect(calls.filter((call) => call === 'arc')).toHaveLength(1)
-    expect(calls.filter((call) => call === 'lineTo')).toHaveLength(1)
+    paintScene(ctx, frame())
+    expect(count(calls, 'roundRect')).toBe(3)
+    expect(count(calls, 'arc')).toBe(1)
+    expect(count(calls, 'lineTo')).toBe(1)
     expect(calls).toContain('rect') // the document's skeleton bars
   })
-  it('skips components out of view, bars when tiny, and rings the selection', () => {
+  it('draws connections but no previews for mounted components, and lights the selected connection', () => {
     const { ctx, calls } = recordingContext()
-    paintOverview(ctx, frame({ view: { x: 0, y: 0, scale: 0.1 }, inView: new Set(['n1']), selected: new Set(['n1']), drag: { x: 10, y: 0 } }))
-    expect(calls.filter((call) => call === 'roundRect')).toHaveLength(2) // the checklist, then its selection ring
-    expect(calls).not.toContain('rect')
+    paintScene(ctx, frame({ view: { x: 0, y: 0, scale: 1 }, previews: new Set(), selectedEdge: 'e1' }))
+    expect(count(calls, 'roundRect')).toBe(0)
+    expect(count(calls, 'lineTo')).toBe(1)
+    expect(count(calls, 'stroke')).toBe(2) // the plain path (empty) and the accent path
+  })
+  it('applies a drag, a resize and the draft line, and rings selected previews', () => {
+    const { ctx, calls } = recordingContext()
+    paintScene(ctx, frame({
+      view: { x: 0, y: 0, scale: 0.1 },
+      inView: new Set(['n1']),
+      previews: new Set(['n1', 'n2']),
+      selected: new Set(['n1']),
+      drag: { x: 10, y: 0 },
+      resize: { id: 'n2', w: 300, h: 300 },
+      draft: { from: 'n1', point: { x: 900, y: 900 } },
+    }))
+    expect(count(calls, 'roundRect')).toBe(3) // the two previews, then the checklist's selection ring
+    expect(count(calls, 'setLineDash')).toBe(2) // the draft's dash, then back to solid
+    expect(calls).not.toContain('rect') // too small for bars
+  })
+  it('skips a draft whose source is gone', () => {
+    const { ctx, calls } = recordingContext()
+    paintScene(ctx, frame({ draft: { from: 'missing', point: { x: 1, y: 1 } } }))
+    expect(calls).not.toContain('setLineDash')
+  })
+})
+
+describe('upper canvas', () => {
+  const frame = (patch: Partial<ChromeFrame> = {}): ChromeFrame => ({
+    view: { x: 0, y: 0, scale: 1 }, dpr: 2, theme, marquee: null, ghost: null, hoverEdge: null, ...patch,
+  })
+  it('draws nothing at rest', () => {
+    const { ctx, calls } = recordingContext()
+    paintChrome(ctx, frame())
+    expect(calls).toEqual(['setTransform', 'clearRect', 'setTransform'])
+  })
+  it('draws the marquee, the hovered connection and the placement preview', () => {
+    const { ctx, calls } = recordingContext()
+    paintChrome(ctx, frame({
+      marquee: { x: 0, y: 0, w: 100, h: 50 },
+      hoverEdge: { start: { x: 0, y: 0 }, end: { x: 10, y: 10 } },
+      ghost: { kind: 'postit', at: { x: 200, y: 150 } },
+    }))
+    expect(calls).toEqual(expect.arrayContaining(['fillRect', 'strokeRect', 'lineTo', 'roundRect', 'setLineDash']))
+    const doc = recordingContext()
+    paintChrome(doc.ctx, frame({ ghost: { kind: 'doc', at: { x: 0, y: 0 } } }))
+    expect(doc.calls).toContain('roundRect')
   })
 })
 
@@ -110,48 +156,30 @@ describe('hit-testing without DOM components', () => {
     expect(nodeAtPoint(board, { x: 10, y: 10 })?.id).toBe('n1')
     expect(nodeAtPoint(board, { x: 3000, y: 3000 })).toBeUndefined()
   })
-  it('prefers a mounted component, and never hits through a connection', () => {
+  it('prefers a mounted component, and never hits through a label chip', () => {
     const element = document.createElement('article')
     element.dataset.nodeId = 'n2'
     const child = element.appendChild(document.createElement('span'))
     expect(nodeIdAt(child, { x: 10, y: 10 }, board)).toBe('n2')
-    const edge = document.createElement('g')
-    edge.dataset.edgeId = 'e1'
-    expect(nodeIdAt(edge, { x: 10, y: 10 }, board)).toBeUndefined()
+    const chip = document.createElement('div')
+    chip.dataset.edgeChip = 'e1'
+    expect(nodeIdAt(chip, { x: 10, y: 10 }, board)).toBeUndefined()
     expect(nodeIdAt(document.body, { x: 10, y: 10 }, board)).toBe('n1')
   })
-})
-
-describe('the board renderer', () => {
-  afterEach(() => vi.restoreAllMocks())
-  it('paints zoomed out, clears zoomed in, and unmounts cleanly', () => {
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
-      callback(1000)
-      return 0 // already ran, so the next change schedules a new frame
-    })
-    const { ctx, calls } = recordingContext()
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx)
-    const host = document.createElement('main')
-    Object.defineProperty(host, 'clientWidth', { value: 1280 })
-    Object.defineProperty(host, 'clientHeight', { value: 800 })
-    document.body.append(host)
-    const actor = createActor(viewportMachine, { input: { view: { x: 0, y: 0, scale: 0.2 } } }).start()
-    const selection = createActor(selectionMachine).start()
-    const renderer = createBoardRenderer({ actor, selection, board: openBoard() })
-    const stop = renderer.mount(host)
-    expect(host.hasAttribute('data-overview')).toBe(true)
-    expect(host.querySelector('canvas.board__canvas')).not.toBeNull()
-    expect(calls).toContain('roundRect')
-    expect(renderer.visible.getSnapshot().overview).toBe(true)
-
-    calls.length = 0
-    actor.send({ type: 'SET_VIEW', view: { x: 0, y: 0, scale: 1 } })
-    expect(host.hasAttribute('data-overview')).toBe(false)
-    expect(calls).toEqual(['setTransform', 'clearRect'])
-    expect(renderer.visible.getSnapshot().ids.has('n1')).toBe(true)
-
-    stop()
-    expect(host.querySelector('canvas')).toBeNull()
-    host.remove()
+  it('finds a connection line within a few screen pixels, or its label chip', () => {
+    const line = edgeAtPoint(board, { x: 0, y: 0 }, 100)
+    expect(line).toBeUndefined()
+    const { start, end } = edgeAtPoint(board, { x: 345, y: 95 }, 0.01)!
+    const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
+    expect(edgeAtPoint(board, middle, 1)?.id).toBe('e1')
+    expect(edgeAtPoint(board, { x: middle.x, y: middle.y + 40 }, 1)).toBeUndefined()
+    expect(edgeAtPoint(board, { x: middle.x, y: middle.y + 40 }, 0.1)?.id).toBe('e1') // 40 world px is 4 screen px
+    const chip = document.createElement('div')
+    chip.dataset.edgeChip = 'e1'
+    expect(edgeIdAt(chip, middle, { board, scale: 1 })).toBe('e1')
+    const node = document.createElement('article')
+    node.dataset.nodeId = 'n1'
+    expect(edgeIdAt(node, middle, { board, scale: 1 })).toBeUndefined()
+    expect(edgeIdAt(document.body, middle, { board, scale: 1 })).toBe('e1')
   })
 })

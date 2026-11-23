@@ -184,6 +184,8 @@ async function webkitEngine(dataDir) {
     MORGAN_DATA_DIR: dataDir, MORGAN_CONFIG: join(dataDir, 'config.toml'), MORGAN_TELEMETRY_DIR: telemetry,
     XDG_DATA_HOME: join(dataDir, 'xdg-data'), XDG_CACHE_HOME: join(dataDir, 'xdg-cache'), XDG_CONFIG_HOME: join(dataDir, 'xdg-config'),
   }
+  // --no-grid measures with the dot grid off (`[canvas] grid = false`), to isolate its cost.
+  if (process.argv.includes('--no-grid')) writeFileSync(env.MORGAN_CONFIG, '[canvas]\ngrid = false\n')
   const app = track(spawn(appBin, [], { env, stdio: ['ignore', 'ignore', 'inherit'] }))
   const window = xdo(env, ['search', '--sync', '--onlyvisible', '--name', '^Morgan$']).trim().split('\n')[0]
   // No window manager on Xvfb: place, size and focus the window by hand so keys reach it.

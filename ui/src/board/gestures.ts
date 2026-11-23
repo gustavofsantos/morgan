@@ -1,12 +1,11 @@
 import type { ActorRefFrom } from 'xstate'
 import { connectionPainter } from './connectionPreview'
 import type { connectionsMachine } from './connections'
-import { NODE_SIZES } from './model'
 import type { OpenBoard } from './openBoard'
 import type { removalToastMachine } from './removalToast'
 import type { selectionMachine } from './selection'
-import { isCreationTool, screenToWorld, type viewportMachine, type Tool } from './viewport'
-import { nodeIdAt } from './render/hit'
+import { screenToWorld, type viewportMachine, type Tool } from './viewport'
+import { edgeIdAt, nodeIdAt } from './render/hit'
 
 export const INITIAL_VIEW = { x: 120, y: 120, scale: 1 }
 const GRID = 24
@@ -35,9 +34,7 @@ export type Machines = {
 /** Routes board gestures and paints their intermediate positions directly to the DOM. Returns the cleanup. */
 export function bindViewport(board: HTMLElement, { actor, selection, connections, board: open }: Machines): () => void {
   const world = board.querySelector<HTMLElement>('.board__world')
-  const ghost = board.querySelector<HTMLElement>('.board__ghost')
-  const marquee = board.querySelector<HTMLElement>('.board__marquee')
-  if (!world || !marquee) return () => {}
+  if (!world) return () => {}
 
   const paintConnections = connectionPainter(world)
   let capture: { id: number; element: Element } | null = null
@@ -45,21 +42,6 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
   let resizedId: string | undefined
   let resizedNode: HTMLElement | null = null
 
-  /** Where the pointer is over open canvas, in board pixels; null over a node, chrome or outside. */
-  let hover: { px: number; py: number } | null = null
-  // The placement preview: the node a click would create, at the size and spot it would get.
-  const paintGhost = () => {
-    if (!ghost) return
-    const { tool, view, spaceHeld } = actor.getSnapshot().context
-    const kind = isCreationTool(tool) ? tool : null
-    ghost.hidden = !kind || !hover || spaceHeld
-    if (ghost.hidden || !kind || !hover) return
-    const { w, h } = NODE_SIZES[kind].minimized
-    ghost.dataset.kind = kind
-    ghost.style.transform = `translate(${hover.px}px, ${hover.py}px)`
-    ghost.style.width = `${w * view.scale}px`
-    ghost.style.height = `${h * view.scale}px`
-  }
   let frame = 0
   let paintedView: ReturnType<typeof actor.getSnapshot>['context']['view'] | null = null
   const paintViewport = () => {
@@ -78,7 +60,6 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
     const cursor = panning ? 'grabbing' : tool === 'hand' || spaceHeld ? 'grab' : (tool === 'connection' || tool === 'comment') ? 'crosshair' : ''
     if (board.dataset.cursor !== cursor) board.dataset.cursor = cursor
     if (board.dataset.tool !== snapshot.context.tool) board.dataset.tool = snapshot.context.tool
-    paintGhost()
   }
   const paintSelection = () => {
     const snapshot = selection.getSnapshot()
@@ -100,15 +81,8 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
       resizedNode.style.setProperty('--node-preview-w', `${resize.w}px`)
       resizedNode.style.setProperty('--node-preview-h', `${resize.h}px`)
     }
-    const bounds = snapshot.context.marquee?.bounds
-    marquee.hidden = !bounds
-    if (bounds) {
-      marquee.style.transform = `translate(${bounds.x}px, ${bounds.y}px)`
-      marquee.style.width = `${bounds.w}px`
-      marquee.style.height = `${bounds.h}px`
-    }
     const { ids, offset } = snapshot.context
-    paintConnections(open.view.getSnapshot(), dragging ? { ids, offset } : null, resize, connections.getSnapshot().context.draft)
+    paintConnections(open.view.getSnapshot(), dragging ? { ids, offset } : null, resize)
   }
   paintViewport()
   const schedulePaint = () => {
@@ -144,9 +118,10 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
   const onPointerDown = (event: PointerEvent) => {
     // Toolbar and chips are app chrome, not canvas: their clicks must not start a pan.
     if (capture || !(event.target instanceof Element) || event.target.closest('[data-board-chrome]')) return
-    const edge = event.target.closest('[data-edge-id], [data-edge-chip]')
     const position = local(event)
-    const nodeId = nodeIdAt(event.target, selectionPoint(position).world, open)
+    const { world: at } = selectionPoint(position)
+    const nodeId = nodeIdAt(event.target, at, open)
+    const edge = !nodeId && edgeIdAt(event.target, at, { board: open, scale: actor.getSnapshot().context.view.scale })
     const { tool, spaceHeld } = actor.getSnapshot().context
     const primary = !spaceHeld && event.button === 0
     const selecting = primary && tool === 'pointer' && !edge
@@ -191,23 +166,13 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
     if (panning) event.preventDefault()
   }
   const onClick = (event: MouseEvent) => {
-    if (!(event.target instanceof Element) || event.target.closest('[data-board-chrome], [data-edge-id], [data-edge-chip]')) return
+    if (!(event.target instanceof Element) || event.target.closest('[data-board-chrome], [data-edge-chip]')) return
     if (actor.getSnapshot().context.tool === 'pointer') connections.send({ type: 'CLEAR' })
-    if (canPlaceNode && !event.target.closest('[data-node-id]')) {
+    if (canPlaceNode && !nodeIdAt(event.target, selectionPoint(local(event)).world, open)) {
       actor.send({ type: 'CANVAS_CLICK', ...local(event) })
     }
   }
-  const onHover = (event: PointerEvent) => {
-    const over = event.target instanceof Element && event.target.closest('[data-board-chrome], [data-node-id], [data-edge-id], [data-edge-chip]')
-    hover = over || event.pointerType === 'touch' ? null : local(event)
-    schedulePaint()
-  }
-  const onLeave = () => {
-    hover = null
-    schedulePaint()
-  }
   const onPointerMove = (event: PointerEvent) => {
-    onHover(event)
     if (event.pointerId !== capture?.id) return
     const position = local(event)
     const point = selectionPoint(position)
@@ -221,8 +186,9 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
     selection.send({ type: 'RELEASE', point: selectionPoint(local(event)) })
     actor.send({ type: 'POINTER_UP' })
     if (connections.getSnapshot().matches('connecting')) {
-      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-node-id]')
-      connections.send({ type: 'DROP', id: target?.dataset.nodeId ?? null })
+      const target = document.elementFromPoint(event.clientX, event.clientY)
+      const id = target ? nodeIdAt(target, selectionPoint(local(event)).world, open) : undefined
+      connections.send({ type: 'DROP', id: id ?? null })
     }
   }
   const cancelGesture = () => {
@@ -276,7 +242,6 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
   board.addEventListener('pointermove', onPointerMove)
   board.addEventListener('pointerup', onPointerUp)
   board.addEventListener('pointercancel', onPointerCancel)
-  board.addEventListener('pointerleave', onLeave)
   board.addEventListener('lostpointercapture', onPointerCancel)
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
@@ -292,7 +257,6 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
     board.removeEventListener('pointermove', onPointerMove)
     board.removeEventListener('pointerup', onPointerUp)
     board.removeEventListener('pointercancel', onPointerCancel)
-    board.removeEventListener('pointerleave', onLeave)
     board.removeEventListener('lostpointercapture', onPointerCancel)
     window.removeEventListener('keydown', onKeyDown)
     window.removeEventListener('keyup', onKeyUp)

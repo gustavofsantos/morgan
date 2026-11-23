@@ -4,7 +4,6 @@ import { LocatorContext, type BoardLocator } from './locate'
 import { ConnectionLayer } from './ConnectionLayer'
 import { connectionsMachine } from './connections'
 import { selectionMachine } from './selection'
-import { contentTitle } from './content'
 import type { OpenBoard } from './openBoard'
 import { SaveStatus } from './SaveStatus'
 import { bindViewport, INITIAL_VIEW } from './gestures'
@@ -14,18 +13,15 @@ import { BoardSwitcher } from './BoardSwitcher'
 import { RemovedList } from './RemovedList'
 import { removalToastMachine } from './removalToast'
 import { Toolbar, ZoomLabel } from './Toolbar'
-import { BoardIndex, NodeLayer } from './NodeLayer'
+import { BoardIndex } from './BoardIndex'
+import { boardMouseHandlers } from './boardMouse'
 import { useBoardRenderer } from './render/useBoardRenderer'
-import { useSessionSummaries } from './useSessionSummaries'
-import { useActiveWriters } from './useActiveWriters'
-import { useTagIndex } from '../tags/useTagIndex'
 import { applyCommand, applyMenuAction, bindCommandKeys, bindPlacement, boardState } from './commands'
-import { doubleClickAction, edgeSelectCommand } from './commandRules'
+import { edgeSelectCommand } from './commandRules'
 import { focusMachine } from './focus'
 import { contextMenuMachine, type MenuAction } from './contextMenu'
 import { ContextMenu } from './ContextMenu'
 import { FocusPanel } from './FocusPanel'
-import { draftForTarget } from './threads'
 import './board.css'
 
 function selectCommentTarget() {
@@ -56,9 +52,6 @@ export function Board({
   // The board re-renders on a scene change; a node whose record did not change keeps its object, so its memoized view does not.
   const view = useSyncExternalStore(board.view.subscribe, board.view.getSnapshot)
   const { nodes, edges } = view
-  const tagIndex = useTagIndex()
-  const sessions = useSessionSummaries(board.view)
-  const writers = useActiveWriters()
   const selection = useActorRef(selectionMachine)
   const connections = useActorRef(connectionsMachine)
   const focus = useActorRef(focusMachine)
@@ -90,7 +83,39 @@ export function Board({
     if (action === 'open-focus') openFocus(node.id, true)
     else applyMenuAction(action, node, machines)
   }
-  const renderer = useBoardRenderer({ actor, selection, board })
+  const renderer = useBoardRenderer({ actor, selection, connections, board })
+  const ids = useSelector(selection, ({ context }) => context.marquee?.ids ?? context.ids)
+  const selectedIds = useMemo(() => new Set(ids), [ids])
+  const editingId = useSelector(selection, ({ context }) => context.editingId)
+  function selectEdge(id: string, edit: boolean) {
+    const command = edgeSelectCommand(id, edit, boardState(machines))
+    if (command) applyCommand(command, machines)
+  }
+  const title = view.title || 'Board'
+  const focusedNode = nodes.find((node) => node.id === focusState.id)
+  const closeFocus = () => {
+    const id = focus.getSnapshot().context.id
+    focus.send({ type: 'CLOSE' })
+    if (id) document.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(id)}"]`)?.focus()
+  }
+  const locate = useCallback((node: { x: number; y: number; w: number; h: number }) => {
+    const boardElement = document.querySelector<HTMLElement>('.board')
+    const view = actor.getSnapshot().context.view
+    actor.send({ type: 'SET_VIEW', view: { ...view, x: (boardElement?.clientWidth ?? 0) / 2 - (node.x + node.w / 2) * view.scale, y: (boardElement?.clientHeight ?? 0) / 2 - (node.y + node.h / 2) * view.scale } })
+    if (focus.getSnapshot().context.fullscreen) focus.send({ type: 'FULLSCREEN' })
+  }, [actor, focus])
+  // The Changes tab asks the board to show a node: centre the view on it and flash it once.
+  const locator = useMemo<BoardLocator>(() => ({
+    boardId,
+    locate: (nodeId: string) => {
+      const node = board.view.getSnapshot().node(nodeId)
+      if (!node) return
+      locate(node)
+      const element = document.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(nodeId)}"]`)
+      element?.setAttribute('data-located', '')
+      window.setTimeout(() => element?.removeAttribute('data-located'), 1600)
+    },
+  }), [boardId, board, locate])
   const boardRef = useElementBinding((main) => {
     const onKey = (event: KeyboardEvent) => {
       const state = focus.getSnapshot().context
@@ -129,41 +154,9 @@ export function Board({
       }
     }
     window.addEventListener('keydown', onKey)
-    const stops = [() => window.removeEventListener('keydown', onKey), renderer.mount(main), bindViewport(main, machines), bindPlacement(machines), bindCommandKeys(machines)]
+    const stops = [() => window.removeEventListener('keydown', onKey), renderer.mount(main, { selectEdge, locator }), bindViewport(main, machines), bindPlacement(machines), bindCommandKeys(machines)]
     return () => stops.forEach((stop) => stop())
   })
-  const ids = useSelector(selection, ({ context }) => context.marquee?.ids ?? context.ids)
-  const selectedIds = useMemo(() => new Set(ids), [ids])
-  const editingId = useSelector(selection, ({ context }) => context.editingId)
-  const selectEdge = (id: string, edit: boolean) => {
-    const command = edgeSelectCommand(id, edit, boardState(machines))
-    if (command) applyCommand(command, machines)
-  }
-  const title = view.title || 'Board'
-  const focusedNode = nodes.find((node) => node.id === focusState.id)
-  const closeFocus = () => {
-    const id = focus.getSnapshot().context.id
-    focus.send({ type: 'CLOSE' })
-    if (id) document.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(id)}"]`)?.focus()
-  }
-  const locate = useCallback((node: { x: number; y: number; w: number; h: number }) => {
-    const boardElement = document.querySelector<HTMLElement>('.board')
-    const view = actor.getSnapshot().context.view
-    actor.send({ type: 'SET_VIEW', view: { ...view, x: (boardElement?.clientWidth ?? 0) / 2 - (node.x + node.w / 2) * view.scale, y: (boardElement?.clientHeight ?? 0) / 2 - (node.y + node.h / 2) * view.scale } })
-    if (focus.getSnapshot().context.fullscreen) focus.send({ type: 'FULLSCREEN' })
-  }, [actor, focus])
-  // The Changes tab asks the board to show a node: centre the view on it and flash it once.
-  const locator = useMemo<BoardLocator>(() => ({
-    boardId,
-    locate: (nodeId: string) => {
-      const node = board.view.getSnapshot().node(nodeId)
-      if (!node) return
-      locate(node)
-      const element = document.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(nodeId)}"]`)
-      element?.setAttribute('data-located', '')
-      window.setTimeout(() => element?.removeAttribute('data-located'), 1600)
-    },
-  }), [boardId, board, locate])
   return (
     <LocatorContext.Provider value={locator}>
     <main
@@ -179,51 +172,12 @@ export function Board({
           selection.send({ type: 'FINISH_EDIT' })
         }
       }}
-      onClickCapture={(event) => {
-        if (actor.getSnapshot().context.tool !== 'comment' || !(event.target instanceof Element)) return
-        if (event.target.closest('[data-board-chrome]')) return
-        const target = event.target.closest<HTMLElement>('[data-node-id]')
-        const node = target?.dataset.nodeId ? view.node(target.dataset.nodeId) : undefined
-        if (!node || node.kind !== 'doc') return
-        const title = contentTitle(replicas.snapshot().contents.get(node.contentId)) || 'Untitled'
-        const comment = draftForTarget(node.contentId, title, event.target)
-        event.preventDefault()
-        event.stopPropagation()
-        actor.send({ type: 'SELECT_TOOL', tool: 'pointer' })
-        focus.send({ type: 'OPEN', id: node.id, comment, animate: event.detail > 0 })
-      }}
-      onDoubleClick={(event) => {
-        if (!(event.target instanceof Element)) return
-        const action = doubleClickAction(
-          {
-            onChrome: !!event.target.closest('[data-board-chrome], [data-resize-handle]'),
-            nodeId: event.target.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId,
-            onDocHeader: !!event.target.closest('.node--doc .node__header'),
-          },
-          boardState(machines),
-        )
-        if (action?.type === 'OPEN_FOCUS') openFocus(action.id, true)
-        else if (action) applyCommand(action, machines)
-      }}
-      onContextMenu={(event) => {
-        if (!(event.target instanceof Element)) return
-        event.preventDefault() // never the webview's own menu on the board
-        const node = event.target.closest('[data-board-chrome]') ? undefined : event.target.closest<HTMLElement>('[data-node-id]')
-        const found = node?.dataset.nodeId ? view.node(node.dataset.nodeId) : undefined
-        if (!found || actor.getSnapshot().context.tool !== 'pointer') return
-        // The context-menu key reports no pointer position: open at the node instead.
-        const rect = node?.getBoundingClientRect()
-        const keyboard = event.clientX === 0 && event.clientY === 0 && rect
-        menu.send({ type: 'OPEN', x: keyboard ? rect.left + 16 : event.clientX, y: keyboard ? rect.top + 16 : event.clientY, target: { nodeId: found.id, kind: found.kind, mode: found.mode } })
-      }}
+      {...boardMouseHandlers({ machines, focus, menu, openFocus })}
     >
       <div className="board__world">
-        <ConnectionLayer actor={connections} nodes={nodes} edges={edges} board={board} focusedNodes={selectedIds} selectEdge={selectEdge} />
-        <NodeLayer boardId={boardId} nodes={nodes} visible={renderer.visible} selectedIds={selectedIds} editingId={editingId} replicas={replicas} selection={selection} tagIndex={tagIndex} sessions={sessions} writers={writers} />
-        <div className="board__marquee" aria-hidden="true" hidden />
+        <ConnectionLayer actor={connections} nodes={nodes} edges={edges} board={board} selectEdge={selectEdge} />
       </div>
-      <div className="board__ghost" aria-hidden="true" hidden />
-      <BoardIndex nodes={nodes} replicas={replicas} selectedIds={selectedIds} />
+      <BoardIndex nodes={nodes} edges={edges} replicas={replicas} selectedIds={selectedIds} connections={connections} selectEdge={selectEdge} />
       {nodes.length === 0 && <p className="board__empty">Empty board. Press D for a document or N for a post-it.</p>}
       <BoardSwitcher currentId={boardId} title={title} onOpen={onSwitchBoard} onHome={onGoHome} extra={<RemovedList key={boardId} boardId={boardId} />} />
       {toast ? (
