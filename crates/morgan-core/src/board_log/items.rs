@@ -10,6 +10,7 @@ use serde_json::{Map, Value, json};
 use super::resolve::{Record, State};
 use super::{OpInput, snapshot, validate, write};
 use crate::board::{Content, NodeKind, new_id, now_ms};
+use crate::components::{ContentSource, CopyMode, component};
 use crate::fractional::key_between;
 use crate::{Appended, Error, Result, Store, append_changes};
 
@@ -182,7 +183,7 @@ impl Build<'_> {
         let kind = match set.get("content_id").and_then(Value::as_str) {
             Some(content_id) => placeable_kind(self.tx, index, content_id, set.get("kind"))?,
             None => {
-                let kind = node_kind(set.get("kind"));
+                let kind = node_kind(index, set.get("kind"))?;
                 let mut content = Content::create(kind, item.text.as_deref().unwrap_or_default())?;
                 append_changes(
                     self.tx,
@@ -203,14 +204,19 @@ impl Build<'_> {
     }
 }
 
-fn node_kind(kind: Option<&Value>) -> NodeKind {
-    match kind.and_then(Value::as_str) {
-        Some("postit") => NodeKind::PostIt,
-        _ => NodeKind::Doc,
+/// The kind of a node whose content Morgan creates: the one named, a document when none is.
+fn node_kind(index: usize, kind: Option<&Value>) -> Result<NodeKind> {
+    let Some(name) = kind.and_then(Value::as_str) else {
+        return Ok(NodeKind::Doc);
+    };
+    match component(name) {
+        Some(spec) if spec.agent_creatable => Ok(spec.kind),
+        _ => Err(invalid(index, "kind", format!("{name} cannot be created"))),
     }
 }
 
-/// An existing content to place: it must be a document (a note lives on one board).
+/// An existing content to place: its content must be shared, not owned by one node (a note lives
+/// on one board), and match `kind` when given.
 fn placeable_kind(
     tx: &Transaction<'_>,
     index: usize,
@@ -222,28 +228,40 @@ fn placeable_kind(
         [content_id],
         |row| row.get(0),
     ))?;
-    match found.as_deref() {
-        None => Err(invalid(
+    let Some(found) = found else {
+        return Err(invalid(
             index,
             "content_id",
             format!("{content_id} is not in the store"),
-        )),
-        Some("postit") => Err(invalid(
+        ));
+    };
+    let Some(spec) = component(&found).filter(|spec| spec.content != ContentSource::None) else {
+        return Err(invalid(
             index,
             "content_id",
-            "is a note; notes live on one board and cannot be placed",
-        )),
-        Some("doc") if kind.is_none_or(|kind| kind == "doc") => Ok(NodeKind::Doc),
-        Some("doc") => Err(invalid(
+            format!("is a {found}, not a document"),
+        ));
+    };
+    if spec.copy == CopyMode::Duplicate {
+        return Err(invalid(
             index,
             "content_id",
-            "is a doc, not a post-it; leave kind out to place it",
-        )),
-        Some(other) => Err(invalid(
+            format!(
+                "is a {0}; a {0} lives on one board and cannot be placed",
+                spec.noun
+            ),
+        ));
+    }
+    match kind.and_then(Value::as_str) {
+        Some(asked) if asked != spec.name => Err(invalid(
             index,
             "content_id",
-            format!("is a {other}, not a document"),
+            format!(
+                "is a {}, not a {asked}; leave kind out to place it",
+                spec.noun
+            ),
         )),
+        _ => Ok(spec.kind),
     }
 }
 

@@ -3,6 +3,7 @@
 // and `ack()` records what the core stored. The board's own records live in the scene store
 // (scene/store.ts), not here.
 import * as A from '@automerge/automerge/slim'
+import { componentOf } from './components/registry'
 import { readString, scalar, type ContentDoc, type ContentKind } from './content'
 import { uuidv7 } from './uuid'
 import { isOrderKey, keyBetween } from './fractional'
@@ -190,8 +191,11 @@ function sameHeads(a: A.Heads, b: A.Heads): boolean {
 }
 
 function newContent(kind: ContentKind, text: string, createdAt: number): A.Doc<ContentDoc> {
-  // A doc starts with its `blocks` map and `tag_ids` list, like the core's, so two peers never both
-  // create `blocks` lazily (Automerge would keep only one of the two maps).
-  const fields = kind === 'doc' ? { title: text, blocks: {}, threads: {}, tag_ids: [] } : { text }
+  // The kind's schema (components/registry.ts), like the core's: a doc starts with its `blocks` map
+  // and `tag_ids` list, so two peers never both create `blocks` lazily (Automerge keeps only one).
+  const schema = componentOf(kind).schema ?? { textField: 'text', maps: [], lists: [] }
+  const fields: Record<string, unknown> = { [schema.textField]: text }
+  for (const map of schema.maps) fields[map] = {}
+  for (const list of schema.lists) fields[list] = []
   return A.from<ContentDoc>({ kind: scalar(kind), created_at: createdAt, ...fields })
 }

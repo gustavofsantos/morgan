@@ -236,14 +236,16 @@ impl Store {
         let content = Content {
             tracked: TrackedDoc::loaded(content_id.to_owned(), replay_doc(&tx, content_id)?),
         };
+        // Content owned by one node (a note) is never placed twice; a session has no content doc.
         let kind = match content.kind() {
-            Some(NodeKind::Doc) => NodeKind::Doc,
-            Some(NodeKind::PostIt) => {
+            Some(kind) if kind.spec().copy == CopyMode::Duplicate => {
                 return Err(Error::InvalidBoardEdit(format!(
-                    "{content_id} is a note; a note lives on one board, only documents can be placed"
+                    "{content_id} is a {0}; a {0} lives on one board, only shared content can be placed",
+                    kind.spec().noun
                 )));
             }
-            Some(NodeKind::Session) | None => {
+            Some(kind) => kind,
+            None => {
                 return Err(Error::InvalidBoardEdit(format!(
                     "{content_id} is not a document"
                 )));

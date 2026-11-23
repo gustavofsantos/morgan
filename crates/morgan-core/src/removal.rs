@@ -128,7 +128,8 @@ impl Store {
             if doc.get(ROOT, "archived_at")?.is_some() {
                 doc.delete(ROOT, "archived_at")?;
             }
-            append_changes(&tx, content.tracked_mut(), "postit", &mut appended)?;
+            let kind = content.kind().map_or("postit", |kind| kind.as_str());
+            append_changes(&tx, content.tracked_mut(), kind, &mut appended)?;
         }
         append_changes(&tx, board.tracked_mut(), "board", &mut appended)?;
         tx.commit()?;
@@ -146,12 +147,8 @@ fn unarchive_note(tx: &rusqlite::Transaction<'_>, content_id: &str) -> Result<()
             .tracked_mut()
             .doc_mut()
             .delete(ROOT, "archived_at")?;
-        append_changes(
-            tx,
-            content.tracked_mut(),
-            "postit",
-            &mut Appended::default(),
-        )?;
+        let kind = content.kind().map_or("postit", |kind| kind.as_str());
+        append_changes(tx, content.tracked_mut(), kind, &mut Appended::default())?;
     }
     Ok(())
 }

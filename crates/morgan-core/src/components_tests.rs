@@ -55,3 +55,14 @@ fn sizes_never_go_under_the_minimum() {
         );
     }
 }
+
+#[test]
+fn duplicated_content_is_automerge_text() {
+    // Copying a duplicate reads its text and tags, so only Automerge content can be duplicated.
+    for spec in COMPONENTS
+        .iter()
+        .filter(|spec| spec.copy == CopyMode::Duplicate)
+    {
+        assert!(spec.text_field().is_some(), "{}", spec.name);
+    }
+}

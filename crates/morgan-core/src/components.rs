@@ -13,9 +13,8 @@ use crate::board::NodeKind;
 /// Where a component's content lives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContentSource {
-    /// An Automerge doc in `docs`, whose plain text sits in `text_field` (a doc's `title`, a
-    /// post-it's `text`).
-    Automerge { text_field: &'static str },
+    /// An Automerge doc in `docs`: its schema.
+    Automerge(Schema),
     /// A content-addressed file in the blob store (#145); `content_id` is its hash.
     Blob,
     /// A small Automerge doc holding a pipeline config (Source → Transform → Frame, see
@@ -23,6 +22,18 @@ pub enum ContentSource {
     DataSource,
     /// No content: `content_id` points elsewhere (a session's id).
     None,
+}
+
+/// The shape an Automerge content doc starts with. Every peer creates the same containers up
+/// front, so two never create one lazily at once (Automerge would keep only one of them).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Schema {
+    /// The Text field holding its plain text (a doc's `title`, a post-it's `text`).
+    pub text_field: &'static str,
+    /// Map fields it starts with.
+    pub maps: &'static [&'static str],
+    /// List fields it starts with.
+    pub lists: &'static [&'static str],
 }
 
 /// What a copy of the item does with its content.
@@ -35,7 +46,8 @@ pub enum CopyMode {
     Duplicate,
 }
 
-/// What a component adds to the derived indexes.
+/// What a component adds to the derived indexes. `tags` decides which docs get taggings and index
+/// rows; `library` and `search` are declarations for now (every tagged kind gets both rows).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Indexing {
     /// A `library` row (Home, the knowledge list).
@@ -71,6 +83,8 @@ pub struct ComponentSpec {
     pub kind: NodeKind,
     /// The `kind` value on the node record and, for Automerge content, on the content doc.
     pub name: &'static str,
+    /// What messages call it: "document", "note".
+    pub noun: &'static str,
     pub content: ContentSource,
     /// The size a new node gets (the "minimized" size in the UI) and the expanded default.
     pub minimized: Size,
@@ -85,12 +99,17 @@ pub struct ComponentSpec {
 }
 
 impl ComponentSpec {
-    /// The content doc's text field, for Automerge content.
-    pub fn text_field(&self) -> Option<&'static str> {
+    /// The content doc's schema, for Automerge content.
+    pub fn schema(&self) -> Option<Schema> {
         match self.content {
-            ContentSource::Automerge { text_field } => Some(text_field),
+            ContentSource::Automerge(schema) => Some(schema),
             _ => None,
         }
+    }
+
+    /// The content doc's text field, for Automerge content.
+    pub fn text_field(&self) -> Option<&'static str> {
+        self.schema().map(|schema| schema.text_field)
     }
 }
 
@@ -105,9 +124,12 @@ pub const COMPONENTS: &[ComponentSpec] = &[
     ComponentSpec {
         kind: NodeKind::Doc,
         name: "doc",
-        content: ContentSource::Automerge {
+        noun: "document",
+        content: ContentSource::Automerge(Schema {
             text_field: "title",
-        },
+            maps: &["blocks", "threads"],
+            lists: &["tag_ids"],
+        }),
         minimized: (290.0, 230.0),
         expanded: (760.0, 600.0),
         minimum: (160.0, 100.0),
@@ -119,7 +141,12 @@ pub const COMPONENTS: &[ComponentSpec] = &[
     ComponentSpec {
         kind: NodeKind::PostIt,
         name: "postit",
-        content: ContentSource::Automerge { text_field: "text" },
+        noun: "note",
+        content: ContentSource::Automerge(Schema {
+            text_field: "text",
+            maps: &[],
+            lists: &[],
+        }),
         minimized: (180.0, 150.0),
         expanded: (360.0, 300.0),
         minimum: (100.0, 80.0),
@@ -132,6 +159,7 @@ pub const COMPONENTS: &[ComponentSpec] = &[
     ComponentSpec {
         kind: NodeKind::Session,
         name: "session",
+        noun: "session",
         content: ContentSource::None,
         minimized: (148.0, 136.0),
         expanded: (148.0, 136.0),
@@ -193,7 +221,7 @@ pub fn item_kinds_sql() -> String {
 pub fn content_kinds_sql() -> String {
     let kinds: Vec<String> = COMPONENTS
         .iter()
-        .filter(|spec| matches!(spec.content, ContentSource::Automerge { .. }))
+        .filter(|spec| matches!(spec.content, ContentSource::Automerge(_)))
         .map(|spec| format!("'{}'", spec.name))
         .collect();
     format!("({})", kinds.join(", "))

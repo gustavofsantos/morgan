@@ -127,15 +127,20 @@ the tools skip it (no placement, no index row, left out of `board.read`).
    - `copy`: `Shared` (a copy points at the same content, like a doc) or `Duplicate` (the content
      belongs to its one node: a copy duplicates it and removing the node archives it, like a post-it).
    - `agent_creatable`: whether `board.items.create` and `node.create` may create it.
-   Placements, indexing, tagging, board duplication and removal ask these specs; nothing else
-   matches on kind names. `components_tests.rs` checks the derived lists.
+   - `content` for Automerge content carries its `Schema`: the text field and the maps and lists
+     every new content doc starts with.
+   Placements, indexing, tagging, placing existing content, board duplication and removal ask these
+   specs. Behaviour that belongs to one kind stays with it: promoting a post-it, a document's blocks
+   and threads, its `library` body text (`library.rs`), and the board's Enter, F2 and focus rules
+   (`commandRules.ts`). A new kind adds its own rules there when it needs them.
+   `components_tests.rs` checks the derived lists.
 2. **Tools** (`crates/morgan-tools/src/components.rs`). Add its `ComponentTools` entry: the typed
    MCP tools that act on its content (register them in `Registry::standard` as usual) and its
    `summary`, the `text` a node of this kind shows in `board.read`. `board.read` lists each kind's
    tools under `kind_tools`. A test fails while a core kind has no entry or an entry names a tool
    that is not registered.
 3. **UI spec** (`ui/src/board/components/registry.ts`). Add its `ComponentSpec` to `COMPONENTS`
-   with the same sizes, indexing, creates and copy as the core, plus what only the board needs:
+   with the same sizes, schema, indexing, creates and copy as the core, plus what only the board needs:
    `label`, `resizable` (transform handles), `canvas` (its batched preview below 50% zoom: a `card`
    with theme colours and optional skeleton bars, or an `orb`), `menu` (its right-click items) and
    `name` (its accessible name, from its content).

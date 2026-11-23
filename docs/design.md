@@ -274,8 +274,14 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
 - **Table:** a native grid with 1 px `border` rules, muted 11 px column headings, and editable 13 px
   cells. The toolbar adds a column or row. Each row has Move up, Move down, and Archive controls.
   An empty table tells the user to add a column or row. Focused cells use a 2 px `accent` outline.
-- The lower-right resize grip uses a 24 px target. The minimum sizes are 160 × 100 for a document
-  and 100 × 80 for a post-it.
+- Resizing uses the selection's transform handles (see Interaction). The minimum sizes are
+  160 × 100 for a document and 100 × 80 for a post-it.
+- **Unsupported item (#153):** a node of a kind this build does not know (a newer Morgan wrote it)
+  shows as a neutral placeholder: `surface`, 1 px dashed `connector` border, radius 10, the kind's
+  name centred in JetBrains Mono 13 px `fg`, and "Open this board in a newer Morgan to see it." in
+  12 px `fg-muted`. Its accessible name is "Unsupported item: <kind>". It can be selected, moved and
+  removed with Delete; it has no handles, no context menu items and nothing to edit. Zoomed out it is
+  a plain `surface` card.
 - **Connection:** 1.5 px `connector` line (straight or orthogonal elbow); optional label pill (22 px,
   `surface`, `border`, radius 6, 11 px `fg-muted`) such as "depends on", "examples of". Connections
   of the focused node turn `accent`. Drag from source to destination with C active. During the

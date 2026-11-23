@@ -23,14 +23,15 @@ fn copied<'a>(state: &'a State, board_id: &str) -> Vec<(&'a String, &'a Record)>
         .collect()
 }
 
-/// A fresh copy of a note (text and tags) under a new content id.
+/// A fresh copy of content owned by one node (a note: text and tags) under a new content id.
 fn copy_note(tx: &Transaction<'_>, content_id: &str, appended: &mut Appended) -> Result<String> {
     let note = Content {
         tracked: TrackedDoc::loaded(content_id.to_owned(), replay_doc(tx, content_id)?),
     };
-    let mut fresh = Content::create(NodeKind::PostIt, &note.text())?;
+    let kind = note.kind().unwrap_or(NodeKind::PostIt);
+    let mut fresh = Content::create(kind, &note.text())?;
     write_item_tag_ids(fresh.tracked_mut().doc_mut(), &note.tag_ids())?;
-    append_changes(tx, fresh.tracked_mut(), "postit", appended)?;
+    append_changes(tx, fresh.tracked_mut(), kind.as_str(), appended)?;
     Ok(fresh.id().to_owned())
 }
 

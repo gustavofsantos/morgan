@@ -21,11 +21,19 @@ export type CanvasPreview =
   | { shape: 'card'; fill: keyof Theme; stroke: keyof Theme; radius: number; bars: boolean }
   | { shape: 'orb' }
 
+/**
+ * The shape an Automerge content doc starts with, as the core's (`Schema` in components.rs): every
+ * peer creates the same containers up front, so two never create one lazily at once.
+ */
+export type ContentSchema = { textField: string; maps: readonly string[]; lists: readonly string[] }
+
 export type ComponentSpec = {
   kind: string
   /** What a person calls it: "Document", "Post-it". */
   label: string
   content: ContentSource
+  /** For Automerge content: its starting shape. */
+  schema?: ContentSchema
   sizes: Record<NodeMode | 'minimum', NodeSize>
   /** Shows transform handles when it is the one item selected. */
   resizable: boolean
@@ -50,6 +58,7 @@ export const DOC: ComponentSpec = {
   kind: 'doc',
   label: 'Document',
   content: 'automerge',
+  schema: { textField: 'title', maps: ['blocks', 'threads'], lists: ['tag_ids'] },
   sizes: { minimized: { w: 290, h: 230 }, expanded: { w: 760, h: 600 }, minimum: { w: 160, h: 100 } },
   resizable: true,
   indexing: INDEXED,
@@ -69,6 +78,7 @@ export const POSTIT: ComponentSpec = {
   kind: 'postit',
   label: 'Post-it',
   content: 'automerge',
+  schema: { textField: 'text', maps: [], lists: [] },
   sizes: { minimized: { w: 180, h: 150 }, expanded: { w: 360, h: 300 }, minimum: { w: 100, h: 80 } },
   resizable: true,
   indexing: INDEXED,

@@ -26,6 +26,12 @@ describe('component registry', () => {
     expect(componentOf('session').indexing.tags).toBe(false)
   })
 
+  it('declares the starting shape of Automerge content, as the core does', () => {
+    expect(componentOf('doc').schema).toEqual({ textField: 'title', maps: ['blocks', 'threads'], lists: ['tag_ids'] })
+    expect(componentOf('postit').schema?.textField).toBe('text')
+    expect(componentOf('session').schema).toBeUndefined()
+  })
+
   it('names each kind from its content', () => {
     const note = { kind: scalar('postit'), text: 'Ask Priya about gift notes' } as unknown as ContentDoc
     expect(componentOf('postit').name(note)).toBe('Post-it: Ask Priya about gift notes')

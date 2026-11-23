@@ -583,7 +583,7 @@ pub struct Content {
 
 impl Content {
     pub(crate) fn create(kind: NodeKind, text: &str) -> Result<Self> {
-        let Some(field) = kind.spec().text_field() else {
+        let Some(schema) = kind.spec().schema() else {
             return Err(Error::InvalidBoardEdit(format!(
                 "a {} node has no content doc",
                 kind.as_str()
@@ -592,12 +592,13 @@ impl Content {
         let mut doc = crate::attribution::new_doc();
         doc.put(ROOT, "kind", kind.as_str())?;
         doc.put(ROOT, "created_at", now_ms())?;
-        let text_obj = doc.put_object(ROOT, field, ObjType::Text)?;
+        let text_obj = doc.put_object(ROOT, schema.text_field, ObjType::Text)?;
         doc.splice_text(&text_obj, 0, 0, text)?;
-        if kind == NodeKind::Doc {
-            doc.put_object(ROOT, "blocks", ObjType::Map)?;
-            doc.put_object(ROOT, "threads", ObjType::Map)?;
-            doc.put_object(ROOT, "tag_ids", ObjType::List)?;
+        for map in schema.maps {
+            doc.put_object(ROOT, *map, ObjType::Map)?;
+        }
+        for list in schema.lists {
+            doc.put_object(ROOT, *list, ObjType::List)?;
         }
         Ok(Self {
             tracked: TrackedDoc::created(new_id(), doc),
