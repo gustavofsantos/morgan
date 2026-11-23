@@ -512,3 +512,121 @@ fn update_restyles_a_shape_and_unsets_its_style() {
         error.message()
     );
 }
+
+fn connector_view(fx: &mut Fixture) -> Value {
+    fx.call("board.read", json!({})).unwrap()["connections"][0].clone()
+}
+
+#[test]
+fn a_connector_binds_any_item_with_anchors_or_ends_free_and_reads_back() {
+    let mut fx = Fixture::new();
+    // The sample shop's checkout flow: a shape arrows to a free point beside it.
+    let created = fx
+        .call(
+            "board.items.create",
+            json!({ "items": [
+                { "type": "shape", "fields": { "x": 0, "y": 400 }, "text": "Checkout" },
+                { "type": "shape", "fields": { "shape": "diamond", "x": 300, "y": 400 }, "text": "Paid?" },
+                { "type": "connector", "fields": {
+                    "from": { "item": 0, "anchor": "right" },
+                    "to": { "item": 1, "anchor": { "x": 0, "y": 0.5 } },
+                    "routing": "elbow", "arrows": { "to": "triangle" }, "label": "pay", "label_at": 0.25,
+                    "style": { "stroke": "blue", "dash": "dashed" }
+                } }
+            ]}),
+        )
+        .unwrap();
+    let ids: Vec<&str> = created["ids"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|id| id.as_str().unwrap())
+        .collect();
+    let view = connector_view(&mut fx);
+    assert_eq!(view["from_node"], ids[0]);
+    assert_eq!(view["to_node"], ids[1]);
+    assert_eq!(view["label"], "pay");
+    assert_eq!(
+        view["fields"]["from"],
+        json!({ "id": ids[0], "anchor": "right" })
+    );
+    assert_eq!(view["fields"]["to"]["anchor"], json!({ "x": 0, "y": 0.5 }));
+    assert_eq!(view["fields"]["routing"], "elbow");
+    assert_eq!(view["fields"]["arrows"], json!({ "to": "triangle" }));
+    // Freeing the `to` end: no bound item, the point stays.
+    fx.call(
+        "board.items.update",
+        json!({ "updates": [{ "id": ids[2], "fields": { "to": { "x": 700, "y": 450 }, "routing": "curved", "bend": null } }] }),
+    )
+    .unwrap();
+    let view = connector_view(&mut fx);
+    assert!(view.get("to_node").is_none(), "{view}");
+    assert_eq!(view["fields"]["to"], json!({ "x": 700, "y": 450 }));
+    assert_eq!(view["fields"]["routing"], "curved");
+}
+
+#[test]
+fn a_connector_with_a_bad_end_routing_arrow_or_style_is_refused() {
+    let mut fx = Fixture::new();
+    let doc = fx.call("board.read", json!({})).unwrap()["nodes"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let before = fx.ops();
+    let refused = |fx: &mut Fixture, fields: Value, expect: &str| {
+        let error = fx
+            .call(
+                "board.items.create",
+                json!({ "items": [{ "type": "connector", "fields": fields }] }),
+            )
+            .unwrap_err();
+        assert!(error.message().contains(expect), "{}", error.message());
+    };
+    let free = json!({ "x": 0, "y": 0 });
+    refused(
+        &mut fx,
+        json!({ "from": { "id": doc, "anchor": "north" }, "to": free }),
+        "anchor must be one of",
+    );
+    refused(
+        &mut fx,
+        json!({ "from": { "id": doc, "anchor": { "x": 2, "y": 0 } }, "to": free }),
+        "anchor must be one of",
+    );
+    refused(
+        &mut fx,
+        json!({ "from": { "id": doc, "side": "top" }, "to": free }),
+        "side is not part of a bound end",
+    );
+    refused(
+        &mut fx,
+        json!({ "from": { "x": 0 }, "to": free }),
+        "item 0: from",
+    );
+    refused(
+        &mut fx,
+        json!({ "from": free, "to": free, "routing": "zigzag" }),
+        "routing must be one of",
+    );
+    refused(
+        &mut fx,
+        json!({ "from": free, "to": free, "arrows": { "to": "star" } }),
+        "arrows must be",
+    );
+    refused(
+        &mut fx,
+        json!({ "from": free, "to": free, "label_at": 1.5 }),
+        "label_at must be from 0 to 1",
+    );
+    refused(
+        &mut fx,
+        json!({ "from": free, "to": free, "style": { "fill": "red" } }),
+        "fill is not a connector style key",
+    );
+    refused(
+        &mut fx,
+        json!({ "from": free, "to": free, "bend": "up" }),
+        "bend must be a finite number",
+    );
+    assert_eq!(fx.ops(), before, "a refused call writes nothing");
+}

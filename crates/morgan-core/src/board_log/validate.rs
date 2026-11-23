@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 
 use super::resolve::field_is_known;
 use crate::fractional::is_order_key;
-use crate::shapes;
+use crate::{connectors, shapes};
 
 /// The item types the tools create. `board` is written by the `boards.*` tools instead.
 pub const ITEM_TYPES: &[&str] = &["node", "connector", "shape", "text", "frame", "group"];
@@ -131,6 +131,11 @@ fn check_value(record_type: &str, (field, value): (&str, &Value)) -> Result<(), 
             _ => {}
         }
     }
+    if record_type == "connector"
+        && let Some(checked) = connectors::check_field(field, value)
+    {
+        return checked;
+    }
     check_common(field, value).map_err(str::to_owned)
 }
 
@@ -145,7 +150,6 @@ fn check_common(field: &str, value: &Value) -> Result<(), &'static str> {
         "kind" | "content_id" => value.as_str().is_some_and(|text| !text.is_empty()),
         "mode" => matches!(value.as_str(), Some("minimized" | "expanded")),
         "minimized_size" | "expanded_size" => value.is_null() || is_size(value),
-        "from" | "to" => is_end(value),
         "label" => value.is_null() || value.is_string(),
         "style" => value.is_null() || value.is_object(),
         _ => true,
@@ -156,9 +160,6 @@ fn check_common(field: &str, value: &Value) -> Result<(), &'static str> {
         "z" => "must be a fractional order key such as a0",
         "mode" => "must be minimized or expanded",
         "minimized_size" | "expanded_size" => "must be { w, h } with both above 0",
-        "from" | "to" => {
-            "must be { id } of an item, { item } (an index into this call's items) or { x, y }"
-        }
         "archived_at" => "must be ms since the epoch, or null to restore",
         _ => "has the wrong type",
     })
@@ -172,22 +173,4 @@ fn is_positive(value: &Value) -> bool {
 
 fn is_size(value: &Value) -> bool {
     value.get("w").is_some_and(is_positive) && value.get("h").is_some_and(is_positive)
-}
-
-/// A connector end: bound to an item by `id`, to an item of the same call by `item`, or free at
-/// a point.
-fn is_end(value: &Value) -> bool {
-    let Some(end) = value.as_object() else {
-        return false;
-    };
-    let finite = |key: &str| {
-        end.get(key)
-            .and_then(Value::as_f64)
-            .is_some_and(f64::is_finite)
-    };
-    end.get("id")
-        .and_then(Value::as_str)
-        .is_some_and(|id| !id.is_empty())
-        || end.get("item").is_some_and(Value::is_u64)
-        || (finite("x") && finite("y"))
 }

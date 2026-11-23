@@ -10,6 +10,7 @@ use morgan_core::{
 };
 use rmcp::schemars;
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 use crate::board_op::{self, ItemView};
 use crate::components::component_tools;
@@ -161,9 +162,17 @@ struct NodeView {
 #[derive(Serialize, schemars::JsonSchema)]
 struct ConnectionView {
     id: String,
-    from_node: String,
-    to_node: String,
+    /// The item the `from` end is bound to; absent for a free end.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    from_node: Option<String>,
+    /// The item the `to` end is bound to; absent for a free end.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    to_node: Option<String>,
     label: Option<String>,
+    /// The connector's other fields (new board engine only): `from` and `to` as stored (`{ id,
+    /// anchor? }` or a free `{ x, y }`), `routing`, `arrows`, `label_at`, `bend`, `style`.
+    #[serde(skip_serializing_if = "Map::is_empty")]
+    fields: Map<String, Value>,
 }
 
 impl From<Connection> for ConnectionView {
@@ -176,9 +185,10 @@ impl From<Connection> for ConnectionView {
         } = connection;
         Self {
             id,
-            from_node,
-            to_node,
+            from_node: Some(from_node),
+            to_node: Some(to_node),
             label,
+            fields: Map::new(),
         }
     }
 }
@@ -329,15 +339,7 @@ fn op_board_read(
     let connections = read
         .connectors
         .into_iter()
-        .map(|(id, record)| ConnectionView {
-            from_node: board_op::end_id(&record, "from"),
-            to_node: board_op::end_id(&record, "to"),
-            label: record
-                .get("label")
-                .and_then(|l| l.as_str())
-                .map(str::to_owned),
-            id,
-        })
+        .map(|(id, record)| op_connection_view(id, record))
         .collect();
     Ok(BoardView {
         board_id,
@@ -348,6 +350,29 @@ fn op_board_read(
         items: read.items,
         note: read.note,
     })
+}
+
+/// What `board.read` says of a connector on the op log: the items its ends are bound to, its
+/// label, and its fields as stored (ends with anchors, routing, arrows).
+fn op_connection_view(id: String, record: morgan_core::board_log::Record) -> ConnectionView {
+    const SHOWN: &[&str] = &[
+        "from", "to", "routing", "arrows", "label_at", "bend", "style",
+    ];
+    let bound = |end: &str| Some(board_op::end_id(&record, end)).filter(|id| !id.is_empty());
+    ConnectionView {
+        from_node: bound("from"),
+        to_node: bound("to"),
+        label: record
+            .get("label")
+            .and_then(|l| l.as_str())
+            .map(str::to_owned),
+        fields: record
+            .iter()
+            .filter(|(field, _)| SHOWN.contains(&field.as_str()))
+            .map(|(field, value)| (field.clone(), value.clone()))
+            .collect(),
+        id,
+    }
 }
 
 fn op_node_view(id: String, record: &morgan_core::board_log::Record, text: String) -> NodeView {

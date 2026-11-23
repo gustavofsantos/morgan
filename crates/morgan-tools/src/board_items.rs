@@ -16,8 +16,15 @@ use crate::registry::{Tool, ToolContext, ToolError};
 /// - `node` (a document or post-it): `kind` (`doc` | `postit`) for new content with `text` as
 ///   its title or note text; or `content_id` of an existing document to place it again. `x`, `y`
 ///   required; `w`, `h`, `mode` (`minimized` | `expanded`) default from the kind.
-/// - `connector`: `from` and `to`, each `{ "id": <item id> }`, `{ "item": <index into this
-///   call's items> }` or a free point `{ "x", "y" }`; optional `label`, `style`.
+/// - `connector`: `from` and `to`, each bound to any item, `{ "id": <item id>, "anchor"? }` or
+///   `{ "item": <index into this call's items>, "anchor"? }`, or free at a point `{ "x", "y" }`.
+///   `anchor` is `top`, `right`, `bottom`, `left`, `center` or a relative point `{ x, y }` (0 to
+///   1 across the item's box); without one the end takes the side facing the other end.
+///   Optional: `label`; `label_at` (0 to 1 along the line, 0.5 default); `routing` (`straight`
+///   default, `elbow`, `curved`); `arrows` `{ from?, to? }` each `none`, `arrow`, `triangle`,
+///   `dot` or `diamond` (`none` default); `bend` (an elbow's middle segment offset, world px);
+///   `style` with a shape's stroke keys (`stroke`, `stroke_width`, `dash`, `opacity`). A bound end
+///   follows its item when it moves or resizes.
 /// - `shape` (a diagram shape): `x`, `y` required. `shape` is its type (`rectangle` default,
 ///   `rounded`, `ellipse`, `diamond`, `triangle`, `parallelogram`, `cylinder`, `sticky`); `w`, `h`
 ///   default from the type. `text` (here or beside `fields`) is the text inside it. `style` is an
@@ -90,12 +97,12 @@ struct Archived {
 pub(crate) fn register(tools: &mut Vec<Tool>) {
     tools.push(Tool::new(
         "board.items.create",
-        "Create many board items in one undoable step: document and post-it nodes, connectors between items (bind to an item of the same call with { item: index }), and other item types. Fields per type: every item has x, y, w, h, rotation, z, parent, locked; node takes kind (doc | postit) plus text for new content, or content_id to place an existing document; connector takes from and to ({ id } | { item } | { x, y }), label, style; shape takes shape (rectangle | rounded | ellipse | diamond | triangle | parallelogram | cylinder | sticky), text and style { fill, stroke, stroke_width, dash, opacity }, with w and h defaulting from the type. Writes nothing if any item is invalid, and says which item and field",
+        "Create many board items in one undoable step: document and post-it nodes, connectors between items (bind to an item of the same call with { item: index }), and other item types. Fields per type: every item has x, y, w, h, rotation, z, parent, locked; node takes kind (doc | postit) plus text for new content, or content_id to place an existing document; connector takes from and to ({ id, anchor? } | { item, anchor? } | a free { x, y }; anchor is top | right | bottom | left | center | a relative { x, y } from 0 to 1), label, label_at (0 to 1), routing (straight | elbow | curved), arrows { from?, to? } (none | arrow | triangle | dot | diamond), bend, style { stroke, stroke_width, dash, opacity }, and any item can be an end; shape takes shape (rectangle | rounded | ellipse | diamond | triangle | parallelogram | cylinder | sticky), text and style { fill, stroke, stroke_width, dash, opacity }, with w and h defaulting from the type. Writes nothing if any item is invalid, and says which item and field",
         create,
     ));
     tools.push(Tool::new(
         "board.items.update",
-        "Set fields on many board items in one undoable step (move, resize, restyle or retext a shape, relabel, rebind a connector, lock, reorder with z). kind and content_id cannot change. Writes nothing if any update is invalid",
+        "Set fields on many board items in one undoable step (move, resize, restyle or retext a shape, relabel, rebind or free a connector end, change its routing or arrows, lock, reorder with z). kind and content_id cannot change. Writes nothing if any update is invalid",
         update,
     ));
     tools.push(Tool::new(

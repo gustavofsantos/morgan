@@ -36,7 +36,11 @@ const NODE_FIELDS: &[&str] = &[
     "minimized_size",
     "expanded_size",
 ];
-const CONNECTOR_FIELDS: &[&str] = &["from", "to", "label", "style"];
+/// Ends, label and style; `routing`, `arrows`, `label_at` and `bend` arrive with connectors v2
+/// (#156, rules in connectors.rs).
+const CONNECTOR_FIELDS: &[&str] = &[
+    "from", "to", "label", "style", "routing", "arrows", "label_at", "bend",
+];
 /// `shape` is the type (shapes.rs), `text` its plain text, `style` its palette choices. Rich text
 /// arrives with board text (#157).
 const SHAPE_FIELDS: &[&str] = &["shape", "text", "style"];

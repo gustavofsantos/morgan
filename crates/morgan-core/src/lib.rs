@@ -21,6 +21,7 @@ pub mod boards;
 pub mod changes;
 pub mod components;
 pub mod conflicts;
+pub mod connectors;
 pub mod fractional;
 mod indexer;
 pub mod item_tags;
