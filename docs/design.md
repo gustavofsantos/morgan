@@ -336,8 +336,9 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   a muted line reads "‹name› is working…". It
   breathes unless motion is reduced. Long text wraps (`pre-wrap`, `overflow-wrap: anywhere`) and never
   widens the panel. A failed run keeps its message in the transcript and its alert offers the way out
-  by error kind (`session/transcriptView.ts`): usage limit puts **Manage usage** first and offers no
-  retry; signed out and plan off offer **Open Settings** (the connection's own **Continue with ChatGPT**
+  by error kind (`session/transcriptView.ts`): a usage limit **pauses** the session (caption Paused)
+  with **Manage usage** first, keeps the draft and the queued messages, and offers **Continue**
+  after it, never an automatic retry; signed out and plan off offer **Open Settings** (the connection's own **Continue with ChatGPT**
   or **Enable plan usage** lives there, in one place) and **Retry**;
   offline or a dropped stream adds "Check your connection, then retry." and **Retry**. Retry runs the
   stored transcript again with no new message. A lost event stream says to reopen the app.
@@ -367,7 +368,16 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
 - **Focus order (M3.2):** opening focuses the heading. Tab reaches Collapse, the Activity toggle,
   transcript controls and alerts, the composer, and the Activity tabs when open.
 - **Stories:** Session/SessionWorkspace draws Empty, Conversation, Running, WaitingOnModel,
-  Interrupted, UsageLimit, Offline, SignedOut, LongMessage and ConnectionLost.
+  Interrupted, UsageLimit, BudgetPaused, Retrying, TokensUsed, Offline, SignedOut, LongMessage and
+  ConnectionLost.
+- **Long sessions (M3.5):** a run stops at its budget (requests and tokens, per session, defaults in
+  the hundreds of requests) and the session is **Paused**: a neutral alert with the reason and
+  **Continue** first; Continue runs the stored transcript again, then the messages queued before the
+  pause, in order. Sending a message while paused does the same, with the new message last. When the
+  model cannot be reached the run waits and asks again a few times; the pending line reads "Can't
+  reach the model. Trying again (n of N)…", and the last refusal fails as Offline. The composer's
+  meta line shows the tokens the session used ("12.4k tokens", `tabular-nums`; the tooltip details
+  input, cached input, output and requests) before the connection's plan link (`session/sessionUsage.ts`).
 - **Interrupted (M3.2):** closing the window while a run is active opens a dialog, "A session is
   running" (**Keep running** / **Quit and interrupt**). A quit marks the session Interrupted; its
   caption reads Interrupted and its workspace shows a notice with **Resume**. Nothing resumes by itself.

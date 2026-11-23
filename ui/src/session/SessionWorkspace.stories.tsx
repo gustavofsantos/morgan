@@ -171,12 +171,46 @@ export const CutOffReply: Story = {
   loaders: [() => workspace([{ type: 'snapshot', state: 'stopped', items: [{ User: prompt('Rewrite the product descriptions for the sale.') }, { Assistant: { Text: { text: 'Starting with the kitchen category: the linen napkins', item_id: 'a1', cut_off: true } } }], partial: [], queued: [] }])],
 }
 
+/** The plan's usage limit pauses the run: Manage usage comes first, the queued message waits, and Continue is never automatic. */
 export const UsageLimit: Story = {
   args: unused,
   loaders: [() => workspace([
-    { type: 'snapshot', state: 'idle', items: [{ User: prompt('Go on.') }], partial: [], queued: [] },
+    { type: 'snapshot', state: 'paused', items: [{ User: prompt('Go on.') }], partial: [], queued: [prompt('Then draft the returns FAQ.')] },
     { type: 'error', kind: 'usage_limit', message: 'You have reached your usage limit.' },
   ])],
+}
+
+const sessionUsage = { input_tokens: 1_284_300, output_tokens: 18_450, cached_input_tokens: 1_020_000, reasoning_tokens: 6_200, requests: 300 }
+
+/** The run reached its request budget: it pauses with every call answered, and Continue goes on. */
+export const BudgetPaused: Story = {
+  args: unused,
+  loaders: [() => workspace([
+    {
+      type: 'snapshot', state: 'paused', partial: [], queued: [], usage: sessionUsage,
+      items: [
+        { User: prompt('Check every product card against the spring catalogue.') },
+        { Assistant: { ToolCall: { id: 'c1', name: 'board.read', arguments: { board: 'Spring catalogue' } } } },
+        { ToolResult: { call_id: 'c1', outcome: { Success: { nodes: 40 } } } },
+      ],
+    },
+    { type: 'error', kind: 'budget', message: 'This run reached its budget of 300 requests to the model. Continue to let it go on.' },
+  ])],
+}
+
+/** The model is unreachable: the run waits and asks again, a bounded number of times. */
+export const Retrying: Story = {
+  args: unused,
+  loaders: [() => workspace([
+    { type: 'snapshot', state: 'running', items: [{ User: prompt('List the orders waiting on stock.') }], partial: [], queued: [] },
+    { type: 'retrying', attempt: 2, attempts: 3, delay_ms: 5000 },
+  ])],
+}
+
+/** The tokens the session used, next to the plan link; the tooltip details input, cached input, output and requests. */
+export const TokensUsed: Story = {
+  args: unused,
+  loaders: [() => workspace([{ type: 'snapshot', state: 'completed', partial: [], queued: [], usage: sessionUsage, items: [{ User: prompt('Tidy the launch checklist.') }, reply('Done.')] }])],
 }
 
 export const ConnectionLost: Story = {

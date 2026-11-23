@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TranscriptItem } from './sessionCore'
 import { emptySessionView } from './sessionStream'
-import { awaitingModel, pageScroll, recovery, toolOutcomes, toolStatus } from './transcriptView'
+import { awaitingModel, pageScroll, pendingLine, recovery, toolOutcomes, toolStatus } from './transcriptView'
 
 const user: TranscriptItem = { User: { text: 'hi', attachments: [] } }
 const call = (id: string): TranscriptItem => ({ Assistant: { ToolCall: { id, name: 'board.read', arguments: {} } } })
@@ -35,15 +35,22 @@ describe('transcript view', () => {
   })
 
   it('offers a way out by error kind', () => {
-    expect(recovery('usage_limit')).toEqual({ primary: 'manage_usage', retry: false, hint: null })
+    // A usage limit pauses: Manage usage first, Continue after it, never a retry of its own.
+    expect(recovery('usage_limit')).toMatchObject({ primary: 'manage_usage', retry: false, resume: true })
+    expect(recovery('budget')).toEqual({ primary: 'continue', retry: false, resume: false, hint: null })
     expect(recovery('signed_out')).toMatchObject({ primary: 'settings', retry: true })
     expect(recovery('plan_disabled')).toMatchObject({ primary: 'settings', retry: true })
     expect(recovery('retryable')).toMatchObject({ primary: null, retry: true, hint: 'Check your connection, then retry.' })
     expect(recovery('stream_interrupted').retry).toBe(true)
-    expect(recovery('stream_failed')).toEqual({ primary: null, retry: true, hint: null })
+    expect(recovery('stream_failed')).toEqual({ primary: null, retry: true, resume: false, hint: null })
     expect(recovery('not_eligible').retry).toBe(false)
     expect(recovery('unsupported_capability').retry).toBe(false)
     expect(recovery(null).retry).toBe(true)
+  })
+
+  it('says when the run waits to ask an unreachable model again', () => {
+    expect(pendingLine('Copy assistant', null)).toBe('Copy assistant is working…')
+    expect(pendingLine('Copy assistant', { attempt: 2, attempts: 3 })).toBe("Can't reach the model. Trying again (2 of 3)…")
   })
 
   it('pages the transcript by most of its height, and only for the page keys', () => {

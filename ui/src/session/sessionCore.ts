@@ -4,7 +4,8 @@
 import { invokeCore, subscribeCore, type Unsubscribe } from '../transport'
 
 /** The run state the core stores for a session. */
-export type SessionState = 'idle' | 'running' | 'completed' | 'failed' | 'stopped' | 'interrupted'
+/** `paused`: the run reached its budget or a plan usage limit; queued messages wait for Continue or a new message. */
+export type SessionState = 'idle' | 'running' | 'completed' | 'failed' | 'stopped' | 'interrupted' | 'paused'
 export type SessionSummary = { id: string; title: string; state: SessionState }
 
 export const createSession = (title: string) => invokeCore<SessionSummary>('create_session', { title })
@@ -12,7 +13,7 @@ export const createSession = (title: string) => invokeCore<SessionSummary>('crea
 export const sessionSummaries = (ids: string[]) => invokeCore<SessionSummary[]>('session_summaries', { ids })
 /** Starts a run of the session, or queues the message behind the run in flight. */
 export const sendSessionMessage = (sessionId: string, text: string) => invokeCore<null>('send_session_message', { sessionId, text })
-/** Runs the session again on its stored transcript with no new message: the way back from a failed run. */
+/** Runs the session again on its stored transcript with no new message: Retry after a failed run, Continue after a paused one. */
 export const retrySession = (sessionId: string) => invokeCore<null>('retry_session', { sessionId })
 /** Stops the run in flight; what is queued behind it is cancelled. */
 export const stopSession = (sessionId: string) => invokeCore<null>('stop_session', { sessionId })
@@ -33,21 +34,29 @@ export type TranscriptItem =
   | { ToolResult: { call_id: string; outcome: ToolOutcome } }
   | { Notice: string }
 
-/** `kind` of an `error` event: what the provider told us, so the UI can offer the right way out. */
-export type ErrorKind = 'signed_out' | 'plan_disabled' | 'usage_limit' | 'retryable' | 'unsupported_capability' | 'not_eligible' | 'stream_failed' | 'stream_incomplete' | 'stream_interrupted' | 'other'
+/**
+ * `kind` of an `error` event, so the UI can offer the right way out: what the provider told us, or
+ * `budget` when the run reached its own request or token budget.
+ */
+export type ErrorKind = 'signed_out' | 'plan_disabled' | 'usage_limit' | 'retryable' | 'unsupported_capability' | 'not_eligible' | 'stream_failed' | 'stream_incomplete' | 'stream_interrupted' | 'other' | 'budget'
 
 export type Usage = { input_tokens: number; output_tokens: number; cached_input_tokens: number | null; reasoning_tokens: number | null }
+/** A session's token totals over all its runs; `cached_input_tokens` is part of `input_tokens`. */
+export type SessionUsage = { input_tokens: number; output_tokens: number; cached_input_tokens: number; reasoning_tokens: number; requests: number }
 export type PartialText = { item_id: string; text: string }
 
 /** One message on a session's event stream. The first one is always a `snapshot`. */
 export type SessionEvent =
-  | { type: 'snapshot'; state: SessionState; items: TranscriptItem[]; partial: PartialText[]; queued: Prompt[] }
+  | { type: 'snapshot'; state: SessionState; items: TranscriptItem[]; partial: PartialText[]; queued: Prompt[]; usage?: SessionUsage }
   | { type: 'state'; state: SessionState }
   | { type: 'text_delta'; item_id: string; text: string }
   | { type: 'item_completed'; index: number; item: TranscriptItem }
   | { type: 'tool_started'; call_id: string }
   | { type: 'tool_finished'; call_id: string; succeeded: boolean }
   | { type: 'usage'; usage: Usage }
+  | { type: 'session_usage'; usage: SessionUsage }
+  /** The model could not be reached; the run asks again after `delay_ms` (attempt `attempt` of `attempts`). */
+  | { type: 'retrying'; attempt: number; attempts: number; delay_ms: number }
   | { type: 'follow_up_queued'; prompt: Prompt }
   | { type: 'follow_up_started' }
   | { type: 'follow_up_cancelled'; prompt: Prompt }

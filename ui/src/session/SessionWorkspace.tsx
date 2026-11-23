@@ -16,9 +16,10 @@ import { Alerts, Transcript } from './Transcript'
 import type { EditPreview } from './transcriptRows'
 import { transcriptScrollMachine } from './transcriptScroll'
 import { pageScroll } from './transcriptView'
+import { tokenSummary } from './sessionUsage'
 import './session.css'
 
-const RUN_LABEL: Record<Exclude<SessionState, 'running'>, string> = { interrupted: 'Interrupted', idle: 'Ready', completed: 'Ready', stopped: 'Stopped', failed: 'Failed' }
+const RUN_LABEL: Record<Exclude<SessionState, 'running'>, string> = { interrupted: 'Interrupted', idle: 'Ready', completed: 'Ready', stopped: 'Stopped', failed: 'Failed', paused: 'Paused' }
 
 type Props = {
   title: string
@@ -43,6 +44,33 @@ type Props = {
 }
 
 /**
+ * Under the message box: why a message was not sent or that follow-ups queue, the tokens the
+ * session used, and the plan link from the connection. Nothing when there is none of these.
+ */
+function ComposerMeta({ stream, composer, connection }: {
+  stream: ActorRefFrom<typeof sessionStreamMachine>
+  composer: ActorRefFrom<typeof composerMachine>
+  connection: ActorRefFrom<typeof connectionMachine>
+}) {
+  const running = useSelector(stream, (snapshot) => snapshot.context.view.state === 'running')
+  const tokens = tokenSummary(useSelector(stream, (snapshot) => snapshot.context.view.totals))
+  const sendError = useSelector(composer, (snapshot) => snapshot.context.error)
+  const usage = useSelector(connection, (snapshot) => snapshot.context.view?.usage ?? null)
+  if (!sendError && !running && !usage && !tokens) return null
+  return (
+    <div className="agent-composer-meta">
+      {(sendError || running) && (
+        <span className={sendError ? 'agent-composer-error' : undefined} role={sendError ? 'alert' : undefined}>
+          {sendError || 'Follow-ups are queued while the agent runs.'}
+        </span>
+      )}
+      {tokens && <span className="agent-session-tokens" title={tokens.detail}>{tokens.label}<span className="agent-sr-only"> used by this session: {tokens.detail}</span></span>}
+      {usage && <ConnectionUsageIndicator usage={usage} onManage={() => connection.send({ type: 'REQUEST', action: 'manage_usage' })} />}
+    </div>
+  )
+}
+
+/**
  * The expanded session: the transcript above a pinned composer, and the activity pane. It draws
  * what the run stream and the composer machine hold; both live in the orb's workspace machine, so
  * collapsing loses nothing. The transcript (`Transcript.tsx`) and the activity pane (`Activity.tsx`)
@@ -52,9 +80,7 @@ export function SessionWorkspace({ title, stream, composer, composerControls, sc
   const state = useSelector(stream, (snapshot) => snapshot.context.view.state) ?? 'idle'
   const draft = useSelector(composer, (snapshot) => snapshot.context.draft)
   const sending = useSelector(composer, (snapshot) => snapshot.matches('sending'))
-  const sendError = useSelector(composer, (snapshot) => snapshot.context.error)
   const connection = useActorRef(connectionMachine)
-  const usage = useSelector(connection, (snapshot) => snapshot.context.view?.usage ?? null)
   const scroll = useActorRef(transcriptScrollMachine)
   const scroller = useRef<HTMLDivElement | null>(null)
   const scrollerRef = useCallback((element: HTMLDivElement | null) => {
@@ -75,7 +101,6 @@ export function SessionWorkspace({ title, stream, composer, composerControls, sc
   const headingRef = useCallback((heading: HTMLElement | null) => heading?.focus({ preventScroll: true }), [])
 
   const running = state === 'running'
-  const manage = () => connection.send({ type: 'REQUEST', action: 'manage_usage' })
   const send = () => composer.send({ type: 'SEND' })
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     // The board listens for keys on the window: plain keys typed here (and Escape, which collapses)
@@ -163,16 +188,7 @@ export function SessionWorkspace({ title, stream, composer, composerControls, sc
                 </div>
               </div>
             </div>
-            {(sendError || running || usage) && (
-              <div className="agent-composer-meta">
-                {(sendError || running) && (
-                  <span className={sendError ? 'agent-composer-error' : undefined} role={sendError ? 'alert' : undefined}>
-                    {sendError || 'Follow-ups are queued while the agent runs.'}
-                  </span>
-                )}
-                {usage && <ConnectionUsageIndicator usage={usage} onManage={manage} />}
-              </div>
-            )}
+            <ComposerMeta stream={stream} composer={composer} connection={connection} />
           </form>
         </section>
         <Activity activity={activity} changes={changes} id={activityId} content={activityContent} />

@@ -669,16 +669,10 @@
         "src/session/SessionWorkspace.tsx"
       ],
       "rules": {
-        "complexity": [
-          "error",
-          {
-            "max": 17
-          }
-        ],
         "max-lines-per-function": [
           "error",
           {
-            "max": 128,
+            "max": 116,
             "skipBlankLines": true,
             "skipComments": true,
             "IIFEs": true
@@ -719,19 +713,6 @@
       ],
       "rules": {
         "no-nested-ternary": "warn"
-      }
-    },
-    {
-      "files": [
-        "src/session/sessionStream.ts"
-      ],
-      "rules": {
-        "complexity": [
-          "error",
-          {
-            "max": 18
-          }
-        ]
       }
     },
     {

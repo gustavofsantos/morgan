@@ -176,3 +176,27 @@ test('with reduced motion, nothing animates while a run streams', async ({ page 
   expect(second).toBe(first)
   await page.getByRole('button', { name: 'Stop run' }).click()
 })
+
+test('a budget or usage limit pauses the session, keeps what waits, and Continue goes on', async ({ page }) => {
+  const { workspace, input, transcript, orb } = await openNewSession(page, 600, 360)
+
+  await input.fill('budget: check every product card')
+  await input.press('Control+Enter')
+  const alert = workspace.getByRole('alert')
+  await expect(alert).toContainText('reached its budget', { timeout: 10_000 })
+  await expect(orb).toHaveAttribute('aria-label', 'New session, Paused')
+  await expect(workspace.locator('.agent-session-tokens')).toContainText('24M tokens')
+  await alert.getByRole('button', { name: 'Continue' }).click()
+  await expect(transcript).toContainText('Picking up where we left off.', { timeout: 10_000 })
+  await expect(orb).toHaveAttribute('aria-label', 'New session, Ready', { timeout: 10_000 })
+
+  // A usage limit pauses too: Manage usage comes first, the draft stays, and nothing retries by itself.
+  await input.fill('fail: price the aprons')
+  await input.press('Control+Enter')
+  await expect(alert).toContainText('usage limit')
+  await expect(orb).toHaveAttribute('aria-label', 'New session, Paused')
+  await expect(alert.getByRole('button', { name: 'Retry' })).toHaveCount(0)
+  await input.fill('then the napkins')
+  await expect(alert.getByRole('button', { name: 'Continue' })).toBeVisible()
+  await expect(input).toHaveValue('then the napkins')
+})

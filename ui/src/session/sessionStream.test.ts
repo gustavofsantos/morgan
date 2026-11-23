@@ -94,6 +94,36 @@ describe('folding run events into a session view', () => {
     view = applySessionEvents(view, [{ type: 'state', state: 'running' }])
     expect(view).toMatchObject({ error: null, cancelled: [], state: 'running' })
   })
+
+  it('takes the session totals from the snapshot, then from each request', () => {
+    const totals = (input_tokens: number, requests: number) => ({ input_tokens, output_tokens: 10, cached_input_tokens: 0, reasoning_tokens: 0, requests })
+    let view = applySessionEvents(emptySessionView, [{ type: 'snapshot', state: 'idle', items: [], partial: [], queued: [] }])
+    expect(view.totals).toBeNull()
+    view = applySessionEvents(view, [{ type: 'snapshot', state: 'idle', items: [], partial: [], queued: [], usage: totals(500, 1) }])
+    expect(view.totals).toEqual(totals(500, 1))
+    view = applySessionEvents(view, [{ type: 'state', state: 'running' }, { type: 'session_usage', usage: totals(1_700, 2) }])
+    expect(view.totals).toEqual(totals(1_700, 2))
+  })
+
+  it('shows a retry while the model is unreachable, until the run answers or ends', () => {
+    const retrying = { type: 'retrying', attempt: 1, attempts: 3, delay_ms: 2000 } as const
+    let view = applySessionEvents(emptySessionView, [{ type: 'state', state: 'running' }, retrying])
+    expect(view.retrying).toEqual({ attempt: 1, attempts: 3 })
+    expect(applySessionEvents(view, [delta('a', 'Back')]).retrying).toBeNull()
+    expect(applySessionEvents(view, [{ type: 'item_completed', index: 0, item: text('a', 'Back') }])).toMatchObject({ retrying: null, items: [text('a', 'Back')] })
+    view = applySessionEvents(view, [{ type: 'error', message: 'OpenAI is temporarily unavailable.', kind: 'retryable' }, { type: 'state', state: 'failed' }])
+    expect(view.retrying).toBeNull()
+  })
+
+  it('pauses with the reason and keeps the queue', () => {
+    const queued = { text: 'Then price the aprons', attachments: [] }
+    const view = applySessionEvents(emptySessionView, [
+      { type: 'snapshot', state: 'running', items: [], partial: [], queued: [queued] },
+      { type: 'error', message: 'This run reached its budget of 300 requests to the model. Continue to let it go on.', kind: 'budget' },
+      { type: 'state', state: 'paused' },
+    ])
+    expect(view).toMatchObject({ state: 'paused', queued: [queued], cancelled: [], error: { kind: 'budget' } })
+  })
 })
 
 describe('frame batcher', () => {

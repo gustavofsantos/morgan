@@ -34,12 +34,14 @@ export function awaitingModel(view: Pick<SessionView, 'state' | 'items' | 'parti
   return last === undefined || 'User' in last || 'ToolResult' in last
 }
 
-/** What a failed run offers. The core words the error; the kind only picks the way out. */
+/** What a failed or paused run offers. The core words the error; the kind only picks the way out. */
 export type Recovery = {
   /** The action to put first, if any. Signing in and plan access happen in Settings → Connections. */
-  primary: 'manage_usage' | 'settings' | null
-  /** Whether running the stored transcript again can help. */
+  primary: 'manage_usage' | 'settings' | 'continue' | null
+  /** Whether running the stored transcript again can help a failed run. */
   retry: boolean
+  /** Whether a paused run offers Continue after its primary action. Never automatic. */
+  resume: boolean
   /** A short provider-neutral hint shown after the core's message. */
   hint: string | null
 }
@@ -47,20 +49,28 @@ export type Recovery = {
 export function recovery(kind: ErrorKind | null): Recovery {
   switch (kind) {
     case 'usage_limit':
-      return { primary: 'manage_usage', retry: false, hint: null }
+      return { primary: 'manage_usage', retry: false, resume: true, hint: 'Queued messages wait. Continue once the plan has usage again.' }
+    case 'budget':
+      return { primary: 'continue', retry: false, resume: false, hint: null }
     case 'signed_out':
-      return { primary: 'settings', retry: true, hint: 'Sign in again in Settings, then retry.' }
+      return { primary: 'settings', retry: true, resume: false, hint: 'Sign in again in Settings, then retry.' }
     case 'plan_disabled':
-      return { primary: 'settings', retry: true, hint: 'Turn on plan usage in Settings, then retry.' }
+      return { primary: 'settings', retry: true, resume: false, hint: 'Turn on plan usage in Settings, then retry.' }
     case 'retryable':
     case 'stream_interrupted':
-      return { primary: null, retry: true, hint: 'Check your connection, then retry.' }
+      return { primary: null, retry: true, resume: false, hint: 'Check your connection, then retry.' }
     case 'not_eligible':
     case 'unsupported_capability':
-      return { primary: null, retry: false, hint: null }
+      return { primary: null, retry: false, resume: false, hint: null }
     default:
-      return { primary: null, retry: true, hint: null }
+      return { primary: null, retry: true, resume: false, hint: null }
   }
+}
+
+/** The line shown while the run waits on the model: working, or waiting to ask again. */
+export function pendingLine(name: string, retrying: SessionView['retrying']): string {
+  if (!retrying) return `${name} is working…`
+  return `Can't reach the model. Trying again (${retrying.attempt} of ${retrying.attempts})…`
 }
 
 /** How far Page Up or Page Down moves the transcript: most of a screen, keeping a line of context. */

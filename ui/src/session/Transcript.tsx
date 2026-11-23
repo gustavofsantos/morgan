@@ -11,13 +11,13 @@ import type { activityTabsMachine } from './activityTabs'
 import { AssistantMarkdown } from './AssistantMarkdown'
 import type { changesMachine } from './changesMachine'
 import type { composerMachine } from './composer'
-import type { AssistantItem, Prompt, TranscriptItem } from './sessionCore'
+import type { AssistantItem, ErrorKind, Prompt, TranscriptItem } from './sessionCore'
 import type { sessionStreamMachine } from './sessionStream'
 import { ToolLine } from './ToolLine'
 import type { toolDisclosureMachine } from './toolDisclosure'
 import { oneLine, partKey } from './toolLines'
 import { transcriptRows, type EditPreview, type EditRow, type ToolRow } from './transcriptRows'
-import { awaitingModel, recovery } from './transcriptView'
+import { awaitingModel, pendingLine, recovery } from './transcriptView'
 
 type Stream = ActorRefFrom<typeof sessionStreamMachine>
 type Composer = ActorRefFrom<typeof composerMachine>
@@ -140,6 +140,7 @@ function Tail({ stream, name }: { stream: Stream; name: string }) {
   const queued = useSelector(stream, (snapshot) => snapshot.context.view.queued)
   const cancelled = useSelector(stream, (snapshot) => snapshot.context.view.cancelled)
   const waiting = useSelector(stream, (snapshot) => awaitingModel(snapshot.context.view))
+  const retrying = useSelector(stream, (snapshot) => snapshot.context.view.retrying)
   return (
     <>
       {Object.entries(partial).map(([id, text]) => (
@@ -147,7 +148,7 @@ function Tail({ stream, name }: { stream: Stream; name: string }) {
           <AssistantMarkdown text={text} streaming />
         </article>
       ))}
-      {waiting && <p className="agent-pending">{name} is working…</p>}
+      {waiting && <p className="agent-pending">{pendingLine(name, retrying)}</p>}
       {keyedPrompts(queued, 'queued').map(({ key, prompt }) => <Message key={key} prompt={prompt} tag="queued" />)}
       {keyedPrompts(cancelled, 'cancelled').map(({ key, prompt }) => <Message key={key} prompt={prompt} tag="cancelled" />)}
     </>
@@ -175,7 +176,17 @@ export function Transcript(props: TranscriptProps) {
 
 type Connection = ActorRefFrom<typeof connectionMachine>
 
-/** A failed run: what went wrong and its way out by error kind (Manage usage, Open Settings, Retry). */
+/** The alert's look: a usage limit and a budget pause are not failures. */
+function alertKind(kind: ErrorKind | null) {
+  if (kind === 'usage_limit') return 'limit'
+  return kind === 'budget' ? 'paused' : 'failure'
+}
+
+/**
+ * A failed or paused run: what went wrong and its way out by error kind (Manage usage, Open
+ * Settings, Retry, Continue). Continue runs the stored transcript again, as Retry does, and only
+ * when the person presses it.
+ */
 function Failure({ stream, composer, connection }: { stream: Stream; composer: Composer; connection: Connection }) {
   const state = useSelector(stream, (snapshot) => snapshot.context.view.state)
   const error = useSelector(stream, (snapshot) => snapshot.context.view.error)
@@ -183,8 +194,9 @@ function Failure({ stream, composer, connection }: { stream: Stream; composer: C
   const usage = useSelector(connection, (snapshot) => snapshot.context.view?.usage ?? null)
   if (!error) return null
   const way = recovery(error.kind)
+  const resumable = state === 'paused' && (way.primary === 'continue' || way.resume)
   return (
-    <div className="agent-alert" role="alert" data-kind={error.kind === 'usage_limit' ? 'limit' : 'failure'}>
+    <div className="agent-alert" role="alert" data-kind={alertKind(error.kind)}>
       {way.primary === 'manage_usage' && usage && (
         <a href={usage.url} onClick={(event) => { event.preventDefault(); connection.send({ type: 'REQUEST', action: 'manage_usage' }) }}>Manage usage</a>
       )}
@@ -199,6 +211,11 @@ function Failure({ stream, composer, connection }: { stream: Stream; composer: C
         {way.retry && state === 'failed' && (
           <button type="button" className="agent-secondary agent-retry" disabled={busy} onClick={() => composer.send({ type: 'RETRY' })}>
             <ArrowClockwiseIcon size={14} /> Retry
+          </button>
+        )}
+        {resumable && (
+          <button type="button" className="agent-secondary agent-resume" data-primary={way.primary === 'continue' || undefined} disabled={busy} onClick={() => composer.send({ type: 'RETRY' })}>
+            Continue
           </button>
         )}
       </span>

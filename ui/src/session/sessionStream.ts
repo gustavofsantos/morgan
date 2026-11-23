@@ -4,7 +4,7 @@
 // Events are queued and applied together once per frame, in order. Streaming deltas of one item are
 // merged while they wait, so a fast stream costs one update per frame, not one per token.
 import { assign, fromCallback, setup } from 'xstate'
-import type { ErrorKind, PartialText, Prompt, SessionEvent, SessionState, SessionSubscribe, TranscriptItem, Usage } from './sessionCore'
+import type { ErrorKind, PartialText, Prompt, SessionEvent, SessionState, SessionSubscribe, SessionUsage, TranscriptItem, Usage } from './sessionCore'
 
 export type SessionView = {
   /** Null until the snapshot arrives. */
@@ -15,6 +15,10 @@ export type SessionView = {
   /** Tool calls that have started and not finished. */
   tools: string[]
   usage: Usage | null
+  /** The session's token totals, from the snapshot and then each request. */
+  totals: SessionUsage | null
+  /** Set while the run waits to ask an unreachable model again. */
+  retrying: { attempt: number; attempts: number } | null
   /** Follow-ups waiting behind the run, oldest first. */
   queued: Prompt[]
   /** Queued follow-ups that a stop cancelled. */
@@ -24,35 +28,51 @@ export type SessionView = {
   closed: boolean
 }
 
-export const emptySessionView: SessionView = { state: null, items: [], partial: {}, tools: [], usage: null, queued: [], cancelled: [], error: null, closed: false }
+export const emptySessionView: SessionView = { state: null, items: [], partial: {}, tools: [], usage: null, totals: null, retrying: null, queued: [], cancelled: [], error: null, closed: false }
 
 const partialRecord = (partial: readonly PartialText[]) => Object.fromEntries(partial.map((p) => [p.item_id, p.text]))
 
-export function applySessionEvent(view: SessionView, event: SessionEvent): SessionView {
+/** Events about the run in flight that touch one field each: tools, usage and retries. */
+type RunDetail = Extract<SessionEvent, { type: 'tool_started' | 'tool_finished' | 'usage' | 'session_usage' | 'retrying' }>
+
+function applyRunDetail(view: SessionView, event: RunDetail): SessionView {
   switch (event.type) {
-    case 'snapshot':
-      return { ...emptySessionView, state: event.state, items: event.items, partial: partialRecord(event.partial), queued: event.queued }
-    case 'state': {
-      // A new run starts clean; a finished one has nothing left streaming.
-      if (event.state === 'running') return { ...view, state: 'running', error: null, cancelled: [], tools: [] }
-      return { ...view, state: event.state, partial: {}, tools: [] }
-    }
-    case 'text_delta':
-      return { ...view, partial: { ...view.partial, [event.item_id]: (view.partial[event.item_id] ?? '') + event.text } }
-    case 'item_completed': {
-      const items = view.items.slice()
-      items[event.index] = event.item
-      const completed = 'Assistant' in event.item && 'Text' in event.item.Assistant ? event.item.Assistant.Text.item_id : null
-      if (completed === null || !(completed in view.partial)) return { ...view, items }
-      const { [completed]: _done, ...partial } = view.partial
-      return { ...view, items, partial }
-    }
     case 'tool_started':
       return { ...view, tools: [...view.tools, event.call_id] }
     case 'tool_finished':
       return { ...view, tools: view.tools.filter((id) => id !== event.call_id) }
     case 'usage':
       return { ...view, usage: event.usage }
+    case 'session_usage':
+      return { ...view, totals: event.usage }
+    case 'retrying':
+      return { ...view, retrying: { attempt: event.attempt, attempts: event.attempts } }
+  }
+}
+
+/** A stored item: it takes its index, ends its streamed text, and shows the model answered. */
+function completeItem(view: SessionView, index: number, item: TranscriptItem): SessionView {
+  const items = view.items.slice()
+  items[index] = item
+  const completed = 'Assistant' in item && 'Text' in item.Assistant ? item.Assistant.Text.item_id : null
+  if (completed === null || !(completed in view.partial)) return { ...view, items, retrying: null }
+  const { [completed]: _done, ...partial } = view.partial
+  return { ...view, items, partial, retrying: null }
+}
+
+export function applySessionEvent(view: SessionView, event: SessionEvent): SessionView {
+  switch (event.type) {
+    case 'snapshot':
+      return { ...emptySessionView, state: event.state, items: event.items, partial: partialRecord(event.partial), queued: event.queued, totals: event.usage ?? null }
+    case 'state': {
+      // A new run starts clean; a finished one has nothing left streaming.
+      if (event.state === 'running') return { ...view, state: 'running', error: null, cancelled: [], tools: [], retrying: null }
+      return { ...view, state: event.state, partial: {}, tools: [], retrying: null }
+    }
+    case 'text_delta':
+      return { ...view, retrying: null, partial: { ...view.partial, [event.item_id]: (view.partial[event.item_id] ?? '') + event.text } }
+    case 'item_completed':
+      return completeItem(view, event.index, event.item)
     case 'follow_up_queued':
       return { ...view, queued: [...view.queued, event.prompt] }
     case 'follow_up_started':
@@ -61,6 +81,8 @@ export function applySessionEvent(view: SessionView, event: SessionEvent): Sessi
       return { ...view, queued: view.queued.slice(1), cancelled: [...view.cancelled, event.prompt] }
     case 'error':
       return { ...view, error: { message: event.message, kind: event.kind } }
+    default:
+      return applyRunDetail(view, event)
   }
 }
 

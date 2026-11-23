@@ -10,6 +10,7 @@ describe('run label', () => {
     expect(runLabel('running')).toBe('Running')
     expect(runLabel('stopped')).toBe('Stopped')
     expect(runLabel('failed')).toBe('Failed')
+    expect(runLabel('paused')).toBe('Paused')
     expect(runLabel('idle')).toBe('Ready')
     expect(runLabel('completed')).toBe('Ready')
     expect(runLabel(undefined)).toBe('Ready')

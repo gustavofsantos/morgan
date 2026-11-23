@@ -217,7 +217,10 @@
 .agent-secondary { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--fg-muted); font-size: 12px; }
 .agent-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-.agent-alert[data-kind='interrupted'] { border-color: var(--border-strong); background: var(--bg); color: var(--fg-body); }
+.agent-alert[data-kind='interrupted'], .agent-alert[data-kind='paused'] { border-color: var(--border-strong); background: var(--bg); color: var(--fg-body); }
+.agent-resume[data-primary] { border-color: var(--border-strong); color: var(--fg); font-weight: 600; }
+.agent-session-tokens { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.agent-session-tokens + .connection-usage { margin-left: 0; }
 .agent-resume { margin-left: auto; border-color: var(--border-strong); background: var(--surface); color: var(--fg); font-weight: 600; }
 .agent-workspace[data-run='interrupted'] .agent-run-status { color: var(--warn); }
 

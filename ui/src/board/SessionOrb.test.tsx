@@ -306,6 +306,57 @@ describe('session orb', () => {
       expect(within(screen.getByRole('alert')).queryByRole('button', { name: 'Retry' })).toBeNull()
     })
 
+    it('pauses at a usage limit with the draft and the queue kept, and Continue only on request', async () => {
+      await open()
+      type('Then the gift-card terms')
+      events(
+        snapshot({ state: 'running', items: [{ User: { text: 'Go on.', attachments: [] } }], queued: [{ text: 'Then the returns FAQ', attachments: [] }] }),
+        { type: 'error', message: 'You have reached your usage limit.', kind: 'usage_limit' },
+        { type: 'state', state: 'paused' },
+      )
+      const alert = screen.getByRole('alert')
+      expect(alert.getAttribute('data-kind')).toBe('limit')
+      expect(alert.firstElementChild?.textContent).toBe('Manage usage')
+      expect(alert.textContent).toContain('Queued messages wait.')
+      expect(within(alert).queryByRole('button', { name: 'Retry' })).toBeNull()
+      expect(screen.getByText('Then the returns FAQ')).toBeTruthy()
+      expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('Then the gift-card terms')
+      expect(screen.getByRole('status').textContent).toContain('Paused')
+      expect(retrySession).not.toHaveBeenCalled()
+      fireEvent.click(within(alert).getByRole('button', { name: 'Continue' }))
+      expect(retrySession).toHaveBeenCalledWith('s1')
+    })
+
+    it('pauses at the run budget with Continue first, which runs the transcript again', async () => {
+      await open()
+      events(
+        snapshot({ state: 'paused', items: [{ User: { text: 'Check every card.', attachments: [] } }] }),
+        { type: 'error', message: 'This run reached its budget of 300 requests to the model. Continue to let it go on.', kind: 'budget' },
+      )
+      const alert = screen.getByRole('alert')
+      expect(alert.getAttribute('data-kind')).toBe('paused')
+      const resume = within(alert).getByRole('button', { name: 'Continue' })
+      expect(resume.getAttribute('data-primary')).toBe('true')
+      fireEvent.click(resume)
+      expect(retrySession).toHaveBeenCalledWith('s1')
+      expect(sendSessionMessage).not.toHaveBeenCalled()
+    })
+
+    it('shows the tokens the session used, with the breakdown', async () => {
+      await open()
+      events(snapshot({ usage: { input_tokens: 12_000, output_tokens: 400, cached_input_tokens: 8_100, reasoning_tokens: 0, requests: 3 } }))
+      const tokens = screen.getByText('12.4k tokens')
+      expect(tokens.getAttribute('title')).toBe('12,000 input (8,100 cached) · 400 output · 3 requests')
+      events({ type: 'session_usage', usage: { input_tokens: 20_000, output_tokens: 500, cached_input_tokens: 0, reasoning_tokens: 0, requests: 4 } })
+      expect(screen.getByText('20.5k tokens')).toBeTruthy()
+    })
+
+    it('says when it is trying the model again', async () => {
+      await open()
+      events(snapshot({ state: 'running', items: [{ User: { text: 'hi', attachments: [] } }] }), { type: 'retrying', attempt: 1, attempts: 3, delay_ms: 2000 })
+      expect(screen.getByText("Can't reach the model. Trying again (1 of 3)…")).toBeTruthy()
+    })
+
     it('says the agent is working while the run waits on the model, and not once text streams', async () => {
       await open()
       events(snapshot({ state: 'running', items: [{ User: { text: 'hi', attachments: [] } }] }))
