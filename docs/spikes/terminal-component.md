@@ -1,0 +1,135 @@
+# Discovery: a terminal component on the board that can run Claude Code
+
+Status: **discovery, before planning.** No GitHub issues yet. Candidate milestone: M6 Custom components
+([roadmap](../roadmap.md#m6--custom-components)). The goal is a terminal on the board good enough to run Claude
+Code, vim, htop, less and tmux as in a desktop terminal. The probes were throwaway code outside the repository; the
+code that matters is in the appendix.
+
+## Answers
+
+1. **Can the Rust core host Claude Code in a PTY?** Yes. `portable-pty` 0.9 spawned `claude` (2.1.330) with
+   `TERM=xterm-256color`. Its onboarding and folder-trust screens drew correctly, keys written to the PTY reached
+   it, and a resize from 90×30 to 70×24 made it redraw at the new width.
+2. **Which VT model should the core keep?** `vt100` 0.18 and `alacritty_terminal` 0.26 read the same Claude Code
+   output identically, and parsing 8 KB took about 1 ms for both together. Start with `vt100`: its
+   `Screen::state_formatted()` serializes the screen back to escape sequences, which reattaching a view needs.
+   `alacritty_terminal` (the base of Zed's terminal) reflows on resize but has no serializer. Revisit only if reflow
+   matters.
+3. **Can the core keep raw bytes and replay them?** No. Replaying a recording that crossed a resize at one size
+   gave a garbled screen (Claude Code's redraw at 70 columns parsed as if at 90). The core must parse output as it
+   arrives and apply each resize to the model at the moment it reaches the PTY.
+4. **Can a view be rebuilt from the core's model?** Yes. `state_formatted()` written into a fresh xterm.js
+   terminal reproduced the screen exactly, colours and bold included.
+5. **Does xterm.js work inside the board's zoomed world?** No. The board zooms with CSS
+   `transform: scale()` on the world element (`ui/src/board/gestures.ts`). Under it, a mouse drag meant for row 4
+   (`/tmp`) selected `Accessing w` (row 2) at 0.6× and `uick safety check: Is this a` (row 6) at 1.5×; text is
+   bitmap-scaled and blurry. xterm.js maps the mouse with `getBoundingClientRect` against an unscaled cell size.
+6. **What does work under zoom?** Changing the font size (`fontSize = base × zoom`) with a fixed grid. The same
+   drag selected `/tmp` at 0.6×, 1×, 1.5× and 2.25×, and the grid stayed 70×24, so zooming never resizes the PTY
+   (no SIGWINCH, no redraw by the program). One font change cost 30–71 ms (headless Chromium, software GL), so do
+   it once the view settles and use the CSS scale only while a pan or zoom is in progress, the same
+   move-then-settle pattern the canvas renderer uses. Cell widths round to whole pixels (the 0.6× box was 280 px,
+   not 294), so the node's size on the board must follow the measured cell size, not the other way round.
+7. **Keys.** xterm.js 6.0 does not implement the kitty keyboard protocol. Shift+Enter sends `\r`, the same as
+   Enter, so the view maps it to `\x1b\r` itself (what Claude Code's `/terminal-setup` installs for VS Code).
+   Alt+b sends `\x1bb` (with `macOptionIsMeta`), Ctrl+C `\x03`, Esc `\x1b`. Esc belongs to the program (vim, and
+   Claude Code's interrupt), so leaving the terminal needs another key.
+8. **Throughput.** 6.6 MB of coloured lines into xterm.js (WebGL renderer, headless Chromium) ran at 2.8 MB/s,
+   and one 64 KB write took 105 ms. Unlimited output would drop the board's frames, so the core must cap the bytes
+   sent per frame (more for the focused terminal) and, when a view falls behind, drop the backlog and send a fresh
+   `state_formatted()` snapshot instead. The PTY is never blocked; lines skipped that way are served from the
+   core's scrollback.
+9. **Transport.** Tauri 2 channels carry raw bytes (`ipc::Channel` with `InvokeResponseBody::Raw(Vec<u8>)`, an
+   `ArrayBuffer` in the webview), so output needs no JSON or base64. Session events already use a channel
+   (`crates/morgan/src/app_run_stream.rs`); the dev browser bridge needs the same stream for browser dev mode and
+   e2e tests.
+10. **WebGL contexts.** 24 terminals with the WebGL renderer in headless Chromium lost no context. This does not
+    settle it: WebKitGTK and WKWebView have their own limits and were not tested.
+11. **Does Tauri already provide a terminal?** No. Tauri core has no PTY. The official `tauri-plugin-shell` starts
+    processes with piped stdio, which is not a terminal: full-screen programs never get a screen or their keys. The
+    community `tauri-plugin-pty` 0.3.1 is 237 lines over the same `portable-pty`; it lets the webview choose the
+    program, arguments, environment and folder, reads by one IPC call per 4 KB chunk, leaves flow control and
+    encoding as `TODO`, kills only the direct child, and keeps no screen model. Not adopted. From Tauri we use raw
+    byte channels, capabilities (terminal commands for the main window only), window lifecycle events (confirm
+    before quitting with a running program) and URL opening for OSC 8 links (the repo already uses `open`).
+12. **Stopping a terminal.** See [Process groups](#process-groups).
+
+## Approach this points to
+
+```mermaid
+flowchart LR
+    subgraph core["Rust core (app process)"]
+        pty["PTY host: login shell in a folder,<br/>process group, resize, per-frame budget"]
+        vt["vt100 model:<br/>screen and scrollback"]
+        pty --> vt
+    end
+    subgraph web["Webview"]
+        xt["xterm.js (lazy, behind an XState actor)<br/>in the DOM overlay"]
+    end
+    pty -- "raw bytes per frame (Tauri channel)" --> xt
+    vt -- "state_formatted() on attach or catch-up" --> xt
+    xt -- "input, resize" --> pty
+    vt --> agents["terminal.read (screen text)"]
+    vt --> preview["canvas preview below 50% zoom"]
+```
+
+- **The core owns each terminal.** It holds the PTY and a `vt100` model updated as output arrives. The model is
+  what agents read, what the canvas preview below 50% zoom paints, and what rebuilds the view when the overlay
+  remounts it. The process keeps running while no view is mounted.
+- **xterm.js is only the view.** Raw bytes in, input and resize out. On attach the core sends
+  `state_formatted()`, then live bytes.
+- **Zoom changes the font size, never the grid.** CSS scale during a gesture, font size when the view settles,
+  node size from the measured cell size.
+- **Flow control in the core.** A byte budget per frame, catch-up by snapshot, scrollback from the core.
+- **Keys.** A small mapping in front of xterm.js: Shift+Enter, Option as Meta, ⌘C and ⌘V, and a non-Esc key to
+  leave the terminal.
+- **Shell.** `$SHELL -l -i` in the chosen folder gives the person's own `PATH` even when the app was launched
+  from the Dock, so `claude` is found without the M5 environment capture (#120).
+- **Shared with M5.** One PTY module serves this component, background shells with `pty` (#122) and the Engineer
+  role's Terminal tab.
+
+## Process groups
+
+To be filled in by the next check.
+
+## Open
+
+- Real webviews: throughput, font-change cost and WebGL limits in WebKitGTK and WKWebView, in the Tauri app.
+- Owner decisions: whether a terminal outlives the app (recommended: no, matching the no-daemon rule; on relaunch
+  the node shows the last screen and Restart), and what agents may do with a terminal (recommended: read freely;
+  writing counts as a shell command under the permission modes, attributed, and is a documented exception to
+  "reversible").
+
+## Environment
+
+Linux container, Rust stable, `portable-pty` 0.9.0, `vt100` 0.18.1, `alacritty_terminal` 0.26.0, Claude Code
+2.1.330. xterm.js 6.0.0 with `@xterm/addon-webgl` 0.19.0, in headless Chromium driven by Playwright (software
+GL). Like spike #138 found, headless Chromium is not representative of the Tauri webview for frame times; the
+correctness results (selection, reattach, keys) carry over, the timings are an order of magnitude only.
+
+## Appendix: key code from the probes
+
+PTY host with a live model (Rust):
+
+```rust
+let pair = native_pty_system().openpty(PtySize { rows: 30, cols: 90, pixel_width: 0, pixel_height: 0 })?;
+let mut cmd = CommandBuilder::new("claude");
+cmd.env("TERM", "xterm-256color");
+cmd.env("COLORTERM", "truecolor");
+let child = pair.slave.spawn_command(cmd)?;
+let model = Arc::new(Mutex::new(vt100::Parser::new(rows, cols, 1000)));
+// reader thread: every chunk goes to the model as it arrives
+model.lock().unwrap().process(&chunk);
+// resize: the PTY and the model together
+pair.master.resize(PtySize { rows: 24, cols: 70, pixel_width: 0, pixel_height: 0 })?;
+model.lock().unwrap().screen_mut().set_size(rows, cols);
+// reattach payload and agent text
+let attach = model.lock().unwrap().screen().state_formatted();
+let text = model.lock().unwrap().screen().contents();
+```
+
+Zoom by font size (TypeScript, in the page):
+
+```ts
+term.options.fontSize = 13 * zoom // grid stays cols × rows; selection stays correct
+```
