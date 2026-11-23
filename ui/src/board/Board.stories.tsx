@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { sampleBoard } from '../stories/sampleBoard'
 import { createSessionNode } from './boardEdits'
+import { stackKey } from './model'
 import type { OpenBoard } from './openBoard'
 import { Board } from './Board'
 import { rememberLeftView } from './viewport'
@@ -133,5 +134,28 @@ export const MultiSelection: Story = {
     await select(canvasElement, 'node-c-launch')
     const note = canvasElement.querySelector<HTMLElement>('[data-node-id^="node-"]:not([data-node-id="node-c-launch"])')
     if (note?.dataset.nodeId) await select(canvasElement, note.dataset.nodeId, true)
+  },
+}
+
+/**
+ * A newer build put a launch teaser video on the board, a kind this build does not know: it shows
+ * as a neutral placeholder with the kind's name, with no handles and no menu, and can still be
+ * selected and moved (#153).
+ */
+export const UnknownKind: Story = {
+  args: { board: unused },
+  loaders: [async () => {
+    const board = await sampleBoard()
+    const z = stackKey(board.view.getSnapshot().nodes, true)
+    board.scene.applyLocal([{
+      recordId: 'node-teaser',
+      recordType: 'node',
+      set: { type: 'node', kind: 'video', content_id: 'v-launch-teaser', x: 1010, y: 120, w: 240, h: 160, mode: 'minimized', z, created_at: Date.now() },
+    }])
+    return { board }
+  }],
+  play: async ({ canvasElement }) => {
+    const placeholder = await element(canvasElement, '.node--placeholder')
+    if (!placeholder.textContent?.includes('video')) throw new Error('the placeholder does not name its kind')
   },
 }

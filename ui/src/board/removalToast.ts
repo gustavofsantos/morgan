@@ -3,7 +3,6 @@
 // history, and hides the toast when that edit was the removal. Restoring is the caller's job
 // (boardEdits.restore); this machine only remembers what to restore and when to hide.
 import { assign, setup } from 'xstate'
-import type { NodeKind } from './model'
 import type { Removal } from './boardEdits'
 
 /** How long the toast stays up. */
@@ -48,7 +47,7 @@ export const removalToastMachine = setup({
 })
 
 /** What the toast says about a removal, given the kinds of the removed nodes. */
-export function removalMessage(kinds: readonly NodeKind[], connections: number): string {
+export function removalMessage(kinds: readonly string[], connections: number): string {
   const sessions = kinds.filter((kind) => kind === 'session').length
   if (sessions > 0 && sessions === kinds.length) return sessions === 1 ? 'Session removed from board' : `${sessions} sessions removed from board`
   const notes = kinds.filter((kind) => kind === 'postit').length

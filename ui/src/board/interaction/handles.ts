@@ -2,6 +2,7 @@
 // box around them (moving and scaling that box is #158). Pure: callers pass the machines' state.
 import type { ActorRefFrom } from 'xstate'
 import type { BoardView } from '../boardView'
+import { componentOf } from '../components/registry'
 import type { OpenBoard } from '../openBoard'
 import type { selectionMachine } from '../selection'
 import type { viewportMachine } from '../viewport'
@@ -37,7 +38,7 @@ function shown(view: BoardView, id: string, facts: SelectionFacts): Box | undefi
 function hasHandles(view: BoardView, facts: SelectionFacts): boolean {
   if (facts.ids.length !== 1 || facts.tool !== 'pointer' || facts.spaceHeld) return false
   const node = view.node(facts.ids[0])
-  return node !== undefined && node.kind !== 'session'
+  return node !== undefined && componentOf(node.kind).resizable
 }
 
 /** The frame to draw around the selection, or null with nothing (on the board) selected. */

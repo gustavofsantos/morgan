@@ -73,6 +73,21 @@
 .node__placeholder { color: var(--node-muted); }
 .node__postit-text { height: 100%; overflow: hidden; }
 .node--postit[data-mode='expanded'] .node__postit-text { overflow: auto; }
+/* A kind from a newer build (#153): neutral, dashed, named. */
+.node--placeholder {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px;
+  background: var(--node-bg);
+  border: 1px dashed var(--node-connector);
+  border-radius: 10px;
+  color: var(--node-muted);
+  font-size: 12px;
+  text-align: center;
+}
+.node__placeholder-kind { color: var(--node-fg); font: 13px 'JetBrains Mono Variable', ui-monospace, monospace; }
 .board { touch-action: none; -webkit-user-select: none; user-select: none; }
 .board[data-cursor='grab'] { cursor: grab; }
 .board[data-cursor=''][data-handle='nwse-resize'] { cursor: nwse-resize; }

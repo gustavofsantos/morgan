@@ -1,27 +1,16 @@
 // The board's right-click menu: what it offers for a target (pure) and when it is open (machine).
 // Actions that used to be buttons on nodes live here, so the canvas stays clean.
 import { assign, setup } from 'xstate'
-import type { NodeKind, NodeMode } from './model'
+import { componentOf } from './components/registry'
+import type { NodeMode } from './model'
 
-export type MenuTarget = { nodeId: string; kind: NodeKind; mode: NodeMode }
+export type MenuTarget = { nodeId: string; kind: string; mode: NodeMode }
 export type MenuAction = 'open-focus' | 'rename' | 'toggle-mode' | 'edit' | 'convert' | 'remove'
 export type MenuItem = { action: MenuAction; label: string; hint?: string; danger?: boolean }
 
+/** What the menu offers for a target: its kind's menu (components/registry.ts). */
 export function menuItems({ kind, mode }: MenuTarget): readonly MenuItem[] {
-  if (kind === 'postit') {
-    return [
-      { action: 'edit', label: 'Edit', hint: 'Enter' },
-      { action: 'convert', label: 'Convert to document' },
-      { action: 'remove', label: 'Delete note', hint: 'Del', danger: true },
-    ]
-  }
-  if (kind === 'session') return [{ action: 'remove', label: 'Remove from board', hint: 'Del', danger: true }]
-  return [
-    { action: 'open-focus', label: 'Open in focus', hint: 'Enter' },
-    { action: 'rename', label: 'Rename', hint: 'F2' },
-    { action: 'toggle-mode', label: mode === 'expanded' ? 'Minimize' : 'Expand', hint: 'Space' },
-    { action: 'remove', label: 'Remove from board', hint: 'Del', danger: true },
-  ]
+  return componentOf(kind).menu(mode)
 }
 
 type Open = { type: 'OPEN'; x: number; y: number; target: MenuTarget }

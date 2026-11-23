@@ -1,11 +1,12 @@
 // Derives the DOM board's nodes and connections (model.ts) from scene records. Archived or malformed
 // entries are skipped, not fatal, and a connector counts only between two visible nodes.
 import { isOrderKey } from '../fractional'
-import type { BoardConnection, BoardNode, NodeKind, NodeMode } from '../model'
+import type { BoardConnection, BoardNode, NodeMode } from '../model'
 import type { SceneRecord } from './types'
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
-const isKind = (value: unknown): value is NodeKind => value === 'doc' || value === 'postit' || value === 'session'
+// Any kind is kept: one this build does not know is drawn as a placeholder (components/registry.ts).
+const isKind = (value: unknown): value is string => typeof value === 'string' && value !== ''
 const isMode = (value: unknown): value is NodeMode => value === 'minimized' || value === 'expanded'
 
 /** The id of a connector end: `{ id }` for an item, nothing for a free end (`{ x, y }`). */

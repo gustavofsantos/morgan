@@ -1,23 +1,25 @@
 // The board's nodes and connections as the DOM board shows them, derived from the scene store's
-// records (scene/adapter.ts). Content docs are read in content.ts. Keep sizes in sync with
-// crates/morgan-core/src/board.rs.
+// records (scene/adapter.ts). Content docs are read in content.ts. Each kind's sizes come from its
+// component spec (components/registry.ts).
+import { componentOf, DOC, POSTIT, SESSION } from './components/registry'
 import type { ContentKind } from './content'
 import { keyBetween } from './fractional'
 
+/** The component kinds this build knows. A node may carry another (a newer build's): see `BoardNode.kind`. */
 export type NodeKind = ContentKind | 'session'
 export type NodeMode = 'minimized' | 'expanded'
 export type NodeSize = { w: number; h: number }
 
 export const NODE_SIZES: Record<NodeKind, Record<NodeMode | 'minimum', NodeSize>> = {
-  doc: { minimized: { w: 290, h: 230 }, expanded: { w: 760, h: 600 }, minimum: { w: 160, h: 100 } },
-  postit: { minimized: { w: 180, h: 150 }, expanded: { w: 360, h: 300 }, minimum: { w: 100, h: 80 } },
-  // The 82 px orb and its caption; keep in sync with `NodeKind::Session.default_size` in the core.
-  session: { minimized: { w: 148, h: 136 }, expanded: { w: 148, h: 136 }, minimum: { w: 148, h: 136 } },
+  doc: DOC.sizes,
+  postit: POSTIT.sizes,
+  session: SESSION.sizes,
 }
 
 export type BoardNode = {
   id: string
-  kind: NodeKind
+  /** A `NodeKind`, or a kind from a newer build that the board draws as a placeholder. */
+  kind: string
   contentId: string
   x: number
   y: number
@@ -38,9 +40,9 @@ function isSize(value: unknown): value is NodeSize {
 }
 
 /** The size a node takes in `mode`: the one it remembers (`minimized_size`, `expanded_size`), or the kind's default. */
-export function nodeModeSize(fields: Readonly<Record<string, unknown>>, kind: NodeKind, mode: NodeMode): NodeSize {
+export function nodeModeSize(fields: Readonly<Record<string, unknown>>, kind: string, mode: NodeMode): NodeSize {
   const stored = fields[`${mode}_size`]
-  return isSize(stored) ? { w: stored.w, h: stored.h } : NODE_SIZES[kind][mode]
+  return isSize(stored) ? { w: stored.w, h: stored.h } : componentOf(kind).sizes[mode]
 }
 
 /** Order to place a node at an end of the stack; `nodes` are in drawing order. */

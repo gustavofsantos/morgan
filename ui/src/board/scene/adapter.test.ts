@@ -8,12 +8,12 @@ const node = (id: string, fields: Record<string, unknown> = {}) =>
   record(id, 'node', { x: 0, y: 0, w: 290, h: 230, z: 'a0', kind: 'doc', content_id: `c-${id}`, mode: 'minimized', archived_at: null, ...fields })
 
 describe('scene adapter', () => {
-  it('derives nodes in drawing order and skips archived, unknown and malformed ones', () => {
+  it('derives nodes in drawing order, keeps a kind from a newer build, and skips archived and malformed ones', () => {
     const records = [
       node('launch', { z: 'a2' }),
       node('returns', { z: 'a1', kind: 'postit', mode: 'expanded' }),
       node('gone', { archived_at: 1700000000000 }),
-      node('future', { kind: 'sticker' }),
+      node('future', { z: 'a3', kind: 'sticker' }),
       node('broken', { x: 'left' }),
       node('badz', { z: '!' }),
       record('board', 'board', { title: 'Summer sale launch' }),
@@ -21,6 +21,8 @@ describe('scene adapter', () => {
     expect(sceneNodes(records)).toEqual([
       { id: 'returns', kind: 'postit', contentId: 'c-returns', x: 0, y: 0, w: 290, h: 230, mode: 'expanded', z: 'a1' },
       { id: 'launch', kind: 'doc', contentId: 'c-launch', x: 0, y: 0, w: 290, h: 230, mode: 'minimized', z: 'a2' },
+      // Drawn as a placeholder (components/registry.ts).
+      { id: 'future', kind: 'sticker', contentId: 'c-future', x: 0, y: 0, w: 290, h: 230, mode: 'minimized', z: 'a3' },
     ])
   })
 

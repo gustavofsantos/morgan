@@ -96,6 +96,13 @@ describe('lower canvas', () => {
     expect(count(calls, 'lineTo')).toBe(1)
     expect(calls).toContain('rect') // the document's skeleton bars
   })
+  it('draws an item of a kind from a newer build as one neutral card, without bars (#153)', () => {
+    const { ctx, calls } = recordingContext()
+    const teaser = { id: 't1', kind: 'video', contentId: 'v-teaser', x: 0, y: 400, w: 240, h: 160, mode: 'minimized' as const, z: 'z0' }
+    paintScene(ctx, frame({ nodes: [teaser], inView: new Set(['t1']), previews: new Set(['t1']), edges: [] }))
+    expect(count(calls, 'roundRect')).toBe(1)
+    expect(calls).not.toContain('rect')
+  })
   it('draws connections but no previews for mounted components, and lights the selected connection', () => {
     const { ctx, calls } = recordingContext()
     paintScene(ctx, frame({ view: { x: 0, y: 0, scale: 1 }, previews: new Set(), selectedEdge: 'e1' }))

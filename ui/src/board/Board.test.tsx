@@ -244,6 +244,27 @@ describe('Board', () => {
     expect(nodesOf(board)[0]).toMatchObject({ x: node.x + 50, y: node.y + 20 })
   })
 
+  it('shows an item of a kind from a newer build as a named placeholder that moves but offers no actions (#153)', () => {
+    const board = emptyBoard()
+    act(() => {
+      board.scene.applyLocal([{
+        recordId: 'node-teaser',
+        recordType: 'node',
+        set: { type: 'node', kind: 'video', content_id: 'v-launch-teaser', x: 100, y: 100, w: 240, h: 160, mode: 'minimized', z: 'a0' },
+      }])
+    })
+    const { container } = render(<Board board={board} />)
+    const element = nodeElement(container, 'node-teaser')
+    expect(element.getAttribute('aria-label')).toBe('Unsupported item: video')
+    expect(element.textContent).toContain('video')
+    act(() => { fireEvent.pointerDown(element, { pointerId: 1, button: 0, clientX: 130, clientY: 130 }) })
+    act(() => { fireEvent.pointerMove(element, { pointerId: 1, clientX: 180, clientY: 150 }) })
+    act(() => { fireEvent.pointerUp(element, { pointerId: 1, clientX: 180, clientY: 150 }) })
+    expect(nodesOf(board)[0]).toMatchObject({ kind: 'video', x: 150, y: 120 })
+    openMenu(element)
+    expect(screen.queryAllByRole('menuitem')).toEqual([])
+  })
+
   it('resizes the selected node from its corner and edge handles', () => {
     const board = emptyBoard()
     const { container } = render(<Board board={board} />)

@@ -1,6 +1,7 @@
 import { assign, emit, setup } from 'xstate'
 import { resizeBox, type Box, type Handle, type ResizeKeys } from './interaction/transform'
-import { NODE_SIZES, type BoardNode, type NodeKind, type NodeMode } from './model'
+import { componentOf } from './components/registry'
+import { type BoardNode, type NodeKind, type NodeMode } from './model'
 
 type Point = { x: number; y: number }
 type Pointer = { screen: Point; world: Point }
@@ -86,7 +87,7 @@ function resizeAt(press: ResizePress, motion: Motion): Box {
   const { kind, x, y, w, h } = press.node
   const keys = motion.keys ?? NO_KEYS
   if (delta.x === 0 && delta.y === 0 && !keys.alt) return { x, y, w, h }
-  return resizeBox({ x, y, w, h }, { handle: press.handle, delta }, { ...keys, minimum: NODE_SIZES[kind].minimum })
+  return resizeBox({ x, y, w, h }, { handle: press.handle, delta }, { ...keys, minimum: componentOf(kind).sizes.minimum })
 }
 
 const sameBox = (a: Box, b: Box) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h

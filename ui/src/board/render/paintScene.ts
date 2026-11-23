@@ -2,6 +2,7 @@
 // every component in view that is not mounted (all of them below the level-of-detail scale; the few
 // still waiting for their root above it). Plain Canvas2D, batched into one path per style, so 2,000
 // items cost a few ms (spike #138). Glyphs are never drawn: documents show skeleton bars.
+import { COMPONENTS, componentOf, type CanvasPreview } from '../components/registry'
 import { connectionGeometry } from '../connections'
 import type { BoardConnection, BoardNode } from '../model'
 import type { Theme } from './theme'
@@ -116,20 +117,34 @@ function drawSelection(ctx: CanvasRenderingContext2D, chosen: readonly BoardNode
   strokePath(ctx, frame.theme.accent, 2 / frame.view.scale)
 }
 
-/** Sorts the previews by kind, in drawing order, with the gesture in progress applied. */
+/** Sorts the previews by their kind's canvas style (components/registry.ts), in drawing order, with the gesture in progress applied. */
 function groups(frame: SceneFrame) {
-  const out = { docs: [] as BoardNode[], postits: [] as BoardNode[], orbs: [] as BoardNode[], chosen: [] as BoardNode[] }
+  // Known kinds draw in registry order (docs under post-its under orbs), placeholders last.
+  const styles = new Map<CanvasPreview, BoardNode[]>(COMPONENTS.map((spec) => [spec.canvas, []]))
+  const chosen: BoardNode[] = []
   const byId = new Map<string, BoardNode>()
   for (const original of frame.nodes) {
     const node = placed(original, frame)
     byId.set(node.id, node)
     if (!frame.previews.has(node.id)) continue
-    if (node.kind === 'session') out.orbs.push(node)
-    else if (node.kind === 'postit') out.postits.push(node)
-    else out.docs.push(node)
-    if (frame.selected.has(node.id)) out.chosen.push(node)
+    const style = componentOf(node.kind).canvas
+    const group = styles.get(style)
+    if (group) group.push(node)
+    else styles.set(style, [node])
+    if (frame.selected.has(node.id)) chosen.push(node)
   }
-  return { ...out, byId }
+  return { styles, chosen, byId }
+}
+
+/** One path per style: cards, then orbs, then the bars of the cards that have them. */
+function drawPreviews(ctx: CanvasRenderingContext2D, styles: ReadonlyMap<CanvasPreview, readonly BoardNode[]>, frame: SceneFrame) {
+  const { theme, view } = frame
+  for (const [style, nodes] of styles) {
+    if (nodes.length === 0) continue
+    if (style.shape === 'card') drawBoxes(ctx, nodes, { fill: theme[style.fill], stroke: theme[style.stroke], radius: style.radius, scale: view.scale })
+    else drawOrbs(ctx, nodes, theme)
+  }
+  for (const [style, nodes] of styles) if (style.shape === 'card' && style.bars) drawBars(ctx, nodes, frame)
 }
 
 /** Sets the world transform for a frame on a canvas whose size is already set, after clearing it. */
@@ -142,14 +157,10 @@ export function beginFrame(ctx: CanvasRenderingContext2D, view: View, dpr: numbe
 
 /** Paints one frame of the lower canvas. */
 export function paintScene(ctx: CanvasRenderingContext2D, frame: SceneFrame) {
-  const { view, theme } = frame
-  beginFrame(ctx, view, frame.dpr)
-  const { docs, postits, orbs, chosen, byId } = groups(frame)
+  beginFrame(ctx, frame.view, frame.dpr)
+  const { styles, chosen, byId } = groups(frame)
   drawEdges(ctx, frame, byId)
   drawDraft(ctx, frame, byId)
-  drawBoxes(ctx, docs, { fill: theme.nodeBg, stroke: theme.nodeBorder, radius: 10, scale: view.scale })
-  drawBoxes(ctx, postits, { fill: theme.postitBg, stroke: theme.postitBorder, radius: 4, scale: view.scale })
-  drawOrbs(ctx, orbs, theme)
-  drawBars(ctx, docs, frame)
+  drawPreviews(ctx, styles, frame)
   drawSelection(ctx, chosen, frame)
 }

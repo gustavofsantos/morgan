@@ -1,0 +1,41 @@
+// A post-it: its text, edited in place, with its tags.
+import { NodeTags } from '../../tags/NodeTags'
+import { postitText } from '../content'
+import { useContent } from '../useBoard'
+import type { ComponentViewProps } from './viewProps'
+import { WriterMark } from './WriterMark'
+
+export function PostitNode({ node, selected, editing, replicas, selection, tags, allTags, boards, writer, style }: ComponentViewProps) {
+  const content = useContent(replicas, node.contentId, (doc) => doc)
+  const onFinishEdit = () => selection.send({ type: 'FINISH_EDIT' })
+  const text = postitText(content)
+  return (
+    <article aria-label={text ? `Post-it: ${text}` : 'Empty post-it'} className="node node--postit" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined} data-writer={writer || undefined}>
+      {editing && content ? (
+        <textarea
+          aria-label="Post-it text"
+          className="node__postit-input"
+          data-board-chrome
+          data-node-scroll
+          autoFocus
+          value={text}
+          placeholder="Empty note"
+          onChange={(event) => replicas.updatePostit(node.contentId, event.currentTarget.value)}
+          onBlur={onFinishEdit}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.stopPropagation()
+              onFinishEdit()
+            }
+          }}
+        />
+      ) : (
+        <div className="node__postit-text" data-node-scroll={node.mode === 'expanded' || undefined}>
+          {text || <span className="node__placeholder">Empty note</span>}
+        </div>
+      )}
+      <NodeTags contentId={node.contentId} title="post-it" tags={tags} allTags={allTags} boards={boards} />
+      <WriterMark writer={writer} />
+    </article>
+  )
+}

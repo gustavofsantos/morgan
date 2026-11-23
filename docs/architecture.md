@@ -107,6 +107,45 @@ board. This is a deliberate exception to parity (owner decision, #100). Opening 
 - **Renderer (`ui/src/board/render/`).** Plain TypeScript over the scene store (#151, spike #138), driven once per animation frame and only when the view, selection, connections or scene changed (`boardRenderer.ts`). Two canvases: the lower one, under the DOM world, draws every connection at every zoom and a preview of every component in view that is not mounted (`paintScene.ts`); the upper one, over it, draws the selection frame and its handles, the marquee, the placement preview and the hovered connection (`paintChrome.ts`). Both render at device pixel ratio 1 while the view moves and sharp once it settles. Live components are DOM in the overlay (`overlay.ts`): one React root per mounted component (`OverlayNode.tsx`), mounted a few per frame and kept in drawing order, reading the board-level watchers in `boardServices.ts` (tag index, sessions, active writers), so board renders never reach them and panning never re-renders the board. Below 50% zoom (`lod.ts`) none are mounted; above it, only the ones near the viewport plus the one being edited (`visibleNodes.ts`). Pointer hits fall back to the spatial index and connection geometry when no element is under the pointer (`hit.ts`, `pointer.ts`, `boardMouse.ts`). `BoardIndex.tsx` lists every component and connection, visually hidden, with accessible names and world geometry, since the canvas has none; connections are focusable buttons there.
 - **Re-render budget:** per-node components are `memo`ized with stable props (actors, replicas), and the view keeps the node object of every record that did not change, so editing or moving one node does not re-render the rest; set lookups instead of `includes` in render paths.
 
+## Adding a component kind
+
+A component is a content-backed item a `node` record places on a board: a document, a post-it, a
+session today; files, links, todo lists and tables later. Each kind is declared once on each side
+of the contract (#153), and a kind that a build does not know is still safe: the board draws a
+neutral placeholder with the kind's name (no handles, no menu, nothing to edit), and the core and
+the tools skip it (no placement, no index row, left out of `board.read`).
+
+1. **Core** (`crates/morgan-core/src/components.rs`). Add a `NodeKind` variant and its
+   `ComponentSpec` to `COMPONENTS`:
+   - `content`: where the content lives. `Automerge { text_field }` (a doc in `docs`), `Blob` (a
+     content-addressed file, #145), `DataSource` (a small Automerge doc holding a
+     Source → Transform → Frame pipeline, see [ideas/embeds.md](ideas/embeds.md); frames are
+     derived, not stored), or `None` (`content_id` points elsewhere, as a session's does).
+   - `minimized`, `expanded`, `minimum`: default and minimum sizes.
+   - `indexing`: whether it gets `library` (Home), `search` and tag rows.
+   - `creates`: the MIME types, file extensions and URL patterns whose drop or paste creates it.
+   - `copy`: `Shared` (a copy points at the same content, like a doc) or `Duplicate` (the content
+     belongs to its one node: a copy duplicates it and removing the node archives it, like a post-it).
+   - `agent_creatable`: whether `board.items.create` and `node.create` may create it.
+   Placements, indexing, tagging, board duplication and removal ask these specs; nothing else
+   matches on kind names. `components_tests.rs` checks the derived lists.
+2. **Tools** (`crates/morgan-tools/src/components.rs`). Add its `ComponentTools` entry: the typed
+   MCP tools that act on its content (register them in `Registry::standard` as usual) and its
+   `summary`, the `text` a node of this kind shows in `board.read`. `board.read` lists each kind's
+   tools under `kind_tools`. A test fails while a core kind has no entry or an entry names a tool
+   that is not registered.
+3. **UI spec** (`ui/src/board/components/registry.ts`). Add its `ComponentSpec` to `COMPONENTS`
+   with the same sizes, indexing, creates and copy as the core, plus what only the board needs:
+   `label`, `resizable` (transform handles), `canvas` (its batched preview below 50% zoom: a `card`
+   with theme colours and optional skeleton bars, or an `orb`), `menu` (its right-click items) and
+   `name` (its accessible name, from its content).
+4. **UI view** (`ui/src/board/components/views.tsx`). Add its view, a component taking
+   `ComponentViewProps` (node, selection and edit state, replicas, tags, session, writer and the
+   positioned `style`); it renders both modes. `NodeView.tsx` holds the one memo boundary and picks
+   the view by kind. A heavy renderer is lazy-loaded behind an XState actor (no `useEffect`).
+5. **Tests and stories.** A story per state next to the view, and the kind added to the registry
+   tests on both sides.
+
 ## Settings
 
 User settings live in one TOML file, `~/.config/morgan/config.toml` (`$XDG_CONFIG_HOME/morgan/` when

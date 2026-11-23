@@ -27,6 +27,11 @@ describe('selection frame', () => {
     expect(handleTarget(view, facts({ ids: ['note'], tool: 'connection' }))).toBeNull()
     expect(handleTarget(view, facts({ ids: ['note'], spaceHeld: true }))).toBeNull()
   })
+  it('shows no handles on an item of a kind from a newer build (#153)', () => {
+    const teaser = node('teaser', 'video', 900)
+    const withTeaser = { ...view, node: (id: string) => (id === 'teaser' ? teaser : view.node(id)) } as BoardView
+    expect(handleTarget(withTeaser, facts({ ids: ['teaser'] }))).toBeNull()
+  })
   it('follows the scene preview of a gesture in progress', () => {
     const moved = { note: { x: 10, y: 5, w: 180, h: 150 }, checklist: { x: 310, y: 5, w: 180, h: 150 } } as Record<string, { x: number; y: number; w: number; h: number }>
     expect(selectionFrame(view, facts({ ids: ['note', 'checklist'], preview: (id) => moved[id] }))?.box).toEqual({ x: 10, y: 5, w: 480, h: 150 })

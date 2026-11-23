@@ -5,6 +5,7 @@ import { useSelector } from '@xstate/react'
 import { useSyncExternalStore, type ReactNode } from 'react'
 import type { ActorRefFrom } from 'xstate'
 import { writerFor } from '../activeWriters'
+import { componentOf } from '../components/registry'
 import { LocatorContext, type BoardLocator } from '../locate'
 import { NodeView } from '../NodeView'
 import type { OpenBoard } from '../openBoard'
@@ -31,7 +32,7 @@ function OverlayNode({ id, deps }: { id: string; deps: OverlayDeps }) {
   const allTags = useSelector(services.tags, ({ context }) => context.tags)
   const boards = useSelector(services.tags, ({ context }) => context.boardCounts[contentId] ?? 1)
   const session = useSelector(services.sessions, ({ context }) => (node?.kind === 'session' ? context.summaries[contentId] : undefined))
-  const writer = useSelector(services.writers, ({ context }) => (node && node.kind !== 'session' ? writerFor(context.writers, node, board.id) : undefined))
+  const writer = useSelector(services.writers, ({ context }) => (node && componentOf(node.kind).content !== 'none' ? writerFor(context.writers, node, board.id) : undefined))
   if (!node) return null
   return (
     <NodeView

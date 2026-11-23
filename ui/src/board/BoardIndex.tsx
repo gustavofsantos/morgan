@@ -6,17 +6,14 @@
 import { useSelector } from '@xstate/react'
 import { memo } from 'react'
 import type { ActorRefFrom } from 'xstate'
-import { contentTitle, postitText, type ContentDoc } from './content'
+import { componentOf } from './components/registry'
+import type { ContentDoc } from './content'
 import type { connectionsMachine } from './connections'
 import type { BoardConnection, BoardNode } from './model'
 import type { BoardReplicas } from './replicas'
 import { useContent } from './useContent'
 
-function nodeLabel(node: BoardNode, content: ContentDoc | undefined): string {
-  if (node.kind === 'session') return 'Agent session'
-  if (node.kind === 'postit') return postitText(content) ? `Post-it: ${postitText(content)}` : 'Empty post-it'
-  return contentTitle(content) || 'Untitled document'
-}
+const nodeLabel = (node: BoardNode, content: ContentDoc | undefined): string => componentOf(node.kind).name(content)
 
 const NodeItem = memo(function NodeItem({ node, replicas, selected }: { node: BoardNode; replicas: BoardReplicas; selected: boolean }) {
   const label = useContent(replicas, node.contentId, (content) => nodeLabel(node, content))

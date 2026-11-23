@@ -288,20 +288,6 @@
     },
     {
       "files": [
-        "src/board/NodeView.tsx"
-      ],
-      "rules": {
-        "complexity": [
-          "error",
-          {
-            "max": 17
-          }
-        ],
-        "no-nested-ternary": "warn"
-      }
-    },
-    {
-      "files": [
         "src/board/RemovedList.tsx"
       ],
       "rules": {

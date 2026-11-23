@@ -1,5 +1,6 @@
 // The board edits as scene store patches (docs/data-model.md, "Board op log", Contract): pure
 // functions from what is on the board to the fields a batch sets. `null` unsets a field.
+import { componentOf } from './components/registry'
 import { NODE_SIZES, nodeModeSize, type BoardNode, type NodeKind, type NodeMode, type NodeSize } from './model'
 import type { Patch, SceneRecord } from './scene/types'
 
@@ -34,7 +35,6 @@ export const movePatches = (nodes: readonly BoardNode[], delta: Point): Patch[] 
   nodes.map((node) => ({ recordId: node.id, recordType: 'node', set: { x: node.x + delta.x, y: node.y + delta.y } }))
 
 const isMode = (value: unknown): value is NodeMode => value === 'minimized' || value === 'expanded'
-const isKind = (value: unknown): value is NodeKind => value === 'doc' || value === 'postit' || value === 'session'
 
 /**
  * A resize made in `mode`: the node remembers the size for that mode, and takes it now only if it
@@ -59,7 +59,7 @@ export function resizePatch(record: SceneRecord | undefined, mode: NodeMode, box
 export function toggleModePatch(record: SceneRecord | undefined): Patch | undefined {
   if (record?.type !== 'node') return undefined
   const { fields } = record
-  if (!isKind(fields.kind) || fields.kind === 'session' || !isMode(fields.mode)) return undefined
+  if (typeof fields.kind !== 'string' || !componentOf(fields.kind).resizable || !isMode(fields.mode)) return undefined
   const next: NodeMode = fields.mode === 'minimized' ? 'expanded' : 'minimized'
   const size = nodeModeSize(fields, fields.kind, next)
   const current = nodeModeSize(fields, fields.kind, fields.mode)
