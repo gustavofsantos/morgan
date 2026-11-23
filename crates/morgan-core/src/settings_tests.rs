@@ -184,17 +184,22 @@ fn update_reports_a_read_failure() {
     assert!(matches!(result, Err(SettingsError::Read { .. })));
 }
 
-#[cfg(unix)]
 #[test]
 fn update_reports_a_write_failure() {
-    use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().unwrap();
-    let locked = dir.path().join("locked");
-    std::fs::create_dir(&locked).unwrap();
-    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o500)).unwrap();
-    let result = update(&locked.join("config.toml"), &SettingsUpdate::default());
-    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).unwrap();
-    assert!(matches!(result, Err(SettingsError::Write { .. })));
+    let path = dir.path().join("config.toml");
+    // The write goes through a sibling temp file named after this process; a directory in that
+    // spot makes the write fail whoever runs the test, with no file permissions involved.
+    let temp = dir
+        .path()
+        .join(format!(".config.toml.{}.tmp", std::process::id()));
+    std::fs::create_dir(&temp).unwrap();
+    let result = update(&path, &SettingsUpdate::default());
+    assert!(
+        matches!(result, Err(SettingsError::Write { .. })),
+        "{result:?}"
+    );
+    assert!(!path.exists(), "a failed write leaves no config behind");
 }
 
 #[test]
