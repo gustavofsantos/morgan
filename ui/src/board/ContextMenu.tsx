@@ -1,4 +1,4 @@
-import { menuItems, type MenuAction, type MenuTarget } from './contextMenu'
+import { menuItems, type MenuAction, type MenuTarget } from './contextMenuMachine'
 
 const MENU_W = 220
 const ROW_H = 32

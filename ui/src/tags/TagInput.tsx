@@ -2,7 +2,7 @@ import { useActorRef, useSelector } from '@xstate/react'
 import { useId, useMemo, type KeyboardEvent } from 'react'
 import type { TagRef } from './core'
 import { createTagPath } from './createTagPath'
-import { tagInputMachine, type TagInputInput } from './tagInput'
+import { tagInputMachine, type TagInputInput } from './tagInputMachine'
 import { tagOptions, type TagOption } from './tagOptions'
 import './tags.css'
 

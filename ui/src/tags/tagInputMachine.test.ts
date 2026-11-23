@@ -1,7 +1,7 @@
 import { createActor } from 'xstate'
 import { describe, expect, it, vi } from 'vitest'
 import type { TagRef } from './core'
-import { tagInputMachine } from './tagInput'
+import { tagInputMachine } from './tagInputMachine'
 import type { TagOption } from './tagOptions'
 
 const existing: TagOption = { kind: 'tag', tag: { id: 'lp', path: 'orders/returns' } }

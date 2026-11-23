@@ -2,7 +2,7 @@
 // from a newer build gets an inert placeholder.
 import { describe, expect, it } from 'vitest'
 import { scalar, type ContentDoc } from '../content'
-import { menuItems } from '../contextMenu'
+import { menuItems } from '../contextMenuMachine'
 import { NODE_SIZES } from '../model'
 import { COMPONENTS, componentOf, isKnownKind } from './registry'
 import { VIEWS, viewOf } from './views'

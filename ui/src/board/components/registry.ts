@@ -7,7 +7,7 @@
 //
 // A node whose kind this build does not know gets the placeholder: a neutral box with the kind's
 // name, no handles, no menu, nothing to edit.
-import type { MenuItem } from '../contextMenu'
+import type { MenuItem } from '../contextMenuMachine'
 import type { ContentDoc } from '../content'
 import { contentTitle, postitText } from '../content'
 import type { NodeKind, NodeMode, NodeSize } from '../model'

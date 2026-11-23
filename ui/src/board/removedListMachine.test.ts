@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createActor, fromPromise } from 'xstate'
 import type { RemovedItem } from './core'
-import { removedListMachine } from './removedList'
+import { removedListMachine } from './removedListMachine'
 
 const note: RemovedItem = { node_id: 'n1', content_id: 'c1', kind: 'postit', title: 'call the courier', removed_at: 2 }
 

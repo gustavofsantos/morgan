@@ -1,7 +1,7 @@
 import { createActor } from 'xstate'
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionEvent, SessionSubscribe } from './sessionCore'
-import { sessionWorkspaceMachine } from './sessionWorkspace'
+import { sessionWorkspaceMachine } from './sessionWorkspaceMachine'
 
 function start() {
   let emit: (event: SessionEvent) => void = () => {}

@@ -1,7 +1,7 @@
 import { useActorRef, useSelector } from '@xstate/react'
 import { useCallback, useRef, type CSSProperties } from 'react'
 import { subscribeSession } from '../session/sessionCore'
-import { sessionWorkspaceMachine } from '../session/sessionWorkspace'
+import { sessionWorkspaceMachine } from '../session/sessionWorkspaceMachine'
 import { SessionWorkspace } from '../session/SessionWorkspace'
 import { reportEvent } from '../telemetry'
 import type { SessionSummary } from '../session/sessionCore'

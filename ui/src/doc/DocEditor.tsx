@@ -2,7 +2,7 @@ import { useActorRef } from '@xstate/react'
 import { useCallback } from 'react'
 import { fromCallback } from 'xstate'
 import type { BoardReplicas } from '../board/replicas'
-import { docEditorMachine } from './docEditor'
+import { docEditorMachine } from './docEditorMachine'
 import { ConflictCards } from './ConflictCards'
 import { mountEditor } from './editorView'
 

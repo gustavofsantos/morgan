@@ -3,7 +3,7 @@ import { archiveCommand, enterCommand, historyCommand, renameCommand, selectAllC
 import {
   archive, createConnection, createNode, createSessionNode, followNotes, moveNodes, promotePostit, resizeNode, restore, toggleNodeMode,
 } from './boardEdits'
-import type { MenuAction } from './contextMenu'
+import type { MenuAction } from './contextMenuMachine'
 import type { Machines } from './gestures'
 import { bindPreview } from './interaction/preview'
 import { removalMessage } from './removalToast'

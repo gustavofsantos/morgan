@@ -1,8 +1,8 @@
-// The "Removed" chip on a board and its list. The machine is in removedList.ts.
+// The "Removed" chip on a board and its list. The machine is in removedListMachine.ts.
 import { useActorRef, useSelector } from '@xstate/react'
 import { fromPromise } from 'xstate'
 import { removedItems, restoreNode, type RemovedItem } from './core'
-import { removedListMachine } from './removedList'
+import { removedListMachine } from './removedListMachine'
 
 const removedLogic = removedListMachine.provide({
   actors: {

@@ -1,6 +1,6 @@
 import { createActor, fromCallback } from 'xstate'
 import { describe, expect, it } from 'vitest'
-import { docEditorMachine } from './docEditor'
+import { docEditorMachine } from './docEditorMachine'
 
 function start() {
   const log: string[] = []

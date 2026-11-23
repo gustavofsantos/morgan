@@ -1,9 +1,9 @@
 // The board title chip doubles as the board switcher: it lists boards and runs the board
-// commands. The machine is in boardSwitcher.ts; this file wires it to the core and the DOM.
+// commands. The machine is in boardSwitcherMachine.ts; this file wires it to the core and the DOM.
 import { useActorRef, useSelector } from '@xstate/react'
 import type { FormEvent, ReactNode } from 'react'
 import { fromPromise } from 'xstate'
-import { boardSwitcherMachine, sortBoards, type BoardCommand } from './boardSwitcher'
+import { boardSwitcherMachine, sortBoards, type BoardCommand } from './boardSwitcherMachine'
 import { createBoard, listBoards, renameBoard, setBoardArchived, setBoardPinned, type BoardInfo } from './core'
 
 const UNTITLED = 'Untitled board'

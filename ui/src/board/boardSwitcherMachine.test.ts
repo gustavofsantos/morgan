@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createActor, fromPromise } from 'xstate'
 import type { BoardInfo } from './core'
-import { boardSwitcherMachine, sortBoards, type BoardCommand } from './boardSwitcher'
+import { boardSwitcherMachine, sortBoards, type BoardCommand } from './boardSwitcherMachine'
 
 const board = (id: string, patch: Partial<BoardInfo> = {}): BoardInfo => ({
   board_id: id, title: id, pinned: false, archived_at: null, node_count: 0, updated_at: 1, ...patch,
