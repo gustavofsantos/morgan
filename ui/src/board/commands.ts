@@ -81,7 +81,7 @@ export function boardState({ actor, selection, connections, board }: Machines): 
       return !!edges.selectedId && view.edges.some((edge) => edge.id === edges.selectedId)
     },
     node: (id) => {
-      const node = view.node(id)
+      const node = view.item(id)
       return node ? { ...node, contentLoaded: contents.has(node.contentId) } : undefined
     },
   }
@@ -100,7 +100,7 @@ function stepHistory({ board, removals }: Machines, direction: 'undo' | 'redo'):
   followNotes(board, touched)
   const last = removals.getSnapshot().context.last
   const view = board.view.getSnapshot()
-  if (last && last.nodes.every((id) => view.node(id)) && last.nodes.some((id) => touched.has(id))) removals.send({ type: 'UNDONE' })
+  if (last && last.nodes.every((id) => view.item(id)) && last.nodes.some((id) => touched.has(id))) removals.send({ type: 'UNDONE' })
   return true
 }
 
@@ -114,7 +114,7 @@ function undoArchive({ board, removals }: Machines): boolean {
 
 /** Applies a decision from commandRules.ts. Returns whether the event should be consumed. */
 export function applyCommand(command: Command, machines: Machines): boolean {
-  const { selection, connections, board, removals } = machines
+  const { selection, connections, board } = machines
   switch (command.type) {
     case 'SELECT_EDGE':
       selection.send({ type: 'CLEAR_NODES' })
@@ -125,7 +125,8 @@ export function applyCommand(command: Command, machines: Machines): boolean {
       return true
     case 'EDIT_POSTIT':
     case 'EDIT_TITLE':
-      // `editingId` is the node being edited in place: a post-it's text, a document's title.
+    case 'EDIT_SHAPE':
+      // `editingId` is the item being edited in place: a post-it's text, a document's title, a shape's text.
       connections.send({ type: 'CLEAR' })
       selection.send({ type: 'EDIT_POSTIT', id: command.id })
       return true
@@ -137,18 +138,22 @@ export function applyCommand(command: Command, machines: Machines): boolean {
       return undoArchive(machines)
     case 'SELECT_ALL':
       connections.send({ type: 'CLEAR' })
-      selection.send({ type: 'SELECT', ids: board.view.getSnapshot().nodes.map((node) => node.id) })
+      selection.send({ type: 'SELECT', ids: board.view.getSnapshot().items.map((item) => item.id) })
       return true
-    case 'ARCHIVE': {
-      const view = board.view.getSnapshot()
-      const kinds = command.nodeIds.flatMap((id) => view.node(id)?.kind ?? [])
-      const removal = archive(board, command.nodeIds, command.connectionIds)
-      selection.send({ type: 'CLEAR_NODES' })
-      connections.send({ type: 'CLEAR' })
-      if (removal) removals.send({ type: 'REMOVED', removal, message: removalMessage(kinds, removal.connections.length) })
+    case 'ARCHIVE':
+      archiveItems(command, machines)
       return true
-    }
   }
+}
+
+/** Removes the selected items and connections, and offers to undo it (the toast). */
+function archiveItems(command: Extract<Command, { type: 'ARCHIVE' }>, { selection, connections, board, removals }: Machines): void {
+  const view = board.view.getSnapshot()
+  const kinds = command.nodeIds.flatMap((id) => view.item(id)?.kind ?? [])
+  const removal = archive(board, command.nodeIds, command.connectionIds)
+  selection.send({ type: 'CLEAR_NODES' })
+  connections.send({ type: 'CLEAR' })
+  if (removal) removals.send({ type: 'REMOVED', removal, message: removalMessage(kinds, removal.connections.length) })
 }
 
 /** A context-menu action on a node, other than opening it in focus (the board's own panel). */

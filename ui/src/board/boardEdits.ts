@@ -6,7 +6,7 @@ import { keyBetween } from './fractional'
 import { stackKey, type NodeMode, type NodeSize } from './model'
 import type { OpenBoard } from './openBoard'
 import {
-  archivePatches, connectorPatch, kindPatches, labelPatch, movePatches, placementPatch, resizePatch, toggleModePatch,
+  archivePatches, connectorPatch, kindPatches, labelPatch, movePatches, placementPatch, resizePatch, shapeBoxPatch, toggleModePatch,
 } from './boardPatches'
 import type { Patch, SceneRecord } from './scene/types'
 import { uuidv7 } from './uuid'
@@ -62,13 +62,13 @@ export function labelConnection(board: Board, id: string, label: string): void {
 /** A drop: every moved node in one batch. */
 export function moveNodes(board: Board, ids: readonly string[], delta: At): void {
   const view = board.view.getSnapshot()
-  board.scene.applyLocal(movePatches(ids.flatMap((id) => view.node(id) ?? []), delta))
+  board.scene.applyLocal(movePatches(ids.flatMap((id) => view.item(id) ?? []), delta))
 }
 
 /** An arrow-key step. Steps on the same items within a second of each other undo as one (#158). */
 export function nudgeNodes(board: Board, ids: readonly string[], delta: At): void {
   const view = board.view.getSnapshot()
-  board.scene.applyLocal(movePatches(ids.flatMap((id) => view.node(id) ?? []), delta), { run: `nudge:${ids.join(',')}` })
+  board.scene.applyLocal(movePatches(ids.flatMap((id) => view.item(id) ?? []), delta), { run: `nudge:${ids.join(',')}` })
 }
 
 type Resized = { mode: NodeMode; box: NodeSize & { x?: number; y?: number } }
@@ -81,6 +81,7 @@ export function resizeNode(board: Board, id: string, change: Resized): void {
 export function resizeNodes(board: Board, items: readonly (Resized & { id: string })[]): void {
   const patches = items.flatMap(({ id, mode, box }) => {
     const record = board.scene.get(id)
+    if (record?.type === 'shape') return shapeBoxPatch(record, { x: box.x ?? record.fields.x as number, y: box.y ?? record.fields.y as number, w: box.w, h: box.h }) ?? []
     if (record?.fields.w === box.w && record.fields.h === box.h) return movedTo(record, box)
     return resizePatch(record, mode, box) ?? []
   })
@@ -121,7 +122,7 @@ const noteContent = (record: SceneRecord): string | undefined =>
  * null when nothing did.
  */
 export function archive(board: Board, nodeIds: readonly string[], connectionIds: readonly string[]): Removal | null {
-  const nodes = nodeIds.map((id) => board.scene.get(id)).filter((record) => active(record) && record.type === 'node') as SceneRecord[]
+  const nodes = nodeIds.map((id) => board.scene.get(id)).filter((record) => active(record) && (record.type === 'node' || record.type === 'shape')) as SceneRecord[]
   const connectors = connectionIds.map((id) => board.scene.get(id)).filter((record) => active(record) && record.type === 'connector') as SceneRecord[]
   if (nodes.length === 0 && connectors.length === 0) return null
   const at = Date.now()

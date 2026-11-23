@@ -163,6 +163,23 @@ describe('upper canvas', () => {
   })
 })
 
+describe('hit-testing shapes (#155)', () => {
+  // A decision diamond at the far end of the board, with a rectangle behind its top-left corner.
+  const board = openBoard()
+  board.scene.applyLocal([
+    { recordId: 'box', recordType: 'shape', set: { x: 1000, y: 1000, w: 200, h: 100, z: 'a4', shape: 'rectangle' } },
+    { recordId: 'paid', recordType: 'shape', set: { x: 1000, y: 1000, w: 200, h: 100, z: 'a5', shape: 'diamond', text: 'Paid?' } },
+  ])
+  it('hits a shape on its outline, and lets a press through the corner of a diamond to what is under it', () => {
+    expect(nodeAtPoint(board, { x: 1100, y: 1050 })?.id).toBe('paid')
+    expect(nodeAtPoint(board, { x: 1004, y: 1004 })?.id).toBe('box')
+    expect(nodeAtPoint(board, { x: 1300, y: 1050 })).toBeUndefined()
+  })
+  it('answers a press with the shape as a node hit', () => {
+    expect(hitAt({ board, target: document.body, point: { x: 1100, y: 1050 }, scale: 1 })).toEqual({ kind: 'node', id: 'paid' })
+  })
+})
+
 describe('hit-testing without DOM components', () => {
   const board = openBoard()
   it('finds the topmost node at a world point', () => {

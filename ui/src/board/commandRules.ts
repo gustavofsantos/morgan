@@ -36,6 +36,7 @@ export type Command =
   | { type: 'SELECT_EDGE'; id: string; edit: boolean }
   | { type: 'EDIT_EDGE'; id: string }
   | { type: 'EDIT_POSTIT'; id: string }
+  | { type: 'EDIT_SHAPE'; id: string }
   | { type: 'EDIT_TITLE'; id: string }
   | { type: 'UNDO_ARCHIVE' }
   | { type: 'UNDO' }
@@ -43,12 +44,17 @@ export type Command =
   | { type: 'ARCHIVE'; nodeIds: readonly string[]; connectionIds: readonly string[] }
   | { type: 'SELECT_ALL' }
 
+/** The command that edits a node's text in place: a post-it's (once loaded) or a shape's. */
+function editTextCommand(node: { id: string; kind: string; contentLoaded: boolean } | undefined): Command | null {
+  if (node?.kind === 'shape') return { type: 'EDIT_SHAPE', id: node.id }
+  return node?.kind === 'postit' && node.contentLoaded ? { type: 'EDIT_POSTIT', id: node.id } : null
+}
+
 export function enterCommand(keys: KeyFacts, state: BoardState): Command | null {
   if (keys.key !== 'Enter' || keys.repeat || keys.meta || keys.ctrl || keys.alt || keys.inControl) return null
   if (state.selectedEdgeId && state.edgeExists) return { type: 'EDIT_EDGE', id: state.selectedEdgeId }
   if (state.nodeIds.length !== 1 || state.editingNodeId) return null
-  const node = state.node(state.nodeIds[0])
-  return node?.kind === 'postit' && node.contentLoaded ? { type: 'EDIT_POSTIT', id: node.id } : null
+  return editTextCommand(state.node(state.nodeIds[0]))
 }
 
 /** F2 renames the single selected document in place. */
@@ -84,7 +90,7 @@ export type DoubleClickFacts = {
   onDocHeader: boolean
 }
 
-export type DoubleClickAction = { type: 'OPEN_FOCUS'; id: string } | { type: 'EDIT_POSTIT'; id: string }
+export type DoubleClickAction = { type: 'OPEN_FOCUS'; id: string } | { type: 'EDIT_POSTIT'; id: string } | { type: 'EDIT_SHAPE'; id: string }
 
 export function doubleClickAction(facts: DoubleClickFacts, state: Pick<BoardState, 'tool' | 'spaceHeld' | 'node'>): DoubleClickAction | null {
   if (state.tool !== 'pointer' || state.spaceHeld || facts.onChrome || !facts.nodeId) return null
@@ -92,7 +98,7 @@ export function doubleClickAction(facts: DoubleClickFacts, state: Pick<BoardStat
   // A minimized document opens from anywhere on it; an expanded one only from its header,
   // since a double-click in its editor selects a word.
   if (node?.kind === 'doc') return facts.onDocHeader || node.mode === 'minimized' ? { type: 'OPEN_FOCUS', id: node.id } : null
-  return node?.kind === 'postit' && node.contentLoaded ? { type: 'EDIT_POSTIT', id: node.id } : null
+  return editTextCommand(node) as DoubleClickAction | null
 }
 
 /** Clicking an edge selects it (or edits its label); only the pointer tool does, and not while space pans. */

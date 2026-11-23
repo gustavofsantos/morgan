@@ -1,21 +1,25 @@
 // Which component is under the pointer. A mounted component answers through the DOM; when it is drawn
 // on the canvas (zoomed out) there is no element, so the scene's spatial index answers instead.
 import { connectionGeometry } from '../connections'
-import type { BoardNode } from '../model'
+import type { BoardNode, BoardShape } from '../model'
 import type { OpenBoard } from '../openBoard'
 import { handleAt, type Box, type Handle } from '../interaction/transform'
+import { onShape } from '../shapes'
 
 /** Which items can be hit; locked items (#162) and frames (#163) plug in here. */
 export type HitFilter = (id: string) => boolean
 const ANY: HitFilter = () => true
 
-/** The topmost active node containing the world point, by drawing order (`z`). */
+/** A shape is hit on its outline, not its whole box (a diamond's corners are the board's). */
+const onItem = (item: BoardNode, point: { x: number; y: number }) => item.kind !== 'shape' || onShape((item as BoardShape).shape, item, point)
+
+/** The topmost active node or shape containing the world point, by drawing order (`z`). */
 export function nodeAtPoint(board: OpenBoard, point: { x: number; y: number }, accept: HitFilter = ANY): BoardNode | undefined {
   const view = board.view.getSnapshot()
   let top: BoardNode | undefined
   for (const id of board.scene.query.queryPoint(point.x, point.y)) {
-    const node = view.node(id)
-    if (node && accept(id) && (!top || node.z > top.z)) top = node
+    const item = view.item(id)
+    if (item && accept(id) && onItem(item, point) && (!top || item.z > top.z)) top = item
   }
   return top
 }

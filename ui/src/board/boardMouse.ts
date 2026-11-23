@@ -25,7 +25,7 @@ function nodeUnder(event: ReactMouseEvent, machines: Machines) {
   const rect = event.currentTarget.getBoundingClientRect()
   const point = screenToWorld(machines.actor.getSnapshot().context.view, event.clientX - rect.left, event.clientY - rect.top)
   const id = nodeIdAt(event.target, point, machines.board)
-  return id ? machines.board.view.getSnapshot().node(id) : undefined
+  return id ? machines.board.view.getSnapshot().item(id) : undefined
 }
 
 export function boardMouseHandlers({ machines, focus, menu, openFocus }: MouseDeps) {

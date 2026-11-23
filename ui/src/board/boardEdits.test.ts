@@ -276,3 +276,58 @@ describe('session nodes', () => {
     expect(node(board, id)?.kind).toBe('session')
   })
 })
+
+describe('shapes on the board (#155)', () => {
+  /** Maya's launch board with a decision diamond for "Paid?". */
+  function withShape() {
+    const { board } = loaded()
+    board.scene.applyLocal([{ recordId: 's1', recordType: 'shape', set: { x: 400, y: 0, w: 160, h: 120, z: 'a1', shape: 'diamond', text: 'Paid?' } }])
+    return board
+  }
+  const shape = (board: OpenBoard) => board.scene.get('s1')?.fields
+
+  it('moves and nudges a shape with the nodes, as one batch, and undoes it', () => {
+    const board = withShape()
+    moveNodes(board, ['n1', 's1'], { x: 30, y: 10 })
+    expect(shape(board)).toMatchObject({ x: 430, y: 10 })
+    expect(node(board, 'n1')).toMatchObject({ x: 30, y: 10 })
+    for (let step = 0; step < 3; step++) nudgeNodes(board, ['s1'], { x: 1, y: 0 })
+    expect(shape(board)?.x).toBe(433)
+    board.scene.undo()
+    expect(shape(board)?.x).toBe(430)
+    board.scene.undo()
+    expect(shape(board)).toMatchObject({ x: 400, y: 0 })
+  })
+
+  it('resizes a shape through its box, writing only the sides that changed', () => {
+    const board = withShape()
+    resizeNodes(board, [{ id: 's1', mode: 'minimized', box: { x: 380, y: 0, w: 200, h: 120 } }])
+    expect(shape(board)).toMatchObject({ x: 380, y: 0, w: 200, h: 120 })
+    const before = board.scene.records()
+    resizeNodes(board, [{ id: 's1', mode: 'minimized', box: { x: 380, y: 0, w: 200, h: 120 } }])
+    expect(board.scene.records()).toEqual(before)
+  })
+
+  it('removes a shape and restores it, without touching any content', () => {
+    const board = withShape()
+    const removal = archive(board, ['s1'], [])
+    expect(removal).toEqual({ nodes: ['s1'], connections: [], notes: [] })
+    expect(board.view.getSnapshot().shapes).toHaveLength(0)
+    restore(board, removal!)
+    expect(board.view.getSnapshot().shapes.map((item) => item.id)).toEqual(['s1'])
+    expect(shape(board)?.text).toBe('Paid?')
+  })
+
+  it('scales a shape and a note together from the selection box', () => {
+    const board = withShape()
+    resizeNodes(board, [
+      { id: 'n1', mode: 'minimized', box: { x: 0, y: 0, w: 360, h: 300 } },
+      { id: 's1', mode: 'minimized', box: { x: 800, y: 0, w: 320, h: 240 } },
+    ])
+    expect(shape(board)).toMatchObject({ x: 800, w: 320, h: 240 })
+    expect(node(board, 'n1')).toMatchObject({ w: 360, h: 300 })
+    board.scene.undo()
+    expect(shape(board)).toMatchObject({ x: 400, w: 160, h: 120 })
+    expect(node(board, 'n1')).toMatchObject({ w: 180, h: 150 })
+  })
+})

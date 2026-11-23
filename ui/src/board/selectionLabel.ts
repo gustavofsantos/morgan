@@ -11,7 +11,7 @@ export type SelectionInfoFacts = {
 
 /** "3 items", or "290 × 230" for one item; empty with nothing selected. */
 export function selectionInfo(view: BoardView, facts: SelectionInfoFacts): string {
-  const nodes = facts.ids.flatMap((id) => view.node(id) ?? [])
+  const nodes = facts.ids.flatMap((id) => view.item(id) ?? [])
   if (nodes.length === 0) return ''
   if (nodes.length > 1) return `${nodes.length} items`
   const box = facts.resizing?.find((resized) => resized.id === nodes[0].id) ?? nodes[0]

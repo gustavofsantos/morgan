@@ -2,12 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { BoardView } from './boardView'
 import { connectionPainter } from './connectionPreview'
 import type { BoardNode } from './model'
+import { fakeView } from '../test/boardView'
 
 const node = (id: string, x: number, y: number): BoardNode => ({ id, kind: 'doc', contentId: 'c', x, y, w: 100, h: 100, mode: 'minimized', z: 'a0' })
 
-function viewOf(nodes: BoardNode[]): BoardView {
-  return { nodes, edges: [{ id: 'e', from: 'a', to: 'b', label: 'ships after' }], title: '', node: (id) => nodes.find((item) => item.id === id) }
-}
+const viewOf = (nodes: BoardNode[]): BoardView => fakeView(nodes, { edges: [{ id: 'e', from: 'a', to: 'b', label: 'ships after' }] })
 
 // The lines are on the canvas (#151); the painter only moves the DOM label chips during a gesture.
 function setup() {

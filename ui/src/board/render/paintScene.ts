@@ -4,7 +4,8 @@
 // items cost a few ms (spike #138). Glyphs are never drawn: documents show skeleton bars.
 import { COMPONENTS, componentOf, type CanvasPreview } from '../components/registry'
 import { connectionGeometry } from '../connections'
-import type { BoardConnection, BoardNode } from '../model'
+import type { BoardConnection, BoardNode, BoardShape } from '../model'
+import { drawShapes } from './paintShapes'
 import type { Theme } from './theme'
 import type { View } from './visibleNodes'
 
@@ -15,6 +16,8 @@ export type SceneFrame = {
   /** Canvas pixels per CSS pixel for this frame. */
   dpr: number
   nodes: readonly BoardNode[]
+  /** Shapes (#155), drawn under everything else. */
+  shapes: readonly BoardShape[]
   edges: readonly BoardConnection[]
   /** Ids in the viewport (from the spatial index): edges with neither end in it are skipped. */
   inView: ReadonlySet<string>
@@ -159,6 +162,7 @@ export function beginFrame(ctx: CanvasRenderingContext2D, view: View, dpr: numbe
 export function paintScene(ctx: CanvasRenderingContext2D, frame: SceneFrame) {
   beginFrame(ctx, frame.view, frame.dpr)
   const { styles, chosen, byId } = groups(frame)
+  drawShapes(ctx, frame.shapes, frame)
   drawEdges(ctx, frame, byId)
   drawDraft(ctx, frame, byId)
   drawPreviews(ctx, styles, frame)

@@ -13,12 +13,15 @@ import { contentTitle, postitText } from '../content'
 import type { NodeKind, NodeMode, NodeSize } from '../model'
 import type { Theme } from '../render/theme'
 
+/** The canvas colours that are one value (not the shape palette). */
+type Colour = Exclude<keyof Theme, 'palette'>
+
 /** Where the content lives: an Automerge doc, a blob (#145), a data-source pipeline (docs/ideas/embeds.md), or nowhere. */
 export type ContentSource = 'automerge' | 'blob' | 'data' | 'none'
 
 /** How the canvas draws the component when it is not mounted. One path per style, so 2,000 cost a few ms. */
 export type CanvasPreview =
-  | { shape: 'card'; fill: keyof Theme; stroke: keyof Theme; radius: number; bars: boolean }
+  | { shape: 'card'; fill: Colour; stroke: Colour; radius: number; bars: boolean }
   | { shape: 'orb' }
 
 /**

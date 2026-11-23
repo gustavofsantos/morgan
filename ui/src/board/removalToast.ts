@@ -46,8 +46,20 @@ export const removalToastMachine = setup({
   },
 })
 
-/** What the toast says about a removal, given the kinds of the removed nodes. */
+/** The message when shapes (#155) are among the removed items; undefined when none is. */
+function shapesMessage(kinds: readonly string[]): string | undefined {
+  const shapes = kinds.filter((kind) => kind === 'shape').length
+  if (shapes === 0) return undefined
+  if (shapes < kinds.length) return `${kinds.length} items removed from board`
+  return shapes === 1 ? 'Shape removed from board' : `${shapes} shapes removed from board`
+}
+
+/** What the toast says about a removal, given the kinds of the removed items. */
 export function removalMessage(kinds: readonly string[], connections: number): string {
+  return shapesMessage(kinds) ?? componentsMessage(kinds, connections)
+}
+
+function componentsMessage(kinds: readonly string[], connections: number): string {
   const sessions = kinds.filter((kind) => kind === 'session').length
   if (sessions > 0 && sessions === kinds.length) return sessions === 1 ? 'Session removed from board' : `${sessions} sessions removed from board`
   const notes = kinds.filter((kind) => kind === 'postit').length

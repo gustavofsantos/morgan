@@ -32,7 +32,7 @@ export function nudgeFor(key: string, shift: boolean) {
 /** The items a handle resizes: the whole selection when the handle is on its box, else the one item. */
 function resized(selection: Selection, view: BoardView, id: string) {
   const { ids } = selection.getSnapshot().context
-  const nodes = (ids.includes(id) ? ids : [id]).flatMap((selected) => view.node(selected) ?? [])
+  const nodes = (ids.includes(id) ? ids : [id]).flatMap((selected) => view.item(selected) ?? [])
   return nodes.length > 0 ? nodes : undefined
 }
 
@@ -43,7 +43,7 @@ function press(selection: Selection, board: OpenBoard, event: { at: ToolPoint; h
   const nodes = hit.kind === 'handle' ? resized(selection, view, hit.id) : undefined
   if (hit.kind === 'handle' && nodes) selection.send({ type: 'PRESS_RESIZE', point, nodes, handle: hit.handle })
   else if (hit.kind === 'node' || hit.kind === 'handle') selection.send({ type: 'PRESS_NODE', point, id: hit.id, shift })
-  else selection.send({ type: 'PRESS_CANVAS', point, nodes: view.nodes, shift })
+  else selection.send({ type: 'PRESS_CANVAS', point, nodes: view.items, shift })
 }
 
 /** Pointer: select, marquee, move and resize, through the selection machine. */

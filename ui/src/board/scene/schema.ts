@@ -8,8 +8,9 @@ const FIELDS = new Map<string, ReadonlySet<string>>([
   ['board', new Set(['type', 'title', 'pinned', 'archived_at', 'tag_ids'])],
   ['node', new Set([...COMMON, 'kind', 'content_id', 'mode', 'minimized_size', 'expanded_size'])],
   ['connector', new Set([...COMMON, 'from', 'to', 'label', 'style'])],
-  // Their own issues add fields here (#155 shape, #157 text, #163 frame, #159 group).
-  ['shape', new Set(COMMON)],
+  // `shape` is the type (shapes.ts), `text` its plain text, `style` its palette choices (#155).
+  ['shape', new Set([...COMMON, 'shape', 'text', 'style'])],
+  // Their own issues add fields here (#157 text, #163 frame, #159 group).
   ['text', new Set(COMMON)],
   ['frame', new Set(COMMON)],
   ['group', new Set(COMMON)],

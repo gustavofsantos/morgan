@@ -3,7 +3,7 @@
 // machines' state.
 import type { ActorRefFrom } from 'xstate'
 import type { BoardView } from '../boardView'
-import { componentOf } from '../components/registry'
+import { sizingOf } from '../itemSizing'
 import type { OpenBoard } from '../openBoard'
 import type { selectionMachine } from '../selection'
 import type { viewportMachine } from '../viewport'
@@ -29,7 +29,7 @@ function union(boxes: readonly Box[]): Box | null {
 }
 
 function shown(view: BoardView, id: string, facts: SelectionFacts): Box | undefined {
-  const node = view.node(id)
+  const node = view.item(id)
   if (!node) return undefined
   const { x, y, w, h } = facts.preview(id) ?? node
   return { x, y, w, h }
@@ -41,9 +41,9 @@ function shown(view: BoardView, id: string, facts: SelectionFacts): Box | undefi
  */
 function hasHandles(view: BoardView, facts: SelectionFacts): boolean {
   if (facts.ids.length === 0 || facts.tool !== 'pointer' || facts.spaceHeld) return false
-  const nodes = facts.ids.flatMap((id) => view.node(id) ?? [])
+  const nodes = facts.ids.flatMap((id) => view.item(id) ?? [])
   if (nodes.length > 1) return true
-  return nodes.length === 1 && componentOf(nodes[0].kind).resizable
+  return nodes.length === 1 && sizingOf(nodes[0].kind).resizable
 }
 
 /** The frame to draw around the selection, or null with nothing (on the board) selected. */
@@ -58,7 +58,7 @@ export function handleTarget(view: BoardView, facts: SelectionFacts): { id: stri
   // Asked on every pointer move: rule out the cheap cases before building any box.
   if (!hasHandles(view, facts)) return null
   const box = facts.ids.length === 1 ? shown(view, facts.ids[0], facts) : union(facts.ids.flatMap((id) => shown(view, id, facts) ?? []))
-  const id = facts.ids.find((selected) => view.node(selected))
+  const id = facts.ids.find((selected) => view.item(selected))
   return box && id ? { id, box } : null
 }
 

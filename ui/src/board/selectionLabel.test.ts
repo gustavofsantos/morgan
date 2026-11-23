@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { BoardView } from './boardView'
 import type { BoardNode } from './model'
+import { fakeView } from '../test/boardView'
 import { selectionInfo } from './selectionLabel'
 
 const node = (id: string, x: number): BoardNode => ({ id, kind: 'postit', contentId: `c-${id}`, x, y: 0, w: 180, h: 150, mode: 'minimized', z: 'a0' })
 // Two notes on the Summer sale launch board.
 const nodes = [node('gift-notes', 0), node('courier', 300)]
-const view = { nodes, edges: [], title: 'Summer sale launch', node: (id: string) => nodes.find((item) => item.id === id) } as BoardView
+const view = fakeView(nodes, { title: 'Summer sale launch' })
 
 describe('selection info', () => {
   it('is empty with nothing (on the board) selected', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sceneConnections, sceneNodes } from './adapter'
+import { sceneConnections, sceneNodes, sceneShapes } from './adapter'
 import type { SceneRecord } from './types'
 
 // The sample shop: Summer sale launch, with a checklist, a returns doc and a post-it.
@@ -44,5 +44,25 @@ describe('scene adapter', () => {
     ]
     const nodes = sceneNodes(records)
     expect(sceneConnections(records, nodes)).toEqual([{ id: 'c1', from: 'launch', to: 'returns', label: 'feeds' }])
+  })
+
+  it('derives shapes in drawing order with their type, text and resolved style, skipping archived and sizeless ones (#155)', () => {
+    const shape = (id: string, fields: Record<string, unknown> = {}) =>
+      record(id, 'shape', { x: 10, y: 20, w: 160, h: 100, z: 'a0', shape: 'diamond', text: 'Paid?', ...fields })
+    const records = [
+      shape('top', { z: 'a2', style: { fill: 'blue', stroke_width: 4 } }),
+      shape('plain', { z: 'a1', shape: undefined, text: undefined }),
+      shape('gone', { archived_at: 5 }),
+      shape('flat', { h: 0 }),
+      shape('sticky', { z: 'a3', shape: 'sticky' }),
+      node('card'),
+    ]
+    const shapes = sceneShapes(records)
+    expect(shapes.map((item) => item.id)).toEqual(['plain', 'top', 'sticky'])
+    expect(shapes[0]).toMatchObject({ kind: 'shape', contentId: '', shape: 'rectangle', text: '', mode: 'minimized' })
+    expect(shapes[1]).toMatchObject({ shape: 'diamond', text: 'Paid?', style: { fill: 'blue', stroke: 'neutral', strokeWidth: 4 } })
+    expect(shapes[2].style).toMatchObject({ fill: 'yellow' })
+    const cache = new WeakMap()
+    expect(sceneShapes(records, cache)[1]).toBe(sceneShapes(records, cache)[1])
   })
 })

@@ -4,6 +4,7 @@
 import { componentOf, DOC, POSTIT, SESSION } from './components/registry'
 import type { ContentKind } from './content'
 import { keyBetween } from './fractional'
+import type { ShapeStyle } from './shapePalette'
 
 /** The component kinds this build knows. A node may carry another (a newer build's): see `BoardNode.kind`. */
 export type NodeKind = ContentKind | 'session'
@@ -28,6 +29,13 @@ export type BoardNode = {
   mode: NodeMode
   z: string
 }
+
+/**
+ * A shape (#155) is a placed item of kind `shape`, so selection, handles, moves and hit-testing see
+ * it as they see a node. It has no content doc and no mode: `contentId` is empty. It is in
+ * `BoardView.shapes` and `items`, never in `nodes` (those are the components the DOM mounts).
+ */
+export type BoardShape = BoardNode & { kind: 'shape'; shape: string; text: string; style: ShapeStyle }
 
 export type BoardConnection = { id: string; from: string; to: string; label: string }
 

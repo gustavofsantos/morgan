@@ -20,7 +20,7 @@ export function previewBoxes(view: BoardView, gesture: Gesture): Map<string, Pre
   const { drag } = gesture
   if (!drag) return boxes
   for (const id of gesture.ids) {
-    const node = view.node(id)
+    const node = view.item(id)
     if (node) boxes.set(id, { x: node.x + drag.x, y: node.y + drag.y, w: node.w, h: node.h })
   }
   return boxes

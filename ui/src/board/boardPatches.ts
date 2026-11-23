@@ -5,6 +5,7 @@ import { NODE_SIZES, nodeModeSize, type BoardNode, type NodeKind, type NodeMode,
 import type { Patch, SceneRecord } from './scene/types'
 
 type Point = { x: number; y: number }
+type Box = Point & { w: number; h: number }
 
 /** A new node record: a document, a post-it or a session placed at (x, y), minimized, at order `z`. */
 export type Placement = { id: string; kind: NodeKind; contentId: string; x: number; y: number; z: string; createdAt: number }
@@ -30,9 +31,20 @@ export function connectorPatch(connector: { id: string; from: string; to: string
 /** A connector's label; an empty label unsets it. */
 export const labelPatch = (id: string, label: string): Patch => ({ recordId: id, recordType: 'connector', set: { label: label || null } })
 
-/** Moves nodes by `delta`, one patch per node. */
-export const movePatches = (nodes: readonly BoardNode[], delta: Point): Patch[] =>
-  nodes.map((node) => ({ recordId: node.id, recordType: 'node', set: { x: node.x + delta.x, y: node.y + delta.y } }))
+/** The record type of a placed item: a shape (#155) is its own, every component kind is a `node`. */
+export const recordTypeOf = (kind: string): 'shape' | 'node' => (kind === 'shape' ? 'shape' : 'node')
+
+/** Moves nodes and shapes by `delta`, one patch per item. */
+export const movePatches = (items: readonly BoardNode[], delta: Point): Patch[] =>
+  items.map((item) => ({ recordId: item.id, recordType: recordTypeOf(item.kind), set: { x: item.x + delta.x, y: item.y + delta.y } }))
+
+/** A resize of a shape: its box, with only the fields that changed. */
+export function shapeBoxPatch(record: SceneRecord | undefined, box: Box): Patch | undefined {
+  if (record?.type !== 'shape') return undefined
+  const set: Record<string, unknown> = {}
+  for (const side of ['x', 'y', 'w', 'h'] as const) if (box[side] !== record.fields[side]) set[side] = box[side]
+  return Object.keys(set).length === 0 ? undefined : { recordId: record.id, recordType: 'shape', set }
+}
 
 const isMode = (value: unknown): value is NodeMode => value === 'minimized' || value === 'expanded'
 

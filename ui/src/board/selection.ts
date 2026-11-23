@@ -1,7 +1,7 @@
 import { assign, emit, setup } from 'xstate'
 import { resizeItems, type ScaledItem } from './interaction/groupResize'
 import type { Box, Handle, ResizeKeys } from './interaction/transform'
-import { componentOf } from './components/registry'
+import { sizingOf } from './itemSizing'
 import { type BoardNode, type NodeKind, type NodeMode } from './model'
 
 type Point = { x: number; y: number }
@@ -26,7 +26,7 @@ type Event =
   | Motion
   | { type: 'NUDGE'; delta: Point }
   | { type: 'CANCEL' }
-  | { type: 'NODE_CREATED'; id: string; kind: NodeKind }
+  | { type: 'NODE_CREATED'; id: string; kind: NodeKind | 'shape' }
   | { type: 'EDIT_POSTIT'; id: string }
   | { type: 'CLEAR_NODES' }
   | { type: 'SELECT'; ids: readonly string[] }
@@ -85,8 +85,8 @@ const NO_KEYS: ResizeKeys = { shift: false, alt: false }
 const boxOf = ({ id, x, y, w, h }: ResizedNode): ResizedBox => ({ id, x, y, w, h })
 
 function scaledItem(node: ResizedNode): ScaledItem {
-  const component = componentOf(node.kind)
-  return { ...boxOf(node), minimum: component.resizable ? component.sizes.minimum : null }
+  const { resizable, minimum } = sizingOf(node.kind)
+  return { ...boxOf(node), minimum: resizable ? minimum : null }
 }
 
 function resizeAt(press: ResizePress, motion: Motion): ResizedBox[] {
@@ -171,7 +171,7 @@ export const selectionMachine = setup({
   on: {
     NODE_CREATED: { actions: assign(({ event }) => ({
       ids: [event.id],
-      editingId: event.kind === 'postit' ? event.id : null,
+      editingId: event.kind === 'postit' || event.kind === 'shape' ? event.id : null,
     })) },
     EDIT_POSTIT: { actions: assign(({ event }) => ({ ids: [event.id], editingId: event.id })) },
     CLEAR_NODES: { actions: ['clearSelection', assign({ editingId: null })] },

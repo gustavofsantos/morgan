@@ -26,6 +26,18 @@ describe('board view', () => {
     expect(view.getSnapshot()).toBe(first)
   })
 
+  it('lists shapes beside the nodes in drawing order, and finds either by id (#155)', () => {
+    const store = scene()
+    store.applyLocal([{ recordId: 's1', recordType: 'shape', set: { x: 0, y: 300, w: 160, h: 100, z: 'a05', shape: 'cylinder', text: 'Orders database' } }])
+    const view = createBoardView(store, 'b-launch').getSnapshot()
+    expect(view.nodes.map((node) => node.id)).toEqual(['n1', 'n2'])
+    expect(view.shapes.map((shape) => shape.id)).toEqual(['s1'])
+    expect(view.items.map((item) => item.id)).toEqual(['n1', 's1', 'n2'])
+    expect(view.item('s1')).toMatchObject({ kind: 'shape', w: 160 })
+    expect(view.item('n1')?.kind).toBe('doc')
+    expect(view.node('s1')).toBeUndefined()
+  })
+
   it('tells listeners about a change and keeps the objects of untouched nodes', () => {
     const store = scene()
     const view = createBoardView(store, 'b-launch')

@@ -30,6 +30,9 @@ describe('removal toast', () => {
   })
 
   it('says what was removed', () => {
+    expect(removalMessage(['shape'], 0)).toBe('Shape removed from board')
+    expect(removalMessage(['shape', 'shape', 'shape'], 0)).toBe('3 shapes removed from board')
+    expect(removalMessage(['shape', 'doc'], 0)).toBe('2 items removed from board')
     expect(removalMessage(['postit'], 0)).toBe('Note deleted')
     expect(removalMessage(['postit', 'postit'], 1)).toBe('2 notes deleted')
     expect(removalMessage(['doc'], 0)).toBe('Document removed from board')

@@ -18,6 +18,14 @@ test('Enter edits the selected edge first, then a single selected post-it', () =
   expect(enterCommand(key({}), state({ nodeIds: ['p'] }))).toEqual({ type: 'EDIT_POSTIT', id: 'p' })
 })
 
+test('Enter edits the text of a single selected shape, whatever its content', () => {
+  const shape = { ...postit, id: 's', kind: 'shape' as const, contentLoaded: false }
+  const withShape = (nodeIds: string[]) => state({ nodeIds, node: (id) => ({ s: shape, p: postit, d: doc })[id as 's' | 'p' | 'd'] })
+  expect(enterCommand(key({}), withShape(['s']))).toEqual({ type: 'EDIT_SHAPE', id: 's' })
+  expect(enterCommand(key({}), withShape(['s', 'p']))).toBeNull()
+  expect(doubleClickAction({ onChrome: false, nodeId: 's', onDocHeader: false }, { ...withShape([]), tool: 'pointer' })).toEqual({ type: 'EDIT_SHAPE', id: 's' })
+})
+
 test('Enter ignores docs, multi-selection, controls, repeats and modifiers', () => {
   expect(enterCommand(key({}), state({ nodeIds: ['d'] }))).toBeNull()
   expect(enterCommand(key({}), state({ nodeIds: ['p', 'd'] }))).toBeNull()

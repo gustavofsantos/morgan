@@ -2,8 +2,8 @@
 // them, and the board's title. An external store for `useSyncExternalStore`: the snapshot is rebuilt
 // once per scene change, lazily, and unchanged records keep their node objects, so a memoized
 // NodeView of an untouched node does not re-render.
-import type { BoardConnection, BoardNode } from './model'
-import { sceneConnections, sceneNodes, type NodeCache } from './scene/adapter'
+import type { BoardConnection, BoardNode, BoardShape } from './model'
+import { byDrawingOrder, sceneConnections, sceneNodes, sceneShapes, type NodeCache, type ShapeCache } from './scene/adapter'
 import type { SceneStore } from './scene/store'
 
 export type BoardView = {
@@ -11,8 +11,14 @@ export type BoardView = {
   readonly edges: readonly BoardConnection[]
   /** The board record's title; empty when it has none. */
   readonly title: string
+  /** The shapes (#155) in drawing order: drawn on the canvas, never mounted. */
+  readonly shapes: readonly BoardShape[]
+  /** Nodes and shapes together in drawing order: what can be selected, moved and resized. */
+  readonly items: readonly BoardNode[]
   /** A visible node by id. */
   node: (id: string) => BoardNode | undefined
+  /** A visible node or shape by id. */
+  item: (id: string) => BoardNode | undefined
 }
 
 export type BoardViewStore = {
@@ -20,21 +26,28 @@ export type BoardViewStore = {
   getSnapshot: () => BoardView
 }
 
-function buildView(scene: SceneStore, boardId: string, cache: NodeCache): BoardView {
+type Caches = { nodes: NodeCache; shapes: ShapeCache }
+
+function buildView(scene: SceneStore, boardId: string, caches: Caches): BoardView {
   const records = scene.records()
-  const nodes = sceneNodes(records, cache)
+  const nodes = sceneNodes(records, caches.nodes)
+  const shapes = sceneShapes(records, caches.shapes)
   const byId = new Map(nodes.map((node) => [node.id, node]))
+  const itemsById = new Map<string, BoardNode>([...byId, ...shapes.map((shape): [string, BoardNode] => [shape.id, shape])])
   const title = scene.get(boardId)?.fields.title
   return {
     nodes,
+    shapes,
+    items: shapes.length === 0 ? nodes : [...nodes, ...shapes].toSorted(byDrawingOrder),
     edges: sceneConnections(records, nodes),
     title: typeof title === 'string' ? title : '',
     node: (id) => byId.get(id),
+    item: (id) => itemsById.get(id),
   }
 }
 
 export function createBoardView(scene: SceneStore, boardId: string): BoardViewStore {
-  const cache: NodeCache = new WeakMap()
+  const caches: Caches = { nodes: new WeakMap(), shapes: new WeakMap() }
   const listeners = new Set<() => void>()
   let view: BoardView | null = null
   scene.subscribeAll(() => {
@@ -49,7 +62,7 @@ export function createBoardView(scene: SceneStore, boardId: string): BoardViewSt
       }
     },
     getSnapshot() {
-      view ??= buildView(scene, boardId, cache)
+      view ??= buildView(scene, boardId, caches)
       return view
     },
   }

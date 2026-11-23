@@ -13,6 +13,25 @@
   --postit-bg: #fff4c2;
   --postit-border: #e8d98a;
   --postit-fg: #3f3f2a;
+  /* Shape palette (#155), docs/design.md "Shape palette": a fill tint and a stroke per name. */
+  --shape-neutral-fill: #ffffff;
+  --shape-neutral-stroke: #52525b;
+  --shape-grey-fill: #f1f1ee;
+  --shape-grey-stroke: #a1a1a6;
+  --shape-blue-fill: #eef2fd;
+  --shape-blue-stroke: #2f5bea;
+  --shape-teal-fill: #e3f3f0;
+  --shape-teal-stroke: #0f766e;
+  --shape-green-fill: #e6f4e7;
+  --shape-green-stroke: #2f7d32;
+  --shape-yellow-fill: #fff4c2;
+  --shape-yellow-stroke: #b8a22e;
+  --shape-orange-fill: #fdebe0;
+  --shape-orange-stroke: #c2410c;
+  --shape-red-fill: #fce8e6;
+  --shape-red-stroke: #b42318;
+  --shape-purple-fill: #f0eafb;
+  --shape-purple-stroke: #6d3fc7;
   position: fixed;
   inset: 0;
   overflow: hidden;
