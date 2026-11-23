@@ -19,7 +19,16 @@ export type OpenBoard = {
   rejections: Rejections
 }
 
-export type OpenBoardInput = { replicas: BoardReplicas; records: RecordSnapshot; cursor: number }
+export type OpenBoardInput = {
+  replicas: BoardReplicas
+  records: RecordSnapshot
+  cursor: number
+  /** An earlier version (#154): nothing it shows is saved, and every board edit is refused. */
+  readOnly?: boolean
+}
+
+/** Why an edit on an earlier version is refused. */
+export const READ_ONLY_MESSAGE = 'This is an earlier version of the board. Go back to now to edit it.'
 
 /** Sends every unacknowledged content change in one call, so the core stores them in one transaction. */
 async function saveContents(replicas: BoardReplicas): Promise<void> {
@@ -49,13 +58,14 @@ function createRejections(): Rejections & { set: (message: string) => void } {
 }
 
 /** Builds an open board over loaded content replicas and the board's records at `cursor`. */
-export function createOpenBoard({ replicas, records, cursor }: OpenBoardInput): OpenBoard {
+export function createOpenBoard({ replicas, records, cursor, readOnly = false }: OpenBoardInput): OpenBoard {
   const id = replicas.snapshot().id
   const rejections = createRejections()
-  const saves = createSaveQueue({
-    saveContents: () => saveContents(replicas),
-    writeBatch: (batch) => writeBoardOps(id, batch.batchId, batch.ops),
-  })
+  const saves = createSaveQueue(
+    readOnly
+      ? { saveContents: () => Promise.resolve(), writeBatch: () => Promise.reject(new Error(READ_ONLY_MESSAGE)) }
+      : { saveContents: () => saveContents(replicas), writeBatch: (batch) => writeBoardOps(id, batch.batchId, batch.ops) },
+  )
   const scene = createSceneStore({
     // A batch the core takes clears the notice about an earlier refused one.
     write: (batch) => saves.writeBatch(batch).then(() => rejections.set('')),

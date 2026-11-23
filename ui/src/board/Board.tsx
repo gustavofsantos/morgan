@@ -1,6 +1,7 @@
 import { useActorRef, useSelector } from '@xstate/react'
-import { useCallback, useMemo, useSyncExternalStore, type ComponentProps } from 'react'
-import { LocatorContext, type BoardLocator } from './locate'
+import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from 'react'
+import { LocatorContext } from './locate'
+import { useBoardLocator } from './useBoardLocator'
 import { ConnectionLayer } from './ConnectionLayer'
 import { connectionsMachine } from './connections'
 import { selectionMachine } from './selection'
@@ -21,7 +22,7 @@ import { edgeSelectCommand } from './commandRules'
 import { focusMachine } from './focus'
 import { contextMenuMachine, type MenuAction } from './contextMenu'
 import { ContextMenu } from './ContextMenu'
-import { FocusPanel } from './FocusPanel'
+import { LiveFocusPanel } from './LiveFocusPanel'
 import './board.css'
 
 function selectCommentTarget() {
@@ -31,12 +32,21 @@ function selectCommentTarget() {
 /** Default for `onSwitchBoard`: without a loader, switching does nothing. */
 const keepBoard = () => undefined
 
+/** Listens to the board's own keys on the window until stopped. */
+function listenKeys(onKey: (event: KeyboardEvent) => void): () => void {
+  window.addEventListener('keydown', onKey)
+  return () => window.removeEventListener('keydown', onKey)
+}
+
 export function Board({
   board,
   grid = true,
   onSwitchBoard = keepBoard,
   onGoHome,
   notice = '',
+  readOnly = false,
+  history,
+  banner,
 }: {
   /** The open board: records in its scene store, content docs in its replicas. */
   board: OpenBoard
@@ -47,6 +57,12 @@ export function Board({
   onGoHome?: (() => void) | undefined
   /** Why the last switch did not happen. */
   notice?: string
+  /** An earlier version (#154): pan and zoom only; nothing on it can be created, moved or edited. */
+  readOnly?: boolean
+  /** The History chip and its panel, after the board title. */
+  history?: ReactNode
+  /** Shown in place of the toolbar on an earlier version. */
+  banner?: ReactNode
 }) {
   const { id: boardId, replicas } = board
   // The board re-renders on a scene change; a node whose record did not change keeps its object, so its memoized view does not.
@@ -98,24 +114,7 @@ export function Board({
     focus.send({ type: 'CLOSE' })
     if (id) document.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(id)}"]`)?.focus()
   }
-  const locate = useCallback((node: { x: number; y: number; w: number; h: number }) => {
-    const boardElement = document.querySelector<HTMLElement>('.board')
-    const view = actor.getSnapshot().context.view
-    actor.send({ type: 'SET_VIEW', view: { ...view, x: (boardElement?.clientWidth ?? 0) / 2 - (node.x + node.w / 2) * view.scale, y: (boardElement?.clientHeight ?? 0) / 2 - (node.y + node.h / 2) * view.scale } })
-    if (focus.getSnapshot().context.fullscreen) focus.send({ type: 'FULLSCREEN' })
-  }, [actor, focus])
-  // The Changes tab asks the board to show a node: centre the view on it and flash it once.
-  const locator = useMemo<BoardLocator>(() => ({
-    boardId,
-    locate: (nodeId: string) => {
-      const node = board.view.getSnapshot().node(nodeId)
-      if (!node) return
-      locate(node)
-      const element = document.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(nodeId)}"]`)
-      element?.setAttribute('data-located', '')
-      window.setTimeout(() => element?.removeAttribute('data-located'), 1600)
-    },
-  }), [boardId, board, locate])
+  const { locate, locator } = useBoardLocator({ board, actor, focus })
   const boardRef = useElementBinding((main) => {
     const onKey = (event: KeyboardEvent) => {
       const state = focus.getSnapshot().context
@@ -153,8 +152,8 @@ export function Board({
         }
       }
     }
-    window.addEventListener('keydown', onKey)
-    const stops = [() => window.removeEventListener('keydown', onKey), renderer.mount(main, { selectEdge, locator }), bindViewport(main, machines), bindPlacement(machines), bindCommandKeys(machines)]
+    const editing = readOnly ? [] : [listenKeys(onKey), bindPlacement(machines), bindCommandKeys(machines)]
+    const stops = [renderer.mount(main, { selectEdge, locator }), bindViewport(main, machines), ...editing]
     return () => stops.forEach((stop) => stop())
   })
   return (
@@ -164,6 +163,7 @@ export function Board({
       className="board"
       data-grid={grid ? undefined : 'off'}
       data-focus-open={!!focusedNode || undefined}
+      data-readonly={readOnly || undefined}
       aria-label={title}
       onPointerDownCapture={(event) => {
         const active = document.activeElement
@@ -172,14 +172,14 @@ export function Board({
           selection.send({ type: 'FINISH_EDIT' })
         }
       }}
-      {...boardMouseHandlers({ machines, focus, menu, openFocus })}
+      {...(readOnly ? {} : boardMouseHandlers({ machines, focus, menu, openFocus }))}
     >
       <div className="board__world">
         <ConnectionLayer actor={connections} nodes={nodes} edges={edges} board={board} selectEdge={selectEdge} />
       </div>
       <BoardIndex nodes={nodes} edges={edges} replicas={replicas} selectedIds={selectedIds} connections={connections} selectEdge={selectEdge} />
       {nodes.length === 0 && <p className="board__empty">Empty board. Press D for a document or N for a post-it.</p>}
-      <BoardSwitcher currentId={boardId} title={title} onOpen={onSwitchBoard} onHome={onGoHome} extra={<RemovedList key={boardId} boardId={boardId} />} />
+      <BoardSwitcher currentId={boardId} title={title} onOpen={onSwitchBoard} onHome={onGoHome} extra={<>{history}{readOnly ? null : <RemovedList key={boardId} boardId={boardId} />}</>} />
       {toast ? (
         <div className="board__chip board__toast" role="status" data-board-chrome>
           {toast}
@@ -207,15 +207,9 @@ export function Board({
         />
       )}
       <ZoomLabel actor={actor} />
-      <Toolbar actor={actor} selectComment={focusedNode ? selectCommentTarget : undefined} />
+      {readOnly ? banner : <Toolbar actor={actor} selectComment={focusedNode ? selectCommentTarget : undefined} />}
     </main>
     {focusedNode && <LiveFocusPanel key={focusedNode.id} node={focusedNode} nodes={nodes} edges={edges} replicas={replicas} fullscreen={focusState.fullscreen} animate={focusState.animate} initialDraft={focusState.comment} close={closeFocus} toggleFullscreen={() => focus.send({ type: 'FULLSCREEN' })} locate={locate} />}
     </LocatorContext.Provider>
   )
-}
-
-function LiveFocusPanel(props: Omit<ComponentProps<typeof FocusPanel>, 'content' | 'contents'>) {
-  const contents = useSyncExternalStore(props.replicas.subscribe, () => props.replicas.snapshot().contents)
-  const content = contents.get(props.node.contentId)
-  return <FocusPanel {...props} content={content} contents={contents} />
 }

@@ -11,6 +11,7 @@ import type { ActiveWriter, BlockConflict } from '../session/changesCore'
 import type { KnowledgeItem, KnowledgeQuery } from '../knowledge/knowledgeCore'
 import type { SettingsState, SettingsUpdate } from '../settings/core'
 import type { TagNode, TagRef, TaggedItem } from '../tags/core'
+import { historyPage, restorePatches, RESTORE_MESSAGE } from './fakeHistory'
 
 export type Unsubscribe = () => void
 
@@ -32,12 +33,16 @@ export type FakeCoreSeed = {
   conflicts?: BlockConflict[]
   /** Op-log boards: each board's records before any op (as of seq 0). Ops written later are kept in `boardOps`. */
   boardRecords?: Record<string, RecordSnapshot>
+  /** Ops already in the log (history), in seq order; later writes continue after the last seq. */
+  boardOps?: StoredOp[]
+  /** Content docs `open_board_records` sends with a board: doc id to its base64 Automerge save. */
+  contents?: Record<string, string>
 }
 
 /** An op as the fake core stores it: the wire op, plus the board it belongs to. */
-type StoredOp = Op & { boardId: string }
+export type StoredOp = Op & { boardId: string }
 
-type Store = Required<FakeCoreSeed> & { changeSeq: number; boardOps: StoredOp[] }
+type Store = Required<FakeCoreSeed> & { changeSeq: number }
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -100,16 +105,24 @@ export function sampleSeed(now = Date.now()): Required<FakeCoreSeed> {
     conflicts: [],
     sessions: [],
     boardRecords: {},
+    boardOps: [],
+    contents: {},
   }
 }
 
 const clone = <T>(value: T): T => structuredClone(value)
 
-let store: Store = { ...clone(sampleSeed()), changeSeq: 1, boardOps: [] }
+let store: Store = { ...clone(sampleSeed()), changeSeq: 1 }
 
 /** Starts the next story from the sample library, with `seed` replacing the parts it names. */
 export function resetFakeCore(seed: FakeCoreSeed = {}): void {
-  store = { ...clone(sampleSeed()), ...clone(seed), changeSeq: 1, boardOps: [] }
+  const boardOps = clone(seed.boardOps ?? [])
+  store = { ...clone(sampleSeed()), ...clone(seed), boardOps, changeSeq: Math.max(1, ...boardOps.map((op) => op.seq)) }
+}
+
+/** Content docs for `open_board_records`, for a story whose loader builds them (they need the Automerge WASM). */
+export function seedFakeContents(contents: Record<string, string>): void {
+  store.contents = contents
 }
 
 const touch = () => { store.changeSeq += 1 }
@@ -135,17 +148,17 @@ function applyToRecords(records: RecordSnapshot, op: Pick<Op, 'recordId' | 'reco
 /** A board's records as `open_board_records` returns them; content docs are not faked. */
 function openRecords(boardId: string, atSeq?: number) {
   const seq = atSeq ?? store.changeSeq
-  return { boardId, records: recordsAt(boardId, seq), contents: {}, cursor: seq }
+  return { boardId, records: recordsAt(boardId, seq), contents: store.contents, cursor: seq }
 }
 
 /** Writes a batch as one op per record patch, `prev` taken from the records as they stand (the core's rule). */
-function writeBatch(boardId: string, batchId: string, patches: Patch[]): { seqFirst: number; seqLast: number } {
+function writeBatch(boardId: string, batchId: string, patches: Patch[], message: string | null = null): { seqFirst: number; seqLast: number } {
   const current = recordsAt(boardId)
   const seqFirst = store.changeSeq + 1
   for (const patch of patches) {
     const prev = Object.fromEntries(Object.keys(patch.set).map((field) => [field, current[patch.recordId]?.[field] ?? null]))
     touch()
-    const op: StoredOp = { boardId, seq: store.changeSeq, recordId: patch.recordId, recordType: patch.recordType, set: patch.set, prev, batchId, actor: 'w-maya', message: null, ts: Date.now() }
+    const op: StoredOp = { boardId, seq: store.changeSeq, recordId: patch.recordId, recordType: patch.recordType, set: patch.set, prev, batchId, actor: 'w-maya', message, ts: Date.now() }
     store.boardOps.push(op)
     applyToRecords(current, op)
   }
@@ -259,6 +272,12 @@ const handlers: Record<string, Handler> = {
   // The launch board: the first board listed.
   open_default_board: () => openRecords(board(store.boards[0]?.board_id ?? '').board_id),
   write_board_ops: ({ boardId, batchId, ops }) => writeBatch(text(boardId), text(batchId), ops as Patch[]),
+  board_history: ({ boardId, before }) =>
+    historyPage(store.boardOps.filter((op) => op.boardId === text(boardId)), { before: before == null ? undefined : Number(before), sessions: store.sessions }),
+  restore_board_version: ({ boardId, atSeq }) => {
+    const patches = restorePatches(recordsAt(text(boardId), Number(atSeq)), recordsAt(text(boardId)), Date.now())
+    return patches.length === 0 ? null : writeBatch(text(boardId), crypto.randomUUID(), patches, `${RESTORE_MESSAGE}${Number(atSeq)}`)
+  },
   read_doc_presence: () => [],
   publish_doc_presence: () => null,
   // Tags

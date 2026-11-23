@@ -193,14 +193,14 @@
         "import/max-dependencies": [
           "error",
           {
-            "max": 27,
+            "max": 24,
             "ignoreTypeImports": true
           }
         ],
         "max-lines": [
           "error",
           {
-            "max": 264,
+            "max": 198,
             "skipBlankLines": true,
             "skipComments": true
           }
@@ -208,7 +208,7 @@
         "max-lines-per-function": [
           "error",
           {
-            "max": 226,
+            "max": 164,
             "skipBlankLines": true,
             "skipComments": true,
             "IIFEs": true

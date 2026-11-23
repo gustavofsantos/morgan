@@ -13,6 +13,13 @@ export async function openBoardScene(boardId: string | null): Promise<OpenBoard>
   return createOpenBoard({ replicas, records: opened.records, cursor: opened.cursor })
 }
 
+/** Opens the board as it was at `atSeq`, read-only (#154). It is never polled or saved. */
+export async function openBoardVersion(boardId: string, atSeq: number): Promise<OpenBoard> {
+  const opened = await openBoardRecords(boardId, atSeq)
+  const replicas = await loadReplicas(opened.boardId, opened.contents)
+  return createOpenBoard({ replicas, records: opened.records, cursor: opened.cursor, readOnly: true })
+}
+
 /** One poll: applies the content changes and ops written since the board's cursor. Throws when the core is unreachable; the cursor stays put. */
 export async function pollBoardScene(board: OpenBoard): Promise<void> {
   const update = await pollBoardChanges(board.id, board.scene.cursor)

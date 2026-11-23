@@ -271,6 +271,19 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   from this board" (360 px panel like the board switcher): each removed note or document with its
   kind and a `Restore` button; "Nothing removed." when empty. Duplicate copies a board's notes and
   shares its documents; only documents can be placed on another board.
+- **History (#154):** a "History" chip after the board title (before "Removed") opens "History", a
+  360 px panel like "Removed": batches newest first under day headings (11 px `fg-muted`: "Today",
+  "Yesterday", "Sat, Nov 21"), each row a 32 px button with the time in JetBrains Mono 12 px `fg-muted`
+  and "<writer> <summary>" ("You moved 12 items", "Librarian added 4 shapes", "Claude Code moved 1
+  item"); "Older" loads the next page; "No history yet." when empty; a footer in 12 px `fg-muted` says
+  that restoring puts back the board, not the text inside documents and notes. Picking a row shows the
+  board as it was then, read-only: same view, no toolbar and no "Removed" chip, components take no
+  pointer input, pan and zoom still work. The picked row has an `accent` outline on `accent-wash`. In the
+  toolbar's place, a 48 px bar reads "Viewing Today 14:32" with "Back to now" and "Restore this version"
+  (`accent` text and border). Closing the panel also goes back to now. Restoring writes one batch, shows
+  the live board again, and puts "Version restored." with "Undo restore" at the top of the panel.
+  Stories: Board/History (closed, open, empty, viewing, restored) and Board/History panel (loading,
+  failed).
 - **Table:** a native grid with 1 px `border` rules, muted 11 px column headings, and editable 13 px
   cells. The toolbar adds a column or row. Each row has Move up, Move down, and Archive controls.
   An empty table tells the user to add a column or row. Focused cells use a 2 px `accent` outline.

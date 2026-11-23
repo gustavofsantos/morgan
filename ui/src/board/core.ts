@@ -46,3 +46,15 @@ export type RemovedItem = { node_id: string; content_id: string; kind: 'doc' | '
 export const removedItems = (boardId: string) => invokeCore<RemovedItem[]>('removed_items', { boardId })
 /** Puts a removed node back; a note's content comes back with it. The board poll shows it. */
 export const restoreNode = (boardId: string, nodeId: string) => invokeCore<void>('restore_node', { boardId, nodeId })
+
+/** Who wrote a history batch: the person ("You"), an agent (a session's title, "Claude Code") or the import ("Morgan"). */
+export type HistoryWriter = { kind: 'person' | 'agent' | 'import'; name: string; sessionId: string | null; turn: number | null }
+/** One batch of a board's history (`board_history`; `board.history` in MCP). `seqLast` is the board right after it. */
+export type HistoryEntry = { batchId: string; seqFirst: number; seqLast: number; ts: number; writer: HistoryWriter; summary: string; ops: number }
+export type HistoryPage = { entries: HistoryEntry[]; nextBefore: number | null }
+/** The board's batches before `before` (all when omitted), newest first. */
+export const boardHistory = (boardId: string, before?: number) =>
+  invokeCore<HistoryPage>('board_history', before === undefined ? { boardId, limit: null, before: null } : { boardId, limit: null, before })
+/** Restores the board to how it was at `atSeq` as one new batch; null when it already matches. The board poll shows the result. */
+export const restoreBoardVersion = (boardId: string, atSeq: number) =>
+  invokeCore<{ seqFirst: number; seqLast: number } | null>('restore_board_version', { boardId, atSeq })

@@ -496,3 +496,47 @@ button.board__title:focus-visible { outline: 2px solid var(--accent); outline-of
 .conflict-versions dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .conflict-empty { color: #52525b; font-style: italic; }
 .conflict-error { margin: 0; color: #9a3412; font-size: 12px; }
+/* History (#154): the chip after the title, its list, and the bar over an earlier version. */
+.board__history-chip { cursor: pointer; font: inherit; color: var(--node-muted); }
+.board__history-chip:focus-visible { outline: 2px solid var(--board-accent); outline-offset: 2px; }
+.board-history {
+  position: absolute;
+  top: 72px;
+  left: 24px;
+  width: min(360px, calc(100vw - 48px));
+  max-height: 60vh;
+  overflow: auto;
+  padding: 8px;
+  background: var(--node-bg);
+  border: 1px solid var(--node-border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  font-size: 13px;
+}
+.board-history__heading, .board-history__day { margin: 4px 8px 4px; color: var(--node-muted); font-size: 11px; font-weight: 600; }
+.board-history__day { margin-top: 10px; font-weight: 500; }
+.board-history__empty, .board-history__note { margin: 4px 8px 8px; color: var(--node-muted); }
+.board-history__note { margin-top: 10px; font-size: 12px; }
+.board-history ul { list-style: none; margin: 0; padding: 0; }
+.board-history li button {
+  display: flex; align-items: baseline; gap: 10px; width: 100%; min-height: 32px; padding: 4px 8px;
+  border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.board-history li button:hover { background: var(--board-accent-wash); }
+.board-history li button[aria-current='true'] { background: var(--board-accent-wash); box-shadow: inset 0 0 0 1px var(--board-accent); }
+.board-history li button:focus-visible, .board-history__more:focus-visible, .board-version button:focus-visible { outline: 2px solid var(--board-accent); outline-offset: 2px; }
+.board-history li button:disabled { opacity: 0.5; cursor: default; }
+.board-history__time { flex: none; color: var(--node-muted); font: 12px 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.board-history__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-history__more, .board-history__restored button, .board-version button {
+  flex: none; height: 28px; padding: 0 10px; border: 1px solid var(--node-border); border-radius: 8px;
+  background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+.board-history__more { margin: 6px 8px 0; }
+.board-history__restored { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 8px; }
+.board-history__error { margin: 6px 8px 0; color: var(--error); }
+.board-version { left: 50%; top: auto; bottom: 24px; transform: translateX(-50%); gap: 12px; height: 48px; white-space: nowrap; font-weight: 500; }
+.board-version__restore { border-color: var(--board-accent); color: var(--board-accent); }
+.board-version button:disabled { opacity: 0.5; cursor: default; }
+/* An earlier version is looked at, not edited: components on it take no pointer input. */
+.board[data-readonly] [data-node-id], .board[data-readonly] [data-edge-chip] { pointer-events: none; }
