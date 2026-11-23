@@ -45,6 +45,9 @@ const CONNECTOR_FIELDS: &[&str] = &[
 /// arrives with board text (#157).
 const SHAPE_FIELDS: &[&str] = &["shape", "text", "style"];
 
+/// Rich text, font size, alignment, and whether the width is set (#157, rules in board_text.rs).
+const TEXT_FIELDS: &[&str] = &["blocks", "size", "align", "wrap"];
+
 /// Whether this build knows the record type. Ops on other types are skipped on read.
 pub fn type_is_known(record_type: &str) -> bool {
     matches!(
@@ -60,7 +63,8 @@ pub fn field_is_known(record_type: &str, field: &str) -> bool {
         "node" => NODE_FIELDS,
         "connector" => CONNECTOR_FIELDS,
         "shape" => SHAPE_FIELDS,
-        "text" | "frame" | "group" => &[],
+        "text" => TEXT_FIELDS,
+        "frame" | "group" => &[],
         _ => return false,
     };
     COMMON_FIELDS.contains(&field) || specific.contains(&field)

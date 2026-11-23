@@ -12,8 +12,8 @@ use super::{OpInput, snapshot, validate, write};
 use crate::board::{Content, NodeKind, new_id, now_ms};
 use crate::components::{ContentSource, CopyMode, component};
 use crate::fractional::key_between;
-use crate::shapes;
 use crate::{Appended, Error, Result, Store, append_changes};
+use crate::{board_text, shapes};
 
 /// One item to create. A `node` without `content_id` gets new content of its `kind`, with `text`
 /// as the document title or the post-it text.
@@ -143,20 +143,32 @@ impl Build<'_> {
     fn op(&mut self, index: usize, item: &NewItem) -> Result<OpInput> {
         let record_type = item.record_type.as_str();
         let new_content = record_type == "node" && !item.fields.contains_key("content_id");
-        let own_text = record_type == "shape";
-        if item.text.is_some() && !new_content && !own_text {
+        let own_text = match record_type {
+            "shape" => Some("text"),
+            "text" => Some("blocks"),
+            _ => None,
+        };
+        if item.text.is_some() && !new_content && own_text.is_none() {
             return Err(invalid(
                 index,
                 "text",
-                "is only for a node with new content or a shape",
+                "is only for a node with new content, a shape or a text item",
             ));
         }
         let mut set = item.fields.clone();
-        if own_text && let Some(text) = &item.text {
-            if set.contains_key("text") {
-                return Err(invalid(index, "text", "is given twice: once in fields"));
+        if let (Some(field), Some(text)) = (own_text, &item.text) {
+            if set.contains_key(field) {
+                return Err(invalid(
+                    index,
+                    "text",
+                    format!("is given twice: once as {field} in fields"),
+                ));
             }
-            set.insert("text".to_owned(), json!(text));
+            let value = match record_type {
+                "text" => board_text::blocks_from_plain(text),
+                _ => json!(text),
+            };
+            set.insert(field.to_owned(), value);
         }
         validate::check_new(record_type, &set, new_content).map_err(field_error(index))?;
         for end in ["from", "to"] {
@@ -169,6 +181,9 @@ impl Build<'_> {
         }
         if record_type == "shape" {
             shape_defaults(&mut set);
+        }
+        if record_type == "text" {
+            text_defaults(&mut set);
         }
         if !set.contains_key("z") && record_type != "connector" {
             let z = key_between(self.z.as_deref(), None).unwrap_or_else(|| "a0".to_owned());
@@ -228,6 +243,16 @@ fn shape_defaults(set: &mut Map<String, Value>) {
         set.entry("w").or_insert(json!(spec.width));
         set.entry("h").or_insert(json!(spec.height));
     }
+}
+
+/// New text: a given width wraps it; its first box is estimated until the UI measures it.
+fn text_defaults(set: &mut Map<String, Value>) {
+    if set.contains_key("w") {
+        set.entry("wrap").or_insert(json!(true));
+    }
+    let (w, h) = board_text::estimated_size(set);
+    set.entry("w").or_insert(json!(w));
+    set.entry("h").or_insert(json!(h));
 }
 
 /// The kind of a node whose content Morgan creates: the one named, a document when none is.

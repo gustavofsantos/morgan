@@ -17,6 +17,7 @@ pub mod blobs;
 pub mod blocks;
 pub mod board;
 pub mod board_log;
+pub mod board_text;
 pub mod boards;
 pub mod changes;
 pub mod components;

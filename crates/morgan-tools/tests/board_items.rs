@@ -630,3 +630,133 @@ fn a_connector_with_a_bad_end_routing_arrow_or_style_is_refused() {
     );
     assert_eq!(fx.ops(), before, "a refused call writes nothing");
 }
+
+fn text_item(fx: &mut Fixture) -> Value {
+    let read = fx.call("board.read", json!({})).unwrap();
+    read["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["type"] == "text")
+        .cloned()
+        .expect("a text item")
+}
+
+#[test]
+fn a_text_item_takes_plain_or_rich_text_and_reads_back_as_plain_text() {
+    let mut fx = Fixture::new();
+    let id = fx
+        .call(
+            "board.items.create",
+            json!({ "items": [{ "type": "text", "fields": { "x": 0, "y": -200, "size": 32 }, "text": "Summer sale\nStarts Friday" }] }),
+        )
+        .unwrap()["ids"][0]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let item = text_item(&mut fx);
+    assert_eq!(item["text"], "Summer sale\nStarts Friday");
+    assert_eq!(
+        item["fields"]["blocks"][1],
+        json!({ "type": "paragraph", "runs": [{ "text": "Starts Friday" }] })
+    );
+    assert!(item["fields"].get("wrap").is_none(), "no width: it grows");
+    let (w, h) = (
+        item["fields"]["w"].as_f64().unwrap(),
+        item["fields"]["h"].as_f64().unwrap(),
+    );
+    assert!(w > 100.0 && h > 64.0, "{w} x {h}");
+    // Rich text with a width: it wraps there.
+    let blocks = json!([
+        { "type": "paragraph", "runs": [
+            { "text": "20% off", "marks": ["bold", { "color": "red" }] },
+            { "text": " for members, see ", "marks": [] },
+            { "text": "the rules", "marks": [{ "link": "https://example.com/rules" }] }
+        ] },
+        { "type": "check", "checked": true, "runs": [{ "text": "Banner", "marks": ["strike"] }] },
+        { "type": "bullet", "runs": [] }
+    ]);
+    fx.call(
+        "board.items.update",
+        json!({ "updates": [{ "id": id, "fields": { "blocks": blocks, "align": "center", "w": 240, "wrap": true } }] }),
+    )
+    .unwrap();
+    let item = text_item(&mut fx);
+    assert_eq!(item["text"], "20% off for members, see the rules\nBanner\n");
+    assert_eq!(item["fields"]["align"], "center");
+}
+
+#[test]
+fn a_text_item_with_bad_blocks_size_or_align_is_refused() {
+    let mut fx = Fixture::new();
+    let before = fx.ops();
+    let refused = |fx: &mut Fixture, fields: Value, expect: &str| {
+        let error = fx
+            .call(
+                "board.items.create",
+                json!({ "items": [{ "type": "text", "fields": fields }] }),
+            )
+            .unwrap_err();
+        assert!(error.message().contains(expect), "{}", error.message());
+    };
+    let run =
+        |marks: Value| json!([{ "type": "paragraph", "runs": [{ "text": "Hi", "marks": marks }] }]);
+    refused(&mut fx, json!({ "x": 0, "y": 0 }), "item 0: blocks");
+    refused(
+        &mut fx,
+        json!({ "x": 0, "y": 0, "blocks": [] }),
+        "1 to 500 blocks",
+    );
+    refused(
+        &mut fx,
+        json!({ "x": 0, "y": 0, "blocks": [{ "type": "heading", "runs": [] }] }),
+        "block 0: a block type must be one of",
+    );
+    refused(
+        &mut fx,
+        json!({ "x": 0, "y": 0, "blocks": [{ "type": "paragraph", "checked": true, "runs": [] }] }),
+        "checked is a true or false on a check block",
+    );
+    refused(
+        &mut fx,
+        json!({ "x": 0, "y": 0, "blocks": run(json!(["underline"])) }),
+        "a mark must be one of",
+    );
+    refused(
+        &mut fx,
+        json!({ "x": 0, "y": 0, "blocks": run(json!([{ "link": "javascript:alert(1)" }])) }),
+        "a link must be an http",
+    );
+    refused(
+        &mut fx,
+        json!({ "x": 0, "y": 0, "blocks": run(json!([{ "color": "pink" }])) }),
+        "color must be one of",
+    );
+    refused(
+        &mut fx,
+        json!({ "x": 0, "y": 0, "blocks": [{ "type": "paragraph", "runs": [{ "words": "Hi" }] }] }),
+        "a run needs its text",
+    );
+    refused(
+        &mut fx,
+        json!({ "x": 0, "y": 0, "blocks": run(json!([])), "size": 2 }),
+        "size must be from",
+    );
+    refused(
+        &mut fx,
+        json!({ "x": 0, "y": 0, "blocks": run(json!([])), "align": "justify" }),
+        "align must be one of",
+    );
+    let twice = fx
+        .call(
+            "board.items.create",
+            json!({ "items": [{ "type": "text", "fields": { "x": 0, "y": 0, "blocks": run(json!([])) }, "text": "Hi" }] }),
+        )
+        .unwrap_err();
+    assert!(
+        twice.message().contains("given twice"),
+        "{}",
+        twice.message()
+    );
+    assert_eq!(fx.ops(), before, "a refused call writes nothing");
+}

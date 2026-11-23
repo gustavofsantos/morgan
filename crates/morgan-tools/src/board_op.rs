@@ -4,6 +4,7 @@
 
 use morgan_core::board_log::region::{Area, bounds};
 use morgan_core::board_log::{ItemUpdate, NewItem, Record};
+use morgan_core::board_text::plain_text;
 use rmcp::schemars;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -21,6 +22,9 @@ pub(crate) struct ItemView {
     #[serde(rename = "type")]
     pub item_type: String,
     pub fields: Map<String, Value>,
+    /// A text item's words as plain text, one line per block (its `blocks` hold the formatting).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
 }
 
 /// What an op-log board holds in the read area, split the way `board.read` reports it.
@@ -70,6 +74,8 @@ pub(crate) fn read(
             item_type => read.items.push(ItemView {
                 id,
                 item_type: item_type.to_owned(),
+                text: (item_type == "text")
+                    .then(|| record.get("blocks").map(plain_text).unwrap_or_default()),
                 fields: record,
             }),
         }

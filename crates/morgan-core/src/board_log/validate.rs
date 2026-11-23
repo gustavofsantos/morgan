@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 
 use super::resolve::field_is_known;
 use crate::fractional::is_order_key;
-use crate::{connectors, shapes};
+use crate::{board_text, connectors, shapes};
 
 /// The item types the tools create. `board` is written by the `boards.*` tools instead.
 pub const ITEM_TYPES: &[&str] = &["node", "connector", "shape", "text", "frame", "group"];
@@ -62,6 +62,8 @@ pub(crate) fn check_new(
         "node" => &["content_id", "x", "y"],
         // A shape's type and size default from the shape table.
         "shape" => &["x", "y"],
+        // Text grows with its words unless a width is given (#157).
+        "text" => &["x", "y", "blocks"],
         _ => &["x", "y", "w", "h"],
     };
     if let Some(missing) = required.iter().find(|field| !fields.contains_key(**field)) {
@@ -131,9 +133,12 @@ fn check_value(record_type: &str, (field, value): (&str, &Value)) -> Result<(), 
             _ => {}
         }
     }
-    if record_type == "connector"
-        && let Some(checked) = connectors::check_field(field, value)
-    {
+    let specific = match record_type {
+        "connector" => connectors::check_field(field, value),
+        "text" => board_text::check_field(field, value),
+        _ => None,
+    };
+    if let Some(checked) = specific {
         return checked;
     }
     check_common(field, value).map_err(str::to_owned)
