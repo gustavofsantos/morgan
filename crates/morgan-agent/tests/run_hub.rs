@@ -203,11 +203,16 @@ fn agent_errors_become_a_message_and_a_provider_kind() {
     ));
     assert!(matches!(
         SessionEvent::from(AgentEvent::Error(RunError::TokenLimit(5))),
-        SessionEvent::Error { kind: Some(ErrorKind::Run(RunErrorKind::Budget)), .. }
+        SessionEvent::Error {
+            kind: Some(ErrorKind::Run(RunErrorKind::Budget)),
+            ..
+        }
     ));
     assert!(matches!(
         SessionEvent::from(AgentEvent::State(RunState::Paused)),
-        SessionEvent::State { state: SessionState::Paused }
+        SessionEvent::State {
+            state: SessionState::Paused
+        }
     ));
     let other: SessionEvent = AgentEvent::Error(RunError::IncompleteStream).into();
     assert!(matches!(other, SessionEvent::Error { kind: None, .. }));

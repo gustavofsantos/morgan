@@ -544,10 +544,16 @@ fn a_usage_limit_pauses_and_keeps_the_queue_for_the_next_message() {
     ]));
     runtime().block_on(async {
         let mut subscription = state.join_session(&id).unwrap();
-        state.send_session_message(id.clone(), "one".into()).unwrap();
+        state
+            .send_session_message(id.clone(), "one".into())
+            .unwrap();
         until(&mut subscription, |e| e["type"] == "text_delta").await;
-        state.send_session_message(id.clone(), "two".into()).unwrap();
-        state.send_session_message(id.clone(), "three".into()).unwrap();
+        state
+            .send_session_message(id.clone(), "two".into())
+            .unwrap();
+        state
+            .send_session_message(id.clone(), "three".into())
+            .unwrap();
         let events = until(&mut subscription, |e| state_is(e, "paused")).await;
         assert!(!types(&events).contains(&"follow_up_cancelled"));
         let error = events.iter().find(|e| e["type"] == "error").unwrap();
@@ -555,13 +561,18 @@ fn a_usage_limit_pauses_and_keeps_the_queue_for_the_next_message() {
         idle(&state).await;
         assert_eq!(state_of(&state, &id), "paused");
         let held = serde_json::to_value(&state.join_session(&id).unwrap().snapshot).unwrap();
-        assert_eq!(held["queued"], json!([
-            {"text": "two", "attachments": []},
-            {"text": "three", "attachments": []},
-        ]));
+        assert_eq!(
+            held["queued"],
+            json!([
+                {"text": "two", "attachments": []},
+                {"text": "three", "attachments": []},
+            ])
+        );
 
         // A new message resumes: the held messages first, in order, then the new one.
-        state.send_session_message(id.clone(), "four".into()).unwrap();
+        state
+            .send_session_message(id.clone(), "four".into())
+            .unwrap();
         for _ in 0..3 {
             until(&mut subscription, |e| state_is(e, "completed")).await;
         }
@@ -577,9 +588,13 @@ fn continue_after_a_pause_answers_the_transcript_then_the_held_messages() {
     let (_dir, state, id) = setup(scripted([limited(), reply("again"), reply("two")]));
     runtime().block_on(async {
         let mut subscription = state.join_session(&id).unwrap();
-        state.send_session_message(id.clone(), "one".into()).unwrap();
+        state
+            .send_session_message(id.clone(), "one".into())
+            .unwrap();
         until(&mut subscription, |e| e["type"] == "text_delta").await;
-        state.send_session_message(id.clone(), "two".into()).unwrap();
+        state
+            .send_session_message(id.clone(), "two".into())
+            .unwrap();
         until(&mut subscription, |e| state_is(e, "paused")).await;
         idle(&state).await;
 

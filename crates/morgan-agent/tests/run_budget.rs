@@ -76,8 +76,7 @@ const NO_WAIT: [Duration; 2] = [Duration::ZERO; 2];
 
 #[tokio::test]
 async fn a_run_pauses_once_it_has_spent_its_token_budget_with_every_call_answered() {
-    let mut provider =
-        ScriptedProvider::new("c", [call("a", 600), call("b", 600), call("c", 600)]);
+    let mut provider = ScriptedProvider::new("c", [call("a", 600), call("b", 600), call("c", 600)]);
     let settings = settings(Budget {
         max_requests: 300,
         max_tokens: 1_000,
@@ -101,7 +100,11 @@ async fn a_run_pauses_once_it_has_spent_its_token_budget_with_every_call_answere
         .filter(|item| matches!(item, Item::ToolResult { .. }))
         .count();
     assert_eq!(results, 2);
-    assert!(RunError::TokenLimit(1_000).to_string().contains("1000 tokens"));
+    assert!(
+        RunError::TokenLimit(1_000)
+            .to_string()
+            .contains("1000 tokens")
+    );
 }
 
 #[tokio::test]
@@ -202,7 +205,11 @@ async fn other_refusals_and_usage_limits_are_never_retried() {
         assert!(result.is_err());
         assert_eq!(provider.requests().len(), 1);
         assert_eq!(last_state(&events), Some(ended));
-        assert!(!events.iter().any(|e| matches!(e, AgentEvent::Retrying { .. })));
+        assert!(
+            !events
+                .iter()
+                .any(|e| matches!(e, AgentEvent::Retrying { .. }))
+        );
     }
 }
 
@@ -236,12 +243,7 @@ fn store() -> (tempfile::TempDir, Store) {
 async fn a_session_adds_up_its_usage_across_runs_and_keeps_it() {
     let (_dir, mut store) = store();
     let session = create_session(&mut store, "Restock plan", &settings(Budget::default())).unwrap();
-    let reply = |text: &str, input| {
-        Reply::new()
-            .text("m", text, 8)
-            .usage(input, 20)
-            .done()
-    };
+    let reply = |text: &str, input| Reply::new().text("m", text, 8).usage(input, 20).done();
     let mut totals = Vec::new();
     for (text, input) in [("First.", 1_000), ("Second.", 1_500)] {
         let mut provider = ScriptedProvider::new("c", [reply(text, input)]);
@@ -306,7 +308,10 @@ async fn a_budget_or_usage_limit_leaves_the_session_paused_and_its_history_whole
     .await;
     assert_eq!(result, Err(RunError::TurnLimit(1)));
     assert_eq!(states, [RunState::Running, RunState::Paused]);
-    assert_eq!(store.session(&session.id).unwrap().state, SessionState::Paused);
+    assert_eq!(
+        store.session(&session.id).unwrap().state,
+        SessionState::Paused
+    );
     // Continue: the stored transcript runs again with no new message, and every call is answered.
     assert_eq!(load_transcript(&store, &session.id).unwrap().len(), 3);
 
@@ -325,8 +330,14 @@ async fn a_budget_or_usage_limit_leaves_the_session_paused_and_its_history_whole
         },
     )
     .unwrap();
-    assert_eq!(*states.lock().unwrap(), [RunState::Running, RunState::Paused]);
-    assert_eq!(store.session(&session.id).unwrap().state, SessionState::Paused);
+    assert_eq!(
+        *states.lock().unwrap(),
+        [RunState::Running, RunState::Paused]
+    );
+    assert_eq!(
+        store.session(&session.id).unwrap().state,
+        SessionState::Paused
+    );
     let items = load_transcript(&store, &session.id).unwrap();
     assert!(matches!(items.last(), Some(Item::User(p)) if p.text == "Then price them"));
 }

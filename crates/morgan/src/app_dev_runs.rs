@@ -223,9 +223,10 @@ impl crate::app::runs::RunDriver for FakeDriver {
         if text.starts_with("offline:") {
             let offline = || failure(ProviderErrorKind::Retryable, "Could not reach OpenAI.");
             let refusals = (0..=FAKE_RETRY_DELAYS.len()).map(|_| offline());
-            return Ok(Box::new(
-                refusals.fold(ScriptedProvider::new("fake", []), ScriptedProvider::refusing),
-            ));
+            return Ok(Box::new(refusals.fold(
+                ScriptedProvider::new("fake", []),
+                ScriptedProvider::refusing,
+            )));
         }
         if text.starts_with("budget:") {
             return Ok(pace(echo_until_paused(), 40));

@@ -119,7 +119,10 @@ fn a_paused_session_and_its_usage_survive_a_restart() {
     drop(store);
 
     let store = Store::open(&path).unwrap();
-    assert_eq!(store.session(&session.id).unwrap().state, SessionState::Paused);
+    assert_eq!(
+        store.session(&session.id).unwrap().state,
+        SessionState::Paused
+    );
     assert_eq!(store.session_usage(&session.id).unwrap(), Some(usage));
 }
 
