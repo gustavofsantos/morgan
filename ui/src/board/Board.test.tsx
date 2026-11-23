@@ -211,6 +211,68 @@ describe('Board', () => {
     expect(screen.getByLabelText('Selection').textContent).toBe('2 items')
   })
 
+  it('draws a shape with R, types into it at once, commits on Escape as one undo step, and edits it again with Enter (#155)', () => {
+    const board = emptyBoard()
+    render(<Board board={board} />)
+    press('r')
+    const at = { pointerId: 9, button: 0, clientX: 400, clientY: 300 }
+    act(() => { fireEvent.pointerDown(main(), at) })
+    act(() => { fireEvent.pointerUp(main(), at) })
+    const [shape] = board.view.getSnapshot().shapes
+    expect(shape).toMatchObject({ shape: 'rectangle', x: 200, y: 130, w: 160, h: 100 })
+    const field = screen.getByRole('textbox', { name: 'Shape text' })
+    expect(document.activeElement).toBe(field)
+    act(() => { fireEvent.change(field, { target: { value: 'Paid?' } }) })
+    act(() => { fireEvent.keyDown(field, { key: 'Escape' }) })
+    expect(screen.queryByRole('textbox', { name: 'Shape text' })).toBeNull()
+    expect(board.scene.get(shape.id)?.fields.text).toBe('Paid?')
+    expect(screen.getByText('Rectangle: Paid?')).toBeTruthy()
+
+    press('Enter')
+    const again = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Shape text' })
+    expect(again.value).toBe('Paid?')
+    act(() => { fireEvent.change(again, { target: { value: '' } }) })
+    act(() => { fireEvent.blur(again) })
+    expect(board.scene.get(shape.id)?.fields.text).toBeUndefined()
+    board.scene.undo()
+    expect(board.scene.get(shape.id)?.fields.text).toBe('Paid?')
+    expect(board.view.getSnapshot().shapes).toHaveLength(1)
+  })
+
+  it('removes a selected shape with Delete and offers to undo it (#155)', () => {
+    const board = emptyBoard()
+    render(<Board board={board} />)
+    press('r')
+    const at = { pointerId: 9, button: 0, clientX: 400, clientY: 300 }
+    act(() => { fireEvent.pointerDown(main(), at) })
+    act(() => { fireEvent.pointerUp(main(), at) })
+    act(() => { fireEvent.keyDown(screen.getByRole('textbox', { name: 'Shape text' }), { key: 'Escape' }) })
+    press('Delete')
+    expect(board.view.getSnapshot().shapes).toHaveLength(0)
+    expect(screen.getByText('Shape removed from board')).toBeTruthy()
+    press('z', { metaKey: true })
+    expect(board.view.getSnapshot().shapes).toHaveLength(1)
+  })
+
+  it('picks a shape type from the toolbar and draws that type (#155)', () => {
+    const board = emptyBoard()
+    render(<Board board={board} />)
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Choose shape' })) })
+    act(() => { fireEvent.click(screen.getByRole('menuitemradio', { name: 'Database' })) })
+    expect(screen.queryByRole('menu', { name: 'Shapes' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Shape' }).getAttribute('aria-pressed')).toBe('true')
+    const at = { pointerId: 9, button: 0, clientX: 400, clientY: 300 }
+    act(() => { fireEvent.pointerDown(main(), at) })
+    act(() => { fireEvent.pointerUp(main(), at) })
+    expect(board.view.getSnapshot().shapes[0]).toMatchObject({ shape: 'cylinder', w: 120, h: 140 })
+    // The tool returns to the Pointer but remembers the type.
+    expect(screen.getByRole('button', { name: 'Shape' }).getAttribute('aria-pressed')).toBe('false')
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Choose shape' })) })
+    expect(screen.getByRole('menuitemradio', { name: 'Database' }).getAttribute('aria-checked')).toBe('true')
+    act(() => { fireEvent.keyDown(screen.getByRole('menu', { name: 'Shapes' }), { key: 'Escape' }) })
+    expect(screen.queryByRole('menu', { name: 'Shapes' })).toBeNull()
+  })
+
   it('deletes a note from its context menu, and Undo in the toast brings it back with its text', async () => {
     const board = emptyBoard()
     const { container } = render(<Board board={board} />)

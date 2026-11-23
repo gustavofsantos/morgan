@@ -235,7 +235,8 @@ add fields and record types; they never change the meaning of an existing field.
 | `board` (record id = board id; one per board) | `type`, `title`, `pinned`, `archived_at`, `tag_ids` (array) |
 | `node` (a component placement) | common + `kind` (`doc` \| `postit` \| `session` \| an unknown kind), `content_id`, `mode` (`minimized` \| `expanded`), `minimized_size`, `expanded_size` (`{w, h}`, optional) |
 | `connector` | common + `from`, `to` (each `{ "id": <item id>, "anchor"?: … }` or `{ "x", "y" }` for a free end), `label`, `style` (JSON). Migrated connections bind `from`/`to` by id. |
-| `shape`, `text`, `frame`, `group` | common + fields written by their issues (#155, #157, #163, #159). |
+| `shape` (#155) | common + `shape` (`rectangle` \| `rounded` \| `ellipse` \| `diamond` \| `triangle` \| `parallelogram` \| `cylinder` \| `sticky`; table in `shapes.rs` and `shapes.ts`), `text` (plain string; rich text arrives with #157), `style` (object: `fill` palette name or `none`, `stroke` palette name, `stroke_width` 1/2/4/6, `dash` `solid`/`dashed`/`dotted`, `opacity` 0.1 to 1). No content doc. |
+| `text`, `frame`, `group` | common + fields written by their issues (#157, #163, #159). |
 
 **Core API** (Tauri commands; `morgan mcp` and agents call the same Rust functions).
 

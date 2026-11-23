@@ -599,6 +599,24 @@ Give canvas elements stable accessible names or roles for people and agents. Use
   The box stops where the tightest item reaches its kind's minimum. Connections follow the preview and
   reroute on release. Arrow keys move the selection 1 board px (Shift: 10); steps on the same items
   within a second of each other undo as one.
+- **Shapes (#155):** the Shape tool (R, or the toolbar's shape button after Post-it) draws the last-used
+  type. A click places the type's default size centred on the pointer; a drag draws the box (Shift keeps
+  the type's ratio, Alt draws from the centre; minimum 32 × 32); a dashed `accent` outline shows where it
+  will go. Placing returns to the Pointer and opens the text editor at once. The arrow beside the button
+  opens a 200 px picker (border, no shadow) of the eight types: rectangle, rounded rectangle, ellipse,
+  diamond, triangle, parallelogram, database (cylinder), sticky. Enter on one selected shape, a
+  double-click, or "Edit text" in its menu edits its text; Enter is a new line, Escape or a press
+  elsewhere saves (one undo step). Text is 14 px / 20 px, centred in the type's text area, wrapped and
+  clipped to it; it is plain until board text (#157). A shape is hit on its outline. Shapes are drawn on
+  the canvas under documents and post-its (layer order is #162). Their glyphs in the toolbar are drawn,
+  not Phosphor.
+- **Shape palette (#155):** a shape's `fill` and `stroke` name a pair of tokens, `--shape-<name>-fill`
+  and `-stroke` on `.board`: neutral (`#FFFFFF` / `#52525B`), grey (`#F1F1EE` / `#A1A1A6`), blue
+  (`#EEF2FD` / `#2F5BEA`), teal (`#E3F3F0` / `#0F766E`), green (`#E6F4E7` / `#2F7D32`), yellow
+  (`#FFF4C2` / `#B8A22E`), orange (`#FDEBE0` / `#C2410C`), red (`#FCE8E6` / `#B42318`), purple
+  (`#F0EAFB` / `#6D3FC7`); `fill` may also be `none`. Stroke width 1, 2 (default), 4 or 6; dash solid,
+  dashed or dotted; opacity 0.1 to 1. A sticky defaults to yellow. Light only, like every token: a dark
+  set is the same variables redefined.
 - **Selection chip (#158):** bottom-left (24, 24), the zoom chip's style (40 px, mono 12 px,
   `fg-muted`, tabular figures): `N items` for several, `W × H` in board px for one, live while
   resizing. Hidden with nothing selected and on an earlier version. It takes no pointer events.
@@ -764,6 +782,7 @@ The Composer stories under Session/SessionWorkspace use sample catalogs and loca
 |--------------------------------------------|------------------------------------------|-----------|
 | Screens/Home                               | Whiteboards home, tag tree               | M1.3      |
 | Board/Board                                | Board: docs, post-its, connections       | M1.1–M1.2 |
+| Board/Shapes                               | Each shape type, palette, styles, text   | M1.5      |
 | Screens/Knowledge                          | Knowledge library                        | M1.4      |
 | Session/SessionWorkspace, Session/QuitDialog | Agent workspace and quit warning       | M3        |
 | Session/SessionWorkspace (role stories)     | Librarian, Engineer and consultation    | M5 design |
