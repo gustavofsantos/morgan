@@ -19,9 +19,22 @@ export type GroupRow = { kind: 'group'; key: string; calls: ToolRow[] }
 export type EditRow = { kind: 'edit'; key: string; call: ToolCallItem; preview: EditPreview }
 export type TranscriptRow = ItemRow | ToolRow | GroupRow | EditRow
 
-/** Results show on their call's line, and reasoning with no summary has nothing to show. */
+/** Results show on their call's line, reasoning with no summary has nothing to show, and a compaction shows at its cut. */
 function hidden(item: TranscriptItem): boolean {
-  return 'ToolResult' in item || ('Assistant' in item && 'Reasoning' in item.Assistant && !item.Assistant.Reasoning.summary)
+  return 'ToolResult' in item || 'Compaction' in item || ('Assistant' in item && 'Reasoning' in item.Assistant && !item.Assistant.Reasoning.summary)
+}
+
+/**
+ * Compaction dividers by the index they go before: the first item the model still gets in full,
+ * so everything above a divider is what it shortened. A later marker at the same cut (a summary
+ * after a trim) replaces the earlier one.
+ */
+export function compactionsByCut(items: readonly TranscriptItem[]): ReadonlyMap<number, ItemRow> {
+  const cuts = new Map<number, ItemRow>()
+  items.forEach((item, index) => {
+    if ('Compaction' in item) cuts.set(item.Compaction.through, { kind: 'item', key: `item-${index}`, item })
+  })
+  return cuts
 }
 
 /**
@@ -34,6 +47,7 @@ export function transcriptRows(
   previews?: Readonly<Record<string, EditPreview>>,
 ): TranscriptRow[] {
   const outcomes = toolOutcomes(items)
+  const cuts = compactionsByCut(items)
   const rows: TranscriptRow[] = []
   let background: ToolRow[] = []
   const flush = () => {
@@ -42,6 +56,11 @@ export function transcriptRows(
     background = []
   }
   items.forEach((item, index) => {
+    const divider = cuts.get(index)
+    if (divider) {
+      flush()
+      rows.push(divider)
+    }
     if (hidden(item)) return
     const key = `item-${index}`
     if (!('Assistant' in item && 'ToolCall' in item.Assistant)) {

@@ -163,6 +163,14 @@
 .agent-tool-more { min-height: 28px; margin-top: 2px; padding: 0 2px; border: 0; background: transparent; color: var(--accent-strong); font: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .agent-tool-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
 .agent-notice { max-width: var(--conversation-width); margin: 0 0 18px; color: var(--fg-muted); font-size: 12px; overflow-wrap: anywhere; }
+.agent-compacted { max-width: var(--conversation-width); margin: 0 0 18px; color: var(--fg-muted); font-size: 12px; }
+.agent-compacted-label { display: flex; align-items: center; gap: 10px; }
+.agent-compacted-label::before, .agent-compacted-label::after { content: ''; flex: 1 1 24px; border-top: 1px solid var(--border-strong); }
+.agent-compacted-summary { margin-top: 6px; }
+.agent-compacted-summary > summary { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; list-style: none; }
+.agent-compacted-summary > summary::-webkit-details-marker { display: none; }
+.agent-compacted-summary[open] > summary svg { rotate: 90deg; }
+.agent-compacted-summary p { margin: 6px 0 0; color: var(--fg-body); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Waiting on the model: no spinner, a quiet line that breathes unless motion is reduced. */
 .agent-pending { max-width: var(--conversation-width); margin: 0 0 18px; color: var(--fg-muted); font-size: 12px; }
 @media (prefers-reduced-motion: no-preference) {

@@ -351,6 +351,27 @@ describe('session orb', () => {
       expect(screen.getByText('20.5k tokens')).toBeTruthy()
     })
 
+    it('shows a compaction as a divider, keeps the messages above it, and reads the summary on request', async () => {
+      await open()
+      events(snapshot({
+        state: 'running',
+        items: [
+          { User: { text: 'Draft the returns FAQ.', attachments: [] } },
+          { Assistant: { Text: { text: 'Here is the FAQ.', item_id: 'a1' } } },
+          { User: { text: 'Add a gift-card question.', attachments: [] } },
+        ],
+      }), { type: 'compacting' })
+      expect(screen.getByText('Compacting the conversation to fit the model’s context…')).toBeTruthy()
+      events({ type: 'item_completed', index: 3, item: { Compaction: { through: 2, summary: 'Maya asked for the returns FAQ.' } } })
+      expect(screen.getByText(/the model now gets a summary of the messages above/)).toBeTruthy()
+      expect(screen.getByText('Draft the returns FAQ.')).toBeTruthy()
+      expect(screen.getByText('Maya asked for the returns FAQ.')).toBeTruthy()
+      // The divider sits at the cut: above it what the summary replaced, below it what the model still gets.
+      expect(screen.getByText(/Compacted ·/).compareDocumentPosition(screen.getByText('Add a gift-card question.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      events({ type: 'item_completed', index: 4, item: { Compaction: { through: 1, summary: null } } })
+      expect(screen.getByText(/older tool output left out/)).toBeTruthy()
+    })
+
     it('says when it is trying the model again', async () => {
       await open()
       events(snapshot({ state: 'running', items: [{ User: { text: 'hi', attachments: [] } }] }), { type: 'retrying', attempt: 1, attempts: 3, delay_ms: 2000 })

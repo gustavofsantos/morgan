@@ -33,6 +33,11 @@ export type TranscriptItem =
   | { Assistant: AssistantItem }
   | { ToolResult: { call_id: string; outcome: ToolOutcome } }
   | { Notice: string }
+  /**
+   * Where requests start sending less: the items before `through` go to the model as `summary`, or
+   * (with no summary) with large tool output left out. The items themselves stay as they were.
+   */
+  | { Compaction: { through: number; summary: string | null } }
 
 /**
  * `kind` of an `error` event, so the UI can offer the right way out: what the provider told us, or
@@ -57,6 +62,8 @@ export type SessionEvent =
   | { type: 'session_usage'; usage: SessionUsage }
   /** The model could not be reached; the run asks again after `delay_ms` (attempt `attempt` of `attempts`). */
   | { type: 'retrying'; attempt: number; attempts: number; delay_ms: number }
+  /** The run is summarizing older items before its next request; a compaction item or an error follows. */
+  | { type: 'compacting' }
   | { type: 'follow_up_queued'; prompt: Prompt }
   | { type: 'follow_up_started' }
   | { type: 'follow_up_cancelled'; prompt: Prompt }

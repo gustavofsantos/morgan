@@ -19,6 +19,8 @@ export type SessionView = {
   totals: SessionUsage | null
   /** Set while the run waits to ask an unreachable model again. */
   retrying: { attempt: number; attempts: number } | null
+  /** True while the run summarizes older items before its next request. */
+  compacting: boolean
   /** Follow-ups waiting behind the run, oldest first. */
   queued: Prompt[]
   /** Queued follow-ups that a stop cancelled. */
@@ -28,12 +30,12 @@ export type SessionView = {
   closed: boolean
 }
 
-export const emptySessionView: SessionView = { state: null, items: [], partial: {}, tools: [], usage: null, totals: null, retrying: null, queued: [], cancelled: [], error: null, closed: false }
+export const emptySessionView: SessionView = { state: null, items: [], partial: {}, tools: [], usage: null, totals: null, retrying: null, compacting: false, queued: [], cancelled: [], error: null, closed: false }
 
 const partialRecord = (partial: readonly PartialText[]) => Object.fromEntries(partial.map((p) => [p.item_id, p.text]))
 
 /** Events about the run in flight that touch one field each: tools, usage and retries. */
-type RunDetail = Extract<SessionEvent, { type: 'tool_started' | 'tool_finished' | 'usage' | 'session_usage' | 'retrying' }>
+type RunDetail = Extract<SessionEvent, { type: 'tool_started' | 'tool_finished' | 'usage' | 'session_usage' | 'retrying' | 'compacting' }>
 
 function applyRunDetail(view: SessionView, event: RunDetail): SessionView {
   switch (event.type) {
@@ -47,6 +49,8 @@ function applyRunDetail(view: SessionView, event: RunDetail): SessionView {
       return { ...view, totals: event.usage }
     case 'retrying':
       return { ...view, retrying: { attempt: event.attempt, attempts: event.attempts } }
+    case 'compacting':
+      return { ...view, compacting: true }
   }
 }
 
@@ -55,9 +59,9 @@ function completeItem(view: SessionView, index: number, item: TranscriptItem): S
   const items = view.items.slice()
   items[index] = item
   const completed = 'Assistant' in item && 'Text' in item.Assistant ? item.Assistant.Text.item_id : null
-  if (completed === null || !(completed in view.partial)) return { ...view, items, retrying: null }
+  if (completed === null || !(completed in view.partial)) return { ...view, items, retrying: null, compacting: false }
   const { [completed]: _done, ...partial } = view.partial
-  return { ...view, items, partial, retrying: null }
+  return { ...view, items, partial, retrying: null, compacting: false }
 }
 
 export function applySessionEvent(view: SessionView, event: SessionEvent): SessionView {
@@ -66,8 +70,8 @@ export function applySessionEvent(view: SessionView, event: SessionEvent): Sessi
       return { ...emptySessionView, state: event.state, items: event.items, partial: partialRecord(event.partial), queued: event.queued, totals: event.usage ?? null }
     case 'state': {
       // A new run starts clean; a finished one has nothing left streaming.
-      if (event.state === 'running') return { ...view, state: 'running', error: null, cancelled: [], tools: [], retrying: null }
-      return { ...view, state: event.state, partial: {}, tools: [], retrying: null }
+      if (event.state === 'running') return { ...view, state: 'running', error: null, cancelled: [], tools: [], retrying: null, compacting: false }
+      return { ...view, state: event.state, partial: {}, tools: [], retrying: null, compacting: false }
     }
     case 'text_delta':
       return { ...view, retrying: null, partial: { ...view.partial, [event.item_id]: (view.partial[event.item_id] ?? '') + event.text } }

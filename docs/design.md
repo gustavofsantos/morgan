@@ -378,6 +378,12 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   reach the model. Trying again (n of N)…", and the last refusal fails as Offline. The composer's
   meta line shows the tokens the session used ("12.4k tokens", `tabular-nums`; the tooltip details
   input, cached input, output and requests) before the connection's plan link (`session/sessionUsage.ts`).
+  While the run summarizes older messages the pending line reads "Compacting the conversation to fit
+  the model's context…". A compaction shows as a thin divider at the cut, where the messages the
+  model still gets in full begin: "Compacted · the model now gets a summary of the messages above"
+  with a **Summary** disclosure (the text in full), or "Compacted · older tool output left out of
+  the model's context". Every message above it stays in the transcript. A failed summary is a
+  failure alert with Retry. Stories: Compacted, CompactedToolOutput, Compacting, CompactionFailed.
 - **Interrupted (M3.2):** closing the window while a run is active opens a dialog, "A session is
   running" (**Keep running** / **Quit and interrupt**). A quit marks the session Interrupted; its
   caption reads Interrupted and its workspace shows a notice with **Resume**. Nothing resumes by itself.

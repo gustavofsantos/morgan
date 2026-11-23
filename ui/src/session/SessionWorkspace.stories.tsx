@@ -207,6 +207,56 @@ export const Retrying: Story = {
   ])],
 }
 
+const faq = [
+  { User: prompt('Draft the returns FAQ for the shop.') },
+  reply('Returns are free within thirty days for unused items. Gift cards cannot be returned, and sale items can be exchanged for store credit.'),
+  { User: prompt('Check the spring catalogue cards against the FAQ.') },
+  { Assistant: { ToolCall: { id: 'c1', name: 'board.read', arguments: { board: 'Spring catalogue' } } } },
+  { ToolResult: { call_id: 'c1', outcome: { Success: { nodes: 40 } } } },
+  reply('Forty cards checked; the linen napkins and the aprons still say "final sale".', 'a2'),
+] satisfies TranscriptItem[]
+
+/** A long session compacted: the messages above stay; the divider says the model now gets a summary, readable on request. */
+export const Compacted: Story = {
+  args: unused,
+  loaders: [() => workspace([{
+    type: 'snapshot', state: 'completed', partial: [], queued: [],
+    items: [
+      ...faq,
+      { User: prompt('Now fix the napkin and apron cards.') },
+      { Compaction: { through: 6, summary: 'Maya asked for a returns FAQ: free returns within thirty days for unused items, no returns on gift cards, store credit for sale items. Forty spring catalogue cards were checked; the linen napkins and aprons still say "final sale" and need fixing.' } },
+      reply('Updated both cards to point to the returns FAQ.', 'a3'),
+    ],
+  }])],
+}
+
+/** The first step of compacting: old tool output is left out of requests, with no summary. */
+export const CompactedToolOutput: Story = {
+  args: unused,
+  loaders: [() => workspace([{
+    type: 'snapshot', state: 'completed', partial: [], queued: [],
+    items: [...faq, { User: prompt('Now fix the napkin and apron cards.') }, { Compaction: { through: 6, summary: null } }, reply('Updated both cards.', 'a3')],
+  }])],
+}
+
+/** The run summarizes older messages before its next request. */
+export const Compacting: Story = {
+  args: unused,
+  loaders: [() => workspace([
+    { type: 'snapshot', state: 'running', partial: [], queued: [], items: [...faq, { User: prompt('Now fix the napkin and apron cards.') }] },
+    { type: 'compacting' },
+  ])],
+}
+
+/** Summarizing failed: the transcript is as it was, and Retry compacts again. */
+export const CompactionFailed: Story = {
+  args: unused,
+  loaders: [() => workspace([
+    { type: 'snapshot', state: 'failed', partial: [], queued: [], items: [...faq, { User: prompt('Now fix the napkin and apron cards.') }] },
+    { type: 'error', kind: 'stream_interrupted', message: 'Could not compact the conversation: The Responses stream ended before completion.' },
+  ])],
+}
+
 /** The tokens the session used, next to the plan link; the tooltip details input, cached input, output and requests. */
 export const TokensUsed: Story = {
   args: unused,

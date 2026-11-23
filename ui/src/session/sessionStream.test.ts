@@ -115,6 +115,15 @@ describe('folding run events into a session view', () => {
     expect(view.retrying).toBeNull()
   })
 
+  it('says the run is compacting until the marker is stored or the run ends', () => {
+    let view = applySessionEvents(emptySessionView, [{ type: 'state', state: 'running' }, { type: 'compacting' }])
+    expect(view.compacting).toBe(true)
+    const marker = { Compaction: { through: 2, summary: 'Maya asked for the returns FAQ.' } }
+    expect(applySessionEvents(view, [{ type: 'item_completed', index: 3, item: marker }])).toMatchObject({ compacting: false })
+    view = applySessionEvents(view, [{ type: 'error', message: 'Could not compact the conversation: offline', kind: 'retryable' }, { type: 'state', state: 'failed' }])
+    expect(view.compacting).toBe(false)
+  })
+
   it('pauses with the reason and keeps the queue', () => {
     const queued = { text: 'Then price the aprons', attachments: [] }
     const view = applySessionEvents(emptySessionView, [

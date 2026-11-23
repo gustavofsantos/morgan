@@ -29,6 +29,7 @@ describe('transcript view', () => {
     expect(awaitingModel({ ...running, items: [user] })).toBe(true)
     expect(awaitingModel({ ...running, items: [user, call('a'), result('a', true)] })).toBe(true)
     expect(awaitingModel({ ...running, items: [user, text] })).toBe(false)
+    expect(awaitingModel({ ...running, items: [user, text, user, { Compaction: { through: 2, summary: 'S' } }] })).toBe(true)
     expect(awaitingModel({ ...running, items: [user], partial: { m: 'He' } })).toBe(false)
     expect(awaitingModel({ ...running, items: [user, call('a')], tools: ['a'] })).toBe(false)
     expect(awaitingModel({ ...running, state: 'completed', items: [user] })).toBe(false)
@@ -48,9 +49,10 @@ describe('transcript view', () => {
     expect(recovery(null).retry).toBe(true)
   })
 
-  it('says when the run waits to ask an unreachable model again', () => {
-    expect(pendingLine('Copy assistant', null)).toBe('Copy assistant is working…')
-    expect(pendingLine('Copy assistant', { attempt: 2, attempts: 3 })).toBe("Can't reach the model. Trying again (2 of 3)…")
+  it('says when the run waits to ask an unreachable model again, or compacts', () => {
+    expect(pendingLine('Copy assistant', { retrying: null, compacting: false })).toBe('Copy assistant is working…')
+    expect(pendingLine('Copy assistant', { retrying: { attempt: 2, attempts: 3 }, compacting: false })).toBe("Can't reach the model. Trying again (2 of 3)…")
+    expect(pendingLine('Copy assistant', { retrying: null, compacting: true })).toBe('Compacting the conversation to fit the model’s context…')
   })
 
   it('pages the transcript by most of its height, and only for the page keys', () => {

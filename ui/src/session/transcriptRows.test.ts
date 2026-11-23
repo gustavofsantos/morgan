@@ -17,6 +17,14 @@ const shape = (rows: TranscriptRow[]) => rows.map((row) => {
 })
 
 describe('transcriptRows', () => {
+  it('draws a compaction at its cut, the latest one when a cut has two', () => {
+    const trim: TranscriptItem = { Compaction: { through: 2, summary: null } }
+    const summary: TranscriptItem = { Compaction: { through: 2, summary: 'Maya asked for the returns FAQ.' } }
+    const rows = transcriptRows({ items: [user('a'), reply('b'), user('c'), trim, summary, reply('d')], tools: [], state: 'completed' })
+    expect(shape(rows)).toEqual(['item-0', 'item-1', 'item-4', 'item-2', 'item-5'])
+    expect(rows[2]).toMatchObject({ kind: 'item', item: summary })
+  })
+
   it('hides results and reasoning with no summary, and keeps messages and notices', () => {
     const items: TranscriptItem[] = [
       user('Which mugs are low on stock?'),

@@ -57,6 +57,26 @@ function Message({ prompt, tag }: { prompt: Prompt; tag?: 'queued' | 'cancelled'
 }
 
 /**
+ * Where requests start sending less. Everything above stays here as it was; the divider says what
+ * the model gets instead, and a summary can be read in full.
+ */
+function Compacted({ summary }: { summary: string | null }) {
+  return (
+    <div className="agent-compacted">
+      <span className="agent-compacted-label">
+        Compacted · {summary === null ? 'older tool output left out of the model’s context' : 'the model now gets a summary of the messages above'}
+      </span>
+      {summary !== null && (
+        <details className="agent-compacted-summary">
+          <summary><CaretRightIcon size={12} />Summary</summary>
+          <p>{summary}</p>
+        </details>
+      )}
+    </div>
+  )
+}
+
+/**
  * One stored item. Memoized: an item never changes once stored, so a streamed frame re-renders
  * none of the rows above it.
  */
@@ -64,6 +84,7 @@ const Item = memo(function Item({ item, name }: { item: TranscriptItem; name: st
   if ('User' in item) return <Message prompt={item.User} />
   if ('Assistant' in item) return <Assistant item={item.Assistant} name={name} />
   if ('Notice' in item) return <p className="agent-notice">{item.Notice}</p>
+  if ('Compaction' in item) return <Compacted summary={item.Compaction.summary} />
   return null
 })
 
@@ -141,6 +162,7 @@ function Tail({ stream, name }: { stream: Stream; name: string }) {
   const cancelled = useSelector(stream, (snapshot) => snapshot.context.view.cancelled)
   const waiting = useSelector(stream, (snapshot) => awaitingModel(snapshot.context.view))
   const retrying = useSelector(stream, (snapshot) => snapshot.context.view.retrying)
+  const compacting = useSelector(stream, (snapshot) => snapshot.context.view.compacting)
   return (
     <>
       {Object.entries(partial).map(([id, text]) => (
@@ -148,7 +170,7 @@ function Tail({ stream, name }: { stream: Stream; name: string }) {
           <AssistantMarkdown text={text} streaming />
         </article>
       ))}
-      {waiting && <p className="agent-pending">{pendingLine(name, retrying)}</p>}
+      {waiting && <p className="agent-pending">{pendingLine(name, { retrying, compacting })}</p>}
       {keyedPrompts(queued, 'queued').map(({ key, prompt }) => <Message key={key} prompt={prompt} tag="queued" />)}
       {keyedPrompts(cancelled, 'cancelled').map(({ key, prompt }) => <Message key={key} prompt={prompt} tag="cancelled" />)}
     </>

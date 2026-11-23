@@ -25,13 +25,13 @@ export function toolStatus(callId: string, outcomes: ReadonlyMap<string, ToolOut
 
 /**
  * True while a run waits on the model: nothing streams, no tool runs, and the last item is one the
- * model must answer (or there is none yet).
+ * model must answer (or there is none yet). A compaction is followed by the request it made room for.
  */
 export function awaitingModel(view: Pick<SessionView, 'state' | 'items' | 'partial' | 'tools'>): boolean {
   if (view.state !== 'running' || view.tools.length > 0) return false
   for (const _ in view.partial) return false
   const last = view.items.at(-1)
-  return last === undefined || 'User' in last || 'ToolResult' in last
+  return last === undefined || 'User' in last || 'ToolResult' in last || 'Compaction' in last
 }
 
 /** What a failed or paused run offers. The core words the error; the kind only picks the way out. */
@@ -67,10 +67,11 @@ export function recovery(kind: ErrorKind | null): Recovery {
   }
 }
 
-/** The line shown while the run waits on the model: working, or waiting to ask again. */
-export function pendingLine(name: string, retrying: SessionView['retrying']): string {
-  if (!retrying) return `${name} is working…`
-  return `Can't reach the model. Trying again (${retrying.attempt} of ${retrying.attempts})…`
+/** The line shown while the run waits on the model: working, compacting, or waiting to ask again. */
+export function pendingLine(name: string, { retrying, compacting }: Pick<SessionView, 'retrying' | 'compacting'>): string {
+  if (retrying) return `Can't reach the model. Trying again (${retrying.attempt} of ${retrying.attempts})…`
+  if (compacting) return 'Compacting the conversation to fit the model’s context…'
+  return `${name} is working…`
 }
 
 /** How far Page Up or Page Down moves the transcript: most of a screen, keeping a line of context. */
