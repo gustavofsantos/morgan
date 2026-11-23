@@ -52,7 +52,9 @@ code that matters is in the appendix.
     encoding as `TODO`, kills only the direct child, and keeps no screen model. Not adopted. From Tauri we use raw
     byte channels, capabilities (terminal commands for the main window only), window lifecycle events (confirm
     before quitting with a running program) and URL opening for OSC 8 links (the repo already uses `open`).
-12. **Stopping a terminal.** See [Process groups](#process-groups).
+12. **Stopping a terminal.** SIGHUP to the shell stops its jobs, the foreground program and Claude Code, as
+    closing a desktop terminal window does. `nohup` jobs and daemons survive it. A sweep of the terminal's session
+    also stops `nohup` jobs. Details in [Process groups](#process-groups).
 
 ## Approach this points to
 
@@ -90,11 +92,50 @@ flowchart LR
 
 ## Process groups
 
-To be filled in by the next check.
+**Question:** when a terminal closes, what stops, and what should Morgan do?
+
+`portable-pty` starts the child with `setsid` and `TIOCSCTTY`, so the shell leads a new session with the PTY as
+its controlling terminal. An interactive shell gives each job its own process group inside that session, so the
+shell's own process group holds only the shell. `ChildKiller::kill` sends SIGHUP to the shell, waits up to about
+200 ms, then sends SIGKILL. `MasterPty::process_group_leader()` (`tcgetpgrp`) returns the foreground job's group:
+when it differs from the shell's pid, a program is running in the foreground. That is the signal for "confirm
+before closing" and for a terminal title.
+
+Probe: `bash --norc -i` in a PTY started six processes, then one stop method ran, and the survivors were listed
+one second later.
+
+| Process | `kill` (SIGHUP to the shell) | close the master | `killpg` of the shell's group | every process in the session |
+|---|---|---|---|---|
+| `sleep &` (background job) | stopped | survived | stopped | stopped |
+| `nohup sleep &` | survived | survived | survived | stopped |
+| `(trap '' HUP; exec sleep) &` | survived | survived | survived | stopped |
+| `setsid sleep &` (left the session) | survived | survived | survived | survived |
+| `bash -c 'sleep & sleep'` in the foreground, child and grandchild | stopped | survived | stopped | stopped |
+| `claude` in the foreground (separate run) | stopped, no processes left | not run | not run | not run |
+
+- **SIGHUP to the shell does what closing a desktop terminal window does.** Bash passes the hangup to its jobs,
+  the foreground program gets it, and Claude Code exits cleanly. Processes started with `nohup`, that ignore
+  SIGHUP, or that left the session (`setsid`, daemons) keep running, as they do after closing Terminal.app.
+- **`killpg` of the shell's group adds nothing**, because jobs have their own groups.
+- **Closing the master stopped nothing** in this probe, because the reader thread still held a clone of the
+  master's descriptor. A hangup through close only happens once every clone is closed, so Morgan should not rely
+  on it and should signal explicitly.
+- **A sweep of the session** (on Linux, every pid in `/proc` whose session id is the shell's) also stops `nohup`
+  and SIGHUP-ignoring processes. Only processes that started their own session escape. On Linux a cgroup per
+  terminal would catch those too (as #122 notes for background shells). On macOS the sweep needs `libproc` to
+  enumerate pids and `getsid` for each; not tested.
+
+**Recommendation.** Closing a terminal, or quitting the app, sends SIGHUP to the shell and the foreground group,
+waits a short grace period so programs like Claude Code save their state, then sends SIGKILL to whatever is left
+in the terminal's session. The SIGKILL sweep goes further than a desktop terminal, which leaves `nohup` jobs
+running. It fits the recommended "a terminal dies with the app" rule, but it is the owner's call together with
+that decision. Processes that left the session (daemons, `docker compose up -d`) are never touched.
 
 ## Open
 
 - Real webviews: throughput, font-change cost and WebGL limits in WebKitGTK and WKWebView, in the Tauri app.
+- macOS: the session sweep (`libproc` plus `getsid`) and the process probe, not run there.
+- Whether closing a terminal sweeps `nohup` jobs (stricter than a desktop terminal) or only sends SIGHUP.
 - Owner decisions: whether a terminal outlives the app (recommended: no, matching the no-daemon rule; on relaunch
   the node shows the last screen and Restart), and what agents may do with a terminal (recommended: read freely;
   writing counts as a shell command under the permission modes, attributed, and is a documented exception to
