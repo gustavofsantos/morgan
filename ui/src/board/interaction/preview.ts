@@ -8,14 +8,13 @@ import type { selectionMachine } from '../selection'
 import type { BoardView } from '../boardView'
 import type { Point } from './transform'
 
-type Gesture = { ids: readonly string[]; drag: Point | null; resize: (PreviewBox & { id: string }) | null }
+type Gesture = { ids: readonly string[]; drag: Point | null; resize: readonly (PreviewBox & { id: string })[] | null }
 
-/** The boxes a gesture shows: the dragged items moved by the offset, or the resized item's box. */
+/** The boxes a gesture shows: the dragged items moved by the offset, or the resized items' boxes. */
 export function previewBoxes(view: BoardView, gesture: Gesture): Map<string, PreviewBox> {
   const boxes = new Map<string, PreviewBox>()
   if (gesture.resize) {
-    const { id, x, y, w, h } = gesture.resize
-    boxes.set(id, { x, y, w, h })
+    for (const { id, x, y, w, h } of gesture.resize) boxes.set(id, { x, y, w, h })
     return boxes
   }
   const { drag } = gesture

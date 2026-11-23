@@ -2,6 +2,7 @@
 // drives as input: Pointer drives the selection machine, Hand the viewport, placement the viewport's
 // placement, Connection the connections machine. The router picks one per press (route.ts).
 import { assign, setup, type ActorRefFrom } from 'xstate'
+import type { BoardView } from '../boardView'
 import type { connectionsMachine } from '../connections'
 import type { OpenBoard } from '../openBoard'
 import type { Hit } from '../render/hit'
@@ -28,12 +29,19 @@ export function nudgeFor(key: string, shift: boolean) {
   return { x: direction.x * step, y: direction.y * step }
 }
 
+/** The items a handle resizes: the whole selection when the handle is on its box, else the one item. */
+function resized(selection: Selection, view: BoardView, id: string) {
+  const { ids } = selection.getSnapshot().context
+  const nodes = (ids.includes(id) ? ids : [id]).flatMap((selected) => view.node(selected) ?? [])
+  return nodes.length > 0 ? nodes : undefined
+}
+
 /** A Pointer press: a handle starts a resize, a node a press (drag or click), the canvas a marquee. */
 function press(selection: Selection, board: OpenBoard, event: { at: ToolPoint; hit: Hit; shift: boolean }) {
   const { at: point, hit, shift } = event
   const view = board.view.getSnapshot()
-  const node = hit.kind === 'handle' ? view.node(hit.id) : undefined
-  if (hit.kind === 'handle' && node) selection.send({ type: 'PRESS_RESIZE', point, node, handle: hit.handle })
+  const nodes = hit.kind === 'handle' ? resized(selection, view, hit.id) : undefined
+  if (hit.kind === 'handle' && nodes) selection.send({ type: 'PRESS_RESIZE', point, nodes, handle: hit.handle })
   else if (hit.kind === 'node' || hit.kind === 'handle') selection.send({ type: 'PRESS_NODE', point, id: hit.id, shift })
   else selection.send({ type: 'PRESS_CANVAS', point, nodes: view.nodes, shift })
 }

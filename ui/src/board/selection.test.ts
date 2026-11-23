@@ -6,6 +6,7 @@ function start() {
   const actor = createActor(selectionMachine).start()
   const moves: unknown[] = []
   actor.on('moveNodes', (event) => moves.push(event))
+  actor.on('nudgeNodes', (event) => moves.push(event))
   return { actor, moves }
 }
 
@@ -119,7 +120,7 @@ describe('selection machine', () => {
     actor.send({ type: 'MOVE', point: point(15, 15) })
     actor.send({ type: 'CANCEL' })
     actor.send({ type: 'RELEASE', point: point(20, 20) })
-    expect(moves).toEqual([{ type: 'moveNodes', ids: ['a'], delta: { x: 0, y: -10 } }])
+    expect(moves).toEqual([{ type: 'nudgeNodes', ids: ['a'], delta: { x: 0, y: -10 } }])
     expect(ids(actor)).toEqual(['a'])
     expect(actor.getSnapshot().context.offset).toEqual({ x: 0, y: 0 })
   })
@@ -138,37 +139,60 @@ test('starts editing when a post-it is placed or chosen and keeps selection on e
 test('previews resize in world units, clamps at the minimum, and commits once on release', () => {
   const { actor, moves } = start()
   const resizes: unknown[] = []
-  actor.on('resizeNode', (event) => resizes.push(event))
+  actor.on('resizeNodes', (event) => resizes.push(event))
   actor.send({
     type: 'PRESS_RESIZE',
-    node: { id: 'doc', kind: 'doc', mode: 'minimized', x: 0, y: 0, w: 290, h: 230 },
+    nodes: [{ id: 'doc', kind: 'doc', mode: 'minimized', x: 0, y: 0, w: 290, h: 230 }],
     handle: 'se',
     point: point(400, 400, 2),
   })
   actor.send({ type: 'MOVE', point: point(460, 440, 2) })
-  expect(actor.getSnapshot().context.resizePreview).toEqual({ id: 'doc', x: 0, y: 0, w: 320, h: 250 })
+  expect(actor.getSnapshot().context.resizePreview).toEqual([{ id: 'doc', x: 0, y: 0, w: 320, h: 250 }])
   actor.send({ type: 'MOVE', point: point(0, 0, 2) })
-  expect(actor.getSnapshot().context.resizePreview).toEqual({ id: 'doc', x: 0, y: 0, w: 160, h: 100 })
+  expect(actor.getSnapshot().context.resizePreview).toEqual([{ id: 'doc', x: 0, y: 0, w: 160, h: 100 }])
   expect(resizes).toEqual([])
   actor.send({ type: 'RELEASE', point: point(380, 340, 2) })
-  expect(resizes).toEqual([{ type: 'resizeNode', id: 'doc', mode: 'minimized', box: { x: 0, y: 0, w: 280, h: 200 } }])
+  expect(resizes).toEqual([{ type: 'resizeNodes', items: [{ id: 'doc', mode: 'minimized', box: { x: 0, y: 0, w: 280, h: 200 } }] }])
   expect(moves).toEqual([])
   expect(ids(actor)).toEqual(['doc'])
   expect(actor.getSnapshot().context.resizePreview).toBeNull()
 })
 
+test('resizes several items together from a handle of their box (#158)', () => {
+  const { actor } = start()
+  const resizes: unknown[] = []
+  actor.on('resizeNodes', (event) => resizes.push(...event.items))
+  const nodes = [
+    { id: 'note', kind: 'postit', mode: 'minimized', x: 0, y: 0, w: 180, h: 150 },
+    { id: 'orb', kind: 'session', mode: 'minimized', x: 200, y: 0, w: 80, h: 100 },
+  ] as const
+  actor.send({ type: 'SELECT', ids: ['orb', 'note'] })
+  actor.send({ type: 'PRESS_RESIZE', nodes, handle: 'e', point: point(280, 50) })
+  expect(ids(actor)).toEqual(['orb', 'note'])
+  actor.send({ type: 'MOVE', point: point(560, 50) })
+  expect(actor.getSnapshot().context.resizePreview).toEqual([
+    { id: 'note', x: 0, y: 0, w: 360, h: 150 },
+    { id: 'orb', x: 440, y: 0, w: 80, h: 100 },
+  ])
+  actor.send({ type: 'RELEASE', point: point(560, 50) })
+  expect(resizes).toEqual([
+    { id: 'note', mode: 'minimized', box: { x: 0, y: 0, w: 360, h: 150 } },
+    { id: 'orb', mode: 'minimized', box: { x: 440, y: 0, w: 80, h: 100 } },
+  ])
+})
+
 test('cancels a resize without persisting and leaves a stationary grip press unchanged', () => {
   const { actor } = start()
   const resizes: unknown[] = []
-  actor.on('resizeNode', (event) => resizes.push(event))
+  actor.on('resizeNodes', (event) => resizes.push(event))
   const press = {
     type: 'PRESS_RESIZE', point: point(0, 0),
-    node: { id: 'note', kind: 'postit', mode: 'expanded', x: 0, y: 0, w: 360, h: 300 },
+    nodes: [{ id: 'note', kind: 'postit', mode: 'expanded', x: 0, y: 0, w: 360, h: 300 }],
     handle: 'se',
   } as const
   actor.send(press)
   actor.send({ type: 'MOVE', point: point(-500, -400) })
-  expect(actor.getSnapshot().context.resizePreview).toEqual({ id: 'note', x: 0, y: 0, w: 100, h: 80 })
+  expect(actor.getSnapshot().context.resizePreview).toEqual([{ id: 'note', x: 0, y: 0, w: 100, h: 80 }])
   actor.send({ type: 'CANCEL' })
   expect(actor.getSnapshot().context.resizePreview).toBeNull()
   actor.send(press)
@@ -179,13 +203,13 @@ test('cancels a resize without persisting and leaves a stationary grip press unc
 test('resizes from the top-left handle, with Shift for the ratio and Alt from the centre', () => {
   const { actor } = start()
   const resizes: unknown[] = []
-  actor.on('resizeNode', (event) => resizes.push(event))
+  actor.on('resizeNodes', (event) => resizes.push(event))
   const node = { id: 'doc', kind: 'doc', mode: 'minimized', x: 100, y: 100, w: 290, h: 230 } as const
-  actor.send({ type: 'PRESS_RESIZE', node, handle: 'nw', point: point(100, 100) })
+  actor.send({ type: 'PRESS_RESIZE', nodes: [node], handle: 'nw', point: point(100, 100) })
   actor.send({ type: 'MOVE', point: point(90, 70) })
-  expect(actor.getSnapshot().context.resizePreview).toEqual({ id: 'doc', x: 90, y: 70, w: 300, h: 260 })
+  expect(actor.getSnapshot().context.resizePreview).toEqual([{ id: 'doc', x: 90, y: 70, w: 300, h: 260 }])
   actor.send({ type: 'MOVE', point: point(90, 100), keys: { shift: false, alt: true } })
-  expect(actor.getSnapshot().context.resizePreview).toEqual({ id: 'doc', x: 90, y: 100, w: 310, h: 230 })
+  expect(actor.getSnapshot().context.resizePreview).toEqual([{ id: 'doc', x: 90, y: 100, w: 310, h: 230 }])
   actor.send({ type: 'RELEASE', point: point(-190, 100), keys: { shift: true, alt: false } })
-  expect(resizes).toEqual([{ type: 'resizeNode', id: 'doc', mode: 'minimized', box: { x: -190, y: -130, w: 580, h: 460 } }])
+  expect(resizes).toEqual([{ type: 'resizeNodes', items: [{ id: 'doc', mode: 'minimized', box: { x: -190, y: -130, w: 580, h: 460 } }] }])
 })

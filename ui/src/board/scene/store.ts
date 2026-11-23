@@ -53,8 +53,11 @@ export type SceneStore = {
   readonly query: SpatialQuery
   /** Where a gesture in progress shows items; never written (preview.ts). */
   readonly preview: ScenePreview
-  /** Applies a batch now and sends it. Returns its batch id, or `undefined` when nothing changed. */
-  applyLocal(patches: Patch[]): string | undefined
+  /**
+   * Applies a batch now and sends it. Returns its batch id, or `undefined` when nothing changed. Edits
+   * with the same `run` key, each within a second of the last, undo as one step (arrow-key nudges).
+   */
+  applyLocal(patches: Patch[], options?: { run?: string }): string | undefined
   /** Applies ops from a poll, in seq order, and sets the cursor. Our own batches settle instead of applying. */
   applyRemote(ops: Op[], cursor: number): void
   undo(): boolean
@@ -113,7 +116,7 @@ export function createSceneStore(options: SceneStoreOptions): SceneStore {
     subscribeAll: (listener) => notifier.subscribeAll(listener),
     query: { queryRect: (rect) => spatial.queryRect(rect), queryPoint: (x, y, tolerance) => spatial.queryPoint(x, y, tolerance) },
     preview: createPreview(),
-    applyLocal: (patches) => local.commit(patches, 'edit'),
+    applyLocal: (patches, options) => local.commit(patches, 'edit', options?.run),
     applyRemote(ops, cursor) {
       state.cursor = cursor
       const touched = new Set<string>()

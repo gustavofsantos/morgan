@@ -1,4 +1,4 @@
-// The selection's frame (#152): handles for one resizable item, a plain box around several.
+// The selection's frame (#152, #158): handles for one resizable item, and for the box around several.
 import { describe, expect, it } from 'vitest'
 import type { BoardView } from '../boardView'
 import type { BoardNode } from '../model'
@@ -19,8 +19,11 @@ describe('selection frame', () => {
     expect(selectionFrame(view, facts({ ids: ['note'] }))).toEqual({ box: { x: 0, y: 0, w: 180, h: 150 }, handles: { id: 'note' } })
     expect(handleTarget(view, facts({ ids: ['note'] }))).toEqual({ id: 'note', box: { x: 0, y: 0, w: 180, h: 150 } })
   })
-  it('frames several items without handles', () => {
-    expect(selectionFrame(view, facts({ ids: ['note', 'checklist'] }))).toEqual({ box: { x: 0, y: 0, w: 480, h: 150 }, handles: null })
+  it('gives the box around several items handles, a session among them included', () => {
+    expect(selectionFrame(view, facts({ ids: ['note', 'checklist'] }))).toEqual({ box: { x: 0, y: 0, w: 480, h: 150 }, handles: { id: 'note' } })
+    expect(handleTarget(view, facts({ ids: ['note', 'orb'] }))).toEqual({ id: 'note', box: { x: 0, y: 0, w: 780, h: 150 } })
+    expect(handleTarget(view, facts({ ids: ['gone', 'checklist', 'orb'] }))).toEqual({ id: 'checklist', box: { x: 300, y: 0, w: 480, h: 150 } })
+    expect(handleTarget(view, facts({ ids: ['note', 'checklist'], tool: 'hand' }))).toBeNull()
   })
   it('shows no handles on a session, under another tool, or while Space pans', () => {
     expect(handleTarget(view, facts({ ids: ['orb'] }))).toBeNull()

@@ -81,3 +81,38 @@ describe('history stacks', () => {
     expect(history.takeRedo()).toBeUndefined()
   })
 })
+
+describe('history runs (#158)', () => {
+  const step = (batchId: string, x: [number, number], at: number, key = 'nudge:n1'): HistoryEntry => ({
+    ...entry([change('n1', 'x', x[0], x[1])], batchId),
+    run: { key, at },
+  })
+
+  it('undoes a run of edits within a second of each other as one step, back to the value before the first', () => {
+    const history = createHistory()
+    history.recordEdit(entry([change('n1', 'y', 0, 40)], 'drop'))
+    history.recordEdit(step('nudge-1', [0, 1], 1_000))
+    history.recordEdit(step('nudge-2', [1, 2], 1_900))
+    history.recordEdit(step('nudge-3', [2, 12], 2_800))
+    const run = history.takeUndo()
+    expect(run?.changes.map((item) => item.after)).toEqual([1, 2, 12])
+    expect(planReplay(run!, () => 0)).toEqual([{ recordId: 'n1', recordType: 'node', set: { x: 0 } }])
+    expect(history.takeUndo()?.batchId).toBe('drop')
+  })
+
+  it('starts a new step after a pause, or for another run', () => {
+    const history = createHistory()
+    history.recordEdit(step('first', [0, 1], 1_000))
+    history.recordEdit(step('after-pause', [1, 2], 2_001))
+    history.recordEdit(step('other-items', [2, 3], 2_100, 'nudge:n2'))
+    expect(history.takeUndo()?.batchId).toBe('other-items')
+    expect(history.takeUndo()?.batchId).toBe('after-pause')
+    expect(history.takeUndo()?.batchId).toBe('first')
+  })
+
+  it('skips a field a foreign write took after any edit of the run', () => {
+    const run: HistoryEntry = { batchId: 'b2', changes: [change('n1', 'x', 0, 1, 11), change('n1', 'x', 1, 2, 13), change('n1', 'y', 0, 1, 13)] }
+    const foreignSeq = (_recordId: string, field: string) => (field === 'x' ? 12 : 0)
+    expect(planReplay(run, foreignSeq)).toEqual([{ recordId: 'n1', recordType: 'node', set: { y: 0 } }])
+  })
+})

@@ -9,6 +9,7 @@ import type { selectionMachine } from './selection'
 import { type viewportMachine, type Tool } from './viewport'
 import { escapeClearsSelection } from './commandRules'
 import { bindTools } from './interaction/router'
+import { resizePainter } from './interaction/resizePaint'
 
 export const INITIAL_VIEW = { x: 120, y: 120, scale: 1 }
 const GRID = 24
@@ -43,8 +44,7 @@ export function bindViewport(board: HTMLElement, machines: Machines): () => void
 
   const paintConnections = connectionPainter(world)
   const tools = bindTools(board, machines)
-  let resizedId: string | undefined
-  let resizedNode: HTMLElement | null = null
+  const paintResize = resizePainter(world)
 
   let frame = 0
   let paintedView: ReturnType<typeof actor.getSnapshot>['context']['view'] | null = null
@@ -74,15 +74,7 @@ export function bindViewport(board: HTMLElement, machines: Machines): () => void
       world.style.setProperty('--selection-y', `${y}px`)
     }
     world.toggleAttribute('data-dragging', dragging)
-    const resize = snapshot.context.resizePreview
-    if (resizedId !== resize?.id) {
-      for (const side of ['x', 'y', 'w', 'h']) resizedNode?.style.removeProperty(`--node-preview-${side}`)
-      resizedId = resize?.id
-      resizedNode = resize ? world.querySelector(`[data-node-id="${CSS.escape(resize.id)}"]`) : null
-    }
-    if (resize && resizedNode) {
-      for (const side of ['x', 'y', 'w', 'h'] as const) resizedNode.style.setProperty(`--node-preview-${side}`, `${resize[side]}px`)
-    }
+    paintResize(snapshot.context.resizePreview)
     paintConnections(open.view.getSnapshot(), open.scene.preview)
   }
   paintViewport()

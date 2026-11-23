@@ -6,14 +6,14 @@ import { ConnectionLayer } from './ConnectionLayer'
 import { connectionsMachine } from './connections'
 import { selectionMachine } from './selection'
 import type { OpenBoard } from './openBoard'
-import { SaveStatus } from './SaveStatus'
+import { BoardChips } from './BoardChips'
 import { bindViewport, INITIAL_VIEW } from './gestures'
 import { useElementBinding } from './elementBinding'
 import { leftView, rememberLeftView, viewportMachine } from './viewport'
 import { BoardSwitcher } from './BoardSwitcher'
 import { RemovedList } from './RemovedList'
 import { removalToastMachine } from './removalToast'
-import { Toolbar, ZoomLabel } from './Toolbar'
+import { Toolbar } from './Toolbar'
 import { BoardIndex } from './BoardIndex'
 import { boardMouseHandlers } from './boardMouse'
 import { useBoardRenderer } from './render/useBoardRenderer'
@@ -93,7 +93,6 @@ export function Board({
     () => null,
   )
   const removals = useActorRef(removalToastMachine)
-  const toast = useSelector(removals, (state) => (state.matches('shown') ? state.context.message : ''))
   const machines = { actor, selection, connections, board, removals }
   const runMenuAction = (action: MenuAction, node: { id: string; contentId: string }) => {
     if (action === 'open-focus') openFocus(node.id, true)
@@ -180,18 +179,7 @@ export function Board({
       <BoardIndex nodes={nodes} edges={edges} replicas={replicas} selectedIds={selectedIds} connections={connections} selectEdge={selectEdge} />
       {nodes.length === 0 && <p className="board__empty">Empty board. Press D for a document or N for a post-it.</p>}
       <BoardSwitcher currentId={boardId} title={title} onOpen={onSwitchBoard} onHome={onGoHome} extra={<>{history}{readOnly ? null : <RemovedList key={boardId} boardId={boardId} />}</>} />
-      {toast ? (
-        <div className="board__chip board__toast" role="status" data-board-chrome>
-          {toast}
-          <button type="button" onClick={() => applyCommand({ type: 'UNDO_ARCHIVE' }, machines)}>Undo</button>
-        </div>
-      ) : null}
-      {notice ? (
-        <div className="board__chip board__save-error" role="status" data-board-chrome>
-          {notice}
-        </div>
-      ) : null}
-      <SaveStatus board={board} />
+      <BoardChips machines={machines} notice={notice} readOnly={readOnly} />
       {menuState.matches('open') && menuState.context.target && (
         <ContextMenu
           x={menuState.context.x}
@@ -206,7 +194,6 @@ export function Board({
           }}
         />
       )}
-      <ZoomLabel actor={actor} />
       {readOnly ? banner : <Toolbar actor={actor} selectComment={focusedNode ? selectCommentTarget : undefined} />}
     </main>
     {focusedNode && <LiveFocusPanel key={focusedNode.id} node={focusedNode} nodes={nodes} edges={edges} replicas={replicas} fullscreen={focusState.fullscreen} animate={focusState.animate} initialDraft={focusState.comment} close={closeFocus} toggleFullscreen={() => focus.send({ type: 'FULLSCREEN' })} locate={locate} />}

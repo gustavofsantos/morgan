@@ -170,6 +170,7 @@ Phosphor is MIT licensed (© 2020-2024 Phosphor Icons). Keep the licence comment
 - **Zoom chip** top-right: mono 12 px percentage. Double-click resets the zoom to 100% around the
   centre of the board.
 - **Error chip** top-centre, `danger` text; only shown when a save fails.
+- **Selection chip** bottom-left: the count of selected items, or one item's size (see Interaction).
 - **Toolbar** bottom-centre, 16 px from the bottom, 56 px tall, radius 14: Pointer (V), Hand (H) |
   Document (D), Connection (C), Post-it (N), then the launcher trigger `⌘K Find or run…` pushed
   right. Active tool gets `surface-active`; hover `surface-hover`; focus-visible 2 px `accent`
@@ -590,10 +591,19 @@ Give canvas elements stable accessible names or roles for people and agents. Use
   handles along their whole length. Grab reach is 6 screen px. Hovering a handle shows its resize
   cursor. Dragging a handle resizes; the top and left handles move the item too. Shift keeps the
   ratio, Alt resizes from the centre, and the kind's minimum size always holds. A session has one
-  size, so it has no handles. Several items get the box only (moving and scaling it is #158).
+  size, so it has no handles.
   Press precedence: handle, then the topmost item, then a connection (6 px), then the canvas.
+- **Several items (#158):** one box around them with the same handles. Dragging any of them moves all;
+  a handle scales the box, and every item's position and size scale with it (Shift keeps the ratio,
+  Alt scales from the centre). A session among them keeps its size and its centre moves with the box.
+  The box stops where the tightest item reaches its kind's minimum. Connections follow the preview and
+  reroute on release. Arrow keys move the selection 1 board px (Shift: 10); steps on the same items
+  within a second of each other undo as one.
+- **Selection chip (#158):** bottom-left (24, 24), the zoom chip's style (40 px, mono 12 px,
+  `fg-muted`, tabular figures): `N items` for several, `W × H` in board px for one, live while
+  resizing. Hidden with nothing selected and on an earlier version. It takes no pointer events.
 - ⌘Z / Ctrl+Z undoes your last board edit (place, move, resize, size toggle, connect, label, remove),
-  ⇧⌘Z / Ctrl+Shift+Z redoes it. A drag is one step. Undo skips anything a peer or an agent changed
+  ⇧⌘Z / Ctrl+Shift+Z redoes it. A drag is one step, and so is a quick run of arrow-key nudges. Undo skips anything a peer or an agent changed
   since, and undoing a create archives the item. Inside a text field or editor, ⌘Z is that field's own
   undo.
 - Each interaction (select, drag, resize, connect, edit, ⌘K) is an XState v5 machine (see

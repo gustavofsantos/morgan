@@ -1,6 +1,6 @@
 // Our own batches: show them on the same frame, remember them for undo and for the echo, send them to
 // the core once, and roll them back when the core refuses them.
-import { patchesOf, planReplay, type History, type HistoryEntry } from './history'
+import { patchesOf, planReplay, type History, type HistoryEntry, type Run } from './history'
 import { isKnownField, isKnownRecordType } from './schema'
 import { fieldKey, fieldOf, showField, shownValue, type SceneState } from './state'
 import type { Batch, FieldChange, Patch } from './types'
@@ -49,7 +49,8 @@ function showPatch(state: SceneState, patch: Patch, touched: Set<string>): Field
 export function createLocalWrites(context: LocalContext) {
   const { state, history } = context
 
-  const remember = (role: Role, entry: HistoryEntry): void => {
+  const remember = (role: Role | Run, entry: HistoryEntry): void => {
+    if (typeof role === 'object') return history.recordEdit({ ...entry, run: role })
     if (role === 'edit') history.recordEdit(entry)
     else if (role === 'undo') history.pushRedo(entry)
     else history.pushUndo(entry)
@@ -77,14 +78,17 @@ export function createLocalWrites(context: LocalContext) {
     context.write({ batchId, ops: patchesOf(changes, 'after') }).catch((error: unknown) => rollback(batchId, error))
   }
 
-  /** Applies patches as one batch and sends it. Returns the batch id, or `undefined` when nothing changed. */
-  const commit = (patches: Patch[], role: Role): string | undefined => {
+  /**
+   * Applies patches as one batch and sends it. Returns the batch id, or `undefined` when nothing changed.
+   * An edit with a run key joins the undo step of the edits of that run just before it (history.ts).
+   */
+  const commit = (patches: Patch[], role: Role, run?: string): string | undefined => {
     const touched = new Set<string>()
     const changes = patches.map((patch) => prepare(state, patch)).flatMap((patch) => showPatch(state, patch, touched))
     if (changes.length === 0) return undefined
     const batchId = context.newBatchId()
     state.inFlight.set(batchId, new Map(changes.map((change) => [fieldKey(change.recordId, change.field), change])))
-    remember(role, { batchId, changes })
+    remember(role === 'edit' && run !== undefined ? { key: run, at: context.now() } : role, { batchId, changes })
     send(batchId, changes)
     context.flush(touched)
     return batchId

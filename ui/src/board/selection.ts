@@ -1,5 +1,6 @@
 import { assign, emit, setup } from 'xstate'
-import { resizeBox, type Box, type Handle, type ResizeKeys } from './interaction/transform'
+import { resizeItems, type ScaledItem } from './interaction/groupResize'
+import type { Box, Handle, ResizeKeys } from './interaction/transform'
 import { componentOf } from './components/registry'
 import { type BoardNode, type NodeKind, type NodeMode } from './model'
 
@@ -11,12 +12,11 @@ type NodeBounds = Bounds & { id: string }
 type NodePress = { type: 'PRESS_NODE'; point: Pointer; id: string; shift: boolean }
 /** A press on empty canvas starts a marquee over `nodes`; with Shift it adds to the selection. */
 type CanvasPress = { type: 'PRESS_CANVAS'; point: Pointer; nodes: readonly NodeBounds[]; shift?: boolean | undefined }
-type ResizePress = {
-  type: 'PRESS_RESIZE'
-  point: Pointer
-  node: Pick<BoardNode, 'id' | 'kind' | 'mode' | 'x' | 'y' | 'w' | 'h'>
-  handle: Handle
-}
+export type ResizedNode = Pick<BoardNode, 'id' | 'kind' | 'mode' | 'x' | 'y' | 'w' | 'h'>
+/** A press on a handle of the selection's box: one item, or several scaled together (#158). */
+type ResizePress = { type: 'PRESS_RESIZE'; point: Pointer; nodes: readonly ResizedNode[]; handle: Handle }
+/** An item's box during or after a resize. */
+export type ResizedBox = Box & { id: string }
 /** `keys` are the modifiers held now: Shift keeps a resize's ratio, Alt resizes from the centre. */
 type Motion = { type: 'MOVE' | 'RELEASE'; point: Pointer; keys?: ResizeKeys | undefined }
 type Event =
@@ -38,7 +38,7 @@ type Selection = {
   press: NodePress | CanvasPress | ResizePress | null
   offset: Point
   marquee: { bounds: Bounds; ids: readonly string[] } | null
-  resizePreview: (Box & { id: string }) | null
+  resizePreview: readonly ResizedBox[] | null
 }
 
 const NO_OFFSET: Point = { x: 0, y: 0 }
@@ -82,15 +82,22 @@ function marqueeAt(context: Selection, point: Pointer) {
 
 const NO_KEYS: ResizeKeys = { shift: false, alt: false }
 
-function resizeAt(press: ResizePress, motion: Motion): Box {
+const boxOf = ({ id, x, y, w, h }: ResizedNode): ResizedBox => ({ id, x, y, w, h })
+
+function scaledItem(node: ResizedNode): ScaledItem {
+  const component = componentOf(node.kind)
+  return { ...boxOf(node), minimum: component.resizable ? component.sizes.minimum : null }
+}
+
+function resizeAt(press: ResizePress, motion: Motion): ResizedBox[] {
   const delta = difference(press.point.world, motion.point.world)
-  const { kind, x, y, w, h } = press.node
   const keys = motion.keys ?? NO_KEYS
-  if (delta.x === 0 && delta.y === 0 && !keys.alt) return { x, y, w, h }
-  return resizeBox({ x, y, w, h }, { handle: press.handle, delta }, { ...keys, minimum: componentOf(kind).sizes.minimum })
+  if (delta.x === 0 && delta.y === 0 && !keys.alt) return press.nodes.map(boxOf)
+  return resizeItems(press.nodes.map(scaledItem), { handle: press.handle, delta }, keys)
 }
 
 const sameBox = (a: Box, b: Box) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
+const changed = (press: ResizePress, boxes: readonly ResizedBox[]) => boxes.some((box, i) => !sameBox(box, press.nodes[i]))
 
 const isMotion = (event: Event): event is Motion => event.type === 'MOVE' || event.type === 'RELEASE'
 
@@ -100,7 +107,9 @@ export const selectionMachine = setup({
     events: {} as Event,
     emitted: {} as
       | { type: 'moveNodes'; ids: readonly string[]; delta: Point }
-      | { type: 'resizeNode'; id: string; mode: NodeMode; box: Box },
+      /** An arrow-key step; a run of them within a second is one undo step. */
+      | { type: 'nudgeNodes'; ids: readonly string[]; delta: Point }
+      | { type: 'resizeNodes'; items: readonly { id: string; mode: NodeMode; box: Box }[] },
   },
   guards: {
     movedPastThreshold: ({ context, event }) => {
@@ -116,24 +125,21 @@ export const selectionMachine = setup({
     changedSize: ({ context, event }) => {
       const press = context.press
       if (press?.type !== 'PRESS_RESIZE' || !isMotion(event)) return false
-      return !sameBox(resizeAt(press, event), press.node)
+      return changed(press, resizeAt(press, event))
     },
   },
   actions: {
     beginPress: assign(({ event }) => event.type === 'PRESS_NODE' || event.type === 'PRESS_CANVAS' ? { press: event } : {}),
     beginResize: assign(({ context, event }) => {
       if (event.type !== 'PRESS_RESIZE') return {}
-      const { id, x, y, w, h } = event.node
-      return {
-        press: event,
-        ids: selectedForClick(context.ids, id),
-        resizePreview: { id, x, y, w, h },
-      }
+      const ids = event.nodes.map((node) => node.id)
+      const same = ids.length === context.ids.length && ids.every((id) => context.ids.includes(id))
+      return { press: event, ids: same ? context.ids : ids, resizePreview: event.nodes.map(boxOf) }
     }),
     resize: assign(({ context, event }) => {
       const press = context.press
       if (press?.type !== 'PRESS_RESIZE' || !isMotion(event)) return {}
-      return { resizePreview: { id: press.node.id, ...resizeAt(press, event) } }
+      return { resizePreview: resizeAt(press, event) }
     }),
     beginDrag: assign(({ context }) => context.press?.type === 'PRESS_NODE' ? { ids: selectedForDrag(context.ids, context.press) } : {}),
     drag: assign(({ context, event }) => context.press && isMotion(event)
@@ -148,14 +154,15 @@ export const selectionMachine = setup({
       if (!context.press || !isMotion(event)) throw new Error('Moving nodes requires a pointer gesture')
       return { type: 'moveNodes', ids: context.ids, delta: difference(context.press.point.world, event.point.world) }
     }),
-    resizeNode: emit(({ context, event }) => {
+    resizeNodes: emit(({ context, event }) => {
       const press = context.press
       if (press?.type !== 'PRESS_RESIZE' || !isMotion(event)) throw new Error('Resizing requires a pointer gesture')
-      return { type: 'resizeNode', id: press.node.id, mode: press.node.mode, box: resizeAt(press, event) }
+      const items = resizeAt(press, event).map(({ id, ...box }, i) => ({ id, mode: press.nodes[i].mode, box }))
+      return { type: 'resizeNodes', items }
     }),
     nudge: emit(({ context, event }) => {
       if (event.type !== 'NUDGE') throw new Error('Nudging nodes requires a direction')
-      return { type: 'moveNodes', ids: context.ids, delta: event.delta }
+      return { type: 'nudgeNodes', ids: context.ids, delta: event.delta }
     }),
   },
 }).createMachine({
@@ -203,7 +210,7 @@ export const selectionMachine = setup({
       on: {
         MOVE: { actions: 'resize' },
         RELEASE: [
-          { guard: 'changedSize', target: 'idle', actions: ['resizeNode', 'finishGesture'] },
+          { guard: 'changedSize', target: 'idle', actions: ['resizeNodes', 'finishGesture'] },
           { target: 'idle', actions: 'finishGesture' },
         ],
       },

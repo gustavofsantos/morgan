@@ -127,13 +127,53 @@ export const Selected: Story = {
   play: async ({ canvasElement }) => select(canvasElement, 'node-c-launch'),
 }
 
-/** The checklist and a note selected together: one box around both, without handles (#158 scales it). */
+/** Selects the checklist and a note together. */
+async function selectTwo(canvasElement: HTMLElement) {
+  await select(canvasElement, 'node-c-launch')
+  const note = canvasElement.querySelector<HTMLElement>('[data-node-id^="node-"]:not([data-node-id="node-c-launch"])')
+  if (note?.dataset.nodeId) await select(canvasElement, note.dataset.nodeId, true)
+}
+
+/**
+ * The checklist and a note selected together (#158): one box around both, with corner handles that
+ * scale them together, and the selection chip bottom-left saying "2 items". Drag either to move both.
+ */
 export const MultiSelection: Story = {
+  args: { board: unused },
+  play: async ({ canvasElement }) => selectTwo(canvasElement),
+}
+
+/** The bottom-right corner of the selected components' box, in client pixels. */
+function selectionCorner(canvasElement: HTMLElement) {
+  const boxes = [...canvasElement.querySelectorAll<HTMLElement>('[data-node-id][data-selected="true"]')].map((node) => node.getBoundingClientRect())
+  return { x: Math.max(...boxes.map((box) => box.right)), y: Math.max(...boxes.map((box) => box.bottom)) }
+}
+
+/**
+ * Scaling two items from the corner of their box, held mid-drag (#158): both grow and move apart in
+ * proportion, connections follow, and nothing is saved until the release.
+ */
+export const ResizeInProgress: Story = {
+  args: { board: unused },
+  play: async ({ canvasElement }) => {
+    await selectTwo(canvasElement)
+    const main = await element(canvasElement, '.board')
+    const corner = selectionCorner(canvasElement)
+    const at = (dx: number, dy: number) => ({ bubbles: true, pointerId: 2, button: 0, clientX: corner.x + dx, clientY: corner.y + dy })
+    main.dispatchEvent(new PointerEvent('pointerdown', at(0, 0)))
+    main.dispatchEvent(new PointerEvent('pointermove', at(160, 90)))
+  },
+}
+
+/**
+ * The checklist nudged with the arrow keys (#158): three Shift+→ steps move it 30 board px, and the
+ * run undoes as one step with ⌘Z. The chip shows its size.
+ */
+export const Nudge: Story = {
   args: { board: unused },
   play: async ({ canvasElement }) => {
     await select(canvasElement, 'node-c-launch')
-    const note = canvasElement.querySelector<HTMLElement>('[data-node-id^="node-"]:not([data-node-id="node-c-launch"])')
-    if (note?.dataset.nodeId) await select(canvasElement, note.dataset.nodeId, true)
+    for (let step = 0; step < 3; step++) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true }))
   },
 }
 

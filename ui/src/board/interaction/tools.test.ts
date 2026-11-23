@@ -72,7 +72,8 @@ describe('Pointer tool', () => {
   it('resizes from a handle and nudges with the arrow keys', () => {
     const { selection, board } = machines()
     const events: unknown[] = []
-    selection.on('resizeNode', (event) => events.push(event.box))
+    selection.on('resizeNodes', (event) => events.push(event.items[0].box))
+    selection.on('nudgeNodes', (event) => events.push(event.delta))
     selection.on('moveNodes', (event) => events.push(event.delta))
     const tool = createActor(pointerTool, { input: { selection, board } }).start()
     tool.send({ type: 'tool.down', at: at(290, 230), hit: { kind: 'handle', id: 'n1', handle: 'se' }, keys: NO_KEYS })
@@ -83,6 +84,21 @@ describe('Pointer tool', () => {
     tool.send({ type: 'tool.down', at: at(10, 10), hit: { kind: 'node', id: 'n2' }, keys: NO_KEYS })
     tool.send({ type: 'tool.cancel' })
     expect(selection.getSnapshot().matches('idle')).toBe(true)
+  })
+  it('scales the whole selection from a handle of its box (#158)', () => {
+    const { selection, board } = machines()
+    const items: unknown[] = []
+    selection.on('resizeNodes', (event) => items.push(...event.items))
+    selection.send({ type: 'SELECT', ids: ['n1', 'n2'] })
+    const tool = createActor(pointerTool, { input: { selection, board } }).start()
+    // The box is 580 × 230; dragging its right edge 580 px doubles its width.
+    tool.send({ type: 'tool.down', at: at(580, 100), hit: { kind: 'handle', id: 'n1', handle: 'e' }, keys: NO_KEYS })
+    tool.send({ type: 'tool.up', at: at(1160, 100), hit: canvas, keys: NO_KEYS })
+    expect(items).toEqual([
+      { id: 'n1', mode: 'minimized', box: { x: 0, y: 0, w: 580, h: 230 } },
+      { id: 'n2', mode: 'minimized', box: { x: 800, y: 0, w: 360, h: 150 } },
+    ])
+    expect(selection.getSnapshot().context.ids).toEqual(['n1', 'n2'])
   })
   it('steps 1 board px with an arrow, 10 with Shift', () => {
     expect(nudgeFor('ArrowUp', false)).toEqual({ x: 0, y: -1 })

@@ -8,7 +8,7 @@ import type { OpenBoard } from './openBoard'
 import {
   archivePatches, connectorPatch, kindPatches, labelPatch, movePatches, placementPatch, resizePatch, toggleModePatch,
 } from './boardPatches'
-import type { SceneRecord } from './scene/types'
+import type { Patch, SceneRecord } from './scene/types'
 import { uuidv7 } from './uuid'
 
 export type Board = Pick<OpenBoard, 'scene' | 'replicas' | 'view'>
@@ -59,15 +59,37 @@ export function labelConnection(board: Board, id: string, label: string): void {
   board.scene.applyLocal([labelPatch(id, label)])
 }
 
-/** Drop and nudge: every moved node in one batch. */
+/** A drop: every moved node in one batch. */
 export function moveNodes(board: Board, ids: readonly string[], delta: At): void {
   const view = board.view.getSnapshot()
   board.scene.applyLocal(movePatches(ids.flatMap((id) => view.node(id) ?? []), delta))
 }
 
-export function resizeNode(board: Board, id: string, change: { mode: NodeMode; box: NodeSize & { x?: number; y?: number } }): void {
-  const patch = resizePatch(board.scene.get(id), change.mode, change.box)
-  if (patch) board.scene.applyLocal([patch])
+/** An arrow-key step. Steps on the same items within a second of each other undo as one (#158). */
+export function nudgeNodes(board: Board, ids: readonly string[], delta: At): void {
+  const view = board.view.getSnapshot()
+  board.scene.applyLocal(movePatches(ids.flatMap((id) => view.node(id) ?? []), delta), { run: `nudge:${ids.join(',')}` })
+}
+
+type Resized = { mode: NodeMode; box: NodeSize & { x?: number; y?: number } }
+
+export function resizeNode(board: Board, id: string, change: Resized): void {
+  resizeNodes(board, [{ id, ...change }])
+}
+
+/** A resize of one item or of the selection's box: every item in one batch. An item whose size stays only moves. */
+export function resizeNodes(board: Board, items: readonly (Resized & { id: string })[]): void {
+  const patches = items.flatMap(({ id, mode, box }) => {
+    const record = board.scene.get(id)
+    if (record?.fields.w === box.w && record.fields.h === box.h) return movedTo(record, box)
+    return resizePatch(record, mode, box) ?? []
+  })
+  if (patches.length > 0) board.scene.applyLocal(patches)
+}
+
+function movedTo(record: SceneRecord, box: { x?: number; y?: number }): Patch[] {
+  if (record.type !== 'node' || box.x === undefined || box.y === undefined) return []
+  return [{ recordId: record.id, recordType: 'node', set: { x: box.x, y: box.y } }]
 }
 
 export function toggleNodeMode(board: Board, id: string): void {

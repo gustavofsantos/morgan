@@ -3,7 +3,7 @@ import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   archive, createConnection, createNode, createSessionNode, followNotes, labelConnection, moveNodes, placeContents, promotePostit,
-  resizeNode, restore, toggleNodeMode,
+  nudgeNodes, resizeNode, resizeNodes, restore, toggleNodeMode,
 } from './boardEdits'
 import { contentKind, scalar, type ContentDoc } from './content'
 import type { OpenBoard } from './openBoard'
@@ -76,6 +76,35 @@ describe('node sizes and modes', () => {
     expect(node(board, id)).toMatchObject({ x: -20, y: 20, w: 320, h: 230 })
     board.scene.undo()
     expect(node(board, id)).toMatchObject({ x: 10, y: 20, w: 290, h: 230 })
+  })
+
+  it('resizes the selection’s items in one batch; a session there only moves (#158)', () => {
+    const { board } = loaded()
+    const doc = createNode(board, 'doc', { x: 300, y: 0 })
+    const session = createSessionNode(board, 's-maya', { x: 0, y: 300 })
+    const orb = node(board, session)!
+    resizeNodes(board, [
+      { id: 'n1', mode: 'minimized', box: { x: 0, y: 0, w: 360, h: 300 } },
+      { id: doc, mode: 'minimized', box: { x: 600, y: 0, w: 580, h: 460 } },
+      { id: session, mode: orb.mode, box: { x: 40, y: 640, w: orb.w, h: orb.h } },
+    ])
+    expect(node(board, 'n1')).toMatchObject({ w: 360, h: 300 })
+    expect(node(board, doc)).toMatchObject({ x: 600, w: 580, h: 460 })
+    expect(node(board, session)).toMatchObject({ x: 40, y: 640, w: orb.w, h: orb.h })
+    expect(board.scene.get(session)?.fields[`${orb.mode}_size`]).toBeUndefined()
+    board.scene.undo()
+    expect(node(board, 'n1')).toMatchObject({ w: 180, h: 150 })
+    expect(node(board, doc)).toMatchObject({ x: 300, w: 290 })
+    expect(node(board, session)).toMatchObject({ x: 0, y: 300 })
+  })
+
+  it('undoes a quick run of nudges as one step', () => {
+    const { board } = loaded()
+    for (let step = 0; step < 3; step++) nudgeNodes(board, ['n1'], { x: 10, y: 0 })
+    expect(node(board, 'n1')).toMatchObject({ x: 30 })
+    board.scene.undo()
+    expect(node(board, 'n1')).toMatchObject({ x: 0 })
+    expect(board.scene.canUndo()).toBe(false)
   })
 
   it('ignores a resize or a toggle of something that is not a node', () => {

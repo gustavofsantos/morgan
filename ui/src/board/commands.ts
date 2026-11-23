@@ -1,7 +1,7 @@
 import { createSession } from '../session/sessionCore'
 import { archiveCommand, enterCommand, historyCommand, renameCommand, selectAllCommand, type BoardState, type Command, type KeyFacts } from './commandRules'
 import {
-  archive, createConnection, createNode, createSessionNode, followNotes, moveNodes, promotePostit, resizeNode, restore, toggleNodeMode,
+  archive, createConnection, createNode, createSessionNode, followNotes, moveNodes, nudgeNodes, promotePostit, resizeNodes, restore, toggleNodeMode,
 } from './boardEdits'
 import type { MenuAction } from './contextMenuMachine'
 import type { Machines } from './gestures'
@@ -30,8 +30,9 @@ export function bindPlacement({ actor, selection, connections, board }: Machines
   // move or a resize once, on release.
   const stopPreview = bindPreview(selection, board)
   const move = selection.on('moveNodes', ({ ids, delta }) => moveNodes(board, ids, delta))
+  const nudge = selection.on('nudgeNodes', ({ ids, delta }) => nudgeNodes(board, ids, delta))
   const connect = connections.on('createConnection', ({ from, to }) => void createConnection(board, from, to))
-  const resize = selection.on('resizeNode', ({ id, mode, box }) => resizeNode(board, id, { mode, box }))
+  const resize = selection.on('resizeNodes', ({ items }) => resizeNodes(board, items))
   const space = actor.on('spaceTap', () => {
     const snapshot = selection.getSnapshot()
     const { ids, editingId } = snapshot.context
@@ -42,6 +43,7 @@ export function bindPlacement({ actor, selection, connections, board }: Machines
     connect.unsubscribe()
     create.unsubscribe()
     move.unsubscribe()
+    nudge.unsubscribe()
     resize.unsubscribe()
     space.unsubscribe()
   }

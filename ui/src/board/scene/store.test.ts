@@ -296,3 +296,22 @@ describe('scene store: undo and redo', () => {
     expect(store.redo()).toBe(false)
   })
 })
+
+describe('scene store: undo runs (#158)', () => {
+  it('undoes arrow-key steps within a second of each other as one, and redoes them as one', () => {
+    let now = 1_000
+    const writes: Batch[] = []
+    const store = createSceneStore({ write: (batch) => (writes.push(batch), Promise.resolve()), now: () => now })
+    store.load(snapshot(), 10)
+    for (const at of [0, 1, 2]) {
+      now = 1_000 + at * 400
+      store.applyLocal([move('n1', at + 1)], { run: 'nudge:n1' })
+    }
+    expect(writes).toHaveLength(3)
+    expect(store.undo()).toBe(true)
+    expect(x(store, 'n1')).toBe(0)
+    expect(store.canUndo()).toBe(false)
+    expect(store.redo()).toBe(true)
+    expect(x(store, 'n1')).toBe(3)
+  })
+})

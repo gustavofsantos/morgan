@@ -1,5 +1,6 @@
-// The selection's frame on the board (#152): one item shows its transform handles; several show the
-// box around them (moving and scaling that box is #158). Pure: callers pass the machines' state.
+// The selection's frame on the board (#152): one resizable item shows its transform handles; several
+// show the box around them with handles that scale them together (#158). Pure: callers pass the
+// machines' state.
 import type { ActorRefFrom } from 'xstate'
 import type { BoardView } from '../boardView'
 import { componentOf } from '../components/registry'
@@ -34,11 +35,15 @@ function shown(view: BoardView, id: string, facts: SelectionFacts): Box | undefi
   return { x, y, w, h }
 }
 
-/** Handles show for one resizable item under the Pointer tool; a session has one size, so it has none. */
+/**
+ * Handles show under the Pointer tool for one resizable item, or for several items (their box scales
+ * them; a session among them keeps its size). One session alone has one size, so it has none.
+ */
 function hasHandles(view: BoardView, facts: SelectionFacts): boolean {
-  if (facts.ids.length !== 1 || facts.tool !== 'pointer' || facts.spaceHeld) return false
-  const node = view.node(facts.ids[0])
-  return node !== undefined && componentOf(node.kind).resizable
+  if (facts.ids.length === 0 || facts.tool !== 'pointer' || facts.spaceHeld) return false
+  const nodes = facts.ids.flatMap((id) => view.node(id) ?? [])
+  if (nodes.length > 1) return true
+  return nodes.length === 1 && componentOf(nodes[0].kind).resizable
 }
 
 /** The frame to draw around the selection, or null with nothing (on the board) selected. */
@@ -48,12 +53,13 @@ export function selectionFrame(view: BoardView, facts: SelectionFacts): Selectio
   return { box, handles: hasHandles(view, facts) ? { id: facts.ids[0] } : null }
 }
 
-/** The item whose handles a press can grab, with its box. */
+/** The box whose handles a press can grab, named by its first item (the hit's id). */
 export function handleTarget(view: BoardView, facts: SelectionFacts): { id: string; box: Box } | null {
-  // Asked on every pointer move: rule out several items before building any box.
+  // Asked on every pointer move: rule out the cheap cases before building any box.
   if (!hasHandles(view, facts)) return null
-  const box = shown(view, facts.ids[0], facts)
-  return box ? { id: facts.ids[0], box } : null
+  const box = facts.ids.length === 1 ? shown(view, facts.ids[0], facts) : union(facts.ids.flatMap((id) => shown(view, id, facts) ?? []))
+  const id = facts.ids.find((selected) => view.node(selected))
+  return box && id ? { id, box } : null
 }
 
 /** Reads the facts from the viewport and selection machines and the scene's preview. */

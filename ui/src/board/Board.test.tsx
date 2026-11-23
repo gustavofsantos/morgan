@@ -200,6 +200,17 @@ describe('Board', () => {
     expect(screen.queryByText(/removed from board/)).toBeNull()
   })
 
+  it('shows the selection info chip: one item’s size, then the count of several (#158)', () => {
+    const board = emptyBoard()
+    render(<Board board={board} />)
+    expect(screen.queryByLabelText('Selection')).toBeNull()
+    placeNode('d', 100, 100)
+    expect(screen.getByLabelText('Selection').textContent).toBe('290 × 230')
+    act(() => { createNode(board, 'postit', { x: 500, y: 100 }) })
+    press('a', { metaKey: true })
+    expect(screen.getByLabelText('Selection').textContent).toBe('2 items')
+  })
+
   it('deletes a note from its context menu, and Undo in the toast brings it back with its text', async () => {
     const board = emptyBoard()
     const { container } = render(<Board board={board} />)
