@@ -1,0 +1,35 @@
+// The selection's frame (#152): handles for one resizable item, a plain box around several.
+import { describe, expect, it } from 'vitest'
+import type { BoardView } from '../boardView'
+import type { BoardNode } from '../model'
+import { handleTarget, selectionFrame, type SelectionFacts } from './handles'
+
+const node = (id: string, kind: BoardNode['kind'], x: number): BoardNode => ({ id, kind, contentId: `c-${id}`, x, y: 0, w: 180, h: 150, mode: 'minimized', z: 'a0' })
+// Maya's launch note, the checklist beside it, and her agent session.
+const nodes = [node('note', 'postit', 0), node('checklist', 'doc', 300), node('orb', 'session', 600)]
+const view = { nodes, edges: [], title: 'Summer sale launch', node: (id: string) => nodes.find((item) => item.id === id) } as BoardView
+const facts = (patch: Partial<SelectionFacts>): SelectionFacts => ({ ids: [], tool: 'pointer', spaceHeld: false, drag: null, resize: null, ...patch })
+
+describe('selection frame', () => {
+  it('is empty with nothing selected or only missing items', () => {
+    expect(selectionFrame(view, facts({}))).toBeNull()
+    expect(selectionFrame(view, facts({ ids: ['gone'] }))).toBeNull()
+  })
+  it('gives one item its handles', () => {
+    expect(selectionFrame(view, facts({ ids: ['note'] }))).toEqual({ box: { x: 0, y: 0, w: 180, h: 150 }, handles: { id: 'note' } })
+    expect(handleTarget(view, facts({ ids: ['note'] }))).toEqual({ id: 'note', box: { x: 0, y: 0, w: 180, h: 150 } })
+  })
+  it('frames several items without handles', () => {
+    expect(selectionFrame(view, facts({ ids: ['note', 'checklist'] }))).toEqual({ box: { x: 0, y: 0, w: 480, h: 150 }, handles: null })
+  })
+  it('shows no handles on a session, under another tool, or while Space pans', () => {
+    expect(handleTarget(view, facts({ ids: ['orb'] }))).toBeNull()
+    expect(handleTarget(view, facts({ ids: ['note'], tool: 'connection' }))).toBeNull()
+    expect(handleTarget(view, facts({ ids: ['note'], spaceHeld: true }))).toBeNull()
+  })
+  it('follows a drag and a resize in progress', () => {
+    expect(selectionFrame(view, facts({ ids: ['note', 'checklist'], drag: { x: 10, y: 5 } }))?.box).toEqual({ x: 10, y: 5, w: 480, h: 150 })
+    const resize = { id: 'note', x: -20, y: 0, w: 200, h: 150 }
+    expect(handleTarget(view, facts({ ids: ['note'], resize }))?.box).toEqual({ x: -20, y: 0, w: 200, h: 150 })
+  })
+})

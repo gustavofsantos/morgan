@@ -5,7 +5,8 @@ import type { OpenBoard } from './openBoard'
 import type { removalToastMachine } from './removalToast'
 import type { selectionMachine } from './selection'
 import { screenToWorld, type viewportMachine, type Tool } from './viewport'
-import { edgeIdAt, nodeIdAt } from './render/hit'
+import { handleTarget, selectionFacts } from './interaction/handles'
+import { hitAt, nodeIdAt, type Hit } from './render/hit'
 
 export const INITIAL_VIEW = { x: 120, y: 120, scale: 1 }
 const GRID = 24
@@ -29,6 +30,18 @@ export type Machines = {
   board: OpenBoard
   /** The undo toast and ⌘Z memory for removals. */
   removals: ActorRefFrom<typeof removalToastMachine>
+}
+
+type SelectionPoint = { screen: { x: number; y: number }; world: { x: number; y: number } }
+
+/** A Pointer-tool press: a handle starts a resize, a node a press (drag or click), the canvas a marquee or a clear. */
+function pressSelection({ selection, board }: Pick<Machines, 'selection' | 'board'>, press: { hit: Hit; point: SelectionPoint; shift: boolean }) {
+  const { hit, point, shift } = press
+  const view = board.view.getSnapshot()
+  const node = hit.kind === 'handle' ? view.node(hit.id) : undefined
+  if (hit.kind === 'handle' && node) selection.send({ type: 'PRESS_RESIZE', point, node, handle: hit.handle })
+  else if (hit.kind === 'node' || hit.kind === 'handle') selection.send({ type: 'PRESS_NODE', point, id: hit.id, shift })
+  else selection.send({ type: 'PRESS_CANVAS', point, nodes: shift ? view.nodes : undefined })
 }
 
 /** Routes board gestures and paints their intermediate positions directly to the DOM. Returns the cleanup. */
@@ -72,14 +85,12 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
     world.toggleAttribute('data-dragging', dragging)
     const resize = snapshot.context.resizePreview
     if (resizedId !== resize?.id) {
-      resizedNode?.style.removeProperty('--node-preview-w')
-      resizedNode?.style.removeProperty('--node-preview-h')
+      for (const side of ['x', 'y', 'w', 'h']) resizedNode?.style.removeProperty(`--node-preview-${side}`)
       resizedId = resize?.id
       resizedNode = resize ? world.querySelector(`[data-node-id="${CSS.escape(resize.id)}"]`) : null
     }
     if (resize && resizedNode) {
-      resizedNode.style.setProperty('--node-preview-w', `${resize.w}px`)
-      resizedNode.style.setProperty('--node-preview-h', `${resize.h}px`)
+      for (const side of ['x', 'y', 'w', 'h'] as const) resizedNode.style.setProperty(`--node-preview-${side}`, `${resize[side]}px`)
     }
     const { ids, offset } = snapshot.context
     paintConnections(open.view.getSnapshot(), dragging ? { ids, offset } : null, resize)
@@ -120,8 +131,10 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
     if (capture || !(event.target instanceof Element) || event.target.closest('[data-board-chrome]')) return
     const position = local(event)
     const { world: at } = selectionPoint(position)
-    const nodeId = nodeIdAt(event.target, at, open)
-    const edge = !nodeId && edgeIdAt(event.target, at, { board: open, scale: actor.getSnapshot().context.view.scale })
+    const handles = handleTarget(open.view.getSnapshot(), selectionFacts(actor, selection))
+    const hit = hitAt({ board: open, target: event.target, point: at, scale: actor.getSnapshot().context.view.scale, handles })
+    const nodeId = hit.kind === 'node' || hit.kind === 'handle' ? hit.id : undefined
+    const edge = hit.kind === 'edge'
     const { tool, spaceHeld } = actor.getSnapshot().context
     const primary = !spaceHeld && event.button === 0
     const selecting = primary && tool === 'pointer' && !edge
@@ -139,18 +152,7 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
       target: nodeId ? 'node' : edge ? 'connection' : 'canvas',
       ...position,
     })
-    if (selecting) {
-      const point = selectionPoint(position)
-      if (nodeId) {
-        const handle = event.target.closest('[data-resize-handle]')
-        const resize = handle ? open.view.getSnapshot().node(nodeId) : undefined
-        if (resize) selection.send({ type: 'PRESS_RESIZE', point, node: resize })
-        else selection.send({ type: 'PRESS_NODE', point, id: nodeId, shift: event.shiftKey })
-      } else {
-        const nodes = event.shiftKey ? open.view.getSnapshot().nodes : undefined
-        selection.send({ type: 'PRESS_CANVAS', point, nodes })
-      }
-    }
+    if (selecting) pressSelection({ selection, board: open }, { hit, point: selectionPoint(position), shift: event.shiftKey })
     if (connecting) {
       selection.send({ type: 'CLEAR_NODES' })
       connections.send({ type: 'START', id: nodeId, point: selectionPoint(position).world })
@@ -160,7 +162,7 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
     if (!panning && !selecting && !connecting) return
 
     // Capture on the pressed node descendant to preserve its native click and double-click targets.
-    const element = (selecting || connecting) && nodeId ? event.target : board
+    const element = (selecting || connecting) && hit.kind === 'node' ? event.target : board
     capture = { id: event.pointerId, element }
     element.setPointerCapture(event.pointerId)
     if (panning) event.preventDefault()
@@ -176,14 +178,14 @@ export function bindViewport(board: HTMLElement, { actor, selection, connections
     if (event.pointerId !== capture?.id) return
     const position = local(event)
     const point = selectionPoint(position)
-    selection.send({ type: 'MOVE', point })
+    selection.send({ type: 'MOVE', point, keys: { shift: event.shiftKey, alt: event.altKey } })
     if (connections.getSnapshot().matches('connecting')) connections.send({ type: 'MOVE', point: point.world })
     actor.send({ type: 'POINTER_MOVE', ...position })
   }
   const onPointerUp = (event: PointerEvent) => {
     if (event.pointerId !== capture?.id) return
     capture = null // The browser releases capture after pointerup.
-    selection.send({ type: 'RELEASE', point: selectionPoint(local(event)) })
+    selection.send({ type: 'RELEASE', point: selectionPoint(local(event)), keys: { shift: event.shiftKey, alt: event.altKey } })
     actor.send({ type: 'POINTER_UP' })
     if (connections.getSnapshot().matches('connecting')) {
       const target = document.elementFromPoint(event.clientX, event.clientY)

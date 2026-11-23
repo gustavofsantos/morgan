@@ -32,7 +32,7 @@ describe('connection label painter', () => {
 
   it('follows a resized node, then settles when the gesture ends', () => {
     const { view, chip, paint } = setup()
-    paint(view, null, { id: 'b', w: 100, h: 400 })
+    paint(view, null, { id: 'b', x: 300, y: 0, w: 100, h: 400 })
     const during = chip.style.top
     paint(view, null, null)
     expect(chip.style.top).not.toBe(during)

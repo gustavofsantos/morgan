@@ -240,16 +240,22 @@ describe('Board', () => {
     expect(nodesOf(board)[0]).toMatchObject({ x: node.x + 50, y: node.y + 20 })
   })
 
-  it('resizes a node from its grip', () => {
+  it('resizes the selected node from its corner and edge handles', () => {
     const board = emptyBoard()
     const { container } = render(<Board board={board} />)
-    placeNode('n', 100, 100)
+    placeNode('d', 100, 100)
     const [node] = nodesOf(board)
-    const grip = container.querySelector(`[data-node-id="${node.id}"] [data-resize-handle]`)!
-    act(() => { fireEvent.pointerDown(grip, { pointerId: 1, button: 0, clientX: 300, clientY: 300 }) })
-    act(() => { fireEvent.pointerMove(grip, { pointerId: 1, clientX: 340, clientY: 330 }) })
-    act(() => { fireEvent.pointerUp(grip, { pointerId: 1, clientX: 340, clientY: 330 }) })
-    expect(nodesOf(board)[0]).toMatchObject({ w: node.w + 40, h: node.h + 30 })
+    const element = nodeElement(container, node.id)
+    // The board opens at INITIAL_VIEW: world + 120 is the screen point.
+    const corner = { clientX: node.x + node.w + 120, clientY: node.y + node.h + 120 }
+    act(() => { fireEvent.pointerDown(element, { pointerId: 1, button: 0, ...corner }) })
+    act(() => { fireEvent.pointerMove(element, { pointerId: 1, clientX: corner.clientX + 40, clientY: corner.clientY + 30 }) })
+    act(() => { fireEvent.pointerUp(element, { pointerId: 1, clientX: corner.clientX + 40, clientY: corner.clientY + 30 }) })
+    expect(nodesOf(board)[0]).toMatchObject({ x: node.x, y: node.y, w: node.w + 40, h: node.h + 30 })
+    const left = { clientX: node.x + 120, clientY: node.y + 120 + 60 }
+    act(() => { fireEvent.pointerDown(element, { pointerId: 2, button: 0, ...left }) })
+    act(() => { fireEvent.pointerUp(element, { pointerId: 2, clientX: left.clientX - 20, clientY: left.clientY + 99 }) })
+    expect(nodesOf(board)[0]).toMatchObject({ x: node.x - 20, y: node.y, w: node.w + 60, h: node.h + 30 })
   })
 
   it('toggles a doc between minimized and expanded from the context menu', () => {

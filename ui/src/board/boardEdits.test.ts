@@ -46,12 +46,12 @@ describe('node sizes and modes', () => {
 
     const changed = vi.fn()
     board.scene.subscribe(id, changed)
-    resizeNode(board, id, { mode: 'expanded', size: { w: 701, h: 510 } })
+    resizeNode(board, id, { mode: 'expanded', box: { w: 701, h: 510 } })
     expect(changed).toHaveBeenCalledTimes(1)
     expect(node(board, id)).toMatchObject({ mode: 'expanded', w: 701, h: 510 })
 
     toggleNodeMode(board, id)
-    resizeNode(board, id, { mode: 'minimized', size: { w: 260, h: 200 } })
+    resizeNode(board, id, { mode: 'minimized', box: { w: 260, h: 200 } })
     const reopened = reopen(board)
     toggleNodeMode(reopened, id)
     expect(node(reopened, id)).toMatchObject({ mode: 'expanded', w: 701, h: 510 })
@@ -63,16 +63,25 @@ describe('node sizes and modes', () => {
     const { board } = loaded()
     toggleNodeMode(board, 'n1')
     expect(node(board, 'n1')).toMatchObject({ mode: 'expanded', w: 360, h: 300 })
-    resizeNode(board, 'n1', { mode: 'minimized', size: { w: 250, h: 200 } })
+    resizeNode(board, 'n1', { mode: 'minimized', box: { w: 250, h: 200 } })
     expect(node(board, 'n1')).toMatchObject({ mode: 'expanded', w: 360, h: 300 })
     toggleNodeMode(board, 'n1')
     expect(node(board, 'n1')).toMatchObject({ mode: 'minimized', w: 250, h: 200 })
   })
 
+  it('moves the node when a top or left handle resizes it, in one undo step', () => {
+    const { board } = loaded()
+    const id = createNode(board, 'doc', { x: 10, y: 20 })
+    resizeNode(board, id, { mode: 'minimized', box: { x: -20, y: 20, w: 320, h: 230 } })
+    expect(node(board, id)).toMatchObject({ x: -20, y: 20, w: 320, h: 230 })
+    board.scene.undo()
+    expect(node(board, id)).toMatchObject({ x: 10, y: 20, w: 290, h: 230 })
+  })
+
   it('ignores a resize or a toggle of something that is not a node', () => {
     const { board } = loaded()
     const before = board.scene.records()
-    resizeNode(board, board.id, { mode: 'minimized', size: { w: 1, h: 1 } })
+    resizeNode(board, board.id, { mode: 'minimized', box: { w: 1, h: 1 } })
     toggleNodeMode(board, 'missing')
     expect(board.scene.records()).toEqual(before)
     expect(board.scene.canUndo()).toBe(false)

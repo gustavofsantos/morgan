@@ -107,3 +107,31 @@ export const AgentWritingOpenDoc: Story = {
     await element(canvasElement.ownerDocument.body, '.focus-panel .pm-agent-block')
   },
 }
+
+/** Presses and releases on a component, as a click with the Pointer tool. */
+async function select(canvasElement: HTMLElement, id: string, shift = false) {
+  const node = await element(canvasElement, `[data-node-id="${id}"]`)
+  const { left, top } = node.getBoundingClientRect()
+  const at = { bubbles: true, pointerId: 1, button: 0, clientX: left + 40, clientY: top + 40, shiftKey: shift }
+  node.dispatchEvent(new PointerEvent('pointerdown', at))
+  node.dispatchEvent(new PointerEvent('pointerup', at))
+}
+
+/**
+ * The launch checklist selected (#152): its frame and four corner handles on the upper canvas. Drag a
+ * corner or an edge to resize (Shift keeps the ratio, Alt resizes from the centre).
+ */
+export const Selected: Story = {
+  args: { board: unused },
+  play: async ({ canvasElement }) => select(canvasElement, 'node-c-launch'),
+}
+
+/** The checklist and a note selected together: one box around both, without handles (#158 scales it). */
+export const MultiSelection: Story = {
+  args: { board: unused },
+  play: async ({ canvasElement }) => {
+    await select(canvasElement, 'node-c-launch')
+    const note = canvasElement.querySelector<HTMLElement>('[data-node-id^="node-"]:not([data-node-id="node-c-launch"])')
+    if (note?.dataset.nodeId) await select(canvasElement, note.dataset.nodeId, true)
+  },
+}

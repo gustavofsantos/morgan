@@ -24,8 +24,8 @@ export type SceneFrame = {
   selectedEdge: string | null
   /** The selection's offset while it is being dragged. */
   drag: Point | null
-  /** A node's size while it is being resized. */
-  resize: { id: string; w: number; h: number } | null
+  /** A node's box while it is being resized. */
+  resize: { id: string; x: number; y: number; w: number; h: number } | null
   /** A connection being drawn from a node to the pointer. */
   draft: { from: string; point: Point } | null
   theme: Theme
@@ -36,7 +36,7 @@ const ORB = 82
 /** The node as the gesture in progress shows it: dragged or resized. */
 function placed(node: BoardNode, frame: SceneFrame): BoardNode {
   if (frame.drag && frame.selected.has(node.id)) return { ...node, x: node.x + frame.drag.x, y: node.y + frame.drag.y }
-  if (frame.resize?.id === node.id) return { ...node, w: frame.resize.w, h: frame.resize.h }
+  if (frame.resize?.id === node.id) return { ...node, x: frame.resize.x, y: frame.resize.y, w: frame.resize.w, h: frame.resize.h }
   return node
 }
 

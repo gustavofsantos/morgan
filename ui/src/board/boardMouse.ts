@@ -47,7 +47,7 @@ export function boardMouseHandlers({ machines, focus, menu, openFocus }: MouseDe
       if (!(event.target instanceof Element)) return
       const action = doubleClickAction(
         {
-          onChrome: !!event.target.closest('[data-board-chrome], [data-resize-handle]'),
+          onChrome: !!event.target.closest('[data-board-chrome]'),
           nodeId: nodeUnder(event, machines)?.id,
           onDocHeader: !!event.target.closest('.node--doc .node__header'),
         },

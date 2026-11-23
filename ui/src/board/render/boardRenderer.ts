@@ -12,6 +12,7 @@ import type { connectionsMachine } from '../connections'
 import type { BoardLocator } from '../locate'
 import type { OpenBoard } from '../openBoard'
 import type { selectionMachine } from '../selection'
+import { handleTarget, selectionFacts, selectionFrame } from '../interaction/handles'
 import { isCreationTool, type viewportMachine } from '../viewport'
 import { createBoardServices } from './boardServices'
 import { createCanvasLayer, type CanvasLayer } from './canvasLayer'
@@ -81,7 +82,8 @@ function paintUpper(layer: CanvasLayer, deps: RendererDeps, at: { host: HTMLElem
   const ghost = isCreationTool(tool) && hover && !spaceHeld ? { kind: tool, at: hover } : null
   const marquee = deps.selection.getSnapshot().context.marquee?.bounds ?? null
   const hoverEdge = tool === 'pointer' ? at.pointer.hoverEdge() : null
-  paintChrome(layer.ctx, { view, dpr: at.dpr, theme: readTheme(at.host), marquee, ghost, hoverEdge })
+  const selection = selectionFrame(deps.board.view.getSnapshot(), selectionFacts(deps.actor, deps.selection))
+  paintChrome(layer.ctx, { view, dpr: at.dpr, theme: readTheme(at.host), marquee, ghost, hoverEdge, selection })
 }
 
 /** Mounts the renderer on the `.board` element; returns the cleanup. */
@@ -136,7 +138,10 @@ function mountRenderer(host: HTMLElement, deps: RendererDeps, extras: MountExtra
       paint(now)
     })
   }
-  const pointer = trackPointer(host, { actor: deps.actor, board: deps.board, selectEdge: extras.selectEdge, changed: schedule })
+  const pointer = trackPointer(host, {
+    actor: deps.actor, board: deps.board, selectEdge: extras.selectEdge, changed: schedule,
+    handles: () => handleTarget(deps.board.view.getSnapshot(), selectionFacts(deps.actor, deps.selection)),
+  })
   window.addEventListener('resize', schedule)
   const stops = [deps.actor.subscribe(schedule), deps.selection.subscribe(schedule), deps.connections.subscribe(schedule), { unsubscribe: deps.board.view.subscribe(schedule) }]
   schedule()
@@ -152,6 +157,7 @@ function mountRenderer(host: HTMLElement, deps: RendererDeps, extras: MountExtra
     layers.upper?.remove()
     layer.remove()
     host.removeAttribute('data-overview')
+    delete host.dataset.handle
   }
 }
 

@@ -40,10 +40,14 @@ const isKind = (value: unknown): value is NodeKind => value === 'doc' || value =
  * A resize made in `mode`: the node remembers the size for that mode, and takes it now only if it
  * is still in that mode (a peer may have toggled the mode while the person was dragging).
  */
-export function resizePatch(record: SceneRecord | undefined, mode: NodeMode, size: NodeSize): Patch | undefined {
+export function resizePatch(record: SceneRecord | undefined, mode: NodeMode, box: NodeSize & { x?: number; y?: number }): Patch | undefined {
   if (record?.type !== 'node') return undefined
-  const set: Record<string, unknown> = { [`${mode}_size`]: { w: size.w, h: size.h } }
-  if (record.fields.mode === mode) Object.assign(set, { w: size.w, h: size.h })
+  const set: Record<string, unknown> = { [`${mode}_size`]: { w: box.w, h: box.h } }
+  if (record.fields.mode !== mode) return { recordId: record.id, recordType: 'node', set }
+  Object.assign(set, { w: box.w, h: box.h })
+  // A top or left handle moves the node as well as sizing it.
+  if (box.x !== undefined && box.x !== record.fields.x) set.x = box.x
+  if (box.y !== undefined && box.y !== record.fields.y) set.y = box.y
   return { recordId: record.id, recordType: 'node', set }
 }
 

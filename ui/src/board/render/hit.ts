@@ -3,14 +3,19 @@
 import { connectionGeometry } from '../connections'
 import type { BoardNode } from '../model'
 import type { OpenBoard } from '../openBoard'
+import { handleAt, type Box, type Handle } from '../interaction/transform'
+
+/** Which items can be hit; locked items (#162) and frames (#163) plug in here. */
+export type HitFilter = (id: string) => boolean
+const ANY: HitFilter = () => true
 
 /** The topmost active node containing the world point, by drawing order (`z`). */
-export function nodeAtPoint(board: OpenBoard, point: { x: number; y: number }): BoardNode | undefined {
+export function nodeAtPoint(board: OpenBoard, point: { x: number; y: number }, accept: HitFilter = ANY): BoardNode | undefined {
   const view = board.view.getSnapshot()
   let top: BoardNode | undefined
   for (const id of board.scene.query.queryPoint(point.x, point.y)) {
     const node = view.node(id)
-    if (node && (!top || node.z > top.z)) top = node
+    if (node && accept(id) && (!top || node.z > top.z)) top = node
   }
   return top
 }
@@ -55,4 +60,46 @@ export function edgeIdAt(target: Element, point: { x: number; y: number }, at: {
   if (chip) return chip.dataset.edgeChip
   if (target.closest('[data-node-id], [data-board-chrome]')) return undefined
   return edgeAtPoint(at.board, point, at.scale)?.id
+}
+
+export type Hit =
+  | { kind: 'handle'; id: string; handle: Handle }
+  | { kind: 'node'; id: string }
+  | { kind: 'edge'; id: string }
+  | { kind: 'canvas' }
+
+export type HitQuery = {
+  board: OpenBoard
+  /** The element under the pointer; DOM components and label chips answer first. */
+  target: Element
+  /** World point. */
+  point: { x: number; y: number }
+  scale: number
+  /** The item showing transform handles, if any. */
+  handles?: { id: string; box: Box } | null | undefined
+  accept?: HitFilter | undefined
+}
+
+function handleHit({ handles, point, scale, accept = ANY }: HitQuery): Hit | undefined {
+  if (!handles || !accept(handles.id)) return undefined
+  const handle = handleAt(handles.box, point, scale)
+  return handle ? { kind: 'handle', id: handles.id, handle } : undefined
+}
+
+/** A mounted component or a label chip under the pointer. */
+function domHit({ target, accept = ANY }: HitQuery): Hit | undefined {
+  const node = target.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId
+  if (node && accept(node)) return { kind: 'node', id: node }
+  const chip = target.closest<HTMLElement>('[data-edge-chip]')?.dataset.edgeChip
+  return chip ? { kind: 'edge', id: chip } : undefined
+}
+
+/** What a press lands on: a transform handle, then the topmost node, then a connection, then the canvas. */
+export function hitAt(query: HitQuery): Hit {
+  const found = handleHit(query) ?? domHit(query)
+  if (found) return found
+  const top = nodeAtPoint(query.board, query.point, query.accept)
+  if (top) return { kind: 'node', id: top.id }
+  const edge = edgeAtPoint(query.board, query.point, query.scale)
+  return edge ? { kind: 'edge', id: edge.id } : { kind: 'canvas' }
 }

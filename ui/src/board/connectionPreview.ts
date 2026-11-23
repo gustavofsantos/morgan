@@ -3,7 +3,7 @@ import { connectionGeometry, type NodeRect } from './connections'
 
 type Offset = { x: number; y: number }
 type Drag = { ids: readonly string[]; offset: Offset }
-export type ResizePreview = { id: string; w: number; h: number }
+export type ResizePreview = { id: string; x: number; y: number; w: number; h: number }
 
 /** Moves the label chips of connections whose nodes are being dragged or resized; the lines are on the canvas. */
 export function connectionPainter(world: HTMLElement) {
@@ -25,7 +25,7 @@ export function connectionPainter(world: HTMLElement) {
       const node = nodesById.get(id)
       if (!node) return
       if (drag && moving.has(id)) return { ...node, x: node.x + drag.offset.x, y: node.y + drag.offset.y }
-      if (resize?.id === id) return { ...node, w: resize.w, h: resize.h }
+      if (resize?.id === id) return { ...node, x: resize.x, y: resize.y, w: resize.w, h: resize.h }
       return node
     }
     const next = new Set<string>()

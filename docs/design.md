@@ -546,6 +546,13 @@ Give canvas elements stable accessible names or roles for people and agents. Use
 - Tools: V pointer, H hand, D doc, C connection, N post-it, S agent session, M comment, Enter focus,
   Esc close, and ⌘K launcher.
 - Tap Space to toggle node size or hold Space to pan.
+- **Selection frame (#152):** the upper canvas draws a 1 px `accent` box around the selection. One
+  resizable item also gets four 8 px corner squares (`node-bg` fill, `accent` stroke); its edges are
+  handles along their whole length. Grab reach is 6 screen px. Hovering a handle shows its resize
+  cursor. Dragging a handle resizes; the top and left handles move the item too. Shift keeps the
+  ratio, Alt resizes from the centre, and the kind's minimum size always holds. A session has one
+  size, so it has no handles. Several items get the box only (moving and scaling it is #158).
+  Press precedence: handle, then the topmost item, then a connection (6 px), then the canvas.
 - ⌘Z / Ctrl+Z undoes your last board edit (place, move, resize, size toggle, connect, label, remove),
   ⇧⌘Z / Ctrl+Shift+Z redoes it. A drag is one step. Undo skips anything a peer or an agent changed
   since, and undoing a create archives the item. Inside a text field or editor, ⌘Z is that field's own

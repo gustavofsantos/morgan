@@ -5,7 +5,7 @@ import { createBoardView } from '../boardView'
 import type { OpenBoard } from '../openBoard'
 import { createSceneStore } from '../scene/store'
 import type { RecordSnapshot } from '../scene/types'
-import { edgeAtPoint, edgeIdAt, nodeAtPoint, nodeIdAt } from './hit'
+import { edgeAtPoint, edgeIdAt, hitAt, nodeAtPoint, nodeIdAt } from './hit'
 import { isOverview } from './lod'
 import { paintChrome, type ChromeFrame } from './paintChrome'
 import { paintScene, type SceneFrame } from './paintScene'
@@ -112,7 +112,7 @@ describe('lower canvas', () => {
       previews: new Set(['n1', 'n2']),
       selected: new Set(['n1']),
       drag: { x: 10, y: 0 },
-      resize: { id: 'n2', w: 300, h: 300 },
+      resize: { id: 'n2', x: 400, y: 0, w: 300, h: 300 },
       draft: { from: 'n1', point: { x: 900, y: 900 } },
     }))
     expect(count(calls, 'roundRect')).toBe(3) // the two previews, then the checklist's selection ring
@@ -128,7 +128,7 @@ describe('lower canvas', () => {
 
 describe('upper canvas', () => {
   const frame = (patch: Partial<ChromeFrame> = {}): ChromeFrame => ({
-    view: { x: 0, y: 0, scale: 1 }, dpr: 2, theme, marquee: null, ghost: null, hoverEdge: null, ...patch,
+    view: { x: 0, y: 0, scale: 1 }, dpr: 2, theme, marquee: null, ghost: null, hoverEdge: null, selection: null, ...patch,
   })
   it('draws nothing at rest', () => {
     const { ctx, calls } = recordingContext()
@@ -146,6 +146,15 @@ describe('upper canvas', () => {
     const doc = recordingContext()
     paintChrome(doc.ctx, frame({ ghost: { kind: 'doc', at: { x: 0, y: 0 } } }))
     expect(doc.calls).toContain('roundRect')
+  })
+  it('frames the selection, with four corner handles for one item', () => {
+    const one = recordingContext()
+    paintChrome(one.ctx, frame({ selection: { box: { x: 0, y: 0, w: 290, h: 230 }, handles: { id: 'n1' } } }))
+    expect(count(one.calls, 'strokeRect')).toBe(5)
+    expect(count(one.calls, 'fillRect')).toBe(4)
+    const many = recordingContext()
+    paintChrome(many.ctx, frame({ selection: { box: { x: 0, y: 0, w: 580, h: 230 }, handles: null } }))
+    expect(count(many.calls, 'strokeRect')).toBe(1)
   })
 })
 
@@ -181,5 +190,29 @@ describe('hit-testing without DOM components', () => {
     node.dataset.nodeId = 'n1'
     expect(edgeIdAt(node, middle, { board, scale: 1 })).toBeUndefined()
     expect(edgeIdAt(document.body, middle, { board, scale: 1 })).toBe('e1')
+  })
+  it('hits a handle first, then the topmost node, then a connection, then the canvas', () => {
+    const body = document.body
+    const handles = { id: 'n1', box: { x: 0, y: 0, w: 290, h: 230 } }
+    expect(hitAt({ board, target: body, point: { x: 289, y: 229 }, scale: 1, handles })).toEqual({ kind: 'handle', id: 'n1', handle: 'se' })
+    expect(hitAt({ board, target: body, point: { x: 150, y: 120 }, scale: 1, handles })).toEqual({ kind: 'node', id: 'n4' })
+    const { start, end } = edgeAtPoint(board, { x: 345, y: 95 }, 0.01)!
+    const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
+    expect(hitAt({ board, target: body, point: middle, scale: 1 })).toEqual({ kind: 'edge', id: 'e1' })
+    expect(hitAt({ board, target: body, point: { x: 3000, y: 3000 }, scale: 1 })).toEqual({ kind: 'canvas' })
+  })
+  it('answers from the DOM for a mounted component or a label chip', () => {
+    const element = document.createElement('article')
+    element.dataset.nodeId = 'n2'
+    expect(hitAt({ board, target: element, point: { x: 3000, y: 3000 }, scale: 1 })).toEqual({ kind: 'node', id: 'n2' })
+    const chip = document.createElement('div')
+    chip.dataset.edgeChip = 'e1'
+    expect(hitAt({ board, target: chip, point: { x: 3000, y: 3000 }, scale: 1 })).toEqual({ kind: 'edge', id: 'e1' })
+  })
+  it('skips what the filter refuses: the note on top lets the press through to the checklist', () => {
+    const accept = (id: string) => id !== 'n4' && id !== 'n1'
+    const handles = { id: 'n1', box: { x: 0, y: 0, w: 290, h: 230 } }
+    expect(hitAt({ board, target: document.body, point: { x: 150, y: 120 }, scale: 1, accept: (id) => id !== 'n4' })).toEqual({ kind: 'node', id: 'n1' })
+    expect(hitAt({ board, target: document.body, point: { x: 289, y: 229 }, scale: 1, handles, accept })).toEqual({ kind: 'canvas' })
   })
 })

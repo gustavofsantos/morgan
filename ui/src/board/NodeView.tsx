@@ -42,16 +42,6 @@ function WriterMark({ writer }: { writer: string | undefined }) {
   )
 }
 
-function ResizeGrip() {
-  return (
-    <span className="node__resize-grip" data-resize-handle aria-hidden="true">
-      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5">
-        <path d="M11 4L4 11M11 8L8 11" />
-      </svg>
-    </span>
-  )
-}
-
 /** Read-only first blocks of a minimized doc; skeleton bars while the doc has no text yet. */
 function DocPreview({ content }: { content: ContentDoc | undefined }) {
   // In focus, prioritize the editor over rebuilding and repainting its canvas preview.
@@ -84,7 +74,7 @@ export const NodeView = memo(function NodeView({ node, selected, editing, replic
     const onEdit = (text: string) => replicas.updatePostit(node.contentId, text)
   const onFinishEdit = () => selection.send({ type: 'FINISH_EDIT' })
   const style = {
-    transform: `translate(${node.x}px, ${node.y}px)`,
+    transform: `translate(var(--node-preview-x, ${node.x}px), var(--node-preview-y, ${node.y}px))`,
     width: `var(--node-preview-w, ${node.w}px)`,
     height: `var(--node-preview-h, ${node.h}px)`,
   }
@@ -118,7 +108,6 @@ export const NodeView = memo(function NodeView({ node, selected, editing, replic
         )}
         <NodeTags contentId={node.contentId} title="post-it" tags={tags} allTags={allTags} boards={boards} />
         <WriterMark writer={writer} />
-        <ResizeGrip />
       </article>
     )
   }
@@ -155,7 +144,6 @@ export const NodeView = memo(function NodeView({ node, selected, editing, replic
         : <DocPreview content={content} />}
       <NodeTags contentId={node.contentId} title={title} tags={tags} allTags={allTags} boards={boards} />
       <WriterMark writer={writer} />
-      <ResizeGrip />
     </article>
   )
 }, (prev, next) => sameNode(prev.node, next.node) && prev.selected === next.selected && prev.editing === next.editing && prev.replicas === next.replicas && prev.selection === next.selection && prev.tags === next.tags && prev.allTags === next.allTags && prev.boards === next.boards && prev.session === next.session && prev.writer === next.writer)

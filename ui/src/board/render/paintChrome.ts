@@ -1,6 +1,8 @@
-// The upper canvas, above the DOM components (#151): what follows the pointer. The marquee, the
-// placement preview (the node a click would create) and the connection under the pointer. Redrawn on
-// pointer moves without touching the lower canvas.
+// The upper canvas, above the DOM components (#151): what follows the pointer. The selection's frame
+// and transform handles (#152), the marquee, the placement preview (the node a click would create) and
+// the connection under the pointer. Redrawn on pointer moves without touching the lower canvas.
+import type { SelectionFrame } from '../interaction/handles'
+import { CORNERS, HANDLE_SIZE, handlePoint } from '../interaction/transform'
 import { NODE_SIZES } from '../model'
 import { beginFrame, type Point } from './paintScene'
 import type { Theme } from './theme'
@@ -16,6 +18,25 @@ export type ChromeFrame = {
   ghost: { kind: 'doc' | 'postit' | 'session'; at: Point } | null
   /** The connection under the pointer, as a world segment. */
   hoverEdge: { start: Point; end: Point } | null
+  /** The box around the selection, with handles for one resizable item. */
+  selection: SelectionFrame | null
+}
+
+function drawSelection(ctx: CanvasRenderingContext2D, frame: ChromeFrame) {
+  const { selection, view, theme } = frame
+  if (!selection) return
+  const { box } = selection
+  ctx.lineWidth = 1 / view.scale
+  ctx.strokeStyle = theme.accent
+  ctx.strokeRect(box.x, box.y, box.w, box.h)
+  if (!selection.handles) return
+  const size = HANDLE_SIZE / view.scale
+  ctx.fillStyle = theme.nodeBg
+  for (const handle of CORNERS) {
+    const at = handlePoint(box, handle)
+    ctx.fillRect(at.x - size / 2, at.y - size / 2, size, size)
+    ctx.strokeRect(at.x - size / 2, at.y - size / 2, size, size)
+  }
 }
 
 function drawMarquee(ctx: CanvasRenderingContext2D, frame: ChromeFrame) {
@@ -64,6 +85,7 @@ function drawGhost(ctx: CanvasRenderingContext2D, frame: ChromeFrame) {
 
 export function paintChrome(ctx: CanvasRenderingContext2D, frame: ChromeFrame) {
   beginFrame(ctx, frame.view, frame.dpr)
+  drawSelection(ctx, frame)
   drawMarquee(ctx, frame)
   drawHoverEdge(ctx, frame)
   drawGhost(ctx, frame)

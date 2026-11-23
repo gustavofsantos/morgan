@@ -2,6 +2,7 @@
 // Listens on the board element before the gesture router (registered first), so a click or
 // double-click on a connection selects it and goes no further.
 import type { ActorRefFrom } from 'xstate'
+import { HANDLE_CURSORS, handleAt, type Box } from '../interaction/transform'
 import type { OpenBoard } from '../openBoard'
 import { screenToWorld, type viewportMachine } from '../viewport'
 import { edgeAtPoint, edgeIdAt } from './hit'
@@ -14,6 +15,8 @@ export type PointerDeps = {
   selectEdge: (id: string, edit: boolean) => void
   /** Asks for a repaint of the upper canvas. */
   changed: () => void
+  /** The item showing transform handles, if any. */
+  handles: () => { id: string; box: Box } | null
 }
 
 export type PointerState = {
@@ -42,9 +45,15 @@ export function trackPointer(host: HTMLElement, deps: PointerDeps): PointerState
     hover = over || event.pointerType === 'touch' ? null : local(event)
     const scale = deps.actor.getSnapshot().context.view.scale
     hoverEdge = hover ? (edgeAtPoint(deps.board, world(event), scale) ?? null) : null
+    const target = deps.handles()
+    const handle = target && event.pointerType !== 'touch' ? handleAt(target.box, world(event), scale) : undefined
+    // The cursor a handle shows (board.css); kept through the resize, which captures the pointer.
+    if (handle) host.dataset.handle = HANDLE_CURSORS[handle]
+    else if (!host.hasPointerCapture(event.pointerId)) delete host.dataset.handle
     deps.changed()
   }
   const onLeave = () => {
+    delete host.dataset.handle
     hover = null
     hoverEdge = null
     deps.changed()

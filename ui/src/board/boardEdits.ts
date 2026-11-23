@@ -65,8 +65,8 @@ export function moveNodes(board: Board, ids: readonly string[], delta: At): void
   board.scene.applyLocal(movePatches(ids.flatMap((id) => view.node(id) ?? []), delta))
 }
 
-export function resizeNode(board: Board, id: string, change: { mode: NodeMode; size: NodeSize }): void {
-  const patch = resizePatch(board.scene.get(id), change.mode, change.size)
+export function resizeNode(board: Board, id: string, change: { mode: NodeMode; box: NodeSize & { x?: number; y?: number } }): void {
+  const patch = resizePatch(board.scene.get(id), change.mode, change.box)
   if (patch) board.scene.applyLocal([patch])
 }
 

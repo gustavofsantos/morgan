@@ -1,5 +1,6 @@
 import { assign, emit, setup } from 'xstate'
-import { NODE_SIZES, type BoardNode, type NodeKind, type NodeMode, type NodeSize } from './model'
+import { resizeBox, type Box, type Handle, type ResizeKeys } from './interaction/transform'
+import { NODE_SIZES, type BoardNode, type NodeKind, type NodeMode } from './model'
 
 type Point = { x: number; y: number }
 type Pointer = { screen: Point; world: Point }
@@ -11,9 +12,11 @@ type CanvasPress = { type: 'PRESS_CANVAS'; point: Pointer; nodes?: readonly Node
 type ResizePress = {
   type: 'PRESS_RESIZE'
   point: Pointer
-  node: Pick<BoardNode, 'id' | 'kind' | 'mode' | 'w' | 'h'>
+  node: Pick<BoardNode, 'id' | 'kind' | 'mode' | 'x' | 'y' | 'w' | 'h'>
+  handle: Handle
 }
-type Motion = { type: 'MOVE' | 'RELEASE'; point: Pointer }
+/** `keys` are the modifiers held now: Shift keeps a resize's ratio, Alt resizes from the centre. */
+type Motion = { type: 'MOVE' | 'RELEASE'; point: Pointer; keys?: ResizeKeys | undefined }
 type Event =
   | NodePress
   | CanvasPress
@@ -32,7 +35,7 @@ type Selection = {
   press: NodePress | CanvasPress | ResizePress | null
   offset: Point
   marquee: { bounds: Bounds; ids: readonly string[] } | null
-  resizePreview: (NodeSize & { id: string }) | null
+  resizePreview: (Box & { id: string }) | null
 }
 
 const NO_OFFSET: Point = { x: 0, y: 0 }
@@ -73,13 +76,17 @@ function marqueeAt(context: Selection, point: Pointer) {
   return { bounds, ids: ids.length === previous.length && ids.every((id, i) => id === previous[i]) ? previous : ids }
 }
 
-function resizeAt(press: ResizePress, point: Pointer): NodeSize {
-  const { x, y } = difference(press.point.world, point.world)
-  const { kind, w, h } = press.node
-  if (x === 0 && y === 0) return { w, h }
-  const minimum = NODE_SIZES[kind].minimum
-  return { w: Math.max(minimum.w, w + x), h: Math.max(minimum.h, h + y) }
+const NO_KEYS: ResizeKeys = { shift: false, alt: false }
+
+function resizeAt(press: ResizePress, motion: Motion): Box {
+  const delta = difference(press.point.world, motion.point.world)
+  const { kind, x, y, w, h } = press.node
+  const keys = motion.keys ?? NO_KEYS
+  if (delta.x === 0 && delta.y === 0 && !keys.alt) return { x, y, w, h }
+  return resizeBox({ x, y, w, h }, { handle: press.handle, delta }, { ...keys, minimum: NODE_SIZES[kind].minimum })
 }
+
+const sameBox = (a: Box, b: Box) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
 
 const isMotion = (event: Event): event is Motion => event.type === 'MOVE' || event.type === 'RELEASE'
 
@@ -89,7 +96,7 @@ export const selectionMachine = setup({
     events: {} as Event,
     emitted: {} as
       | { type: 'moveNodes'; ids: readonly string[]; delta: Point }
-      | { type: 'resizeNode'; id: string; mode: NodeMode; size: NodeSize },
+      | { type: 'resizeNode'; id: string; mode: NodeMode; box: Box },
   },
   guards: {
     movedPastThreshold: ({ context, event }) => {
@@ -105,25 +112,24 @@ export const selectionMachine = setup({
     changedSize: ({ context, event }) => {
       const press = context.press
       if (press?.type !== 'PRESS_RESIZE' || !isMotion(event)) return false
-      const size = resizeAt(press, event.point)
-      return size.w !== press.node.w || size.h !== press.node.h
+      return !sameBox(resizeAt(press, event), press.node)
     },
   },
   actions: {
     beginPress: assign(({ event }) => event.type === 'PRESS_NODE' || event.type === 'PRESS_CANVAS' ? { press: event } : {}),
     beginResize: assign(({ context, event }) => {
       if (event.type !== 'PRESS_RESIZE') return {}
-      const { id, w, h } = event.node
+      const { id, x, y, w, h } = event.node
       return {
         press: event,
         ids: selectedForClick(context.ids, id),
-        resizePreview: { id, w, h },
+        resizePreview: { id, x, y, w, h },
       }
     }),
     resize: assign(({ context, event }) => {
       const press = context.press
       if (press?.type !== 'PRESS_RESIZE' || !isMotion(event)) return {}
-      return { resizePreview: { id: press.node.id, ...resizeAt(press, event.point) } }
+      return { resizePreview: { id: press.node.id, ...resizeAt(press, event) } }
     }),
     beginDrag: assign(({ context }) => context.press?.type === 'PRESS_NODE' ? { ids: selectedForDrag(context.ids, context.press) } : {}),
     drag: assign(({ context, event }) => context.press && isMotion(event)
@@ -141,7 +147,7 @@ export const selectionMachine = setup({
     resizeNode: emit(({ context, event }) => {
       const press = context.press
       if (press?.type !== 'PRESS_RESIZE' || !isMotion(event)) throw new Error('Resizing requires a pointer gesture')
-      return { type: 'resizeNode', id: press.node.id, mode: press.node.mode, size: resizeAt(press, event.point) }
+      return { type: 'resizeNode', id: press.node.id, mode: press.node.mode, box: resizeAt(press, event) }
     }),
     nudge: emit(({ context, event }) => {
       if (event.type !== 'NUDGE') throw new Error('Nudging nodes requires a direction')

@@ -28,7 +28,7 @@ export function bindPlacement({ actor, selection, connections, board }: Machines
   // One batch per gesture: the selection machine emits a move or a resize once, on release.
   const move = selection.on('moveNodes', ({ ids, delta }) => moveNodes(board, ids, delta))
   const connect = connections.on('createConnection', ({ from, to }) => void createConnection(board, from, to))
-  const resize = selection.on('resizeNode', ({ id, mode, size }) => resizeNode(board, id, { mode, size }))
+  const resize = selection.on('resizeNode', ({ id, mode, box }) => resizeNode(board, id, { mode, box }))
   const space = actor.on('spaceTap', () => {
     const snapshot = selection.getSnapshot()
     const { ids, editingId } = snapshot.context
