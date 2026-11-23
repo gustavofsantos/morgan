@@ -83,8 +83,7 @@ describe('lower canvas', () => {
     previews: new Set(['n1', 'n2', 'n3', 'n4']),
     selected: new Set(),
     selectedEdge: null,
-    drag: null,
-    resize: null,
+    preview: () => undefined,
     draft: null,
     theme,
     ...patch,
@@ -111,8 +110,7 @@ describe('lower canvas', () => {
       inView: new Set(['n1']),
       previews: new Set(['n1', 'n2']),
       selected: new Set(['n1']),
-      drag: { x: 10, y: 0 },
-      resize: { id: 'n2', x: 400, y: 0, w: 300, h: 300 },
+      preview: (id) => ({ n1: { x: 10, y: 0, w: 290, h: 230 }, n2: { x: 400, y: 0, w: 300, h: 300 } } as Record<string, { x: number; y: number; w: number; h: number }>)[id],
       draft: { from: 'n1', point: { x: 900, y: 900 } },
     }))
     expect(count(calls, 'roundRect')).toBe(3) // the two previews, then the checklist's selection ring

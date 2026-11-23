@@ -2,18 +2,17 @@
 // box around them (moving and scaling that box is #158). Pure: callers pass the machines' state.
 import type { ActorRefFrom } from 'xstate'
 import type { BoardView } from '../boardView'
+import type { OpenBoard } from '../openBoard'
 import type { selectionMachine } from '../selection'
 import type { viewportMachine } from '../viewport'
-import type { Box, Point } from './transform'
+import type { Box } from './transform'
 
 export type SelectionFacts = {
   ids: readonly string[]
   tool: string
   spaceHeld: boolean
-  /** The selection's offset while it is dragged. */
-  drag: Point | null
-  /** The resized item's box while a handle is dragged. */
-  resize: (Box & { id: string }) | null
+  /** Where a gesture in progress shows an item (the scene's preview). */
+  preview: (id: string) => Box | undefined
 }
 
 export type SelectionFrame = { box: Box; handles: { id: string } | null }
@@ -30,9 +29,8 @@ function union(boxes: readonly Box[]): Box | null {
 function shown(view: BoardView, id: string, facts: SelectionFacts): Box | undefined {
   const node = view.node(id)
   if (!node) return undefined
-  const { x, y, w, h } = facts.resize?.id === id ? facts.resize : node
-  if (facts.resize?.id === id) return { x, y, w, h }
-  return facts.drag ? { x: x + facts.drag.x, y: y + facts.drag.y, w, h } : { x, y, w, h }
+  const { x, y, w, h } = facts.preview(id) ?? node
+  return { x, y, w, h }
 }
 
 /** Handles show for one resizable item under the Pointer tool; a session has one size, so it has none. */
@@ -51,14 +49,14 @@ export function selectionFrame(view: BoardView, facts: SelectionFacts): Selectio
 
 /** The item whose handles a press can grab, with its box. */
 export function handleTarget(view: BoardView, facts: SelectionFacts): { id: string; box: Box } | null {
-  const frame = selectionFrame(view, facts)
-  return frame?.handles ? { id: frame.handles.id, box: frame.box } : null
+  // Asked on every pointer move: rule out several items before building any box.
+  if (!hasHandles(view, facts)) return null
+  const box = shown(view, facts.ids[0], facts)
+  return box ? { id: facts.ids[0], box } : null
 }
 
-/** Reads the facts from the viewport and selection machines. */
-export function selectionFacts(actor: ActorRefFrom<typeof viewportMachine>, selection: ActorRefFrom<typeof selectionMachine>): SelectionFacts {
+/** Reads the facts from the viewport and selection machines and the scene's preview. */
+export function selectionFacts(actor: ActorRefFrom<typeof viewportMachine>, selection: ActorRefFrom<typeof selectionMachine>, board: OpenBoard): SelectionFacts {
   const { tool, spaceHeld } = actor.getSnapshot().context
-  const snapshot = selection.getSnapshot()
-  const { ids, offset, resizePreview } = snapshot.context
-  return { ids, tool, spaceHeld, drag: snapshot.matches('dragging') ? offset : null, resize: resizePreview }
+  return { ids: selection.getSnapshot().context.ids, tool, spaceHeld, preview: (id) => board.scene.preview.get(id) }
 }

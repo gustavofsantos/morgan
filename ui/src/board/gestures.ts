@@ -83,8 +83,7 @@ export function bindViewport(board: HTMLElement, machines: Machines): () => void
     if (resize && resizedNode) {
       for (const side of ['x', 'y', 'w', 'h'] as const) resizedNode.style.setProperty(`--node-preview-${side}`, `${resize[side]}px`)
     }
-    const { ids, offset } = snapshot.context
-    paintConnections(open.view.getSnapshot(), dragging ? { ids, offset } : null, resize)
+    paintConnections(open.view.getSnapshot(), open.scene.preview)
   }
   paintViewport()
   const schedulePaint = () => {

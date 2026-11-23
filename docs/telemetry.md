@@ -435,3 +435,22 @@ frames at 16.7 ms, so 17 ms is one frame.
 What moved pan at 100% from 33 to 18 ms p95: mounting React components while the view moves (confirmed by
 turning it off alone). Deferring unmounts and time-slicing mounts did not change it. Still over the M1.5
 targets and outside #151: open time (< 200 ms), click-to-new-item (next frame) and bulk edits (< 100 ms).
+
+## Interaction core (#152)
+
+Same bench and fixture (`pnpm bench:board --engine webkitgtk --runs 3`), after the tool router, the
+selection handles and the drag preview in the scene store (`scene/preview.ts`: the moved boxes every
+frame, one batch on release).
+
+| Gesture (p95) | #151 complete | #152 |
+|---|---|---|
+| Pan / zoom at 100% | 17–18 ms | 17–18 ms |
+| Pan / zoom at 10% | 17–18 ms | 17–18 ms |
+| Drag 200 items | 19 ms | 19–21 ms (median 16 ms) |
+| Open | 1.54–1.56 s | 1.51–1.58 s |
+
+The drag held its frame: the median is one Xvfb frame and the p95 is within run-to-run noise of
+#151. The 16 ms p95 budget is under this harness's 16.7 ms frame pacing, so it can only be confirmed
+on a machine with GPU compositing. A first try asked the selection frame for its handles on every
+pointer move by building the box around all 200 items (20–21 ms); `handleTarget` now rules out a
+multi-selection first.

@@ -8,7 +8,7 @@ const node = (id: string, kind: BoardNode['kind'], x: number): BoardNode => ({ i
 // Maya's launch note, the checklist beside it, and her agent session.
 const nodes = [node('note', 'postit', 0), node('checklist', 'doc', 300), node('orb', 'session', 600)]
 const view = { nodes, edges: [], title: 'Summer sale launch', node: (id: string) => nodes.find((item) => item.id === id) } as BoardView
-const facts = (patch: Partial<SelectionFacts>): SelectionFacts => ({ ids: [], tool: 'pointer', spaceHeld: false, drag: null, resize: null, ...patch })
+const facts = (patch: Partial<SelectionFacts>): SelectionFacts => ({ ids: [], tool: 'pointer', spaceHeld: false, preview: () => undefined, ...patch })
 
 describe('selection frame', () => {
   it('is empty with nothing selected or only missing items', () => {
@@ -27,9 +27,10 @@ describe('selection frame', () => {
     expect(handleTarget(view, facts({ ids: ['note'], tool: 'connection' }))).toBeNull()
     expect(handleTarget(view, facts({ ids: ['note'], spaceHeld: true }))).toBeNull()
   })
-  it('follows a drag and a resize in progress', () => {
-    expect(selectionFrame(view, facts({ ids: ['note', 'checklist'], drag: { x: 10, y: 5 } }))?.box).toEqual({ x: 10, y: 5, w: 480, h: 150 })
-    const resize = { id: 'note', x: -20, y: 0, w: 200, h: 150 }
-    expect(handleTarget(view, facts({ ids: ['note'], resize }))?.box).toEqual({ x: -20, y: 0, w: 200, h: 150 })
+  it('follows the scene preview of a gesture in progress', () => {
+    const moved = { note: { x: 10, y: 5, w: 180, h: 150 }, checklist: { x: 310, y: 5, w: 180, h: 150 } } as Record<string, { x: number; y: number; w: number; h: number }>
+    expect(selectionFrame(view, facts({ ids: ['note', 'checklist'], preview: (id) => moved[id] }))?.box).toEqual({ x: 10, y: 5, w: 480, h: 150 })
+    const resized = { x: -20, y: 0, w: 200, h: 150 }
+    expect(handleTarget(view, facts({ ids: ['note'], preview: (id) => (id === 'note' ? resized : undefined) }))?.box).toEqual(resized)
   })
 })

@@ -22,10 +22,8 @@ export type SceneFrame = {
   selected: ReadonlySet<string>
   /** The selected connection, drawn in the accent colour with the edges of selected nodes. */
   selectedEdge: string | null
-  /** The selection's offset while it is being dragged. */
-  drag: Point | null
-  /** A node's box while it is being resized. */
-  resize: { id: string; x: number; y: number; w: number; h: number } | null
+  /** Where a gesture in progress shows an item (the scene's preview), if it moves it. */
+  preview: (id: string) => { x: number; y: number; w: number; h: number } | undefined
   /** A connection being drawn from a node to the pointer. */
   draft: { from: string; point: Point } | null
   theme: Theme
@@ -35,9 +33,8 @@ const ORB = 82
 
 /** The node as the gesture in progress shows it: dragged or resized. */
 function placed(node: BoardNode, frame: SceneFrame): BoardNode {
-  if (frame.drag && frame.selected.has(node.id)) return { ...node, x: node.x + frame.drag.x, y: node.y + frame.drag.y }
-  if (frame.resize?.id === node.id) return { ...node, x: frame.resize.x, y: frame.resize.y, w: frame.resize.w, h: frame.resize.h }
-  return node
+  const box = frame.preview(node.id)
+  return box ? { ...node, ...box } : node
 }
 
 function strokePath(ctx: CanvasRenderingContext2D, color: string, width: number) {

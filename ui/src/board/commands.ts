@@ -5,6 +5,7 @@ import {
 } from './boardEdits'
 import type { MenuAction } from './contextMenu'
 import type { Machines } from './gestures'
+import { bindPreview } from './interaction/preview'
 import { removalMessage } from './removalToast'
 
 export function bindPlacement({ actor, selection, connections, board }: Machines): () => void {
@@ -25,7 +26,9 @@ export function bindPlacement({ actor, selection, connections, board }: Machines
     connections.send({ type: 'CLEAR' })
     selection.send({ type: 'NODE_CREATED', id, kind })
   })
-  // One batch per gesture: the selection machine emits a move or a resize once, on release.
+  // The gesture's preview updates every frame; one batch per gesture: the selection machine emits a
+  // move or a resize once, on release.
+  const stopPreview = bindPreview(selection, board)
   const move = selection.on('moveNodes', ({ ids, delta }) => moveNodes(board, ids, delta))
   const connect = connections.on('createConnection', ({ from, to }) => void createConnection(board, from, to))
   const resize = selection.on('resizeNode', ({ id, mode, box }) => resizeNode(board, id, { mode, box }))
@@ -35,6 +38,7 @@ export function bindPlacement({ actor, selection, connections, board }: Machines
     if (snapshot.matches('idle') && ids.length === 1 && !editingId) toggleNodeMode(board, ids[0])
   })
   return () => {
+    stopPreview()
     connect.unsubscribe()
     create.unsubscribe()
     move.unsubscribe()

@@ -66,12 +66,12 @@ function paintLower(layer: CanvasLayer, deps: RendererDeps, at: { host: HTMLElem
   const { nodes, edges } = deps.board.view.getSnapshot()
   const inView = new Set(deps.board.scene.query.queryRect(worldRect(view, at.host)))
   const selection = deps.selection.getSnapshot()
-  const { marquee, ids, offset, resizePreview } = selection.context
+  const { marquee, ids } = selection.context
   const { selectedId, draft } = deps.connections.getSnapshot().context
   paintScene(layer.ctx, {
     view, dpr: at.dpr, nodes, edges, inView, previews: previewsOf(inView, at.overlay),
-    selected: new Set(marquee?.ids ?? ids), selectedEdge: selectedId, drag: selection.matches('dragging') ? offset : null,
-    resize: resizePreview, draft, theme: readTheme(at.host),
+    selected: new Set(marquee?.ids ?? ids), selectedEdge: selectedId, preview: (id) => deps.board.scene.preview.get(id),
+    draft, theme: readTheme(at.host),
   })
 }
 
@@ -82,7 +82,7 @@ function paintUpper(layer: CanvasLayer, deps: RendererDeps, at: { host: HTMLElem
   const ghost = isCreationTool(tool) && hover && !spaceHeld ? { kind: tool, at: hover } : null
   const marquee = deps.selection.getSnapshot().context.marquee?.bounds ?? null
   const hoverEdge = tool === 'pointer' ? at.pointer.hoverEdge() : null
-  const selection = selectionFrame(deps.board.view.getSnapshot(), selectionFacts(deps.actor, deps.selection))
+  const selection = selectionFrame(deps.board.view.getSnapshot(), selectionFacts(deps.actor, deps.selection, deps.board))
   paintChrome(layer.ctx, { view, dpr: at.dpr, theme: readTheme(at.host), marquee, ghost, hoverEdge, selection })
 }
 
@@ -140,10 +140,10 @@ function mountRenderer(host: HTMLElement, deps: RendererDeps, extras: MountExtra
   }
   const pointer = trackPointer(host, {
     actor: deps.actor, board: deps.board, selectEdge: extras.selectEdge, changed: schedule,
-    handles: () => handleTarget(deps.board.view.getSnapshot(), selectionFacts(deps.actor, deps.selection)),
+    handles: () => handleTarget(deps.board.view.getSnapshot(), selectionFacts(deps.actor, deps.selection, deps.board)),
   })
   window.addEventListener('resize', schedule)
-  const stops = [deps.actor.subscribe(schedule), deps.selection.subscribe(schedule), deps.connections.subscribe(schedule), { unsubscribe: deps.board.view.subscribe(schedule) }]
+  const stops = [deps.actor.subscribe(schedule), deps.selection.subscribe(schedule), deps.connections.subscribe(schedule), { unsubscribe: deps.board.view.subscribe(schedule) }, { unsubscribe: deps.board.scene.preview.subscribe(schedule) }]
   schedule()
   return () => {
     stops.forEach((stop) => stop.unsubscribe())

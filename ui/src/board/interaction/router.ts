@@ -47,7 +47,7 @@ export function bindTools(host: HTMLElement, machines: Machines): ToolRouter {
   }
   const hitFor = (target: Element, world: ToolPoint['world']): Hit => hitAt({
     board, target, point: world, scale: actor.getSnapshot().context.view.scale,
-    handles: handleTarget(board.view.getSnapshot(), selectionFacts(actor, selection)),
+    handles: handleTarget(board.view.getSnapshot(), selectionFacts(actor, selection, board)),
   })
 
   const onPointerDown = (event: PointerEvent) => {

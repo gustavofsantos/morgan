@@ -10,12 +10,13 @@
 //   Undoing a batch that created a record archives the record; redo unarchives it.
 //
 // Pieces: `state.ts` (data), `local.ts` (our batches), `remote.ts` (poll ops), `history.ts` (undo and
-// redo), `notify.ts` (listeners), `spatialIndex.ts` (hit-testing and culling).
+// redo), `notify.ts` (listeners), `spatialIndex.ts` (hit-testing and culling), `preview.ts` (gestures).
 import { uuidv7 } from '../uuid'
 import { rotatedBounds, type Rect } from './geometry'
 import { createHistory, type History } from './history'
 import { createLocalWrites } from './local'
 import { createNotifier, type Unsubscribe } from './notify'
+import { createPreview, type ScenePreview } from './preview'
 import { isPlaced } from './schema'
 import { applyPoll } from './remote'
 import { createSpatialIndex, type SpatialIndex } from './spatialIndex'
@@ -50,6 +51,8 @@ export type SceneStore = {
   subscribeAll(listener: (touched: ReadonlySet<string>) => void): Unsubscribe
   /** Hit-testing and culling over placed items (world coordinates). */
   readonly query: SpatialQuery
+  /** Where a gesture in progress shows items; never written (preview.ts). */
+  readonly preview: ScenePreview
   /** Applies a batch now and sends it. Returns its batch id, or `undefined` when nothing changed. */
   applyLocal(patches: Patch[]): string | undefined
   /** Applies ops from a poll, in seq order, and sets the cursor. Our own batches settle instead of applying. */
@@ -109,6 +112,7 @@ export function createSceneStore(options: SceneStoreOptions): SceneStore {
     subscribe: (id, listener) => notifier.subscribe(id, listener),
     subscribeAll: (listener) => notifier.subscribeAll(listener),
     query: { queryRect: (rect) => spatial.queryRect(rect), queryPoint: (x, y, tolerance) => spatial.queryPoint(x, y, tolerance) },
+    preview: createPreview(),
     applyLocal: (patches) => local.commit(patches, 'edit'),
     applyRemote(ops, cursor) {
       state.cursor = cursor

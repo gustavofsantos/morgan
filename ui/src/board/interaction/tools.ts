@@ -50,8 +50,10 @@ export const pointerTool = setup({
     'tool.up': { actions: ({ context, event }) => context.selection.send({ type: 'RELEASE', point: event.at, keys: event.keys }) },
     'tool.cancel': { actions: ({ context }) => context.selection.send({ type: 'CANCEL' }) },
     'tool.key': {
-      guard: ({ event }) => nudgeFor(event.key, event.keys.shift) !== undefined,
-      actions: ({ context, event }) => context.selection.send({ type: 'NUDGE', delta: nudgeFor(event.key, event.keys.shift)! }),
+      actions: ({ context, event }) => {
+        const delta = nudgeFor(event.key, event.keys.shift)
+        if (delta) context.selection.send({ type: 'NUDGE', delta })
+      },
     },
   },
 })
@@ -131,10 +133,11 @@ export const connectionTool = setup({
   context: ({ input }) => input,
   on: {
     'tool.down': {
-      guard: ({ event }) => nodeOf(event.hit) !== null,
       actions: ({ context, event }) => {
+        const id = nodeOf(event.hit)
+        if (!id) return
         context.selection.send({ type: 'CLEAR_NODES' })
-        context.connections.send({ type: 'START', id: nodeOf(event.hit)!, point: event.at.world })
+        context.connections.send({ type: 'START', id, point: event.at.world })
       },
     },
     'tool.move': { actions: ({ context, event }) => context.connections.send({ type: 'MOVE', point: event.at.world }) },
