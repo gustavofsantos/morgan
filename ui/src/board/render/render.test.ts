@@ -82,6 +82,7 @@ describe('lower canvas', () => {
     inView: new Set(['n1', 'n2', 'n3', 'n4']),
     previews: new Set(['n1', 'n2', 'n3', 'n4']),
     selected: new Set(),
+    editing: null,
     selectedEdge: null,
     preview: () => undefined,
     draft: null,
@@ -133,7 +134,12 @@ describe('lower canvas', () => {
 
 describe('upper canvas', () => {
   const frame = (patch: Partial<ChromeFrame> = {}): ChromeFrame => ({
-    view: { x: 0, y: 0, scale: 1 }, dpr: 2, theme, marquee: null, ghost: null, hoverEdge: null, selection: null, ...patch,
+    view: { x: 0, y: 0, scale: 1 }, dpr: 2, theme, marquee: null, ghost: null, hoverEdge: null, selection: null, outline: null, ...patch,
+  })
+  it('draws the Shape tool’s outline dashed, in the shape’s own outline', () => {
+    const { ctx, calls } = recordingContext()
+    paintChrome(ctx, frame({ outline: { shape: 'ellipse', box: { x: 0, y: 0, w: 160, h: 100 } } }))
+    expect(calls).toEqual(expect.arrayContaining(['ellipse', 'fill', 'setLineDash', 'stroke']))
   })
   it('draws nothing at rest', () => {
     const { ctx, calls } = recordingContext()

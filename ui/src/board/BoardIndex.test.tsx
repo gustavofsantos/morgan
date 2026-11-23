@@ -17,7 +17,7 @@ it('names every component and connection, mounted or not, and marks the selectio
   const connections = createActor(connectionsMachine).start()
   const selectEdge = vi.fn()
   render(
-    <BoardIndex
+    <BoardIndex shapes={[]}
       nodes={[node('n1', 'doc', 'c-checklist'), node('n2', 'postit', 'c-note'), node('n3', 'postit', 'c-empty'), node('n4', 'session', 's1'), node('n5', 'doc', 'c-none')]}
       edges={[{ id: 'e1', from: 'n1', to: 'n2', label: '' }, { id: 'e2', from: 'n1', to: 'gone', label: 'ships after' }]}
       replicas={replicas}

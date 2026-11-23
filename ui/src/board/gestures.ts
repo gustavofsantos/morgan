@@ -14,7 +14,7 @@ import { resizePainter } from './interaction/resizePaint'
 export const INITIAL_VIEW = { x: 120, y: 120, scale: 1 }
 const GRID = 24
 const LINE_HEIGHT = 16
-const TOOL_KEYS: Record<string, Tool> = { v: 'pointer', h: 'hand', d: 'doc', c: 'connection', n: 'postit', s: 'session' }
+const TOOL_KEYS: Record<string, Tool> = { v: 'pointer', h: 'hand', d: 'doc', c: 'connection', n: 'postit', s: 'session', r: 'shape' }
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
@@ -61,7 +61,7 @@ export function bindViewport(board: HTMLElement, machines: Machines): () => void
     }
     const panning = tools.panning()
     const { tool, spaceHeld } = snapshot.context
-    const cursor = panning ? 'grabbing' : tool === 'hand' || spaceHeld ? 'grab' : (tool === 'connection' || tool === 'comment') ? 'crosshair' : ''
+    const cursor = panning ? 'grabbing' : tool === 'hand' || spaceHeld ? 'grab' : (tool === 'connection' || tool === 'comment' || tool === 'shape') ? 'crosshair' : ''
     if (board.dataset.cursor !== cursor) board.dataset.cursor = cursor
     if (board.dataset.tool !== snapshot.context.tool) board.dataset.tool = snapshot.context.tool
   }

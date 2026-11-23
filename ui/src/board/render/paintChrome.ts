@@ -4,6 +4,7 @@
 import type { SelectionFrame } from '../interaction/handles'
 import { CORNERS, HANDLE_SIZE, handlePoint } from '../interaction/transform'
 import { NODE_SIZES } from '../model'
+import { shapeSpec } from '../shapes'
 import { beginFrame, type Point } from './paintScene'
 import type { Theme } from './theme'
 import type { View } from './visibleNodes'
@@ -20,6 +21,8 @@ export type ChromeFrame = {
   hoverEdge: { start: Point; end: Point } | null
   /** The box around the selection, with handles for one resizable item. */
   selection: SelectionFrame | null
+  /** The shape the Shape tool would place, or is drawing (#155), in world coordinates. */
+  outline: { shape: string; box: { x: number; y: number; w: number; h: number } } | null
 }
 
 function drawSelection(ctx: CanvasRenderingContext2D, frame: ChromeFrame) {
@@ -62,6 +65,24 @@ function drawHoverEdge(ctx: CanvasRenderingContext2D, frame: ChromeFrame) {
   ctx.stroke()
 }
 
+/** The Shape tool's outline: a dashed accent line round a faint tint of the shape's own outline. */
+function drawOutline(ctx: CanvasRenderingContext2D, frame: ChromeFrame) {
+  const { outline, view, theme } = frame
+  if (!outline) return
+  ctx.beginPath()
+  shapeSpec(outline.shape).trace(ctx, outline.box)
+  ctx.globalAlpha = 0.06
+  ctx.fillStyle = theme.accent
+  ctx.fill()
+  ctx.globalAlpha = 0.85
+  ctx.setLineDash([6 / view.scale, 4 / view.scale])
+  ctx.lineWidth = 1.5 / view.scale
+  ctx.strokeStyle = theme.accent
+  ctx.stroke()
+  ctx.setLineDash([])
+  ctx.globalAlpha = 1
+}
+
 /** The placement preview, in screen space so its dash stays crisp at any zoom. */
 function drawGhost(ctx: CanvasRenderingContext2D, frame: ChromeFrame) {
   const { ghost, view, theme, dpr } = frame
@@ -88,5 +109,6 @@ export function paintChrome(ctx: CanvasRenderingContext2D, frame: ChromeFrame) {
   drawSelection(ctx, frame)
   drawMarquee(ctx, frame)
   drawHoverEdge(ctx, frame)
+  drawOutline(ctx, frame)
   drawGhost(ctx, frame)
 }

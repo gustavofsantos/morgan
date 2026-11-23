@@ -38,6 +38,22 @@ export const recordTypeOf = (kind: string): 'shape' | 'node' => (kind === 'shape
 export const movePatches = (items: readonly BoardNode[], delta: Point): Patch[] =>
   items.map((item) => ({ recordId: item.id, recordType: recordTypeOf(item.kind), set: { x: item.x + delta.x, y: item.y + delta.y } }))
 
+/** A new shape record: its type, box and order. Style and text are unset until someone sets them. */
+export type ShapePlacement = { id: string; shape: string; box: Box; z: string; createdAt: number }
+
+export const shapePlacementPatch = ({ id, shape, box, z, createdAt }: ShapePlacement): Patch => ({
+  recordId: id,
+  recordType: 'shape',
+  set: { shape, x: box.x, y: box.y, w: box.w, h: box.h, z, created_at: createdAt },
+})
+
+/** A shape's text; an empty text unsets the field. Nothing when it is already that text. */
+export function shapeTextPatch(record: SceneRecord | undefined, text: string): Patch | undefined {
+  if (record?.type !== 'shape') return undefined
+  const before = typeof record.fields.text === 'string' ? record.fields.text : ''
+  return before === text ? undefined : { recordId: record.id, recordType: 'shape', set: { text: text === '' ? null : text } }
+}
+
 /** A resize of a shape: its box, with only the fields that changed. */
 export function shapeBoxPatch(record: SceneRecord | undefined, box: Box): Patch | undefined {
   if (record?.type !== 'shape') return undefined

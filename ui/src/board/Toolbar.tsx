@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import { useSelector } from '@xstate/react'
 import type { ActorRefFrom } from 'xstate'
 import { CommentIcon, CursorIcon, FileIcon, HandIcon, LinkIcon, NoteIcon, SphereIcon } from '../icons'
+import { ShapeToolButton } from './ShapeToolButton'
 import type { Tool, viewportMachine } from './viewport'
 
 type ViewportActor = ActorRefFrom<typeof viewportMachine>
@@ -33,6 +34,7 @@ export function Toolbar({ actor, selectComment }: { actor: ViewportActor; select
           >
             {icon}
           </button>
+          {tool === 'postit' && <ShapeToolButton actor={actor} />}
         </Fragment>
       ))}
     </div>

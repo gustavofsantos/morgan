@@ -3,9 +3,12 @@
 import { assign, emit, setup } from 'xstate'
 
 export type View = { x: number; y: number; scale: number }
-export type Tool = 'pointer' | 'hand' | 'doc' | 'postit' | 'session' | 'connection' | 'comment'
+export type Tool = 'pointer' | 'hand' | 'doc' | 'postit' | 'session' | 'connection' | 'comment' | 'shape'
 /** The tools that place a node on a canvas click. */
 export const isCreationTool = (tool: Tool): tool is 'doc' | 'postit' | 'session' => tool === 'doc' || tool === 'postit' || tool === 'session'
+
+/** A shape being drawn or about to be placed (#155), in world units. */
+export type ShapeDraft = { shape: string; x: number; y: number; w: number; h: number }
 
 export const MIN_SCALE = 0.1
 export const MAX_SCALE = 4
@@ -31,13 +34,19 @@ type Events =
   | { type: 'ESCAPE' }
   | { type: 'SET_VIEW'; view: View }
   | { type: 'SELECT_TOOL'; tool: Tool }
+  /** The Shape tool with this type: what the toolbar's picker chooses, and what R reuses. */
+  | { type: 'SELECT_SHAPE'; shape: string }
+  /** The Shape tool's drag in progress (the draft the canvas shows), or null when it ends. */
+  | { type: 'SHAPE_DRAFT'; box: { x: number; y: number; w: number; h: number } | null }
+  | { type: 'SHAPE_PLACE'; box: { x: number; y: number; w: number; h: number } }
   | { type: 'SPACE_DOWN' }
   | { type: 'SPACE_UP' }
   | { type: 'SPACE_CANCEL' }
   /** A press panned while Space was down: Space is held, not tapped. */
   | { type: 'SPACE_USED' }
 
-type Context = { view: View; tool: Tool; spaceHeld: boolean }
+/** `shape` is the last type used: the Shape tool draws it. */
+type Context = { view: View; tool: Tool; spaceHeld: boolean; shape: string; shapeDraft: ShapeDraft | null }
 
 const SPACE_TAP_MS = 220
 
@@ -47,6 +56,7 @@ export const viewportMachine = setup({
     events: {} as Events,
     emitted: {} as
       | { type: 'placeNode'; kind: 'doc' | 'postit' | 'session'; x: number; y: number }
+      | { type: 'placeShape'; shape: string; x: number; y: number; w: number; h: number }
       | { type: 'spaceTap' },
     input: {} as { view: View },
   },
@@ -69,18 +79,28 @@ export const viewportMachine = setup({
       return { view: { ...context.view, x: context.view.x + event.dx, y: context.view.y + event.dy } }
     }),
     selectTool: assign(({ event }) => (event.type === 'SELECT_TOOL' ? { tool: event.tool } : {})),
+    selectShape: assign(({ event }) => (event.type === 'SELECT_SHAPE' ? { tool: 'shape' as const, shape: event.shape, shapeDraft: null } : {})),
+    draftShape: assign(({ context, event }) => (event.type === 'SHAPE_DRAFT' ? { shapeDraft: event.box && { shape: context.shape, ...event.box } } : {})),
+    placeShape: emit(({ context, event }) => {
+      if (event.type !== 'SHAPE_PLACE') throw new Error('Shape placement requires a box')
+      return { type: 'placeShape', shape: context.shape, ...event.box }
+    }),
     releaseSpace: assign({ spaceHeld: false }),
   },
 }).createMachine({
   id: 'viewport',
-  context: ({ input }) => ({ view: input.view, tool: 'pointer', spaceHeld: false }),
+  context: ({ input }) => ({ view: input.view, tool: 'pointer', spaceHeld: false, shape: 'rectangle', shapeDraft: null }),
   on: {
     WHEEL: { actions: 'wheel' },
     PAN_BY: { actions: 'panBy' },
     RESET_ZOOM: { actions: assign(({ context, event }) => (event.type === 'RESET_ZOOM' ? { view: zoomAt(context.view, 1 / context.view.scale, event.px, event.py) } : {})) },
     SET_VIEW: { actions: assign(({ event }) => ({ view: event.view })) },
-    SELECT_TOOL: { actions: 'selectTool' },
-    ESCAPE: { actions: assign({ tool: 'pointer' }) },
+    SELECT_TOOL: { actions: ['selectTool', assign({ shapeDraft: null })] },
+    SELECT_SHAPE: { actions: 'selectShape' },
+    SHAPE_DRAFT: { guard: ({ context }) => context.tool === 'shape', actions: 'draftShape' },
+    // Placing returns to the Pointer, as the other creation tools do.
+    SHAPE_PLACE: { guard: ({ context }) => context.tool === 'shape', actions: ['placeShape', assign({ tool: 'pointer', shapeDraft: null })] },
+    ESCAPE: { actions: assign({ tool: 'pointer', shapeDraft: null }) },
     CANVAS_CLICK: {
       guard: ({ context }) => !context.spaceHeld && isCreationTool(context.tool),
       actions: ['placeNode', assign({ tool: 'pointer' })],

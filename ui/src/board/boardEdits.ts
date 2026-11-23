@@ -6,7 +6,7 @@ import { keyBetween } from './fractional'
 import { stackKey, type NodeMode, type NodeSize } from './model'
 import type { OpenBoard } from './openBoard'
 import {
-  archivePatches, connectorPatch, kindPatches, labelPatch, movePatches, placementPatch, resizePatch, shapeBoxPatch, toggleModePatch,
+  archivePatches, connectorPatch, kindPatches, labelPatch, movePatches, placementPatch, resizePatch, shapeBoxPatch, shapePlacementPatch, shapeTextPatch, toggleModePatch,
 } from './boardPatches'
 import type { Patch, SceneRecord } from './scene/types'
 import { uuidv7 } from './uuid'
@@ -21,7 +21,7 @@ type At = { x: number; y: number }
 /** Creates the content docs and their nodes in one batch, stacked on top in the given order. Returns the node ids. */
 export function placeContents(board: Board, items: readonly (At & { kind: ContentKind })[]): string[] {
   const createdAt = Date.now()
-  let z: string | null = stackKey(board.view.getSnapshot().nodes, true)
+  let z: string | null = stackKey(board.view.getSnapshot().items, true)
   const patches = items.map(({ kind, x, y }) => {
     const id = uuidv7(createdAt)
     const contentId = board.replicas.createContent({ kind, id: uuidv7(createdAt), createdAt })
@@ -40,9 +40,23 @@ export const createNode = (board: Board, kind: ContentKind, at: At): string => p
 export function createSessionNode(board: Board, sessionId: string, at: At): string {
   const createdAt = Date.now()
   const id = uuidv7(createdAt)
-  const z = stackKey(board.view.getSnapshot().nodes, true)
+  const z = stackKey(board.view.getSnapshot().items, true)
   board.scene.applyLocal([placementPatch({ id, kind: 'session', contentId: sessionId, ...at, z, createdAt })])
   return id
+}
+
+/** Places a shape of a type in a box, on top. Returns its id. */
+export function createShape(board: Board, shape: string, box: At & NodeSize): string {
+  const id = uuidv7()
+  const z = stackKey(board.view.getSnapshot().items, true)
+  board.scene.applyLocal([shapePlacementPatch({ id, shape, box, z, createdAt: Date.now() })])
+  return id
+}
+
+/** Sets the text inside a shape: one batch, so one undo step for a whole edit. */
+export function setShapeText(board: Board, id: string, text: string): void {
+  const patch = shapeTextPatch(board.scene.get(id), text)
+  if (patch) board.scene.applyLocal([patch])
 }
 
 /** Connects two nodes on the board. Returns the connector id, or undefined when they cannot be connected. */

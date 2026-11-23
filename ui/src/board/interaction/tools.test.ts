@@ -11,6 +11,7 @@ import { selectionMachine } from '../selection'
 import { viewportMachine } from '../viewport'
 import { NO_KEYS, type ToolPoint } from './contract'
 import { routePress } from './route'
+import { shapeTool } from './shapeTool'
 import { connectionTool, handTool, nudgeFor, placeTool, pointerTool } from './tools'
 
 // The Summer sale launch board: the checklist and a note.
@@ -161,5 +162,48 @@ describe('Connection tool', () => {
     tool.send({ type: 'tool.down', at: at(10, 10), hit: { kind: 'node', id: 'n1' }, keys: NO_KEYS })
     tool.send({ type: 'tool.cancel' })
     expect(connections.getSnapshot().context.draft).toBeNull()
+  })
+})
+
+describe('Shape tool (#155)', () => {
+  function drawing() {
+    const viewport = createActor(viewportMachine, { input: { view: { x: 0, y: 0, scale: 1 } } }).start()
+    viewport.send({ type: 'SELECT_SHAPE', shape: 'diamond' })
+    const placed: unknown[] = []
+    viewport.on('placeShape', (event) => placed.push(event))
+    const tool = createActor(shapeTool, { input: { viewport } }).start()
+    return { viewport, placed, tool }
+  }
+
+  it('places the type’s default size centred on a click, and returns to the Pointer', () => {
+    const { viewport, placed, tool } = drawing()
+    tool.send({ type: 'tool.down', at: at(400, 300), hit: canvas, keys: NO_KEYS })
+    tool.send({ type: 'tool.move', at: at(401, 300), keys: NO_KEYS })
+    tool.send({ type: 'tool.up', at: at(401, 300), hit: canvas, keys: NO_KEYS })
+    expect(placed).toEqual([{ type: 'placeShape', shape: 'diamond', x: 321, y: 240, w: 160, h: 120 }])
+    expect(viewport.getSnapshot().context).toMatchObject({ tool: 'pointer', shapeDraft: null })
+  })
+
+  it('shows a draft while dragging and places the drawn box, with Shift keeping the ratio', () => {
+    const { viewport, placed, tool } = drawing()
+    tool.send({ type: 'tool.down', at: at(100, 100), hit: canvas, keys: NO_KEYS })
+    tool.send({ type: 'tool.move', at: at(260, 190), keys: NO_KEYS })
+    expect(viewport.getSnapshot().context.shapeDraft).toEqual({ shape: 'diamond', x: 100, y: 100, w: 160, h: 90 })
+    tool.send({ type: 'tool.up', at: at(260, 190), hit: canvas, keys: { shift: true, alt: false } })
+    expect(placed).toEqual([{ type: 'placeShape', shape: 'diamond', x: 100, y: 100, w: 160, h: 120 }])
+    expect(viewport.getSnapshot().context.shapeDraft).toBeNull()
+  })
+
+  it('draws from over an item too, and a cancelled drag places nothing and clears the draft', () => {
+    const { viewport, placed, tool } = drawing()
+    tool.send({ type: 'tool.down', at: at(10, 10), hit: { kind: 'node', id: 'n1' }, keys: NO_KEYS })
+    tool.send({ type: 'tool.move', at: at(200, 200), keys: NO_KEYS })
+    expect(viewport.getSnapshot().context.shapeDraft).not.toBeNull()
+    tool.send({ type: 'tool.cancel' })
+    expect(viewport.getSnapshot().context.shapeDraft).toBeNull()
+    expect(placed).toEqual([])
+    expect(viewport.getSnapshot().context.tool).toBe('shape')
+    expect(routePress({ tool: 'shape', hit: { kind: 'node', id: 'n1' }, button: 0, spaceHeld: false })).toBe('shape')
+    expect(routePress({ tool: 'shape', hit: { kind: 'edge', id: 'e1' }, button: 0, spaceHeld: false })).toBe('shape')
   })
 })

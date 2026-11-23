@@ -13,7 +13,7 @@ import type { BoardLocator } from '../locate'
 import type { OpenBoard } from '../openBoard'
 import type { selectionMachine } from '../selection'
 import { handleTarget, selectionFacts, selectionFrame } from '../interaction/handles'
-import { isCreationTool, type viewportMachine } from '../viewport'
+import type { viewportMachine } from '../viewport'
 import { createBoardServices } from './boardServices'
 import { createCanvasLayer, type CanvasLayer } from './canvasLayer'
 import { isOverview, SETTLE_MS } from './lod'
@@ -23,6 +23,7 @@ import { paintChrome } from './paintChrome'
 import { paintScene } from './paintScene'
 import { trackPointer, type PointerState } from './pointer'
 import { readTheme } from './theme'
+import { toolPreview } from './toolPreview'
 import { createVisibleNodes, type View } from './visibleNodes'
 
 export type RendererDeps = {
@@ -66,24 +67,24 @@ function paintLower(layer: CanvasLayer, deps: RendererDeps, at: { host: HTMLElem
   const { nodes, edges, shapes } = deps.board.view.getSnapshot()
   const inView = new Set(deps.board.scene.query.queryRect(worldRect(view, at.host)))
   const selection = deps.selection.getSnapshot()
-  const { marquee, ids } = selection.context
+  const { marquee, ids, editingId } = selection.context
   const { selectedId, draft } = deps.connections.getSnapshot().context
   paintScene(layer.ctx, {
     view, dpr: at.dpr, nodes, shapes, edges, inView, previews: previewsOf(inView, at.overlay),
-    selected: new Set(marquee?.ids ?? ids), selectedEdge: selectedId, preview: (id) => deps.board.scene.preview.get(id),
+    selected: new Set(marquee?.ids ?? ids), editing: editingId, selectedEdge: selectedId, preview: (id) => deps.board.scene.preview.get(id),
     draft, theme: readTheme(at.host),
   })
 }
 
 function paintUpper(layer: CanvasLayer, deps: RendererDeps, at: { host: HTMLElement; pointer: PointerState; dpr: number }) {
   if (!layer.fit(at.dpr)) return
-  const { view, tool, spaceHeld } = deps.actor.getSnapshot().context
-  const hover = at.pointer.hover()
-  const ghost = isCreationTool(tool) && hover && !spaceHeld ? { kind: tool, at: hover } : null
+  const facts = deps.actor.getSnapshot().context
+  const { view, tool } = facts
+  const { ghost, outline } = toolPreview(facts, at.pointer.hover())
   const marquee = deps.selection.getSnapshot().context.marquee?.bounds ?? null
   const hoverEdge = tool === 'pointer' ? at.pointer.hoverEdge() : null
   const selection = selectionFrame(deps.board.view.getSnapshot(), selectionFacts(deps.actor, deps.selection, deps.board))
-  paintChrome(layer.ctx, { view, dpr: at.dpr, theme: readTheme(at.host), marquee, ghost, hoverEdge, selection })
+  paintChrome(layer.ctx, { view, dpr: at.dpr, theme: readTheme(at.host), marquee, ghost, hoverEdge, selection, outline })
 }
 
 /** Mounts the renderer on the `.board` element; returns the cleanup. */

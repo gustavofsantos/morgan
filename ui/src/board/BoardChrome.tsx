@@ -1,13 +1,14 @@
-// The board's status chips: the removal toast with Undo, a switch notice, the save chips, the zoom
-// chip and the selection info chip (#158).
+// The board's chrome over the canvas: the removal toast with Undo, a switch notice, the save chips,
+// the zoom chip, the selection info chip (#158), and the in-place editor of a shape's text (#155).
 import { useSelector } from '@xstate/react'
 import { applyCommand } from './commands'
 import type { Machines } from './gestures'
 import { SaveStatus } from './SaveStatus'
 import { SelectionInfo } from './SelectionInfo'
+import { ShapeTextEditor } from './ShapeTextEditor'
 import { ZoomLabel } from './Toolbar'
 
-export function BoardChips({ machines, notice, readOnly }: { machines: Machines; notice: string; readOnly: boolean }) {
+export function BoardChrome({ machines, notice, readOnly }: { machines: Machines; notice: string; readOnly: boolean }) {
   const { removals, actor, selection, board } = machines
   const toast = useSelector(removals, (state) => (state.matches('shown') ? state.context.message : ''))
   return (
@@ -26,6 +27,7 @@ export function BoardChips({ machines, notice, readOnly }: { machines: Machines;
       <SaveStatus board={board} />
       <ZoomLabel actor={actor} />
       {readOnly ? null : <SelectionInfo selection={selection} board={board} />}
+      {readOnly ? null : <ShapeTextEditor machines={machines} />}
     </>
   )
 }

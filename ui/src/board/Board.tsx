@@ -6,7 +6,7 @@ import { ConnectionLayer } from './ConnectionLayer'
 import { connectionsMachine } from './connections'
 import { selectionMachine } from './selection'
 import type { OpenBoard } from './openBoard'
-import { BoardChips } from './BoardChips'
+import { BoardChrome } from './BoardChrome'
 import { bindViewport, INITIAL_VIEW } from './gestures'
 import { useElementBinding } from './elementBinding'
 import { leftView, rememberLeftView, viewportMachine } from './viewport'
@@ -167,7 +167,7 @@ export function Board({
       onPointerDownCapture={(event) => {
         const active = document.activeElement
         if (active instanceof HTMLInputElement && active.matches('.board__edge-input') && event.target !== active) active.blur()
-        if (editingId && !(event.target instanceof Element && event.target.closest('.node__postit-input, .node__title-input'))) {
+        if (editingId && !(event.target instanceof Element && event.target.closest('.node__postit-input, .node__title-input, .shape-edit__input'))) {
           selection.send({ type: 'FINISH_EDIT' })
         }
       }}
@@ -176,10 +176,10 @@ export function Board({
       <div className="board__world">
         <ConnectionLayer actor={connections} nodes={nodes} edges={edges} board={board} selectEdge={selectEdge} />
       </div>
-      <BoardIndex nodes={nodes} edges={edges} replicas={replicas} selectedIds={selectedIds} connections={connections} selectEdge={selectEdge} />
+      <BoardIndex nodes={nodes} shapes={view.shapes} edges={edges} replicas={replicas} selectedIds={selectedIds} connections={connections} selectEdge={selectEdge} />
       {nodes.length === 0 && <p className="board__empty">Empty board. Press D for a document or N for a post-it.</p>}
       <BoardSwitcher currentId={boardId} title={title} onOpen={onSwitchBoard} onHome={onGoHome} extra={<>{history}{readOnly ? null : <RemovedList key={boardId} boardId={boardId} />}</>} />
-      <BoardChips machines={machines} notice={notice} readOnly={readOnly} />
+      <BoardChrome machines={machines} notice={notice} readOnly={readOnly} />
       {menuState.matches('open') && menuState.context.target && (
         <ContextMenu
           x={menuState.context.x}
@@ -189,7 +189,7 @@ export function Board({
           onChoose={(action) => {
             const target = menuState.context.target
             menu.send({ type: 'CLOSE' })
-            const node = target && view.node(target.nodeId)
+            const node = target && view.item(target.nodeId)
             if (node) runMenuAction(action, node)
           }}
         />

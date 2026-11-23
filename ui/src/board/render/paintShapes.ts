@@ -18,6 +18,8 @@ export type ShapeFrame = {
   inView: ReadonlySet<string>
   /** Where a gesture in progress shows an item, if it moves it. */
   preview: (id: string) => Box | undefined
+  /** The item whose text is being edited in place: its editor draws the text, not the canvas. */
+  editing: string | null
 }
 
 const DASHES: Record<Dash, (width: number) => number[]> = {
@@ -82,7 +84,7 @@ function drawShape(ctx: CanvasRenderingContext2D, shape: BoardShape, frame: Shap
     ctx.stroke()
   }
   ctx.setLineDash([])
-  if (shape.text !== '' && frame.view.scale >= MIN_TEXT_SCALE) drawText(ctx, shape, { box, theme: frame.theme })
+  if (shape.text !== '' && shape.id !== frame.editing && frame.view.scale >= MIN_TEXT_SCALE) drawText(ctx, shape, { box, theme: frame.theme })
   ctx.globalAlpha = 1
 }
 

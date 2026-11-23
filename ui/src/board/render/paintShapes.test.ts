@@ -28,7 +28,7 @@ const shape = (id: string, patch: Partial<Omit<BoardShape, 'style'>> & { style?:
   const { style, ...rest } = patch
   return { id, kind: 'shape', contentId: '', mode: 'minimized', x: 0, y: 0, w: 160, h: 100, z: 'a0', shape: kind, text: '', ...rest, style: resolveStyle(style, kind) }
 }
-const frame = (patch: Partial<ShapeFrame> = {}): ShapeFrame => ({ view: { x: 0, y: 0, scale: 1 }, theme, inView: new Set(['a', 'b']), preview: () => undefined, ...patch })
+const frame = (patch: Partial<ShapeFrame> = {}): ShapeFrame => ({ view: { x: 0, y: 0, scale: 1 }, theme, inView: new Set(['a', 'b']), preview: () => undefined, editing: null, ...patch })
 const names = (calls: Call[]) => calls.map((call) => call[0])
 const values = (calls: Call[], name: string) => calls.filter((call) => call[0] === name).map((call) => call[1])
 
@@ -75,6 +75,13 @@ describe('shapes on the canvas', () => {
     const far = recordingContext()
     drawShapes(far.ctx, [shape('a', { text: 'Paid?' })], frame({ view: { x: 0, y: 0, scale: 0.2 } }))
     expect(names(far.calls)).not.toContain('fillText')
+  })
+
+  it('leaves the text to the editor while the shape is being edited', () => {
+    const { ctx, calls } = recordingContext()
+    drawShapes(ctx, [shape('a', { text: 'Paid?' })], frame({ editing: 'a' }))
+    expect(names(calls)).not.toContain('fillText')
+    expect(names(calls)).toContain('stroke')
   })
 
   it('clips text that is taller than the shape', () => {

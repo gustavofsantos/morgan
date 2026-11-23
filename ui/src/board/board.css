@@ -173,6 +173,16 @@ button.board__home:focus-visible { outline: 2px solid var(--board-accent); outli
 .toolbar__button[aria-pressed='true'] { background: #f1f1ee; color: var(--node-fg); }
 .toolbar__button:focus-visible { outline: 2px solid var(--board-accent); outline-offset: 2px; }
 
+.toolbar__shape { position: relative; display: flex; align-items: center; }
+.toolbar__more { width: 16px; height: 44px; margin-left: -6px; border: 0; border-radius: 8px; background: transparent; color: var(--node-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.toolbar__more:hover { background: #f6f6f3; }
+.toolbar__more:focus-visible { outline: 2px solid var(--board-accent); outline-offset: 2px; }
+/* The picker opens above the toolbar; separation is by border, as everywhere (docs/design.md, "Elevation"). */
+.toolbar__shapes { position: absolute; left: 0; bottom: calc(100% + 12px); width: 200px; padding: 6px; background: var(--node-bg); border: 1px solid var(--node-border-strong); border-radius: 12px; }
+.toolbar__shape-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--node-fg); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.toolbar__shape-item:hover { background: #f6f6f3; }
+.toolbar__shape-item[aria-checked='true'] { background: #f1f1ee; }
+.toolbar__shape-item:focus-visible { outline: 2px solid var(--board-accent); outline-offset: -2px; }
 .toolbar__divider { width: 1px; height: 26px; margin: 0 4px; background: var(--node-border); }
 .node[data-selected] { border-color: var(--board-accent); box-shadow: 0 0 0 4px #dce4fb; }
 .node__postit-input {
@@ -191,6 +201,12 @@ button.board__home:focus-visible { outline: 2px solid var(--board-accent); outli
 }
 .node__postit-input::placeholder { color: var(--postit-fg); }
 
+/* A shape's text editor (#155): over the shape's text area, auto-growing and centred. The ::after copy
+   of the text sizes the grid row, so the textarea is as tall as its text. */
+.shape-edit { position: absolute; z-index: 3; display: flex; align-items: center; justify-content: center; color: var(--node-fg); }
+.shape-edit__grow { display: grid; width: 100%; max-height: 100%; overflow: hidden; }
+.shape-edit__grow::after { content: attr(data-value) ' '; grid-area: 1 / 1; visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; text-align: center; }
+.shape-edit__input { grid-area: 1 / 1; width: 100%; padding: 0; border: 0; outline: 0; resize: none; overflow: hidden; background: transparent; color: inherit; font: inherit; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 .board[data-cursor='crosshair'] { cursor: crosshair; }
 .board__connections {
   position: absolute;

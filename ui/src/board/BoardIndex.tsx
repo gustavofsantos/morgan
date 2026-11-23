@@ -9,8 +9,9 @@ import type { ActorRefFrom } from 'xstate'
 import { componentOf } from './components/registry'
 import type { ContentDoc } from './content'
 import type { connectionsMachine } from './connections'
-import type { BoardConnection, BoardNode } from './model'
+import type { BoardConnection, BoardNode, BoardShape } from './model'
 import type { BoardReplicas } from './replicas'
+import { shapeSpec } from './shapes'
 import { useContent } from './useContent'
 
 const nodeLabel = (node: BoardNode, content: ContentDoc | undefined): string => componentOf(node.kind).name(content)
@@ -20,6 +21,20 @@ const NodeItem = memo(function NodeItem({ node, replicas, selected }: { node: Bo
   return (
     <li data-board-item={node.id} data-kind={node.kind} data-x={node.x} data-y={node.y} data-w={node.w} data-h={node.h} data-selected={selected || undefined}>
       {label}
+    </li>
+  )
+})
+
+/** A shape's accessible name: its text, or its type when it has none. */
+export const shapeLabel = (shape: BoardShape): string => {
+  const label = shapeSpec(shape.shape).label
+  return shape.text === '' ? `Empty ${label.toLowerCase()}` : `${label}: ${shape.text}`
+}
+
+const ShapeItem = memo(function ShapeItem({ shape, selected }: { shape: BoardShape; selected: boolean }) {
+  return (
+    <li data-board-item={shape.id} data-kind="shape" data-shape={shape.shape} data-x={shape.x} data-y={shape.y} data-w={shape.w} data-h={shape.h} data-selected={selected || undefined}>
+      {shapeLabel(shape)}
     </li>
   )
 })
@@ -53,6 +68,7 @@ function EdgeItem({ edge, names, selected, selectEdge }: EdgeProps) {
 
 type Props = {
   nodes: readonly BoardNode[]
+  shapes: readonly BoardShape[]
   edges: readonly BoardConnection[]
   replicas: BoardReplicas
   selectedIds: ReadonlySet<string>
@@ -60,7 +76,7 @@ type Props = {
   selectEdge: (id: string, edit: boolean) => void
 }
 
-export function BoardIndex({ nodes, edges, replicas, selectedIds, connections, selectEdge }: Props) {
+export function BoardIndex({ nodes, shapes, edges, replicas, selectedIds, connections, selectEdge }: Props) {
   const selectedEdge = useSelector(connections, ({ context }) => context.selectedId)
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const names = (id: string) => {
@@ -70,6 +86,7 @@ export function BoardIndex({ nodes, edges, replicas, selectedIds, connections, s
   return (
     <ul className="board__index" aria-label="Board items">
       {nodes.map((node) => <NodeItem key={node.id} node={node} replicas={replicas} selected={selectedIds.has(node.id)} />)}
+      {shapes.map((shape) => <ShapeItem key={shape.id} shape={shape} selected={selectedIds.has(shape.id)} />)}
       {edges.map((edge) => <EdgeItem key={edge.id} edge={edge} names={names} selected={selectedEdge === edge.id} selectEdge={selectEdge} />)}
     </ul>
   )

@@ -3,7 +3,7 @@
 import type { Hit } from '../render/hit'
 import type { Tool } from '../viewport'
 
-export type ToolName = 'pointer' | 'hand' | 'place' | 'connection'
+export type ToolName = 'pointer' | 'hand' | 'place' | 'connection' | 'shape'
 
 const PRIMARY = 0
 const MIDDLE = 1
@@ -17,6 +17,9 @@ function primaryRoute(tool: Tool, hit: Hit): ToolName | null {
       return hit.kind === 'edge' ? null : 'pointer'
     case 'hand':
       return 'hand'
+    case 'shape':
+      // Drawing starts anywhere, over items too (#155).
+      return 'shape'
     case 'connection':
       return hit.kind === 'node' || hit.kind === 'handle' ? 'connection' : null
     case 'comment':

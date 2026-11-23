@@ -1,7 +1,7 @@
 import { createSession } from '../session/sessionCore'
 import { archiveCommand, enterCommand, historyCommand, renameCommand, selectAllCommand, type BoardState, type Command, type KeyFacts } from './commandRules'
 import {
-  archive, createConnection, createNode, createSessionNode, followNotes, moveNodes, nudgeNodes, promotePostit, resizeNodes, restore, toggleNodeMode,
+  archive, createConnection, createNode, createSessionNode, createShape, followNotes, moveNodes, nudgeNodes, promotePostit, resizeNodes, restore, toggleNodeMode,
 } from './boardEdits'
 import type { MenuAction } from './contextMenuMachine'
 import type { Machines } from './gestures'
@@ -26,6 +26,12 @@ export function bindPlacement({ actor, selection, connections, board }: Machines
     connections.send({ type: 'CLEAR' })
     selection.send({ type: 'NODE_CREATED', id, kind })
   })
+  const shape = actor.on('placeShape', ({ shape: type, ...box }) => {
+    const id = createShape(board, type, box)
+    connections.send({ type: 'CLEAR' })
+    // The shape starts editing its text at once (#155): `editingId` opens the editor over it.
+    selection.send({ type: 'NODE_CREATED', id, kind: 'shape' })
+  })
   // The gesture's preview updates every frame; one batch per gesture: the selection machine emits a
   // move or a resize once, on release.
   const stopPreview = bindPreview(selection, board)
@@ -42,6 +48,7 @@ export function bindPlacement({ actor, selection, connections, board }: Machines
     stopPreview()
     connect.unsubscribe()
     create.unsubscribe()
+    shape.unsubscribe()
     move.unsubscribe()
     nudge.unsubscribe()
     resize.unsubscribe()

@@ -9,6 +9,7 @@ import { screenToWorld } from '../viewport'
 import type { Keys, ToolEvent, ToolPoint } from './contract'
 import { handleTarget, selectionFacts } from './handles'
 import { routePress, type ToolName } from './route'
+import { shapeTool } from './shapeTool'
 import { connectionTool, handTool, nudgeFor, placeTool, pointerTool } from './tools'
 
 const SECONDARY = 2
@@ -29,14 +30,20 @@ export type ToolRouter = {
 
 const keysOf = (event: { shiftKey: boolean; altKey: boolean }): Keys => ({ shift: event.shiftKey, alt: event.altKey })
 
-export function bindTools(host: HTMLElement, machines: Machines): ToolRouter {
-  const { actor, selection, connections, board } = machines
-  const tools = {
+/** One running machine per tool; the router feeds the one a press routes to. */
+function startTools({ actor, selection, connections, board }: Machines) {
+  return {
     pointer: createActor(pointerTool, { input: { selection, board } }).start(),
     hand: createActor(handTool, { input: { viewport: actor } }).start(),
     place: createActor(placeTool, { input: { viewport: actor } }).start(),
     connection: createActor(connectionTool, { input: { connections, selection } }).start(),
+    shape: createActor(shapeTool, { input: { viewport: actor } }).start(),
   }
+}
+
+export function bindTools(host: HTMLElement, machines: Machines): ToolRouter {
+  const { actor, selection, board } = machines
+  const tools = startTools(machines)
   const send = (name: ToolName, event: ToolEvent) => tools[name].send(event)
   let active: { name: ToolName; pointerId: number; element: Element } | null = null
 

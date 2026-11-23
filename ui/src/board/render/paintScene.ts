@@ -26,6 +26,8 @@ export type SceneFrame = {
   selected: ReadonlySet<string>
   /** The selected connection, drawn in the accent colour with the edges of selected nodes. */
   selectedEdge: string | null
+  /** The item being edited in place (a shape's text is drawn by its editor). */
+  editing: string | null
   /** Where a gesture in progress shows an item (the scene's preview), if it moves it. */
   preview: (id: string) => { x: number; y: number; w: number; h: number } | undefined
   /** A connection being drawn from a node to the pointer. */

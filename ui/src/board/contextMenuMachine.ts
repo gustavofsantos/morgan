@@ -8,9 +8,15 @@ export type MenuTarget = { nodeId: string; kind: string; mode: NodeMode }
 export type MenuAction = 'open-focus' | 'rename' | 'toggle-mode' | 'edit' | 'convert' | 'remove'
 export type MenuItem = { action: MenuAction; label: string; hint?: string; danger?: boolean }
 
-/** What the menu offers for a target: its kind's menu (components/registry.ts). */
+/** A shape (#155) has no content to open or convert: edit its text, or remove it. */
+const SHAPE_MENU: readonly MenuItem[] = [
+  { action: 'edit', label: 'Edit text', hint: 'Enter' },
+  { action: 'remove', label: 'Remove from board', hint: 'Del', danger: true },
+]
+
+/** What the menu offers for a target: a shape's, or its component kind's menu (components/registry.ts). */
 export function menuItems({ kind, mode }: MenuTarget): readonly MenuItem[] {
-  return componentOf(kind).menu(mode)
+  return kind === 'shape' ? SHAPE_MENU : componentOf(kind).menu(mode)
 }
 
 type Open = { type: 'OPEN'; x: number; y: number; target: MenuTarget }
