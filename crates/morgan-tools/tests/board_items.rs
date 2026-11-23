@@ -326,3 +326,30 @@ fn item_tools_refuse_a_board_still_on_automerge() {
         .unwrap_err();
     assert!(error.message().contains("new board engine"));
 }
+
+#[test]
+fn read_names_the_tools_of_each_kind_and_skips_a_kind_from_a_newer_build() {
+    let mut fx = Fixture::new();
+    let node = json!({ "type": "node", "kind": "whiteboard-video", "content_id": "v1", "x": 0, "y": 600, "w": 320, "h": 180, "mode": "minimized", "z": "b0" });
+    fx.store
+        .write_board_ops(
+            &fx.board,
+            "0198c1a2-0000-7000-8000-0000000000bb",
+            &[morgan_core::board_log::OpInput {
+                record_id: "0198c1a2-0000-7000-8000-0000000000aa".to_owned(),
+                record_type: "node".to_owned(),
+                set: node.as_object().unwrap().clone(),
+            }],
+        )
+        .unwrap();
+    let read = fx.call("board.read", json!({})).unwrap();
+    let kinds: Vec<&str> = read["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|node| node["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["doc"]);
+    assert_eq!(read["kind_tools"]["doc"][0], "doc.read");
+    assert!(read["kind_tools"].get("postit").is_none());
+}

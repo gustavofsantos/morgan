@@ -8,6 +8,7 @@ use rmcp::schemars;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
+use crate::components::component_tools;
 use crate::registry::{ToolContext, ToolError};
 
 /// Items beyond this many make an unfiltered read say how to narrow it instead of listing them.
@@ -57,10 +58,11 @@ pub(crate) fn read(
     for (id, record) in records {
         match str_field(&record, "type") {
             "node" => {
-                let text = cx
-                    .store
-                    .content_text(str_field(&record, "content_id"))
-                    .unwrap_or_default();
+                // A kind from a newer build is skipped, as the core skips it.
+                let Some(component) = component_tools(str_field(&record, "kind")) else {
+                    continue;
+                };
+                let text = (component.summary)(cx.store, str_field(&record, "content_id"));
                 read.nodes.push((id, record, text));
             }
             "connector" => read.connectors.push((id, record)),

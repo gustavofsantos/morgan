@@ -6,8 +6,9 @@ use automerge::{ROOT, ReadDoc, transaction::Transactable};
 use rusqlite::TransactionBehavior;
 use serde::Serialize;
 
-use crate::board::{Board, Content, NodeKind, TrackedDoc, is_archived, map_at};
+use crate::board::{Board, Content, TrackedDoc, is_archived, map_at};
 use crate::board_log::write::has_ops;
+use crate::components::{ContentSource, has_content_doc, owns_content};
 use crate::{Appended, Error, Result, Store, append_changes, replay_doc};
 
 /// A node removed from a board, as the board's "Removed" list shows it.
@@ -42,12 +43,12 @@ impl Store {
             if active.contains(&node.content_id) {
                 continue;
             }
-            if node.kind == NodeKind::Session {
+            if node.kind.spec().content == ContentSource::None {
                 if let Ok(session) = self.session(&node.content_id) {
                     items.push(RemovedItem {
                         node_id: node.id,
                         content_id: node.content_id,
-                        kind: NodeKind::Session.as_str().to_owned(),
+                        kind: node.kind.as_str().to_owned(),
                         title: session.title,
                         removed_at,
                     });
@@ -87,7 +88,7 @@ impl Store {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         if has_ops(&tx, board_id)? {
             let (kind, content_id) = Store::op_unarchive_node(&tx, board_id, node_id)?;
-            if kind == NodeKind::PostIt.as_str() {
+            if owns_content(&kind) {
                 unarchive_note(&tx, &content_id)?;
             }
             tx.commit()?;
@@ -108,7 +109,7 @@ impl Store {
             doc.delete(&entry, "archived_at")?;
         }
         let mut appended = Appended::default();
-        if node.kind == NodeKind::Session {
+        if node.kind.spec().content == ContentSource::None {
             append_changes(&tx, board.tracked_mut(), "board", &mut appended)?;
             tx.commit()?;
             return Ok(());
@@ -119,7 +120,10 @@ impl Store {
                 replay_doc(&tx, &node.content_id)?,
             ),
         };
-        if content.kind() == Some(NodeKind::PostIt) && is_archived(content.tracked.doc(), &ROOT) {
+        let owned = content
+            .kind()
+            .is_some_and(|kind| owns_content(kind.as_str()));
+        if owned && is_archived(content.tracked.doc(), &ROOT) {
             let doc = content.tracked_mut().doc_mut();
             if doc.get(ROOT, "archived_at")?.is_some() {
                 doc.delete(ROOT, "archived_at")?;
@@ -157,7 +161,7 @@ impl Store {
     fn op_removed_items(&self, board_id: &str) -> Result<Vec<RemovedItem>> {
         let mut items = Vec::new();
         for (node_id, kind, content_id, removed_at) in self.op_removed_nodes(board_id)? {
-            let title = if kind == NodeKind::Session.as_str() {
+            let title = if !has_content_doc(&kind) {
                 match self.session(&content_id) {
                     Ok(session) => session.title,
                     Err(_) => continue,

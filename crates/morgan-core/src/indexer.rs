@@ -63,12 +63,7 @@ const DERIVED_SCHEMA: &str = "
     );
 ";
 
-/// The kinds of doc that carry `tag_ids` and get taggings.
-const ITEM_KINDS: &str = "('board', 'doc', 'postit')";
-
-fn is_item_kind(kind: &str) -> bool {
-    matches!(kind, "board" | "doc" | "postit")
-}
+use crate::components::{is_item_kind, item_kinds_sql};
 
 impl Store {
     /// Brings the derived tables up to the latest change in the log.
@@ -121,9 +116,10 @@ fn catch_up(tx: &Transaction<'_>) -> Result<()> {
         tags::write_tag_paths(tx, &index)?;
         tx.execute("DELETE FROM taggings", [])?;
         let mut statement = tx.prepare(&format!(
-            "SELECT id, kind FROM docs WHERE kind IN {ITEM_KINDS}
+            "SELECT id, kind FROM docs WHERE kind IN {}
                AND NOT EXISTS (SELECT 1 FROM board_ops b WHERE b.board_id = docs.id)
-             ORDER BY id"
+             ORDER BY id",
+            item_kinds_sql()
         ))?;
         statement
             .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?

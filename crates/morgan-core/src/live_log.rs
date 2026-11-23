@@ -130,6 +130,9 @@ impl Store {
 fn placed_contents(ops: &[crate::board_log::BoardOp]) -> impl Iterator<Item = &str> {
     ops.iter()
         .filter(|op| op.record_type == "node")
-        .filter(|op| op.set.get("kind").and_then(serde_json::Value::as_str) != Some("session"))
+        .filter(|op| {
+            let kind = op.set.get("kind").and_then(serde_json::Value::as_str);
+            kind.is_none_or(crate::components::has_content_doc)
+        })
         .filter_map(|op| op.set.get("content_id").and_then(serde_json::Value::as_str))
 }

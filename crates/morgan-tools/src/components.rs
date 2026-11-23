@@ -1,0 +1,57 @@
+//! The component contract, tools side (#153): for each component kind of the core registry
+//! (`morgan-core/src/components.rs`), its typed MCP tools and what `board.read` says about it.
+//! A node whose kind has no entry here is skipped by `board.read`.
+
+use morgan_core::Store;
+use morgan_core::board::NodeKind;
+
+/// What the tools know about one component kind.
+pub(crate) struct ComponentTools {
+    pub kind: NodeKind,
+    /// The tools that act on this kind's content, besides the generic board and item tools.
+    pub tools: &'static [&'static str],
+    /// The node's `text` in `board.read`, from its `content_id`.
+    pub summary: fn(&Store, &str) -> String,
+}
+
+/// The content's plain text: a document's title, a post-it's text.
+fn content_text(store: &Store, content_id: &str) -> String {
+    store.content_text(content_id).unwrap_or_default()
+}
+
+/// A session node shows no text in `board.read`; `session.*` tools read the session.
+fn no_text(_: &Store, _: &str) -> String {
+    String::new()
+}
+
+pub(crate) const COMPONENT_TOOLS: &[ComponentTools] = &[
+    ComponentTools {
+        kind: NodeKind::Doc,
+        tools: &[
+            "doc.read",
+            "doc.patch",
+            "doc.comment",
+            "doc.reply",
+            "doc.resolve",
+            "doc.presence",
+            "doc.set_presence",
+        ],
+        summary: content_text,
+    },
+    ComponentTools {
+        kind: NodeKind::PostIt,
+        tools: &["postit.create", "postit.promote"],
+        summary: content_text,
+    },
+    ComponentTools {
+        kind: NodeKind::Session,
+        tools: &[],
+        summary: no_text,
+    },
+];
+
+/// The entry for a node record's `kind`; `None` for a kind this build does not know.
+pub(crate) fn component_tools(kind: &str) -> Option<&'static ComponentTools> {
+    let spec = morgan_core::components::component(kind)?;
+    COMPONENT_TOOLS.iter().find(|entry| entry.kind == spec.kind)
+}

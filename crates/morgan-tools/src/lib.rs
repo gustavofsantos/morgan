@@ -9,6 +9,7 @@ mod board;
 mod board_items;
 mod board_op;
 mod boards;
+mod components;
 mod doc;
 mod health;
 mod knowledge;
@@ -21,3 +22,6 @@ mod tags;
 pub use boards::BoardInfo;
 pub use presence::{DocPresence, PublishPresence};
 pub use registry::{AGENT_TOOLS, Actor, Caller, Registry, Schema, Tool, ToolContext, ToolError};
+
+#[cfg(test)]
+mod components_tests;

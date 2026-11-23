@@ -19,9 +19,7 @@ pub(crate) fn placed_content(record: &Record) -> Option<&str> {
         return None;
     }
     let kind = record.get("kind").and_then(Value::as_str)?;
-    if !matches!(kind, "doc" | "postit" | "session") {
-        return None;
-    }
+    crate::components::component(kind)?;
     record.get("content_id").and_then(Value::as_str)
 }
 

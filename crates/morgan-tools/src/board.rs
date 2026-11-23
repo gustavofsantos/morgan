@@ -1,6 +1,8 @@
 //! Board tools: read a board, create nodes, move them and connect them. They call the same
 //! core API as the canvas.
 
+use std::collections::BTreeMap;
+
 use morgan_core::board_log::region::{Area, Region};
 use morgan_core::{
     Store,
@@ -10,6 +12,7 @@ use rmcp::schemars;
 use serde::{Deserialize, Serialize};
 
 use crate::board_op::{self, ItemView};
+use crate::components::component_tools;
 use crate::registry::{Tool, ToolContext, ToolError};
 
 /// A rectangle in world coordinates.
@@ -114,6 +117,10 @@ struct BoardView {
     board_id: String,
     title: String,
     nodes: Vec<NodeView>,
+    /// For each node kind on the board, the tools that act on its content (`doc.*` for a
+    /// document, `postit.*` for a post-it), besides the board and item tools.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    kind_tools: BTreeMap<&'static str, Vec<&'static str>>,
     connections: Vec<ConnectionView>,
     /// Shapes, text, frames and groups (boards on the new engine only).
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -121,6 +128,16 @@ struct BoardView {
     /// Set when the board is too large to list without a region.
     #[serde(skip_serializing_if = "Option::is_none")]
     note: Option<String>,
+}
+
+/// The tools of each kind in `nodes` that has any.
+fn kind_tools(nodes: &[NodeView]) -> BTreeMap<&'static str, Vec<&'static str>> {
+    nodes
+        .iter()
+        .filter_map(|node| component_tools(node.kind))
+        .filter(|entry| !entry.tools.is_empty())
+        .map(|entry| (entry.kind.as_str(), entry.tools.to_vec()))
+        .collect()
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -227,7 +244,7 @@ fn board_read(cx: &mut ToolContext<'_>, args: BoardArgs) -> Result<BoardView, To
         return op_board_read(cx, board_id, &args.area());
     }
     let opened = open_board(cx.store, args.board_id.as_deref())?;
-    let nodes = opened
+    let nodes: Vec<NodeView> = opened
         .board
         .nodes()
         .into_iter()
@@ -254,6 +271,7 @@ fn board_read(cx: &mut ToolContext<'_>, args: BoardArgs) -> Result<BoardView, To
     Ok(BoardView {
         board_id: opened.board.id().to_owned(),
         title: opened.board.title(),
+        kind_tools: kind_tools(&nodes),
         nodes,
         connections: opened
             .board
@@ -294,7 +312,7 @@ fn op_board_read(
                 .map(str::to_owned)
         })
         .unwrap_or_default();
-    let nodes = read
+    let nodes: Vec<NodeView> = read
         .nodes
         .into_iter()
         .map(|(id, record, text)| op_node_view(id, &record, text))
@@ -315,6 +333,7 @@ fn op_board_read(
     Ok(BoardView {
         board_id,
         title,
+        kind_tools: kind_tools(&nodes),
         nodes,
         connections,
         items: read.items,
@@ -331,12 +350,8 @@ fn op_node_view(id: String, record: &morgan_core::board_log::Record, text: Strin
             .to_owned()
     };
     let (x, y, w, h) = board_op::node_box(record);
-    let kind = match field("kind").as_str() {
-        "doc" => "doc",
-        "postit" => "postit",
-        "session" => "session",
-        _ => "unknown",
-    };
+    let kind =
+        morgan_core::components::component(&field("kind")).map_or("unknown", |spec| spec.name);
     let mode = if field("mode") == "expanded" {
         "expanded"
     } else {

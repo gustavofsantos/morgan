@@ -15,13 +15,14 @@ impl Store {
     pub fn untagged_items(&mut self) -> Result<Vec<TaggedItem>> {
         self.catch_up_index()?;
         let candidates: Vec<(String, String)> = {
-            let mut statement = self.conn.prepare(
+            let mut statement = self.conn.prepare(&format!(
                 "SELECT d.id, d.kind FROM docs d
-                 WHERE d.kind IN ('board', 'doc', 'postit')
+                 WHERE d.kind IN {}
                    AND NOT EXISTS (SELECT 1 FROM taggings t WHERE t.target_id = d.id)
                    AND NOT EXISTS (SELECT 1 FROM board_ops b WHERE b.board_id = d.id)
                  ORDER BY d.kind, d.id",
-            )?;
+                crate::components::item_kinds_sql()
+            ))?;
             statement
                 .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
                 .collect::<std::result::Result<_, _>>()?

@@ -10,6 +10,7 @@ use rusqlite::{Connection, TransactionBehavior, params};
 
 use crate::board::{Board, Content, Node, NodeKind, OpenedBoard, TrackedDoc};
 use crate::board_log::write::has_ops;
+use crate::components::CopyMode;
 use crate::tags::{read_item_tag_ids, write_item_tag_ids};
 use crate::{Appended, DEFAULT_BOARD_KEY, Error, Result, Store, append_changes, replay_doc};
 
@@ -178,7 +179,7 @@ impl Store {
         let mut copied_notes: HashMap<String, String> = HashMap::new();
         let mut appended = Appended::default();
         for node in source.nodes() {
-            let content_id = if node.kind == NodeKind::PostIt {
+            let content_id = if node.kind.spec().copy == CopyMode::Duplicate {
                 match copied_notes.get(&node.content_id) {
                     Some(id) => id.clone(),
                     None => {
@@ -188,9 +189,14 @@ impl Store {
                                 replay_doc(&tx, &node.content_id)?,
                             ),
                         };
-                        let mut fresh = Content::create(NodeKind::PostIt, &note.text())?;
+                        let mut fresh = Content::create(node.kind, &note.text())?;
                         write_item_tag_ids(fresh.tracked_mut().doc_mut(), &note.tag_ids())?;
-                        append_changes(&tx, fresh.tracked_mut(), "postit", &mut appended)?;
+                        append_changes(
+                            &tx,
+                            fresh.tracked_mut(),
+                            node.kind.as_str(),
+                            &mut appended,
+                        )?;
                         copied_notes.insert(node.content_id.clone(), fresh.id().to_owned());
                         fresh.id().to_owned()
                     }

@@ -13,14 +13,20 @@ use crate::fractional::is_order_key;
 /// The item types the tools create. `board` is written by the `boards.*` tools instead.
 pub const ITEM_TYPES: &[&str] = &["node", "connector", "shape", "text", "frame", "group"];
 
-/// Node kinds an agent may create. Session nodes are placed by the app.
-const NEW_NODE_KINDS: &[&str] = &["doc", "postit"];
-
 /// Fields Morgan sets itself; an agent never writes them.
 const MORGAN_FIELDS: &[&str] = &["type", "created_at"];
 
 /// Fields fixed once an item exists: a node points at one content, as a kind.
 const FIXED_FIELDS: &[&str] = &["kind", "content_id"];
+
+/// Node kinds an agent may create (session nodes are placed by the app).
+fn agent_kinds() -> Vec<&'static str> {
+    crate::components::COMPONENTS
+        .iter()
+        .filter(|spec| spec.agent_creatable)
+        .map(|spec| spec.name)
+        .collect()
+}
 
 /// Why one field of one item is refused.
 #[derive(Debug, PartialEq, Eq)]
@@ -62,9 +68,13 @@ pub(crate) fn check_new(
         && let Some(kind) = fields.get("kind")
         && !kind
             .as_str()
-            .is_some_and(|kind| NEW_NODE_KINDS.contains(&kind))
+            .and_then(crate::components::component)
+            .is_some_and(|spec| spec.agent_creatable)
     {
-        return Err(error("kind", "must be doc or postit"));
+        return Err(error(
+            "kind",
+            format!("must be {}", agent_kinds().join(" or ")),
+        ));
     }
     check_fields(record_type, fields)
 }

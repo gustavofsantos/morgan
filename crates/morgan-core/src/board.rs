@@ -12,6 +12,7 @@ use automerge::{
     transaction::{CommitOptions, Transactable},
 };
 
+use crate::components::ContentSource;
 use crate::fractional::{is_order_key, key_between};
 use crate::{Error, Result};
 
@@ -25,29 +26,21 @@ pub enum NodeKind {
 
 impl NodeKind {
     pub fn as_str(self) -> &'static str {
-        match self {
-            NodeKind::Doc => "doc",
-            NodeKind::PostIt => "postit",
-            NodeKind::Session => "session",
-        }
+        self.spec().name
     }
 
-    fn parse(value: &str) -> Option<Self> {
-        match value {
-            "doc" => Some(NodeKind::Doc),
-            "postit" => Some(NodeKind::PostIt),
-            "session" => Some(NodeKind::Session),
-            _ => None,
-        }
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        crate::components::component(value).map(|spec| spec.kind)
+    }
+
+    /// What this kind declares in the component registry (`components.rs`).
+    pub fn spec(self) -> &'static crate::components::ComponentSpec {
+        crate::components::spec_of(self)
     }
 
     /// Size a new node gets: the "minimized" default from the UI canvases.
     pub fn default_size(self) -> (f64, f64) {
-        match self {
-            NodeKind::Doc => (290.0, 230.0),
-            NodeKind::PostIt => (180.0, 150.0),
-            NodeKind::Session => (148.0, 136.0),
-        }
+        self.spec().minimized
     }
 }
 
@@ -590,15 +583,15 @@ pub struct Content {
 
 impl Content {
     pub(crate) fn create(kind: NodeKind, text: &str) -> Result<Self> {
-        if kind == NodeKind::Session {
-            return Err(Error::InvalidBoardEdit(
-                "a session node has no content doc".to_owned(),
-            ));
-        }
+        let Some(field) = kind.spec().text_field() else {
+            return Err(Error::InvalidBoardEdit(format!(
+                "a {} node has no content doc",
+                kind.as_str()
+            )));
+        };
         let mut doc = crate::attribution::new_doc();
         doc.put(ROOT, "kind", kind.as_str())?;
         doc.put(ROOT, "created_at", now_ms())?;
-        let field = Self::text_field(kind);
         let text_obj = doc.put_object(ROOT, field, ObjType::Text)?;
         doc.splice_text(&text_obj, 0, 0, text)?;
         if kind == NodeKind::Doc {
@@ -609,13 +602,6 @@ impl Content {
         Ok(Self {
             tracked: TrackedDoc::created(new_id(), doc),
         })
-    }
-
-    fn text_field(kind: NodeKind) -> &'static str {
-        match kind {
-            NodeKind::Doc => "title",
-            NodeKind::PostIt | NodeKind::Session => "text",
-        }
     }
 
     /// A content doc another replica created, known to the core only by its changes.
@@ -656,16 +642,16 @@ impl Content {
 
     pub fn kind(&self) -> Option<NodeKind> {
         NodeKind::parse(&get_str(&self.tracked.doc, &ROOT, "kind")?)
-            .filter(|kind| *kind != NodeKind::Session)
+            .filter(|kind| kind.spec().content != ContentSource::None)
     }
 
     /// Full text for a document title or a post-it.
     pub fn text(&self) -> String {
-        let Some(kind) = self.kind() else {
+        let Some(field) = self.kind().and_then(|kind| kind.spec().text_field()) else {
             return String::new();
         };
         let doc = &self.tracked.doc;
-        match doc.get(ROOT, Self::text_field(kind)) {
+        match doc.get(ROOT, field) {
             Ok(Some((Value::Object(ObjType::Text), obj))) => doc.text(&obj).unwrap_or_default(),
             _ => String::new(),
         }

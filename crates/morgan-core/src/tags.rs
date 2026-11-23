@@ -504,7 +504,7 @@ impl Store {
                 row.get(0)
             })
             .optional()?;
-        let is_item = matches!(kind.as_deref(), Some("board" | "doc" | "postit"))
+        let is_item = kind.as_deref().is_some_and(crate::components::is_item_kind)
             || board_log::write::has_ops(&self.conn, target_id)?;
         if !is_item {
             return Err(Error::InvalidTag(format!(
@@ -752,7 +752,7 @@ impl Store {
             })
             .optional()?;
         let kind = match kind.as_deref() {
-            Some(kind @ ("board" | "doc" | "postit")) => kind.to_owned(),
+            Some(kind) if crate::components::is_item_kind(kind) => kind.to_owned(),
             _ => {
                 return Err(Error::InvalidTag(format!(
                     "{target_id} is not a board, doc or post-it"

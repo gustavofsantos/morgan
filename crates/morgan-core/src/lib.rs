@@ -18,6 +18,7 @@ pub mod board;
 pub mod board_log;
 pub mod boards;
 pub mod changes;
+pub mod components;
 pub mod conflicts;
 pub mod fractional;
 mod indexer;
@@ -598,7 +599,10 @@ impl Store {
 }
 
 fn initialize_legacy_threads(tx: &rusqlite::Transaction<'_>) -> Result<()> {
-    let mut statement = tx.prepare("SELECT id FROM docs WHERE kind IN ('doc', 'postit')")?;
+    let mut statement = tx.prepare(&format!(
+        "SELECT id FROM docs WHERE kind IN {}",
+        components::content_kinds_sql()
+    ))?;
     let mut appended = Appended::default();
     for id in statement.query_map([], |row| row.get::<_, String>(0))? {
         let id = id?;
@@ -841,6 +845,8 @@ mod board_log_tags_tests;
 mod board_log_tests;
 #[cfg(test)]
 mod board_log_turn_tests;
+#[cfg(test)]
+mod components_tests;
 #[cfg(test)]
 mod removal_tests;
 #[cfg(test)]

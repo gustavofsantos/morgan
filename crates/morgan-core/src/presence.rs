@@ -61,7 +61,7 @@ impl Store {
         match kind.as_deref() {
             None => return Err(Error::DocMissing(input.doc_id.clone())),
             // A promoted post-it keeps its original index kind. Both content kinds are accepted.
-            Some("doc" | "postit") => (),
+            Some(kind) if crate::components::has_content_doc(kind) => (),
             _ => {
                 return Err(Error::InvalidBoardEdit(
                     "presence requires a content document".into(),

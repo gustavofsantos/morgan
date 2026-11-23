@@ -70,9 +70,11 @@ impl Store {
             let Some(content_id) = placed_content(record) else {
                 continue;
             };
-            if record.get("kind").and_then(Value::as_str) == Some("session")
-                || contents.contains_key(content_id)
-            {
+            let kind = record
+                .get("kind")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            if !crate::components::has_content_doc(kind) || contents.contains_key(content_id) {
                 continue;
             }
             let mut doc = replay_doc(&tx, content_id)?;

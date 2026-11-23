@@ -78,7 +78,7 @@ pub(crate) fn copy_items(
         let Some(mut set) = remap(record, &ids) else {
             continue;
         };
-        let is_note = str_of(record, "kind") == Some(NodeKind::PostIt.as_str());
+        let is_note = str_of(record, "kind").is_some_and(crate::components::owns_content);
         if let (true, Some(content_id)) = (is_note, str_of(record, "content_id")) {
             let fresh = match notes.get(content_id) {
                 Some(id) => id.clone(),
