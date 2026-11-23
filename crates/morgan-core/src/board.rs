@@ -22,6 +22,9 @@ pub enum NodeKind {
     PostIt,
     /// An agent session; `content_id` is the session id and there is no content doc.
     Session,
+    /// A terminal (#182); `content_id` is its machine-local `terminals` row and there is no
+    /// content doc.
+    Terminal,
 }
 
 impl NodeKind {

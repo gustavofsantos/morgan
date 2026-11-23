@@ -183,12 +183,36 @@ fn write_op(
     let seq = sequence::allocate(tx)?;
     insert_op(tx, seq, stamp, op, &prev)?;
     resolve::apply(&mut loaded.state, &op.record_id, &op.record_type, &op.set);
+    follow_terminal(tx, loaded.state.get(&op.record_id), op)?;
     loaded.tail += 1;
     if loaded.tail == snapshot::SNAPSHOT_EVERY {
         snapshot::write(tx, stamp.board_id, seq, &loaded.state)?;
         loaded.tail = 0;
     }
     Ok(seq)
+}
+
+/// A terminal's machine-local row follows its node (#182): archived when the node is removed,
+/// back when it is restored. Here, so every writer (the board, undo, history restore) keeps it.
+fn follow_terminal(
+    tx: &Transaction<'_>,
+    record: Option<&resolve::Record>,
+    op: &OpInput,
+) -> Result<()> {
+    let Some(archived) = op.set.get("archived_at") else {
+        return Ok(());
+    };
+    let Some(record) = record else {
+        return Ok(());
+    };
+    let field = |name: &str| record.get(name).and_then(Value::as_str);
+    if field("type") != Some("node") || field("kind") != Some("terminal") {
+        return Ok(());
+    }
+    match field("content_id") {
+        Some(terminal_id) => crate::terminals::set_archived(tx, terminal_id, archived.as_i64()),
+        None => Ok(()),
+    }
 }
 
 fn insert_op(

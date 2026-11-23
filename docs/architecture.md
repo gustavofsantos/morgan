@@ -113,7 +113,7 @@ board. This is a deliberate exception to parity (owner decision, #100). Opening 
 ## Adding a component kind
 
 A component is a content-backed item a `node` record places on a board: a document, a post-it, a
-session today; files, links, todo lists and tables later. Each kind is declared once on each side
+session and a terminal today; files, links, todo lists and tables later. Each kind is declared once on each side
 of the contract (#153), and a kind that a build does not know is still safe: the board draws a
 neutral placeholder with the kind's name (no handles, no menu, nothing to edit), and the core and
 the tools skip it (no placement, no index row, left out of `board.read`).
@@ -123,7 +123,8 @@ the tools skip it (no placement, no index row, left out of `board.read`).
    - `content`: where the content lives. `Automerge { text_field }` (a doc in `docs`), `Blob` (a
      content-addressed file, #145), `DataSource` (a small Automerge doc holding a
      Source → Transform → Frame pipeline, see [ideas/embeds.md](ideas/embeds.md); frames are
-     derived, not stored), or `None` (`content_id` points elsewhere, as a session's does).
+     derived, not stored), or `None` (`content_id` points elsewhere, as a session's or a
+     terminal's does).
    - `minimized`, `expanded`, `minimum`: default and minimum sizes.
    - `indexing`: whether it gets `library` (Home), `search` and tag rows.
    - `creates`: the MIME types, file extensions and URL patterns whose drop or paste creates it.
@@ -285,6 +286,12 @@ A terminal is a component kind on the board that runs the person's shell (#181 t
   and `getsid`), `nohup` jobs included. Processes that started their own session (daemons) are not
   touched. Closing the PTY master is not used: the reader holds a clone of it. On `RunEvent::Exit` the
   app stops every terminal at once, so a quit waits one grace period.
+- **The node and its row (#182).** A `terminal` component kind (content `None`, copy `Duplicate`,
+  not agent-creatable, not indexed) points at a machine-local `terminals` row
+  ([data-model.md](data-model.md)). "New terminal" (the toolbar's Terminal tool, or the board's
+  right-click menu) asks for the folder (default: the last terminal's, else home), creates the row
+  (`create_terminal`) and writes the node like any board record; starting the process is the view's
+  job (#183, #184).
 - **No agent access (#180).** No `terminal.*` tools; `board.read` shows a terminal node's kind,
   position and size only. Agents run commands through the shell tool (#122), which reuses this crate.
 - **Telemetry** records sizes, counts and durations only (`terminal.open`, `terminal.stop`,

@@ -37,6 +37,7 @@ pub mod settings;
 pub mod shapes;
 mod tables;
 pub mod tags;
+pub mod terminals;
 pub mod threads;
 mod untagged;
 
@@ -92,6 +93,10 @@ pub enum Error {
     SessionSequenceConflict { expected: i64, actual: i64 },
     #[error("invalid session data")]
     InvalidSessionData,
+    #[error("terminal not found")]
+    TerminalMissing,
+    #[error("invalid terminal: {0}")]
+    InvalidTerminal(String),
     /// A blob hash that is not 64 lowercase hex characters, or a blob without a MIME type.
     #[error("invalid blob: {0}")]
     InvalidBlob(String),
@@ -214,6 +219,23 @@ const MIGRATIONS: &[&str] = &[
     "CREATE TABLE IF NOT EXISTS session_usage (
        session_id TEXT PRIMARY KEY REFERENCES sessions(id),
        usage TEXT NOT NULL
+     );",
+    // Terminals (#182): machine-local rows a `terminal` node points at. The folder is a path on
+    // this machine, so it never goes into a board's op log or a CRDT, and `morgan mcp` never reads
+    // it (#180). `IF NOT EXISTS`: tests replay later migrations on a store.
+    "CREATE TABLE IF NOT EXISTS terminals (
+       id TEXT PRIMARY KEY,
+       folder TEXT NOT NULL,
+       shell TEXT NOT NULL,
+       cols INTEGER NOT NULL,
+       rows INTEGER NOT NULL,
+       title TEXT NOT NULL,
+       state TEXT NOT NULL,
+       exit_code INTEGER,
+       last_screen TEXT,
+       created_at INTEGER NOT NULL,
+       ended_at INTEGER,
+       archived_at INTEGER
      );",
 ];
 
@@ -350,7 +372,9 @@ impl Store {
         };
         let mut contents = std::collections::HashMap::new();
         for node in board.nodes() {
-            if node.kind == NodeKind::Session || contents.contains_key(&node.content_id) {
+            if node.kind.spec().content == components::ContentSource::None
+                || contents.contains_key(&node.content_id)
+            {
                 continue;
             }
             let content = Content {
@@ -884,3 +908,5 @@ mod components_tests;
 mod removal_tests;
 #[cfg(test)]
 mod session_node_tests;
+#[cfg(test)]
+mod terminals_tests;

@@ -160,6 +160,7 @@ fn name(record: &Touched) -> (&'static str, &'static str) {
         ("node", Some("doc")) => ("document", "documents"),
         ("node", Some("postit")) => ("note", "notes"),
         ("node", Some("session")) => ("session", "sessions"),
+        ("node", Some("terminal")) => ("terminal", "terminals"),
         ("shape", _) => ("shape", "shapes"),
         ("text", _) => ("text", "texts"),
         ("connector", _) => ("connection", "connections"),

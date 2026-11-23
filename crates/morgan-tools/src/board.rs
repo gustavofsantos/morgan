@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::board_op::{self, ItemView};
-use crate::components::component_tools;
+use crate::components::{component_tools, shown_content_id};
 use crate::registry::{Tool, ToolContext, ToolError};
 
 /// A rectangle in world coordinates.
@@ -148,6 +148,8 @@ fn kind_tools(nodes: &[NodeView]) -> BTreeMap<&'static str, Vec<&'static str>> {
 struct NodeView {
     id: String,
     kind: &'static str,
+    /// Absent for a terminal (#180).
+    #[serde(skip_serializing_if = "String::is_empty")]
     content_id: String,
     x: f64,
     y: f64,
@@ -275,7 +277,7 @@ fn board_read(cx: &mut ToolContext<'_>, args: BoardArgs) -> Result<BoardView, To
             NodeView {
                 id: node.id,
                 kind: node.kind.as_str(),
-                content_id: node.content_id,
+                content_id: shown_content_id(node.kind.as_str(), node.content_id),
                 x: node.x,
                 y: node.y,
                 w: node.w,
@@ -394,7 +396,7 @@ fn op_node_view(id: String, record: &morgan_core::board_log::Record, text: Strin
     NodeView {
         id,
         kind,
-        content_id: field("content_id"),
+        content_id: shown_content_id(kind, field("content_id")),
         x,
         y,
         w,

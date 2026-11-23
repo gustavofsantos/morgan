@@ -32,7 +32,7 @@ tokio = { version = "1.54.1", features = ["rt-multi-thread", "sync", "macros"] }
 default = ["gui"]
 gui = ["dep:morgan-terminal", "dep:tauri", "dep:tauri-build", "dep:morgan-agent", "dep:futures-util", "dep:open", "dep:serde_json", "dep:tempfile"]
 # Dev-only telemetry: JSON Lines spans and logs in a local file. Never enable in release builds.
-dev-browser = ["dep:axum", "dep:tempfile", "dep:morgan-agent", "dep:futures-util", "morgan-core/dev-fixtures", "dev-telemetry"]
+dev-browser = ["dep:morgan-terminal", "dep:axum", "dep:tempfile", "dep:morgan-agent", "dep:futures-util", "morgan-core/dev-fixtures", "dev-telemetry"]
 dev-telemetry = ["dep:tracing-subscriber", "dep:tracing-appender", "dep:serde_json", "dep:uuid"]
 
 [build-dependencies]

@@ -83,10 +83,19 @@ doc (Automerge)
 | `dismissed_conflicts` | doc_id, block_id, agent_hash; conflict cards a person dismissed or resolved |
 | `turn_heads`  | session_id, turn, doc_id → docs, heads_before, heads_after (JSON arrays of change hashes); one row per agent turn and touched doc |
 | `blobs`       | hash (SHA-256, lowercase hex, primary key), size (bytes), mime, name (original file name, may be empty), created_at; the record of each file in the blob store (see Blobs) |
+| `terminals`   | id, folder (a path on this machine), shell, cols, rows, title (the folder's name at first), state (`new` \| `running` \| `exited` \| `stopped_by_quit`), exit_code, last_screen (`state_formatted()` text, saved when the terminal ends), created_at, ended_at, archived_at; what a `terminal` node points at (see Terminals) |
 
 Sessions and their transcripts are source data, not derived indexes. The transcript has one writer;
 the store rejects stale sequence positions and persists each completed item in its own transaction.
 Streaming deltas stay in memory. Rebuilding derived indexes leaves sessions untouched.
+
+Terminals (#182) are machine-local: a `terminal` node's `content_id` is a `terminals` row, and the
+folder, screen and process state stay in that row, never in a board's op log or a CRDT. They are not
+indexed (no `library`, `search` or tag rows) and `morgan mcp` never reads them (#180): `board.read`
+shows a terminal node's kind, position and size only. The row follows its node: writing
+`archived_at` on the node (remove, undo, restore) archives or restores the row in the same
+transaction. Copying a board gives each terminal a new row in the same folder, `new` (not started).
+No `doc_changes` row records a terminal's state.
 
 **Derived** (rebuilt from the log, never edited directly):
 

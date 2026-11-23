@@ -37,6 +37,8 @@ pub(crate) mod runs;
 mod sessions;
 #[path = "app_tags.rs"]
 mod tags;
+#[path = "app_terminals.rs"]
+mod terminals;
 pub(crate) use blobs::BlobData;
 pub(crate) use knowledge::{KnowledgeArgs, PlacedNodeInfo};
 pub(crate) use morgan_core::changes::{ActiveWriter, TurnChanges, TurnSummary};
@@ -46,6 +48,7 @@ pub(crate) use morgan_core::library::BoardCount;
 pub(crate) use morgan_core::removal::RemovedItem;
 pub(crate) use morgan_core::revert::TurnRevert;
 pub(crate) use sessions::SessionInfo;
+pub(crate) use terminals::{TerminalDefaults, TerminalInfo};
 
 /// The store and the core's copy of the open board share one lock, so a save
 /// never sees a board from a different open.
@@ -299,6 +302,8 @@ macro_rules! app_commands {
             removed_items(board_id: String) -> Vec<RemovedItem>,
             restore_node(board_id: String, node_id: String) -> (),
             create_session(title: String) -> SessionInfo,
+            terminal_defaults() -> TerminalDefaults,
+            create_terminal(folder: String, cols: u16, rows: u16) -> TerminalInfo,
             session_summaries(ids: Vec<String>) -> Vec<SessionInfo>,
             running_session_count() -> usize,
             send_session_message(session_id: String, text: String) -> (),

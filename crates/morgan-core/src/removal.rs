@@ -16,7 +16,7 @@ use crate::{Appended, Error, Result, Store, append_changes, replay_doc};
 pub struct RemovedItem {
     pub node_id: String,
     pub content_id: String,
-    /// `doc` or `postit`.
+    /// `doc`, `postit`, `session` or `terminal`.
     pub kind: String,
     pub title: String,
     /// When the node was removed, in ms since the Unix epoch.
@@ -44,12 +44,12 @@ impl Store {
                 continue;
             }
             if node.kind.spec().content == ContentSource::None {
-                if let Ok(session) = self.session(&node.content_id) {
+                if let Some(title) = self.pointer_title(node.kind.as_str(), &node.content_id) {
                     items.push(RemovedItem {
                         node_id: node.id,
                         content_id: node.content_id,
                         kind: node.kind.as_str().to_owned(),
-                        title: session.title,
+                        title,
                         removed_at,
                     });
                 }
@@ -87,8 +87,9 @@ impl Store {
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         if has_ops(&tx, board_id)? {
+            // A terminal's row follows its node in the op write itself (`board_log::write`).
             let (kind, content_id) = Store::op_unarchive_node(&tx, board_id, node_id)?;
-            if owns_content(&kind) {
+            if owns_content(&kind) && has_content_doc(&kind) {
                 unarchive_note(&tx, &content_id)?;
             }
             tx.commit()?;
@@ -154,14 +155,22 @@ fn unarchive_note(tx: &rusqlite::Transaction<'_>, content_id: &str) -> Result<()
 }
 
 impl Store {
+    /// The title of what a node without a content doc points at: a session's or a terminal's.
+    fn pointer_title(&self, kind: &str, id: &str) -> Option<String> {
+        match kind {
+            "terminal" => self.terminal(id).ok().map(|terminal| terminal.title),
+            _ => self.session(id).ok().map(|session| session.title),
+        }
+    }
+
     /// `removed_items` for a board on the op log.
     fn op_removed_items(&self, board_id: &str) -> Result<Vec<RemovedItem>> {
         let mut items = Vec::new();
         for (node_id, kind, content_id, removed_at) in self.op_removed_nodes(board_id)? {
             let title = if !has_content_doc(&kind) {
-                match self.session(&content_id) {
-                    Ok(session) => session.title,
-                    Err(_) => continue,
+                match self.pointer_title(&kind, &content_id) {
+                    Some(title) => title,
+                    None => continue,
                 }
             } else {
                 match self.content_text(&content_id) {

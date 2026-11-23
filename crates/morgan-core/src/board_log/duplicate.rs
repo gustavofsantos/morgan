@@ -1,5 +1,6 @@
 //! The items of a duplicated op-log board (#178): every active item under a new id, notes copied
-//! (a note lives on one board), documents shared, connector ends and parents remapped. A connector
+//! (a note lives on one board), terminals copied as new rows in the same folder, documents shared,
+//! connector ends and parents remapped. A connector
 //! whose bound item was not copied (it is archived) is left out.
 
 use rusqlite::Transaction;
@@ -79,10 +80,15 @@ pub(crate) fn copy_items(
         let Some(mut set) = remap(record, &ids) else {
             continue;
         };
-        let is_note = str_of(record, "kind").is_some_and(crate::components::owns_content);
-        if let (true, Some(content_id)) = (is_note, str_of(record, "content_id")) {
+        let kind = str_of(record, "kind");
+        let is_owned = kind.is_some_and(crate::components::owns_content);
+        if let (true, Some(content_id)) = (is_owned, str_of(record, "content_id")) {
             let fresh = match notes.get(content_id) {
                 Some(id) => id.clone(),
+                // A terminal's copy is a new row in the same folder, not started (#182).
+                None if kind == Some("terminal") => {
+                    crate::terminals::copy_terminal(tx, content_id)?
+                }
                 None => copy_note(tx, content_id, &mut appended)?,
             };
             notes.insert(content_id.to_owned(), fresh.clone());

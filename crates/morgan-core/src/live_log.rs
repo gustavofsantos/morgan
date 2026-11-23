@@ -87,7 +87,7 @@ impl Store {
         }
         if let Some(board) = &board {
             for node in board.nodes() {
-                if node.kind == crate::board::NodeKind::Session {
+                if node.kind.spec().content == crate::components::ContentSource::None {
                     continue;
                 }
                 let id = node.content_id;
