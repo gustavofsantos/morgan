@@ -13,6 +13,7 @@ use automerge::{ObjType, ROOT, ReadDoc, transaction::Transactable};
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
 pub mod attribution;
+pub mod blobs;
 pub mod blocks;
 pub mod board;
 pub mod board_log;
@@ -88,6 +89,16 @@ pub enum Error {
     SessionSequenceConflict { expected: i64, actual: i64 },
     #[error("invalid session data")]
     InvalidSessionData,
+    /// A blob hash that is not 64 lowercase hex characters, or a blob without a MIME type.
+    #[error("invalid blob: {0}")]
+    InvalidBlob(String),
+    #[error("blob {0} is not in the store")]
+    BlobMissing(String),
+    #[error("blob file {path}: {source}")]
+    BlobIo {
+        path: PathBuf,
+        source: std::io::Error,
+    },
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -186,6 +197,15 @@ const MIGRATIONS: &[&str] = &[
     // this version bump (see `migrate`), so an older build refuses the store instead of writing
     // board changes nobody reads.
     "SELECT 1;",
+    // Content-addressed files (#145): the bytes live in `<data_dir>/blobs/<sha256>`; this row says
+    // what they are. Never deleted. `IF NOT EXISTS`: tests replay later migrations on a store.
+    "CREATE TABLE IF NOT EXISTS blobs (
+       hash TEXT PRIMARY KEY,
+       size INTEGER NOT NULL,
+       mime TEXT NOT NULL,
+       name TEXT NOT NULL,
+       created_at INTEGER NOT NULL
+     );",
 ];
 
 /// The migration whose step also moves every board onto the op log (index into `MIGRATIONS`).
@@ -833,6 +853,8 @@ mod library_tests;
 #[cfg(test)]
 mod knowledge_tests;
 
+#[cfg(test)]
+mod blobs_tests;
 #[cfg(test)]
 mod board_log_boards_tests;
 #[cfg(test)]

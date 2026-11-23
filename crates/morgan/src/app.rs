@@ -20,6 +20,8 @@ pub(crate) use morgan_tools::{BoardInfo, DocPresence, PublishPresence};
 #[path = "app_connections.rs"]
 mod connections;
 
+#[path = "app_blobs.rs"]
+mod blobs;
 #[cfg(all(debug_assertions, feature = "dev-browser"))]
 #[path = "app_dev_runs.rs"]
 pub(crate) mod dev_runs;
@@ -35,6 +37,7 @@ pub(crate) mod runs;
 mod sessions;
 #[path = "app_tags.rs"]
 mod tags;
+pub(crate) use blobs::BlobData;
 pub(crate) use knowledge::{KnowledgeArgs, PlacedNodeInfo};
 pub(crate) use morgan_core::changes::{ActiveWriter, TurnChanges, TurnSummary};
 pub(crate) use morgan_core::conflicts::BlockConflict;
@@ -269,6 +272,7 @@ macro_rules! app_commands {
             open_board_records(board_id: String, at_seq: Option<i64>) -> BoardRecordsSnapshot,
             board_history(board_id: String, limit: Option<usize>, before: Option<i64>) -> HistoryPage,
             restore_board_version(board_id: String, at_seq: i64) -> Option<SeqRange>,
+            read_blob(hash: String) -> BlobData,
             latest_change_seq() -> i64,
             other_board_count(doc_id: String, board_id: String) -> usize,
             read_doc_presence(doc_id: String) -> Vec<DocPresence>,
@@ -584,7 +588,7 @@ pub fn run() -> anyhow::Result<()> {
     let data_dir = path
         .parent()
         .ok_or_else(|| anyhow::anyhow!("Morgan data folder is unavailable"))?;
-    register(tauri::Builder::default())
+    blobs::register_protocol(register(tauri::Builder::default()))
         .manage(connections::Connections::new(data_dir))
         .manage(run_stream::channel::Subscriptions::default())
         .manage(app_state(store, settings::Env::from_process()))

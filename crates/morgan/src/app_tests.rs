@@ -393,3 +393,32 @@ fn board_history_and_restore_go_through_the_core() {
     assert!(state.board_history("nope".to_owned(), None, None).is_err());
     assert!(state.restore_board_version(board, 0).is_err());
 }
+
+#[test]
+fn blobs_are_read_by_hash_and_the_protocol_serves_only_blob_hashes() {
+    let (_dir, state) = state();
+    let info = lock(&state)
+        .unwrap()
+        .store
+        .put_blob(b"sku,price\nTEE-01,19.00\n", "text/csv", "price-sheet.csv")
+        .unwrap();
+    let data = state.read_blob(info.hash.clone()).unwrap();
+    assert_eq!(
+        BASE64.decode(&data.data).unwrap(),
+        b"sku,price\nTEE-01,19.00\n"
+    );
+    assert!(state.read_blob("../morgan.sqlite3".to_owned()).is_err());
+
+    let served = state.blob_response(&format!("/{}", info.hash));
+    assert_eq!((served.status, served.mime.as_str()), (200, "text/csv"));
+    assert_eq!(served.body, b"sku,price\nTEE-01,19.00\n");
+    for (path, status) in [
+        ("/../morgan.sqlite3", 400),
+        ("/morgan.sqlite3", 400),
+        ("/", 400),
+        (&format!("/{}/x", info.hash)[..], 400),
+        (&format!("/{}", "a".repeat(64))[..], 404),
+    ] {
+        assert_eq!(state.blob_response(path).status, status, "{path}");
+    }
+}

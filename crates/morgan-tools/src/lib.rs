@@ -5,6 +5,7 @@
 //! server, the in-app agent loop) are thin adapters over [`Registry`]; a tool added to
 //! [`Registry::standard`] reaches all of them. Nothing here depends on a transport.
 
+mod blobs;
 mod board;
 mod board_history;
 mod board_items;

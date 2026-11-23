@@ -46,6 +46,7 @@ pub const AGENT_TOOLS: &[&str] = &[
     "doc.presence",
     "doc.set_presence",
     "knowledge.search",
+    "blob.read",
 ];
 
 /// A JSON Schema object, shared by every listing of the tool.
@@ -198,9 +199,11 @@ impl std::error::Error for ToolError {}
 impl From<Error> for ToolError {
     fn from(error: Error) -> Self {
         match error {
-            Error::InvalidBoardEdit(_) | Error::InvalidTag(_) | Error::DocMissing(_) => {
-                Self::InvalidParams(error.to_string())
-            }
+            Error::InvalidBoardEdit(_)
+            | Error::InvalidTag(_)
+            | Error::DocMissing(_)
+            | Error::InvalidBlob(_)
+            | Error::BlobMissing(_) => Self::InvalidParams(error.to_string()),
             Error::InvalidItem { .. } => Self::InvalidParams(format!(
                 "{error}; nothing was written (see the tool's input schema for each item type)"
             )),
@@ -318,6 +321,7 @@ impl Registry {
         let mut tools = Vec::new();
         crate::health::register(&mut tools);
         crate::doc::register(&mut tools);
+        crate::blobs::register(&mut tools);
         crate::board::register(&mut tools);
         crate::board_history::register(&mut tools);
         crate::board_items::register(&mut tools);

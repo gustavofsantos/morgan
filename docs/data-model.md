@@ -81,6 +81,7 @@ doc (Automerge)
 | `agent_activity` | session_id, doc_id, target_id, writer_name, updated_at; the blocks, nodes and connections an agent wrote to in the last ~5 s (ephemeral, like `presence`) |
 | `dismissed_conflicts` | doc_id, block_id, agent_hash; conflict cards a person dismissed or resolved |
 | `turn_heads`  | session_id, turn, doc_id → docs, heads_before, heads_after (JSON arrays of change hashes); one row per agent turn and touched doc |
+| `blobs`       | hash (SHA-256, lowercase hex, primary key), size (bytes), mime, name (original file name, may be empty), created_at; the record of each file in the blob store (see Blobs) |
 
 Sessions and their transcripts are source data, not derived indexes. The transcript has one writer;
 the store rejects stale sequence positions and persists each completed item in its own transaction.
@@ -261,6 +262,26 @@ and writing the Automerge board until one cutover commit switches every board wr
 agents) to the op log together. It lands when the migration (#148) and the UI scene store (#147, with
 an adapter that feeds today's DOM board) are both in. The canvas renderer (#151) builds on the scene
 store after that.
+
+## Blobs (#145)
+
+Images, files and CSVs dropped on a board (#165) or into a session (#80) live outside SQLite, as
+content-addressed files next to the store: `<data_dir>/blobs/<sha256>` (`crates/morgan-core/src/blobs.rs`).
+
+- **Write.** `Store::put_blob(bytes, mime, name)` hashes the bytes, writes them to a temp file in the
+  blob folder, syncs it and renames it to the hash, then records a `blobs` row (`INSERT OR IGNORE`). It
+  returns the record. The same bytes stored twice keep one file and the first row (its name and MIME
+  type). A file left without a row by a crash gets its row on the next put of the same bytes.
+- **Read by hash only.** `blob_info`, `read_blob` and `blob_path` refuse anything that is not 64 lowercase
+  hex characters and any hash without a row, so no caller can name a file outside the blob folder.
+- **Never deleted.** Nothing removes a blob or its row; collecting unreferenced blobs is out of scope.
+- **Where it is read.** `morgan mcp`: `blob.read` (`hash`, `as`: `metadata` | `text`) returns the
+  record, the local path and, for text, the content (UTF-8, up to 1 MiB); never image bytes. The app:
+  the webview loads `morgan-blob://localhost/<hash>` (Windows: `http://morgan-blob.localhost/<hash>`),
+  a Tauri protocol that answers 400 for anything that is not a hash and 404 for a hash the store does
+  not have, allowed for `img-src` and `media-src` in the CSP; the `read_blob` command returns the record
+  and the bytes (base64), which the dev browser uses since it has no protocol (`ui/src/blobs.ts`).
+- **Previews.** A downscaled preview blob for drawing images at low zoom comes with the image item (#165).
 
 ## Settings (not in SQLite)
 

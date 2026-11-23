@@ -21,7 +21,7 @@
         "minHeight": 480
       }
     ],
-    "security": { "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" }
+    "security": { "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: morgan-blob: http://morgan-blob.localhost; media-src 'self' morgan-blob: http://morgan-blob.localhost" }
   },
   "bundle": {
     "active": true,
