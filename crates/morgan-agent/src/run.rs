@@ -21,10 +21,14 @@
 //! - a run makes at most its budget's requests ([`crate::agent::Budget`], or [`Run::max_requests`])
 //!   and spends at most its budget's tokens, then pauses as [`RunError::TurnLimit`] or
 //!   [`RunError::TokenLimit`] with every call answered;
+//! - with a context window ([`Run::context_window`]), a request that would pass the compaction
+//!   threshold compacts the transcript first (see [`crate::compaction`]); a failed summary fails
+//!   the run as [`RunError::Compaction`] and leaves the transcript as it was;
 //! - a request the provider refuses as retryable before streaming is asked again after each of
 //!   [`RETRY_DELAYS`] (announced as [`AgentEvent::Retrying`]), then the run fails with that error.
 
 use std::{
+    borrow::Cow,
     collections::HashSet,
     panic::AssertUnwindSafe,
     time::{Duration, Instant},
@@ -33,10 +37,13 @@ use std::{
 use futures_util::{FutureExt, StreamExt};
 use tracing::{Instrument, Span, field::Empty, info_span};
 
-use crate::agent::{
-    AgentEvent, AssistantItem, Item, Prompt, Provider, ProviderErrorKind, ProviderEvent,
-    ProviderRequest, ProviderStream, RunControl, RunError, RunState, Settings, ToolCall,
-    ToolExecutor, ToolOutcome,
+use crate::{
+    agent::{
+        AgentEvent, AssistantItem, Item, Prompt, Provider, ProviderErrorKind, ProviderEvent,
+        ProviderRequest, ProviderStream, RunControl, RunError, RunState, Settings, ToolCall,
+        ToolExecutor, ToolOutcome,
+    },
+    compaction::request_view,
 };
 
 /// How long a run waits before asking again after the provider refused a request as retryable
@@ -56,46 +63,50 @@ pub const INVALID_ARGUMENTS: &str = "Tool arguments must be a JSON object.";
 /// The result a call gets when its tool panicked.
 pub const TOOL_PANICKED: &str = "The tool failed unexpectedly.";
 
-/// Chooses which stored items a request sends. The default, [`Replayable`], sends the whole
-/// transcript minus what the provider cannot take back. A compacting view would send a summary
-/// in place of older items; the stored transcript never changes.
+/// Chooses which stored items a request sends, and in what form. The default, [`Replayable`],
+/// sends the transcript minus what the provider cannot take back, compacted where the transcript
+/// says so ([`crate::compaction::request_view`]); the stored transcript never changes.
 pub trait RequestView: Send + Sync {
-    fn select<'h>(&self, history: &'h [Item], connection_id: &str) -> Vec<&'h Item>;
+    fn select<'h>(&self, history: &'h [Item], connection_id: &str) -> Vec<Cow<'h, Item>>;
 }
 
-/// Every item a provider can replay, in transcript order. See [`replayable`].
+/// Every item a provider can replay, in transcript order, compacted where marked.
 pub struct Replayable;
 
 impl RequestView for Replayable {
-    fn select<'h>(&self, history: &'h [Item], connection_id: &str) -> Vec<&'h Item> {
-        replayable(history, connection_id)
+    fn select<'h>(&self, history: &'h [Item], connection_id: &str) -> Vec<Cow<'h, Item>> {
+        request_view(history, connection_id)
     }
 }
 
-/// The items a request may send: notices are for people only, and reasoning goes back only to the
-/// connection that produced it and only when its output item follows it (providers reject a
-/// reasoning item on its own).
+/// The items a request may send, ignoring compaction: see [`replays`].
 pub fn replayable<'h>(history: &'h [Item], connection_id: &str) -> Vec<&'h Item> {
-    history
-        .iter()
-        .enumerate()
-        .filter(|(index, item)| match item {
-            Item::Assistant(AssistantItem::Reasoning(reasoning)) => {
-                matches!(
-                    history.get(index + 1),
-                    Some(Item::Assistant(
-                        AssistantItem::Text { .. } | AssistantItem::ToolCall(_)
-                    ))
-                ) && reasoning
-                    .replay
-                    .as_ref()
-                    .is_some_and(|replay| replay.connection_id == connection_id)
-            }
-            Item::Notice(_) => false,
-            _ => true,
-        })
-        .map(|(_, item)| item)
+    (0..history.len())
+        .filter(|&index| replays(history, index, connection_id))
+        .map(|index| &history[index])
         .collect()
+}
+
+/// Whether a request may send the item at `index`: notices are for people only, compaction
+/// markers shape the view and are not sent, and reasoning goes back only to the connection that
+/// produced it and only when its output item follows it (providers reject a reasoning item on
+/// its own).
+pub fn replays(history: &[Item], index: usize, connection_id: &str) -> bool {
+    match &history[index] {
+        Item::Assistant(AssistantItem::Reasoning(reasoning)) => {
+            matches!(
+                history.get(index + 1),
+                Some(Item::Assistant(
+                    AssistantItem::Text { .. } | AssistantItem::ToolCall(_)
+                ))
+            ) && reasoning
+                .replay
+                .as_ref()
+                .is_some_and(|replay| replay.connection_id == connection_id)
+        }
+        Item::Notice(_) | Item::Compaction(_) => false,
+        _ => true,
+    }
 }
 
 /// An interrupted result for every tool call in `history` that has none yet, in call order. A run
@@ -136,7 +147,10 @@ pub struct Run<'r> {
     persist: Persist<'r>,
     max_requests: u32,
     retry_delays: &'r [Duration],
+    context_window: Option<u64>,
 }
+
+mod compact;
 
 impl<'r> Run<'r> {
     /// A run that keeps its transcript in memory only, with its own [`RunControl`].
@@ -154,7 +168,15 @@ impl<'r> Run<'r> {
             persist: Box::new(|_, _| Ok(())),
             max_requests: settings.budget.max_requests,
             retry_delays: &RETRY_DELAYS,
+            context_window: None,
         }
+    }
+
+    /// The model's context window in tokens. With one, the run compacts the transcript before a
+    /// request that would pass the threshold; without one (the default), it never compacts.
+    pub fn context_window(mut self, window: Option<u64>) -> Self {
+        self.context_window = window;
+        self
     }
 
     /// Pauses the run with [`RunError::TurnLimit`] instead of making request number `limit` + 1.
@@ -213,6 +235,7 @@ impl<'r> Run<'r> {
             persist,
             max_requests,
             retry_delays,
+            context_window,
         } = self;
         let span = info_span!(
             "agent.run",
@@ -233,6 +256,9 @@ impl<'r> Run<'r> {
             persist,
             max_requests,
             retry_delays,
+            context_window,
+            context: None,
+            request_tokens: None,
             requests: 0,
             tokens: 0,
             tool_calls: 0,
@@ -267,21 +293,7 @@ impl<'r> Run<'r> {
         span.record("requests", state.requests);
         span.record("tool_calls", state.tool_calls);
         span.record("outcome", outcome(&result));
-        match &result {
-            Ok(()) => state.emit(AgentEvent::State(RunState::Completed)),
-            Err(RunError::Stopped) => {
-                control.cancel_queued(&mut state.emit);
-                state.emit(AgentEvent::State(RunState::Stopped));
-            }
-            Err(error) if error.pauses() => {
-                state.emit(AgentEvent::Error(error.clone()));
-                state.emit(AgentEvent::State(RunState::Paused));
-            }
-            Err(error) => {
-                state.emit(AgentEvent::Error(error.clone()));
-                state.emit(AgentEvent::State(RunState::Failed));
-            }
-        }
+        state.end(&result);
         result
     }
 }
@@ -310,6 +322,12 @@ struct Loop<'r, E> {
     persist: Persist<'r>,
     max_requests: u32,
     retry_delays: &'r [Duration],
+    context_window: Option<u64>,
+    /// The size of the last request with usage (input plus output), and the history length when
+    /// it completed: the base of the next request's estimate. `None` estimates from the items.
+    context: Option<(u64, usize)>,
+    /// The usage of the request in flight, until it completes.
+    request_tokens: Option<u64>,
     requests: u32,
     /// Input plus output tokens the run's requests reported, for the token budget.
     tokens: u64,
@@ -322,6 +340,27 @@ struct Loop<'r, E> {
 impl<E: FnMut(AgentEvent)> Loop<'_, E> {
     fn emit(&mut self, event: AgentEvent) {
         (self.emit)(event);
+    }
+
+    /// The run's last events: the error, if any, then the final state. A stop also cancels what
+    /// was queued behind the run.
+    fn end(&mut self, result: &Result<(), RunError>) {
+        let state = match result {
+            Ok(()) => RunState::Completed,
+            Err(RunError::Stopped) => {
+                self.control.cancel_queued(&mut self.emit);
+                RunState::Stopped
+            }
+            Err(error) => {
+                self.emit(AgentEvent::Error(error.clone()));
+                if error.pauses() {
+                    RunState::Paused
+                } else {
+                    RunState::Failed
+                }
+            }
+        };
+        self.emit(AgentEvent::State(state));
     }
 
     async fn run(&mut self) -> Result<(), RunError> {
@@ -341,6 +380,7 @@ impl<E: FnMut(AgentEvent)> Loop<'_, E> {
             if self.tokens >= self.settings.budget.max_tokens {
                 return Err(RunError::TokenLimit(self.settings.budget.max_tokens));
             }
+            self.compact().await?;
             self.requests += 1;
             // The request span closes before the tools run, so tool spans are its siblings.
             let span = info_span!(
@@ -402,10 +442,13 @@ impl<E: FnMut(AgentEvent)> Loop<'_, E> {
                 }
                 ProviderEvent::Usage(usage) => {
                     self.tokens = self.tokens.saturating_add(usage.total());
+                    self.request_tokens = Some(usage.total());
                     self.emit(AgentEvent::Usage(usage));
                 }
                 ProviderEvent::Completed => {
                     self.streaming.clear();
+                    let size = self.request_tokens.take();
+                    self.context = size.map(|size| (size, self.history.len())).or(self.context);
                     span.record("deltas", deltas);
                     span.record("items", items);
                     return Ok(calls);
@@ -419,9 +462,10 @@ impl<E: FnMut(AgentEvent)> Loop<'_, E> {
     /// server) is asked again after each of the run's retry delays; nothing was streamed yet, so
     /// asking again repeats nothing. The last refusal fails the request.
     async fn open_stream(&mut self) -> Result<ProviderStream, RunError> {
-        let history = self
+        let view = self
             .view
             .select(self.history, self.provider.connection_id());
+        let history: Vec<&Item> = view.iter().map(AsRef::as_ref).collect();
         let attempts = u32::try_from(self.retry_delays.len()).unwrap_or(u32::MAX);
         let mut delays = self.retry_delays.iter().zip(1..);
         loop {

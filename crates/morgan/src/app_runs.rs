@@ -46,6 +46,12 @@ pub(crate) trait RunDriver: Send + Sync + 'static {
     fn retry_delays(&self) -> &'static [Duration] {
         &RETRY_DELAYS
     }
+    /// The context window of `model` in tokens, if the connection says; a run compacts its
+    /// transcript only when it knows the window. Asked once per run, after `provider`.
+    fn context_window(&self, model: &str) -> BoxFuture<'_, Option<u64>> {
+        let _ = model;
+        Box::pin(async { None })
+    }
     /// The tools one run may call: the shared registry's board and doc tools, run with the
     /// session as the actor. They work on their own connection to the store at `store_path`, so
     /// a run never waits on the app's lock; the app sees their writes the way it sees MCP's.
@@ -307,7 +313,7 @@ impl RunManager {
             event => publish(event),
         };
         let succeeded = match self.prepare(store, session_id, prompt.as_ref()).await {
-            Ok(mut provider) => {
+            Ok((mut provider, context_window)) => {
                 let mut tools: Box<dyn ToolExecutor + Send> =
                     match (store.status(), store.session(session_id)) {
                         (Ok(status), Ok(session)) => {
@@ -332,6 +338,7 @@ impl RunManager {
                     RunOptions {
                         control: control.clone(),
                         retry_delays: self.driver.retry_delays().to_vec(),
+                        context_window,
                     },
                     &mut sink,
                 )
@@ -360,7 +367,7 @@ impl RunManager {
         store: &mut Store,
         session_id: &str,
         prompt: Option<&Prompt>,
-    ) -> Result<Box<dyn Provider + '_>, ProviderError> {
+    ) -> Result<(Box<dyn Provider + '_>, Option<u64>), ProviderError> {
         self.driver.check()?;
         let storage = |error: morgan_core::Error| ProviderError::new(error.to_string());
         let mut session = store.session(session_id).map_err(storage)?;
@@ -369,7 +376,9 @@ impl RunManager {
             session.agent_settings["model"] = self.driver.default_model().await?.into();
             store.update_session(&session).map_err(storage)?;
         }
-        self.driver.provider(prompt)
+        let provider = self.driver.provider(prompt)?;
+        let model = session.agent_settings["model"].as_str().unwrap_or_default();
+        Ok((provider, self.driver.context_window(model).await))
     }
 }
 

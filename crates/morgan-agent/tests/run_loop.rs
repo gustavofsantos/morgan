@@ -518,9 +518,16 @@ struct Newest {
 }
 
 impl RequestView for Newest {
-    fn select<'h>(&self, history: &'h [Item], connection_id: &str) -> Vec<&'h Item> {
+    fn select<'h>(
+        &self,
+        history: &'h [Item],
+        connection_id: &str,
+    ) -> Vec<std::borrow::Cow<'h, Item>> {
         let all = replayable(history, connection_id);
-        all[all.len().saturating_sub(self.keep)..].to_vec()
+        all[all.len().saturating_sub(self.keep)..]
+            .iter()
+            .map(|item| std::borrow::Cow::Borrowed(*item))
+            .collect()
     }
 }
 

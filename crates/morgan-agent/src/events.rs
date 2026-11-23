@@ -40,8 +40,12 @@ pub enum RunErrorKind {
 impl ErrorKind {
     fn of(error: &RunError) -> Option<Self> {
         match error {
-            RunError::Provider(provider) => Some(Self::Provider(provider.kind)),
-            RunError::TurnLimit(_) | RunError::TokenLimit(_) => Some(Self::Run(RunErrorKind::Budget)),
+            RunError::Provider(provider) | RunError::Compaction(provider) => {
+                Some(Self::Provider(provider.kind))
+            }
+            RunError::TurnLimit(_) | RunError::TokenLimit(_) => {
+                Some(Self::Run(RunErrorKind::Budget))
+            }
             _ => None,
         }
     }
@@ -96,6 +100,7 @@ pub enum SessionEvent {
         attempts: u32,
         delay_ms: u64,
     },
+    Compacting,
     FollowUpQueued {
         prompt: Prompt,
     },
@@ -147,6 +152,7 @@ impl From<AgentEvent> for SessionEvent {
             },
             AgentEvent::FollowUpQueued { prompt } => Self::FollowUpQueued { prompt },
             AgentEvent::FollowUpStarted => Self::FollowUpStarted,
+            AgentEvent::Compacting => Self::Compacting,
             AgentEvent::FollowUpCancelled { prompt } => Self::FollowUpCancelled { prompt },
             AgentEvent::Error(error) => Self::Error {
                 kind: ErrorKind::of(&error),

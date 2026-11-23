@@ -2,6 +2,7 @@
 
 pub mod agent;
 pub mod chatgpt;
+pub mod compaction;
 pub mod credentials;
 pub mod events;
 pub mod registry_tools;

@@ -179,7 +179,8 @@ fn history(items: &[&Item], connection_id: &str) -> Result<Vec<Value>, ProviderE
                 };
                 json!({"type":"function_call_output","call_id":call_id,"output":value})
             }
-            Item::Notice(_) => continue,
+            // The request view sends a compaction as its summary, never the marker itself.
+            Item::Notice(_) | Item::Compaction(_) => continue,
         };
         input.push(value);
     }

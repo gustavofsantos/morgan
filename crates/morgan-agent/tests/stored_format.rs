@@ -159,3 +159,33 @@ fn a_row_whose_kind_disagrees_with_its_payload_is_refused() {
         store_with(&[("notice", json!({"User": {"text": "x", "attachments": []}}))]);
     assert!(load_transcript(&store, &id).is_err());
 }
+
+#[test]
+fn a_compaction_marker_is_stored_in_its_pinned_shape() {
+    use morgan_agent::agent::Compaction;
+    let rows = [
+        (
+            "compaction",
+            json!({"Compaction": {"through": 2, "summary": "Maya asked for the returns FAQ."}}),
+        ),
+        (
+            "compaction",
+            json!({"Compaction": {"through": 4, "summary": null}}),
+        ),
+    ];
+    let (_dir, store, id) = store_with(&rows);
+    let loaded = load_transcript(&store, &id).unwrap();
+    assert_eq!(
+        as_json(&loaded),
+        rows.iter()
+            .map(|(_, payload)| payload.clone())
+            .collect::<Vec<_>>()
+    );
+    assert!(matches!(
+        &loaded[1],
+        Item::Compaction(Compaction {
+            through: 4,
+            summary: None
+        })
+    ));
+}

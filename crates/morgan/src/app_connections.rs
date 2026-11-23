@@ -281,6 +281,8 @@ fn plan_link(url: &'static str) -> UsageLink {
 pub(super) struct ChatGptDriver {
     path: std::path::PathBuf,
     store: FileCredentialStore,
+    /// Context windows by model id, from the model list; read once, the first time a run asks.
+    windows: std::sync::Mutex<std::collections::HashMap<String, Option<u64>>>,
 }
 
 #[cfg(unix)]
@@ -289,7 +291,31 @@ impl ChatGptDriver {
         Self {
             path: data_dir.join("chatgpt-connection.json"),
             store: FileCredentialStore::new(data_dir),
+            windows: std::sync::Mutex::default(),
         }
+    }
+
+    fn known_window(&self, model: &str) -> Option<Option<u64>> {
+        let windows = self
+            .windows
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        windows.get(model).copied()
+    }
+
+    /// Lists the models and keeps each one's window. A failed list leaves nothing, so the next
+    /// run asks again; that run does not compact.
+    async fn list_windows(&self, model: &str) -> Option<u64> {
+        let provider = OpenAiResponses::new(self.connection().ok()?).ok()?;
+        let models = provider.models().await.ok()?;
+        let mut windows = self
+            .windows
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        for listed in models {
+            windows.insert(listed.id, listed.capabilities.context_window);
+        }
+        windows.get(model).copied().flatten()
     }
 }
 
@@ -359,5 +385,15 @@ impl super::runs::RunDriver for ChatGptDriver {
         let provider = OpenAiResponses::new(self.connection()?)
             .map_err(|error| ProviderError::new(error.to_string()))?;
         Ok(Box::new(provider))
+    }
+
+    fn context_window(&self, model: &str) -> futures_util::future::BoxFuture<'_, Option<u64>> {
+        let model = model.to_owned();
+        Box::pin(async move {
+            match self.known_window(&model) {
+                Some(window) => window,
+                None => self.list_windows(&model).await,
+            }
+        })
     }
 }

@@ -78,7 +78,7 @@ doc (Automerge)
 | `meta`        | key, value — `default_board` (the board opened last; the app opens it at launch), `indexed_seq` |
 | `sessions`    | id, title, state (`idle` \| `running` \| `completed` \| `failed` \| `stopped` \| `interrupted` \| `paused`), agent_settings (JSON: model, instructions, reasoning effort, run `budget`), created_at, archived_at |
 | `session_usage` | session_id, usage (JSON: input, output, cached input and reasoning tokens, requests); the session's totals, rewritten at the end of each run |
-| `session_items` | session_id, seq, kind, payload (JSON); append-only completed transcript items |
+| `session_items` | session_id, seq, kind (`user` \| `assistant_text` \| `reasoning` \| `tool_call` \| `tool_result` \| `notice` \| `compaction`), payload (JSON); append-only completed transcript items. A `compaction` item (`through`, `summary` or null) changes what later requests send, never the items before it |
 | `agent_activity` | session_id, doc_id, target_id, writer_name, updated_at; the blocks, nodes and connections an agent wrote to in the last ~5 s (ephemeral, like `presence`) |
 | `dismissed_conflicts` | doc_id, block_id, agent_hash; conflict cards a person dismissed or resolved |
 | `turn_heads`  | session_id, turn, doc_id → docs, heads_before, heads_after (JSON arrays of change hashes); one row per agent turn and touched doc |

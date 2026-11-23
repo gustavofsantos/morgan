@@ -192,8 +192,9 @@ same tools as `morgan mcp`. Issues: milestones M3.0 to M3.6 on GitHub. Decisions
   `chat-completions`, `anthropic-messages`, `gemini`) plus a **credential** (`chatgpt-oauth`, `api-key`,
   later cloud credentials). OpenRouter and opencode are `chat-completions` with a base URL; Vertex is
   a protocol with cloud credentials. The transcript is provider-neutral (user message, assistant
-  text, reasoning, tool call, tool result, notice) and is sent in full on every request, which also
-  fits the stateless ChatGPT route. The loop emits `AgentEvent`s; the UI renders from them and from
+  text, reasoning, tool call, tool result, notice, compaction marker) and every request sends it
+  whole through the request view, which also fits the stateless ChatGPT route: Morgan owns history
+  size (see the loop's building blocks). The loop emits `AgentEvent`s; the UI renders from them and from
   model capabilities (context window, reasoning efforts, image input) and never branches on a
   provider name. Adapters share a conformance suite.
 - **First connector: Sign in with ChatGPT.** OAuth with a loopback listener and PKCE, then
@@ -223,13 +224,27 @@ same tools as `morgan mcp`. Issues: milestones M3.0 to M3.6 on GitHub. Decisions
   each frame's events together and keeps one update per frame.
 - **The loop's building blocks** (`morgan-agent`). `run::Run` is built from a provider, tools and
   settings, plus optional control (Stop, queued follow-ups), persistence (each item stored before it
-  is shown) and a request view (what each request sends; compaction plugs in here). It keeps the same
+  is shown) and a request view (what each request sends). It keeps the same
   invariants however a run ends: Running first and the final state last, every tool call answered,
   text that was streaming when a run stopped or its stream failed stored as a `cut_off` assistant
   item (the transcript captions it "Cut off"; the next request sends it), tools run only after the provider confirms the response. A tool never fails a run: unknown tools,
-  non-object arguments and panics become error results the model reads. A run makes at most 40
-  requests to the model (`run::MAX_REQUESTS`), then ends as failed with "stopped after N requests";
-  Retry or a new message continues it, and every call is answered by then. A run without a prompt
+  non-object arguments and panics become error results the model reads. A run spends at most its
+  session's budget (`agent::Budget`: requests and tokens, defaults 300 and 20M), then **pauses**
+  with every call answered; a plan usage limit pauses too. Continue (a run with no prompt) or a new
+  message goes on, and the run manager holds the queued follow-ups of a paused run for the next
+  one. A request refused as retryable before streaming is asked again after `run::RETRY_DELAYS`
+  (2, 5, 10 s), then fails. Each session keeps its token totals (`session_usage`).
+- **Compaction** (`morgan-agent::compaction`, `run/compact.rs`). With the model's context window
+  (from the model list), a request estimated past 80 % of it compacts first: tool results over 400
+  characters before the cut are left out of requests (the call stays), and only if that is not
+  enough the session's model summarizes everything before the cut. Each step is a stored
+  `compaction` item (`through`, optional `summary`); the items before it are never touched. The
+  default request view reads the markers: the latest summary as a user message, user messages with
+  attachments, then the kept items. The cut is a turn start: recent turns up to 30 % of the window,
+  and always the current one. The estimate is the last request's reported input and output plus
+  about four characters a token for items since. Markers are stored, so the request prefix stays
+  stable for prompt caching. A failed summary fails the run (`RunError::Compaction`) with the
+  transcript unchanged; a usage limit while summarizing pauses. A run without a prompt
   continues the stored transcript (Retry); a message that never reached a run (signed out, offline
   before the request) is still stored. `tools::ToolSet` builds tools from closures and
   `scripted::Reply` scripts a response for tests and the dev fake model.

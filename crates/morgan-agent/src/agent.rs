@@ -17,6 +17,19 @@ pub enum Item {
         outcome: ToolOutcome,
     },
     Notice(String),
+    /// Where the request view changes: requests send less of what came before (see
+    /// [`crate::compaction`]). The items before it stay in the store as they were.
+    Compaction(Compaction),
+}
+
+/// A compaction point in the transcript. Requests after it send the items before `through`
+/// shortened: as `summary` when there is one, else with the bodies of large tool results left out.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Compaction {
+    /// The index of the first item requests still send in full (the start of a turn).
+    pub through: usize,
+    /// The session's model's summary of every item before `through`.
+    pub summary: Option<String>,
 }
 
 impl Item {
@@ -42,6 +55,7 @@ impl Item {
             Item::Assistant(AssistantItem::ToolCall(_)) => "tool_call",
             Item::ToolResult { .. } => "tool_result",
             Item::Notice(_) => "notice",
+            Item::Compaction(_) => "compaction",
         }
     }
 }
@@ -190,7 +204,7 @@ impl Default for Budget {
 }
 
 pub struct ProviderRequest<'a> {
-    /// All replayable items in transcript order.
+    /// What the request view sends, in order: replayable items, with compacted ones shortened.
     pub history: &'a [&'a Item],
     pub tools: &'a [ToolDefinition],
     pub settings: &'a Settings,
@@ -325,6 +339,9 @@ pub enum RunError {
     TokenLimit(u64),
     #[error("there is no message to answer")]
     NothingToAnswer,
+    /// Summarizing older items failed; the transcript is as it was, and a retry tries again.
+    #[error("Could not compact the conversation: {0}")]
+    Compaction(ProviderError),
 }
 
 /// Lets the user stop a run and holds follow-up prompts sent while it is active.
@@ -400,7 +417,9 @@ impl RunError {
     pub fn pauses(&self) -> bool {
         match self {
             RunError::TurnLimit(_) | RunError::TokenLimit(_) => true,
-            RunError::Provider(error) => error.kind == ProviderErrorKind::UsageLimit,
+            RunError::Provider(error) | RunError::Compaction(error) => {
+                error.kind == ProviderErrorKind::UsageLimit
+            }
             _ => false,
         }
     }
@@ -444,6 +463,9 @@ pub enum AgentEvent {
         attempts: u32,
         delay_ms: u64,
     },
+    /// The transcript passed the compaction threshold; the run is summarizing older items before
+    /// its next request. A compaction item or an error follows.
+    Compacting,
     /// A follow-up was queued behind the active run.
     FollowUpQueued {
         prompt: Prompt,

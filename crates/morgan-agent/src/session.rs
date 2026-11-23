@@ -23,6 +23,9 @@ pub struct RunOptions {
     pub control: RunControl,
     /// The waits before each retry of a refused request; see [`Run::retry_delays`].
     pub retry_delays: Vec<Duration>,
+    /// The model's context window, if known; the run compacts only with one. See
+    /// [`Run::context_window`].
+    pub context_window: Option<u64>,
 }
 
 impl Default for RunOptions {
@@ -30,6 +33,7 @@ impl Default for RunOptions {
         Self {
             control: RunControl::new(),
             retry_delays: RETRY_DELAYS.to_vec(),
+            context_window: None,
         }
     }
 }
@@ -137,8 +141,16 @@ pub async fn run_session_turn(
     prompt: impl Into<Option<Prompt>>,
     emit: impl FnMut(AgentEvent),
 ) -> Result<(), RunError> {
-    run_session_turn_with_control(store, id, provider, tools, prompt, RunOptions::default(), emit)
-        .await
+    run_session_turn_with_control(
+        store,
+        id,
+        provider,
+        tools,
+        prompt,
+        RunOptions::default(),
+        emit,
+    )
+    .await
 }
 
 /// Like [`run_session_turn`], driven by `options`: it can be stopped through their control. With
@@ -176,6 +188,7 @@ pub async fn run_session_turn_with_control(
         Run::new(provider, tools, &settings)
             .control(&options.control)
             .retry_delays(&options.retry_delays)
+            .context_window(options.context_window)
             .persist(move |index, item| append_item(store, id, index, item))
             .turn(&mut history, prompt.into(), |event| match event {
                 // Publish the final state only after it has reached the store.
