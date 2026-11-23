@@ -53,6 +53,7 @@ never document or post-it text.
 | `agent.request` | span | `request` (1-based), `history_items`, `first_delta_ms` (request start to the first streamed delta; absent when none streamed), `deltas`, `items`: one model request. Closes before the request's tools run |
 | `agent.tool` | span | `tool` (the tool's name, or `unregistered` for a name the model made up), `outcome` (`ok` \| `error` \| `unavailable` \| `invalid_arguments` \| `panicked`): one tool call |
 | `agent.publish` | span | none: one run event fanned out to the session's subscribers (about 0.03 ms) |
+| `terminal.open`, `terminal.stop`, `terminal.stop_all` | span | `cols`, `rows` (open), `count` (stop_all); events `opened`, `resized` (debug), `exited` (`code`, `signalled`, `ran_ms`), `stopped` (`killed`, `took_ms`). Never output, input or commands |
 | `ui.session_first_paint` | event | `fields`: `duration_ms`. From a run's first streamed delta arriving in the UI to the frame that shows it. With `agent.request.first_delta_ms` this splits first token to paint into its core and UI halves |
 
 The indexer catch-up span lands with the indexer; it should be named `indexer.catch_up` with `rows`,

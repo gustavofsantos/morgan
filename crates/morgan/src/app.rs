@@ -592,6 +592,7 @@ pub fn run() -> anyhow::Result<()> {
         .manage(connections::Connections::new(data_dir))
         .manage(run_stream::channel::Subscriptions::default())
         .manage(app_state(store, settings::Env::from_process()))
+        .manage(morgan_terminal::Terminals::new())
         .on_window_event(|window, event| {
             // Closing the window while a run is active asks first; the UI answers with `quit_app`.
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -603,9 +604,15 @@ pub fn run() -> anyhow::Result<()> {
             // The same for a quit that does not come from the window (Cmd+Q).
             if let tauri::RunEvent::ExitRequested {
                 api, code: None, ..
-            } = event
+            } = &event
             {
                 warn_before_quit(app, || api.prevent_exit());
+            }
+            // No terminal outlives the app (#181): SIGHUP, a short grace, then SIGKILL to what is
+            // left in each terminal's session, before the process exits.
+            if let tauri::RunEvent::Exit = event {
+                let terminals = tauri::Manager::state::<morgan_terminal::Terminals>(app);
+                terminals.stop_all(morgan_terminal::GRACE);
             }
         });
     Ok(())

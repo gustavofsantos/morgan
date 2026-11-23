@@ -262,6 +262,34 @@ same tools as `morgan mcp`. Issues: milestones M3.0 to M3.6 on GitHub. Decisions
   heads recorded before and after each turn. That feeds the Changes tab and **Revert turn** (approach
   chosen by spike #43).
 
+## Terminals (M6)
+
+A terminal is a component kind on the board that runs the person's shell (#181 to #187; findings in
+[spikes/terminal-component.md](spikes/terminal-component.md)).
+
+- **Who hosts them.** The crate `morgan-terminal`, linked by the desktop app only. `morgan mcp` never
+  hosts or links a terminal. Each terminal is a PTY (`portable-pty`) running `$SHELL -l -i` (else
+  `/bin/bash`, else `/bin/sh`) in a folder, with `TERM=xterm-256color`, `COLORTERM=truecolor`, a UTF-8
+  `LANG` when none is set, and no `MORGAN_*` variables. The webview never chooses the program, its
+  arguments or its environment.
+- **The screen model.** Each terminal keeps a `vt100` model (10,000 lines of scrollback) fed every
+  chunk as it arrives. A resize changes the PTY and the model together, under the lock the reader
+  feeds the model with, so later output is parsed at the new size (raw bytes cannot be replayed across
+  a resize). A view attaches with `state_formatted()` and then gets every later chunk, with no gap and
+  no repeat. The process keeps running while no view is attached. When the shell exits, the core
+  records the exit code and keeps the last screen. `foreground()` (`tcgetpgrp`) tells whether a
+  program other than the shell runs, and its name.
+- **The stop rule.** No terminal outlives the app. Stopping sends SIGHUP to the shell and the
+  foreground group, waits a grace period (500 ms) for programs such as Claude Code to save, then sends
+  SIGKILL to every process still in the terminal's session (Linux: `/proc/*/stat`; macOS: `libproc`
+  and `getsid`), `nohup` jobs included. Processes that started their own session (daemons) are not
+  touched. Closing the PTY master is not used: the reader holds a clone of it. On `RunEvent::Exit` the
+  app stops every terminal at once, so a quit waits one grace period.
+- **No agent access (#180).** No `terminal.*` tools; `board.read` shows a terminal node's kind,
+  position and size only. Agents run commands through the shell tool (#122), which reuses this crate.
+- **Telemetry** records sizes, counts and durations only (`terminal.open`, `terminal.stop`,
+  `terminal.stop_all`), never output, input or commands.
+
 ## Not built yet
 
 - Markdown export: when built, `.md` files are written from the CRDT and never read back.
