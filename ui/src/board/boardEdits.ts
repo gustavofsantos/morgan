@@ -10,6 +10,7 @@ import {
   archivePatches, connectorPatch, connectorUpdatePatch, kindPatches, labelPatch, movePatches, placementPatch, resizePatch, shapeBoxPatch, shapePlacementPatch, shapeTextPatch, toggleModePatch,
 } from './boardPatches'
 import type { Patch, SceneRecord } from './scene/types'
+import { textContentPatch, textPlacementPatch, textResizePatch, type TextContent } from './text/textPatches'
 import { uuidv7 } from './uuid'
 
 export type Board = Pick<OpenBoard, 'scene' | 'replicas' | 'view'>
@@ -52,6 +53,20 @@ export function createShape(board: Board, shape: string, box: At & NodeSize): st
   const z = stackKey(board.view.getSnapshot().items, true)
   board.scene.applyLocal([shapePlacementPatch({ id, shape, box, z, createdAt: Date.now() })])
   return id
+}
+
+/** Places an empty text item at a point (#157), wrapping at `width` when one was dragged out. Returns its id. */
+export function createText(board: Board, at: At, width: number | null): string {
+  const id = uuidv7()
+  const z = stackKey(board.view.getSnapshot().items, true)
+  board.scene.applyLocal([textPlacementPatch({ id, at, width, z, createdAt: Date.now() })])
+  return id
+}
+
+/** Sets a text item's words, size or alignment, and the box they need: one batch, one undo step. */
+export function setTextContent(board: Board, id: string, content: TextContent): void {
+  const patch = textContentPatch(board.scene.get(id), content)
+  if (patch) board.scene.applyLocal([patch])
 }
 
 /** Sets the text inside a shape: one batch, so one undo step for a whole edit. */
@@ -110,11 +125,18 @@ export function resizeNode(board: Board, id: string, change: Resized): void {
 export function resizeNodes(board: Board, items: readonly (Resized & { id: string })[]): void {
   const patches = items.flatMap(({ id, mode, box }) => {
     const record = board.scene.get(id)
-    if (record?.type === 'shape') return shapeBoxPatch(record, { x: box.x ?? record.fields.x as number, y: box.y ?? record.fields.y as number, w: box.w, h: box.h }) ?? []
+    if (record?.type === 'text' || record?.type === 'shape') return placedResize(record, box)
     if (record?.fields.w === box.w && record.fields.h === box.h) return movedTo(record, box)
     return resizePatch(record, mode, box) ?? []
   })
   if (patches.length > 0) board.scene.applyLocal(patches)
+}
+
+/** A shape's or a text item's resize (a text item rewraps or scales, text/textPatches.ts). */
+function placedResize(record: SceneRecord, box: Resized['box']): Patch[] {
+  const full = { x: box.x ?? (record.fields.x as number), y: box.y ?? (record.fields.y as number), w: box.w, h: box.h }
+  const patch = record.type === 'text' ? textResizePatch(record, full) : shapeBoxPatch(record, full)
+  return patch ? [patch] : []
 }
 
 function movedTo(record: SceneRecord, box: { x?: number; y?: number }): Patch[] {
@@ -151,7 +173,7 @@ const noteContent = (record: SceneRecord): string | undefined =>
  * null when nothing did.
  */
 export function archive(board: Board, nodeIds: readonly string[], connectionIds: readonly string[]): Removal | null {
-  const nodes = nodeIds.map((id) => board.scene.get(id)).filter((record) => active(record) && (record.type === 'node' || record.type === 'shape')) as SceneRecord[]
+  const nodes = nodeIds.map((id) => board.scene.get(id)).filter((record) => active(record) && (record.type === 'node' || record.type === 'shape' || record.type === 'text')) as SceneRecord[]
   const connectors = connectionIds.map((id) => board.scene.get(id)).filter((record) => active(record) && record.type === 'connector') as SceneRecord[]
   if (nodes.length === 0 && connectors.length === 0) return null
   const at = Date.now()

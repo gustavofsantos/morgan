@@ -3,7 +3,8 @@
 // visible (a free end needs nothing).
 import { isOrderKey } from '../fractional'
 import { connectionOf } from '../connectors/spec'
-import type { BoardConnection, BoardNode, BoardShape, NodeMode } from '../model'
+import type { BoardConnection, BoardNode, BoardShape, BoardText, NodeMode } from '../model'
+import { alignOf, blocksOf, sizeOf } from '../text/blocks'
 import { resolveStyle } from '../shapePalette'
 import type { SceneRecord } from './types'
 
@@ -33,6 +34,30 @@ function shapeOf(record: SceneRecord): BoardShape | undefined {
     id: record.id, kind: 'shape', contentId: '', mode: 'minimized', x: f.x, y: f.y, w: f.w, h: f.h, z: f.z,
     shape, text: typeof f.text === 'string' ? f.text : '', style: resolveStyle(f.style, shape),
   }
+}
+
+function textOf(record: SceneRecord): BoardText | undefined {
+  const f = record.fields
+  if (record.type !== 'text' || f.archived_at != null || !hasGeometry(f)) return undefined
+  return {
+    id: record.id, kind: 'text', contentId: '', mode: 'minimized', x: f.x, y: f.y, w: f.w, h: f.h, z: f.z,
+    blocks: blocksOf(f.blocks), size: sizeOf(f.size), align: alignOf(f.align), wrap: f.wrap === true,
+  }
+}
+
+/** Derived texts by record object, like `ShapeCache`. */
+export type TextCache = WeakMap<SceneRecord, BoardText | null>
+
+/** The board's visible text items in drawing order (#157). */
+export function sceneTexts(records: readonly SceneRecord[], cache?: TextCache): BoardText[] {
+  const texts = records.flatMap((record) => {
+    const known = cache?.get(record)
+    if (known !== undefined) return known ?? []
+    const text = textOf(record)
+    cache?.set(record, text ?? null)
+    return text ?? []
+  })
+  return texts.toSorted(byDrawingOrder)
 }
 
 /** Drawing order: by `z`, then id. */

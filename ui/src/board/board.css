@@ -208,6 +208,7 @@ button.board__home:focus-visible { outline: 2px solid var(--board-accent); outli
 .shape-edit__grow::after { content: attr(data-value) ' '; grid-area: 1 / 1; visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; text-align: center; }
 .shape-edit__input { grid-area: 1 / 1; width: 100%; padding: 0; border: 0; outline: 0; resize: none; overflow: hidden; background: transparent; color: inherit; font: inherit; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 .board[data-cursor='crosshair'] { cursor: crosshair; }
+.board[data-cursor='text'] { cursor: text; }
 .board__connections {
   position: absolute;
   inset: 0;
@@ -576,3 +577,23 @@ button.board__title:focus-visible { outline: 2px solid var(--accent); outline-of
 .board-version button:disabled { opacity: 0.5; cursor: default; }
 /* An earlier version is looked at, not edited: components on it take no pointer input. */
 .board[data-readonly] [data-node-id], .board[data-readonly] [data-edge-chip] { pointer-events: none; }
+
+/* Board text being edited (#157): ProseMirror at the item's world size, scaled with the view, styled to
+   put every glyph where render/paintText.ts draws it (text/layout.ts: 1.4 line height, bold 600, code
+   at 0.9em, lists 1.5em in, markers at the left). */
+.board-text-edit { position: absolute; z-index: 3; transform-origin: 0 0; color: var(--node-fg); }
+.board-text-edit__body { min-width: 2px; font-family: 'Inter Variable', Inter, system-ui, sans-serif; font-weight: 400; }
+.board-text { outline: 0; white-space: pre-wrap; overflow-wrap: anywhere; counter-reset: ordered; -webkit-user-select: text; user-select: text; caret-color: var(--board-accent); }
+.board-text p { margin: 0; min-height: 1.4em; }
+.board-text strong { font-weight: 600; }
+.board-text s { text-decoration-thickness: max(1px, 0.0625em); }
+.board-text code { font-family: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace; font-size: 0.9em; background: var(--node-line); }
+.board-text a { color: var(--board-accent); text-decoration-thickness: max(1px, 0.0625em); }
+.board-text__li { position: relative; min-height: 1.4em; padding-left: 1.5em; }
+.board-text > :not([data-list='ordered']) { counter-reset: ordered; }
+.board-text__li[data-list='ordered'] { counter-increment: ordered; }
+.board-text__mark { position: absolute; top: 0; left: 0; -webkit-user-select: none; user-select: none; }
+.board-text__li[data-list='bullet'] > .board-text__mark::before { content: '•'; }
+.board-text__li[data-list='ordered'] > .board-text__mark::before { content: counter(ordered) '.'; }
+.board-text__li[data-list='check'] > .board-text__mark { top: 0.35em; left: 0.1em; width: 0.7em; height: 0.7em; box-sizing: border-box; border: max(1px, 0.0714em) solid currentColor; cursor: pointer; }
+.board-text__li[data-list='check'][data-checked='true'] > .board-text__mark { border-color: var(--board-accent); background: var(--board-accent); }

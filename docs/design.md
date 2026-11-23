@@ -132,6 +132,7 @@ Phosphor is MIT licensed (© 2020-2024 Phosphor Icons). Keep the licence comment
 | Hand tool                            | `hand`              |
 | Connection tool                      | `link`              |
 | Agent session tool                   | `sphere`            |
+| Text tool (board text)               | `text-t`            |
 | Comment                              | `chat-teardrop`     |
 | Diagram (kind)                       | `tree-structure`    |
 | Session record (kind)                | `clipboard-text`    |
@@ -583,7 +584,7 @@ from `motion.ts` for imperative values.
 
 Give canvas elements stable accessible names or roles for people and agents. Use `data-testid` only when no role fits.
 
-- Tools: V pointer, H hand, D doc, C connection, N post-it, S agent session, M comment, Enter focus,
+- Tools: V pointer, H hand, D doc, C connection, N post-it, T text, R shape, S agent session, M comment, Enter focus,
   Esc close, and ⌘K launcher.
 - Tap Space to toggle node size or hold Space to pan.
 - **Selection frame (#152):** the upper canvas draws a 1 px `accent` box around the selection. One
@@ -608,7 +609,7 @@ Give canvas elements stable accessible names or roles for people and agents. Use
   diamond, triangle, parallelogram, database (cylinder), sticky. Enter on one selected shape, a
   double-click, or "Edit text" in its menu edits its text; Enter is a new line, Escape or a press
   elsewhere saves (one undo step). Text is 14 px / 20 px, centred in the type's text area, wrapped and
-  clipped to it; it is plain until board text (#157). A shape is hit on its outline. Shapes are drawn on
+  clipped to it; it stays plain (rich text is for text items, #157). A shape is hit on its outline. Shapes are drawn on
   the canvas under documents and post-its (layer order is #162). Their glyphs in the toolbar are drawn,
   not Phosphor.
 - **Shape palette (#155):** a shape's `fill` and `stroke` name a pair of tokens, `--shape-<name>-fill`
@@ -634,6 +635,20 @@ Give canvas elements stable accessible names or roles for people and agents. Use
   stroke. Stroke uses the shape palette's stroke colours, widths, dashes and opacity; a connector with no
   stroke draws in `--node-connector`, 1.5 px, as connections always did. Ends on shapes sit on the
   shape's outline. Controls for routing, arrowheads and stroke come with the style toolbar (#172).
+- **Board text (#157):** the Text tool (T, or the toolbar's `text-t` button after Post-it) places text:
+  a click puts the first line's middle at the pointer and the item grows with its words; a drag sets its
+  width (dashed `accent` outline, 40 px minimum) and the text wraps there. Placing returns to the Pointer
+  and opens the editor at once; Enter, a double-click or "Edit text" reopens it; Escape or a press
+  elsewhere saves (one undo step), and text left empty is removed. The canvas draws it (Inter 400, bold
+  600, inline code in JetBrains Mono at 0.9em on `node-line`, links `accent` and underlined, colours the
+  palette's stroke values, line height 1.4, lists 1.5em in with `•`, `1.` or a 0.7em check box); the
+  editor is ProseMirror at the same size, scaled with the view, so nothing moves when it opens (within a
+  pixel, spike #139). Shortcuts as in documents: ⌘B, ⌘I, ⌘`, ⌘K, plus ⇧⌘X strikethrough, ⇧⌘. and ⇧⌘,
+  for the next size up or down (12, 14, 16 default, 20, 24, 32, 48, 64, 96) and ⇧⌘L / ⇧⌘E / ⇧⌘R to
+  align; "- ", "1. " and "[] " start lists. Dragging a handle sets the width and rewraps; a resize that
+  keeps the ratio (Shift, also for a selection scaled with Shift, #158) scales the font size instead.
+  Below 4 screen px a size, text draws as `node-line` bars. Colour, size and alignment controls come
+  with the style toolbar (#172). Light only, like every token.
 - **Selection chip (#158):** bottom-left (24, 24), the zoom chip's style (40 px, mono 12 px,
   `fg-muted`, tabular figures): `N items` for several, `W × H` in board px for one, live while
   resizing. Hidden with nothing selected and on an earlier version. It takes no pointer events.
@@ -801,6 +816,7 @@ The Composer stories under Session/SessionWorkspace use sample catalogs and loca
 | Board/Board                                | Board: docs, post-its, connections       | M1.1–M1.2 |
 | Board/Shapes                               | Each shape type, palette, styles, text   | M1.5      |
 | Board/Connectors                           | Routings, arrowheads, ends, labels, selected, dragging | M1.5 |
+| Board/Text                                 | Plain, marks, lists, sizes, alignment, long text, editing | M1.5 |
 | Screens/Knowledge                          | Knowledge library                        | M1.4      |
 | Session/SessionWorkspace, Session/QuitDialog | Agent workspace and quit warning       | M3        |
 | Session/SessionWorkspace (role stories)     | Librarian, Engineer and consultation    | M5 design |

@@ -38,8 +38,11 @@ export function connectorUpdatePatch(id: string, set: Record<string, unknown>): 
 /** A connector's label; an empty label unsets it. */
 export const labelPatch = (id: string, label: string): Patch => ({ recordId: id, recordType: 'connector', set: { label: label || null } })
 
-/** The record type of a placed item: a shape (#155) is its own, every component kind is a `node`. */
-export const recordTypeOf = (kind: string): 'shape' | 'node' => (kind === 'shape' ? 'shape' : 'node')
+/** The record type of a placed item: a shape (#155) and text (#157) are their own, every component kind is a `node`. */
+export function recordTypeOf(kind: string): 'shape' | 'text' | 'node' {
+  if (kind === 'shape' || kind === 'text') return kind
+  return 'node'
+}
 
 /** Moves nodes and shapes by `delta`, one patch per item. */
 export const movePatches = (items: readonly BoardNode[], delta: Point): Patch[] =>

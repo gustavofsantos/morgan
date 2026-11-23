@@ -1,7 +1,7 @@
 import { createSession } from '../session/sessionCore'
 import { archiveCommand, enterCommand, historyCommand, renameCommand, selectAllCommand, type BoardState, type Command, type KeyFacts } from './commandRules'
 import {
-  archive, createConnection, createNode, createSessionNode, createShape, followNotes, moveNodes, nudgeNodes, promotePostit, resizeNodes, restore, toggleNodeMode, updateConnector,
+  archive, createConnection, createNode, createSessionNode, createShape, createText, followNotes, moveNodes, nudgeNodes, promotePostit, resizeNodes, restore, toggleNodeMode, updateConnector,
 } from './boardEdits'
 import { NEW_CONNECTOR_ARROWS } from './connectors/spec'
 import type { MenuAction } from './contextMenuMachine'
@@ -33,6 +33,12 @@ export function bindPlacement({ actor, selection, connections, board }: Machines
     // The shape starts editing its text at once (#155): `editingId` opens the editor over it.
     selection.send({ type: 'NODE_CREATED', id, kind: 'shape' })
   })
+  const text = actor.on('placeText', ({ at, width }) => {
+    const id = createText(board, at, width)
+    connections.send({ type: 'CLEAR' })
+    // New text starts editing at once (#157); an empty one is removed when editing ends.
+    selection.send({ type: 'NODE_CREATED', id, kind: 'text' })
+  })
   // The gesture's preview updates every frame; one batch per gesture: the selection machine emits a
   // move or a resize once, on release.
   const stopPreview = bindPreview(selection, board)
@@ -52,6 +58,7 @@ export function bindPlacement({ actor, selection, connections, board }: Machines
   return () => {
     stopPreview()
     connect.unsubscribe()
+    text.unsubscribe()
     reconnect.unsubscribe()
     create.unsubscribe()
     shape.unsubscribe()

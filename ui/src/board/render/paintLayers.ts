@@ -38,13 +38,13 @@ function previewsOf(inView: ReadonlySet<string>, overlay: Overlay): Set<string> 
 export function paintLower(layer: CanvasLayer, deps: LayerDeps, at: { host: HTMLElement; overlay: Overlay; dpr: number }) {
   if (!layer.fit(at.dpr)) return
   const view = deps.actor.getSnapshot().context.view
-  const { nodes, shapes } = deps.board.view.getSnapshot()
+  const { nodes, shapes, texts } = deps.board.view.getSnapshot()
   const inView = new Set(deps.board.scene.query.queryRect(worldRect(view, at.host)))
   const selection = deps.selection.getSnapshot()
   const { marquee, ids, editingId } = selection.context
   const { selectedId } = deps.connections.getSnapshot().context
   paintScene(layer.ctx, {
-    view, dpr: at.dpr, nodes, shapes, ...sceneConnectors(deps), inView, previews: previewsOf(inView, at.overlay),
+    view, dpr: at.dpr, nodes, shapes, texts, ...sceneConnectors(deps), inView, previews: previewsOf(inView, at.overlay),
     selected: new Set(marquee?.ids ?? ids), editing: editingId, selectedEdge: selectedId, preview: (id) => deps.board.scene.preview.get(id), theme: readTheme(at.host),
   })
 }

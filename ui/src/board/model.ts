@@ -5,6 +5,7 @@ import { componentOf, DOC, POSTIT, SESSION } from './components/registry'
 import type { ContentKind } from './content'
 import { keyBetween } from './fractional'
 import type { ShapeStyle } from './shapePalette'
+import type { Align, TextBlock } from './text/blocks'
 
 /** The component kinds this build knows. A node may carry another (a newer build's): see `BoardNode.kind`. */
 export type NodeKind = ContentKind | 'session'
@@ -36,6 +37,13 @@ export type BoardNode = {
  * `BoardView.shapes` and `items`, never in `nodes` (those are the components the DOM mounts).
  */
 export type BoardShape = BoardNode & { kind: 'shape'; shape: string; text: string; style: ShapeStyle }
+
+/**
+ * Board text (#157): words anywhere on the board, drawn on the canvas, edited in place. Like a shape it
+ * is a placed item (selectable, movable, resizable) with no content doc. `wrap` is whether its width is
+ * set (the text wraps there); otherwise the item is as wide as its longest line.
+ */
+export type BoardText = BoardNode & { kind: 'text'; blocks: TextBlock[]; size: number; align: Align; wrap: boolean }
 
 /** A connector (#156): bound or free ends, routing, arrows, label and style (connectors/spec.ts). */
 export type { BoardConnection } from './connectors/spec'

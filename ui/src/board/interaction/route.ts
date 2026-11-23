@@ -3,25 +3,32 @@
 import type { Hit } from '../render/hit'
 import type { Tool } from '../viewport'
 
-export type ToolName = 'pointer' | 'hand' | 'place' | 'connection' | 'shape'
+export type ToolName = 'pointer' | 'hand' | 'place' | 'connection' | 'shape' | 'text'
 
 const PRIMARY = 0
 const MIDDLE = 1
 
 export type PressFacts = { tool: Tool; hit: Hit; button: number; spaceHeld: boolean }
 
+/**
+ * The Pointer's presses: a connection's click and double-click go to the canvas pointer
+ * (render/pointer.ts); an anchor dot or a selected connector's grip starts a connector drag (#156).
+ */
+function pointerRoute(hit: Hit): ToolName | null {
+  if (hit.kind === 'anchor' || hit.kind === 'connector') return 'connection'
+  return hit.kind === 'edge' ? null : 'pointer'
+}
+
 function primaryRoute(tool: Tool, hit: Hit): ToolName | null {
   switch (tool) {
     case 'pointer':
-      // A connection's click and double-click go to the canvas pointer (render/pointer.ts); an anchor
-      // dot or a selected connector's grip starts a connector drag (#156).
-      if (hit.kind === 'anchor' || hit.kind === 'connector') return 'connection'
-      return hit.kind === 'edge' ? null : 'pointer'
+      return pointerRoute(hit)
     case 'hand':
       return 'hand'
     case 'shape':
-      // Drawing starts anywhere, over items too (#155).
-      return 'shape'
+    case 'text':
+      // Drawing a shape (#155) or placing text (#157) starts anywhere, over items too.
+      return tool
     case 'connection':
       // From any item, an anchor dot, or empty canvas (a free start) (#156).
       return hit.kind === 'edge' ? null : 'connection'

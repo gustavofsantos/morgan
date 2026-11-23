@@ -10,6 +10,7 @@ import type { Keys, ToolEvent, ToolPoint } from './contract'
 import { handleTarget, selectionFacts } from './handles'
 import { routePress, type ToolName } from './route'
 import { shapeTool } from './shapeTool'
+import { textTool } from './textTool'
 import { connectorTool } from './connectorTool'
 import { handTool, nudgeFor, placeTool, pointerTool } from './tools'
 
@@ -39,6 +40,7 @@ function startTools({ actor, selection, connections, board }: Machines) {
     place: createActor(placeTool, { input: { viewport: actor } }).start(),
     connection: createActor(connectorTool, { input: { connections, selection, viewport: actor, board } }).start(),
     shape: createActor(shapeTool, { input: { viewport: actor } }).start(),
+    text: createActor(textTool, { input: { viewport: actor } }).start(),
   }
 }
 

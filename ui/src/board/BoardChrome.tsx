@@ -6,6 +6,7 @@ import type { Machines } from './gestures'
 import { SaveStatus } from './SaveStatus'
 import { SelectionInfo } from './SelectionInfo'
 import { ShapeTextEditor } from './ShapeTextEditor'
+import { BoardTextEditor } from './BoardTextEditor'
 import { ZoomLabel } from './Toolbar'
 
 export function BoardChrome({ machines, notice, readOnly }: { machines: Machines; notice: string; readOnly: boolean }) {
@@ -28,6 +29,7 @@ export function BoardChrome({ machines, notice, readOnly }: { machines: Machines
       <ZoomLabel actor={actor} />
       {readOnly ? null : <SelectionInfo selection={selection} board={board} />}
       {readOnly ? null : <ShapeTextEditor machines={machines} />}
+      {readOnly ? null : <BoardTextEditor machines={machines} />}
     </>
   )
 }

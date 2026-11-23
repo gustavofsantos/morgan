@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import * as A from '@automerge/automerge/slim'
 import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
 import { Board } from './Board'
-import { createNode, toggleNodeMode } from './boardEdits'
+import { createNode, createText, setTextContent, toggleNodeMode } from './boardEdits'
 import { scalar } from './content'
 import type { OpenBoard } from './openBoard'
 import { rememberLeftView } from './viewport'
@@ -237,6 +237,43 @@ describe('Board', () => {
     board.scene.undo()
     expect(board.scene.get(shape.id)?.fields.text).toBe('Paid?')
     expect(board.view.getSnapshot().shapes).toHaveLength(1)
+  })
+
+  it('places text with T and opens its editor; Escape on empty text removes it (#157)', () => {
+    const board = emptyBoard()
+    render(<Board board={board} />)
+    press('t')
+    expect(main().dataset.cursor).toBe('text')
+    const at = { pointerId: 9, button: 0, clientX: 400, clientY: 300 }
+    act(() => { fireEvent.pointerDown(main(), at) })
+    act(() => { fireEvent.pointerUp(main(), at) })
+    const [text] = board.view.getSnapshot().texts
+    expect(text).toMatchObject({ kind: 'text', wrap: false, size: 16 })
+    const editor = screen.getByRole('textbox', { name: 'Board text' })
+    act(() => { fireEvent.keyDown(editor, { key: 'Escape' }) })
+    expect(screen.queryByRole('textbox', { name: 'Board text' })).toBeNull()
+    expect(board.view.getSnapshot().texts).toHaveLength(0)
+  })
+
+  it('edits text again with Enter, where the size and alignment keys apply on save (#157)', () => {
+    const board = emptyBoard()
+    render(<Board board={board} />)
+    act(() => {
+      const id = createText(board, { x: 0, y: 0 }, null)
+      setTextContent(board, id, { blocks: [{ type: 'paragraph', runs: [{ text: 'Summer sale' }] }] })
+    })
+    expect(screen.getByText('Text: Summer sale')).toBeTruthy()
+    press('a', { metaKey: true })
+    press('Enter')
+    const editor = screen.getByRole('textbox', { name: 'Board text' })
+    expect(editor.textContent).toBe('Summer sale')
+    expect(document.querySelectorAll('.board-text')).toHaveLength(1)
+    act(() => { fireEvent.keyDown(editor, { key: '.', keyCode: 190, shiftKey: true, ctrlKey: true }) })
+    act(() => { fireEvent.keyDown(editor, { key: 'E', keyCode: 69, shiftKey: true, ctrlKey: true }) })
+    act(() => { fireEvent.keyDown(editor, { key: 'Escape' }) })
+    expect(board.view.getSnapshot().texts[0]).toMatchObject({ size: 20, align: 'center' })
+    press('Delete')
+    expect(screen.getByText('Text removed from board')).toBeTruthy()
   })
 
   it('removes a selected shape with Delete and offers to undo it (#155)', () => {

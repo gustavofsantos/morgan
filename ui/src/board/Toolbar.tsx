@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import { useSelector } from '@xstate/react'
 import type { ActorRefFrom } from 'xstate'
-import { CommentIcon, CursorIcon, FileIcon, HandIcon, LinkIcon, NoteIcon, SphereIcon } from '../icons'
+import { CommentIcon, CursorIcon, FileIcon, HandIcon, LinkIcon, NoteIcon, SphereIcon, TextIcon } from '../icons'
 import { ShapeToolButton } from './ShapeToolButton'
 import type { Tool, viewportMachine } from './viewport'
 
@@ -13,6 +13,7 @@ const TOOLS: { tool: Tool; label: string; key: string; icon: React.ReactNode }[]
   { tool: 'doc', label: 'Document', key: 'D', icon: <FileIcon size={18} /> },
   { tool: 'connection', label: 'Connection', key: 'C', icon: <LinkIcon size={18} /> },
   { tool: 'postit', label: 'Post-it', key: 'N', icon: <NoteIcon size={18} /> },
+  { tool: 'text', label: 'Text', key: 'T', icon: <TextIcon size={18} /> },
   { tool: 'session', label: 'Agent session', key: 'S', icon: <SphereIcon size={18} /> },
   { tool: 'comment', label: 'Comment', key: 'M', icon: <CommentIcon size={18} /> },
 ]
@@ -34,7 +35,7 @@ export function Toolbar({ actor, selectComment }: { actor: ViewportActor; select
           >
             {icon}
           </button>
-          {tool === 'postit' && <ShapeToolButton actor={actor} />}
+          {tool === 'text' && <ShapeToolButton actor={actor} />}
         </Fragment>
       ))}
     </div>

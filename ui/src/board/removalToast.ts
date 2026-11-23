@@ -46,12 +46,15 @@ export const removalToastMachine = setup({
   },
 })
 
-/** The message when shapes (#155) are among the removed items; undefined when none is. */
+const BOARD_ITEMS: Record<string, [string, string]> = { shape: ['Shape', 'shapes'], text: ['Text', 'text items'] }
+
+/** The message when shapes (#155) or text (#157) are among the removed items; undefined when none is. */
 function shapesMessage(kinds: readonly string[]): string | undefined {
-  const shapes = kinds.filter((kind) => kind === 'shape').length
-  if (shapes === 0) return undefined
-  if (shapes < kinds.length) return `${kinds.length} items removed from board`
-  return shapes === 1 ? 'Shape removed from board' : `${shapes} shapes removed from board`
+  const items = kinds.filter((kind) => kind in BOARD_ITEMS)
+  if (items.length === 0) return undefined
+  if (items.length < kinds.length || new Set(items).size > 1) return `${kinds.length} items removed from board`
+  const [one, many] = BOARD_ITEMS[items[0]]
+  return items.length === 1 ? `${one} removed from board` : `${items.length} ${many} removed from board`
 }
 
 /** What the toast says about a removal, given the kinds of the removed items. */

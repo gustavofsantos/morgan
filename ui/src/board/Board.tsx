@@ -176,7 +176,7 @@ export function Board({
       <div className="board__world">
         <ConnectionLayer actor={connections} view={view} board={board} selectEdge={selectEdge} />
       </div>
-      <BoardIndex nodes={nodes} shapes={view.shapes} edges={edges} replicas={replicas} selectedIds={selectedIds} connections={connections} selectEdge={selectEdge} />
+      <BoardIndex nodes={nodes} shapes={view.shapes} texts={view.texts} edges={edges} replicas={replicas} selectedIds={selectedIds} connections={connections} selectEdge={selectEdge} />
       {view.items.length === 0 && <p className="board__empty">Empty board. Press D for a document or N for a post-it.</p>}
       <BoardSwitcher currentId={boardId} title={title} onOpen={onSwitchBoard} onHome={onGoHome} extra={<>{history}{readOnly ? null : <RemovedList key={boardId} boardId={boardId} />}</>} />
       <BoardChrome machines={machines} notice={notice} readOnly={readOnly} />

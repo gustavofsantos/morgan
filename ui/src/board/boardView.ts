@@ -2,8 +2,8 @@
 // them, and the board's title. An external store for `useSyncExternalStore`: the snapshot is rebuilt
 // once per scene change, lazily, and unchanged records keep their node objects, so a memoized
 // NodeView of an untouched node does not re-render.
-import type { BoardConnection, BoardNode, BoardShape } from './model'
-import { byDrawingOrder, sceneConnections, sceneNodes, sceneShapes, type NodeCache, type ShapeCache } from './scene/adapter'
+import type { BoardConnection, BoardNode, BoardShape, BoardText } from './model'
+import { byDrawingOrder, sceneConnections, sceneNodes, sceneShapes, sceneTexts, type NodeCache, type ShapeCache, type TextCache } from './scene/adapter'
 import type { SceneStore } from './scene/store'
 
 export type BoardView = {
@@ -13,7 +13,9 @@ export type BoardView = {
   readonly title: string
   /** The shapes (#155) in drawing order: drawn on the canvas, never mounted. */
   readonly shapes: readonly BoardShape[]
-  /** Nodes and shapes together in drawing order: what can be selected, moved and resized. */
+  /** Text items (#157) in drawing order: drawn on the canvas, edited in place. */
+  readonly texts: readonly BoardText[]
+  /** Nodes, shapes and text together in drawing order: what can be selected, moved and resized. */
   readonly items: readonly BoardNode[]
   /** A visible node by id. */
   node: (id: string) => BoardNode | undefined
@@ -26,19 +28,22 @@ export type BoardViewStore = {
   getSnapshot: () => BoardView
 }
 
-type Caches = { nodes: NodeCache; shapes: ShapeCache }
+type Caches = { nodes: NodeCache; shapes: ShapeCache; texts: TextCache }
 
 function buildView(scene: SceneStore, boardId: string, caches: Caches): BoardView {
   const records = scene.records()
   const nodes = sceneNodes(records, caches.nodes)
   const shapes = sceneShapes(records, caches.shapes)
+  const texts = sceneTexts(records, caches.texts)
   const byId = new Map(nodes.map((node) => [node.id, node]))
-  const itemsById = new Map<string, BoardNode>([...byId, ...shapes.map((shape): [string, BoardNode] => [shape.id, shape])])
+  const placed: BoardNode[] = [...shapes, ...texts]
+  const itemsById = new Map<string, BoardNode>([...byId, ...placed.map((item): [string, BoardNode] => [item.id, item])])
   const title = scene.get(boardId)?.fields.title
-  const items = shapes.length === 0 ? nodes : [...nodes, ...shapes].toSorted(byDrawingOrder)
+  const items = placed.length === 0 ? nodes : [...nodes, ...placed].toSorted(byDrawingOrder)
   return {
     nodes,
     shapes,
+    texts,
     items,
     edges: sceneConnections(records, items),
     title: typeof title === 'string' ? title : '',
@@ -48,7 +53,7 @@ function buildView(scene: SceneStore, boardId: string, caches: Caches): BoardVie
 }
 
 export function createBoardView(scene: SceneStore, boardId: string): BoardViewStore {
-  const caches: Caches = { nodes: new WeakMap(), shapes: new WeakMap() }
+  const caches: Caches = { nodes: new WeakMap(), shapes: new WeakMap(), texts: new WeakMap() }
   const listeners = new Set<() => void>()
   let view: BoardView | null = null
   scene.subscribeAll(() => {

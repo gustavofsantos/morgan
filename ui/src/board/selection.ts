@@ -26,7 +26,7 @@ type Event =
   | Motion
   | { type: 'NUDGE'; delta: Point }
   | { type: 'CANCEL' }
-  | { type: 'NODE_CREATED'; id: string; kind: NodeKind | 'shape' }
+  | { type: 'NODE_CREATED'; id: string; kind: NodeKind | 'shape' | 'text' }
   | { type: 'EDIT_POSTIT'; id: string }
   | { type: 'CLEAR_NODES' }
   | { type: 'SELECT'; ids: readonly string[] }
@@ -171,7 +171,7 @@ export const selectionMachine = setup({
   on: {
     NODE_CREATED: { actions: assign(({ event }) => ({
       ids: [event.id],
-      editingId: event.kind === 'postit' || event.kind === 'shape' ? event.id : null,
+      editingId: event.kind === 'postit' || event.kind === 'shape' || event.kind === 'text' ? event.id : null,
     })) },
     EDIT_POSTIT: { actions: assign(({ event }) => ({ ids: [event.id], editingId: event.id })) },
     CLEAR_NODES: { actions: ['clearSelection', assign({ editingId: null })] },

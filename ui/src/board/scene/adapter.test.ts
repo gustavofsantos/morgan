@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sceneConnections, sceneNodes, sceneShapes } from './adapter'
+import { sceneConnections, sceneNodes, sceneShapes, sceneTexts, type TextCache } from './adapter'
 import type { SceneRecord } from './types'
 
 // The sample shop: Summer sale launch, with a checklist, a returns doc and a post-it.
@@ -53,6 +53,18 @@ describe('scene adapter', () => {
       ends: { from: { id: 'launch', anchor: 'right' }, to: { id: 'returns', anchor: { x: 0, y: 0.5 } } }, routing: 'elbow',
       arrows: { from: 'none', to: 'triangle' }, bend: 8, labelAt: 0.2, style: { stroke: 'blue', strokeWidth: 4, dash: 'dashed', opacity: 0.5 },
     })
+  })
+
+  it('derives text items with their blocks, size, alignment and wrap, skipping archived and sizeless ones (#157)', () => {
+    const text = (id: string, fields: Record<string, unknown> = {}) =>
+      record(id, 'text', { x: 0, y: 0, w: 100, h: 23, z: 'a0', blocks: [{ type: 'paragraph', runs: [{ text: id }] }], ...fields })
+    const cache: TextCache = new WeakMap()
+    const records = [text('b', { z: 'a1', size: 32, align: 'center', wrap: true }), text('a'), text('gone', { archived_at: 1 }), text('flat', { h: 0 })]
+    const texts = sceneTexts(records, cache)
+    expect(texts.map((item) => item.id)).toEqual(['a', 'b'])
+    expect(texts[1]).toMatchObject({ kind: 'text', size: 32, align: 'center', wrap: true, blocks: [{ type: 'paragraph', runs: [{ text: 'b' }] }] })
+    expect(texts[0]).toMatchObject({ size: 16, align: 'left', wrap: false })
+    expect(sceneTexts(records, cache)[0]).toBe(texts[0])
   })
 
   it('derives shapes in drawing order with their type, text and resolved style, skipping archived and sizeless ones (#155)', () => {

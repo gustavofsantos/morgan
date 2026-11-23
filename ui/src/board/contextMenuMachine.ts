@@ -14,9 +14,9 @@ const SHAPE_MENU: readonly MenuItem[] = [
   { action: 'remove', label: 'Remove from board', hint: 'Del', danger: true },
 ]
 
-/** What the menu offers for a target: a shape's, or its component kind's menu (components/registry.ts). */
+/** What the menu offers for a target: a shape's or a text item's, or its component kind's menu (components/registry.ts). */
 export function menuItems({ kind, mode }: MenuTarget): readonly MenuItem[] {
-  return kind === 'shape' ? SHAPE_MENU : componentOf(kind).menu(mode)
+  return kind === 'shape' || kind === 'text' ? SHAPE_MENU : componentOf(kind).menu(mode)
 }
 
 type Open = { type: 'OPEN'; x: number; y: number; target: MenuTarget }

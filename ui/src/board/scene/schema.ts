@@ -11,8 +11,9 @@ const FIELDS = new Map<string, ReadonlySet<string>>([
   ['connector', new Set([...COMMON, 'from', 'to', 'label', 'style', 'routing', 'arrows', 'label_at', 'bend'])],
   // `shape` is the type (shapes.ts), `text` its plain text, `style` its palette choices (#155).
   ['shape', new Set([...COMMON, 'shape', 'text', 'style'])],
-  // Their own issues add fields here (#157 text, #163 frame, #159 group).
-  ['text', new Set(COMMON)],
+  // Board text (#157): rich text as one JSON field, its size, alignment, and whether its width is set.
+  ['text', new Set([...COMMON, 'blocks', 'size', 'align', 'wrap'])],
+  // Their own issues add fields here (#163 frame, #159 group).
   ['frame', new Set(COMMON)],
   ['group', new Set(COMMON)],
 ])

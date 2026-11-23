@@ -44,9 +44,9 @@ export type Command =
   | { type: 'ARCHIVE'; nodeIds: readonly string[]; connectionIds: readonly string[] }
   | { type: 'SELECT_ALL' }
 
-/** The command that edits a node's text in place: a post-it's (once loaded) or a shape's. */
+/** The command that edits a node's text in place: a post-it's (once loaded), a shape's or a text item's. */
 function editTextCommand(node: { id: string; kind: string; contentLoaded: boolean } | undefined): Command | null {
-  if (node?.kind === 'shape') return { type: 'EDIT_SHAPE', id: node.id }
+  if (node?.kind === 'shape' || node?.kind === 'text') return { type: 'EDIT_SHAPE', id: node.id }
   return node?.kind === 'postit' && node.contentLoaded ? { type: 'EDIT_POSTIT', id: node.id } : null
 }
 

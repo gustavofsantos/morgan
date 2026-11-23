@@ -4,9 +4,10 @@
 // items cost a few ms (spike #138). Glyphs are never drawn: documents show skeleton bars.
 import { COMPONENTS, componentOf, type CanvasPreview } from '../components/registry'
 import type { ConnectorLayout } from '../connectors/layout'
-import type { BoardNode, BoardShape } from '../model'
+import type { BoardNode, BoardShape, BoardText } from '../model'
 import { drawConnectors } from './paintConnectors'
 import { drawShapes } from './paintShapes'
+import { drawTexts } from './paintText'
 import type { Theme } from './theme'
 import type { View } from './visibleNodes'
 
@@ -19,6 +20,8 @@ export type SceneFrame = {
   nodes: readonly BoardNode[]
   /** Shapes (#155), drawn under everything else. */
   shapes: readonly BoardShape[]
+  /** Text items (#157), over the shapes. */
+  texts: readonly BoardText[]
   /** Every connector laid out for this frame, a drag in progress applied (connectors/layout.ts). */
   connectors: readonly ConnectorLayout[]
   /** Ids in the viewport (from the spatial index): edges with neither end in it are skipped. */
@@ -135,6 +138,7 @@ export function paintScene(ctx: CanvasRenderingContext2D, frame: SceneFrame) {
   beginFrame(ctx, frame.view, frame.dpr)
   const { styles, chosen } = groups(frame)
   drawShapes(ctx, frame.shapes, frame)
+  drawTexts(ctx, frame.texts, frame)
   drawConnectors(ctx, frame.connectors, { ...frame, scale: frame.view.scale })
   drawPreviews(ctx, styles, frame)
   drawSelection(ctx, chosen, frame)

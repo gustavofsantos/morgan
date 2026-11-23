@@ -2,11 +2,12 @@
 // keys. Pointer presses go through the tool router (interaction/router.ts).
 import type { ActorRefFrom } from 'xstate'
 import { connectionPainter } from './connectionPreview'
+import { cursorFor, TOOL_KEYS } from './cursor'
 import type { connectionsMachine } from './connections'
 import type { OpenBoard } from './openBoard'
 import type { removalToastMachine } from './removalToast'
 import type { selectionMachine } from './selection'
-import { type viewportMachine, type Tool } from './viewport'
+import type { viewportMachine } from './viewport'
 import { escapeClearsSelection } from './commandRules'
 import { bindTools } from './interaction/router'
 import { resizePainter } from './interaction/resizePaint'
@@ -14,7 +15,6 @@ import { resizePainter } from './interaction/resizePaint'
 export const INITIAL_VIEW = { x: 120, y: 120, scale: 1 }
 const GRID = 24
 const LINE_HEIGHT = 16
-const TOOL_KEYS: Record<string, Tool> = { v: 'pointer', h: 'hand', d: 'doc', c: 'connection', n: 'postit', s: 'session', r: 'shape' }
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
@@ -61,7 +61,7 @@ export function bindViewport(board: HTMLElement, machines: Machines): () => void
     }
     const panning = tools.panning()
     const { tool, spaceHeld } = snapshot.context
-    const cursor = panning ? 'grabbing' : tool === 'hand' || spaceHeld ? 'grab' : (tool === 'connection' || tool === 'comment' || tool === 'shape') ? 'crosshair' : ''
+    const cursor = cursorFor(tool, { panning, spaceHeld })
     if (board.dataset.cursor !== cursor) board.dataset.cursor = cursor
     if (board.dataset.tool !== snapshot.context.tool) board.dataset.tool = snapshot.context.tool
   }

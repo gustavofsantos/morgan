@@ -17,6 +17,7 @@ export function fakeView(nodes: readonly BoardNode[], options: { shapes?: readon
   return {
     nodes,
     shapes,
+    texts: [],
     items,
     edges: options.edges ?? [],
     title: options.title ?? '',
