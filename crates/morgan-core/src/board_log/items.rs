@@ -12,6 +12,7 @@ use super::{OpInput, snapshot, validate, write};
 use crate::board::{Content, NodeKind, new_id, now_ms};
 use crate::components::{ContentSource, CopyMode, component};
 use crate::fractional::key_between;
+use crate::shapes;
 use crate::{Appended, Error, Result, Store, append_changes};
 
 /// One item to create. A `node` without `content_id` gets new content of its `kind`, with `text`
@@ -142,15 +143,22 @@ impl Build<'_> {
     fn op(&mut self, index: usize, item: &NewItem) -> Result<OpInput> {
         let record_type = item.record_type.as_str();
         let new_content = record_type == "node" && !item.fields.contains_key("content_id");
-        if item.text.is_some() && !new_content {
+        let own_text = record_type == "shape";
+        if item.text.is_some() && !new_content && !own_text {
             return Err(invalid(
                 index,
                 "text",
-                "is only for a node with new content",
+                "is only for a node with new content or a shape",
             ));
         }
-        validate::check_new(record_type, &item.fields, new_content).map_err(field_error(index))?;
         let mut set = item.fields.clone();
+        if own_text && let Some(text) = &item.text {
+            if set.contains_key("text") {
+                return Err(invalid(index, "text", "is given twice: once in fields"));
+            }
+            set.insert("text".to_owned(), json!(text));
+        }
+        validate::check_new(record_type, &set, new_content).map_err(field_error(index))?;
         for end in ["from", "to"] {
             if let Some(bound) = check_end(self.state, self.ids, index, end, set.get(end))? {
                 set.insert(end.to_owned(), bound);
@@ -158,6 +166,9 @@ impl Build<'_> {
         }
         if record_type == "node" {
             self.node_fields(index, item, &mut set)?;
+        }
+        if record_type == "shape" {
+            shape_defaults(&mut set);
         }
         if !set.contains_key("z") && record_type != "connector" {
             let z = key_between(self.z.as_deref(), None).unwrap_or_else(|| "a0".to_owned());
@@ -201,6 +212,21 @@ impl Build<'_> {
         set.entry("h").or_insert(json!(h));
         set.entry("mode").or_insert(json!("minimized"));
         Ok(())
+    }
+}
+
+/// A new shape takes the default type, and the type's size where `w` and `h` are not given.
+fn shape_defaults(set: &mut Map<String, Value>) {
+    let name = set
+        .entry("shape")
+        .or_insert(json!(shapes::DEFAULT_SHAPE))
+        .as_str()
+        .unwrap_or(shapes::DEFAULT_SHAPE)
+        .to_owned();
+    let spec = shapes::shape(&name).or_else(|| shapes::shape(shapes::DEFAULT_SHAPE));
+    if let Some(spec) = spec {
+        set.entry("w").or_insert(json!(spec.width));
+        set.entry("h").or_insert(json!(spec.height));
     }
 }
 

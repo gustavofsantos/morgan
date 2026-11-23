@@ -2,13 +2,14 @@
 //! checks that a field exists on the record type; the item tools also check each value, so a bad
 //! item is refused with its field named before anything is written.
 //!
-//! Item types grow as their issues land (#155 shape, #157 text, #163 frame, #159 group): a new
-//! field gets a rule in `check_value`.
+//! Item types grow as their issues land (#157 text, #163 frame, #159 group): a new field gets a
+//! rule in `check_value`.
 
 use serde_json::{Map, Value};
 
 use super::resolve::field_is_known;
 use crate::fractional::is_order_key;
+use crate::shapes;
 
 /// The item types the tools create. `board` is written by the `boards.*` tools instead.
 pub const ITEM_TYPES: &[&str] = &["node", "connector", "shape", "text", "frame", "group"];
@@ -59,6 +60,8 @@ pub(crate) fn check_new(
         "connector" => &["from", "to"],
         "node" if has_new_content => &["kind", "x", "y"],
         "node" => &["content_id", "x", "y"],
+        // A shape's type and size default from the shape table.
+        "shape" => &["x", "y"],
         _ => &["x", "y", "w", "h"],
     };
     if let Some(missing) = required.iter().find(|field| !fields.contains_key(**field)) {
@@ -104,13 +107,34 @@ fn check_fields(record_type: &str, fields: &Map<String, Value>) -> Result<(), Fi
         if !field_is_known(record_type, field) {
             return Err(error(field, format!("is not a field of {record_type}")));
         }
-        check_value(field, value).map_err(|message| error(field, message))?;
+        check_value(record_type, (field, value)).map_err(|message| error(field, message))?;
     }
     Ok(())
 }
 
 /// The rule for one field's value. `null` unsets an optional field.
-fn check_value(field: &str, value: &Value) -> Result<(), &'static str> {
+fn check_value(record_type: &str, (field, value): (&str, &Value)) -> Result<(), String> {
+    if record_type == "shape" {
+        match field {
+            "shape"
+                if !value
+                    .as_str()
+                    .is_some_and(|name| shapes::shape(name).is_some()) =>
+            {
+                let names: Vec<&str> = shapes::SHAPES.iter().map(|spec| spec.name).collect();
+                return Err(format!("must be one of {}", names.join(", ")));
+            }
+            "text" if !(value.is_null() || value.is_string()) => {
+                return Err("must be text".to_owned());
+            }
+            "style" => return shapes::check_style(value),
+            _ => {}
+        }
+    }
+    check_common(field, value).map_err(str::to_owned)
+}
+
+fn check_common(field: &str, value: &Value) -> Result<(), &'static str> {
     let ok = match field {
         "x" | "y" | "rotation" => value.as_f64().is_some_and(f64::is_finite),
         "w" | "h" => is_positive(value),

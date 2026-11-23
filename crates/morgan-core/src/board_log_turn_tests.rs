@@ -327,3 +327,45 @@ fn a_board_title_change_reads_as_text_and_reverts() {
     assert_eq!(report.reverted[0].target, "doc");
     assert_eq!(records(&store)[BOARD]["title"], json!("Summer sale launch"));
 }
+
+#[test]
+fn reverting_a_turn_puts_back_a_shapes_text_type_and_style() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open_store(&dir);
+    board(&mut store);
+    write(
+        &mut store,
+        None,
+        vec![op(
+            "s",
+            "shape",
+            json!({ "shape": "diamond", "text": "Paid?", "style": { "fill": "yellow" } }),
+        )],
+    );
+    let before = records(&store);
+    write(
+        &mut store,
+        Some(2),
+        vec![
+            op(
+                "s",
+                "shape",
+                json!({ "shape": "ellipse", "text": "Shipped", "style": { "stroke": "red", "dash": "dotted" } }),
+            ),
+            op(
+                "m",
+                "shape",
+                json!({ "type": "shape", "shape": "sticky", "text": "Call the courier", "x": 0, "y": 0, "w": 140, "h": 140 }),
+            ),
+        ],
+    );
+    assert_eq!(records(&store)["s"]["text"], "Shipped");
+    let report = store.revert_turn(SESSION, 2).unwrap();
+    assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+    let after = records(&store);
+    assert_eq!(after["s"], before["s"], "type, text and style are back");
+    assert!(
+        after["m"]["archived_at"].is_i64(),
+        "the sticky the agent made is archived"
+    );
+}

@@ -353,3 +353,162 @@ fn read_names_the_tools_of_each_kind_and_skips_a_kind_from_a_newer_build() {
     assert_eq!(read["kind_tools"]["doc"][0], "doc.read");
     assert!(read["kind_tools"].get("postit").is_none());
 }
+
+fn shape_fields(fx: &mut Fixture) -> Value {
+    fx.call("board.read", json!({})).unwrap()["items"][0]["fields"].clone()
+}
+
+#[test]
+fn a_shape_takes_its_type_size_and_text_from_the_call() {
+    let mut fx = Fixture::new();
+    // The sample shop: a payment flow drawn as a diamond and a database.
+    let created = fx
+        .call(
+            "board.items.create",
+            json!({ "items": [
+                { "type": "shape", "fields": { "x": 0, "y": 400 } },
+                { "type": "shape", "fields": { "shape": "cylinder", "x": 300, "y": 400, "style": { "fill": "blue", "dash": "dashed" } }, "text": "Orders database" },
+                { "type": "shape", "fields": { "shape": "diamond", "x": 600, "y": 400, "w": 200, "h": 150, "text": "Paid?" } }
+            ]}),
+        )
+        .unwrap();
+    assert_eq!(created["ids"].as_array().unwrap().len(), 3);
+    let read = fx.call("board.read", json!({})).unwrap();
+    let items = read["items"].as_array().unwrap();
+    assert!(items.iter().all(|item| item["type"] == "shape"));
+    let by_text = |text: &str| {
+        items
+            .iter()
+            .find(|item| item["fields"]["text"] == text)
+            .unwrap_or_else(|| panic!("no shape says {text}"))["fields"]
+            .clone()
+    };
+    let database = by_text("Orders database");
+    assert_eq!(database["shape"], "cylinder");
+    assert_eq!(
+        (database["w"].as_f64(), database["h"].as_f64()),
+        (Some(120.0), Some(140.0))
+    );
+    assert_eq!(
+        database["style"],
+        json!({ "fill": "blue", "dash": "dashed" })
+    );
+    let diamond = by_text("Paid?");
+    assert_eq!(
+        (diamond["w"].as_f64(), diamond["h"].as_f64()),
+        (Some(200.0), Some(150.0))
+    );
+    let plain = items
+        .iter()
+        .find(|item| item["fields"].get("text").is_none())
+        .unwrap();
+    assert_eq!(plain["fields"]["shape"], "rectangle");
+    assert_eq!(plain["fields"]["w"].as_f64(), Some(160.0));
+}
+
+#[test]
+fn a_shape_with_a_bad_type_style_or_text_is_refused_naming_the_field() {
+    let mut fx = Fixture::new();
+    let before = fx.ops();
+    let refused = |fx: &mut Fixture, fields: Value, expect: &str| {
+        let error = fx
+            .call(
+                "board.items.create",
+                json!({ "items": [{ "type": "shape", "fields": fields }] }),
+            )
+            .unwrap_err();
+        assert!(error.message().contains(expect), "{}", error.message());
+    };
+    refused(
+        &mut fx,
+        json!({ "x": 0, "y": 0, "shape": "hexagon" }),
+        "item 0: shape",
+    );
+    refused(
+        &mut fx,
+        json!({ "x": 0, "y": 0, "style": { "fill": "magenta" } }),
+        "fill must be none or one of",
+    );
+    refused(
+        &mut fx,
+        json!({ "x": 0, "y": 0, "style": { "glow": 1 } }),
+        "glow is not a style key",
+    );
+    refused(
+        &mut fx,
+        json!({ "x": 0, "y": 0, "style": { "stroke_width": 3 } }),
+        "stroke_width",
+    );
+    refused(
+        &mut fx,
+        json!({ "x": 0, "y": 0, "style": { "opacity": 0 } }),
+        "opacity",
+    );
+    refused(
+        &mut fx,
+        json!({ "x": 0, "y": 0, "style": "red" }),
+        "item 0: style",
+    );
+    refused(
+        &mut fx,
+        json!({ "x": 0, "y": 0, "text": 7 }),
+        "item 0: text",
+    );
+    refused(&mut fx, json!({ "y": 0 }), "item 0: x");
+    let twice = fx
+        .call(
+            "board.items.create",
+            json!({ "items": [{ "type": "shape", "fields": { "x": 0, "y": 0, "text": "a" }, "text": "b" }] }),
+        )
+        .unwrap_err();
+    assert!(
+        twice.message().contains("item 0: text"),
+        "{}",
+        twice.message()
+    );
+    assert_eq!(fx.ops(), before, "a refused call writes nothing");
+}
+
+#[test]
+fn update_restyles_a_shape_and_unsets_its_style() {
+    let mut fx = Fixture::new();
+    let id = fx
+        .call(
+            "board.items.create",
+            json!({ "items": [{ "type": "shape", "fields": { "x": 0, "y": 0, "text": "Ship it" } }] }),
+        )
+        .unwrap()["ids"][0]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    fx.call(
+        "board.items.update",
+        json!({ "updates": [{ "id": id, "fields": { "shape": "ellipse", "text": "Shipped", "style": { "fill": "green", "stroke": "teal", "stroke_width": 4, "opacity": 0.5 } } }] }),
+    )
+    .unwrap();
+    let fields = shape_fields(&mut fx);
+    assert_eq!(fields["shape"], "ellipse");
+    assert_eq!(fields["text"], "Shipped");
+    assert_eq!(fields["style"]["stroke_width"], 4);
+    fx.call(
+        "board.items.update",
+        json!({ "updates": [{ "id": id, "fields": { "style": null, "text": null } }] }),
+    )
+    .unwrap();
+    let fields = shape_fields(&mut fx);
+    assert!(
+        fields.get("style").is_none() && fields.get("text").is_none(),
+        "{fields}"
+    );
+    let error = fx
+        .call(
+            "board.items.update",
+            json!({ "updates": [{ "id": id, "fields": { "style": { "dash": "wavy" } } }] }),
+        )
+        .unwrap_err();
+    assert!(
+        error.message().contains("dash must be one of"),
+        "{}",
+        error.message()
+    );
+}

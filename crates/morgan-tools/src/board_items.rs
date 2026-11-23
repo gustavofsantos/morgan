@@ -18,8 +18,14 @@ use crate::registry::{Tool, ToolContext, ToolError};
 ///   required; `w`, `h`, `mode` (`minimized` | `expanded`) default from the kind.
 /// - `connector`: `from` and `to`, each `{ "id": <item id> }`, `{ "item": <index into this
 ///   call's items> }` or a free point `{ "x", "y" }`; optional `label`, `style`.
-/// - `shape`, `text`, `frame`, `group`: `x`, `y`, `w`, `h` required; their own fields arrive
-///   with their features.
+/// - `shape` (a diagram shape): `x`, `y` required. `shape` is its type (`rectangle` default,
+///   `rounded`, `ellipse`, `diamond`, `triangle`, `parallelogram`, `cylinder`, `sticky`); `w`, `h`
+///   default from the type. `text` (here or beside `fields`) is the text inside it. `style` is an
+///   object of: `fill` (`none` or a palette name), `stroke` (a palette name), `stroke_width` (1,
+///   2, 4 or 6), `dash` (`solid` | `dashed` | `dotted`), `opacity` (0.1 to 1). Palette names:
+///   neutral, grey, blue, teal, green, yellow, orange, red, purple.
+/// - `text`, `frame`, `group`: `x`, `y`, `w`, `h` required; their own fields arrive with their
+///   features.
 #[derive(Deserialize, schemars::JsonSchema)]
 struct ItemArg {
     /// `node`, `connector`, `shape`, `text`, `frame` or `group`.
@@ -28,7 +34,8 @@ struct ItemArg {
     /// The item's fields, by type (see the tool description).
     #[serde(default)]
     fields: Map<String, Value>,
-    /// Title of a new document, or text of a new post-it. Only for a `node` with new content.
+    /// Title of a new document, or text of a new post-it (a `node` with new content), or the text
+    /// inside a `shape`.
     text: Option<String>,
 }
 
@@ -83,12 +90,12 @@ struct Archived {
 pub(crate) fn register(tools: &mut Vec<Tool>) {
     tools.push(Tool::new(
         "board.items.create",
-        "Create many board items in one undoable step: document and post-it nodes, connectors between items (bind to an item of the same call with { item: index }), and other item types. Fields per type: every item has x, y, w, h, rotation, z, parent, locked; node takes kind (doc | postit) plus text for new content, or content_id to place an existing document; connector takes from and to ({ id } | { item } | { x, y }), label, style. Writes nothing if any item is invalid, and says which item and field",
+        "Create many board items in one undoable step: document and post-it nodes, connectors between items (bind to an item of the same call with { item: index }), and other item types. Fields per type: every item has x, y, w, h, rotation, z, parent, locked; node takes kind (doc | postit) plus text for new content, or content_id to place an existing document; connector takes from and to ({ id } | { item } | { x, y }), label, style; shape takes shape (rectangle | rounded | ellipse | diamond | triangle | parallelogram | cylinder | sticky), text and style { fill, stroke, stroke_width, dash, opacity }, with w and h defaulting from the type. Writes nothing if any item is invalid, and says which item and field",
         create,
     ));
     tools.push(Tool::new(
         "board.items.update",
-        "Set fields on many board items in one undoable step (move, resize, restyle, relabel, rebind a connector, lock, reorder with z). kind and content_id cannot change. Writes nothing if any update is invalid",
+        "Set fields on many board items in one undoable step (move, resize, restyle or retext a shape, relabel, rebind a connector, lock, reorder with z). kind and content_id cannot change. Writes nothing if any update is invalid",
         update,
     ));
     tools.push(Tool::new(

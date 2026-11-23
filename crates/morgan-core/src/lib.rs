@@ -32,6 +32,7 @@ pub mod removal;
 pub mod revert;
 pub mod sessions;
 pub mod settings;
+pub mod shapes;
 mod tables;
 pub mod tags;
 pub mod threads;

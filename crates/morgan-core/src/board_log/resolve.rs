@@ -37,6 +37,9 @@ const NODE_FIELDS: &[&str] = &[
     "expanded_size",
 ];
 const CONNECTOR_FIELDS: &[&str] = &["from", "to", "label", "style"];
+/// `shape` is the type (shapes.rs), `text` its plain text, `style` its palette choices. Rich text
+/// arrives with board text (#157).
+const SHAPE_FIELDS: &[&str] = &["shape", "text", "style"];
 
 /// Whether this build knows the record type. Ops on other types are skipped on read.
 pub fn type_is_known(record_type: &str) -> bool {
@@ -52,7 +55,8 @@ pub fn field_is_known(record_type: &str, field: &str) -> bool {
         "board" => BOARD_FIELDS,
         "node" => NODE_FIELDS,
         "connector" => CONNECTOR_FIELDS,
-        "shape" | "text" | "frame" | "group" => &[],
+        "shape" => SHAPE_FIELDS,
+        "text" | "frame" | "group" => &[],
         _ => return false,
     };
     COMMON_FIELDS.contains(&field) || specific.contains(&field)
