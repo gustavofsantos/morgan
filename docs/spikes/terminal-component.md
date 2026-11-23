@@ -5,6 +5,15 @@ Status: **discovery, before planning.** No GitHub issues yet. Candidate mileston
 Code, vim, htop, less and tmux as in a desktop terminal. The probes were throwaway code outside the repository; the
 code that matters is in the appendix.
 
+## Owner decisions
+
+- **No terminal outlives the app.** Quitting the app stops every terminal opened in it: SIGHUP, a short grace
+  period, then SIGKILL to everything left in each terminal's session, `nohup` jobs included. Only processes that
+  deliberately left the session (daemons such as `docker compose up -d`) keep running. After a relaunch the node
+  shows the last screen and Restart.
+- **Result first, performance second.** The app is still being built: no frame budgets or throughput targets for
+  the terminal yet. The one bar is no visible lag: typing, output and scrolling feel like a desktop terminal.
+
 ## Answers
 
 1. **Can the Rust core host Claude Code in a PTY?** Yes. `portable-pty` 0.9 spawned `claude` (2.1.330) with
@@ -35,10 +44,9 @@ code that matters is in the appendix.
    Alt+b sends `\x1bb` (with `macOptionIsMeta`), Ctrl+C `\x03`, Esc `\x1b`. Esc belongs to the program (vim, and
    Claude Code's interrupt), so leaving the terminal needs another key.
 8. **Throughput.** 6.6 MB of coloured lines into xterm.js (WebGL renderer, headless Chromium) ran at 2.8 MB/s,
-   and one 64 KB write took 105 ms. Unlimited output would drop the board's frames, so the core must cap the bytes
-   sent per frame (more for the focused terminal) and, when a view falls behind, drop the backlog and send a fresh
-   `state_formatted()` snapshot instead. The PTY is never blocked; lines skipped that way are served from the
-   core's scrollback.
+   and one 64 KB write took 105 ms. Under the owner's bar (no visible lag, no frame budget yet), standard
+   flow control is enough: send small chunks and pause reading the PTY while xterm.js has too many writes pending
+   (its write callback). Per-frame byte budgets and catch-up by snapshot are possible later, only if lag shows.
 9. **Transport.** Tauri 2 channels carry raw bytes (`ipc::Channel` with `InvokeResponseBody::Raw(Vec<u8>)`, an
    `ArrayBuffer` in the webview), so output needs no JSON or base64. Session events already use a channel
    (`crates/morgan/src/app_run_stream.rs`); the dev browser bridge needs the same stream for browser dev mode and
@@ -82,7 +90,8 @@ flowchart LR
   `state_formatted()`, then live bytes.
 - **Zoom changes the font size, never the grid.** CSS scale during a gesture, font size when the view settles,
   node size from the measured cell size.
-- **Flow control in the core.** A byte budget per frame, catch-up by snapshot, scrollback from the core.
+- **Simple flow control.** Small chunks, and the PTY read pauses while xterm.js is behind. Nothing more until
+  lag is visible.
 - **Keys.** A small mapping in front of xterm.js: Shift+Enter, Option as Meta, ⌘C and ⌘V, and a non-Esc key to
   leave the terminal.
 - **Shell.** `$SHELL -l -i` in the chosen folder gives the person's own `PATH` even when the app was launched
@@ -128,18 +137,15 @@ one second later.
 **Recommendation.** Closing a terminal, or quitting the app, sends SIGHUP to the shell and the foreground group,
 waits a short grace period so programs like Claude Code save their state, then sends SIGKILL to whatever is left
 in the terminal's session. The SIGKILL sweep goes further than a desktop terminal, which leaves `nohup` jobs
-running. It fits the recommended "a terminal dies with the app" rule, but it is the owner's call together with
-that decision. Processes that left the session (daemons, `docker compose up -d`) are never touched.
+running, and is what the owner chose (a terminal never outlives the app). Processes that left the session (daemons, `docker compose up -d`) are never touched.
 
 ## Open
 
-- Real webviews: throughput, font-change cost and WebGL limits in WebKitGTK and WKWebView, in the Tauri app.
+- Real webviews: a quick look in WebKitGTK and WKWebView for visible lag and WebGL context limits (not a
+  benchmark).
 - macOS: the session sweep (`libproc` plus `getsid`) and the process probe, not run there.
-- Whether closing a terminal sweeps `nohup` jobs (stricter than a desktop terminal) or only sends SIGHUP.
-- Owner decisions: whether a terminal outlives the app (recommended: no, matching the no-daemon rule; on relaunch
-  the node shows the last screen and Restart), and what agents may do with a terminal (recommended: read freely;
-  writing counts as a shell command under the permission modes, attributed, and is a documented exception to
-  "reversible").
+- Owner decision still open: what agents may do with a terminal (recommended: read freely; writing counts as a
+  shell command under the permission modes, attributed, and is a documented exception to "reversible").
 
 ## Environment
 
