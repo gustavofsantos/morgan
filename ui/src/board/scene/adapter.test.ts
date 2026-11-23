@@ -31,7 +31,7 @@ describe('scene adapter', () => {
     expect(nodes.map((n) => n.id)).toEqual(['a', 'b'])
   })
 
-  it('keeps connectors whose two ends are visible nodes, with their labels', () => {
+  it('keeps connectors whose bound ends are visible items, free ends too, with their v2 fields (#156)', () => {
     const records = [
       node('launch'),
       node('returns', { z: 'a1' }),
@@ -41,9 +41,18 @@ describe('scene adapter', () => {
       record('c3', 'connector', { from: { id: 'launch' }, to: { id: 'hidden' } }),
       record('c4', 'connector', { from: { id: 'launch' }, to: { id: 'launch' } }),
       record('c5', 'connector', { from: { id: 'launch' }, to: { id: 'returns' }, archived_at: 1 }),
+      record('c6', 'connector', { from: { id: 'launch', anchor: 'right' }, to: { id: 'returns', anchor: { x: 0, y: 0.5 } }, routing: 'elbow', arrows: { to: 'triangle', from: 'star' }, bend: 8, label_at: 0.2, style: { stroke: 'blue', stroke_width: 4, dash: 'dashed', opacity: 0.5 } }),
+      record('c7', 'connector', { from: { id: 'launch', anchor: 'north' }, to: { y: 1 }, routing: 'zigzag' }),
     ]
     const nodes = sceneNodes(records)
-    expect(sceneConnections(records, nodes)).toEqual([{ id: 'c1', from: 'launch', to: 'returns', label: 'feeds' }])
+    const connections = sceneConnections(records, nodes)
+    expect(connections.map((c) => c.id)).toEqual(['c1', 'c2', 'c6'])
+    expect(connections[0]).toMatchObject({ from: 'launch', to: 'returns', label: 'feeds', labelAt: 0.5, routing: 'straight', arrows: { from: 'none', to: 'none' }, bend: 0, style: { stroke: null } })
+    expect(connections[1]).toMatchObject({ to: null, ends: { to: { x: 10, y: 10 } } })
+    expect(connections[2]).toMatchObject({
+      ends: { from: { id: 'launch', anchor: 'right' }, to: { id: 'returns', anchor: { x: 0, y: 0.5 } } }, routing: 'elbow',
+      arrows: { from: 'none', to: 'triangle' }, bend: 8, labelAt: 0.2, style: { stroke: 'blue', strokeWidth: 4, dash: 'dashed', opacity: 0.5 },
+    })
   })
 
   it('derives shapes in drawing order with their type, text and resolved style, skipping archived and sizeless ones (#155)', () => {

@@ -5,6 +5,7 @@ import type { ActorRefFrom } from 'xstate'
 import { HANDLE_CURSORS, handleAt, type Box } from '../interaction/transform'
 import type { OpenBoard } from '../openBoard'
 import { screenToWorld, type viewportMachine } from '../viewport'
+import { hoveredItem } from './connectorHit'
 import { edgeAtPoint, edgeIdAt } from './hit'
 import type { Point } from './paintScene'
 
@@ -22,8 +23,10 @@ export type PointerDeps = {
 export type PointerState = {
   /** The pointer over open canvas, in board pixels; null over a component, chrome or outside. */
   hover: () => Point | null
-  /** The connection line under the pointer, as a world segment. */
-  hoverEdge: () => { start: Point; end: Point } | null
+  /** The connection line under the pointer, as its world polyline. */
+  hoverEdge: () => readonly Point[] | null
+  /** The item whose anchor dots show: the one the pointer is near (#156). */
+  hoverItem: () => { id: string; box: Box } | null
   stop: () => void
 }
 
@@ -31,7 +34,8 @@ const OVER_SOMETHING = '[data-board-chrome], [data-node-id], [data-edge-chip]'
 
 export function trackPointer(host: HTMLElement, deps: PointerDeps): PointerState {
   let hover: Point | null = null
-  let hoverEdge: { start: Point; end: Point } | null = null
+  let hoverEdge: readonly Point[] | null = null
+  let hoverItem: { id: string; box: Box } | null = null
   const local = (event: MouseEvent) => {
     const rect = host.getBoundingClientRect()
     return { x: event.clientX - rect.left, y: event.clientY - rect.top }
@@ -40,11 +44,17 @@ export function trackPointer(host: HTMLElement, deps: PointerDeps): PointerState
     const { x, y } = local(event)
     return screenToWorld(deps.actor.getSnapshot().context.view, x, y)
   }
+  /** What the pointer is over: open canvas, a connection line, an item showing its anchor dots. */
+  const track = (event: PointerEvent, scale: number) => {
+    const touch = event.pointerType === 'touch'
+    const target = event.target instanceof Element ? event.target : null
+    hover = target?.closest(OVER_SOMETHING) || touch ? null : local(event)
+    hoverEdge = hover ? (edgeAtPoint(deps.board, world(event), scale)?.line ?? null) : null
+    hoverItem = target?.closest('[data-board-chrome]') || touch ? null : (hoveredItem(deps.board, world(event), scale) ?? null)
+  }
   const onMove = (event: PointerEvent) => {
-    const over = event.target instanceof Element && event.target.closest(OVER_SOMETHING)
-    hover = over || event.pointerType === 'touch' ? null : local(event)
     const scale = deps.actor.getSnapshot().context.view.scale
-    hoverEdge = hover ? (edgeAtPoint(deps.board, world(event), scale) ?? null) : null
+    track(event, scale)
     const target = deps.handles()
     const handle = target && event.pointerType !== 'touch' ? handleAt(target.box, world(event), scale) : undefined
     // The cursor a handle shows (board.css); kept through the resize, which captures the pointer.
@@ -56,6 +66,7 @@ export function trackPointer(host: HTMLElement, deps: PointerDeps): PointerState
     delete host.dataset.handle
     hover = null
     hoverEdge = null
+    hoverItem = null
     deps.changed()
   }
   const onEdgeClick = (event: MouseEvent) => {
@@ -73,6 +84,7 @@ export function trackPointer(host: HTMLElement, deps: PointerDeps): PointerState
   return {
     hover: () => hover,
     hoverEdge: () => hoverEdge,
+    hoverItem: () => hoverItem,
     stop() {
       host.removeEventListener('pointermove', onMove)
       host.removeEventListener('pointerleave', onLeave)

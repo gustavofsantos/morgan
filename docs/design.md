@@ -592,7 +592,8 @@ Give canvas elements stable accessible names or roles for people and agents. Use
   cursor. Dragging a handle resizes; the top and left handles move the item too. Shift keeps the
   ratio, Alt resizes from the centre, and the kind's minimum size always holds. A session has one
   size, so it has no handles.
-  Press precedence: handle, then the topmost item, then a connection (6 px), then the canvas.
+  Press precedence: handle, then a grip of the selected connector, then a DOM component or label chip,
+  then an anchor dot, then the topmost item, then a connection (6 px), then the canvas.
 - **Several items (#158):** one box around them with the same handles. Dragging any of them moves all;
   a handle scales the box, and every item's position and size scale with it (Shift keeps the ratio,
   Alt scales from the centre). A session among them keeps its size and its centre moves with the box.
@@ -617,6 +618,22 @@ Give canvas elements stable accessible names or roles for people and agents. Use
   (`#F0EAFB` / `#6D3FC7`); `fill` may also be `none`. Stroke width 1, 2 (default), 4 or 6; dash solid,
   dashed or dotted; opacity 0.1 to 1. A sticky defaults to yellow. Light only, like every token: a dark
   set is the same variables redefined.
+- **Connectors (#156):** any item can be an end, and an end can also be free (a board point). With the
+  Pointer, hovering an item shows four anchor dots 14 screen px outside its side middles (8 px circles,
+  `node-bg` fill, 1.5 px `accent` ring); dragging one draws a connector. With the Connection tool (C) a
+  drag from anywhere on an item draws one (its start takes the side facing the other end), and a drag
+  from empty canvas starts free. While dragging, the item under the pointer shows its dots with the
+  nearest side filled `accent`; a drop there binds to that side, a drop on empty canvas leaves a free end,
+  a drop on the start item or a press that never moved creates nothing. A new connector has an arrow at
+  its end and is selected. A selected connector is `accent` with round grips (10 px) on its ends and, for
+  an elbow, on its middle segment (a quarter along it when the label sits on the middle): drag an end to
+  rebind or free it, the elbow grip to move that segment, the label chip to slide it along the line;
+  double-click edits the label. Bound ends follow their items on the same frame as a move or resize.
+  Routing: straight, elbow (leaves and enters along the anchor's side, 20 px stubs, never through either
+  end item) or curved. Arrowheads per end: none, arrow (open), triangle, dot, diamond, sized from the
+  stroke. Stroke uses the shape palette's stroke colours, widths, dashes and opacity; a connector with no
+  stroke draws in `--node-connector`, 1.5 px, as connections always did. Ends on shapes sit on the
+  shape's outline. Controls for routing, arrowheads and stroke come with the style toolbar (#172).
 - **Selection chip (#158):** bottom-left (24, 24), the zoom chip's style (40 px, mono 12 px,
   `fg-muted`, tabular figures): `N items` for several, `W × H` in board px for one, live while
   resizing. Hidden with nothing selected and on an earlier version. It takes no pointer events.
@@ -783,6 +800,7 @@ The Composer stories under Session/SessionWorkspace use sample catalogs and loca
 | Screens/Home                               | Whiteboards home, tag tree               | M1.3      |
 | Board/Board                                | Board: docs, post-its, connections       | M1.1–M1.2 |
 | Board/Shapes                               | Each shape type, palette, styles, text   | M1.5      |
+| Board/Connectors                           | Routings, arrowheads, ends, labels, selected, dragging | M1.5 |
 | Screens/Knowledge                          | Knowledge library                        | M1.4      |
 | Session/SessionWorkspace, Session/QuitDialog | Agent workspace and quit warning       | M3        |
 | Session/SessionWorkspace (role stories)     | Librarian, Engineer and consultation    | M5 design |

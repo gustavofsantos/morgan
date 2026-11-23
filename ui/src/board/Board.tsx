@@ -174,7 +174,7 @@ export function Board({
       {...(readOnly ? {} : boardMouseHandlers({ machines, focus, menu, openFocus }))}
     >
       <div className="board__world">
-        <ConnectionLayer actor={connections} nodes={nodes} edges={edges} board={board} selectEdge={selectEdge} />
+        <ConnectionLayer actor={connections} view={view} board={board} selectEdge={selectEdge} />
       </div>
       <BoardIndex nodes={nodes} shapes={view.shapes} edges={edges} replicas={replicas} selectedIds={selectedIds} connections={connections} selectEdge={selectEdge} />
       {view.items.length === 0 && <p className="board__empty">Empty board. Press D for a document or N for a post-it.</p>}

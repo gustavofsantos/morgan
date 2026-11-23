@@ -1,10 +1,11 @@
 // The upper canvas, above the DOM components (#151): what follows the pointer. The selection's frame
 // and transform handles (#152), the marquee, the placement preview (the node a click would create) and
-// the connection under the pointer. Redrawn on pointer moves without touching the lower canvas.
+// the connection under the pointer, and connector grips and anchor dots (#156). Redrawn on pointer moves without touching the lower canvas.
 import type { SelectionFrame } from '../interaction/handles'
 import { CORNERS, HANDLE_SIZE, handlePoint } from '../interaction/transform'
 import { NODE_SIZES } from '../model'
 import { shapeSpec } from '../shapes'
+import { drawConnectorChrome, type ConnectorChrome } from './paintConnectorChrome'
 import { beginFrame, type Point } from './paintScene'
 import type { Theme } from './theme'
 import type { View } from './visibleNodes'
@@ -17,8 +18,10 @@ export type ChromeFrame = {
   marquee: { x: number; y: number; w: number; h: number } | null
   /** Where a click would place a node of this kind, in board pixels. */
   ghost: { kind: 'doc' | 'postit' | 'session'; at: Point } | null
-  /** The connection under the pointer, as a world segment. */
-  hoverEdge: { start: Point; end: Point } | null
+  /** The connection under the pointer, as its world polyline. */
+  hoverEdge: readonly Point[] | null
+  /** The selected connector's grips and the anchor dots in view (#156). */
+  connector: ConnectorChrome
   /** The box around the selection, with handles for one resizable item. */
   selection: SelectionFrame | null
   /** The shape the Shape tool would place, or is drawing (#155), in world coordinates. */
@@ -58,8 +61,8 @@ function drawHoverEdge(ctx: CanvasRenderingContext2D, frame: ChromeFrame) {
   const { hoverEdge, view, theme } = frame
   if (!hoverEdge) return
   ctx.beginPath()
-  ctx.moveTo(hoverEdge.start.x, hoverEdge.start.y)
-  ctx.lineTo(hoverEdge.end.x, hoverEdge.end.y)
+  ctx.moveTo(hoverEdge[0].x, hoverEdge[0].y)
+  for (const point of hoverEdge.slice(1)) ctx.lineTo(point.x, point.y)
   ctx.lineWidth = Math.max(1.5, 1 / view.scale)
   ctx.strokeStyle = theme.accent
   ctx.stroke()
@@ -109,6 +112,7 @@ export function paintChrome(ctx: CanvasRenderingContext2D, frame: ChromeFrame) {
   drawSelection(ctx, frame)
   drawMarquee(ctx, frame)
   drawHoverEdge(ctx, frame)
+  drawConnectorChrome(ctx, frame.connector, { scale: frame.view.scale, theme: frame.theme })
   drawOutline(ctx, frame)
   drawGhost(ctx, frame)
 }

@@ -10,7 +10,8 @@ import type { Keys, ToolEvent, ToolPoint } from './contract'
 import { handleTarget, selectionFacts } from './handles'
 import { routePress, type ToolName } from './route'
 import { shapeTool } from './shapeTool'
-import { connectionTool, handTool, nudgeFor, placeTool, pointerTool } from './tools'
+import { connectorTool } from './connectorTool'
+import { handTool, nudgeFor, placeTool, pointerTool } from './tools'
 
 const SECONDARY = 2
 
@@ -36,10 +37,14 @@ function startTools({ actor, selection, connections, board }: Machines) {
     pointer: createActor(pointerTool, { input: { selection, board } }).start(),
     hand: createActor(handTool, { input: { viewport: actor } }).start(),
     place: createActor(placeTool, { input: { viewport: actor } }).start(),
-    connection: createActor(connectionTool, { input: { connections, selection } }).start(),
+    connection: createActor(connectorTool, { input: { connections, selection, viewport: actor, board } }).start(),
     shape: createActor(shapeTool, { input: { viewport: actor } }).start(),
   }
 }
+
+/** Presses captured on their own element, to keep its native click and double-click: an item, a label chip. */
+const keepsTarget = (name: ToolName, hit: Hit) =>
+  ((name === 'pointer' || name === 'connection') && hit.kind === 'node') || (hit.kind === 'connector' && hit.part === 'label')
 
 export function bindTools(host: HTMLElement, machines: Machines): ToolRouter {
   const { actor, selection, board } = machines
@@ -52,10 +57,15 @@ export function bindTools(host: HTMLElement, machines: Machines): ToolRouter {
     const screen = { x: event.clientX - rect.left, y: event.clientY - rect.top }
     return { screen, world: screenToWorld(actor.getSnapshot().context.view, screen.x, screen.y) }
   }
-  const hitFor = (target: Element, world: ToolPoint['world']): Hit => hitAt({
-    board, target, point: world, scale: actor.getSnapshot().context.view.scale,
-    handles: handleTarget(board.view.getSnapshot(), selectionFacts(actor, selection, board)),
-  })
+  const hitFor = (target: Element, world: ToolPoint['world']): Hit => {
+    const { view, tool } = actor.getSnapshot().context
+    return hitAt({
+      board, target, point: world, scale: view.scale,
+      handles: handleTarget(board.view.getSnapshot(), selectionFacts(actor, selection, board)),
+      connector: tool === 'pointer' ? machines.connections.getSnapshot().context.selectedId : null,
+      anchors: tool === 'pointer' || tool === 'connection',
+    })
+  }
 
   const onPointerDown = (event: PointerEvent) => {
     // Toolbar and chips are app chrome, not canvas: their presses go to no tool.
@@ -72,7 +82,7 @@ export function bindTools(host: HTMLElement, machines: Machines): ToolRouter {
     if (!name) return
     send(name, { type: 'tool.down', at, hit, keys: keysOf(event) })
     // Capture on the pressed item's element to keep its native click and double-click targets.
-    const element = (name === 'pointer' || name === 'connection') && hit.kind === 'node' ? event.target : host
+    const element = keepsTarget(name, hit) ? event.target : host
     active = { name, pointerId: event.pointerId, element }
     element.setPointerCapture(event.pointerId)
     if (name === 'hand') event.preventDefault()

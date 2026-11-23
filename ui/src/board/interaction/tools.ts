@@ -1,9 +1,8 @@
 // The board's tools as machines on the shared contract (contract.ts, #152). Each takes the actors it
 // drives as input: Pointer drives the selection machine, Hand the viewport, placement the viewport's
-// placement, Connection the connections machine. The router picks one per press (route.ts).
+// placement. The Connection tool is connectorTool.ts. The router picks one per press (route.ts).
 import { assign, setup, type ActorRefFrom } from 'xstate'
 import type { BoardView } from '../boardView'
-import type { connectionsMachine } from '../connections'
 import type { OpenBoard } from '../openBoard'
 import type { Hit } from '../render/hit'
 import type { selectionMachine } from '../selection'
@@ -12,7 +11,6 @@ import { CLICK_SLOP, movedPast, type ToolEvent, type ToolPoint } from './contrac
 
 type Selection = ActorRefFrom<typeof selectionMachine>
 type Viewport = ActorRefFrom<typeof viewportMachine>
-type Connections = ActorRefFrom<typeof connectionsMachine>
 
 const ARROWS: Record<string, { x: number; y: number }> = {
   ArrowLeft: { x: -1, y: 0 },
@@ -124,32 +122,5 @@ export const placeTool = setup({
         'tool.cancel': 'idle',
       },
     },
-  },
-})
-
-const nodeOf = (hit: Hit) => (hit.kind === 'node' || hit.kind === 'handle' ? hit.id : null)
-
-/** Connection: press on an item, drag, release on another to connect them. */
-export const connectionTool = setup({
-  types: {
-    context: {} as { connections: Connections; selection: Selection },
-    input: {} as { connections: Connections; selection: Selection },
-    events: {} as ToolEvent,
-  },
-}).createMachine({
-  id: 'connectionTool',
-  context: ({ input }) => input,
-  on: {
-    'tool.down': {
-      actions: ({ context, event }) => {
-        const id = nodeOf(event.hit)
-        if (!id) return
-        context.selection.send({ type: 'CLEAR_NODES' })
-        context.connections.send({ type: 'START', id, point: event.at.world })
-      },
-    },
-    'tool.move': { actions: ({ context, event }) => context.connections.send({ type: 'MOVE', point: event.at.world }) },
-    'tool.up': { actions: ({ context, event }) => context.connections.send({ type: 'DROP', id: nodeOf(event.hit) }) },
-    'tool.cancel': { actions: ({ context }) => context.connections.send({ type: 'CANCEL' }) },
   },
 })

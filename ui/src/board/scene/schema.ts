@@ -7,7 +7,8 @@ const COMMON = ['type', 'x', 'y', 'w', 'h', 'rotation', 'z', 'parent', 'locked',
 const FIELDS = new Map<string, ReadonlySet<string>>([
   ['board', new Set(['type', 'title', 'pinned', 'archived_at', 'tag_ids'])],
   ['node', new Set([...COMMON, 'kind', 'content_id', 'mode', 'minimized_size', 'expanded_size'])],
-  ['connector', new Set([...COMMON, 'from', 'to', 'label', 'style'])],
+  // Connectors v2 (#156): anchors live inside `from` and `to`; connectors/spec.ts reads the rest.
+  ['connector', new Set([...COMMON, 'from', 'to', 'label', 'style', 'routing', 'arrows', 'label_at', 'bend'])],
   // `shape` is the type (shapes.ts), `text` its plain text, `style` its palette choices (#155).
   ['shape', new Set([...COMMON, 'shape', 'text', 'style'])],
   // Their own issues add fields here (#157 text, #163 frame, #159 group).

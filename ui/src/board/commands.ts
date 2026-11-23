@@ -1,8 +1,9 @@
 import { createSession } from '../session/sessionCore'
 import { archiveCommand, enterCommand, historyCommand, renameCommand, selectAllCommand, type BoardState, type Command, type KeyFacts } from './commandRules'
 import {
-  archive, createConnection, createNode, createSessionNode, createShape, followNotes, moveNodes, nudgeNodes, promotePostit, resizeNodes, restore, toggleNodeMode,
+  archive, createConnection, createNode, createSessionNode, createShape, followNotes, moveNodes, nudgeNodes, promotePostit, resizeNodes, restore, toggleNodeMode, updateConnector,
 } from './boardEdits'
+import { NEW_CONNECTOR_ARROWS } from './connectors/spec'
 import type { MenuAction } from './contextMenuMachine'
 import type { Machines } from './gestures'
 import { bindPreview } from './interaction/preview'
@@ -37,7 +38,11 @@ export function bindPlacement({ actor, selection, connections, board }: Machines
   const stopPreview = bindPreview(selection, board)
   const move = selection.on('moveNodes', ({ ids, delta }) => moveNodes(board, ids, delta))
   const nudge = selection.on('nudgeNodes', ({ ids, delta }) => nudgeNodes(board, ids, delta))
-  const connect = connections.on('createConnection', ({ from, to }) => void createConnection(board, from, to))
+  const connect = connections.on('createConnection', ({ from, to }) => {
+    const id = createConnection(board, { from, to }, NEW_CONNECTOR_ARROWS)
+    if (id) connections.send({ type: 'SELECT', id })
+  })
+  const reconnect = connections.on('updateConnector', ({ id, set }) => updateConnector(board, id, set))
   const resize = selection.on('resizeNodes', ({ items }) => resizeNodes(board, items))
   const space = actor.on('spaceTap', () => {
     const snapshot = selection.getSnapshot()
@@ -47,6 +52,7 @@ export function bindPlacement({ actor, selection, connections, board }: Machines
   return () => {
     stopPreview()
     connect.unsubscribe()
+    reconnect.unsubscribe()
     create.unsubscribe()
     shape.unsubscribe()
     move.unsubscribe()

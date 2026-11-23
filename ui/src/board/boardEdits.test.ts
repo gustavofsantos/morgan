@@ -2,7 +2,7 @@ import * as A from '@automerge/automerge/slim'
 import { automergeWasmBase64 } from '@automerge/automerge/automerge.wasm.base64'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  archive, createConnection, createNode, createSessionNode, followNotes, labelConnection, moveNodes, placeContents, promotePostit,
+  archive, createConnection, createNode, createSessionNode, followNotes, labelConnection, updateConnector, moveNodes, placeContents, promotePostit,
   nudgeNodes, resizeNode, resizeNodes, restore, toggleNodeMode,
 } from './boardEdits'
 import { contentKind, scalar, type ContentDoc } from './content'
@@ -146,15 +146,30 @@ describe('creating', () => {
   it('connects two nodes, labels the connection and clears the label', () => {
     const { board } = loaded()
     const doc = createNode(board, 'doc', { x: 0, y: 0 })
-    expect(createConnection(board, 'n1', 'n1')).toBeUndefined()
-    expect(createConnection(board, 'n1', 'missing')).toBeUndefined()
-    const id = createConnection(board, 'n1', doc)!
+    expect(createConnection(board, { from: 'n1', to: 'n1' })).toBeUndefined()
+    expect(createConnection(board, { from: 'n1', to: 'missing' })).toBeUndefined()
+    const id = createConnection(board, { from: 'n1', to: doc })!
     labelConnection(board, id, 'feeds')
-    expect(edges(board)).toEqual([{ id, from: 'n1', to: doc, label: 'feeds' }])
+    expect(edges(board)).toMatchObject([{ id, from: 'n1', to: doc, label: 'feeds', routing: 'straight', arrows: { from: 'none', to: 'none' } }])
     labelConnection(board, id, '')
     expect(board.scene.get(id)?.fields.label).toBeUndefined()
     labelConnection(board, 'n1', 'not a connector')
     expect(board.scene.get('n1')?.fields.label).toBeUndefined()
+  })
+
+  it('connects an item side to a free point with an arrow, then rebinds, bends and slides the label (#156)', () => {
+    const { board } = loaded()
+    const doc = createNode(board, 'doc', { x: 400, y: 0 })
+    const id = createConnection(board, { from: { id: 'n1', anchor: 'right' }, to: { x: 300, y: 40 } }, { to: 'arrow' })!
+    expect(board.scene.get(id)?.fields).toMatchObject({ from: { id: 'n1', anchor: 'right' }, to: { x: 300, y: 40 }, arrows: { to: 'arrow' } })
+    expect(edges(board)).toMatchObject([{ id, from: 'n1', to: null, arrows: { to: 'arrow' } }])
+    updateConnector(board, id, { to: { id: doc, anchor: 'left' }, bend: 12, label_at: 0.25 })
+    expect(edges(board)).toMatchObject([{ id, from: 'n1', to: doc, bend: 12, labelAt: 0.25, ends: { to: { id: doc, anchor: 'left' } } }])
+    board.scene.undo()
+    expect(edges(board)).toMatchObject([{ to: null, bend: 0, labelAt: 0.5 }])
+    updateConnector(board, 'n1', { bend: 3 })
+    expect(board.scene.get('n1')?.fields.bend).toBeUndefined()
+    expect(createConnection(board, { from: { x: 0, y: 0 }, to: { id: 'missing' } })).toBeUndefined()
   })
 
   it('moves the selected nodes in one batch and skips ids that are gone', () => {
@@ -173,7 +188,7 @@ describe('removing and restoring', () => {
   it('deleting a note archives its node, connections and content, and restore puts back exactly that', () => {
     const { board, contentId } = loaded()
     const doc = createNode(board, 'doc', { x: 0, y: 0 })
-    createConnection(board, 'n1', doc)
+    createConnection(board, { from: 'n1', to: doc })
     const noteArchived = () => board.replicas.snapshot().contents.get(contentId)?.archived_at
 
     const removal = archive(board, ['n1'], [])
@@ -208,7 +223,7 @@ describe('removing and restoring', () => {
   it('removes a connection alone', () => {
     const { board } = loaded()
     const doc = createNode(board, 'doc', { x: 0, y: 0 })
-    const id = createConnection(board, 'n1', doc)!
+    const id = createConnection(board, { from: 'n1', to: doc })!
     expect(archive(board, [], [id])).toEqual({ nodes: [], connections: [id], notes: [] })
     expect(edges(board)).toEqual([])
   })

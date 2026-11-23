@@ -7,7 +7,9 @@ import { createSceneStore } from '../scene/store'
 import type { RecordSnapshot } from '../scene/types'
 import { edgeAtPoint, edgeIdAt, hitAt, nodeAtPoint, nodeIdAt } from './hit'
 import { isOverview } from './lod'
+import { DRAFT_ID, frameLayouts } from '../connectors/layout'
 import { paintChrome, type ChromeFrame } from './paintChrome'
+import { NO_CONNECTOR_CHROME } from './paintConnectorChrome'
 import { paintScene, type SceneFrame } from './paintScene'
 import { readTheme } from './theme'
 import { sameVisible, visibleIds } from './visibleNodes'
@@ -85,7 +87,8 @@ describe('lower canvas', () => {
     editing: null,
     selectedEdge: null,
     preview: () => undefined,
-    draft: null,
+    connectors: frameLayouts(board.view.getSnapshot(), { preview: () => undefined, drag: null }),
+    dragging: null,
     theme,
     ...patch,
   })
@@ -100,7 +103,7 @@ describe('lower canvas', () => {
   it('draws an item of a kind from a newer build as one neutral card, without bars (#153)', () => {
     const { ctx, calls } = recordingContext()
     const teaser = { id: 't1', kind: 'video', contentId: 'v-teaser', x: 0, y: 400, w: 240, h: 160, mode: 'minimized' as const, z: 'z0' }
-    paintScene(ctx, frame({ nodes: [teaser], inView: new Set(['t1']), previews: new Set(['t1']), edges: [] }))
+    paintScene(ctx, frame({ nodes: [teaser], inView: new Set(['t1']), previews: new Set(['t1']), connectors: [] }))
     expect(count(calls, 'roundRect')).toBe(1)
     expect(calls).not.toContain('rect')
   })
@@ -109,32 +112,34 @@ describe('lower canvas', () => {
     paintScene(ctx, frame({ view: { x: 0, y: 0, scale: 1 }, previews: new Set(), selectedEdge: 'e1' }))
     expect(count(calls, 'roundRect')).toBe(0)
     expect(count(calls, 'lineTo')).toBe(1)
-    expect(count(calls, 'stroke')).toBe(2) // the plain path (empty) and the accent path
+    expect(count(calls, 'stroke')).toBe(1) // one path per ink: here only the accent one
   })
-  it('applies a drag, a resize and the draft line, and rings selected previews', () => {
+  it('applies a drag, a resize and the draft connector with its arrow, and rings selected previews', () => {
     const { ctx, calls } = recordingContext()
+    const preview = (id: string) => ({ n1: { x: 10, y: 0, w: 290, h: 230 }, n2: { x: 400, y: 0, w: 300, h: 300 } } as Record<string, { x: number; y: number; w: number; h: number }>)[id]
+    const drag = { kind: 'new' as const, from: { id: 'n1' }, to: { x: 900, y: 900 }, target: null, moved: true }
     paintScene(ctx, frame({
       view: { x: 0, y: 0, scale: 0.1 },
       inView: new Set(['n1']),
       previews: new Set(['n1', 'n2']),
       selected: new Set(['n1']),
-      preview: (id) => ({ n1: { x: 10, y: 0, w: 290, h: 230 }, n2: { x: 400, y: 0, w: 300, h: 300 } } as Record<string, { x: number; y: number; w: number; h: number }>)[id],
-      draft: { from: 'n1', point: { x: 900, y: 900 } },
+      preview,
+      connectors: frameLayouts(board.view.getSnapshot(), { preview, drag }),
+      dragging: DRAFT_ID,
     }))
     expect(count(calls, 'roundRect')).toBe(3) // the two previews, then the checklist's selection ring
-    expect(count(calls, 'setLineDash')).toBe(2) // the draft's dash, then back to solid
+    expect(count(calls, 'lineTo')).toBe(4) // the connection, the draft, and the draft's open arrowhead (two strokes)
     expect(calls).not.toContain('rect') // too small for bars
   })
   it('skips a draft whose source is gone', () => {
-    const { ctx, calls } = recordingContext()
-    paintScene(ctx, frame({ draft: { from: 'missing', point: { x: 1, y: 1 } } }))
-    expect(calls).not.toContain('setLineDash')
+    const drag = { kind: 'new' as const, from: { id: 'missing' }, to: { x: 1, y: 1 }, target: null, moved: true }
+    expect(frameLayouts(board.view.getSnapshot(), { preview: () => undefined, drag }).map((layout) => layout.connection.id)).toEqual(['e1'])
   })
 })
 
 describe('upper canvas', () => {
   const frame = (patch: Partial<ChromeFrame> = {}): ChromeFrame => ({
-    view: { x: 0, y: 0, scale: 1 }, dpr: 2, theme, marquee: null, ghost: null, hoverEdge: null, selection: null, outline: null, ...patch,
+    view: { x: 0, y: 0, scale: 1 }, dpr: 2, theme, marquee: null, ghost: null, hoverEdge: null, selection: null, outline: null, connector: NO_CONNECTOR_CHROME, ...patch,
   })
   it('draws the Shape tool’s outline dashed, in the shape’s own outline', () => {
     const { ctx, calls } = recordingContext()
@@ -150,7 +155,7 @@ describe('upper canvas', () => {
     const { ctx, calls } = recordingContext()
     paintChrome(ctx, frame({
       marquee: { x: 0, y: 0, w: 100, h: 50 },
-      hoverEdge: { start: { x: 0, y: 0 }, end: { x: 10, y: 10 } },
+      hoverEdge: [{ x: 0, y: 0 }, { x: 10, y: 10 }],
       ghost: { kind: 'postit', at: { x: 200, y: 150 } },
     }))
     expect(calls).toEqual(expect.arrayContaining(['fillRect', 'strokeRect', 'lineTo', 'roundRect', 'setLineDash']))
@@ -206,7 +211,7 @@ describe('hit-testing without DOM components', () => {
   it('finds a connection line within a few screen pixels, or its label chip', () => {
     const line = edgeAtPoint(board, { x: 0, y: 0 }, 100)
     expect(line).toBeUndefined()
-    const { start, end } = edgeAtPoint(board, { x: 345, y: 95 }, 0.01)!
+    const [start, end] = edgeAtPoint(board, { x: 345, y: 95 }, 0.01)!.line
     const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
     expect(edgeAtPoint(board, middle, 1)?.id).toBe('e1')
     expect(edgeAtPoint(board, { x: middle.x, y: middle.y + 40 }, 1)).toBeUndefined()
@@ -224,7 +229,7 @@ describe('hit-testing without DOM components', () => {
     const handles = { id: 'n1', box: { x: 0, y: 0, w: 290, h: 230 } }
     expect(hitAt({ board, target: body, point: { x: 289, y: 229 }, scale: 1, handles })).toEqual({ kind: 'handle', id: 'n1', handle: 'se' })
     expect(hitAt({ board, target: body, point: { x: 150, y: 120 }, scale: 1, handles })).toEqual({ kind: 'node', id: 'n4' })
-    const { start, end } = edgeAtPoint(board, { x: 345, y: 95 }, 0.01)!
+    const [start, end] = edgeAtPoint(board, { x: 345, y: 95 }, 0.01)!.line
     const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
     expect(hitAt({ board, target: body, point: middle, scale: 1 })).toEqual({ kind: 'edge', id: 'e1' })
     expect(hitAt({ board, target: body, point: { x: 3000, y: 3000 }, scale: 1 })).toEqual({ kind: 'canvas' })

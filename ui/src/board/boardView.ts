@@ -35,11 +35,12 @@ function buildView(scene: SceneStore, boardId: string, caches: Caches): BoardVie
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const itemsById = new Map<string, BoardNode>([...byId, ...shapes.map((shape): [string, BoardNode] => [shape.id, shape])])
   const title = scene.get(boardId)?.fields.title
+  const items = shapes.length === 0 ? nodes : [...nodes, ...shapes].toSorted(byDrawingOrder)
   return {
     nodes,
     shapes,
-    items: shapes.length === 0 ? nodes : [...nodes, ...shapes].toSorted(byDrawingOrder),
-    edges: sceneConnections(records, nodes),
+    items,
+    edges: sceneConnections(records, items),
     title: typeof title === 'string' ? title : '',
     node: (id) => byId.get(id),
     item: (id) => itemsById.get(id),

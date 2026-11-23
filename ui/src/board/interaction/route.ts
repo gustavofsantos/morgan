@@ -13,7 +13,9 @@ export type PressFacts = { tool: Tool; hit: Hit; button: number; spaceHeld: bool
 function primaryRoute(tool: Tool, hit: Hit): ToolName | null {
   switch (tool) {
     case 'pointer':
-      // A connection's click and double-click go to the canvas pointer (render/pointer.ts).
+      // A connection's click and double-click go to the canvas pointer (render/pointer.ts); an anchor
+      // dot or a selected connector's grip starts a connector drag (#156).
+      if (hit.kind === 'anchor' || hit.kind === 'connector') return 'connection'
       return hit.kind === 'edge' ? null : 'pointer'
     case 'hand':
       return 'hand'
@@ -21,7 +23,8 @@ function primaryRoute(tool: Tool, hit: Hit): ToolName | null {
       // Drawing starts anywhere, over items too (#155).
       return 'shape'
     case 'connection':
-      return hit.kind === 'node' || hit.kind === 'handle' ? 'connection' : null
+      // From any item, an anchor dot, or empty canvas (a free start) (#156).
+      return hit.kind === 'edge' ? null : 'connection'
     case 'comment':
       // Clicks pick a target (boardMouse.ts); a drag on empty board pans (docs/design.md, "Comment Tool").
       return hit.kind === 'canvas' ? 'hand' : null

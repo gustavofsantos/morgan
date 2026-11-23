@@ -39,7 +39,7 @@ const ShapeItem = memo(function ShapeItem({ shape, selected }: { shape: BoardSha
   )
 })
 
-type EdgeProps = { edge: BoardConnection; names: (id: string) => string; selected: boolean; selectEdge: (id: string, edit: boolean) => void }
+type EdgeProps = { edge: BoardConnection; names: (id: string | null) => string; selected: boolean; selectEdge: (id: string, edit: boolean) => void }
 
 function EdgeItem({ edge, names, selected, selectEdge }: EdgeProps) {
   return (
@@ -47,8 +47,9 @@ function EdgeItem({ edge, names, selected, selectEdge }: EdgeProps) {
       <button
         type="button"
         data-edge-item={edge.id}
-        data-from={edge.from}
-        data-to={edge.to}
+        data-from={edge.from ?? undefined}
+        data-to={edge.to ?? undefined}
+        data-routing={edge.routing}
         aria-label={edge.label || `Connection from ${names(edge.from)} to ${names(edge.to)}`}
         aria-pressed={selected}
         onClick={() => selectEdge(edge.id, false)}
@@ -79,8 +80,12 @@ type Props = {
 export function BoardIndex({ nodes, shapes, edges, replicas, selectedIds, connections, selectEdge }: Props) {
   const selectedEdge = useSelector(connections, ({ context }) => context.selectedId)
   const byId = new Map(nodes.map((node) => [node.id, node]))
-  const names = (id: string) => {
+  const shapesById = new Map(shapes.map((shape) => [shape.id, shape]))
+  const names = (id: string | null) => {
+    if (id === null) return 'a point'
     const node = byId.get(id)
+    const shape = shapesById.get(id)
+    if (shape) return shapeLabel(shape)
     return node ? nodeLabel(node, replicas.snapshot().contents.get(node.contentId)) : 'a removed item'
   }
   return (

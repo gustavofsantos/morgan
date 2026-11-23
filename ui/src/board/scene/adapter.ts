@@ -1,6 +1,8 @@
 // Derives the DOM board's nodes and connections (model.ts) from scene records. Archived or malformed
-// entries are skipped, not fatal, and a connector counts only between two visible nodes.
+// entries are skipped, not fatal, and a connector shows only while every item it is bound to is
+// visible (a free end needs nothing).
 import { isOrderKey } from '../fractional'
+import { connectionOf } from '../connectors/spec'
 import type { BoardConnection, BoardNode, BoardShape, NodeMode } from '../model'
 import { resolveStyle } from '../shapePalette'
 import type { SceneRecord } from './types'
@@ -9,12 +11,6 @@ const isNumber = (value: unknown): value is number => typeof value === 'number' 
 // Any kind is kept: one this build does not know is drawn as a placeholder (components/registry.ts).
 const isKind = (value: unknown): value is string => typeof value === 'string' && value !== ''
 const isMode = (value: unknown): value is NodeMode => value === 'minimized' || value === 'expanded'
-
-/** The id of a connector end: `{ id }` for an item, nothing for a free end (`{ x, y }`). */
-function endId(end: unknown): string | undefined {
-  if (typeof end !== 'object' || end === null || !('id' in end)) return undefined
-  return typeof end.id === 'string' ? end.id : undefined
-}
 
 function nodeOf(record: SceneRecord): BoardNode | undefined {
   const f = record.fields
@@ -77,17 +73,16 @@ export function sceneNodes(records: readonly SceneRecord[], cache?: NodeCache): 
   return records.flatMap((record) => cachedNode(record, cache) ?? []).toSorted(byDrawingOrder)
 }
 
-/** The connectors between two of `nodes`. */
-export function sceneConnections(records: readonly SceneRecord[], nodes: readonly BoardNode[]): BoardConnection[] {
-  const visible = new Set(nodes.map((node) => node.id))
+/** The connectors whose bound ends are all among `items` (nodes, shapes, text). */
+export function sceneConnections(records: readonly SceneRecord[], items: readonly BoardNode[]): BoardConnection[] {
+  const visible = new Set(items.map((item) => item.id))
+  const shown = (id: string | null) => id === null || visible.has(id)
   const connections: BoardConnection[] = []
   for (const record of records) {
-    const f = record.fields
-    if (record.type !== 'connector' || f.archived_at != null) continue
-    const from = endId(f.from)
-    const to = endId(f.to)
-    if (!from || !to || from === to || !visible.has(from) || !visible.has(to)) continue
-    connections.push({ id: record.id, from, to, label: typeof f.label === 'string' ? f.label : '' })
+    if (record.type !== 'connector' || record.fields.archived_at != null) continue
+    const connection = connectionOf(record.id, record.fields)
+    if (!connection || (connection.from !== null && connection.from === connection.to)) continue
+    if (shown(connection.from) && shown(connection.to)) connections.push(connection)
   }
   return connections
 }

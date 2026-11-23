@@ -1,5 +1,6 @@
 // The board edits as scene store patches (docs/data-model.md, "Board op log", Contract): pure
 // functions from what is on the board to the fields a batch sets. `null` unsets a field.
+import { endField, type ConnectorEnd } from './connectors/spec'
 import { componentOf } from './components/registry'
 import { NODE_SIZES, nodeModeSize, type BoardNode, type NodeKind, type NodeMode, type NodeSize } from './model'
 import type { Patch, SceneRecord } from './scene/types'
@@ -19,13 +20,19 @@ export function placementPatch({ id, kind, contentId, x, y, z, createdAt }: Plac
   }
 }
 
-/** A new connector between two nodes, bound by id. */
-export function connectorPatch(connector: { id: string; from: string; to: string; createdAt: number }): Patch {
-  return {
-    recordId: connector.id,
-    recordType: 'connector',
-    set: { from: { id: connector.from }, to: { id: connector.to }, created_at: connector.createdAt },
-  }
+type NewConnector = { id: string; from: ConnectorEnd; to: ConnectorEnd; createdAt: number; arrows?: Record<string, string> | undefined }
+
+/** A new connector: each end bound to an item (with its anchor, if any) or free at a point (#156). */
+export function connectorPatch(connector: NewConnector): Patch {
+  const set: Record<string, unknown> = { from: endField(connector.from), to: endField(connector.to), created_at: connector.createdAt }
+  if (connector.arrows) set.arrows = connector.arrows
+  return { recordId: connector.id, recordType: 'connector', set }
+}
+
+/** Fields set on a connector: an end (rebound or freed), `bend`, `label_at`, routing, arrows. */
+export function connectorUpdatePatch(id: string, set: Record<string, unknown>): Patch {
+  const fields = Object.fromEntries(Object.entries(set).map(([field, value]) => [field, field === 'from' || field === 'to' ? endField(value as ConnectorEnd) : value]))
+  return { recordId: id, recordType: 'connector', set: fields }
 }
 
 /** A connector's label; an empty label unsets it. */

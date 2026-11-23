@@ -21,7 +21,7 @@ describe('board view', () => {
     const first = view.getSnapshot()
     expect(first.title).toBe('Summer sale launch')
     expect(first.nodes.map((node) => node.id)).toEqual(['n1', 'n2'])
-    expect(first.edges).toEqual([{ id: 'e1', from: 'n1', to: 'n2', label: 'feeds' }])
+    expect(first.edges).toMatchObject([{ id: 'e1', from: 'n1', to: 'n2', label: 'feeds' }])
     expect(first.node('n2')?.contentId).toBe('c-returns')
     expect(view.getSnapshot()).toBe(first)
   })

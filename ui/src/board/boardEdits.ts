@@ -2,11 +2,12 @@
 // it creates or archives. Board records change only through `scene.applyLocal`; content docs stay
 // Automerge replicas.
 import type { ContentKind } from './content'
+import { isBound, type ConnectorEnd } from './connectors/spec'
 import { keyBetween } from './fractional'
 import { stackKey, type NodeMode, type NodeSize } from './model'
 import type { OpenBoard } from './openBoard'
 import {
-  archivePatches, connectorPatch, kindPatches, labelPatch, movePatches, placementPatch, resizePatch, shapeBoxPatch, shapePlacementPatch, shapeTextPatch, toggleModePatch,
+  archivePatches, connectorPatch, connectorUpdatePatch, kindPatches, labelPatch, movePatches, placementPatch, resizePatch, shapeBoxPatch, shapePlacementPatch, shapeTextPatch, toggleModePatch,
 } from './boardPatches'
 import type { Patch, SceneRecord } from './scene/types'
 import { uuidv7 } from './uuid'
@@ -59,13 +60,27 @@ export function setShapeText(board: Board, id: string, text: string): void {
   if (patch) board.scene.applyLocal([patch])
 }
 
-/** Connects two nodes on the board. Returns the connector id, or undefined when they cannot be connected. */
-export function createConnection(board: Board, from: string, to: string): string | undefined {
+type End = string | ConnectorEnd
+
+/**
+ * Connects two ends (#156): an item id, an item with an anchor, or a free point. Returns the connector
+ * id, or undefined when an end names an item not on the board, or both name the same item.
+ */
+export function createConnection(board: Board, ends: { from: End; to: End }, arrows?: Record<string, string>): string | undefined {
   const view = board.view.getSnapshot()
-  if (from === to || !view.node(from) || !view.node(to)) return undefined
+  const from = typeof ends.from === 'string' ? { id: ends.from } : ends.from
+  const to = typeof ends.to === 'string' ? { id: ends.to } : ends.to
+  const onBoard = (end: ConnectorEnd) => !isBound(end) || view.item(end.id) !== undefined
+  if (!onBoard(from) || !onBoard(to) || (isBound(from) && isBound(to) && from.id === to.id)) return undefined
   const id = uuidv7()
-  board.scene.applyLocal([connectorPatch({ id, from, to, createdAt: Date.now() })])
+  board.scene.applyLocal([connectorPatch({ id, from, to, createdAt: Date.now(), arrows })])
   return id
+}
+
+/** Sets fields on a connector in one batch: rebinds or frees an end, moves its elbow or label. */
+export function updateConnector(board: Board, id: string, set: Record<string, unknown>): void {
+  if (board.scene.get(id)?.type !== 'connector') return
+  board.scene.applyLocal([connectorUpdatePatch(id, set)])
 }
 
 export function labelConnection(board: Board, id: string, label: string): void {

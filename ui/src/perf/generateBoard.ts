@@ -62,7 +62,7 @@ export function generateBoard(nodes = 500, connections = 300, seed = 1): Generat
 export function loadGeneratedBoard(board: Board, plan: GeneratedBoard): { nodes: string[]; connections: string[] } {
   const nodeIds = placeContents(board, plan.nodes)
   const createdAt = Date.now()
-  const connectors = plan.connections.map(({ from, to }) => connectorPatch({ id: uuidv7(createdAt), from: nodeIds[from], to: nodeIds[to], createdAt }))
+  const connectors = plan.connections.map(({ from, to }) => connectorPatch({ id: uuidv7(createdAt), from: { id: nodeIds[from] }, to: { id: nodeIds[to] }, createdAt }))
   board.scene.applyLocal(connectors)
   return { nodes: nodeIds, connections: connectors.map((patch) => patch.recordId) }
 }

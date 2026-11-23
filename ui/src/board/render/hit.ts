@@ -1,10 +1,11 @@
 // Which component is under the pointer. A mounted component answers through the DOM; when it is drawn
 // on the canvas (zoomed out) there is no element, so the scene's spatial index answers instead.
-import { connectionGeometry } from '../connections'
+import type { Side } from '../connectors/spec'
 import type { BoardNode, BoardShape } from '../model'
 import type { OpenBoard } from '../openBoard'
 import { handleAt, type Box, type Handle } from '../interaction/transform'
 import { onShape } from '../shapes'
+import { anchorAt, boardLayouts, gripAt, lineAt, type ConnectorPart } from './connectorHit'
 
 /** Which items can be hit; locked items (#162) and frames (#163) plug in here. */
 export type HitFilter = (id: string) => boolean
@@ -32,30 +33,10 @@ export function nodeIdAt(target: Element, point: { x: number; y: number }, board
   return nodeAtPoint(board, point)?.id
 }
 
-/** Screen pixels around a connection line that still count as on it. */
-const EDGE_TOLERANCE = 6
-
-function distanceToSegment(p: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }) {
-  const dx = b.x - a.x
-  const dy = b.y - a.y
-  const length = dx * dx + dy * dy
-  const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / length))
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
-}
-
 /** The connection whose line passes within a few screen pixels of the world point, nearest first. */
 export function edgeAtPoint(board: OpenBoard, point: { x: number; y: number }, scale: number) {
-  const view = board.view.getSnapshot()
-  let best: { id: string; start: { x: number; y: number }; end: { x: number; y: number }; distance: number } | undefined
-  for (const edge of view.edges) {
-    const from = view.node(edge.from)
-    const to = view.node(edge.to)
-    if (!from || !to) continue
-    const { start, end } = connectionGeometry(from, to)
-    const distance = distanceToSegment(point, start, end)
-    if (distance * scale <= EDGE_TOLERANCE && (!best || distance < best.distance)) best = { id: edge.id, start, end, distance }
-  }
-  return best
+  const layout = lineAt(boardLayouts(board), point, scale)
+  return layout && { id: layout.connection.id, line: layout.line }
 }
 
 /** The connection under `target`: its label chip in the DOM, or its line on the canvas. */
@@ -70,6 +51,10 @@ export type Hit =
   | { kind: 'handle'; id: string; handle: Handle }
   | { kind: 'node'; id: string }
   | { kind: 'edge'; id: string }
+  /** A grip of the selected connector: an end, its elbow, or its label chip (#156). */
+  | { kind: 'connector'; id: string; part: ConnectorPart | 'label' }
+  /** An anchor dot of the item the pointer is near: dragging it starts a connector. */
+  | { kind: 'anchor'; id: string; side: Side }
   | { kind: 'canvas' }
 
 export type HitQuery = {
@@ -82,6 +67,10 @@ export type HitQuery = {
   /** The item showing transform handles, if any. */
   handles?: { id: string; box: Box } | null | undefined
   accept?: HitFilter | undefined
+  /** The selected connector, whose grips can be pressed. */
+  connector?: string | null | undefined
+  /** Whether items show anchor dots (Pointer and Connection tools). */
+  anchors?: boolean | undefined
 }
 
 function handleHit({ handles, point, scale, accept = ANY }: HitQuery): Hit | undefined {
@@ -90,17 +79,34 @@ function handleHit({ handles, point, scale, accept = ANY }: HitQuery): Hit | und
   return handle ? { kind: 'handle', id: handles.id, handle } : undefined
 }
 
-/** A mounted component or a label chip under the pointer. */
-function domHit({ target, accept = ANY }: HitQuery): Hit | undefined {
+/** A mounted component or a label chip under the pointer; the selected connector's chip is its label grip. */
+function domHit({ target, accept = ANY, connector }: HitQuery): Hit | undefined {
   const node = target.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId
   if (node && accept(node)) return { kind: 'node', id: node }
   const chip = target.closest<HTMLElement>('[data-edge-chip]')?.dataset.edgeChip
-  return chip ? { kind: 'edge', id: chip } : undefined
+  if (!chip) return undefined
+  return chip === connector ? { kind: 'connector', id: chip, part: 'label' } : { kind: 'edge', id: chip }
 }
 
-/** What a press lands on: a transform handle, then the topmost node, then a connection, then the canvas. */
+/** An end or the elbow of the selected connector. */
+function gripHit({ board, connector, point, scale }: HitQuery): Hit | undefined {
+  if (!connector) return undefined
+  const layout = boardLayouts(board).find((candidate) => candidate.connection.id === connector)
+  const part = layout && gripAt(layout, point, scale)
+  return part ? { kind: 'connector', id: connector, part } : undefined
+}
+
+function anchorHit({ board, anchors, point, scale, accept = ANY }: HitQuery): Hit | undefined {
+  const dot = anchors ? anchorAt(board, point, scale) : undefined
+  return dot && accept(dot.id) ? { kind: 'anchor', ...dot } : undefined
+}
+
+/**
+ * What a press lands on: a transform handle, a grip of the selected connector, a DOM component or
+ * label, an anchor dot, then the topmost item, then a connection, then the canvas.
+ */
 export function hitAt(query: HitQuery): Hit {
-  const found = handleHit(query) ?? domHit(query)
+  const found = handleHit(query) ?? gripHit(query) ?? domHit(query) ?? anchorHit(query)
   if (found) return found
   const top = nodeAtPoint(query.board, query.point, query.accept)
   if (top) return { kind: 'node', id: top.id }

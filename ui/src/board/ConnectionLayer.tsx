@@ -1,9 +1,10 @@
 import { useActorRef, useSelector } from '@xstate/react'
 import type { ActorRefFrom } from 'xstate'
-import { connectionGeometry, type connectionsMachine } from './connections'
 import { labelEditorMachine } from './labelEditor'
-import { type BoardConnection, type BoardNode } from './model'
 import { labelConnection } from './boardEdits'
+import type { BoardView } from './boardView'
+import type { connectionsMachine } from './connections'
+import { frameLayouts } from './connectors/layout'
 import type { OpenBoard } from './openBoard'
 
 function LabelEditor({ label, save, close }: { label: string; save: (value: string) => void; close: () => void }) {
@@ -38,26 +39,24 @@ function LabelEditor({ label, save, close }: { label: string; save: (value: stri
 
 type Props = {
   actor: ActorRefFrom<typeof connectionsMachine>
-  nodes: readonly BoardNode[]
-  edges: readonly BoardConnection[]
+  view: BoardView
   board: OpenBoard
   selectEdge: (id: string, edit: boolean) => void
 }
 
-/** The connection labels and the label editor. The lines themselves are drawn on the canvas (#151). */
-export function ConnectionLayer({ actor, nodes, edges, board, selectEdge }: Props) {
+/**
+ * The connection labels and the label editor, at each label's place along its line (#156). The lines
+ * are drawn on the canvas (#151); a label being dragged follows the connections machine's drag.
+ */
+export function ConnectionLayer({ actor, view, board, selectEdge }: Props) {
   const selectedId = useSelector(actor, ({ context }) => context.selectedId)
   const editingId = useSelector(actor, ({ context }) => context.editingId)
-  const nodesById = new Map(nodes.map((node) => [node.id, node]))
-  const lines = edges.flatMap((edge) => {
-    const from = nodesById.get(edge.from)
-    const to = nodesById.get(edge.to)
-    return from && to && (edge.label || editingId === edge.id) ? [{ edge, ...connectionGeometry(from, to) }] : []
-  })
+  const drag = useSelector(actor, ({ context }) => (context.drag?.kind === 'label' ? context.drag : null))
+  const lines = frameLayouts(view, { preview: () => undefined, drag }).filter(({ connection }) => connection.label || editingId === connection.id)
   return (
     <div className="board__connections">
-      {lines.map(({ edge, middle }) => (
-          <div key={edge.id} className="board__edge-chip" data-edge-chip={edge.id} style={{ left: middle.x, top: middle.y }}>
+      {lines.map(({ connection: edge, label: middle }) => (
+          <div key={edge.id} className="board__edge-chip" data-edge-chip={edge.id} data-selected={selectedId === edge.id || undefined} style={{ left: middle.x, top: middle.y }}>
             {editingId === edge.id ? (
               <LabelEditor
                 label={edge.label}

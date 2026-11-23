@@ -12,7 +12,7 @@ import { viewportMachine } from '../viewport'
 import { NO_KEYS, type ToolPoint } from './contract'
 import { routePress } from './route'
 import { shapeTool } from './shapeTool'
-import { connectionTool, handTool, nudgeFor, placeTool, pointerTool } from './tools'
+import { handTool, nudgeFor, placeTool, pointerTool } from './tools'
 
 // The Summer sale launch board: the checklist and a note.
 function launchBoard(): OpenBoard {
@@ -46,7 +46,12 @@ describe('routing a press', () => {
     expect(routePress({ tool: 'pointer', hit: edge, button: 0, spaceHeld: false })).toBeNull()
     expect(routePress({ tool: 'hand', hit: node, button: 0, spaceHeld: false })).toBe('hand')
     expect(routePress({ tool: 'connection', hit: node, button: 0, spaceHeld: false })).toBe('connection')
-    expect(routePress({ tool: 'connection', hit: canvas, button: 0, spaceHeld: false })).toBeNull()
+    // Connectors v2 (#156): the Connection tool starts from empty canvas too, and the Pointer hands
+    // anchor dots and connector grips to it.
+    expect(routePress({ tool: 'connection', hit: canvas, button: 0, spaceHeld: false })).toBe('connection')
+    expect(routePress({ tool: 'connection', hit: edge, button: 0, spaceHeld: false })).toBeNull()
+    expect(routePress({ tool: 'pointer', hit: { kind: 'anchor', id: 'n1', side: 'top' }, button: 0, spaceHeld: false })).toBe('connection')
+    expect(routePress({ tool: 'pointer', hit: { kind: 'connector', id: 'e1', part: 'to' }, button: 0, spaceHeld: false })).toBe('connection')
     expect(routePress({ tool: 'comment', hit: canvas, button: 0, spaceHeld: false })).toBe('hand')
     expect(routePress({ tool: 'comment', hit: node, button: 0, spaceHeld: false })).toBeNull()
     expect(routePress({ tool: 'doc', hit: canvas, button: 0, spaceHeld: false })).toBe('place')
@@ -143,25 +148,6 @@ describe('placement tool', () => {
     tool.send({ type: 'tool.down', at: at(0, 0), hit: canvas, keys: NO_KEYS })
     tool.send({ type: 'tool.cancel' })
     expect(tool.getSnapshot().matches('idle')).toBe(true)
-  })
-})
-
-describe('Connection tool', () => {
-  it('connects the pressed item to the item under the release', () => {
-    const { connections, selection } = machines()
-    const made: unknown[] = []
-    connections.on('createConnection', (event) => made.push(event))
-    const tool = createActor(connectionTool, { input: { connections, selection } }).start()
-    tool.send({ type: 'tool.down', at: at(0, 0), hit: canvas, keys: NO_KEYS })
-    expect(connections.getSnapshot().matches('idle')).toBe(true)
-    tool.send({ type: 'tool.down', at: at(10, 10), hit: { kind: 'node', id: 'n1' }, keys: NO_KEYS })
-    tool.send({ type: 'tool.move', at: at(420, 20), keys: NO_KEYS })
-    expect(connections.getSnapshot().context.draft).toEqual({ from: 'n1', point: { x: 420, y: 20 } })
-    tool.send({ type: 'tool.up', at: at(420, 20), hit: { kind: 'node', id: 'n2' }, keys: NO_KEYS })
-    expect(made).toEqual([{ type: 'createConnection', from: 'n1', to: 'n2' }])
-    tool.send({ type: 'tool.down', at: at(10, 10), hit: { kind: 'node', id: 'n1' }, keys: NO_KEYS })
-    tool.send({ type: 'tool.cancel' })
-    expect(connections.getSnapshot().context.draft).toBeNull()
   })
 })
 

@@ -1,45 +1,26 @@
 import type { BoardView } from './boardView'
-import { connectionGeometry, type NodeRect } from './connections'
-
+import { itemBoxes, layoutAll } from './connectors/layout'
 import type { ScenePreview } from './scene/preview'
 
 type Preview = Pick<ScenePreview, 'get' | 'has' | 'size'>
 
-/** Moves the label chips of connections whose nodes are being dragged or resized; the lines are on the canvas. */
+/** Moves the label chips of connections whose items are being dragged or resized; the lines are on the canvas. */
 export function connectionPainter(world: HTMLElement) {
-  let lastView: BoardView | undefined
-  let nodesById = new Map<string, NodeRect>()
-  let edges: BoardView['edges'] = []
   let painted = new Set<string>()
   return (view: BoardView, preview: Preview) => {
     if (!preview.size && !painted.size) return
-    // The view is a new object after every scene change, so it is its own version.
-    if (lastView !== view) {
-      nodesById = new Map(view.nodes.map((node) => [node.id, node]))
-      edges = view.edges
-      lastView = view
-    }
-
-    const rect = (id: string): NodeRect | undefined => {
-      const node = nodesById.get(id)
-      if (!node) return
-      const box = preview.get(id)
-      return box ? { ...node, ...box } : node
-    }
+    const touched = (id: string | null) => id !== null && preview.has(id)
     const next = new Set<string>()
-    for (const edge of edges) {
-      const changed = preview.has(edge.from) || preview.has(edge.to)
-      if (!changed && !painted.has(edge.id)) continue
-      const from = rect(edge.from)
-      const to = rect(edge.to)
-      if (!from || !to) continue
-      const { middle } = connectionGeometry(from, to)
-      const chip = world.querySelector<HTMLElement>(`[data-edge-chip="${CSS.escape(edge.id)}"]`)
+    // Only the connections a gesture touches (or touched last frame) are laid out again.
+    const edges = view.edges.filter((edge) => touched(edge.from) || touched(edge.to) || painted.has(edge.id))
+    for (const { connection, label } of layoutAll(edges, itemBoxes(view, (id) => preview.get(id)))) {
+      const changed = touched(connection.from) || touched(connection.to)
+      const chip = world.querySelector<HTMLElement>(`[data-edge-chip="${CSS.escape(connection.id)}"]`)
       if (chip) {
-        chip.style.left = `${middle.x}px`
-        chip.style.top = `${middle.y}px`
+        chip.style.left = `${label.x}px`
+        chip.style.top = `${label.y}px`
       }
-      if (changed) next.add(edge.id)
+      if (changed) next.add(connection.id)
     }
     painted = next
   }

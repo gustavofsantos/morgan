@@ -26,7 +26,7 @@ afterEach(cleanup)
 function rowOfDocs() {
   const board = testBoard({ title: 'Summer sale launch' })
   const ids = Array.from({ length: 20 }, (_, index) => createNode(board, 'doc', { x: index * 300, y: 0 }))
-  createConnection(board, ids[0], ids[1])
+  createConnection(board, { from: ids[0], to: ids[1] })
   return { board, ids }
 }
 

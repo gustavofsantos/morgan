@@ -37,7 +37,8 @@ export type BoardNode = {
  */
 export type BoardShape = BoardNode & { kind: 'shape'; shape: string; text: string; style: ShapeStyle }
 
-export type BoardConnection = { id: string; from: string; to: string; label: string }
+/** A connector (#156): bound or free ends, routing, arrows, label and style (connectors/spec.ts). */
+export type { BoardConnection } from './connectors/spec'
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 

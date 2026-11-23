@@ -1,10 +1,11 @@
-// The lower canvas, under the DOM components (#151): every connection, at every zoom, and a preview of
+// The lower canvas, under the DOM components (#151): shapes and every connector (#156), at every zoom, and a preview of
 // every component in view that is not mounted (all of them below the level-of-detail scale; the few
 // still waiting for their root above it). Plain Canvas2D, batched into one path per style, so 2,000
 // items cost a few ms (spike #138). Glyphs are never drawn: documents show skeleton bars.
 import { COMPONENTS, componentOf, type CanvasPreview } from '../components/registry'
-import { connectionGeometry } from '../connections'
-import type { BoardConnection, BoardNode, BoardShape } from '../model'
+import type { ConnectorLayout } from '../connectors/layout'
+import type { BoardNode, BoardShape } from '../model'
+import { drawConnectors } from './paintConnectors'
 import { drawShapes } from './paintShapes'
 import type { Theme } from './theme'
 import type { View } from './visibleNodes'
@@ -18,7 +19,8 @@ export type SceneFrame = {
   nodes: readonly BoardNode[]
   /** Shapes (#155), drawn under everything else. */
   shapes: readonly BoardShape[]
-  edges: readonly BoardConnection[]
+  /** Every connector laid out for this frame, a drag in progress applied (connectors/layout.ts). */
+  connectors: readonly ConnectorLayout[]
   /** Ids in the viewport (from the spatial index): edges with neither end in it are skipped. */
   inView: ReadonlySet<string>
   /** Components to draw as previews (in view, not mounted). */
@@ -30,8 +32,8 @@ export type SceneFrame = {
   editing: string | null
   /** Where a gesture in progress shows an item (the scene's preview), if it moves it. */
   preview: (id: string) => { x: number; y: number; w: number; h: number } | undefined
-  /** A connection being drawn from a node to the pointer. */
-  draft: { from: string; point: Point } | null
+  /** The connector a drag is drawing or changing, lit like a selected one. */
+  dragging: string | null
   theme: Theme
 }
 
@@ -47,36 +49,6 @@ function strokePath(ctx: CanvasRenderingContext2D, color: string, width: number)
   ctx.lineWidth = width
   ctx.strokeStyle = color
   ctx.stroke()
-}
-
-function drawEdges(ctx: CanvasRenderingContext2D, frame: SceneFrame, byId: ReadonlyMap<string, BoardNode>) {
-  const width = Math.max(1.5, 1 / frame.view.scale)
-  for (const accent of [false, true]) {
-    ctx.beginPath()
-    for (const edge of frame.edges) {
-      if (!frame.inView.has(edge.from) && !frame.inView.has(edge.to)) continue
-      const lit = edge.id === frame.selectedEdge || frame.selected.has(edge.from) || frame.selected.has(edge.to)
-      const from = byId.get(edge.from)
-      const to = byId.get(edge.to)
-      if (lit !== accent || !from || !to) continue
-      const { start, end } = connectionGeometry(from, to)
-      ctx.moveTo(start.x, start.y)
-      ctx.lineTo(end.x, end.y)
-    }
-    strokePath(ctx, accent ? frame.theme.accent : frame.theme.connector, width)
-  }
-}
-
-function drawDraft(ctx: CanvasRenderingContext2D, frame: SceneFrame, byId: ReadonlyMap<string, BoardNode>) {
-  const from = frame.draft && byId.get(frame.draft.from)
-  if (!frame.draft || !from) return
-  const { start } = connectionGeometry(from, { ...frame.draft.point, w: 0, h: 0 })
-  ctx.beginPath()
-  ctx.setLineDash([5 / frame.view.scale, 4 / frame.view.scale])
-  ctx.moveTo(start.x, start.y)
-  ctx.lineTo(frame.draft.point.x, frame.draft.point.y)
-  strokePath(ctx, frame.theme.accent, 1.5 / frame.view.scale)
-  ctx.setLineDash([])
 }
 
 type Style = { fill: string; stroke: string; radius: number; scale: number }
@@ -127,10 +99,8 @@ function groups(frame: SceneFrame) {
   // Known kinds draw in registry order (docs under post-its under orbs), placeholders last.
   const styles = new Map<CanvasPreview, BoardNode[]>(COMPONENTS.map((spec) => [spec.canvas, []]))
   const chosen: BoardNode[] = []
-  const byId = new Map<string, BoardNode>()
   for (const original of frame.nodes) {
     const node = placed(original, frame)
-    byId.set(node.id, node)
     if (!frame.previews.has(node.id)) continue
     const style = componentOf(node.kind).canvas
     const group = styles.get(style)
@@ -138,7 +108,7 @@ function groups(frame: SceneFrame) {
     else styles.set(style, [node])
     if (frame.selected.has(node.id)) chosen.push(node)
   }
-  return { styles, chosen, byId }
+  return { styles, chosen }
 }
 
 /** One path per style: cards, then orbs, then the bars of the cards that have them. */
@@ -163,10 +133,9 @@ export function beginFrame(ctx: CanvasRenderingContext2D, view: View, dpr: numbe
 /** Paints one frame of the lower canvas. */
 export function paintScene(ctx: CanvasRenderingContext2D, frame: SceneFrame) {
   beginFrame(ctx, frame.view, frame.dpr)
-  const { styles, chosen, byId } = groups(frame)
+  const { styles, chosen } = groups(frame)
   drawShapes(ctx, frame.shapes, frame)
-  drawEdges(ctx, frame, byId)
-  drawDraft(ctx, frame, byId)
+  drawConnectors(ctx, frame.connectors, { ...frame, scale: frame.view.scale })
   drawPreviews(ctx, styles, frame)
   drawSelection(ctx, chosen, frame)
 }
