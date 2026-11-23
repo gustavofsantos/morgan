@@ -48,10 +48,12 @@ install-app:
 	pnpm tauri build --no-bundle
 	rm -rf '$(TARGET_DIR)/app-stage'
 	scripts/stage-release.sh '$(TARGET_DIR)/release/morgan' '$(TARGET_DIR)/app-stage'
-	install -Dm755 '$(TARGET_DIR)/app-stage/morgan' '$(APP_PREFIX)/bin/morgan'
+	mkdir -p '$(APP_PREFIX)/bin'
+	install -m755 '$(TARGET_DIR)/app-stage/morgan' '$(APP_PREFIX)/bin/morgan'
 	mkdir -p '$(APP_PREFIX)/share'
 	cp -R '$(TARGET_DIR)/app-stage/share/.' '$(APP_PREFIX)/share/'
-	sed -i 's|^Exec=.*|Exec=$(APP_PREFIX)/bin/morgan|' '$(APP_PREFIX)/share/applications/morgan.desktop'
+	sed 's|^Exec=.*|Exec=$(APP_PREFIX)/bin/morgan|' '$(APP_PREFIX)/share/applications/morgan.desktop' > '$(APP_PREFIX)/share/applications/morgan.desktop.tmp'
+	mv '$(APP_PREFIX)/share/applications/morgan.desktop.tmp' '$(APP_PREFIX)/share/applications/morgan.desktop'
 	@if command -v claude >/dev/null 2>&1; then \
 		claude mcp remove --scope '$(SCOPE)' morgan >/dev/null 2>&1 || true; \
 		claude mcp add --scope '$(SCOPE)' morgan -- '$(APP_PREFIX)/bin/morgan' mcp >/dev/null && \
