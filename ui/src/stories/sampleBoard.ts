@@ -10,7 +10,7 @@ import { createOpenBoard, type OpenBoard } from '../board/openBoard'
 import { BoardReplicas } from '../board/replicas'
 import type { RecordSnapshot } from '../board/scene/types'
 
-type SampleBlock = { type?: 'paragraph' | 'heading' | 'list_item' | 'quote' | 'callout'; text: string; level?: number }
+type SampleBlock = { type?: 'paragraph' | 'heading' | 'list_item' | 'quote' | 'callout'; text: string; level?: number; indent?: number }
 type SampleNode = { id: string; kind: ContentKind; x: number; y: number; mode?: NodeMode; title?: string; text?: string; blocks?: SampleBlock[] }
 
 export const SAMPLE_BOARD_ID = 'b-launch'
@@ -22,6 +22,9 @@ const NODES: SampleNode[] = [
       { type: 'heading', level: 2, text: 'Before the summer sale goes live' },
       { text: 'Maya owns the product pages. Priya confirms stock for every promoted SKU two days ahead.' },
       { type: 'list_item', text: 'The free shipping banner is live by Friday at 9:00.' },
+      { type: 'list_item', text: 'Maya checks the copy on mobile.', indent: 1 },
+      { type: 'list_item', text: 'Priya confirms the threshold per country.', indent: 1 },
+      { type: 'list_item', text: 'EU: 60 euros, UK: 50 pounds.', indent: 2 },
       { type: 'list_item', text: 'Out-of-stock items leave the sale grid but stay in search.' },
       { type: 'callout', text: 'Agents draft product copy; Maya approves it.' },
     ],
@@ -43,7 +46,7 @@ function contentDoc(node: SampleNode): A.Doc<ContentDoc> {
     blocks[`${node.id}-b${index}`] = {
       order: scalar(order), type: scalar(block.type ?? 'paragraph'), text: block.text,
       ...(block.type === 'heading' ? { attrs: { level: block.level ?? 2 } } : {}),
-      ...(block.type === 'list_item' ? { attrs: { list: scalar('bullet') } } : {}),
+      ...(block.type === 'list_item' ? { attrs: { list: scalar('bullet'), ...(block.indent ? { indent: block.indent } : {}) } } : {}),
     }
   }
   return A.from<ContentDoc>({ kind: scalar('doc'), created_at: Date.now(), title: node.title ?? '', blocks, threads: {}, tag_ids: [] })

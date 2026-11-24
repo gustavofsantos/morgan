@@ -284,6 +284,17 @@ describe('structure (reconcile by id)', () => {
     expectInSync(peer)
   })
 
+  it('stores the depth of a nested list item and drops it at the top level', () => {
+    const peer = three()
+    const at = peer.pos(1) - 1
+    peer.dispatch(peer.state.tr.setNodeMarkup(at, schema.nodes.list_item, { id: 'b', list: 'bullet', indent: 2 }))
+    expect(peer.blocks[1].attrs).toEqual({ list: 'bullet', indent: 2 })
+    expect(toPMDoc(peer.am).child(1).attrs.indent).toBe(2)
+    peer.dispatch(peer.state.tr.setNodeMarkup(at, schema.nodes.list_item, { id: 'b', list: 'bullet', indent: 0 }))
+    expect(peer.blocks[1].attrs).toEqual({ list: 'bullet' })
+    expectInSync(peer)
+  })
+
   it('changes block type and attrs in place', () => {
     const peer = three()
     peer.dispatch(peer.state.tr.setNodeMarkup(peer.pos(1) - 1, schema.nodes.heading, { id: 'b', level: 2 }))

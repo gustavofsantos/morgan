@@ -244,7 +244,7 @@ button.board__home:focus-visible { outline: 2px solid var(--board-accent); outli
 .doc-editor { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 20px 16px; cursor: text; }
 .doc-loading { display: block; padding: 16px 20px; color: #52525b; font-size: 14px; }
 .focus-panel .doc-loading { flex: 1; padding: 48px; }
-.doc-editor .ProseMirror { position: relative; outline: none; min-height: 100%; font-size: 14px; line-height: 1.65; color: #3f3f46; white-space: pre-wrap; overflow-wrap: anywhere; counter-reset: pm-ol; }
+.doc-editor .ProseMirror { position: relative; outline: none; min-height: 100%; font-size: 14px; line-height: 1.65; color: #3f3f46; white-space: pre-wrap; overflow-wrap: anywhere; counter-reset: pm-ol0 pm-ol1 pm-ol2 pm-ol3 pm-ol4 pm-ol5; }
 .doc-editor .ProseMirror > * { margin: 0 0 6px; }
 .doc-editor h1, .doc-editor h2, .doc-editor h3 { font-weight: 600; line-height: 1.3; color: var(--node-fg); margin-top: 10px; }
 .doc-editor h1 { font-size: 17px; }
@@ -259,9 +259,6 @@ button.board__home:focus-visible { outline: 2px solid var(--board-accent); outli
 .doc-editor .pm-li__mark { flex: none; min-width: 16px; text-align: right; user-select: none; color: var(--node-muted); }
 .doc-editor .pm-li__text { flex: 1; min-width: 0; }
 .doc-editor .pm-li[data-list='bullet'] .pm-li__mark::before { content: '•'; }
-.doc-editor .pm-li[data-list='ordered'] { counter-increment: pm-ol; }
-.doc-editor .pm-li[data-list='ordered'] .pm-li__mark::before { content: counter(pm-ol) '.'; }
-.doc-editor .ProseMirror > :not(.pm-li[data-list='ordered']) { counter-reset: pm-ol; }
 .doc-editor .pm-li[data-list='check'] .pm-li__mark { cursor: pointer; }
 .doc-editor .pm-li[data-list='check'] .pm-li__mark::before { content: '☐'; }
 .doc-editor .pm-li[data-list='check'][data-checked='true'] .pm-li__mark::before { content: '☑'; color: var(--board-accent); }
@@ -661,3 +658,35 @@ button.board__title:focus-visible { outline: 2px solid var(--accent); outline-of
 .terminal-dialog__programs { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .terminal-dialog__programs code { font: 500 12px 'JetBrains Mono Variable', ui-monospace, monospace; }
 .terminal-dialog__actions button[data-tone='danger'] { background: #b42318; border-color: #b42318; color: #fff; }
+
+/* Nested lists: flat blocks shifted by --indent (set from the block's `indent`). Counters per level number
+   ordered items, and an item resets the counters of the levels below it. */
+.doc-editor .pm-li { padding-left: calc(var(--indent, 0) * 24px); }
+.doc-editor .pm-li[data-list='bullet'][data-indent='1'] .pm-li__mark::before,
+.doc-editor .pm-li[data-list='bullet'][data-indent='3'] .pm-li__mark::before,
+.doc-editor .pm-li[data-list='bullet'][data-indent='5'] .pm-li__mark::before { content: '◦'; }
+.doc-editor .pm-li[data-list='bullet'][data-indent='2'] .pm-li__mark::before,
+.doc-editor .pm-li[data-list='bullet'][data-indent='4'] .pm-li__mark::before { content: '▪'; }
+.doc-editor .ProseMirror > :not(.pm-li) { counter-reset: pm-ol0 pm-ol1 pm-ol2 pm-ol3 pm-ol4 pm-ol5; }
+.doc-editor .pm-li[data-indent='0'] { counter-reset: pm-ol1 pm-ol2 pm-ol3 pm-ol4 pm-ol5; }
+.doc-editor .pm-li[data-list='ordered'][data-indent='0'] { counter-increment: pm-ol0; }
+.doc-editor .pm-li[data-list='ordered'][data-indent='0'] .pm-li__mark::before { content: counter(pm-ol0) '.'; }
+.doc-editor .pm-li[data-indent='1'] { counter-reset: pm-ol2 pm-ol3 pm-ol4 pm-ol5; }
+.doc-editor .pm-li[data-list='ordered'][data-indent='1'] { counter-increment: pm-ol1; }
+.doc-editor .pm-li[data-list='ordered'][data-indent='1'] .pm-li__mark::before { content: counter(pm-ol1) '.'; }
+.doc-editor .pm-li[data-indent='2'] { counter-reset: pm-ol3 pm-ol4 pm-ol5; }
+.doc-editor .pm-li[data-list='ordered'][data-indent='2'] { counter-increment: pm-ol2; }
+.doc-editor .pm-li[data-list='ordered'][data-indent='2'] .pm-li__mark::before { content: counter(pm-ol2) '.'; }
+.doc-editor .pm-li[data-indent='3'] { counter-reset: pm-ol4 pm-ol5; }
+.doc-editor .pm-li[data-list='ordered'][data-indent='3'] { counter-increment: pm-ol3; }
+.doc-editor .pm-li[data-list='ordered'][data-indent='3'] .pm-li__mark::before { content: counter(pm-ol3) '.'; }
+.doc-editor .pm-li[data-indent='4'] { counter-reset: pm-ol5; }
+.doc-editor .pm-li[data-list='ordered'][data-indent='4'] { counter-increment: pm-ol4; }
+.doc-editor .pm-li[data-list='ordered'][data-indent='4'] .pm-li__mark::before { content: counter(pm-ol4) '.'; }
+.doc-editor .pm-li[data-list='ordered'][data-indent='5'] { counter-increment: pm-ol5; }
+.doc-editor .pm-li[data-list='ordered'][data-indent='5'] .pm-li__mark::before { content: counter(pm-ol5) '.'; }
+
+/* Comments on a note: the host opens and closes the panel, so the document's own button stays out. */
+.note-comments { display: contents; }
+.comments-control[data-note] .focus-panel__comments { display: none; }
+.node__comments { position: absolute; right: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border: 1px solid var(--postit-border); border-radius: 999px; background: rgba(255, 255, 255, 0.6); color: var(--postit-fg); font-size: 11px; cursor: pointer; }

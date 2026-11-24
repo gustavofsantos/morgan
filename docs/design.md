@@ -497,6 +497,7 @@ A document edits like an agent workspace (same tokens as the Agent session proto
   `agent` tag, so agent-written text is visible as such). Custom blocks are also the ones an agent
   can create through `morgan mcp`; parity applies to every block type. The Decision chip toggles
   between Proposed and Accepted. Agent notes keep the author's name during other block edits.
+- **Nested lists:** Tab / Shift-Tab indent and outdent a list item with its children (24 px per level, up to 5; bullets alternate •, ◦, ▪; ordered items number per level). Enter on an empty nested item and Backspace at its start outdent before they end the list.
 - **Editing keys:** Enter splits a block (a list or checklist continues; Enter on an empty item turns
   it into text; in code, Enter is a newline and ⌘/Ctrl+Enter ends the block). Backspace at the start
   of a non-text block turns it into text; on an empty text block it removes the block. Markdown

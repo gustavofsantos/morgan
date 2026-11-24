@@ -8,6 +8,7 @@ import { createPointerNode } from './boardEdits'
 import { stackKey } from './model'
 import type { OpenBoard } from './openBoard'
 import { Board } from './Board'
+import { addThread, noteDraft } from './threads'
 import { rememberLeftView } from './viewport'
 
 const meta = {
@@ -110,6 +111,46 @@ export const AgentWritingOpenDoc: Story = {
     const header = await element(canvasElement, '[data-node-id="node-c-launch"] .node__header')
     header.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }))
     await element(canvasElement.ownerDocument.body, '.focus-panel .pm-agent-block')
+  },
+}
+
+/**
+ * The Comment tool on a note: click the Comment tool, then a note. Its panel opens on a draft
+ * comment on the note, like a document's; the thread is kept in the note.
+ */
+export const NoteComment: Story = {
+  args: { board: unused },
+  play: async ({ canvasElement }) => {
+    const body = canvasElement.ownerDocument.body
+    const tool = await element(body, '[aria-label="Canvas tools"] button[aria-label^="Comment"]')
+    tool.click()
+    const note = await element(canvasElement, '[data-node-id="node-n-open"]')
+    note.click()
+    await element(body, '.comment-panel textarea')
+  },
+}
+
+/** A note with an open comment shows a count marker bottom-right; click it to read the thread. */
+export const NoteWithComments: Story = {
+  args: { board: unused },
+  play: async ({ canvasElement, loaded }) => {
+    const board = loaded.board as OpenBoard
+    board.replicas.changeContent('n-open', (doc) => {
+      addThread(doc, { document: 'n-open' }, noteDraft('n-open', 'Ask Priya').context, 'Priya: yes, from the Dublin warehouse.')
+    })
+    const marker = await element(canvasElement, '[data-node-id="node-n-open"] .node__comments')
+    marker.click()
+    await element(canvasElement.ownerDocument.body, '.comment-panel')
+  },
+}
+
+/** The launch checklist in focus with a nested list: Tab and Shift-Tab indent and outdent an item with its children. */
+export const NestedList: Story = {
+  args: { board: unused },
+  play: async ({ canvasElement }) => {
+    const header = await element(canvasElement, '[data-node-id="node-c-launch"] .node__header')
+    header.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }))
+    await element(canvasElement.ownerDocument.body, '.focus-panel .pm-li[data-indent="2"]')
   },
 }
 

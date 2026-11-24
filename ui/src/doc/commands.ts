@@ -10,6 +10,7 @@ import { Plugin, type Command, type EditorState } from 'prosemirror-state'
 import { blockIds } from './binding'
 import { moveBlock } from './blockMove'
 import { safeLinkHref, schema, type ListKind } from './schema'
+import { inNestedItem, shiftListIndent } from './listIndent'
 import { slashMenuPlugin } from './slashMenu'
 
 const { paragraph, heading, list_item: listItem, code, quote } = schema.nodes
@@ -50,9 +51,13 @@ const exitEmptyBlock: Command = (state, dispatch) => {
   return setBlock(paragraph)(state, dispatch)
 }
 
+/** Enter on an empty nested item, or Backspace at the start of one, moves it out one level before it can end the list. */
+const outdentEmpty: Command = (state, dispatch, view) => inNestedItem(state) && state.selection.empty && state.selection.$from.parent.content.size === 0 && shiftListIndent(-1)(state, dispatch, view)
+const outdentAtStart: Command = (state, dispatch, view) => inNestedItem(state) && atBlockStart(state) && shiftListIndent(-1)(state, dispatch, view)
+
 /** Enter splits the block. A heading or quote split at its end continues as a paragraph; a list continues the list, unchecked. */
 const splitBlock = splitBlockAs((node, atEnd) => {
-  if (node.type === listItem) return { type: listItem, attrs: { list: node.attrs.list, checked: false } }
+  if (node.type === listItem) return { type: listItem, attrs: { list: node.attrs.list, checked: false, indent: node.attrs.indent } }
   if (atEnd && (node.type === heading || node.type === quote)) return { type: paragraph }
   return null
 })
@@ -135,8 +140,10 @@ export function editorPlugins(onEscape?: () => void): Plugin[] {
       'Mod-k': editLink,
       'Shift-Alt-ArrowUp': moveBlock(-1),
       'Shift-Alt-ArrowDown': moveBlock(1),
-      Enter: (state, dispatch, view) => exitEmptyBlock(state, dispatch, view) || newlineInCode(state, dispatch, view) || splitBlock(state, dispatch, view),
-      Backspace: backspaceToParagraph,
+      Enter: (state, dispatch, view) => outdentEmpty(state, dispatch, view) || exitEmptyBlock(state, dispatch, view) || newlineInCode(state, dispatch, view) || splitBlock(state, dispatch, view),
+      Backspace: (state, dispatch, view) => outdentAtStart(state, dispatch, view) || backspaceToParagraph(state, dispatch, view),
+      Tab: shiftListIndent(1),
+      'Shift-Tab': shiftListIndent(-1),
       'Mod-Alt-0': setBlock(paragraph),
       'Mod-Alt-1': setBlock(heading, { level: 1 }),
       'Mod-Alt-2': setBlock(heading, { level: 2 }),

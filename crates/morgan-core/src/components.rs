@@ -144,7 +144,7 @@ pub const COMPONENTS: &[ComponentSpec] = &[
         noun: "note",
         content: ContentSource::Automerge(Schema {
             text_field: "text",
-            maps: &[],
+            maps: &["threads"],
             lists: &[],
         }),
         minimized: (180.0, 150.0),

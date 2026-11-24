@@ -16,7 +16,7 @@ import { readString, scalar, type ContentDoc } from '../board/content'
 import { uuidv7 } from '../board/uuid'
 import { BlockMoveStep } from './blockMove'
 import { readBlocks, type AttrValue, type Block, type BlockType } from './blocks'
-import { isListKind, safeLinkHref, schema } from './schema'
+import { isListKind, listItemAttrs, readIndent, safeLinkHref, schema } from './schema'
 
 export type DocIO = {
   read: () => ContentDoc
@@ -39,7 +39,7 @@ function blockToNode(block: Block): Node {
     }
     case 'list_item': {
       const list = isListKind(block.attrs.list) ? block.attrs.list : 'bullet'
-      return schema.nodes.list_item.create({ id, list, checked: block.attrs.checked === true }, text)
+      return schema.nodes.list_item.create({ id, list, checked: block.attrs.checked === true, indent: readIndent(block.attrs.indent) }, text)
     }
     case 'code':
       return schema.nodes.code.create({ id }, text)
@@ -233,7 +233,7 @@ function attrsOf(node: Node): Record<string, AttrValue> {
     case 'heading':
       return { level: node.attrs.level as number }
     case 'list_item':
-      return node.attrs.list === 'check' ? { list: 'check', checked: node.attrs.checked as boolean } : { list: node.attrs.list as string }
+      return listItemAttrs(node.attrs)
     case 'decision':
       return { status: node.attrs.status as string }
     case 'agent_note':

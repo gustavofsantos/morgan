@@ -8,6 +8,7 @@ import { contentTitle } from './content'
 import { BOARD_TARGET, type contextMenuMachine } from './contextMenuMachine'
 import type { focusMachine } from './focus'
 import type { Machines } from './gestures'
+import { NOTE_COMMENT_EVENT } from './NoteComments'
 import { nodeIdAt } from './render/hit'
 import { draftForTarget } from './threads'
 import { screenToWorld } from './viewport'
@@ -39,10 +40,17 @@ function openBoardMenu(event: ReactMouseEvent, machines: Machines, menu: MouseDe
 export function boardMouseHandlers({ machines, focus, menu, openFocus }: MouseDeps) {
   const { actor, board } = machines
   return {
-    /** With the comment tool, a click on a document opens it with a comment drafted at the target. */
+    /** With the comment tool, a click on a document opens it with a comment drafted at the target; on a note, its comments open. */
     onClickCapture(event: ReactMouseEvent) {
       if (actor.getSnapshot().context.tool !== 'comment' || !(event.target instanceof Element)) return
       const node = nodeUnder(event, machines)
+      if (node?.kind === 'postit') {
+        event.preventDefault()
+        event.stopPropagation()
+        actor.send({ type: 'SELECT_TOOL', tool: 'pointer' })
+        window.dispatchEvent(new CustomEvent(NOTE_COMMENT_EVENT, { detail: node.contentId }))
+        return
+      }
       if (!node || node.kind !== 'doc') return
       const title = contentTitle(board.replicas.snapshot().contents.get(node.contentId)) || 'Untitled'
       const comment = draftForTarget(node.contentId, title, event.target)

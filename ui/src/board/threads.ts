@@ -39,6 +39,18 @@ export function draftForTarget(docId: string, title: string, target: Element): T
   }
 }
 
+/** The draft for a thread on the whole document or note that holds it. */
+export function wholeDraft(contentId: string, title: string, note: string | null): ThreadDraft {
+  return note === null
+    ? { anchor: { document: contentId }, context: { label: 'Document', location: title, excerpt: title } }
+    : noteDraft(contentId, note)
+}
+
+/** A thread on a whole note (its content doc holds the thread, like a document's). */
+export function noteDraft(contentId: string, text: string): ThreadDraft {
+  return { anchor: { document: contentId }, context: { label: 'Note', location: 'Note', excerpt: text.trim() || 'Empty note' } }
+}
+
 type RawThread = { anchor: Record<string, unknown>; context: Record<string, unknown>; messages: { id: unknown; body: unknown; created_at: number }[]; resolved: boolean; created_at: number }
 export function addThread(doc: ContentDoc, anchor: Anchor, context: ThreadContext, body: string): string {
   const id = uuidv7(), now = Date.now()

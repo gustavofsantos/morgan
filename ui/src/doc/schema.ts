@@ -4,6 +4,15 @@ import { Schema, type Attrs, type NodeSpec } from 'prosemirror-model'
 
 export const LIST_KINDS = ['bullet', 'ordered', 'check'] as const
 export type ListKind = (typeof LIST_KINDS)[number]
+/** Nesting depth of a list item (flat blocks, so depth is an attr): 0 is the top level. */
+export const MAX_INDENT = 5
+export const readIndent = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? Math.min(MAX_INDENT, Math.max(0, Math.round(value))) : 0)
+/** What a list item stores in its block's attrs: `checked` only on a checklist, `indent` only when nested. */
+export const listItemAttrs = (attrs: Attrs): Record<string, string | number | boolean> => ({
+  list: attrs.list as string,
+  ...(attrs.list === 'check' ? { checked: attrs.checked as boolean } : {}),
+  ...(Number(attrs.indent) > 0 ? { indent: attrs.indent as number } : {}),
+})
 export const isListKind = (value: unknown): value is ListKind => (LIST_KINDS as readonly unknown[]).includes(value)
 
 const id = { default: null }
@@ -54,11 +63,11 @@ export const schema = new Schema({
       group: 'block',
       content: 'text*',
       defining: true,
-      attrs: { id, list: { default: 'bullet' }, checked: { default: false } },
-      parseDOM: [{ tag: 'div.pm-li', contentElement: '.pm-li__text', getAttrs: (dom): Attrs => ({ list: isListKind(dom.dataset.list) ? dom.dataset.list : 'bullet', checked: dom.dataset.checked === 'true' }) }],
+      attrs: { id, list: { default: 'bullet' }, checked: { default: false }, indent: { default: 0 } },
+      parseDOM: [{ tag: 'div.pm-li', contentElement: '.pm-li__text', getAttrs: (dom): Attrs => ({ list: isListKind(dom.dataset.list) ? dom.dataset.list : 'bullet', checked: dom.dataset.checked === 'true', indent: readIndent(Number(dom.dataset.indent)) }) }],
       toDOM: (node) => [
         'div',
-        { class: 'pm-li', 'data-block-id': node.attrs.id, 'data-list': node.attrs.list, 'data-checked': String(node.attrs.checked) },
+        { class: 'pm-li', 'data-block-id': node.attrs.id, 'data-list': node.attrs.list, 'data-checked': String(node.attrs.checked), 'data-indent': String(node.attrs.indent), style: `--indent: ${node.attrs.indent}` },
         ['span', { class: 'pm-li__mark', contenteditable: 'false' }],
         ['div', { class: 'pm-li__text' }, 0],
       ],

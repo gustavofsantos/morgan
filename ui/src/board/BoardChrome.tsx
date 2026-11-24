@@ -9,6 +9,7 @@ import { SelectionInfo } from './SelectionInfo'
 import { ShapeTextEditor } from './ShapeTextEditor'
 import { BoardTextEditor } from './BoardTextEditor'
 import { ZoomLabel } from './Toolbar'
+import { NoteComments } from './NoteComments'
 import { NewTerminalDialog } from '../terminal/NewTerminalDialog'
 import { RemoveTerminalDialog } from '../terminal/RemoveTerminalDialog'
 
@@ -33,6 +34,7 @@ export function BoardChrome({ machines, notice, readOnly }: { machines: Machines
       {readOnly ? null : <SelectionInfo selection={selection} board={board} />}
       {readOnly ? null : <ShapeTextEditor machines={machines} />}
       {readOnly ? null : <BoardTextEditor machines={machines} />}
+      {readOnly ? null : <NoteComments replicas={board.replicas} />}
       {readOnly ? null : <NewTerminalDialog actor={machines.terminals} />}
       {readOnly ? null : <RemoveTerminalDialog actor={machines.terminalRemoval} />}
     </>

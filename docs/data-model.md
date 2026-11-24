@@ -339,8 +339,11 @@ maintenance with other writers so it does not supersede a concurrent move.
 
 Block types: `paragraph`, `heading`, `list_item`, `code`, `quote`, `table`. Blocks stay flat (no
 nesting): a heading has attr `level` (Int, 1–3); a list item has attr `list` (`bullet`, `ordered` or
-`check`) and, for `check`, `checked` (Bool); numbering of ordered items is computed at render time
-from consecutive items. Attr strings are scalars, like `order` and `type`. Readers skip blocks with an
+`check`), for `check` also `checked` (Bool), and when nested `indent` (Int, 1–5, absent at the top
+level). Nesting stays flat: an item's children are the list items right after it with a deeper
+`indent`, and an item sits at most one level below the item before it (Tab and Shift-Tab move an item
+with its children). Numbering of ordered items is computed at render time per level from consecutive
+items. Attr strings are scalars, like `order` and `type`. Readers skip blocks with an
 unknown type or a missing or invalid `order`. Table cells are keyed by a column key, not list
 position, so rows can gain cells without index shifts. `order` and `type` are scalar strings: JS
 peers write them as `ImmutableString`, or Automerge makes them Text and concurrent moves

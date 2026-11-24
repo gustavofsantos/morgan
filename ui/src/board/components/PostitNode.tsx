@@ -1,6 +1,9 @@
 // A post-it: its text, edited in place, with its tags.
+import { CommentIcon } from '../../icons'
 import { NodeTags } from '../../tags/NodeTags'
 import { postitText } from '../content'
+import { NOTE_COMMENT_EVENT } from '../NoteComments'
+import { readThreads } from '../threads'
 import { useContent } from '../useBoard'
 import type { ComponentViewProps } from './viewProps'
 import { WriterMark } from './WriterMark'
@@ -9,6 +12,7 @@ export function PostitNode({ node, selected, editing, replicas, selection, tags,
   const content = useContent(replicas, node.contentId, (doc) => doc)
   const onFinishEdit = () => selection.send({ type: 'FINISH_EDIT' })
   const text = postitText(content)
+  const open = readThreads(content).filter((thread) => !thread.resolved).length
   return (
     <article aria-label={text ? `Post-it: ${text}` : 'Empty post-it'} className="node node--postit" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined} data-writer={writer || undefined}>
       {editing && content ? (
@@ -33,6 +37,11 @@ export function PostitNode({ node, selected, editing, replicas, selection, tags,
         <div className="node__postit-text" data-node-scroll={node.mode === 'expanded' || undefined}>
           {text || <span className="node__placeholder">Empty note</span>}
         </div>
+      )}
+      {open > 0 && (
+        <button type="button" className="node__comments" aria-label={`${open} comment${open === 1 ? '' : 's'}`} data-board-chrome onClick={() => window.dispatchEvent(new CustomEvent(NOTE_COMMENT_EVENT, { detail: node.contentId }))}>
+          <CommentIcon size={12} />{open}
+        </button>
       )}
       <NodeTags contentId={node.contentId} title="post-it" tags={tags} allTags={allTags} boards={boards} />
       <WriterMark writer={writer} />
