@@ -7,6 +7,7 @@ import type { WebglAddon } from '@xterm/addon-webgl'
 import type { Unicode11Addon } from '@xterm/addon-unicode11'
 import type { WebLinksAddon } from '@xterm/addon-web-links'
 import type { Grid } from './core'
+import { glBudget, type GlBudget } from './glBudget'
 import { keyAction } from './keys'
 import { parseOsc52 } from './osc'
 
@@ -49,6 +50,8 @@ export type SurfaceOptions = {
   fontFamily: string
   theme: NonNullable<ITerminalOptions['theme']>
   mac: boolean
+  /** Who may hold a WebGL context; the app's shared budget unless a test passes its own. */
+  gl?: GlBudget
 }
 
 export type Surface = {
@@ -74,15 +77,31 @@ function clipboardAction(term: Terminal, type: 'copy' | 'paste' | 'select-all') 
   else void clipboard()?.readText().then((text) => term.paste(text), () => undefined)
 }
 
-/** Loads the GL renderer; without a context (or after losing it) xterm.js draws with the DOM renderer. */
-function loadWebgl(lib: XtermLib, term: Terminal) {
+/**
+ * Loads the GL renderer when the budget has a slot. Without one, without WebGL, or after losing the
+ * context, xterm.js draws with the DOM renderer, redrawn at once so the screen never stays blank.
+ * Returns what gives the slot back (once).
+ */
+function loadWebgl(lib: XtermLib, term: Terminal, budget: GlBudget): () => void {
+  if (!budget.take()) return () => undefined
+  let held = true
+  const release = () => {
+    if (held) budget.give()
+    held = false
+  }
   try {
     const gl = new lib.WebglAddon()
-    gl.onContextLoss(() => gl.dispose())
+    gl.onContextLoss(() => {
+      gl.dispose()
+      release()
+      term.refresh(0, term.rows - 1)
+    })
     term.loadAddon(gl)
   } catch {
     // No WebGL here: the DOM renderer stays.
+    release()
   }
+  return release
 }
 
 function bindKeys(term: Terminal, { mac }: Pick<SurfaceOptions, 'mac'>, handlers: SurfaceHandlers) {
@@ -151,7 +170,7 @@ export function createSurface(lib: XtermLib, options: SurfaceOptions, handlers: 
   })
   term.open(element)
   if (import.meta.env.DEV) exposeScreenText(element, term)
-  loadWebgl(lib, term)
+  const releaseGl = loadWebgl(lib, term, options.gl ?? glBudget)
   term.loadAddon(new lib.Unicode11Addon())
   term.unicode.activeVersion = '11'
   bindKeys(term, { mac }, handlers)
@@ -178,6 +197,7 @@ export function createSurface(lib: XtermLib, options: SurfaceOptions, handlers: 
     dispose: () => {
       subscriptions.forEach((subscription) => subscription.dispose())
       term.dispose()
+      releaseGl()
     },
   }
 }

@@ -4,6 +4,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createSurface, type SurfaceHandlers, type XtermLib } from './xtermSurface'
 import { text } from './fakeCore'
+import { createGlBudget } from './glBudget'
 
 type KeyHandler = (event: KeyboardEvent) => boolean
 type Listener<T> = (value: T) => void
@@ -11,7 +12,7 @@ type Listener<T> = (value: T) => void
 function fakeLib(options: { webgl?: 'ok' | 'throws' } = {}) {
   const log = { writes: [] as string[], resizes: [] as unknown[], loaded: [] as string[], osc: new Map<number, (data: string) => boolean>(), keys: undefined as KeyHandler | undefined,
     data: undefined as Listener<string> | undefined, binary: undefined as Listener<string> | undefined, title: undefined as Listener<string> | undefined, bell: undefined as (() => void) | undefined,
-    pasted: [] as string[], selected: 0, selection: '', constructed: undefined as unknown, links: undefined as ((event: MouseEvent, uri: string) => void) | undefined, glLost: undefined as (() => void) | undefined, glDisposed: 0, disposed: 0, focus: [] as boolean[] }
+    pasted: [] as string[], selected: 0, selection: '', constructed: undefined as unknown, links: undefined as ((event: MouseEvent, uri: string) => void) | undefined, glLost: undefined as (() => void) | undefined, glDisposed: 0, disposed: 0, focus: [] as boolean[], refreshed: [] as number[][] }
   class FakeTerminal {
     cols = 80
     rows = 24
@@ -35,6 +36,7 @@ function fakeLib(options: { webgl?: 'ok' | 'throws' } = {}) {
     getSelection() { return log.selection }
     selectAll() { log.selected++ }
     paste(value: string) { log.pasted.push(value) }
+    refresh(start: number, end: number) { log.refreshed.push([start, end]) }
     dispose() { log.disposed++ }
   }
   class FakeWebgl {
@@ -80,6 +82,30 @@ describe('the xterm.js surface', () => {
     createSurface(lost.lib, options(), handlers())
     lost.log.glLost?.()
     expect(lost.log.glDisposed).toBe(1)
+    // The DOM renderer redraws the whole screen at once: nothing stays blank.
+    expect(lost.log.refreshed).toEqual([[0, 23]])
+  })
+
+  it('gives WebGL to the first terminals only, and the slot back when one is lost or goes away', () => {
+    const gl = createGlBudget(2)
+    const first = fakeLib()
+    const one = createSurface(first.lib, { ...options(), gl }, handlers())
+    const second = fakeLib()
+    createSurface(second.lib, { ...options(), gl }, handlers())
+    const third = fakeLib()
+    createSurface(third.lib, { ...options(), gl }, handlers())
+    expect(third.log.loaded).toEqual(['unicode11', 'links'])
+    expect(gl.inUse()).toBe(2)
+    second.log.glLost?.()
+    expect(gl.inUse()).toBe(1)
+    one.dispose()
+    one.dispose()
+    expect(gl.inUse()).toBe(0)
+    const missing = fakeLib({ webgl: 'throws' })
+    createSurface(missing.lib, { ...options(), gl }, handlers())
+    expect(gl.inUse()).toBe(0)
+    gl.give()
+    expect(gl.inUse()).toBe(0)
   })
 
   it('forwards keys, binary mouse reports, titles and bells', () => {
