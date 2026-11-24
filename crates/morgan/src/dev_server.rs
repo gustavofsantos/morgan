@@ -143,28 +143,50 @@ struct SubscribeArgs {
     session_id: String,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TerminalArgs {
+    terminal_id: String,
+    subscription_id: String,
+}
+
+type BoxedEvents = std::pin::Pin<Box<dyn Stream<Item = Result<Event, Infallible>> + Send>>;
+type EventStream = Sse<axum::response::sse::KeepAliveStream<BoxedEvents>>;
+
+fn bad_request(error: impl ToString) -> BridgeError {
+    BridgeError(StatusCode::BAD_REQUEST, error.to_string())
+}
+
 /// A stream command, mirroring the desktop app's channel commands as server-sent events.
-/// `subscribe_session` sends the snapshot first, then live run events in order. A POST, because the
-/// browser's `EventSource` cannot send the bridge's bearer token.
+/// `subscribe_session` sends the snapshot first, then live run events in order. `terminal_attach`
+/// sends the terminal's frames (see `app::terminal_host::frame`) as base64 strings. A POST, because
+/// the browser's `EventSource` cannot send the bridge's bearer token.
 async fn stream(
     State(state): State<Arc<Bridge>>,
     Path(name): Path<String>,
     Json(args): Json<Value>,
-) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, BridgeError> {
-    if name != "subscribe_session" {
-        return Err(BridgeError(
-            StatusCode::NOT_FOUND,
-            "unknown core stream".to_owned(),
-        ));
-    }
-    let SubscribeArgs { session_id } = serde_json::from_value(args)
-        .map_err(|error| BridgeError(StatusCode::BAD_REQUEST, error.to_string()))?;
+) -> Result<EventStream, BridgeError> {
+    let events: BoxedEvents = match name.as_str() {
+        "subscribe_session" => session_events(&state, args)?,
+        "terminal_attach" => terminal_events(&state, args)?,
+        _ => {
+            return Err(BridgeError(
+                StatusCode::NOT_FOUND,
+                "unknown core stream".to_owned(),
+            ));
+        }
+    };
+    Ok(Sse::new(events).keep_alive(KeepAlive::default()))
+}
+
+fn session_events(state: &Bridge, args: Value) -> Result<BoxedEvents, BridgeError> {
+    let SubscribeArgs { session_id } = serde_json::from_value(args).map_err(bad_request)?;
     let subscription = state
         .app
         .join_session(&session_id)
         .map_err(BridgeError::internal)?;
     let snapshot = subscription.snapshot.clone();
-    let events = futures_util::stream::unfold(
+    Ok(Box::pin(futures_util::stream::unfold(
         (Some(snapshot), subscription),
         |(first, mut subscription)| async move {
             let event = match first {
@@ -176,8 +198,43 @@ async fn stream(
                 .unwrap_or_else(|_| Event::default().comment("unserializable event"));
             Some((Ok(data), (None, subscription)))
         },
-    );
-    Ok(Sse::new(events).keep_alive(KeepAlive::default()))
+    )))
+}
+
+/// Detaches the view when the browser drops the stream, which also ends the pump thread.
+struct Detach(Arc<Bridge>, String);
+
+impl Drop for Detach {
+    fn drop(&mut self) {
+        let _ = self.0.app.terminal_detach(self.1.clone());
+    }
+}
+
+fn terminal_events(state: &Arc<Bridge>, args: Value) -> Result<BoxedEvents, BridgeError> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let TerminalArgs {
+        terminal_id,
+        subscription_id,
+    } = serde_json::from_value(args).map_err(bad_request)?;
+    let view = state
+        .app
+        .terminal_attach(&terminal_id, &subscription_id)
+        .map_err(BridgeError::internal)?;
+    let (frames, received) = tokio::sync::mpsc::channel::<Vec<u8>>(64);
+    tokio::task::spawn_blocking(move || {
+        crate::app::terminal_host::pump(view, |frame| frames.blocking_send(frame).is_ok());
+    });
+    let guard = Detach(state.clone(), subscription_id);
+    Ok(Box::pin(futures_util::stream::unfold(
+        (received, guard),
+        |(mut received, guard)| async move {
+            let frame = received.recv().await?;
+            let data = Event::default()
+                .json_data(STANDARD.encode(frame))
+                .unwrap_or_else(|_| Event::default().comment("unserializable frame"));
+            Some((Ok(data), (received, guard)))
+        },
+    )))
 }
 
 /// Starts a scripted model run of the session; it streams to whoever is subscribed.

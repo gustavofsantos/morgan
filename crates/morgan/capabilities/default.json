@@ -1,7 +1,20 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for the main window",
-  "windows": ["main"],
-  "permissions": ["core:default"]
+  "description": "Permissions for the main window, terminal commands included (#183)",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "allow-terminal-info",
+    "allow-terminal-start",
+    "allow-terminal-input",
+    "allow-terminal-resize",
+    "allow-terminal-stop",
+    "allow-terminal-preview",
+    "allow-terminal-detach",
+    "allow-terminal-ack",
+    "allow-terminal-attach"
+  ]
 }

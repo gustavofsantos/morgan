@@ -4,14 +4,14 @@
 
 mod common;
 
-use std::sync::mpsc::Receiver;
-
 use common::{SIZE, SOON, bash, eventually, program, script};
-use morgan_terminal::{Error, Event, Options, Program, Size, Terminal};
+use morgan_terminal::{Attachment, Error, Event, Options, Program, Size, Terminal};
 
-fn drain(events: &Receiver<Event>) -> Vec<Event> {
+/// Reads to the exit, acknowledging every chunk as a view's write callback does.
+fn drain(terminal: &Terminal, attachment: &Attachment) -> Vec<Event> {
     let mut all = Vec::new();
-    while let Ok(event) = events.recv_timeout(SOON) {
+    while let Ok(event) = attachment.events.recv_timeout(SOON) {
+        terminal.ack(attachment.id, 1);
         let done = matches!(event, Event::Exited(_));
         all.push(event);
         if done {
@@ -102,7 +102,7 @@ fn a_resize_reaches_the_pty_and_the_model_in_order_with_output() {
         .screen_text()
         .contains("30 100")));
     terminal.write(b"\n").unwrap();
-    let events = drain(&attachment.events);
+    let events = drain(&terminal, &attachment);
     let resized = events
         .iter()
         .position(|event| *event == Event::Resized(wider));
@@ -156,7 +156,7 @@ fn an_attach_in_the_middle_of_output_has_no_gap_and_no_repeat() {
     let terminal = script("i=0; while [ $i -lt 20000 ]; do echo line$i; i=$((i+1)); done");
     assert!(eventually(SOON, || terminal.screen_text().contains("line")));
     let attachment = terminal.attach();
-    let events = drain(&attachment.events);
+    let events = drain(&terminal, &attachment);
     let (partial, above) = snapshot_tail(&attachment.snapshot);
     let seen = numbers(&format!("{partial}{}", output_text(&events)));
     assert!(!seen.is_empty(), "attached after the output ended");
@@ -201,4 +201,44 @@ fn the_shell_starts_a_login_shell_and_keeps_running_without_a_view() {
     let exit = terminal.wait_exit(SOON).unwrap();
     assert_eq!(exit.code, 0);
     assert!(terminal.screen_text().contains("got:storefront"));
+}
+
+#[test]
+fn a_view_that_is_behind_pauses_the_pty_read_until_it_acknowledges() {
+    use morgan_terminal::MAX_UNACKED;
+    let terminal = script("head -c 3000000 /dev/zero | tr '\\0' x; exit 0");
+    let attachment = terminal.attach();
+    // Nothing is acknowledged: the reader stops after the view's allowance.
+    assert!(eventually(SOON, || terminal.paused()));
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert!(terminal.exit().is_none(), "the flood has not finished");
+    let mut chunks = 0;
+    while attachment.events.try_recv().is_ok() {
+        chunks += 1;
+    }
+    assert_eq!(chunks, MAX_UNACKED);
+    // Acknowledging lets the rest through, in order, to the end.
+    let mut bytes = 0;
+    terminal.ack(attachment.id, chunks);
+    while let Ok(event) = attachment.events.recv_timeout(SOON) {
+        match event {
+            Event::Output(chunk) => {
+                bytes += chunk.iter().filter(|byte| **byte == b'x').count();
+                terminal.ack(attachment.id, 1);
+            }
+            Event::Exited(_) => break,
+            Event::Resized(_) => {}
+        }
+    }
+    assert!(bytes > 0);
+    assert!(!terminal.paused());
+}
+
+#[test]
+fn a_view_that_leaves_releases_a_paused_reader() {
+    let terminal = script("head -c 3000000 /dev/zero | tr '\\0' x; exit 0");
+    let attachment = terminal.attach();
+    assert!(eventually(SOON, || terminal.paused()));
+    terminal.detach(attachment.id);
+    assert!(terminal.wait_exit(SOON).is_some());
 }

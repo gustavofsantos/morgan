@@ -16,6 +16,10 @@ use crate::{Error, Options, Result, Size, process, spawn};
 /// Largest chunk read from the PTY at once.
 const CHUNK: usize = 16 * 1024;
 
+/// Output chunks a view may have unacknowledged before the reader pauses (about 256 KB). xterm.js
+/// acknowledges from its write callback, so a flood waits for the slowest view (#183).
+pub const MAX_UNACKED: usize = 16;
+
 /// How long the waiter lets the reader drain the last output before it records the exit.
 const DRAIN: Duration = Duration::from_millis(250);
 
@@ -60,6 +64,8 @@ pub struct Foreground {
 struct Viewer {
     id: u64,
     sender: Sender<Event>,
+    /// Output chunks sent and not yet acknowledged.
+    unacked: usize,
 }
 
 struct Screen {
@@ -72,14 +78,26 @@ struct Screen {
 
 impl Screen {
     fn broadcast(&mut self, event: &Event) {
+        let output = matches!(event, Event::Output(_));
+        self.viewers.retain_mut(|viewer| {
+            let sent = viewer.sender.send(event.clone()).is_ok();
+            viewer.unacked += usize::from(sent && output);
+            sent
+        });
+    }
+
+    fn congested(&self) -> bool {
         self.viewers
-            .retain(|viewer| viewer.sender.send(event.clone()).is_ok());
+            .iter()
+            .any(|viewer| viewer.unacked >= MAX_UNACKED)
     }
 }
 
 pub(crate) struct Shared {
     screen: Mutex<Screen>,
     exited: Condvar,
+    /// Signalled when a view acknowledges or leaves, so a paused reader can go on.
+    acked: Condvar,
     master: Mutex<Box<dyn MasterPty + Send>>,
     writer: Mutex<Box<dyn Write + Send>>,
     /// The shell's pid.
@@ -159,6 +177,7 @@ impl Terminal {
                 exit: None,
             }),
             exited: Condvar::new(),
+            acked: Condvar::new(),
             master: Mutex::new(pair.master),
             writer: Mutex::new(writer),
             pid,
@@ -217,7 +236,11 @@ impl Terminal {
         }
         let id = screen.next_viewer;
         screen.next_viewer += 1;
-        screen.viewers.push(Viewer { id, sender });
+        screen.viewers.push(Viewer {
+            id,
+            sender,
+            unacked: 0,
+        });
         Attachment {
             id,
             snapshot,
@@ -230,6 +253,24 @@ impl Terminal {
         lock(&self.shared.screen)
             .viewers
             .retain(|viewer| viewer.id != id);
+        self.shared.acked.notify_all();
+    }
+
+    /// A view finished writing `chunks` output chunks (xterm.js's write callback). While any view
+    /// has [`MAX_UNACKED`] chunks outstanding the PTY is not read, so a flood never freezes the
+    /// board; the slowest view sets the pace.
+    pub fn ack(&self, id: u64, chunks: usize) {
+        let mut screen = lock(&self.shared.screen);
+        if let Some(viewer) = screen.viewers.iter_mut().find(|viewer| viewer.id == id) {
+            viewer.unacked = viewer.unacked.saturating_sub(chunks);
+        }
+        drop(screen);
+        self.shared.acked.notify_all();
+    }
+
+    /// Whether the reader is paused for a view that is behind.
+    pub fn paused(&self) -> bool {
+        lock(&self.shared.screen).congested()
     }
 
     /// The screen as escape sequences, as [`Terminal::attach`] sends it (the last screen once ended).
@@ -309,6 +350,15 @@ fn read_loop(shared: &Shared, mut reader: Box<dyn Read + Send>, drained: &Sender
         let mut screen = lock(&shared.screen);
         screen.parser.process(chunk);
         screen.broadcast(&Event::Output(chunk.to_vec()));
+        // Wait for the slowest view without the lock (the wait releases it), so attach, resize,
+        // detach and ack still run. A view that leaves wakes the wait.
+        while screen.congested() && screen.exit.is_none() {
+            screen = shared
+                .acked
+                .wait_timeout(screen, Duration::from_millis(250))
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
+        }
     }
     tracing::debug!(target: "terminal", bytes, "output ended");
     let _ = drained.send(());

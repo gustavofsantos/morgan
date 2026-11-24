@@ -165,6 +165,58 @@ impl Store {
         read(&self.conn, id)
     }
 
+    /// Marks a terminal running at this size (the view started it, or restarted an ended one).
+    pub fn start_terminal(&mut self, id: &str, cols: u16, rows: u16) -> Result<TerminalRow> {
+        if cols == 0 || rows == 0 {
+            return Err(Error::InvalidTerminal(format!(
+                "a terminal needs at least one column and one row, got {cols}×{rows}"
+            )));
+        }
+        let changed = self.conn.execute(
+            "UPDATE terminals SET state = 'running', cols = ?2, rows = ?3,
+                    exit_code = NULL, ended_at = NULL WHERE id = ?1",
+            params![id, cols, rows],
+        )?;
+        if changed == 0 {
+            return Err(Error::TerminalMissing);
+        }
+        read(&self.conn, id)
+    }
+
+    /// Records how a terminal ended and keeps its last screen (`state_formatted()` text).
+    pub fn end_terminal(
+        &mut self,
+        id: &str,
+        state: TerminalState,
+        exit_code: Option<i64>,
+        last_screen: &str,
+    ) -> Result<()> {
+        self.conn.execute(
+            "UPDATE terminals SET state = ?2, exit_code = ?3, last_screen = ?4, ended_at = ?5
+             WHERE id = ?1",
+            params![id, state.as_str(), exit_code, last_screen, now_ms()],
+        )?;
+        Ok(())
+    }
+
+    /// The window or program title (OSC 0/2). Machine-local, like the rest of the row.
+    pub fn set_terminal_title(&mut self, id: &str, title: &str) -> Result<()> {
+        self.conn.execute(
+            "UPDATE terminals SET title = ?2 WHERE id = ?1",
+            params![id, title],
+        )?;
+        Ok(())
+    }
+
+    /// A terminal still `running` at startup lost its process to a quit or a crash: no terminal
+    /// outlives the app. Returns how many were marked.
+    pub fn mark_running_terminals_stopped(&mut self) -> Result<usize> {
+        Ok(self.conn.execute(
+            "UPDATE terminals SET state = 'stopped_by_quit', ended_at = ?1 WHERE state = 'running'",
+            [now_ms()],
+        )?)
+    }
+
     /// The folder of the terminal created last, for the next one's default.
     pub fn last_terminal_folder(&self) -> Result<Option<String>> {
         Ok(self

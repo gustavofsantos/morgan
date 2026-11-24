@@ -170,3 +170,46 @@ fn a_terminal_gets_no_content_doc_and_no_library_row() {
     let library = store.library().unwrap();
     assert!(library.iter().all(|item| item.content_id != terminal));
 }
+
+#[test]
+fn a_terminal_runs_ends_and_keeps_its_last_screen() {
+    let (_dir, mut store) = store();
+    let row = store.create_terminal(&new_terminal(STOREFRONT)).unwrap();
+    let running = store.start_terminal(&row.id, 100, 30).unwrap();
+    assert_eq!(running.state, TerminalState::Running);
+    assert_eq!((running.cols, running.rows), (100, 30));
+    store
+        .end_terminal(&row.id, TerminalState::Exited, Some(3), "\x1b[Hbye")
+        .unwrap();
+    let ended = store.terminal(&row.id).unwrap();
+    assert_eq!(ended.state, TerminalState::Exited);
+    assert_eq!(ended.exit_code, Some(3));
+    assert_eq!(ended.last_screen.as_deref(), Some("\x1b[Hbye"));
+    assert!(ended.ended_at.is_some());
+    // A restart clears the ending.
+    let again = store.start_terminal(&row.id, 80, 24).unwrap();
+    assert_eq!(
+        (again.state, again.exit_code, again.ended_at),
+        (TerminalState::Running, None, None)
+    );
+    assert!(matches!(
+        store.start_terminal("missing", 80, 24),
+        Err(Error::TerminalMissing)
+    ));
+    assert!(store.start_terminal(&row.id, 0, 24).is_err());
+}
+
+#[test]
+fn a_title_is_set_and_running_terminals_are_stopped_at_startup() {
+    let (_dir, mut store) = store();
+    let row = store.create_terminal(&new_terminal(STOREFRONT)).unwrap();
+    store.set_terminal_title(&row.id, "claude").unwrap();
+    assert_eq!(store.terminal(&row.id).unwrap().title, "claude");
+    store.start_terminal(&row.id, 80, 24).unwrap();
+    assert_eq!(store.mark_running_terminals_stopped().unwrap(), 1);
+    assert_eq!(
+        store.terminal(&row.id).unwrap().state,
+        TerminalState::StoppedByQuit
+    );
+    assert_eq!(store.mark_running_terminals_stopped().unwrap(), 0);
+}

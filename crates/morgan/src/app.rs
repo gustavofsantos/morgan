@@ -37,6 +37,8 @@ pub(crate) mod runs;
 mod sessions;
 #[path = "app_tags.rs"]
 mod tags;
+#[path = "app_terminal_host.rs"]
+pub(crate) mod terminal_host;
 #[path = "app_terminals.rs"]
 mod terminals;
 pub(crate) use blobs::BlobData;
@@ -48,6 +50,7 @@ pub(crate) use morgan_core::library::BoardCount;
 pub(crate) use morgan_core::removal::RemovedItem;
 pub(crate) use morgan_core::revert::TurnRevert;
 pub(crate) use sessions::SessionInfo;
+pub(crate) use terminal_host::TerminalPreview;
 pub(crate) use terminals::{TerminalDefaults, TerminalInfo};
 
 /// The store and the core's copy of the open board share one lock, so a save
@@ -58,6 +61,8 @@ pub(crate) struct AppState {
     hub: std::sync::Arc<morgan_agent::events::RunHub>,
     /// Starts, queues and stops the runs of sessions.
     runs: std::sync::Arc<runs::RunManager>,
+    /// Runs the terminals and the views attached to them (never in `morgan mcp`, #180).
+    terminal_host: terminal_host::TerminalHost,
     /// Where the settings file is; captured once so tests and the dev server can point elsewhere.
     settings_env: morgan_core::settings::Env,
 }
@@ -304,6 +309,14 @@ macro_rules! app_commands {
             create_session(title: String) -> SessionInfo,
             terminal_defaults() -> TerminalDefaults,
             create_terminal(folder: String, cols: u16, rows: u16) -> TerminalInfo,
+            terminal_info(terminal_id: String) -> TerminalInfo,
+            terminal_start(terminal_id: String, cols: u16, rows: u16) -> TerminalInfo,
+            terminal_input(terminal_id: String, data: String, binary: bool) -> (),
+            terminal_resize(terminal_id: String, cols: u16, rows: u16) -> (),
+            terminal_stop(terminal_id: String) -> TerminalInfo,
+            terminal_preview(terminal_id: String) -> TerminalPreview,
+            terminal_detach(subscription_id: String) -> (),
+            terminal_ack(subscription_id: String, chunks: u32) -> (),
             session_summaries(ids: Vec<String>) -> Vec<SessionInfo>,
             running_session_count() -> usize,
             send_session_message(session_id: String, text: String) -> (),
@@ -496,7 +509,7 @@ macro_rules! register_commands {
             state.$name($($arg),*)
         })*
         fn register(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
-            builder.invoke_handler(tauri::generate_handler![$($name,)* connections::chatgpt_connection, quit_app, run_stream::channel::subscribe_session, run_stream::channel::unsubscribe_session])
+            builder.invoke_handler(tauri::generate_handler![$($name,)* connections::chatgpt_connection, quit_app, run_stream::channel::subscribe_session, run_stream::channel::unsubscribe_session, terminal_host::channel::terminal_attach])
         }
     };
 }
@@ -573,11 +586,16 @@ fn app_state_with(
     if let Err(error) = store.interrupt_running_sessions() {
         tracing::warn!(%error, "could not mark interrupted sessions");
     }
+    // The same for terminals: none outlives the app, so one still `running` was stopped by a quit.
+    if let Err(error) = store.mark_running_terminals_stopped() {
+        tracing::warn!(%error, "could not mark stopped terminals");
+    }
     let hub = morgan_agent::events::RunHub::new();
     AppState {
         settings_env,
         runs: runs::RunManager::new(hub.clone(), driver),
         hub,
+        terminal_host: terminal_host::TerminalHost::default(),
         core: Mutex::new(Core {
             store,
             opened: None,
@@ -597,7 +615,6 @@ pub fn run() -> anyhow::Result<()> {
         .manage(connections::Connections::new(data_dir))
         .manage(run_stream::channel::Subscriptions::default())
         .manage(app_state(store, settings::Env::from_process()))
-        .manage(morgan_terminal::Terminals::new())
         .on_window_event(|window, event| {
             // Closing the window while a run is active asks first; the UI answers with `quit_app`.
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -616,8 +633,7 @@ pub fn run() -> anyhow::Result<()> {
             // No terminal outlives the app (#181): SIGHUP, a short grace, then SIGKILL to what is
             // left in each terminal's session, before the process exits.
             if let tauri::RunEvent::Exit = event {
-                let terminals = tauri::Manager::state::<morgan_terminal::Terminals>(app);
-                terminals.stop_all(morgan_terminal::GRACE);
+                tauri::Manager::state::<AppState>(app).stop_terminals();
             }
         });
     Ok(())

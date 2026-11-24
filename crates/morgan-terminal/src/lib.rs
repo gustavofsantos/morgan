@@ -19,10 +19,20 @@ use std::path::PathBuf;
 pub use host::Terminals;
 pub use spawn::shell_path;
 pub use stop::{GRACE, StopReport};
-pub use terminal::{Attachment, Event, Exit, Foreground, Terminal};
+pub use terminal::{Attachment, Event, Exit, Foreground, MAX_UNACKED, Terminal};
 
 /// Lines of scrollback the model keeps by default.
 pub const SCROLLBACK: usize = 10_000;
+
+/// The plain text a saved screen (`state_formatted()` bytes) shows at `size`: what the canvas
+/// preview paints for a terminal that has ended.
+pub fn plain_text(formatted: &[u8], size: Size) -> String {
+    use std::num::NonZeroU16;
+    let cell = |count: u16| NonZeroU16::new(count).unwrap_or(NonZeroU16::MIN);
+    let mut parser = vt100::Parser::new(cell(size.rows), cell(size.cols), 0);
+    parser.process(formatted);
+    parser.screen().contents()
+}
 
 /// A terminal grid in cells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

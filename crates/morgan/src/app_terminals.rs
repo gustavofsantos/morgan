@@ -22,9 +22,10 @@ pub(crate) struct TerminalInfo {
     pub(crate) id: String,
     folder: String,
     title: String,
-    cols: u16,
-    rows: u16,
-    state: &'static str,
+    pub(crate) cols: u16,
+    pub(crate) rows: u16,
+    pub(crate) state: &'static str,
+    pub(crate) exit_code: Option<i64>,
 }
 
 impl From<TerminalRow> for TerminalInfo {
@@ -36,6 +37,7 @@ impl From<TerminalRow> for TerminalInfo {
             cols: row.cols,
             rows: row.rows,
             state: row.state.as_str(),
+            exit_code: row.exit_code,
         }
     }
 }
