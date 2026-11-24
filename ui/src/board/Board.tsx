@@ -26,7 +26,7 @@ import { useTerminalMachines } from '../terminal/useTerminalMachines'
 import './board.css'
 
 function selectCommentTarget() {
-  window.dispatchEvent(new Event('morgan-comment-select'))
+  window.dispatchEvent(new Event('morgan-comment-pick'))
 }
 
 /** Default for `onSwitchBoard`: without a loader, switching does nothing. */
@@ -118,7 +118,7 @@ export function Board({
         return
       }
       if (state.id && event.key === 'Escape' && !event.defaultPrevented) {
-        if (document.querySelector('[data-comment-open]')) {
+        if (document.querySelector('[data-comment-open], [data-margin-active]')) {
           event.preventDefault()
           event.stopImmediatePropagation()
           window.dispatchEvent(new Event('morgan-comment-escape'))

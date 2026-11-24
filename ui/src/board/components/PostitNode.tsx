@@ -39,7 +39,7 @@ export function PostitNode({ node, selected, editing, replicas, selection, tags,
         </div>
       )}
       {open > 0 && (
-        <button type="button" className="node__comments" aria-label={`${open} comment${open === 1 ? '' : 's'}`} data-board-chrome onClick={() => window.dispatchEvent(new CustomEvent(NOTE_COMMENT_EVENT, { detail: node.contentId }))}>
+        <button type="button" className="node__comments" aria-label={`${open} comment${open === 1 ? '' : 's'}`} data-board-chrome onClick={() => window.dispatchEvent(new CustomEvent(NOTE_COMMENT_EVENT, { detail: { contentId: node.contentId, nodeId: node.id } }))}>
           <CommentIcon size={12} />{open}
         </button>
       )}

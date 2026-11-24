@@ -686,7 +686,41 @@ button.board__title:focus-visible { outline: 2px solid var(--accent); outline-of
 .doc-editor .pm-li[data-list='ordered'][data-indent='5'] { counter-increment: pm-ol5; }
 .doc-editor .pm-li[data-list='ordered'][data-indent='5'] .pm-li__mark::before { content: counter(pm-ol5) '.'; }
 
-/* Comments on a note: the host opens and closes the panel, so the document's own button stays out. */
-.note-comments { display: contents; }
-.comments-control[data-note] .focus-panel__comments { display: none; }
+/* Comment cards: one look for the document margin, the history panel and the note popover. */
+.thread-card { box-sizing: border-box; background: #fff; border: 1px solid #e4e4e0; border-radius: 10px; box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06); font-size: 12.5px; color: #3f3f46; text-align: left; }
+.thread-card[data-active] { border-color: #2f5bea; box-shadow: 0 4px 14px rgba(24, 24, 27, 0.14); }
+.thread-card[data-resolved] { opacity: 0.7; }
+.thread-card__summary { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 10px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.thread-card__summary small { color: #71717a; font-size: 11px; }
+.thread-card__summary span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.thread-card[data-active] .thread-card__summary span { display: none; }
+.thread-card__thread { display: flex; flex-direction: column; gap: 8px; padding: 0 10px 10px; }
+.thread-card[data-active] .thread-card__thread:not(:first-child) { padding-top: 0; }
+.thread-card--compose .thread-card__thread { padding-top: 10px; }
+.thread-card blockquote { margin: 0; padding: 6px 8px; background: #f6f6f3; border-left: 2px solid #e8d98a; color: #52525b; overflow-wrap: anywhere; }
+.thread-card__thread p { margin: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.thread-card__thread time { color: #a1a1aa; font-size: 11px; }
+.thread-card__missing { color: #9a3412; }
+.thread-card__form { display: flex; flex-direction: column; gap: 6px; }
+.thread-card__form label { display: flex; flex-direction: column; gap: 4px; color: #71717a; font-size: 11px; }
+.thread-card__form textarea { min-height: 56px; padding: 6px 8px; border: 1px solid #d4d4cf; border-radius: 6px; font: inherit; color: #18181b; resize: vertical; }
+.thread-card__form button[type='submit'] { align-self: flex-end; padding: 4px 12px; border: 0; border-radius: 6px; background: #2f5bea; color: #fff; font: inherit; cursor: pointer; }
+.thread-card__resolve { align-self: flex-start; padding: 0; border: 0; background: none; color: #52525b; font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* The margin of a document in focus: cards are placed by marginBinding.ts, beside the block they are about. */
+.focus-panel { width: min(860px, 70vw); }
+.focus-panel[data-fullscreen] { width: 100%; }
+.focus-panel__body { position: relative; padding-right: 304px; }
+.doc-margin { position: absolute; top: 0; right: 24px; width: 248px; }
+.doc-margin__slot { position: absolute; left: 0; right: 0; }
+.doc-margin__add { position: absolute; left: 0; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #d4d4cf; border-radius: 50%; background: #fff; color: #52525b; cursor: pointer; }
+.doc-margin__add[hidden] { display: none; }
+.doc-margin__hint { position: absolute; top: 0; margin: 0; padding: 6px 10px; border-radius: 8px; background: #18181b; color: #fff; font-size: 12px; }
 .node__comments { position: absolute; right: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border: 1px solid var(--postit-border); border-radius: 999px; background: rgba(255, 255, 255, 0.6); color: var(--postit-fg); font-size: 11px; cursor: pointer; }
+
+/* Comments on a note: a popover beside the note, placed by popoverBinding.ts. */
+.note-comments { display: contents; }
+.note-popover { position: fixed; z-index: 5; box-sizing: border-box; width: 300px; max-height: calc(100vh - 16px); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: #fff; border: 1px solid #e4e4e0; border-radius: 12px; box-shadow: 0 10px 30px rgba(24, 24, 27, 0.18); font-size: 12.5px; color: #3f3f46; }
+.note-popover header { display: flex; justify-content: space-between; align-items: center; }
+.note-popover header button, .note-popover__add { border: 0; background: none; color: #52525b; font: inherit; cursor: pointer; }
+.note-popover__add { align-self: flex-start; padding: 2px 0; text-decoration: underline; }

@@ -20,7 +20,7 @@ export function commentDecorations(read: () => ContentDoc | undefined, active: (
         button.textContent = String(matches.length)
         button.setAttribute('aria-label', `${matches.length} comments`)
         button.setAttribute('aria-pressed', String(matches.some((thread) => thread.id === active())))
-        button.addEventListener('click', () => window.dispatchEvent(new CustomEvent('morgan-comment-thread', { detail: matches[0].id })))
+        button.addEventListener('click', () => window.dispatchEvent(new CustomEvent('morgan-comment-activate', { detail: matches[0].id })))
         return button
       }, { side: -1, key: `comment-${node.attrs.id}-${matches.length}-${active()}` }))
       for (const thread of matches) {

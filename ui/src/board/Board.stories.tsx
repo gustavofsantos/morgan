@@ -115,8 +115,8 @@ export const AgentWritingOpenDoc: Story = {
 }
 
 /**
- * The Comment tool on a note: click the Comment tool, then a note. Its panel opens on a draft
- * comment on the note, like a document's; the thread is kept in the note.
+ * The Comment tool on a note: click the Comment tool, then a note. A popover opens beside the note,
+ * on a draft comment, and follows it while the board pans and zooms; the thread is kept in the note.
  */
 export const NoteComment: Story = {
   args: { board: unused },
@@ -126,11 +126,11 @@ export const NoteComment: Story = {
     tool.click()
     const note = await element(canvasElement, '[data-node-id="node-n-open"]')
     note.click()
-    await element(body, '.comment-panel textarea')
+    await element(body, '.note-popover textarea')
   },
 }
 
-/** A note with an open comment shows a count marker bottom-right; click it to read the thread. */
+/** A note with an open comment shows a count marker bottom-right; click it to open its popover. */
 export const NoteWithComments: Story = {
   args: { board: unused },
   play: async ({ canvasElement, loaded }) => {
@@ -140,7 +140,27 @@ export const NoteWithComments: Story = {
     })
     const marker = await element(canvasElement, '[data-node-id="node-n-open"] .node__comments')
     marker.click()
-    await element(canvasElement.ownerDocument.body, '.comment-panel')
+    await element(canvasElement.ownerDocument.body, '.note-popover')
+  },
+}
+
+/**
+ * A document's comments in its margin, like Google Docs: a card beside each block a thread is about,
+ * the open one expanded with its replies, and the add-comment button beside the caret.
+ */
+export const DocumentComments: Story = {
+  args: { board: unused },
+  play: async ({ canvasElement, loaded }) => {
+    const board = loaded.board as OpenBoard
+    const context = { label: 'Text', location: 'Launch checklist', excerpt: 'The free shipping banner is live by Friday at 9:00.' }
+    board.replicas.changeContent('c-launch', (doc) => {
+      addThread(doc, { document: 'c-launch', block: 'c-launch-b2', quote: 'free shipping' }, context, 'Maya: is Friday 9:00 UTC or store time?')
+      addThread(doc, { document: 'c-launch', block: 'c-launch-b5' }, { ...context, label: 'Block', excerpt: 'EU: 60 euros, UK: 50 pounds.' }, 'Priya: UK threshold changed to 40.')
+    })
+    const header = await element(canvasElement, '[data-node-id="node-c-launch"] .node__header')
+    header.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }))
+    await element(canvasElement.ownerDocument.body, '.focus-panel .doc-margin [data-slot]')
+    window.dispatchEvent(new CustomEvent('morgan-comment-activate', { detail: Object.keys(board.replicas.snapshot().contents.get('c-launch')?.threads ?? {})[0] }))
   },
 }
 

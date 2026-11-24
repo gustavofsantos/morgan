@@ -4,9 +4,9 @@ import { fromPromise } from 'xstate'
 import { A } from './automerge'
 import { otherBoardCount } from './core'
 import { coreAvailable } from '../transport'
-import { CommentBubble } from './CommentBubble'
 import { draftForTarget, type ThreadDraft } from './threads'
 import { Comments } from './CommentPanel'
+import { MarginComments } from './MarginComments'
 import { DocEditor, DocLoading } from '../doc/DocEditor'
 import { readBlocks } from '../doc/blocks'
 import { CloseIcon, CornersOutIcon, CrosshairIcon, FileIcon } from '../icons'
@@ -47,20 +47,20 @@ export function FocusPanel({ node, content, nodes, edges, contents, replicas, fu
     (count, block) => count + (block.text.match(/\S+/g)?.length ?? 0), 0,
   ), [footerContent])
   const leaveEditor = () => {
-    if (document.querySelector('[data-comment-open]')) window.dispatchEvent(new Event('morgan-comment-escape'))
+    if (document.querySelector('[data-comment-open], [data-margin-active]')) window.dispatchEvent(new Event('morgan-comment-escape'))
     else panelRef.current?.focus()
   }
   const selectTarget = (target: EventTarget | null) => {
       if (!document.querySelector('[data-comment-selecting]') || !(target instanceof Element)) return
       if (!target.closest('[data-block-id], .focus-panel__title')) return
-      window.dispatchEvent(new CustomEvent('morgan-comment-compose', { detail: draftForTarget(node.contentId, title, target) }))
+      window.dispatchEvent(new CustomEvent('morgan-comment-draft', { detail: draftForTarget(node.contentId, title, target) }))
   }
   return (
     <article ref={panelRef} tabIndex={-1} onClick={(event) => selectTarget(event.target)} onKeyDown={(event) => { if (event.key === 'Enter' && document.querySelector('[data-comment-selecting]')) selectTarget(event.target) }} className="focus-panel" data-fullscreen={fullscreen || undefined} data-animate={animate || undefined} aria-label={content ? `${title}, in focus` : 'Document in focus'}>
       <header className="focus-panel__header">
         <span className="focus-panel__mark"><FileIcon size={20} /></span>
         <span className="focus-panel__identity"><strong>Document</strong>{content && <small>{title}.md</small>}</span>
-        {content && <Comments content={content} contentId={node.contentId} title={title} replicas={replicas} initialDraft={initialDraft ?? null} />}
+        {content && <Comments content={content} contentId={node.contentId} replicas={replicas} />}
         <button type="button" aria-label="Locate on canvas" title="Locate on canvas" onClick={() => locate(node)}><CrosshairIcon size={18} /></button>
         <button type="button" aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} title="Full screen" onClick={toggleFullscreen}><CornersOutIcon size={18} /></button>
         <button type="button" aria-label="Close focus" title="Close (Esc)" onClick={close}><CloseIcon size={18} /></button>
@@ -81,7 +81,7 @@ export function FocusPanel({ node, content, nodes, edges, contents, replicas, fu
           }}
         />
         <DocEditor replicas={replicas} contentId={node.contentId} onEscape={leaveEditor} />
-        <CommentBubble contentId={node.contentId} title={title} />
+        <MarginComments content={content} contentId={node.contentId} title={title} replicas={replicas} initialDraft={initialDraft ?? null} />
         <details className="focus-panel__connections" open>
           <summary>Connected on this board · {links.length}</summary>
           <div className="focus-panel__links">

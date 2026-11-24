@@ -33,12 +33,12 @@ export function CommentBubble({ contentId, title }: { contentId: string; title: 
       if (!selected) return
       event.preventDefault()
       event.stopImmediatePropagation()
-      window.dispatchEvent(new CustomEvent('morgan-comment-compose', { detail: selected }))
+      window.dispatchEvent(new CustomEvent('morgan-comment-draft', { detail: selected }))
       actor.send({ type: 'SET', selection: null })
     }
     document.addEventListener('mouseup', capture)
     window.addEventListener('keydown', onKey, true)
     return () => { document.removeEventListener('mouseup', capture); window.removeEventListener('keydown', onKey, true) }
   })
-  return <span ref={bind}>{selection && <button type="button" className="comment-bubble" style={{ left: selection.x, top: selection.y }} onMouseDown={(event) => event.preventDefault()} onClick={() => { window.dispatchEvent(new CustomEvent('morgan-comment-compose', { detail: selection })); actor.send({ type: 'SET', selection: null }) }}>Comment ⌘⌥M</button>}</span>
+  return <span ref={bind}>{selection && <button type="button" className="comment-bubble" style={{ left: selection.x, top: selection.y }} onMouseDown={(event) => event.preventDefault()} onClick={() => { window.dispatchEvent(new CustomEvent('morgan-comment-draft', { detail: selection })); actor.send({ type: 'SET', selection: null }) }}>Comment ⌘⌥M</button>}</span>
 }

@@ -48,7 +48,7 @@ export function boardMouseHandlers({ machines, focus, menu, openFocus }: MouseDe
         event.preventDefault()
         event.stopPropagation()
         actor.send({ type: 'SELECT_TOOL', tool: 'pointer' })
-        window.dispatchEvent(new CustomEvent(NOTE_COMMENT_EVENT, { detail: node.contentId }))
+        window.dispatchEvent(new CustomEvent(NOTE_COMMENT_EVENT, { detail: { contentId: node.contentId, nodeId: node.id } }))
         return
       }
       if (!node || node.kind !== 'doc') return

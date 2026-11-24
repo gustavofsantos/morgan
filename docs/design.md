@@ -761,7 +761,7 @@ opens the panel. All on the Board story:
 |---------------------|----------------------------------------------------|---------------------------|
 | Whole document      | Click a document card (minimized or its header)    | Count marker bottom-right of the card; `· N comments` in the footer |
 | Block or text       | Click a section, or select text, in an expanded document | Same block rule, marker and quote highlight as in a document |
-| Post-it             | Click the post-it                                  | Count marker bottom-right |
+| Post-it             | Click the post-it                                  | A 300 px popover floats beside the note and follows it while the board pans and zooms (right of the note, left when there is no room, kept inside the window); count marker bottom-right opens it again |
 | Connection          | Click the line (14 px hit area, `accent-ring` on hover) | Line turns `accent`, 2.5 px, while its thread is open |
 
 - While selecting, hovered nodes get a 2 px `accent` outline and the cursor is a crosshair. Dragging
@@ -775,7 +775,14 @@ opens the panel. All on the Board story:
 
 #### In a document
 
-The Comment tool is the only way to comment on a document; the old inline comment input is gone.
+Comments sit in the document's right margin, like Google Docs (`MarginComments.tsx`): a 248 px card
+beside the block each thread is about, stacked so cards never overlap (`threadStack.ts`; the open
+card keeps its place, the others move around it). A collapsed card shows the label, the first
+message and the reply count; the open one shows the quoted text, every message with its time, a reply
+box and Resolve. An **Add comment** button (chat icon, 28 px) follows the caret in the margin and
+also appears beside the title for a whole-document comment; ⌘ or Ctrl + Enter sends. The focus panel
+is 860 px wide (70vw at most) to hold the margin. The header's `Comments · N` opens the history
+panel, which lists every thread, resolved ones included. The Comment tool and ⌘⌥M still work.
 It has three scopes, all in the document focus panel:
 
 | Scope          | Start                                                          | Anchor shown in the body |
