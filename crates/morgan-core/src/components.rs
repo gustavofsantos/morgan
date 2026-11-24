@@ -174,7 +174,7 @@ pub const COMPONENTS: &[ComponentSpec] = &[
         agent_creatable: false,
     },
     // A terminal (#182): fits 80×24 at the default font (13 px, 8 × 16 px cells) inside 8 px of
-    // padding and a 24 px header, and 20×5 at the minimum. Its folder lives in a machine-local
+    // padding and a 24 px header, 120×36 expanded, and 20×5 at the minimum. Its folder lives in a machine-local
     // `terminals` row, never in the board or a CRDT; a copy is a new terminal in the same folder.
     ComponentSpec {
         kind: NodeKind::Terminal,
@@ -182,7 +182,7 @@ pub const COMPONENTS: &[ComponentSpec] = &[
         noun: "terminal",
         content: ContentSource::None,
         minimized: (656.0, 424.0),
-        expanded: (656.0, 424.0),
+        expanded: (976.0, 616.0),
         minimum: (176.0, 120.0),
         indexing: Indexing {
             library: false,

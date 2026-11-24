@@ -317,6 +317,7 @@ macro_rules! app_commands {
             terminal_preview(terminal_id: String) -> TerminalPreview,
             terminal_detach(subscription_id: String) -> (),
             terminal_ack(subscription_id: String, chunks: u32) -> (),
+            terminal_open_link(url: String) -> (),
             session_summaries(ids: Vec<String>) -> Vec<SessionInfo>,
             running_session_count() -> usize,
             send_session_message(session_id: String, text: String) -> (),

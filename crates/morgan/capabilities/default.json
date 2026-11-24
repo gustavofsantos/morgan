@@ -15,6 +15,7 @@
     "allow-terminal-preview",
     "allow-terminal-detach",
     "allow-terminal-ack",
-    "allow-terminal-attach"
+    "allow-terminal-attach",
+    "allow-terminal-open-link"
   ]
 }

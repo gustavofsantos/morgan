@@ -65,10 +65,11 @@ export function subscribeCore(command: string, args: Record<string, unknown>, on
   }
   let open = true
   const channel = new Channel<unknown>((message) => { if (open) onMessage(message) })
-  const subscriptionId = crypto.randomUUID()
+  // A caller that acknowledges (a terminal's flow control) chooses the id, so it can name the stream.
+  const subscriptionId = typeof args.subscriptionId === 'string' ? args.subscriptionId : crypto.randomUUID()
   invoke(command, { ...args, subscriptionId, onEvent: channel }).then(() => onClose(), (error: unknown) => onClose(error))
   return () => {
     open = false
-    void invoke(command.replace('subscribe', 'unsubscribe'), { subscriptionId })
+    void invoke(command === 'terminal_attach' ? 'terminal_detach' : command.replace('subscribe', 'unsubscribe'), { subscriptionId })
   }
 }

@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use morgan_terminal::{Event, Exit, Size};
 
-use super::{frame, input_bytes, preview_lines, pump};
+use super::{frame, input_bytes, link_allowed, preview_lines, pump};
 use crate::app::{AppState, app_state};
 
 const SOON: Duration = Duration::from_secs(10);
@@ -192,5 +192,31 @@ fn a_row_whose_folder_vanished_does_not_start() {
         app.terminal_start(id, 80, 24)
             .unwrap_err()
             .contains("does not exist")
+    );
+}
+
+#[test]
+fn only_web_and_mail_links_open() {
+    assert!(link_allowed("https://example.com/docs?a=1#top"));
+    assert!(link_allowed("HTTP://localhost:3000"));
+    assert!(link_allowed("mailto:jun@example.com"));
+    for refused in [
+        "file:///etc/passwd",
+        "javascript:alert(1)",
+        "ssh://host",
+        "vscode://open",
+        "/usr/bin/open",
+        "https://a b",
+        "https://a\nb",
+        "",
+    ] {
+        assert!(!link_allowed(refused), "{refused:?} must not open");
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let app = state(&dir);
+    assert!(
+        app.terminal_open_link("file:///etc/passwd".into())
+            .unwrap_err()
+            .contains("only web")
     );
 }

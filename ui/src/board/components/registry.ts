@@ -116,20 +116,24 @@ export const SESSION: ComponentSpec = {
 // A terminal (#182): fits 80×24 at the default font (13 px, 8 × 16 px cells) inside 8 px of padding
 // and a 24 px header, and 20×5 at the minimum, as the core declares. Its folder and screen live in a
 // machine-local `terminals` row; a copy is a new terminal in the same folder, not started. The view
-// (#184) and the lifecycle (#186) add its menu items.
+// (#184) adds enter and expand; the lifecycle (#186) adds the rest.
 const TERMINAL_BOX = { w: 656, h: 424 }
 
 export const TERMINAL: ComponentSpec = {
   kind: 'terminal',
   label: 'Terminal',
   content: 'none',
-  sizes: { minimized: TERMINAL_BOX, expanded: TERMINAL_BOX, minimum: { w: 176, h: 120 } },
+  sizes: { minimized: TERMINAL_BOX, expanded: { w: 976, h: 616 }, minimum: { w: 176, h: 120 } },
   resizable: true,
   indexing: { library: false, search: false, tags: false },
   creates: CREATES_NOTHING,
   copy: 'duplicate',
-  canvas: { shape: 'card', fill: 'nodeBg', stroke: 'nodeBorder', radius: 10, bars: false },
-  menu: () => [REMOVE],
+  canvas: { shape: 'card', fill: 'nodeBg', stroke: 'nodeBorder', radius: 10, bars: true },
+  menu: (mode) => [
+    { action: 'edit', label: 'Enter terminal', hint: 'Enter' },
+    { action: 'toggle-mode', label: mode === 'expanded' ? 'Minimize' : 'Expand', hint: 'Space' },
+    REMOVE,
+  ],
   name: () => 'Terminal',
 }
 

@@ -81,6 +81,7 @@ function mountRenderer(host: HTMLElement, deps: RendererDeps, extras: MountExtra
     host.toggleAttribute('data-overview', isOverview(view.scale))
     const order = deps.board.view.getSnapshot().nodes.flatMap((node) => (shown.all || shown.ids.has(node.id) ? node.id : []))
     const moving = now - movedAt < SETTLE_MS
+    services.zoom.set({ scale: view.scale, settled: !moving })
     const budget = mountBudget(shown.all, moving)
     const waiting = overlay.sync(order, { budget, keep: moving && !shown.overview })
     const dpr = moving ? 1 : window.devicePixelRatio || 1

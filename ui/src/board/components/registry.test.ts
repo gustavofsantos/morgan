@@ -28,7 +28,7 @@ describe('component registry', () => {
 
   it('declares a terminal as the core does: 80×24 by default, 20×5 at least, copied, not indexed (#182)', () => {
     const terminal = componentOf('terminal')
-    expect(terminal.sizes).toEqual({ minimized: { w: 656, h: 424 }, expanded: { w: 656, h: 424 }, minimum: { w: 176, h: 120 } })
+    expect(terminal.sizes).toEqual({ minimized: { w: 656, h: 424 }, expanded: { w: 976, h: 616 }, minimum: { w: 176, h: 120 } })
     expect(terminal.content).toBe('none')
     expect(terminal.schema).toBeUndefined()
     expect(terminal.copy).toBe('duplicate')
@@ -37,7 +37,7 @@ describe('component registry', () => {
     expect(terminal.canvas.shape).toBe('card')
     expect(terminal.label).toBe('Terminal')
     expect(terminal.name(undefined)).toBe('Terminal')
-    expect(menuItems({ nodeId: 't1', kind: 'terminal', mode: 'minimized' }).map((item) => item.action)).toEqual(['remove'])
+    expect(menuItems({ nodeId: 't1', kind: 'terminal', mode: 'minimized' }).map((item) => item.action)).toEqual(['edit', 'toggle-mode', 'remove'])
   })
 
   it('offers New terminal on the open board, nothing else', () => {

@@ -102,3 +102,10 @@ test('Escape clears selected items only when it has nothing else to do', () => {
   expect(escapeClearsSelection({ ...facts, nodesIdle: false })).toBe(false)
   expect(escapeClearsSelection({ ...facts, nodeIds: [] })).toBe(false)
 })
+
+test('Enter enters a single selected terminal, loaded or not, and not one that is already entered (#184)', () => {
+  const terminal = { ...postit, id: 't', kind: 'terminal' as const, contentLoaded: false }
+  const withTerminal = (over: Partial<BoardState> = {}) => state({ nodeIds: ['t'], node: (id) => (id === 't' ? terminal : undefined), ...over })
+  expect(enterCommand(key({}), withTerminal())).toEqual({ type: 'EDIT_POSTIT', id: 't' })
+  expect(enterCommand(key({}), withTerminal({ editingNodeId: 't' }))).toBeNull()
+})

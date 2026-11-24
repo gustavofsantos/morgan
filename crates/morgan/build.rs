@@ -10,6 +10,7 @@ const TERMINAL_COMMANDS: &[&str] = &[
     "terminal_preview",
     "terminal_detach",
     "terminal_ack",
+    "terminal_open_link",
     "terminal_attach",
 ];
 

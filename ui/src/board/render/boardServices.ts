@@ -9,6 +9,7 @@ import { tagIndexMachine } from '../../tags/tagIndex'
 import { activeWritersMachine } from '../activeWriters'
 import type { BoardViewStore } from '../boardView'
 import { sessionSummariesMachine } from '../sessionSummaries'
+import { createZoomStore } from '../../terminal/zoom'
 
 export function createBoardServices(view: BoardViewStore) {
   const tags = createActor(tagIndexMachine, { input: { read: readTagIndex } })
@@ -22,6 +23,8 @@ export function createBoardServices(view: BoardViewStore) {
   const writers = createActor(activeWritersMachine, { input: { read: activeWriters } })
   const actors = [tags, sessions, writers] as const
   return {
+    /** The board's zoom, for the components that follow it once it settles (terminals). */
+    zoom: createZoomStore(),
     tags,
     sessions,
     writers,

@@ -137,7 +137,37 @@ pub(crate) fn input_bytes(data: &str, binary: bool) -> Vec<u8> {
     }
 }
 
+/// Links a terminal may open: web pages and mail, with nothing a program could use to run
+/// something (no `file:`, no custom schemes), and no control characters.
+pub(crate) fn link_allowed(url: &str) -> bool {
+    let lower = url.to_ascii_lowercase();
+    let scheme = ["http://", "https://", "mailto:"]
+        .iter()
+        .any(|scheme| lower.starts_with(scheme));
+    scheme && !url.chars().any(|c| c.is_control() || c.is_whitespace())
+}
+
+#[cfg(feature = "gui")]
+fn open_in_browser(url: &str) -> Result<(), String> {
+    open::that_detached(url).map_err(|error| error.to_string())
+}
+
+#[cfg(not(feature = "gui"))]
+fn open_in_browser(_url: &str) -> Result<(), String> {
+    Err("links open from the desktop app".to_owned())
+}
+
 impl AppState {
+    /// Opens a link a terminal printed (OSC 8 or a detected URL) in the default browser, through
+    /// the core, never inside the webview.
+    pub(crate) fn terminal_open_link(&self, url: String) -> Result<(), String> {
+        let url = url.trim();
+        if !link_allowed(url) {
+            return Err("only web and mail links open from a terminal".to_owned());
+        }
+        open_in_browser(url)
+    }
+
     fn terminal_row(&self, id: &str) -> Result<TerminalRow, String> {
         lock(self)?.store.terminal(id).map_err(|e| e.to_string())
     }

@@ -12,6 +12,7 @@ import type { OpenBoard } from '../openBoard'
 import type { selectionMachine } from '../selection'
 import type { TagRef } from '../../tags/core'
 import type { BoardServices } from './boardServices'
+import { ZoomContext } from '../../terminal/zoom'
 
 export type OverlayDeps = {
   board: OpenBoard
@@ -54,7 +55,9 @@ function OverlayNode({ id, deps }: { id: string; deps: OverlayDeps }) {
 export function overlayElement(id: string, deps: OverlayDeps): ReactNode {
   return (
     <LocatorContext.Provider value={deps.locator}>
-      <OverlayNode id={id} deps={deps} />
+      <ZoomContext.Provider value={deps.services.zoom}>
+        <OverlayNode id={id} deps={deps} />
+      </ZoomContext.Provider>
     </LocatorContext.Provider>
   )
 }

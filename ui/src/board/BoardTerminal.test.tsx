@@ -108,16 +108,16 @@ describe('new terminal', () => {
     expect(nodesOf(board)).toHaveLength(0)
   })
 
-  it('shows a terminal node with only Remove in its menu', () => {
+  it('shows a terminal node with Enter, Expand and Remove in its menu', () => {
     const board = testBoard({
       records: { t1: { type: 'node', kind: 'terminal', content_id: 'terminal-1', x: 0, y: 0, w: 656, h: 424, mode: 'minimized', z: 'a0' } },
     })
     const { container } = render(<Board board={board} />)
     const element = container.querySelector('[data-node-id="t1"]')!
-    expect(element.textContent).toContain('Not started')
+    expect(element.getAttribute('aria-label')).toBe('Terminal')
     act(() => { fireEvent.pointerDown(element, { pointerId: 1, button: 2, clientX: 120, clientY: 120 }) })
     act(() => { fireEvent.pointerUp(element, { pointerId: 1, button: 2, clientX: 120, clientY: 120 }) })
     act(() => { fireEvent.contextMenu(element, { clientX: 120, clientY: 120 }) })
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([expect.stringMatching(/^Remove from board/)])
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([expect.stringMatching(/^Enter terminal/), expect.stringMatching(/^Expand/), expect.stringMatching(/^Remove from board/)])
   })
 })
