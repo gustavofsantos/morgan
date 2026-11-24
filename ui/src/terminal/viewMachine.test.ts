@@ -120,11 +120,44 @@ describe('the terminal view machine', () => {
     handlersIgnoredAfterExit(core)
   })
 
-  it('shows the last lines of a terminal that ended before the view mounted', async () => {
-    const { actor, surface, core } = await mounted({ info: { state: 'stopped_by_quit' }, preview: { title: 'storefront', lines: ['$ pnpm test', '12 passed'] } })
+  it('shows the saved screen of a terminal that ended before the view mounted', async () => {
+    const { actor, surface, core } = await mounted({ info: { state: 'stopped_by_quit' }, screen: '$ pnpm test\r\n12 passed' })
     expect(stateOf(actor)).toBe('ended')
     expect(surface.written).toEqual(['$ pnpm test\r\n12 passed'])
+    expect(actor.getSnapshot().context.noScreen).toBe(false)
+    expect(actor.getSnapshot().context.exit).toBeNull()
     expect(core.starts).toEqual([])
+  })
+
+  it('says when a crash came before any screen was saved, and keeps the exit code a row recorded', async () => {
+    const crashed = await mounted({ info: { state: 'stopped_by_quit' }, screen: null })
+    expect(stateOf(crashed.actor)).toBe('ended')
+    expect(crashed.actor.getSnapshot().context.noScreen).toBe(true)
+    expect(crashed.surface.written).toEqual([])
+    const exited = await mounted({ info: { state: 'exited', exit_code: 4 }, screen: '$ exit 4' })
+    expect(exited.actor.getSnapshot().context.exit).toEqual({ code: 4, signal: null })
+  })
+
+  it('restarts an ended terminal in a new shell that replaces the old screen', async () => {
+    const { actor, core, surface } = await mounted({ frames: [output('bye'), { kind: 'exited', code: 0, signal: null }], afterRestart: [output('$ ')] })
+    expect(stateOf(actor)).toBe('ended')
+    const resets = surface.resets
+    actor.send({ type: 'RESTART' })
+    await flush()
+    expect(stateOf(actor)).toBe('attached')
+    expect(core.starts).toHaveLength(2)
+    expect(surface.resets).toBeGreaterThan(resets)
+    expect(actor.getSnapshot().context.exit).toBeNull()
+    expect(surface.written.at(-1)).toBe('$ ')
+  })
+
+  it('restarts a terminal the app quit under, from the saved screen', async () => {
+    const { actor, core } = await mounted({ info: { state: 'stopped_by_quit' }, screen: null, afterRestart: [output('$ ')] })
+    actor.send({ type: 'RESTART' })
+    await flush()
+    expect(stateOf(actor)).toBe('attached')
+    expect(core.starts).toEqual([{ cols: 80, rows: 24 }])
+    expect(actor.getSnapshot().context.noScreen).toBe(false)
   })
 
   it('fails when the shell cannot start, and retries', async () => {

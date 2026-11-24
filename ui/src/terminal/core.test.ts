@@ -19,7 +19,7 @@ vi.mock('../transport', () => ({
   }),
 }))
 
-const { isOpenableLink, realTerminalCore } = await import('./core')
+const { isOpenableLink, realTerminalCore, terminalPrograms } = await import('./core')
 
 beforeEach(() => {
   calls.length = 0
@@ -34,12 +34,16 @@ describe('the real terminal core', () => {
     await realTerminalCore.start('t1', { cols: 100, rows: 30 })
     await realTerminalCore.stop('t1')
     await realTerminalCore.preview('t1')
+    await realTerminalCore.screen('t1')
+    await terminalPrograms(['t1', 't2'])
     await realTerminalCore.openLink('https://example.com')
     expect(calls).toEqual([
       { command: 'terminal_info', args: { terminalId: 't1' } },
       { command: 'terminal_start', args: { terminalId: 't1', cols: 100, rows: 30 } },
       { command: 'terminal_stop', args: { terminalId: 't1' } },
       { command: 'terminal_preview', args: { terminalId: 't1' } },
+      { command: 'terminal_screen', args: { terminalId: 't1' } },
+      { command: 'terminal_programs', args: { terminalIds: ['t1', 't2'] } },
       { command: 'terminal_open_link', args: { url: 'https://example.com' } },
     ])
     for (const { args } of calls) expect(Object.keys(args)).not.toEqual(expect.arrayContaining(['program']))

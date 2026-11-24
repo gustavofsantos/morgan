@@ -19,6 +19,9 @@ export type TerminalInfo = {
 
 export type Grid = { cols: number; rows: number }
 
+/** A terminal running a program other than its shell: removing it or quitting stops that program (#186). */
+export type TerminalProgram = { id: string; title: string; program: string }
+
 /** What the canvas paints for a terminal below 50% zoom. */
 export type TerminalPreview = { title: string; lines: string[] }
 
@@ -30,6 +33,12 @@ export const terminalDefaults = () => invokeCore<{ folder: string }>('terminal_d
 
 /** Creates the row a terminal node points at, not started. Refuses a folder that does not exist. */
 export const createTerminal = (folder: string) => invokeCore<TerminalInfo>('create_terminal', { folder, ...DEFAULT_GRID })
+
+/** The terminals among `ids` running a program other than their shell (removing them asks first). */
+export const terminalPrograms = (ids: string[]) => invokeCore<TerminalProgram[]>('terminal_programs', { terminalIds: ids })
+
+/** Stops a terminal (SIGHUP, a short grace, then SIGKILL to its session); its last screen stays. */
+export const stopTerminal = (id: string) => invokeCore<TerminalInfo>('terminal_stop', { terminalId: id })
 
 /** One view's stream: acknowledge output chunks as they are written; detach when done. */
 export type Attachment = { ack: (chunks: number) => void; detach: () => void }
@@ -44,6 +53,8 @@ export type TerminalCore = {
   resize: (id: string, grid: Grid) => void
   stop: (id: string) => Promise<TerminalInfo>
   preview: (id: string) => Promise<TerminalPreview>
+  /** The screen as escape sequences: live, else the one the row saved; null when none was saved. */
+  screen: (id: string) => Promise<string | null>
   /** Opens a link in the default browser, through the core, never in the webview. */
   openLink: (url: string) => Promise<void>
   /** The snapshot first, then output, resizes and the exit, in order. `onClose` when the stream ends. */
@@ -73,8 +84,9 @@ export const realTerminalCore: TerminalCore = {
   start: (id, grid) => invokeCore<TerminalInfo>('terminal_start', { terminalId: id, ...grid }),
   input: (id, data, binary) => queueOf(id).push({ kind: 'input', data, binary }),
   resize: (id, grid) => queueOf(id).push({ kind: 'resize', ...grid }),
-  stop: (id) => invokeCore<TerminalInfo>('terminal_stop', { terminalId: id }),
+  stop: stopTerminal,
   preview: (id) => invokeCore<TerminalPreview>('terminal_preview', { terminalId: id }),
+  screen: (id) => invokeCore<string | null>('terminal_screen', { terminalId: id }),
   openLink: (url) => invokeCore<void>('terminal_open_link', { url }),
   attach(id, onFrame, onClose) {
     const subscriptionId = crypto.randomUUID()

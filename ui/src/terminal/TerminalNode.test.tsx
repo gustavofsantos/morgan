@@ -65,14 +65,27 @@ describe('the terminal node', () => {
     expect(core.starts).toHaveLength(2)
   })
 
-  it('tells how the program ended, and that the app quit under a terminal', async () => {
-    const exited = mount({ frames: [{ kind: 'exited', code: 3, signal: null }] })
+  it('tells how the program ended, dims the last screen and restarts', async () => {
+    const exited = mount({ frames: [{ kind: 'exited', code: 3, signal: null }], afterRestart: [] })
     await exited.flush()
-    expect(screen.getByText('Process exited with code 3')).toBeTruthy()
-    cleanup()
-    const stopped = mount({ info: { state: 'stopped_by_quit' } })
+    expect(screen.getByText('Exited (code 3)')).toBeTruthy()
+    expect(screen.getByRole('article', { name: 'Terminal' }).getAttribute('data-ended')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Restart' }))
+    await exited.flush()
+    expect(exited.core.starts).toHaveLength(2)
+    expect(screen.queryByText('Exited (code 3)')).toBeNull()
+    expect(screen.getByRole('article', { name: 'Terminal' }).getAttribute('data-ended')).toBeNull()
+  })
+
+  it('says the app quit under a terminal, and when no screen was saved', async () => {
+    const stopped = mount({ info: { state: 'stopped_by_quit' }, screen: null })
     await stopped.flush()
     expect(screen.getByText('Stopped when Morgan quit')).toBeTruthy()
+    expect(screen.getByText('No screen saved')).toBeTruthy()
+    cleanup()
+    const signalled = mount({ frames: [{ kind: 'exited', code: 1, signal: 'Hangup' }] })
+    await signalled.flush()
+    expect(screen.getByText('Ended by Hangup')).toBeTruthy()
   })
 
   it('is entered by a click, without pressing on the board', async () => {

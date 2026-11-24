@@ -1,14 +1,14 @@
 import { createActor } from 'xstate'
 import { describe, expect, it, vi } from 'vitest'
-import { quitGuardMachine } from './quitGuard'
+import { quitGuardMachine, type QuitHold } from './quitGuard'
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 function start(quit: () => Promise<unknown> = () => new Promise(() => {})) {
-  let hold: (running: number) => void = () => {}
+  let hold: (held: QuitHold) => void = () => {}
   const stop = vi.fn()
   const actor = createActor(quitGuardMachine, { input: { listen: (handler) => { hold = handler; return stop }, quit: vi.fn(quit) } }).start()
-  return { actor, hold: (n: number) => hold(n), stop }
+  return { actor, hold: (runs: number, terminals: QuitHold['terminals'] = []) => hold({ runs, terminals }), stop }
 }
 
 describe('quit guard', () => {
@@ -16,11 +16,12 @@ describe('quit guard', () => {
     expect(start().actor.getSnapshot().value).toBe('idle')
   })
 
-  it('asks with the number of running sessions, and keeping closes the question', () => {
+  it('asks with the running sessions and busy terminals, and keeping closes the question', () => {
     const { actor, hold } = start()
-    hold(2)
+    const claude = { id: 't1', title: 'storefront', program: 'claude' }
+    hold(2, [claude])
     expect(actor.getSnapshot().value).toBe('asking')
-    expect(actor.getSnapshot().context.running).toBe(2)
+    expect(actor.getSnapshot().context.held).toEqual({ runs: 2, terminals: [claude] })
     actor.send({ type: 'KEEP' })
     expect(actor.getSnapshot().value).toBe('idle')
     hold(1)

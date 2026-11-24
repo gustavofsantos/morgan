@@ -2,15 +2,19 @@
 // the shell if it never ran, attach (snapshot, then live bytes), and keep the view in step with the
 // zoom, the node's size and focus. The process belongs to the core and keeps running while the view
 // is unmounted; this machine only attaches and detaches. xterm.js sits behind `Surface`.
-import { assign, enqueueActions, fromCallback, fromPromise, sendTo, setup } from 'xstate'
-import type { Attachment, Grid, TerminalCore, TerminalInfo } from './core'
+//
+// How it ends (#186): the exit arrives as a frame (`ended`), or the view mounts on a terminal that
+// ended before (`restoring`: the screen the row saved). Either way the last screen stays, dimmed,
+// and RESTART starts a new shell in the same folder, which replaces it. A process is never revived.
+import { assign, enqueueActions, sendTo, setup } from 'xstate'
+import type { Grid, TerminalCore, TerminalInfo } from './core'
 import type { TerminalFrame } from './frames'
 import { fitGrid, fontSizeFor, sameGrid, type Size } from './grid'
-import type { Surface, SurfaceHandlers } from './xtermSurface'
+import { attach, boot, lastScreen, start, watchZoom, type LoadSurface } from './viewActors'
+import type { Surface } from './xtermSurface'
 import type { ZoomStore } from './zoom'
 
-/** Creates the xterm.js surface in `element`. Real: lazy-loaded xterm.js; tests: a fake. */
-export type LoadSurface = (request: { element: HTMLElement; grid: Grid; fontSize: number }, handlers: SurfaceHandlers) => Promise<Surface>
+export type { LoadSurface } from './viewActors'
 
 /** `onLeave` hands the focus back to the board (the leave key was pressed). */
 export type ViewInput = { id: string; core: TerminalCore; zoom: ZoomStore; loadSurface: LoadSurface; onLeave: () => void }
@@ -27,6 +31,8 @@ type Context = ViewInput & {
   grid: Grid
   title: string
   exit: Exit | null
+  /** The terminal ended before a screen was saved (a crash right after it started). */
+  noScreen: boolean
   error: string
   /** Counts bells; the node flashes its border once for each. */
   bells: number
@@ -45,6 +51,7 @@ export type ViewEvent =
   | { type: 'LEAVE' }
   | { type: 'CLOSED'; error?: unknown }
   | { type: 'RETRY' }
+  | { type: 'RESTART' }
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -52,6 +59,9 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 const CLOSED_TEXT = 'The connection to the terminal ended.'
 
 export const EMPTY_BOX: Size = { w: 0, h: 0 }
+
+/** How a terminal that ended before the view mounted ended, as far as its row says (no signal name). */
+const savedExit = (info: TerminalInfo): Exit | null => (info.state === 'exited' && info.exit_code != null ? { code: info.exit_code, signal: null } : null)
 
 /** The zoom the font follows: full screen is not under the board's scale. */
 export const effectiveScale = (context: Pick<Context, 'scale' | 'fullscreen'>) => (context.fullscreen ? 1 : context.scale)
@@ -79,31 +89,7 @@ function planRefit(context: Context, enqueue: Plan) {
 
 export const terminalViewMachine = setup({
   types: { context: {} as Context, input: {} as ViewInput, events: {} as ViewEvent },
-  actors: {
-    boot: fromPromise<{ info: TerminalInfo; surface: Surface }, { context: Context; handlers: SurfaceHandlers }>(async ({ input: { context, handlers } }) => {
-      const { id, core, element } = context
-      if (!element) throw new Error('the terminal has no place on the board')
-      const info = await core.info(id)
-      const grid = { cols: info.cols, rows: info.rows }
-      const surface = await context.loadSurface({ element, grid, fontSize: fontSizeFor(effectiveScale(context)) }, handlers)
-      return { info, surface }
-    }),
-    start: fromPromise<TerminalInfo, { core: TerminalCore; id: string; grid: Grid }>(({ input }) => input.core.start(input.id, input.grid)),
-    last: fromPromise<string[], { core: TerminalCore; id: string }>(({ input }) => input.core.preview(input.id).then((preview) => preview.lines)),
-    attach: fromCallback<{ type: 'ACK' }, { core: TerminalCore; id: string }, { type: 'FRAME'; frame: TerminalFrame } | { type: 'CLOSED'; error?: unknown }>(({ input, sendBack, receive }) => {
-      const attachment: Attachment = input.core.attach(input.id, (frame) => sendBack({ type: 'FRAME', frame }), (error) => sendBack({ type: 'CLOSED', error }))
-      receive(() => attachment.ack(1))
-      return attachment.detach
-    }),
-    watchZoom: fromCallback<{ type: 'NONE' }, { zoom: ZoomStore }, { type: 'ZOOM'; scale: number }>(({ input, sendBack }) => {
-      const read = () => {
-        const { scale, settled } = input.zoom.getSnapshot()
-        if (settled) sendBack({ type: 'ZOOM', scale })
-      }
-      read()
-      return input.zoom.subscribe(read)
-    }),
-  },
+  actors: { boot, start, lastScreen, attach, watchZoom },
   actions: {
     takeProps: assign(({ event }) => (event.type === 'PROPS' ? { element: event.element, box: event.box, entered: event.entered } : {})),
     // Writing into the surface: a snapshot redraws, output is acknowledged once xterm.js parsed it.
@@ -121,10 +107,12 @@ export const terminalViewMachine = setup({
     sendInput: ({ context, event }) => {
       if (event.type === 'DATA') context.core.input(context.id, event.data, event.binary)
     },
-    writeLast: ({ context, event }) => {
-      const lines = (event as { output?: string[] }).output ?? []
-      if (lines.length) context.surface?.write(new TextEncoder().encode(lines.join('\r\n')))
-    },
+    // The screen the row saved (escape sequences, colours and all), or note that there is none.
+    writeLast: enqueueActions(({ context, event, enqueue }) => {
+      const screen = (event as { output?: string | null }).output ?? null
+      if (screen === null) enqueue.assign({ noScreen: true })
+      else enqueue(() => context.surface?.write(new TextEncoder().encode(screen)))
+    }),
     openLink: ({ context, event }) => {
       if (event.type === 'LINK') void context.core.openLink(event.url).catch(() => undefined)
     },
@@ -154,7 +142,7 @@ export const terminalViewMachine = setup({
   id: 'terminalView',
   context: ({ input }) => ({
     ...input, surface: null, element: null, box: EMPTY_BOX, scale: 1, fullscreen: false, entered: false,
-    info: null, grid: { cols: 80, rows: 24 }, title: '', exit: null, error: '', bells: 0,
+    info: null, grid: { cols: 80, rows: 24 }, title: '', exit: null, noScreen: false, error: '', bells: 0,
   }),
   invoke: { id: 'watchZoom', src: 'watchZoom', input: ({ context }) => ({ zoom: context.zoom }) },
   on: {
@@ -173,7 +161,8 @@ export const terminalViewMachine = setup({
       invoke: {
         src: 'boot',
         input: ({ context, self }) => ({
-          context,
+          id: context.id, core: context.core, element: context.element, loadSurface: context.loadSurface,
+          fontSize: fontSizeFor(effectiveScale(context)),
           handlers: {
             data: (data, binary) => self.send({ type: 'DATA', data, binary }),
             title: (title) => self.send({ type: 'TITLE', title }),
@@ -185,7 +174,7 @@ export const terminalViewMachine = setup({
         onDone: [
           { guard: 'neverStarted', target: 'starting', actions: assign(({ event }) => ({ info: event.output.info, surface: event.output.surface, title: event.output.info.title })) },
           { guard: 'running', target: 'attached', actions: assign(({ event }) => ({ info: event.output.info, surface: event.output.surface, title: event.output.info.title, grid: { cols: event.output.info.cols, rows: event.output.info.rows } })) },
-          { target: 'restoring', actions: assign(({ event }) => ({ info: event.output.info, surface: event.output.surface, title: event.output.info.title, grid: { cols: event.output.info.cols, rows: event.output.info.rows } })) },
+          { target: 'restoring', actions: assign(({ event }) => ({ info: event.output.info, surface: event.output.surface, title: event.output.info.title, grid: { cols: event.output.info.cols, rows: event.output.info.rows }, exit: savedExit(event.output.info) })) },
         ],
         onError: { target: 'failed', actions: assign(({ event }) => ({ error: errorText(event.error) })) },
       },
@@ -222,15 +211,16 @@ export const terminalViewMachine = setup({
         CLOSED: { target: 'failed', actions: assign({ error: CLOSED_TEXT }) },
       },
     },
-    // A terminal that ended before this view mounted: its last lines, from the core.
+    // A terminal that ended before this view mounted: the screen the row saved.
     restoring: {
-      invoke: { src: 'last', input: ({ context }) => ({ core: context.core, id: context.id }), onDone: { target: 'ended', actions: 'writeLast' }, onError: 'ended' },
+      invoke: { src: 'lastScreen', input: ({ context }) => ({ core: context.core, id: context.id }), onDone: { target: 'ended', actions: 'writeLast' }, onError: 'ended' },
       on: { PROPS: { actions: ['syncSurface', 'takeProps'] } },
     },
-    // The program ended (or the app was quit under it): the last screen stays.
+    // The program ended (or the app was quit under it): the last screen stays until a restart.
     ended: {
       on: {
         PROPS: { actions: ['syncSurface', 'takeProps'] },
+        RESTART: { target: 'starting', actions: [({ context }) => context.surface?.reset(), assign({ exit: null, noScreen: false, error: '' })] },
         FRAME: { guard: ({ event }) => event.frame.kind === 'exited', actions: 'takeExit' },
       },
     },

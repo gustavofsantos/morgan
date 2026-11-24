@@ -62,4 +62,6 @@
 .quit-dialog { width: min(480px, calc(100vw - 32px)); }
 .quit-dialog .settings__header { border-bottom: 0; }
 .quit-dialog .settings-notice { margin: 0 20px 12px; }
+.quit-dialog__terminals { display: flex; flex-direction: column; gap: 4px; margin: 0 20px 12px; padding: 0; list-style: none; font-size: 13px; }
+.quit-dialog__terminals code { font: 500 12px 'JetBrains Mono Variable', ui-monospace, monospace; }
 .quit-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 20px; }

@@ -9,8 +9,10 @@ import type { Machines } from './gestures'
 import { bindPreview } from './interaction/preview'
 import type { CreationKind } from './viewport'
 import { removalMessage } from './removalToast'
+import type { Removal } from '../terminal/removeTerminal'
 
-export function bindPlacement({ actor, selection, connections, board, terminals }: Machines): () => void {
+export function bindPlacement(machines: Machines): () => void {
+  const { actor, selection, connections, board, terminals, terminalRemoval } = machines
   const placed = (id: string, kind: CreationKind) => {
     connections.send({ type: 'CLEAR' })
     selection.send({ type: 'NODE_CREATED', id, kind })
@@ -26,6 +28,8 @@ export function bindPlacement({ actor, selection, connections, board, terminals 
       placed(createNode(board, kind, { x, y }), kind)
     }
   })
+  // A removal that named terminals comes back once it may go ahead (#186).
+  const removeTerminals = terminalRemoval.on('remove', ({ removal }) => archiveNow(removal, machines))
   const terminal = terminals.on('created', ({ terminal: row, at }) => placed(createPointerNode(board, { kind: 'terminal', id: row.id }, at), 'terminal'))
   const shape = actor.on('placeShape', ({ shape: type, ...box }) => {
     const id = createShape(board, type, box)
@@ -57,6 +61,7 @@ export function bindPlacement({ actor, selection, connections, board, terminals 
   })
   return () => {
     stopPreview()
+    removeTerminals.unsubscribe()
     terminal.unsubscribe()
     connect.unsubscribe()
     text.unsubscribe()
@@ -167,8 +172,19 @@ export function applyCommand(command: Command, machines: Machines): boolean {
   }
 }
 
-/** Removes the selected items and connections, and offers to undo it (the toast). */
-function archiveItems(command: Extract<Command, { type: 'ARCHIVE' }>, { selection, connections, board, removals }: Machines): void {
+/** Removes the selected items; terminals among them go through the terminal removal first (#186). */
+function archiveItems(command: Extract<Command, { type: 'ARCHIVE' }>, machines: Machines): void {
+  const view = machines.board.view.getSnapshot()
+  const terminals = command.nodeIds.flatMap((id) => {
+    const item = view.item(id)
+    return item?.kind === 'terminal' ? [item.contentId] : []
+  })
+  if (terminals.length > 0) machines.terminalRemoval.send({ type: 'REMOVE', removal: command, terminals })
+  else archiveNow(command, machines)
+}
+
+/** Removes items and connections, and offers to undo it (the toast). */
+function archiveNow(command: Removal, { selection, connections, board, removals }: Machines): void {
   const view = board.view.getSnapshot()
   const kinds = command.nodeIds.flatMap((id) => view.item(id)?.kind ?? [])
   const removal = archive(board, command.nodeIds, command.connectionIds)

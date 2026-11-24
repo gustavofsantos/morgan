@@ -31,6 +31,7 @@ export function TerminalNode({ node, selected, editing, selection, style }: Comp
   const bells = useSelector(actor, (state) => state.context.bells)
   const scale = useSelector(actor, (state) => effectiveScale(state.context))
   const busy = useSelector(actor, (state) => !state.matches('attached') && !state.matches('ended'))
+  const ended = useSelector(actor, (state) => state.matches('ended'))
   // A ref callback runs again when its dependencies change, so the machine hears about the node's
   // size (which changes once per resize gesture, on release) and whether it is entered, with no effect.
   const place = useCallback((element: HTMLDivElement | null) => {
@@ -76,6 +77,7 @@ export function TerminalNode({ node, selected, editing, selection, style }: Comp
       data-selected={selected || undefined}
       data-entered={editing || undefined}
       data-busy={busy || undefined}
+      data-ended={ended || undefined}
       aria-label="Terminal"
       onKeyDown={swallowKeys}
       onWheel={keepWheel}

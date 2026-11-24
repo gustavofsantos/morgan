@@ -1,6 +1,6 @@
 // The board's chrome over the canvas: the removal toast with Undo, a switch notice, the save chips,
 // the zoom chip, the selection info chip (#158), the in-place editor of a shape's text (#155), and
-// the "New terminal" folder prompt (#182).
+// the "New terminal" folder prompt (#182) and the question before removing a busy terminal (#186).
 import { useSelector } from '@xstate/react'
 import { applyCommand } from './commands'
 import type { Machines } from './gestures'
@@ -10,6 +10,7 @@ import { ShapeTextEditor } from './ShapeTextEditor'
 import { BoardTextEditor } from './BoardTextEditor'
 import { ZoomLabel } from './Toolbar'
 import { NewTerminalDialog } from '../terminal/NewTerminalDialog'
+import { RemoveTerminalDialog } from '../terminal/RemoveTerminalDialog'
 
 export function BoardChrome({ machines, notice, readOnly }: { machines: Machines; notice: string; readOnly: boolean }) {
   const { removals, actor, selection, board } = machines
@@ -33,6 +34,7 @@ export function BoardChrome({ machines, notice, readOnly }: { machines: Machines
       {readOnly ? null : <ShapeTextEditor machines={machines} />}
       {readOnly ? null : <BoardTextEditor machines={machines} />}
       {readOnly ? null : <NewTerminalDialog actor={machines.terminals} />}
+      {readOnly ? null : <RemoveTerminalDialog actor={machines.terminalRemoval} />}
     </>
   )
 }

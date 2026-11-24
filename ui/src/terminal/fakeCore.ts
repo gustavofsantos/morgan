@@ -15,6 +15,10 @@ export type FakeTerminalOptions = {
   /** `start` never answers: the terminal stays on "Starting…". */
   startNever?: boolean
   preview?: TerminalPreview
+  /** The screen the row saved, for a terminal that ended before the view mounted; null when none was. */
+  screen?: string | null
+  /** Frames a view gets once the terminal was restarted (a fresh shell). */
+  afterRestart?: TerminalFrame[]
 }
 
 export type FakeTerminal = TerminalCore & {
@@ -35,6 +39,9 @@ export const snapshot = (value: string): TerminalFrame => ({ kind: 'snapshot', b
 export function fakeTerminalCore(options: FakeTerminalOptions = {}): FakeTerminal {
   let info: TerminalInfo = { id: 'terminal-1', folder: '/home/jun/code/storefront', title: 'storefront', ...DEFAULT_GRID, state: 'new', ...options.info }
   const sinks = new Set<(frame: TerminalFrame) => void>()
+  // A start after any attach, or on an ended terminal, is a restart: the view gets `afterRestart`.
+  let restarted = false
+  let attached = false
   const fake: FakeTerminal = {
     inputs: [], resizes: [], starts: [], links: [], acks: [],
     detached: () => detaches,
@@ -44,7 +51,8 @@ export function fakeTerminalCore(options: FakeTerminalOptions = {}): FakeTermina
       fake.starts.push(grid)
       if (options.startNever) return new Promise(() => undefined)
       if (options.startError) return Promise.reject(new Error(options.startError))
-      info = { ...info, ...grid, state: 'running' }
+      restarted = restarted || attached || info.state === 'exited' || info.state === 'stopped_by_quit'
+      info = { ...info, ...grid, state: 'running', exit_code: null }
       return Promise.resolve(info)
     },
     input: (_id, data) => {
@@ -54,12 +62,14 @@ export function fakeTerminalCore(options: FakeTerminalOptions = {}): FakeTermina
     resize: (_id, grid) => { fake.resizes.push(grid) },
     stop: () => Promise.resolve((info = { ...info, state: 'exited', exit_code: 1 })),
     preview: () => Promise.resolve(options.preview ?? { title: info.title, lines: [] }),
+    screen: () => Promise.resolve(options.screen ?? null),
     openLink: (url) => { fake.links.push(url); return Promise.resolve() },
     attach(_id, onFrame): Attachment {
       sinks.add(onFrame)
+      attached = true
       queueMicrotask(() => {
         onFrame(snapshot(''))
-        options.frames?.forEach(onFrame)
+        ;(restarted ? options.afterRestart : options.frames)?.forEach(onFrame)
       })
       return {
         ack: (chunks) => fake.acks.push(chunks),

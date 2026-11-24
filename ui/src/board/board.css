@@ -630,6 +630,9 @@ button.board__title:focus-visible { outline: 2px solid var(--accent); outline-of
 .node__terminal-surface { position: absolute; top: 8px; left: 8px; width: calc((100% - 16px) * var(--terminal-zoom, 1)); height: calc((100% - 16px) * var(--terminal-zoom, 1)); transform: scale(calc(1 / var(--terminal-zoom, 1))); transform-origin: 0 0; }
 .node--terminal[data-busy] .node__terminal-surface { visibility: hidden; }
 .node__terminal-surface .xterm { height: 100%; }
+/* Ended (#186): the last screen stays, dimmed, under the strip with Restart. */
+.node--terminal[data-ended] .node__terminal-surface { opacity: 0.5; }
+.node__terminal-status-note { color: var(--terminal-dim); }
 .node__terminal-surface .xterm-viewport { background-color: transparent !important; }
 .node__terminal-status { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 8px; border-radius: 6px; background: var(--terminal-rule); color: var(--terminal-muted); font: 400 12px 'Inter Variable', system-ui, sans-serif; }
 .node--terminal:not([data-busy]) .node__terminal-status { opacity: 0.9; }
@@ -654,3 +657,7 @@ button.board__title:focus-visible { outline: 2px solid var(--accent); outline-of
 .terminal-dialog__actions button { height: 36px; padding: 0 14px; border: 1px solid var(--node-border-strong); border-radius: 8px; background: var(--node-bg); color: inherit; font: 500 13px 'Inter Variable', Inter, sans-serif; cursor: pointer; }
 .terminal-dialog__actions button[type='submit'] { background: var(--node-fg); border-color: var(--node-fg); color: #fff; }
 .terminal-dialog__actions button:disabled { opacity: 0.5; cursor: default; }
+/* "Stop claude and remove the terminal?" (#186): what would stop, then a destructive confirm. */
+.terminal-dialog__programs { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.terminal-dialog__programs code { font: 500 12px 'JetBrains Mono Variable', ui-monospace, monospace; }
+.terminal-dialog__actions button[data-tone='danger'] { background: #b42318; border-color: #b42318; color: #fff; }

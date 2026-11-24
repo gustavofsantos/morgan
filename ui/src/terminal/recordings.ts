@@ -56,4 +56,8 @@ const info = { state: 'running' as const, folder: '/home/jun/code/storefront', t
 
 export const running = (): FakeTerminalOptions => ({ info, frames: [snapshot(SHELL), output(CLAUDE_CODE)], reply: () => [] })
 export const fullScreen = (): FakeTerminalOptions => ({ info: { ...info, title: 'vim cart.ts' }, frames: [output(VIM)] })
-export const exited = (): FakeTerminalOptions => ({ info, frames: [output(`${SHELL}exit\r\n`), { kind: 'exited', code: 0, signal: null }] })
+/** `pnpm test` failed and the shell exited with its code; Restart gives a fresh prompt. */
+const FAILED_TEST = crlf(SHELL + 'pnpm test', ` ${sgr('31', '✗')} checkout > charges the card once`, ` ${dim('Tests')}  ${sgr('31', '1 failed')} | 141 passed`, `${SHELL}exit 1`, '')
+export const exited = (): FakeTerminalOptions => ({ info, frames: [output(FAILED_TEST), { kind: 'exited', code: 1, signal: null }], afterRestart: [output(SHELL)] })
+/** The app quit (or crashed) while Claude Code ran: the screen the row saved last. */
+export const stoppedByQuit = (): FakeTerminalOptions => ({ info: { ...info, state: 'stopped_by_quit' }, screen: CLAUDE_CODE, afterRestart: [output(SHELL)] })

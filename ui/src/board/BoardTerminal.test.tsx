@@ -1,4 +1,4 @@
-// "New terminal" on the board (#182): the Terminal tool and the board's right-click menu ask for the
+// "New terminal" on the board (#182) and removing one (#186): the Terminal tool and the board's right-click menu ask for the
 // folder (the last terminal's), create the row in the core and place a terminal node there.
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -119,5 +119,46 @@ describe('new terminal', () => {
     act(() => { fireEvent.pointerUp(element, { pointerId: 1, button: 2, clientX: 120, clientY: 120 }) })
     act(() => { fireEvent.contextMenu(element, { clientX: 120, clientY: 120 }) })
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([expect.stringMatching(/^Enter terminal/), expect.stringMatching(/^Expand/), expect.stringMatching(/^Remove from board/)])
+  })
+
+  it('asks before removing a terminal that runs a program, then removes it, stops it, and Undo brings it back', async () => {
+    const board = testBoard({
+      records: { t1: { type: 'node', kind: 'terminal', content_id: 'terminal-1', x: 0, y: 0, w: 656, h: 424, mode: 'minimized', z: 'a0' } },
+    })
+    const calls = vi.mocked(invoke)
+    calls.mockImplementation(async (command) => {
+      if (command === 'terminal_programs') return [{ id: 'terminal-1', title: 'storefront', program: 'claude' }]
+      if (command === 'terminal_stop') return { id: 'terminal-1', state: 'exited' }
+      return undefined
+    })
+    const { container } = render(<Board board={board} />)
+    const element = container.querySelector('[data-node-id="t1"]')!
+    act(() => { fireEvent.pointerDown(element, { pointerId: 1, button: 0, clientX: 120, clientY: 120 }) })
+    act(() => { fireEvent.pointerUp(element, { pointerId: 1, button: 0, clientX: 120, clientY: 120 }) })
+    act(() => { fireEvent.keyDown(window, { key: 'Delete' }) })
+    const dialog = await screen.findByRole('dialog', { name: 'Stop claude and remove the terminal?' })
+    expect(nodesOf(board)).toHaveLength(1)
+    expect(calls).toHaveBeenCalledWith('terminal_programs', { terminalIds: ['terminal-1'] })
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Stop and remove' })) })
+    expect(dialog.isConnected).toBe(false)
+    expect(nodesOf(board)).toHaveLength(0)
+    expect(calls).toHaveBeenCalledWith('terminal_stop', { terminalId: 'terminal-1' })
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Undo' })) })
+    expect(nodesOf(board)).toHaveLength(1)
+  })
+
+  it('removes a terminal at its prompt without asking', async () => {
+    const board = testBoard({
+      records: { t1: { type: 'node', kind: 'terminal', content_id: 'terminal-1', x: 0, y: 0, w: 656, h: 424, mode: 'minimized', z: 'a0' } },
+    })
+    vi.mocked(invoke).mockImplementation(async (command) => (command === 'terminal_programs' ? [] : undefined))
+    const { container } = render(<Board board={board} />)
+    const element = container.querySelector('[data-node-id="t1"]')!
+    act(() => { fireEvent.pointerDown(element, { pointerId: 1, button: 0, clientX: 120, clientY: 120 }) })
+    act(() => { fireEvent.pointerUp(element, { pointerId: 1, button: 0, clientX: 120, clientY: 120 }) })
+    act(() => { fireEvent.keyDown(window, { key: 'Delete' }) })
+    await waitFor(() => expect(nodesOf(board)).toHaveLength(0))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(invoke).toHaveBeenCalledWith('terminal_stop', { terminalId: 'terminal-1' })
   })
 })

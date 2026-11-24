@@ -22,7 +22,7 @@ import { focusMachine } from './focus'
 import { contextMenuMachine } from './contextMenuMachine'
 import { ContextMenu } from './ContextMenu'
 import { LiveFocusPanel } from './LiveFocusPanel'
-import { newTerminalMachine } from '../terminal/newTerminal'
+import { useTerminalMachines } from '../terminal/useTerminalMachines'
 import './board.css'
 
 function selectCommentTarget() {
@@ -93,7 +93,7 @@ export function Board({
     () => null,
   )
   const removals = useActorRef(removalToastMachine)
-  const machines = { actor, selection, connections, board, removals, terminals: useActorRef(newTerminalMachine) }
+  const machines = { actor, selection, connections, board, removals, ...useTerminalMachines() }
   const renderer = useBoardRenderer({ actor, selection, connections, board })
   const ids = useSelector(selection, ({ context }) => context.marquee?.ids ?? context.ids)
   const selectedIds = useMemo(() => new Set(ids), [ids])
