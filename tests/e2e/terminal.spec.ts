@@ -1,4 +1,4 @@
-// A terminal on the board (#183, #184, #185) in a real browser: xterm.js over the dev bridge's
+// A terminal on the board (#183, #184, #185, #186) in a real browser: xterm.js over the dev bridge's
 // stream, against a real PTY running the shell. Output is read from xterm.js's screen (a dev-build
 // hook), because a canvas has no text to read.
 import { expect, test, type Page } from '@playwright/test'
@@ -133,4 +133,48 @@ test('the process keeps running while the view is gone, and the view comes back 
   await expect(page.getByRole('article', { name: 'Terminal' })).toBeVisible({ timeout: 10_000 })
   await showing(page, 'typed-while-away')
   await showing(page, 'before-the-view-left')
+})
+
+test('an exited shell keeps its screen and restarts; removing a busy terminal asks, stops it, and Undo brings it back exited (#186)', async ({ page, request, baseURL }) => {
+  test.setTimeout(120_000)
+  const id = await openTerminal(page, request, baseURL!)
+  const node = page.getByRole('article', { name: 'Terminal' })
+  await node.locator('.node__terminal-screen').click()
+  await type(page, 'echo last-words; exit 3')
+  await expect(node.getByText('Exited (code 3)')).toBeVisible({ timeout: 15_000 })
+  await expect(node).toHaveAttribute('data-ended', 'true')
+  await showing(page, 'last-words')
+
+  // Restart: a new shell in the same folder, whose screen replaces the old one.
+  await node.getByRole('button', { name: 'Restart' }).click()
+  await expect(node).not.toHaveAttribute('data-ended', 'true')
+  await expect.poll(() => screen(page), { timeout: 15_000 }).not.toContain('last-words')
+  await node.locator('.node__terminal-screen').click()
+  await type(page, 'sleep 300')
+  await expect.poll(async () => {
+    const busy = await request.post('/__morgan_dev/commands/terminal_programs', { headers: { Origin: baseURL! }, data: { terminalIds: [id] } })
+    return ((await busy.json()) as Array<{ program: string }>).map((terminal) => terminal.program)
+  }, { timeout: 15_000 }).toEqual(['sleep'])
+  await page.keyboard.press('Control+Escape')
+
+  // Delete asks first while a program runs; Cancel keeps it running.
+  await node.locator('.node__terminal-header').click()
+  await page.keyboard.press('Delete')
+  await expect(page.getByRole('dialog', { name: 'Stop sleep and remove the terminal?' })).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(node).toBeVisible()
+  await node.locator('.node__terminal-header').click()
+  await page.keyboard.press('Delete')
+  await page.getByRole('button', { name: 'Stop and remove' }).click()
+  await expect(page.getByRole('article', { name: 'Terminal' })).toHaveCount(0)
+  await expect.poll(async () => {
+    const info = await request.post('/__morgan_dev/commands/terminal_info', { headers: { Origin: baseURL! }, data: { terminalId: id } })
+    return ((await info.json()) as { state: string }).state
+  }, { timeout: 15_000 }).toBe('exited')
+
+  // Undo: the node comes back exited, with Restart; the program does not.
+  await page.getByRole('button', { name: 'Undo' }).click()
+  const back = page.getByRole('article', { name: 'Terminal' })
+  await expect(back.getByRole('button', { name: 'Restart' })).toBeVisible({ timeout: 15_000 })
+  await showing(page, 'sleep 300')
 })
