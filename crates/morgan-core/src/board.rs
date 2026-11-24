@@ -25,6 +25,8 @@ pub enum NodeKind {
     /// A terminal (#182); `content_id` is its machine-local `terminals` row and there is no
     /// content doc.
     Terminal,
+    /// A todo list (#167): an Automerge content doc with a title and items.
+    Todo,
 }
 
 impl NodeKind {

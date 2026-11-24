@@ -45,6 +45,10 @@ pub const AGENT_TOOLS: &[&str] = &[
     "doc.resolve",
     "doc.presence",
     "doc.set_presence",
+    "todo.read",
+    "todo.add",
+    "todo.update",
+    "todo.create",
     "knowledge.search",
     "blob.read",
 ];
@@ -321,6 +325,7 @@ impl Registry {
         let mut tools = Vec::new();
         crate::health::register(&mut tools);
         crate::doc::register(&mut tools);
+        crate::todo::register(&mut tools);
         crate::blobs::register(&mut tools);
         crate::board::register(&mut tools);
         crate::board_history::register(&mut tools);

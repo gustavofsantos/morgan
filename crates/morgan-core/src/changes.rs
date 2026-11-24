@@ -275,6 +275,48 @@ pub(crate) fn block_text(block: &Block) -> String {
         .join("\n")
 }
 
+/// A todo item's change as a block edit of type `todo_item`, its text prefixed `[x] ` or `[ ] `.
+fn diff_todo_items(before: &Content, after: &Content) -> Vec<Edit> {
+    let line = |item: &crate::todo::TodoItem| {
+        format!("[{}] {}", if item.checked { "x" } else { " " }, item.text)
+    };
+    let edit = |item: &crate::todo::TodoItem, change, was: Option<String>, now: Option<String>| {
+        Edit::Block {
+            block_id: item.id.clone(),
+            change,
+            block_type: "todo_item".to_owned(),
+            before: was,
+            after: now,
+        }
+    };
+    let old: BTreeMap<String, crate::todo::TodoItem> = before
+        .todo_items()
+        .into_iter()
+        .map(|item| (item.id.clone(), item))
+        .collect();
+    let new = after.todo_items();
+    let mut edits = Vec::new();
+    for item in &new {
+        match old.get(&item.id) {
+            None => edits.push(edit(item, ChangeKind::Added, None, Some(line(item)))),
+            Some(prior) => {
+                let (was, now) = (line(prior), line(item));
+                if was != now {
+                    edits.push(edit(item, ChangeKind::Edited, Some(was), Some(now.clone())));
+                }
+                if prior.order != item.order {
+                    edits.push(edit(item, ChangeKind::Moved, Some(now.clone()), Some(now)));
+                }
+            }
+        }
+    }
+    let kept: BTreeSet<&str> = new.iter().map(|item| item.id.as_str()).collect();
+    for item in old.values().filter(|item| !kept.contains(item.id.as_str())) {
+        edits.push(edit(item, ChangeKind::Removed, Some(line(item)), None));
+    }
+    edits
+}
+
 fn diff_blocks(before: &Content, after: &Content) -> Vec<Edit> {
     let old: BTreeMap<String, Block> = before
         .blocks()
@@ -447,6 +489,15 @@ impl Store {
                         });
                     }
                     edits.extend(diff_blocks(&old, &new));
+                }
+                Some(NodeKind::Todo) => {
+                    if old.title() != new.title() {
+                        edits.push(Edit::Text {
+                            before: old.title(),
+                            after: new.title(),
+                        });
+                    }
+                    edits.extend(diff_todo_items(&old, &new));
                 }
                 _ => {
                     if old.text() != new.text() {

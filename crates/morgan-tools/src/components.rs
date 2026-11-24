@@ -22,6 +22,15 @@ fn content_text(store: &Store, content_id: &str) -> String {
     store.content_text(content_id).unwrap_or_default()
 }
 
+/// A todo list's title and how far along it is: `Launch (1 of 3 done)`.
+fn todo_summary(store: &Store, content_id: &str) -> String {
+    let Ok(content) = store.open_todo(content_id) else {
+        return String::new();
+    };
+    let (done, total) = content.todo_progress();
+    format!("{} ({done} of {total} done)", content.title())
+}
+
 /// A session node shows no text in `board.read`; `session.*` tools read the session. A terminal
 /// shows none either: no title, folder or screen (#180).
 fn no_text(_: &Store, _: &str) -> String {
@@ -53,6 +62,12 @@ pub(crate) const COMPONENT_TOOLS: &[ComponentTools] = &[
         kind: NodeKind::Session,
         tools: &[],
         summary: no_text,
+        shows_content: true,
+    },
+    ComponentTools {
+        kind: NodeKind::Todo,
+        tools: &["todo.read", "todo.add", "todo.update", "todo.create"],
+        summary: todo_summary,
         shows_content: true,
     },
     // Agents cannot use or read a terminal (#180): no tools, and nothing but its box.

@@ -295,3 +295,69 @@ fn keep_both_keeps_the_persons_block_and_adds_the_agents_below_it() {
     );
     assert!(f.store.keep_both(&f.doc_id, &id).is_err());
 }
+
+#[test]
+fn a_turn_lists_todo_items_and_reverting_it_keeps_a_persons_tick() {
+    let mut f = fixture();
+    let mut opened = f.store.open_default_board().unwrap();
+    let (_, todo) = opened
+        .create_node(NodeKind::Todo, "Shop launch", 400.0, 0.0)
+        .unwrap();
+    f.store.save(&mut opened).unwrap();
+    let (stock, _) = f
+        .store
+        .edit_todo(&todo, None, |list| list.add_todo_item(None, "Order stock"))
+        .unwrap();
+    let (agent_item, _) = agent(4, || {
+        f.store
+            .edit_todo(&todo, None, |list| {
+                list.set_todo_checked(&stock, true)?;
+                list.add_todo_item(Some(&stock), "Print labels")
+            })
+            .unwrap()
+    });
+    let changes = f.store.turn_changes(SESSION, 4).unwrap();
+    let item = changes.items.iter().find(|i| i.kind == "todo").unwrap();
+    let lines: Vec<(&ChangeKind, Option<&str>)> = item
+        .edits
+        .iter()
+        .filter_map(|e| match e {
+            Edit::Block {
+                change,
+                after,
+                block_type,
+                ..
+            } if block_type == "todo_item" => Some((change, after.as_deref())),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        lines.contains(&(&ChangeKind::Edited, Some("[x] Order stock"))),
+        "{lines:?}"
+    );
+    assert!(
+        lines.contains(&(&ChangeKind::Added, Some("[ ] Print labels"))),
+        "{lines:?}"
+    );
+
+    // A person adds an item after the agent's turn; reverting the turn leaves it alone.
+    f.store
+        .edit_todo(&todo, None, |list| {
+            list.add_todo_item(Some(&agent_item), "Call courier")
+        })
+        .unwrap();
+    f.store.revert_turn(SESSION, 4).unwrap();
+    let list = f.store.open_todo(&todo).unwrap();
+    let texts: Vec<_> = list
+        .todo_items()
+        .into_iter()
+        .map(|i| (i.text, i.checked))
+        .collect();
+    assert_eq!(
+        texts,
+        [
+            ("Order stock".to_owned(), false),
+            ("Call courier".to_owned(), false)
+        ]
+    );
+}

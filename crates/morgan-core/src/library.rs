@@ -183,6 +183,13 @@ fn body_text(content: &Content, kind: NodeKind) -> String {
     match kind {
         NodeKind::PostIt => content.text(),
         NodeKind::Session | NodeKind::Terminal => String::new(),
+        NodeKind::Todo => content
+            .todo_items()
+            .into_iter()
+            .map(|item| item.text)
+            .filter(|text| !text.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n"),
         NodeKind::Doc => {
             let mut lines = Vec::new();
             for block in content.blocks() {

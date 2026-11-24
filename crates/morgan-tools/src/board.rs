@@ -196,10 +196,10 @@ impl From<Connection> for ConnectionView {
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
-struct CreatedNode {
-    board_id: String,
-    node_id: String,
-    content_id: String,
+pub(crate) struct CreatedNode {
+    pub(crate) board_id: String,
+    pub(crate) node_id: String,
+    pub(crate) content_id: String,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -305,7 +305,7 @@ fn board_read(cx: &mut ToolContext<'_>, args: BoardArgs) -> Result<BoardView, To
 }
 
 /// The board's id when its records live in the op log; `None` for an Automerge board.
-fn op_board_id(
+pub(crate) fn op_board_id(
     cx: &mut ToolContext<'_>,
     board_id: Option<&str>,
 ) -> Result<Option<String>, ToolError> {
@@ -623,7 +623,10 @@ fn create_node(
     })
 }
 
-fn open_board(store: &mut Store, board_id: Option<&str>) -> Result<OpenedBoard, ToolError> {
+pub(crate) fn open_board(
+    store: &mut Store,
+    board_id: Option<&str>,
+) -> Result<OpenedBoard, ToolError> {
     Ok(match board_id {
         Some(id) => store.open_board(id),
         None => store.open_default_board(),

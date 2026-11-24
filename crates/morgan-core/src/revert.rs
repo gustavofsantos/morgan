@@ -31,11 +31,11 @@ use crate::{Appended, Error, Result, Store, append_changes, replay_doc};
 
 type Path = Vec<String>;
 
-/// One block, node, connection or doc-level field the revert put back.
+/// One block, todo item, node, connection or doc-level field the revert put back.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct RevertedItem {
     pub doc_id: String,
-    /// `block`, `node`, `connection` or `doc` (the document's own fields, such as its title).
+    /// `block`, `item` (a todo list's), `node`, `connection` or `doc` (the content's own fields, such as its title).
     pub target: String,
     pub target_id: String,
 }
@@ -79,7 +79,7 @@ enum Plan {
     Archive(Path),
 }
 
-const COLLECTIONS: [&str; 3] = ["blocks", "nodes", "connections"];
+const COLLECTIONS: [&str; 4] = ["blocks", "nodes", "connections", "items"];
 
 fn target_of(path: &[String]) -> (String, String) {
     match path {

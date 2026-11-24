@@ -189,7 +189,7 @@ impl Store {
                                 replay_doc(&tx, &node.content_id)?,
                             ),
                         };
-                        let mut fresh = Content::create(node.kind, &note.text())?;
+                        let mut fresh = note.duplicate_owned(node.kind)?;
                         write_item_tag_ids(fresh.tracked_mut().doc_mut(), &note.tag_ids())?;
                         append_changes(
                             &tx,

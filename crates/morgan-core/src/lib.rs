@@ -39,6 +39,7 @@ mod tables;
 pub mod tags;
 pub mod terminals;
 pub mod threads;
+pub mod todo;
 mod untagged;
 
 pub use boards::{BoardSummary, PlacedNode};
@@ -499,14 +500,24 @@ impl Store {
 
     /// Reads a document by content ID, independently of its board placements.
     pub fn open_doc(&self, doc_id: &str) -> Result<Content> {
+        self.open_content(doc_id, NodeKind::Doc)
+    }
+
+    /// Reads a todo list (#167) by content ID.
+    pub fn open_todo(&self, doc_id: &str) -> Result<Content> {
+        self.open_content(doc_id, NodeKind::Todo)
+    }
+
+    fn open_content(&self, doc_id: &str, kind: NodeKind) -> Result<Content> {
         let content = Content {
             tracked: self.load_doc(doc_id)?,
         };
-        if content.kind() == Some(NodeKind::Doc) {
+        if content.kind() == Some(kind) {
             Ok(content)
         } else {
             Err(Error::InvalidBoardEdit(format!(
-                "{doc_id} is not a document"
+                "{doc_id} is not a {}",
+                kind.spec().noun
             )))
         }
     }
@@ -519,15 +530,36 @@ impl Store {
         base_heads: Option<&[String]>,
         edit: impl FnOnce(&mut Content) -> Result<T>,
     ) -> Result<(T, Content)> {
+        self.edit_content(doc_id, NodeKind::Doc, base_heads, edit)
+    }
+
+    /// [`Store::edit_doc`] for a todo list (#167).
+    pub fn edit_todo<T>(
+        &mut self,
+        doc_id: &str,
+        base_heads: Option<&[String]>,
+        edit: impl FnOnce(&mut Content) -> Result<T>,
+    ) -> Result<(T, Content)> {
+        self.edit_content(doc_id, NodeKind::Todo, base_heads, edit)
+    }
+
+    fn edit_content<T>(
+        &mut self,
+        doc_id: &str,
+        kind: NodeKind,
+        base_heads: Option<&[String]>,
+        edit: impl FnOnce(&mut Content) -> Result<T>,
+    ) -> Result<(T, Content)> {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut latest = Content {
             tracked: TrackedDoc::loaded(doc_id.to_owned(), replay_doc(&tx, doc_id)?),
         };
-        if latest.kind() != Some(NodeKind::Doc) {
+        if latest.kind() != Some(kind) {
             return Err(Error::InvalidBoardEdit(format!(
-                "{doc_id} is not a document"
+                "{doc_id} is not a {}",
+                kind.spec().noun
             )));
         }
         let result = if let Some(base_heads) = base_heads {
@@ -910,3 +942,5 @@ mod removal_tests;
 mod session_node_tests;
 #[cfg(test)]
 mod terminals_tests;
+#[cfg(test)]
+mod todo_tests;

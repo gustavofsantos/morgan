@@ -14,6 +14,7 @@ fn each_node_kind_has_one_spec_named_by_its_kind() {
         NodeKind::PostIt,
         NodeKind::Session,
         NodeKind::Terminal,
+        NodeKind::Todo,
     ] {
         assert_eq!(kind.spec().kind, kind);
         assert_eq!(NodeKind::parse(kind.as_str()), Some(kind));
@@ -22,7 +23,7 @@ fn each_node_kind_has_one_spec_named_by_its_kind() {
             1
         );
     }
-    assert_eq!(COMPONENTS.len(), 4);
+    assert_eq!(COMPONENTS.len(), 5);
 }
 
 #[test]
@@ -36,8 +37,8 @@ fn a_kind_from_a_newer_build_is_unknown() {
 
 #[test]
 fn the_derived_lists_match_the_kinds() {
-    assert_eq!(item_kinds_sql(), "('board', 'doc', 'postit')");
-    assert_eq!(content_kinds_sql(), "('doc', 'postit')");
+    assert_eq!(item_kinds_sql(), "('board', 'doc', 'postit', 'todo')");
+    assert_eq!(content_kinds_sql(), "('doc', 'postit', 'todo')");
     assert!(has_content_doc("doc") && has_content_doc("postit") && !has_content_doc("session"));
     assert!(owns_content("postit") && !owns_content("doc") && !owns_content("session"));
     // A terminal points at a machine-local row: no content doc, no index rows, copied as a new row.

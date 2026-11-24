@@ -193,6 +193,25 @@ pub const COMPONENTS: &[ComponentSpec] = &[
         copy: CopyMode::Duplicate,
         agent_creatable: false,
     },
+    // A todo list (#167): a title and items in an Automerge doc (`todo.rs`). Its content belongs
+    // to its one node, like a post-it; it is tagged, listed in `library` and searched.
+    ComponentSpec {
+        kind: NodeKind::Todo,
+        name: "todo",
+        noun: "todo list",
+        content: ContentSource::Automerge(Schema {
+            text_field: "title",
+            maps: &["items"],
+            lists: &["tag_ids"],
+        }),
+        minimized: (260.0, 200.0),
+        expanded: (360.0, 420.0),
+        minimum: (180.0, 120.0),
+        indexing: INDEXED,
+        creates: Creates::NOTHING,
+        copy: CopyMode::Duplicate,
+        agent_creatable: true,
+    },
 ];
 
 /// The spec for a node record's `kind`, or `None` for a kind this build does not know.

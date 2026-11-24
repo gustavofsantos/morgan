@@ -30,7 +30,7 @@ fn copy_note(tx: &Transaction<'_>, content_id: &str, appended: &mut Appended) ->
         tracked: TrackedDoc::loaded(content_id.to_owned(), replay_doc(tx, content_id)?),
     };
     let kind = note.kind().unwrap_or(NodeKind::PostIt);
-    let mut fresh = Content::create(kind, &note.text())?;
+    let mut fresh = note.duplicate_owned(kind)?;
     write_item_tag_ids(fresh.tracked_mut().doc_mut(), &note.tag_ids())?;
     append_changes(tx, fresh.tracked_mut(), kind.as_str(), appended)?;
     Ok(fresh.id().to_owned())

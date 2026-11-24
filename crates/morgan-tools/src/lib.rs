@@ -20,6 +20,7 @@ mod registry;
 mod session;
 mod settings;
 mod tags;
+mod todo;
 
 pub use boards::BoardInfo;
 pub use presence::{DocPresence, PublishPresence};
