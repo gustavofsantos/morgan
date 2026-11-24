@@ -41,7 +41,7 @@ export const setBoardArchived = (boardId: string, archived: boolean) => invokeCo
 export const duplicateBoard = (boardId: string) => invokeCore<BoardInfo>('duplicate_board', { boardId })
 
 /** A node removed from a board, as its "Removed" list shows it. */
-export type RemovedItem = { node_id: string; content_id: string; kind: 'doc' | 'postit' | 'session' | 'terminal'; title: string; removed_at: number }
+export type RemovedItem = { node_id: string; content_id: string; kind: 'doc' | 'postit' | 'todo' | 'session' | 'terminal'; title: string; removed_at: number }
 /** The board's removed notes and documents, newest first. */
 export const removedItems = (boardId: string) => invokeCore<RemovedItem[]>('removed_items', { boardId })
 /** Puts a removed node back; a note's content comes back with it. The board poll shows it. */

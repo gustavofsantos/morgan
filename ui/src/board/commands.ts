@@ -1,7 +1,7 @@
 import { createSession } from '../session/sessionCore'
 import { archiveCommand, edgeSelectCommand, enterCommand, historyCommand, renameCommand, selectAllCommand, type BoardState, type Command, type KeyFacts } from './commandRules'
 import {
-  archive, createConnection, createNode, createPointerNode, createShape, createText, followNotes, moveNodes, nudgeNodes, promotePostit, resizeNodes, restore, toggleNodeMode, updateConnector,
+  archive, createConnection, createNode, createPointerNode, createShape, createText, followNotes, moveNodes, nudgeNodes, noteToTodo, promotePostit, resizeNodes, restore, toggleNodeMode, updateConnector,
 } from './boardEdits'
 import { NEW_CONNECTOR_ARROWS } from './connectors/spec'
 import { BOARD_TARGET, type MenuAction, type MenuTarget } from './contextMenuMachine'
@@ -54,6 +54,7 @@ export function bindPlacement(machines: Machines): () => void {
   })
   const reconnect = connections.on('updateConnector', ({ id, set }) => updateConnector(board, id, set))
   const resize = selection.on('resizeNodes', ({ items }) => resizeNodes(board, items))
+  const toTodo = selection.on('convertNote', ({ contentId }) => noteToTodo(board, contentId))
   const space = actor.on('spaceTap', () => {
     const snapshot = selection.getSnapshot()
     const { ids, editingId } = snapshot.context
@@ -71,6 +72,7 @@ export function bindPlacement(machines: Machines): () => void {
     move.unsubscribe()
     nudge.unsubscribe()
     resize.unsubscribe()
+    toTodo.unsubscribe()
     space.unsubscribe()
   }
 }
@@ -196,16 +198,24 @@ function archiveNow(command: Removal, { selection, connections, board, removals 
 /** What the person chose in the context menu, and how the board opens a node in focus. */
 export type MenuChoice = { action: MenuAction; target: MenuTarget | null; openFocus: (id: string, animate: boolean) => void }
 
+/** A new todo list at a point, selected and editing its title (#167). */
+function placeTodo({ connections, selection, board }: Machines, at: { x: number; y: number }): void {
+  const id = createNode(board, 'todo', at)
+  connections.send({ type: 'CLEAR' })
+  selection.send({ type: 'NODE_CREATED', id, kind: 'todo' })
+}
+
 /** A context-menu choice: on the board itself ("New terminal" at the spot right-clicked), or on its node. */
 export function chooseMenuAction({ action, target, openFocus }: MenuChoice, machines: Machines): void {
   if (target?.kind === BOARD_TARGET) {
     if (action === 'new-terminal' && target.at) machines.terminals.send({ type: 'OPEN', at: target.at })
+    else if (action === 'new-todo' && target.at) placeTodo(machines, target.at)
     return
   }
   const node = target && machines.board.view.getSnapshot().item(target.nodeId)
   if (!node) return
   if (action === 'open-focus') openFocus(node.id, true)
-  else if (action !== 'new-terminal') applyMenuAction(action, node, machines)
+  else if (action !== 'new-terminal' && action !== 'new-todo') applyMenuAction(action, node, machines)
 }
 
 /** Selects (or starts editing) a connection, by the rules in commandRules.ts. */
@@ -215,7 +225,7 @@ export function selectEdge(machines: Machines, id: string, edit: boolean): void 
 }
 
 /** A context-menu action on a node, other than opening it in focus (the board's own panel). */
-export function applyMenuAction(action: Exclude<MenuAction, 'open-focus' | 'new-terminal'>, node: { id: string; contentId: string }, machines: Machines): void {
+export function applyMenuAction(action: Exclude<MenuAction, 'open-focus' | 'new-terminal' | 'new-todo'>, node: { id: string; contentId: string }, machines: Machines): void {
   if (action === 'rename') applyCommand({ type: 'EDIT_TITLE', id: node.id }, machines)
   else if (action === 'toggle-mode') toggleNodeMode(machines.board, node.id)
   else if (action === 'edit') applyCommand({ type: 'EDIT_POSTIT', id: node.id }, machines)

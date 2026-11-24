@@ -44,7 +44,7 @@ pub struct KnowledgeQuery {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct KnowledgeItem {
     pub content_id: String,
-    /// `doc` or `postit`.
+    /// `doc`, `postit` or `todo`.
     pub kind: String,
     pub title: String,
     /// ms since the Unix epoch.

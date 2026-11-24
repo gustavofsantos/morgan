@@ -453,18 +453,17 @@ impl Store {
                 .map(|c| (c.id().to_owned(), c))
                 .collect(),
         };
-        let promoted: Vec<String> = existing_postits
+        // A post-it the UI converted in place: to a document, or to a todo list (#167).
+        let promoted: Vec<(String, NodeKind)> = existing_postits
             .into_iter()
-            .filter(|id| {
-                staged
-                    .contents
-                    .get(id)
-                    .is_some_and(|content| content.kind() == Some(NodeKind::Doc))
+            .filter_map(|id| {
+                let kind = staged.contents.get(&id)?.kind()?;
+                (kind != NodeKind::PostIt).then_some((id, kind))
             })
             .collect();
         self.save_with(&mut staged, |tx| {
-            for id in &promoted {
-                sync_content_placements(tx, id)?;
+            for (id, kind) in &promoted {
+                sync_content_placements(tx, id, *kind)?;
             }
             Ok(())
         })?;
@@ -626,7 +625,7 @@ impl Store {
         }
         let mut appended = Appended::default();
         append_changes(&tx, content.tracked_mut(), "doc", &mut appended)?;
-        sync_content_placements(&tx, content_id)?;
+        sync_content_placements(&tx, content_id, NodeKind::Doc)?;
         tx.commit()?;
         Ok(())
     }
@@ -706,8 +705,15 @@ fn initialize_legacy_threads(tx: &rusqlite::Transaction<'_>) -> Result<()> {
     Ok(())
 }
 
-fn sync_content_placements(tx: &rusqlite::Transaction<'_>, content_id: &str) -> Result<()> {
-    tx.execute("UPDATE docs SET kind = 'doc' WHERE id = ?1", [content_id])?;
+fn sync_content_placements(
+    tx: &rusqlite::Transaction<'_>,
+    content_id: &str,
+    kind: NodeKind,
+) -> Result<()> {
+    tx.execute(
+        "UPDATE docs SET kind = ?2 WHERE id = ?1",
+        params![content_id, kind.as_str()],
+    )?;
     let mut statement = tx.prepare("SELECT id FROM docs WHERE kind = 'board' ORDER BY id")?;
     let mut appended = Appended::default();
     for id in statement.query_map([], |row| row.get::<_, String>(0))? {
@@ -719,11 +725,11 @@ fn sync_content_placements(tx: &rusqlite::Transaction<'_>, content_id: &str) -> 
         let mut board = Board {
             tracked: TrackedDoc::loaded(id.clone(), replay_doc(tx, &id)?),
         };
-        if board.promote_content(content_id)? {
+        if board.promote_content(content_id, kind)? {
             append_changes(tx, board.tracked_mut(), "board", &mut appended)?;
         }
     }
-    board_log::items::promote_on_op_boards(tx, content_id)
+    board_log::items::promote_on_op_boards(tx, content_id, kind)
 }
 
 pub(crate) fn replay_doc(conn: &Connection, doc_id: &str) -> Result<automerge::AutoCommit> {

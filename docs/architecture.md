@@ -113,7 +113,7 @@ board. This is a deliberate exception to parity (owner decision, #100). Opening 
 ## Adding a component kind
 
 A component is a content-backed item a `node` record places on a board: a document, a post-it, a
-session and a terminal today; files, links, todo lists and tables later. Each kind is declared once on each side
+session, a terminal and a todo list today; files, links and tables later. Each kind is declared once on each side
 of the contract (#153), and a kind that a build does not know is still safe: the board draws a
 neutral placeholder with the kind's name (no handles, no menu, nothing to edit), and the core and
 the tools skip it (no placement, no index row, left out of `board.read`).

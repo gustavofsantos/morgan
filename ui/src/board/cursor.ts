@@ -13,4 +13,4 @@ export function cursorFor(tool: Tool, { panning, spaceHeld }: { panning: boolean
 
 
 /** The key that picks each tool (docs/design.md, "Interaction"). */
-export const TOOL_KEYS: Record<string, Tool> = { v: 'pointer', h: 'hand', d: 'doc', c: 'connection', n: 'postit', s: 'session', r: 'shape', t: 'text' }
+export const TOOL_KEYS: Record<string, Tool> = { v: 'pointer', h: 'hand', d: 'doc', c: 'connection', n: 'postit', l: 'todo', s: 'session', r: 'shape', t: 'text' }

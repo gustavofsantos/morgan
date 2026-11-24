@@ -115,6 +115,24 @@ function phraseFor(name: string, args: Record<string, unknown>, result: Record<s
       return phrase('Copying a board', title ? `Copied a board as ${title}` : 'Copied a board', 'changes')
     }
     default:
+      return todoPhrase(name, args)
+  }
+}
+
+/** The words for the todo list tools (#167). */
+function todoPhrase(name: string, args: Record<string, unknown>): Phrase | null {
+  switch (name) {
+    case 'todo.create':
+      return phrase('Adding a todo list', 'Added a todo list', 'changes')
+    case 'todo.add': {
+      const count = Array.isArray(args['items']) ? args['items'].length : 0
+      return phrase('Adding todo items', `Added ${count} todo ${count === 1 ? 'item' : 'items'}`, 'changes')
+    }
+    case 'todo.update':
+      return phrase('Updating a todo item', 'Updated a todo item', 'changes')
+    case 'todo.read':
+      return phrase('Reading a todo list', 'Read a todo list', 'context')
+    default:
       return null
   }
 }

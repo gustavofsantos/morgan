@@ -1,0 +1,38 @@
+/* Todo list node (#167, docs/design.md, "Todo list"). Colours come from the node tokens in board.css. */
+.node--todo {
+  background: var(--node-bg);
+  border: 1px solid var(--node-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--node-fg);
+}
+.node--todo[data-mode='expanded'] { border-color: var(--node-border-strong); border-radius: 12px; }
+.todo__progress { margin-left: auto; flex: none; font-size: 11px; color: var(--node-muted); font-variant-numeric: tabular-nums; }
+.todo__bar { flex: none; height: 3px; border-radius: 2px; background: var(--node-line); overflow: hidden; }
+.todo__bar i { display: block; height: 100%; background: var(--board-accent); border-radius: 2px; transition: width 120ms ease-out; }
+.todo__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: auto; }
+.todo__rows--preview { overflow: hidden; }
+.todo__row { display: flex; align-items: center; gap: 8px; min-height: 26px; border-radius: 6px; }
+.todo__row[data-dragging] { opacity: 0.45; }
+.todo__row[data-checked] .todo__text, .todo__row[data-checked] .todo__label { color: var(--node-muted); text-decoration: line-through; }
+.todo__grip { flex: none; width: 10px; color: var(--node-connector); font-size: 11px; line-height: 1; letter-spacing: -2px; cursor: grab; opacity: 0; user-select: none; }
+.todo__row:hover .todo__grip, .todo__row:focus-within .todo__grip { opacity: 1; }
+.todo__tick { flex: none; width: 16px; height: 16px; padding: 0; border: 1.5px solid var(--node-connector); border-radius: 4px; background: var(--node-bg); cursor: pointer; position: relative; }
+.todo__tick[aria-checked='true'] { background: var(--board-accent); border-color: var(--board-accent); }
+.todo__tick[aria-checked='true']::after { content: ''; position: absolute; left: 4px; top: 0; width: 4px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.todo__tick:focus-visible { outline: 2px solid var(--board-accent-ring); outline-offset: 1px; }
+.todo__text { flex: 1; min-width: 0; height: 24px; padding: 0 4px; margin: 0 -4px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--node-fg); font: inherit; outline: 0; }
+.todo__text:hover { border-color: var(--node-line); }
+.todo__text:focus { border-color: var(--board-accent); background: var(--node-bg); box-shadow: 0 0 0 3px var(--board-accent-ring); }
+.todo__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.todo__more, .todo__empty { margin: 0; padding-left: 24px; font-size: 12px; color: var(--node-muted); list-style: none; }
+.todo__footer { display: flex; align-items: center; gap: 8px; margin-top: auto; }
+.todo__add, .todo__hide { height: 24px; padding: 0 8px; border: 1px dashed var(--node-border-strong); border-radius: 6px; background: transparent; color: var(--node-muted); font: inherit; font-size: 11px; cursor: pointer; }
+.todo__hide { margin-left: auto; border-style: solid; }
+.todo__add:hover, .todo__hide:hover, .todo__add:focus-visible, .todo__hide:focus-visible { background: var(--node-line); }
+.todo__hide[aria-pressed='true'] { background: var(--board-accent-wash); border-color: var(--board-accent); color: var(--node-fg); }

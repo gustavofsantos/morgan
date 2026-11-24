@@ -3,10 +3,10 @@
 import { assign, emit, setup } from 'xstate'
 
 export type View = { x: number; y: number; scale: number }
-export type Tool = 'pointer' | 'hand' | 'doc' | 'postit' | 'session' | 'terminal' | 'connection' | 'comment' | 'shape' | 'text'
+export type Tool = 'pointer' | 'hand' | 'doc' | 'postit' | 'todo' | 'session' | 'terminal' | 'connection' | 'comment' | 'shape' | 'text'
 /** The tools that place a node on a canvas click, named by the kind they place. */
-export type CreationKind = 'doc' | 'postit' | 'session' | 'terminal'
-export const isCreationTool = (tool: Tool): tool is CreationKind => tool === 'doc' || tool === 'postit' || tool === 'session' || tool === 'terminal'
+export type CreationKind = 'doc' | 'postit' | 'todo' | 'session' | 'terminal'
+export const isCreationTool = (tool: Tool): tool is CreationKind => tool === 'doc' || tool === 'postit' || tool === 'todo' || tool === 'session' || tool === 'terminal'
 
 /** A shape being drawn or about to be placed (#155), in world units. */
 export type ShapeDraft = { shape: string; x: number; y: number; w: number; h: number }

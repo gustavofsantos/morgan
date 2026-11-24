@@ -17,7 +17,7 @@ pub(crate) struct KnowledgeArgs {
     text: Option<String>,
     /// Every tag must match, each with its descendants.
     tag_ids: Vec<String>,
-    /// `doc` or `postit`.
+    /// `doc`, `postit` or `todo`.
     kind: Option<String>,
     /// Only items with a node on this board.
     board_id: Option<String>,
@@ -34,7 +34,8 @@ impl AppState {
             None => None,
             Some("doc") => Some(NodeKind::Doc),
             Some("postit") => Some(NodeKind::PostIt),
-            Some(other) => return Err(format!("kind must be doc or postit, not {other}")),
+            Some("todo") => Some(NodeKind::Todo),
+            Some(other) => return Err(format!("kind must be doc, postit or todo, not {other}")),
         };
         let placement = match (query.board_id, query.unplaced) {
             (Some(_), true) => return Err("give board_id or unplaced, not both".to_owned()),

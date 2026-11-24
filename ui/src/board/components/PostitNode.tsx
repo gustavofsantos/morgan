@@ -4,6 +4,7 @@ import { NodeTags } from '../../tags/NodeTags'
 import { postitText } from '../content'
 import { NOTE_COMMENT_EVENT } from '../NoteComments'
 import { readThreads } from '../threads'
+import { NOTE_MARKER } from '../replicas'
 import { useContent } from '../useBoard'
 import type { ComponentViewProps } from './viewProps'
 import { WriterMark } from './WriterMark'
@@ -12,6 +13,11 @@ export function PostitNode({ node, selected, editing, replicas, selection, tags,
   const content = useContent(replicas, node.contentId, (doc) => doc)
   const onFinishEdit = () => selection.send({ type: 'FINISH_EDIT' })
   const text = postitText(content)
+  // Typing `[] ` first makes the note a todo list (#167).
+  const onText = (value: string) => {
+    replicas.updatePostit(node.contentId, value)
+    if (NOTE_MARKER.test(value) && !NOTE_MARKER.test(text)) selection.send({ type: 'CONVERT_NOTE', contentId: node.contentId })
+  }
   const open = readThreads(content).filter((thread) => !thread.resolved).length
   return (
     <article aria-label={text ? `Post-it: ${text}` : 'Empty post-it'} className="node node--postit" style={style} data-node-id={node.id} data-mode={node.mode} data-selected={selected || undefined} data-writer={writer || undefined}>
@@ -24,7 +30,7 @@ export function PostitNode({ node, selected, editing, replicas, selection, tags,
           autoFocus
           value={text}
           placeholder="Empty note"
-          onChange={(event) => replicas.updatePostit(node.contentId, event.currentTarget.value)}
+          onChange={(event) => onText(event.currentTarget.value)}
           onBlur={onFinishEdit}
           onKeyDown={(event) => {
             if (event.key === 'Escape') {

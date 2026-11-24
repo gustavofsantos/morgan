@@ -16,7 +16,7 @@ export type TagNode = {
 export type TagRef = { id: string; path: string }
 
 /** A board, doc or post-it that carries a tag. */
-export type TaggedItem = { target_id: string; target_kind: 'board' | 'doc' | 'postit'; title: string }
+export type TaggedItem = { target_id: string; target_kind: 'board' | 'doc' | 'postit' | 'todo'; title: string }
 
 export const tagsTree = () => invokeCore<TagNode[]>('tags_tree')
 export const createTag = (parentId: string | null, name: string) =>

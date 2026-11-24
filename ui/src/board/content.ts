@@ -17,9 +17,9 @@ export function readString(value: unknown): string | undefined {
 }
 
 /** What a content doc is. A session node has no content doc, so content code takes this type. */
-export type ContentKind = 'doc' | 'postit'
+export type ContentKind = 'doc' | 'postit' | 'todo'
 
-/** `kind` is a scalar (`scalar('doc')`); `title` (doc) and `text` (post-it) are Text. */
+/** `kind` is a scalar (`scalar('doc')`); `title` (doc, todo list) and `text` (post-it) are Text. */
 export type ContentDoc = {
   kind?: unknown
   title?: string
@@ -29,11 +29,13 @@ export type ContentDoc = {
   blocks?: Record<string, unknown>
   tag_ids?: string[]
   threads?: Record<string, unknown>
+  /** A todo list's items, keyed by item id; see todo/items.ts. */
+  items?: Record<string, unknown>
   /** Set when the content is archived (a deleted note); ms since the Unix epoch. */
   archived_at?: number
 }
 
-const isContentKind = (v: unknown): v is ContentKind => v === 'doc' || v === 'postit'
+const isContentKind = (v: unknown): v is ContentKind => v === 'doc' || v === 'postit' || v === 'todo'
 
 export function contentKind(doc: ContentDoc | undefined): ContentKind | undefined {
   const kind = readString(doc?.kind)
@@ -44,7 +46,7 @@ export function contentKind(doc: ContentDoc | undefined): ContentKind | undefine
 export function contentTitle(doc: ContentDoc | undefined): string {
   const kind = contentKind(doc)
   if (!doc || !kind) return ''
-  const text = kind === 'doc' ? doc.title : doc.text
+  const text = kind === 'postit' ? doc.text : doc.title
   return (text ?? '').split('\n', 1)[0]
 }
 

@@ -31,6 +31,8 @@ type Event =
   | { type: 'CLEAR_NODES' }
   | { type: 'SELECT'; ids: readonly string[] }
   | { type: 'FINISH_EDIT' }
+  /** A post-it's text started with `[] `: it becomes a todo list (#167). */
+  | { type: 'CONVERT_NOTE'; contentId: string }
 
 type Selection = {
   ids: readonly string[]
@@ -109,7 +111,8 @@ export const selectionMachine = setup({
       | { type: 'moveNodes'; ids: readonly string[]; delta: Point }
       /** An arrow-key step; a run of them within a second is one undo step. */
       | { type: 'nudgeNodes'; ids: readonly string[]; delta: Point }
-      | { type: 'resizeNodes'; items: readonly { id: string; mode: NodeMode; box: Box }[] },
+      | { type: 'resizeNodes'; items: readonly { id: string; mode: NodeMode; box: Box }[] }
+      | { type: 'convertNote'; contentId: string },
   },
   guards: {
     movedPastThreshold: ({ context, event }) => {
@@ -171,11 +174,12 @@ export const selectionMachine = setup({
   on: {
     NODE_CREATED: { actions: assign(({ event }) => ({
       ids: [event.id],
-      editingId: event.kind === 'postit' || event.kind === 'shape' || event.kind === 'text' ? event.id : null,
+      editingId: event.kind === 'postit' || event.kind === 'todo' || event.kind === 'shape' || event.kind === 'text' ? event.id : null,
     })) },
     EDIT_POSTIT: { actions: assign(({ event }) => ({ ids: [event.id], editingId: event.id })) },
     CLEAR_NODES: { actions: ['clearSelection', assign({ editingId: null })] },
     FINISH_EDIT: { actions: assign({ editingId: null }) },
+    CONVERT_NOTE: { actions: [assign({ editingId: null }), emit(({ event }) => ({ type: 'convertNote' as const, contentId: event.type === 'CONVERT_NOTE' ? event.contentId : '' }))] },
     CANCEL: { target: '.idle', actions: 'finishGesture' },
   },
   states: {

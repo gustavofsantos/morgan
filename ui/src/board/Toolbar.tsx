@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import { useSelector } from '@xstate/react'
 import type { ActorRefFrom } from 'xstate'
-import { CommentIcon, CursorIcon, FileIcon, HandIcon, LinkIcon, NoteIcon, SphereIcon, TerminalIcon, TextIcon } from '../icons'
+import { ChecklistIcon, CommentIcon, CursorIcon, FileIcon, HandIcon, LinkIcon, NoteIcon, SphereIcon, TerminalIcon, TextIcon } from '../icons'
 import { ShapeToolButton } from './ShapeToolButton'
 import type { Tool, viewportMachine } from './viewport'
 
@@ -13,6 +13,7 @@ const TOOLS: { tool: Tool; label: string; key?: string; icon: React.ReactNode }[
   { tool: 'doc', label: 'Document', key: 'D', icon: <FileIcon size={18} /> },
   { tool: 'connection', label: 'Connection', key: 'C', icon: <LinkIcon size={18} /> },
   { tool: 'postit', label: 'Post-it', key: 'N', icon: <NoteIcon size={18} /> },
+  { tool: 'todo', label: 'Todo list', key: 'L', icon: <ChecklistIcon size={18} /> },
   { tool: 'text', label: 'Text', key: 'T', icon: <TextIcon size={18} /> },
   { tool: 'session', label: 'Agent session', key: 'S', icon: <SphereIcon size={18} /> },
   { tool: 'terminal', label: 'Terminal', icon: <TerminalIcon size={18} /> },

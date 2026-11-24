@@ -75,10 +75,12 @@ function EditRow({ edit, item }: { edit: Edit; item: ChangedItem }) {
   )
 }
 
+const ITEM_KINDS: Record<ChangedItem['kind'], string> = { board: 'Board', postit: 'Post-it', todo: 'Todo list', doc: 'Document' }
+
 function Item({ item }: { item: ChangedItem }) {
   const { boardId, locate } = useContext(LocatorContext)
   const target = locateTarget(item, boardId)
-  const kind = item.kind === 'board' ? 'Board' : item.kind === 'postit' ? 'Post-it' : 'Document'
+  const kind = ITEM_KINDS[item.kind]
   const heading = (
     <>
       <span className="agent-item-kind">{kind}</span>

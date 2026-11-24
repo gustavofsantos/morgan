@@ -17,6 +17,7 @@ const DEFAULT_LIMIT: usize = 50;
 pub(crate) enum KindArg {
     Doc,
     Postit,
+    Todo,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -60,7 +61,7 @@ impl From<Placement> for PlacementView {
 pub(crate) struct KnowledgeItemView {
     /// Pass to `doc.read` (docs) or as `content_id` to node tools.
     content_id: String,
-    /// `doc` or `postit`.
+    /// `doc`, `postit` or `todo`.
     kind: String,
     title: String,
     /// ms since the Unix epoch.
@@ -124,6 +125,7 @@ fn knowledge_search(
         kind: args.kind.map(|kind| match kind {
             KindArg::Doc => NodeKind::Doc,
             KindArg::Postit => NodeKind::PostIt,
+            KindArg::Todo => NodeKind::Todo,
         }),
         placement,
         archived: args.archived.unwrap_or(false),

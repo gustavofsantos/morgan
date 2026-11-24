@@ -79,7 +79,7 @@ describe('new terminal', () => {
     render(<Board board={board} />)
     act(() => { fireEvent.contextMenu(main(), { clientX: 320, clientY: 240 }) })
     const menu = screen.getByRole('menu', { name: 'Board actions' })
-    expect(menu.textContent).toBe('New terminal')
+    expect(menu.textContent).toBe('New todo listNew terminal')
     act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'New terminal' })) })
     const input = await folderInput()
     fireEvent.change(input, { target: { value: '/home/jun/code/lumen-api' } })

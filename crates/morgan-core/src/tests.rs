@@ -114,7 +114,9 @@ fn applying_ui_promotion_propagates_to_other_boards() {
         .unwrap()
         .promote_postit()
         .unwrap();
-    ui.board.promote_content(&content_id).unwrap();
+    ui.board
+        .promote_content(&content_id, NodeKind::Doc)
+        .unwrap();
     let content_changes = ui
         .contents
         .get_mut(&content_id)
@@ -139,6 +141,59 @@ fn applying_ui_promotion_propagates_to_other_boards() {
     let second = store.open_board(second.board.id()).unwrap();
     assert_eq!(second.board.nodes()[0].kind, NodeKind::Doc);
     assert_eq!(second.contents[&content_id].title(), "Title");
+}
+
+#[test]
+fn a_post_it_the_ui_converts_to_a_todo_list_follows_on_its_board() {
+    use automerge::{ObjType, ROOT, transaction::Transactable};
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("morgan.sqlite3")).unwrap();
+    let mut first = store.open_default_board().unwrap();
+    let (_, content_id) = first.create_node(NodeKind::PostIt, "", 1.0, 2.0).unwrap();
+    store.save(&mut first).unwrap();
+    let board_id = first.board.id().to_owned();
+
+    let mut opened = store.open_board(&board_id).unwrap();
+    let mut ui = store.open_board(&board_id).unwrap();
+    {
+        let doc = ui
+            .contents
+            .get_mut(&content_id)
+            .unwrap()
+            .tracked_mut()
+            .doc_mut();
+        doc.put(ROOT, "kind", "todo").unwrap();
+        doc.delete(ROOT, "text").unwrap();
+        let title = doc.put_object(ROOT, "title", ObjType::Text).unwrap();
+        doc.splice_text(&title, 0, 0, "Launch").unwrap();
+        doc.put_object(ROOT, "items", ObjType::Map).unwrap();
+        doc.put_object(ROOT, "tag_ids", ObjType::List).unwrap();
+    }
+    ui.board
+        .promote_content(&content_id, NodeKind::Todo)
+        .unwrap();
+    let content_changes = ui
+        .contents
+        .get_mut(&content_id)
+        .unwrap()
+        .tracked_mut()
+        .save_full();
+    let board_changes = ui.board.tracked_mut().save_full();
+    store
+        .apply_changes(
+            &mut opened,
+            &[
+                (content_id.clone(), content_changes),
+                (board_id.clone(), board_changes),
+            ],
+        )
+        .unwrap();
+
+    let list = store.open_todo(&content_id).unwrap();
+    assert_eq!(list.title(), "Launch");
+    let nodes = store.open_board(&board_id).unwrap().board.nodes();
+    let node = nodes.iter().find(|n| n.content_id == content_id).unwrap();
+    assert_eq!(node.kind, NodeKind::Todo);
 }
 
 #[test]

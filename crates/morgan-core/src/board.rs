@@ -382,8 +382,8 @@ impl Board {
         Ok(())
     }
 
-    /// Changes every active placement of the shared content to render as a document.
-    pub(crate) fn promote_content(&mut self, content_id: &str) -> Result<bool> {
+    /// Changes every active post-it placement of the content to render as `kind`.
+    pub(crate) fn promote_content(&mut self, content_id: &str, kind: NodeKind) -> Result<bool> {
         let nodes = self.nodes_obj()?;
         let matching: Vec<String> = self
             .nodes()
@@ -393,9 +393,7 @@ impl Board {
             .collect();
         for id in &matching {
             let node = map_at(&self.tracked.doc, &nodes, id)?;
-            self.tracked
-                .doc
-                .put(&node, "kind", NodeKind::Doc.as_str())?;
+            self.tracked.doc.put(&node, "kind", kind.as_str())?;
         }
         Ok(!matching.is_empty())
     }

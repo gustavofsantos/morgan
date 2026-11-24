@@ -403,9 +403,13 @@ fn with_bound_connectors(state: &State, ids: &[String]) -> Vec<String> {
     out
 }
 
-/// A post-it promoted to a document: every op-log node placing it becomes a `doc` node, one batch
-/// per board, in the promotion's transaction.
-pub(crate) fn promote_on_op_boards(tx: &Transaction<'_>, content_id: &str) -> Result<()> {
+/// A post-it converted to a document or a todo list: every op-log node placing it becomes a node
+/// of `kind`, one batch per board, in the conversion's transaction.
+pub(crate) fn promote_on_op_boards(
+    tx: &Transaction<'_>,
+    content_id: &str,
+    kind: crate::board::NodeKind,
+) -> Result<()> {
     let boards: Vec<String> = tx
         .prepare(
             "SELECT DISTINCT board_id FROM board_ops
@@ -424,7 +428,7 @@ pub(crate) fn promote_on_op_boards(tx: &Transaction<'_>, content_id: &str) -> Re
             .map(|(id, _)| OpInput {
                 record_id: id.clone(),
                 record_type: "node".to_owned(),
-                set: Map::from_iter([("kind".to_owned(), json!("doc"))]),
+                set: Map::from_iter([("kind".to_owned(), json!(kind.as_str()))]),
             })
             .collect();
         if !ops.is_empty() {

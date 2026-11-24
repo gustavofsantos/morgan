@@ -12,6 +12,7 @@ import type { ContentDoc } from '../content'
 import { contentTitle, postitText } from '../content'
 import type { NodeKind, NodeMode, NodeSize } from '../model'
 import type { Theme } from '../render/theme'
+import { todoItems, todoProgress, todoTitle } from '../todo/items'
 
 /** The canvas colours that are one value (not the shape palette). */
 type Colour = Exclude<keyof Theme, 'palette'>
@@ -96,6 +97,30 @@ export const POSTIT: ComponentSpec = {
   name: (content) => (postitText(content) ? `Post-it: ${postitText(content)}` : 'Empty post-it'),
 }
 
+// A todo list (#167): the title, its progress and the first open items minimized; the whole list,
+// editable in place, expanded. Like a post-it its content belongs to its one node.
+export const TODO: ComponentSpec = {
+  kind: 'todo',
+  label: 'Todo list',
+  content: 'automerge',
+  schema: { textField: 'title', maps: ['items'], lists: ['tag_ids'] },
+  sizes: { minimized: { w: 260, h: 200 }, expanded: { w: 360, h: 420 }, minimum: { w: 180, h: 120 } },
+  resizable: true,
+  indexing: INDEXED,
+  creates: CREATES_NOTHING,
+  copy: 'duplicate',
+  canvas: { shape: 'card', fill: 'nodeBg', stroke: 'nodeBorder', radius: 10, bars: true },
+  menu: (mode) => [
+    { action: 'edit', label: 'Edit', hint: 'Enter' },
+    { action: 'toggle-mode', label: mode === 'expanded' ? 'Minimize' : 'Expand', hint: 'Space' },
+    { action: 'remove', label: 'Delete list', hint: 'Del', danger: true },
+  ],
+  name: (content) => {
+    const { done, total } = todoProgress(todoItems(content))
+    return `Todo list: ${todoTitle(content) || 'Untitled'}, ${done} of ${total} done`
+  },
+}
+
 // The 82 px orb and its caption: one fixed size, so no handles and no expanded mode.
 const ORB_BOX = { w: 148, h: 136 }
 
@@ -138,7 +163,7 @@ export const TERMINAL: ComponentSpec = {
 }
 
 /** Every component kind this build knows, in the order the canvas draws their previews. */
-export const COMPONENTS: readonly ComponentSpec[] = [DOC, POSTIT, SESSION, TERMINAL]
+export const COMPONENTS: readonly ComponentSpec[] = [DOC, POSTIT, SESSION, TERMINAL, TODO]
 
 const BY_KIND = new Map<string, ComponentSpec>(COMPONENTS.map((spec) => [spec.kind, spec]))
 

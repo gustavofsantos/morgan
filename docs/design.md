@@ -174,7 +174,7 @@ Phosphor is MIT licensed (© 2020-2024 Phosphor Icons). Keep the licence comment
 - **Error chip** top-centre, `danger` text; only shown when a save fails.
 - **Selection chip** bottom-left: the count of selected items, or one item's size (see Interaction).
 - **Toolbar** bottom-centre, 16 px from the bottom, 56 px tall, radius 14: Pointer (V), Hand (H) |
-  Document (D), Connection (C), Post-it (N), then the launcher trigger `⌘K Find or run…` pushed
+  Document (D), Connection (C), Post-it (N), Todo list (L), then the launcher trigger `⌘K Find or run…` pushed
   right. Active tool gets `surface-active`; hover `surface-hover`; focus-visible 2 px `accent`
   outline, offset 2.
 - Cursor: `grab` / `grabbing` under the hand tool or while panning.
@@ -218,7 +218,8 @@ chooses, Escape or a press outside closes. On the board the webview's own menu n
 | Document        | Open in focus (Enter), Rename (F2), Expand or Minimize (Space), Remove from board (Del) |
 | Post-it         | Edit (Enter), Convert to document, Delete note (Del)                |
 | Terminal        | Enter terminal (Enter), Expand / Minimize (Space), Remove from board (Del; asks first while a program runs, #186) |
-| Open canvas     | New terminal (at the spot right-clicked)                            |
+| Todo list       | Edit (Enter), Expand / Minimize (Space), Delete list (Del)         |
+| Open canvas     | New todo list, New terminal (at the spot right-clicked)             |
 
 Only the Pointer tool opens it. Board chrome (toolbar, chips, tags) keeps the default behaviour.
 On open canvas the menu is labelled "Board actions"; on a node, "Node actions".
@@ -268,6 +269,20 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   Promotion keeps the content and placements in place; the first line becomes the title and the
   full note becomes the first paragraph. Every placement changes to a document while keeping
   its connections and tags.
+- **Todo list (#167):** the node tokens (`--node-*`), radius 10 (12 expanded), padding 12 × 14, 13 px.
+  Header: the checklist icon, the title (a `node__title-input` field while it is being named; "Untitled
+  list" otherwise) and `3 of 7` in 11 px `fg-muted`, then a 3 px progress bar (`--node-line`, filled with
+  `--board-accent`). Rows are 26 px: a drag grip (shown on hover or focus), a 16 px tick (radius 4,
+  1.5 px `connector` border, `--board-accent` fill and a white check when ticked) and the text field
+  (a ticked item is `fg-muted` and struck through). **Minimized:** the first four unticked items (ticks
+  work from here), then `+N more`; "No items yet" or "All done" for an empty or finished list.
+  **Expanded:** every item editable in place, and a footer with "Add item" and "Hide ticked / Show
+  ticked". Keys in an item: Enter adds one below, Backspace on an empty one removes it (the caret goes
+  to the one above), Alt+Shift+↑/↓ moves it, ↑/↓ walk the list, Escape leaves, Space on the tick
+  toggles, ⌘Z / ⇧⌘Z undo and redo the person's own add, remove, tick and move (never a peer's edit);
+  text edits use the field's own undo. Drag the grip onto another item to place it before that one.
+  A new post-it that starts with `[] ` becomes a todo list in place (what follows is the first item,
+  and the caret lands in it). Dark: the list uses node tokens only, so it follows them.
 - **Removing (#106):** a note lives on its board; a document can sit on many boards or none.
   The context menu offers "Delete note" on a post-it, which archives its node and the note itself, and
   "Remove from board" on a document; removing takes only the node off
@@ -656,7 +671,7 @@ from `motion.ts` for imperative values.
 
 Give canvas elements stable accessible names or roles for people and agents. Use `data-testid` only when no role fits.
 
-- Tools: V pointer, H hand, D doc, C connection, N post-it, T text, R shape, S agent session, M comment, Enter focus,
+- Tools: V pointer, H hand, D doc, C connection, N post-it, L todo list, T text, R shape, S agent session, M comment, Enter focus,
   Esc close, and ⌘K launcher.
 - Tap Space to toggle node size or hold Space to pan.
 - **Selection frame (#152):** the upper canvas draws a 1 px `accent` box around the selection. One

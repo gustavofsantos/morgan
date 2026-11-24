@@ -8,6 +8,9 @@ import { readString, scalar, type ContentDoc, type ContentKind } from './content
 import { uuidv7 } from './uuid'
 import { isOrderKey, keyBetween } from './fractional'
 
+/** What turns a post-it into a todo list when typed first: `[] ` or `[ ] `. */
+export const NOTE_MARKER = /^\[ ?\] /
+
 export type LoadedBoard = {
   id: string
   contents: ReadonlyMap<string, A.Doc<ContentDoc>>
@@ -89,6 +92,26 @@ export class BoardReplicas {
       draft.threads ??= {}
     })
     return true
+  }
+
+  /**
+   * Converts a post-it whose text began with `[] ` to a todo list in place, keeping its content id:
+   * what follows the marker is the first item. Returns that item's id, or undefined when the content
+   * is not a post-it. The caller points the board's nodes at the new kind.
+   */
+  noteToTodo(contentId: string): string | undefined {
+    const current = this.board.contents.get(contentId)
+    if (!current || readString(current.kind) !== 'postit') return undefined
+    const first = (current.text ?? '').replace(NOTE_MARKER, '')
+    const itemId = uuidv7()
+    this.changeContent(contentId, (draft) => {
+      draft.kind = scalar('todo')
+      delete draft.text
+      draft.title = ''
+      draft.items = { [itemId]: { order: scalar('a0'), checked: false, text: first } }
+      draft.tag_ids ??= []
+    })
+    return itemId
   }
 
   /** Whether a content doc is here and archived. */

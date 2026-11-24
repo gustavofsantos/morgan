@@ -1,6 +1,7 @@
 // The person's board edits: each is one scene store batch (one undo step), plus the content docs
 // it creates or archives. Board records change only through `scene.applyLocal`; content docs stay
 // Automerge replicas.
+import { componentOf, isKnownKind } from './components/registry'
 import type { ContentKind } from './content'
 import { isBound, type ConnectorEnd } from './connectors/spec'
 import { keyBetween } from './fractional'
@@ -11,6 +12,7 @@ import {
 } from './boardPatches'
 import type { Patch, SceneRecord } from './scene/types'
 import { textContentPatch, textPlacementPatch, textResizePatch, type TextContent } from './text/textPatches'
+import { requestItemFocus } from './todo/pendingFocus'
 import { uuidv7 } from './uuid'
 
 export type Board = Pick<OpenBoard, 'scene' | 'replicas' | 'view'>
@@ -155,6 +157,14 @@ export function promotePostit(board: Board, contentId: string): void {
   board.scene.applyLocal(kindPatches(board.scene.records(), contentId, 'doc'))
 }
 
+/** Converts a post-it whose text began with `[] ` to a todo list in place (#167): its content, then every node showing it. */
+export function noteToTodo(board: Board, contentId: string): void {
+  const itemId = board.replicas.noteToTodo(contentId)
+  if (!itemId) return
+  board.scene.applyLocal(kindPatches(board.scene.records(), contentId, 'todo'))
+  requestItemFocus(contentId, itemId)
+}
+
 const active = (record: SceneRecord | undefined): record is SceneRecord => record !== undefined && record.fields.archived_at == null
 
 /** Post-it contents that no visible node shows any more, and that are here and not archived. */
@@ -163,8 +173,11 @@ function orphanedNotes(board: Board, contentIds: Iterable<string>): string[] {
   return [...new Set(contentIds)].filter((id) => !shown.has(id) && board.replicas.snapshot().contents.has(id) && !board.replicas.isArchived(id))
 }
 
+/** The content a node owns (a post-it's, a todo list's): it lives on this board and goes with its node. */
+const ownsContent = (kind: unknown): boolean => typeof kind === 'string' && isKnownKind(kind) && componentOf(kind).copy === 'duplicate' && componentOf(kind).content === 'automerge'
+
 const noteContent = (record: SceneRecord): string | undefined =>
-  record.type === 'node' && record.fields.kind === 'postit' && typeof record.fields.content_id === 'string' ? record.fields.content_id : undefined
+  record.type === 'node' && ownsContent(record.fields.kind) && typeof record.fields.content_id === 'string' ? record.fields.content_id : undefined
 
 /**
  * Removes nodes and connectors from the board: sets `archived_at` on them in one batch. A note

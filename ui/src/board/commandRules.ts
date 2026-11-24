@@ -44,12 +44,12 @@ export type Command =
   | { type: 'ARCHIVE'; nodeIds: readonly string[]; connectionIds: readonly string[] }
   | { type: 'SELECT_ALL' }
 
-/** The command that edits a node's text in place: a post-it's (once loaded), a shape's or a text item's. */
+/** The command that edits a node's text in place: a post-it's or a todo list's (once loaded), a shape's or a text item's. */
 function editTextCommand(node: { id: string; kind: string; contentLoaded: boolean } | undefined): Command | null {
   if (node?.kind === 'shape' || node?.kind === 'text') return { type: 'EDIT_SHAPE', id: node.id }
   // Entering a terminal (#184): every key then goes to the program.
   if (node?.kind === 'terminal') return { type: 'EDIT_POSTIT', id: node.id }
-  return node?.kind === 'postit' && node.contentLoaded ? { type: 'EDIT_POSTIT', id: node.id } : null
+  return (node?.kind === 'postit' || node?.kind === 'todo') && node.contentLoaded ? { type: 'EDIT_POSTIT', id: node.id } : null
 }
 
 export function enterCommand(keys: KeyFacts, state: BoardState): Command | null {

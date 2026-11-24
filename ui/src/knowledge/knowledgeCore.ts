@@ -6,7 +6,7 @@ import { tagsTree } from '../tags/core'
 import { flattenTree } from '../tags/tagOptions'
 import { invokeCore } from '../transport'
 
-export type KnowledgeKind = 'doc' | 'postit'
+export type KnowledgeKind = 'doc' | 'postit' | 'todo'
 
 /** One active node showing an item. */
 export type Placement = { board_id: string; node_id: string }

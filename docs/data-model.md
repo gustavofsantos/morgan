@@ -12,7 +12,7 @@ tree.
 | Entity     | Stored as                          | Key fields                                                        | Notes |
 |------------|------------------------------------|-------------------------------------------------------------------|-------|
 | Board      | CRDT doc                           | id, title, pinned, archived_at, tag_ids, nodes map, connections map | Agents and MCP can move and connect nodes safely |
-| Node       | Entry in a board's nodes map       | id, kind (`doc` \| `postit` \| `session`), content_id, x, y, w, h, z, mode, archived_at | `mode` = minimized or expanded; `z` is a fractional order. A `session` node's `content_id` is a session id (no content doc; 148 × 136 box around an 82 px sphere and its caption). Archiving it archives only the node: the session and its transcript stay. Readers skip a node of an unknown kind, so older builds keep working |
+| Node       | Entry in a board's nodes map       | id, kind (`doc` \| `postit` \| `todo` \| `session`), content_id, x, y, w, h, z, mode, archived_at | `mode` = minimized or expanded; `z` is a fractional order. A `session` node's `content_id` is a session id (no content doc; 148 × 136 box around an 82 px sphere and its caption). Archiving it archives only the node: the session and its transcript stay. Readers skip a node of an unknown kind, so older builds keep working |
 | Connection | Entry in a board's connections map | id, from_node, to_node, label, archived_at                        | Belongs to the board, not the content |
 | Doc        | CRDT doc                           | id, title, archived_at, tag_ids, blocks map, comments map         | |
 | Block      | Map inside a doc                   | id, order, type, attrs, text or rows                              | Stable ids; tables hold rows → cells |
@@ -28,6 +28,9 @@ erDiagram
     CONNECTION }o--|| NODE : to_node
     NODE }o--o| DOC : content_id
     NODE }o--o| POSTIT : content_id
+    NODE }o--o| TODO : content_id
+    TODO ||--o{ TODO_ITEM : "items map"
+    TODO }o--o{ TAG : tag_ids
     DOC ||--o{ BLOCK : "blocks map"
     DOC ||--o{ COMMENT : "comments map"
     COMMENT }o--|| BLOCK : block_id
@@ -41,6 +44,16 @@ Nodes point at content by `content_id`. Many nodes, on one board or several, can
 doc, so a doc is never copied; removing a doc's node leaves the doc in the library. A post-it (a
 note) belongs to one board (#106). Items reference tags by id, so renaming or moving a tag
 touches only the tags doc.
+
+A **todo list** (#167, `kind: "todo"`) is a content doc owned by its one node, like a post-it:
+`{ kind, created_at, title: Text, items: Map<item id, item>, tag_ids }`. An item is
+`{ order, text: Text, checked, checked_at?, due?, assignee?, archived_at? }`. Items are ordered by the
+fractional `order` string (scalar), never by position, so a move writes only `order` and a concurrent
+edit of the item's text, a tick or a new item all merge. Ticking writes `checked` and `checked_at`
+together; removing sets `archived_at` and nothing is deleted. `due` (`YYYY-MM-DD`) and `assignee`
+are optional scalars. `library` and `search` index the title and every active item's text; changes
+show as `todo_item` block edits (`[x] text`), and revert turn covers items like blocks. An "all my
+todos" view and handing items to sessions are follow-ups (#141).
 
 Tag decisions (#23):
 
@@ -73,7 +86,7 @@ doc (Automerge)
 
 | Table         | Columns                                                    |
 |---------------|------------------------------------------------------------|
-| `docs`        | id, kind (`board` \| `doc` \| `postit` \| `tags`), created_at, compacted_at |
+| `docs`        | id, kind (`board` \| `doc` \| `postit` \| `todo` \| `tags`), created_at, compacted_at |
 | `doc_changes` | seq (autoincrement), doc_id → docs, bytes (Automerge changes or a snapshot) |
 | `meta`        | key, value — `default_board` (the board opened last; the app opens it at launch), `indexed_seq` |
 | `sessions`    | id, title, state (`idle` \| `running` \| `completed` \| `failed` \| `stopped` \| `interrupted` \| `paused`), agent_settings (JSON: model, instructions, reasoning effort, run `budget`), created_at, archived_at |
@@ -103,7 +116,7 @@ No `doc_changes` row records a terminal's state.
 | Table        | Columns                                  |
 |--------------|------------------------------------------|
 | `placements` | content_id, board_id, node_id (active nodes, on any board, archived boards included) |
-| `library`    | content_id, kind, title, updated_at, archived_at (docs and post-its, archived included) |
+| `library`    | content_id, kind, title, updated_at, archived_at (docs, post-its and todo lists, archived included) |
 | `tag_paths`  | tag_id, parent_id, path (`catalog/sku`)  |
 | `taggings`   | target_id, target_kind, tag_id           |
 | `search`     | FTS5: title, body text; rowid = `library` rowid |

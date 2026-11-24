@@ -175,3 +175,38 @@ fn restore_refuses_an_active_or_unknown_node() {
         Err(Error::DocMissing(_))
     ));
 }
+
+#[test]
+fn a_removed_todo_list_is_listed_with_its_title_and_comes_back_with_its_items() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open_store(&dir);
+    let mut opened = OpenedBoard {
+        board: Board::create("Summer sale launch").unwrap(),
+        contents: Default::default(),
+    };
+    let (node, list) = opened
+        .create_node(NodeKind::Todo, "Launch checklist", 0.0, 0.0)
+        .unwrap();
+    opened
+        .contents
+        .get_mut(&list)
+        .unwrap()
+        .add_todo_item(None, "Photograph the linen range")
+        .unwrap();
+    let board = opened.board.id().to_owned();
+    store.save(&mut opened).unwrap();
+
+    remove(&mut store, &board, &[&node], 30);
+    let removed = store.removed_items(&board).unwrap();
+    assert_eq!(removed.len(), 1);
+    assert_eq!(
+        (removed[0].kind.as_str(), removed[0].title.as_str()),
+        ("todo", "Launch checklist")
+    );
+
+    store.restore_node(&board, &node).unwrap();
+    assert!(store.removed_items(&board).unwrap().is_empty());
+    let items = store.open_todo(&list).unwrap().todo_items();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].text, "Photograph the linen range");
+}

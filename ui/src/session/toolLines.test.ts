@@ -34,11 +34,20 @@ describe('one line per call', () => {
 
   it('puts edits under Changes and reads under Context', () => {
     const view = (name: string, args: unknown = {}) => describeTool(name, args, ok({}), 'done').view
-    for (const name of ['doc.patch', 'doc.comment', 'doc.reply', 'doc.resolve', 'node.create', 'postit.create', 'postit.promote', 'node.move', 'connection.create', 'boards.create', 'boards.rename', 'boards.pin', 'boards.archive', 'boards.unarchive', 'boards.duplicate']) {
+    for (const name of ['doc.patch', 'doc.comment', 'doc.reply', 'doc.resolve', 'node.create', 'postit.create', 'postit.promote', 'todo.create', 'todo.add', 'todo.update', 'node.move', 'connection.create', 'boards.create', 'boards.rename', 'boards.pin', 'boards.archive', 'boards.unarchive', 'boards.duplicate']) {
       expect(view(name), name).toBe('changes')
     }
-    for (const name of ['board.read', 'boards.list', 'doc.read', 'doc.presence', 'knowledge.search']) expect(view(name), name).toBe('context')
+    for (const name of ['board.read', 'boards.list', 'doc.read', 'todo.read', 'doc.presence', 'knowledge.search']) expect(view(name), name).toBe('context')
     expect(view('doc.set_presence')).toBeNull()
+  })
+
+  it('words the todo list tools (#167)', () => {
+    const line = (name: string, args: unknown = {}) => describeTool(name, args, ok({}), 'done').text
+    expect(line('todo.create')).toBe('Added a todo list')
+    expect(line('todo.add', { items: ['a', 'b'] })).toBe('Added 2 todo items')
+    expect(line('todo.add', { items: ['a'] })).toBe('Added 1 todo item')
+    expect(line('todo.update')).toBe('Updated a todo item')
+    expect(line('todo.read')).toBe('Read a todo list')
   })
 
   it('words each remaining tool, with the choices its arguments make', () => {

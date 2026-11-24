@@ -12,7 +12,7 @@ export type Edit =
   | { type: 'connection'; connection_id: string; change: ChangeKind; from_node: string; to_node: string; label: string | null }
 
 export type Placement = { board_id: string; node_id: string }
-export type ChangedItem = { doc_id: string; kind: 'board' | 'doc' | 'postit'; title: string; placements: Placement[]; edits: Edit[] }
+export type ChangedItem = { doc_id: string; kind: 'board' | 'doc' | 'postit' | 'todo'; title: string; placements: Placement[]; edits: Edit[] }
 export type TurnChanges = { session_id: string; turn: number; items: ChangedItem[] }
 export type TurnSummary = { turn: number; docs: number }
 
