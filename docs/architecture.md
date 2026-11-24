@@ -337,7 +337,8 @@ A terminal is a component kind on the board that runs the person's shell (#181 t
 - **The view (#184, #185).** xterm.js is lazy-loaded behind an XState machine
   (`ui/src/terminal/viewMachine.ts`) in the DOM overlay: it starts a terminal that never ran, attaches
   (snapshot, then live bytes) and detaches when the overlay unmounts the node; the process keeps
-  running. Zoom changes the font size, never the grid; see [design.md](design.md#nodes) for the
+  running. Zoom changes the font size, never the grid, and a small leftover scale fits the snapped
+  cells to the node (`ui/src/terminal/fit.ts`); see [design.md](design.md#nodes) for the
   component's anatomy and keys. An ended terminal shows its last screen (live, or the row's
   `last_screen`) and Restart, which calls `terminal_start` again. WebGL contexts are capped (eight
   terminals at once, `ui/src/terminal/glBudget.ts`); the rest, and any terminal whose context is lost,

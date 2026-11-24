@@ -7,6 +7,7 @@ import type { WebglAddon } from '@xterm/addon-webgl'
 import type { Unicode11Addon } from '@xterm/addon-unicode11'
 import type { WebLinksAddon } from '@xterm/addon-web-links'
 import type { Grid } from './core'
+import { createFit } from './fit'
 import { glBudget, type GlBudget } from './glBudget'
 import { keyAction } from './keys'
 import { parseOsc52 } from './osc'
@@ -176,6 +177,8 @@ export function createSurface(lib: XtermLib, options: SurfaceOptions, handlers: 
   bindKeys(term, { mac }, handlers)
   bindLinks(term, { lib, mac, handlers })
   bindClipboard(term)
+  const fit = createFit(element, () => term.element, () => ({ cols: term.cols, rows: term.rows }))
+  fit.schedule()
   const subscriptions = [
     term.onData((data) => handlers.data(data, false)),
     term.onBinary((data) => handlers.data(data, true)),
@@ -185,17 +188,24 @@ export function createSurface(lib: XtermLib, options: SurfaceOptions, handlers: 
   return {
     write: (bytes, done) => term.write(bytes, done),
     reset: () => term.reset(),
-    resize: ({ cols, rows }) => term.resize(cols, rows),
-    setFontSize: (px) => { term.options.fontSize = px },
+    resize: ({ cols, rows }) => {
+      term.resize(cols, rows)
+      fit.schedule()
+    },
+    setFontSize: (px) => {
+      term.options.fontSize = px
+      fit.schedule()
+    },
+    // Layout pixels, before the fit's leftover scale: the cell xterm.js laid out.
     cell: () => {
-      const screen = element.querySelector('.xterm-screen')
-      const box = screen?.getBoundingClientRect()
-      return box && term.cols && term.rows ? { w: box.width / term.cols, h: box.height / term.rows } : { w: 8, h: 16 }
+      const screen = element.querySelector<HTMLElement>('.xterm-screen')
+      return screen?.offsetWidth && term.cols && term.rows ? { w: screen.offsetWidth / term.cols, h: screen.offsetHeight / term.rows } : { w: 8, h: 16 }
     },
     focus: () => term.focus(),
     blur: () => term.blur(),
     dispose: () => {
       subscriptions.forEach((subscription) => subscription.dispose())
+      fit.dispose()
       term.dispose()
       releaseGl()
     },

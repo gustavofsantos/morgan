@@ -336,7 +336,10 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   - **Zoom.** While the view pans or zooms the terminal scales with the world; when it settles the font
     becomes 13 px × zoom, the grid unchanged, and the screen is laid out at zoom × the node's size and
     scaled back by 1/zoom, so xterm.js never sees a CSS scale (its mouse mapping and text break under
-    one). Below 50% zoom the canvas draws a card with skeleton lines and the view detaches; the
+    one). xterm.js snaps a cell to whole device pixels, so at most zooms the grid comes out a little
+    too wide or too narrow; the screen is then scaled per axis by what is left over, to the node's
+    edges (a gap under one cell stays: it is the grid's slack, and scaling would blur), and mouse
+    points over it are scaled back (`ui/src/terminal/fit.ts`). Below 50% zoom the canvas draws a card with skeleton lines and the view detaches; the
     process keeps running.
   - **Modes.** Minimized and expanded like other components (Space), plus full screen from the header
     button (the browser's full-screen API on the node; the grid fits the screen and returns after).

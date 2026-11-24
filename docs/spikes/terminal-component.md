@@ -92,7 +92,9 @@ flowchart LR
 - **xterm.js is only the view.** Raw bytes in, input and resize out. On attach the core sends
   `state_formatted()`, then live bytes.
 - **Zoom changes the font size, never the grid.** CSS scale during a gesture, font size when the view settles,
-  node size from the measured cell size.
+  node size from the measured cell size. Built: cells snap to device pixels, so a leftover per-axis scale
+  fits the screen to the node and mouse points are scaled back (#187; without it, 91 columns at 80% ran
+  38 px past the node's edge).
 - **Simple flow control.** Small chunks, and the PTY read pauses while xterm.js is behind. Nothing more until
   lag is visible.
 - **Keys.** A small mapping in front of xterm.js: Shift+Enter, Option as Meta, ⌘C and ⌘V, and a non-Esc key to

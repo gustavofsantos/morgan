@@ -194,3 +194,46 @@ test('each terminal sits where it was placed, not stacked under the one before (
   expect(Math.abs(second.y - first.y)).toBeLessThan(2)
   expect(second.x).toBeGreaterThan(first.x + first.width)
 })
+
+test('at any zoom the screen fills the node, and a click reaches the cell under the pointer (#187)', async ({ page, request, baseURL }) => {
+  test.setTimeout(120_000)
+  await openTerminal(page, request, baseURL!)
+  const node = page.getByRole('article', { name: 'Terminal' })
+  await page.keyboard.press('Escape')
+  // Zoom out until xterm.js's whole-pixel cells no longer add up to the node: the fit scales the rest.
+  const transform = () => page.evaluate(() => (document.querySelector('.node__terminal-surface .xterm') as HTMLElement | null)?.style.transform ?? '')
+  await page.mouse.move(1000, 600)
+  for (let step = 0; step < 12 && !(await transform()); step++) {
+    await page.keyboard.down('Control')
+    await page.mouse.wheel(0, 12)
+    await page.keyboard.up('Control')
+    await page.waitForTimeout(500)
+  }
+  expect(await transform()).toMatch(/^scale\(/)
+  const edges = await page.evaluate(() => {
+    const host = document.querySelector('.node__terminal-surface')!.getBoundingClientRect()
+    const drawn = document.querySelector('.node__terminal-surface .xterm-screen')!.getBoundingClientRect()
+    return { right: host.right - drawn.right, bottom: host.bottom - drawn.bottom }
+  })
+  // Neither spills over nor leaves more than the grid's own slack.
+  expect(edges.right).toBeGreaterThan(-1)
+  expect(edges.bottom).toBeGreaterThan(-1)
+
+  // Mouse reporting on, then a click on column 70, row 10: the shell reads the cell xterm.js reports.
+  await node.locator('.node__terminal-screen').click()
+  await type(page, 'stty size')
+  await showing(page, /^\d+ \d+$/m)
+  const [rows, cols] = (await screen(page)).match(/^(\d+) (\d+)$/m)![0].split(' ').map(Number)
+  await type(page, "printf '\\033[?1000h'; cat -v")
+  await page.waitForTimeout(500)
+  const box = await page.evaluate(() => {
+    const drawn = document.querySelector('.node__terminal-surface .xterm-screen')!.getBoundingClientRect()
+    return { x: drawn.x, y: drawn.y, w: drawn.width, h: drawn.height }
+  })
+  const [col, row] = [70, 10]
+  await page.mouse.click(box.x + (col - 0.5) * (box.w / cols), box.y + (row - 0.5) * (box.h / rows))
+  await page.keyboard.press('Enter')
+  await showing(page, `[M ${String.fromCharCode(32 + col)}${String.fromCharCode(32 + row)}`)
+  await page.keyboard.press('Control+c')
+  await type(page, "printf '\\033[?1000l'")
+})
