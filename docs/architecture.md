@@ -312,7 +312,7 @@ A terminal is a component kind on the board that runs the person's shell (#181 t
   manifest, so each is a permission (`allow-terminal-start`, …) that `capabilities/default.json`
   grants to the `main` window only.
 - **The row follows the process (#186).** `terminal_start` marks the row `running` and clears the
-  saved screen (a restart replaces it). While terminals exist, a `terminal-tend` thread in the app
+  saved screen (a restart replaces it). While terminals exist, a `terminal-tend` thread in the app (and the browser dev bridge)
   wakes every 5 s and, for each terminal: records an ending the process reached on its own (exit code,
   last screen); saves the screen (`state_formatted()`) to `last_screen` when output arrived since the
   last save (an output counter read with the screen); and stops a running terminal whose row is

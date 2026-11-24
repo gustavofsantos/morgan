@@ -83,6 +83,11 @@ pub(crate) fn run() -> anyhow::Result<()> {
             host: HeaderValue::from_str(&addr.to_string())?,
             authorization,
         });
+        // Like the desktop app: save running terminals' screens and stop removed ones (#186).
+        let tending = state.clone();
+        crate::app::terminal_host::lifecycle::spawn_tending(move || {
+            tending.app.tend_terminals();
+        });
         let router = Router::new()
             .route(COMMANDS_PREFIX, post(command))
             .route(RESET_PATH, post(reset))

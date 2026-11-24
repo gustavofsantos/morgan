@@ -85,6 +85,7 @@ impl AppState {
 
     /// Whether a quit must ask first, and about what: active runs and busy terminals. Terminals
     /// at a prompt stop without asking.
+    #[cfg_attr(not(feature = "gui"), allow(dead_code))]
     pub(crate) fn quit_hold(&self) -> Option<QuitHold> {
         let running = self.terminal_host.terminals.running();
         let terminals = self.terminal_programs(running).unwrap_or_default();
@@ -156,16 +157,15 @@ enum Tended {
     Stopped,
 }
 
-/// Tends the app's terminals every [`SAVE_EVERY`] for as long as the app runs.
-#[cfg(feature = "gui")]
-pub(crate) fn spawn_tending(app: tauri::AppHandle) {
-    use tauri::Manager;
+/// Runs `tend` (the app's [`AppState::tend_terminals`]) every [`SAVE_EVERY`] for as long as the
+/// process runs: the desktop app and the browser dev bridge both start it.
+pub(crate) fn spawn_tending(tend: impl Fn() + Send + 'static) {
     let spawned = std::thread::Builder::new()
         .name("terminal-tend".into())
         .spawn(move || {
             loop {
                 std::thread::sleep(SAVE_EVERY);
-                app.state::<AppState>().tend_terminals();
+                tend();
             }
         });
     if let Err(error) = spawned {

@@ -627,7 +627,10 @@ pub fn run() -> anyhow::Result<()> {
         })
         .setup(|app| {
             // Saves running terminals' screens every few seconds and stops removed ones (#186).
-            terminal_host::lifecycle::spawn_tending(app.handle().clone());
+            let handle = app.handle().clone();
+            terminal_host::lifecycle::spawn_tending(move || {
+                tauri::Manager::state::<AppState>(&handle).tend_terminals();
+            });
             Ok(())
         })
         .build(tauri::generate_context!())?
