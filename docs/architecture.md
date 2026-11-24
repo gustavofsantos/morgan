@@ -294,7 +294,8 @@ A terminal is a component kind on the board that runs the person's shell (#181 t
   job (#183, #184).
 - **The transport (#183).** The webview calls `terminal_start`, `terminal_input` (text, or a binary
   string for mouse reports), `terminal_resize`, `terminal_stop`, `terminal_info`, `terminal_preview`,
-  `terminal_open_link`, `terminal_ack` and `terminal_detach`, and streams with `terminal_attach`. It
+  `terminal_screen`, `terminal_programs`, `terminal_open_link`, `terminal_ack` and `terminal_detach`,
+  and streams with `terminal_attach`. It
   names a terminal row and a grid, never a program, arguments or environment: the core starts the
   person's shell in the row's folder. `terminal_attach` is a Tauri channel of raw bytes
   (`InvokeResponseBody::Raw`, an `ArrayBuffer` in the webview); the dev bridge serves the same frames
@@ -310,15 +311,35 @@ A terminal is a component kind on the board that runs the person's shell (#181 t
 - **Commands for the main window only.** The terminal commands are listed in `build.rs` as the app's
   manifest, so each is a permission (`allow-terminal-start`, …) that `capabilities/default.json`
   grants to the `main` window only.
-- **The row follows the process.** `terminal_start` marks the row `running`; an ending the process
-  reached on its own is recorded (exit code, last screen) the next time the row is read or a view
-  detaches; a quit marks it `stopped_by_quit` with its last screen; a row still `running` at startup
-  (a crash) is marked `stopped_by_quit`.
+- **The row follows the process (#186).** `terminal_start` marks the row `running` and clears the
+  saved screen (a restart replaces it). While terminals exist, a `terminal-tend` thread in the app
+  wakes every 5 s and, for each terminal: records an ending the process reached on its own (exit code,
+  last screen); saves the screen (`state_formatted()`) to `last_screen` when output arrived since the
+  last save (an output counter read with the screen); and stops a running terminal whose row is
+  archived, so a node removed by any writer (an agent included) leaves no hidden process. An ending is
+  also recorded the next time the row is read. A quit marks rows `stopped_by_quit` with their last
+  screen; a row still `running` at startup (a crash or a kill) is marked `stopped_by_quit` and keeps
+  the screen saved last (`terminal_screen` returns it; none when the crash came before a save).
+- **Removing and quitting (#186).** `terminal_programs(ids)` lists the terminals running a program
+  other than their shell (`foreground()`), with its name. Removing a terminal node asks first only
+  for those (`ui/src/terminal/removeTerminal.ts`), then archives the node like any removal (undoable)
+  and calls `terminal_stop`; undo brings the node back exited, never the process. A quit is held back
+  while a run is active or a terminal runs a program: `quit-while-running` carries
+  `{ runs, terminals }`, and confirming (`quit_app`) exits, which stops every terminal on
+  `RunEvent::Exit`. Terminals at a prompt never hold a quit.
+- **After a crash.** A crash cannot run the stop sequence. On Linux the kernel hangs up the PTY when
+  the app's process dies (it holds the only master), so the shell and its jobs get SIGHUP as if the
+  window closed; `nohup` jobs, programs that ignore SIGHUP and daemons keep running, and nothing sweeps
+  the session. On macOS the same hangup applies (not yet checked on a real Mac). The next launch
+  marks the row `stopped_by_quit`; it does not look for survivors.
 - **The view (#184, #185).** xterm.js is lazy-loaded behind an XState machine
   (`ui/src/terminal/viewMachine.ts`) in the DOM overlay: it starts a terminal that never ran, attaches
   (snapshot, then live bytes) and detaches when the overlay unmounts the node; the process keeps
   running. Zoom changes the font size, never the grid; see [design.md](design.md#nodes) for the
-  component's anatomy and keys.
+  component's anatomy and keys. An ended terminal shows its last screen (live, or the row's
+  `last_screen`) and Restart, which calls `terminal_start` again. WebGL contexts are capped (eight
+  terminals at once, `ui/src/terminal/glBudget.ts`); the rest, and any terminal whose context is lost,
+  use xterm.js's DOM renderer (#187).
 - **No agent access (#180).** No `terminal.*` tools; `board.read` shows a terminal node's kind,
   position and size only. Agents run commands through the shell tool (#122), which reuses this crate.
 - **Telemetry** records sizes, counts and durations only (`terminal.open`, `terminal.stop`,

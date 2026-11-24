@@ -217,7 +217,7 @@ chooses, Escape or a press outside closes. On the board the webview's own menu n
 |-----------------|---------------------------------------------------------------------|
 | Document        | Open in focus (Enter), Rename (F2), Expand or Minimize (Space), Remove from board (Del) |
 | Post-it         | Edit (Enter), Convert to document, Delete note (Del)                |
-| Terminal        | Enter terminal (Enter), Expand / Minimize (Space), Remove from board (Del); the lifecycle adds the rest (#186) |
+| Terminal        | Enter terminal (Enter), Expand / Minimize (Space), Remove from board (Del; asks first while a program runs, #186) |
 | Open canvas     | New terminal (at the spot right-clicked)                            |
 
 Only the Pointer tool opens it. Board chrome (toolbar, chips, tags) keeps the default behaviour.
@@ -311,9 +311,12 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
     *Running*: the live screen. *Entered*: a click on the screen, or Enter on the selected node; the
     `accent` border and a 2 px halo, the cursor blinks, and every key goes to the program, Esc
     included; board shortcuts, the wheel and nudges never fire. ⌘Esc (Ctrl+Esc on Linux) or a click
-    outside leaves it. *Exited*: the last screen stays under a strip ("Process exited", "Process
-    exited with code 3", "Process ended by Hangup"); a terminal stopped by a quit says "Stopped when
-    Morgan quit". *Failed to start*: the reason in `danger` with "Try again" (`role="alert"`). The
+    outside leaves it. *Exited* (#186): the last screen stays, dimmed to 50%, under a strip with how it
+    ended ("Exited (code 3)", "Ended by Hangup") and a **Restart** button that starts a new shell in the
+    same folder (its screen replaces the old one). A terminal the app quit (or crashed) under says
+    "Stopped when Morgan quit" over the screen saved last, or adds "No screen saved" in `--terminal-dim`
+    when the crash came before the first save. *Failed to start*: the reason in `danger` with "Try
+    again" (`role="alert"`). The
     bell flashes the border once in `--terminal-accent` (240 ms, not with reduced motion; no sound).
   - **Zoom.** While the view pans or zooms the terminal scales with the world; when it settles the font
     becomes 13 px × zoom, the grid unchanged, and the screen is laid out at zoom × the node's size and
@@ -330,10 +333,25 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   - **Links and clipboard.** OSC 8 hyperlinks and detected URLs open in the default browser after a
     click with ⌘ (Ctrl on Linux), through the core and only for web and mail links. OSC 52 writes reach
     the clipboard; reads are refused.
+  - **Removing (#186).** Remove from board (Del) on a terminal at its prompt removes the node and stops
+    the shell at once. While a program other than the shell runs, the board asks first with the New
+    terminal dialog's frame: "Stop `claude` and remove the terminal?" (or "Stop 2 programs and remove
+    the terminals?"), each program as `program` (JetBrains Mono 12) "in" the terminal's title, "It stops
+    now. Undo brings the terminal back with its last screen, not the program." in `fg-muted`, then
+    Cancel (focused) and **Stop and remove** (`danger` fill). Escape cancels; the board's keys are held
+    while it is open. Undo brings the node back exited, with its last screen and Restart.
+  - **Quitting (#186).** The quit question lists terminals running a program next to active agent
+    runs: "A program is running in a terminal" (or "Morgan is still working" with both), the programs
+    as `program` in title, and **Quit and stop** (**Quit and stop all**). Terminals at a prompt stop
+    without asking.
+  - **Renderer.** The first eight terminals on screen draw with WebGL; the rest, and any whose WebGL
+    context is lost, draw with xterm.js's DOM renderer and redraw at once, so no terminal goes blank
+    (#187).
   - Its accessible name is "Terminal". Its folder, title and screen live in a machine-local row, never
     on the board; agents see only its box (#180). Stories: Terminal/Terminal (starting, running, entered,
-    full program screen, exited, failed to start, stopped by quit) and Board/Board (Terminal,
-    Terminal zoomed out).
+    full program screen, exited, restarted, failed to start, stopped by quit, no screen saved),
+    Terminal/RemoveTerminalDialog (one program, several), Session/QuitDialog (terminal program,
+    sessions and terminals) and Board/Board (Terminal, Terminal zoomed out).
 - **New terminal (#182):** the toolbar's Terminal tool (`terminal-window`, after Agent session, no
   key) then a click on the canvas, or "New terminal" in the open canvas's right-click menu, opens a
   dialog over the board: 440 px, `surface`, 1 px `border-strong`, radius 12, padding 20, the menu's

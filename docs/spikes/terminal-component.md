@@ -1,7 +1,8 @@
 # Discovery: a terminal component on the board that can run Claude Code
 
-Status: **planned.** Issues #181 to #187 in M6 Custom components, taken right after M1.5
-([roadmap](../roadmap.md#m6--custom-components)); agent access decided in #180. The goal is a terminal on the board good enough to run Claude
+Status: **built** (#181 to #187 in M6 Custom components; agent access decided in #180). What was
+built is described in [architecture.md](../architecture.md#terminals-m6) and
+[design.md](../design.md#nodes); this page keeps the findings that led there. The goal is a terminal on the board good enough to run Claude
 Code, vim, htop, less and tmux as in a desktop terminal. The probes were throwaway code outside the repository; the
 code that matters is in the appendix.
 
@@ -143,9 +144,13 @@ running, and is what the owner chose (a terminal never outlives the app). Proces
 
 ## Open
 
-- Real webviews: a quick look in WebKitGTK and WKWebView for visible lag and WebGL context limits (not a
-  benchmark).
+- Real webviews: a daily-use look in WebKitGTK and WKWebView for visible lag (#187). The WebGL limit is
+  handled without measuring it: at most eight terminals hold a WebGL context, the rest and any whose
+  context is lost draw with the DOM renderer.
 - macOS: the session sweep (`libproc` plus `getsid`) and the process probe, not run there.
+- After a crash (Linux, checked with a killed parent holding the only master): the kernel's hangup
+  stopped the shell, its background job and the foreground program; a `nohup` job survived, and
+  nothing sweeps it.
 
 ## Environment
 
