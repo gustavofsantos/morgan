@@ -186,11 +186,16 @@ fn a_terminal_runs_ends_and_keeps_its_last_screen() {
     assert_eq!(ended.exit_code, Some(3));
     assert_eq!(ended.last_screen.as_deref(), Some("\x1b[Hbye"));
     assert!(ended.ended_at.is_some());
-    // A restart clears the ending.
+    // A restart clears the ending and replaces the old screen.
     let again = store.start_terminal(&row.id, 80, 24).unwrap();
     assert_eq!(
-        (again.state, again.exit_code, again.ended_at),
-        (TerminalState::Running, None, None)
+        (
+            again.state,
+            again.exit_code,
+            again.ended_at,
+            again.last_screen
+        ),
+        (TerminalState::Running, None, None, None)
     );
     assert!(matches!(
         store.start_terminal("missing", 80, 24),
@@ -212,4 +217,24 @@ fn a_title_is_set_and_running_terminals_are_stopped_at_startup() {
         TerminalState::StoppedByQuit
     );
     assert_eq!(store.mark_running_terminals_stopped().unwrap(), 0);
+}
+
+#[test]
+fn a_running_terminal_saves_its_screen_and_an_ended_one_keeps_its_last() {
+    let (_dir, mut store) = store();
+    let row = store.create_terminal(&new_terminal(STOREFRONT)).unwrap();
+    assert!(!store.save_terminal_screen(&row.id, "not started").unwrap());
+    store.start_terminal(&row.id, 80, 24).unwrap();
+    assert!(store.save_terminal_screen(&row.id, "$ pnpm test").unwrap());
+    assert_eq!(
+        store.terminal(&row.id).unwrap().last_screen.as_deref(),
+        Some("$ pnpm test")
+    );
+    // A crash: the next start marks it stopped and the saved screen stays.
+    store.mark_running_terminals_stopped().unwrap();
+    assert!(!store.save_terminal_screen(&row.id, "too late").unwrap());
+    let stopped = store.terminal(&row.id).unwrap();
+    assert_eq!(stopped.state, TerminalState::StoppedByQuit);
+    assert_eq!(stopped.last_screen.as_deref(), Some("$ pnpm test"));
+    assert!(!store.save_terminal_screen("missing", "x").unwrap());
 }

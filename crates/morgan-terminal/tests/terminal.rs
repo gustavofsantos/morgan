@@ -40,6 +40,10 @@ fn output_reaches_the_model_and_the_exit_code_is_kept() {
     assert_eq!(exit.code, 3);
     assert_eq!(exit.signal, None);
     assert!(terminal.screen_text().contains("Checkout redesign"));
+    // The saver's view: the screen with how many chunks it has parsed.
+    let (chunks, formatted) = terminal.screen_state();
+    assert!(chunks > 0);
+    assert_eq!(formatted, terminal.state_formatted());
     // The last screen stays, and input is refused.
     let attachment = terminal.attach();
     assert!(String::from_utf8_lossy(&attachment.snapshot).contains("Checkout redesign"));

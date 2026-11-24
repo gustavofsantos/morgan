@@ -8,6 +8,8 @@ const TERMINAL_COMMANDS: &[&str] = &[
     "terminal_resize",
     "terminal_stop",
     "terminal_preview",
+    "terminal_screen",
+    "terminal_programs",
     "terminal_detach",
     "terminal_ack",
     "terminal_open_link",

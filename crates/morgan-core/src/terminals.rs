@@ -56,7 +56,7 @@ pub struct TerminalRow {
     pub title: String,
     pub state: TerminalState,
     pub exit_code: Option<i64>,
-    /// `state_formatted()` of the screen, saved when the terminal ends.
+    /// `state_formatted()` of the screen: saved every few seconds while it runs, and when it ends.
     pub last_screen: Option<String>,
     pub created_at: i64,
     pub ended_at: Option<i64>,
@@ -165,7 +165,8 @@ impl Store {
         read(&self.conn, id)
     }
 
-    /// Marks a terminal running at this size (the view started it, or restarted an ended one).
+    /// Marks a terminal running at this size (the view started it, or restarted an ended one). A
+    /// restart replaces the old screen: the saved one is cleared until the new shell's is saved.
     pub fn start_terminal(&mut self, id: &str, cols: u16, rows: u16) -> Result<TerminalRow> {
         if cols == 0 || rows == 0 {
             return Err(Error::InvalidTerminal(format!(
@@ -174,7 +175,7 @@ impl Store {
         }
         let changed = self.conn.execute(
             "UPDATE terminals SET state = 'running', cols = ?2, rows = ?3,
-                    exit_code = NULL, ended_at = NULL WHERE id = ?1",
+                    exit_code = NULL, ended_at = NULL, last_screen = NULL WHERE id = ?1",
             params![id, cols, rows],
         )?;
         if changed == 0 {
@@ -197,6 +198,16 @@ impl Store {
             params![id, state.as_str(), exit_code, last_screen, now_ms()],
         )?;
         Ok(())
+    }
+
+    /// Saves a running terminal's screen (`state_formatted()` text), so a crash leaves a recent
+    /// one. A terminal that is no longer running keeps the screen its ending saved.
+    pub fn save_terminal_screen(&mut self, id: &str, screen: &str) -> Result<bool> {
+        let changed = self.conn.execute(
+            "UPDATE terminals SET last_screen = ?2 WHERE id = ?1 AND state = 'running'",
+            params![id, screen],
+        )?;
+        Ok(changed == 1)
     }
 
     /// The window or program title (OSC 0/2). Machine-local, like the rest of the row.

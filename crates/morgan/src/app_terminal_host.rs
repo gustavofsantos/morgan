@@ -58,12 +58,17 @@ pub(crate) mod frame {
     }
 }
 
+#[path = "app_terminal_lifecycle.rs"]
+pub(crate) mod lifecycle;
+
 /// The terminals the app runs, and the views attached to them.
 #[derive(Default)]
 pub(crate) struct TerminalHost {
     terminals: Terminals,
     /// Subscription id → the terminal and the viewer id it attached as.
     views: Mutex<HashMap<String, (Terminal, u64)>>,
+    /// Where each terminal's periodic screen save is up to (#186).
+    saved: lifecycle::Saved,
 }
 
 /// What the canvas paints for a terminal below 50% zoom: its last lines and its title.

@@ -51,6 +51,7 @@ pub(crate) use morgan_core::removal::RemovedItem;
 pub(crate) use morgan_core::revert::TurnRevert;
 pub(crate) use sessions::SessionInfo;
 pub(crate) use terminal_host::TerminalPreview;
+pub(crate) use terminal_host::lifecycle::TerminalProgram;
 pub(crate) use terminals::{TerminalDefaults, TerminalInfo};
 
 /// The store and the core's copy of the open board share one lock, so a save
@@ -315,6 +316,8 @@ macro_rules! app_commands {
             terminal_resize(terminal_id: String, cols: u16, rows: u16) -> (),
             terminal_stop(terminal_id: String) -> TerminalInfo,
             terminal_preview(terminal_id: String) -> TerminalPreview,
+            terminal_screen(terminal_id: String) -> Option<String>,
+            terminal_programs(terminal_ids: Vec<String>) -> Vec<TerminalProgram>,
             terminal_detach(subscription_id: String) -> (),
             terminal_ack(subscription_id: String, chunks: u32) -> (),
             terminal_open_link(url: String) -> (),
@@ -622,6 +625,11 @@ pub fn run() -> anyhow::Result<()> {
                 warn_before_quit(tauri::Manager::app_handle(window), || api.prevent_close());
             }
         })
+        .setup(|app| {
+            // Saves running terminals' screens every few seconds and stops removed ones (#186).
+            terminal_host::lifecycle::spawn_tending(app.handle().clone());
+            Ok(())
+        })
         .build(tauri::generate_context!())?
         .run(|app, event| {
             // The same for a quit that does not come from the window (Cmd+Q).
@@ -640,19 +648,20 @@ pub fn run() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Holds back a quit while a session runs and tells the UI to ask. An explicit `quit_app` exits with
-/// a code, so it is never held back.
+/// Holds back a quit while a session runs or a terminal runs a program other than its shell, and
+/// tells the UI to ask (#186). Terminals at a prompt stop without asking. An explicit `quit_app`
+/// exits with a code, so it is never held back.
 #[cfg(feature = "gui")]
 fn warn_before_quit(app: &tauri::AppHandle, hold: impl FnOnce()) {
     use tauri::{Emitter, Manager};
-    let running = app.state::<AppState>().runs.running().len();
-    if running > 0 {
+    if let Some(held) = app.state::<AppState>().quit_hold() {
         hold();
-        let _ = app.emit("quit-while-running", running);
+        let _ = app.emit("quit-while-running", held);
     }
 }
 
-/// The quit the user confirmed: stops the runs, marks their sessions interrupted, and exits.
+/// The quit the user confirmed: stops the runs, marks their sessions interrupted, and exits. The
+/// exit stops every terminal (`RunEvent::Exit`).
 #[cfg(feature = "gui")]
 #[tauri::command]
 async fn quit_app(app: tauri::AppHandle) -> Result<(), String> {

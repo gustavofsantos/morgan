@@ -46,6 +46,14 @@ impl Terminals {
         Ok(terminal.stop(grace))
     }
 
+    /// The ids of every terminal opened in this app, running or ended, sorted.
+    pub fn ids(&self) -> Vec<String> {
+        let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut ids: Vec<String> = open.keys().cloned().collect();
+        ids.sort();
+        ids
+    }
+
     /// The ids of the terminals still running.
     pub fn running(&self) -> Vec<String> {
         let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);

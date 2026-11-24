@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-terminal-programs"
+description = "Enables the terminal_programs command without any pre-configured scope."
+commands.allow = ["terminal_programs"]
+
+[[permission]]
+identifier = "deny-terminal-programs"
+description = "Denies the terminal_programs command without any pre-configured scope."
+commands.deny = ["terminal_programs"]

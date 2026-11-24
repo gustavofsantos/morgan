@@ -74,6 +74,8 @@ struct Screen {
     viewers: Vec<Viewer>,
     next_viewer: u64,
     exit: Option<Exit>,
+    /// Counts output chunks; a saver compares it to know whether the screen changed.
+    chunks: u64,
 }
 
 impl Screen {
@@ -175,6 +177,7 @@ impl Terminal {
                 viewers: Vec::new(),
                 next_viewer: 0,
                 exit: None,
+                chunks: 0,
             }),
             exited: Condvar::new(),
             acked: Condvar::new(),
@@ -282,6 +285,14 @@ impl Terminal {
             .into_bytes()
     }
 
+    /// The screen as escape sequences with the number of output chunks it has parsed, read
+    /// together: a saver writes the screen only when the count moved since its last save.
+    pub fn screen_state(&self) -> (u64, Vec<u8>) {
+        let screen = lock(&self.shared.screen);
+        let formatted = screen.parser.screen().state_formatted().into_bytes();
+        (screen.chunks, formatted)
+    }
+
     /// The visible screen as plain text.
     pub fn screen_text(&self) -> String {
         lock(&self.shared.screen).parser.screen().contents()
@@ -349,6 +360,7 @@ fn read_loop(shared: &Shared, mut reader: Box<dyn Read + Send>, drained: &Sender
         let chunk = &buffer[..read];
         let mut screen = lock(&shared.screen);
         screen.parser.process(chunk);
+        screen.chunks += 1;
         screen.broadcast(&Event::Output(chunk.to_vec()));
         // Wait for the slowest view without the lock (the wait releases it), so attach, resize,
         // detach and ack still run. A view that leaves wakes the wait.
