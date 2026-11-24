@@ -47,6 +47,11 @@ flowchart TD
   takes a link wherever it takes a document ID (`doc_link::resolve_doc_ref` in the core, applied when
   the arguments are read), and `doc.read` returns the doc's `link`. Links resolve only against the
   local store; the OS does not open them (no URL-scheme registration).
+  Markdown (#192): `doc.read` with `format: "markdown"` returns `markdown` (compiled by
+  `doc_markdown.rs` in the core) instead of `blocks`; the default `blocks` is unchanged. The title is
+  the one `#` heading and doc headings sit one level below it; tables get a `Column N` header row;
+  callouts are `> [!NOTE]`, questions and decisions bold labels, agent notes quotes with the author.
+  It is read-only: patch against `blocks`.
 - **`morgan-core`** (`crates/morgan-core`) holds the commands, CRDT handling, tags and search. Because
   both processes run it, a tool call and a click change data the same way.
 - Neither process is a daemon. They share one SQLite file in WAL mode, in the app's own data folder,

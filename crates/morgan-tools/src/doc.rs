@@ -5,6 +5,7 @@ use morgan_core::{
     blocks::{Attr, BlockType},
     board::Content,
     doc_link::{doc_link, resolve_doc_ref},
+    doc_markdown::doc_markdown,
 };
 use rmcp::schemars;
 use serde::{Deserialize, Serialize};
@@ -26,6 +27,26 @@ pub(crate) struct DocArgs {
     #[serde(deserialize_with = "doc_ref")]
     #[schemars(with = "String")]
     pub(crate) doc_id: String,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+pub(crate) struct ReadArgs {
+    /// Document ID, or its link (`morgan://doc/<id>`) as copied in the app.
+    #[serde(deserialize_with = "doc_ref")]
+    #[schemars(with = "String")]
+    pub(crate) doc_id: String,
+    /// `blocks` (default): ID-addressed blocks to patch. `markdown`: the document compiled to
+    /// Markdown, to read or summarise; it has no block IDs, so read `blocks` before a `doc.patch`.
+    #[serde(default)]
+    pub(crate) format: DocFormat,
+}
+
+#[derive(Deserialize, schemars::JsonSchema, Default)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum DocFormat {
+    #[default]
+    Blocks,
+    Markdown,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -332,7 +353,12 @@ pub(crate) struct DocView {
     link: String,
     title: String,
     heads: Vec<String>,
-    blocks: Vec<BlockView>,
+    /// The blocks, unless `doc.read` was asked for `markdown`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    blocks: Option<Vec<BlockView>>,
+    /// The document as Markdown, only when `doc.read` was asked for it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    markdown: Option<String>,
     threads: Vec<ThreadView>,
     /// Only on a `doc.patch` result, and only when an op named a block that is no longer in the
     /// document: someone archived it after `base_heads`, so the edit has no visible effect.
@@ -429,7 +455,8 @@ impl DocView {
             link: doc_link(content.id()),
             title: content.text(),
             heads: content.heads(),
-            blocks,
+            blocks: Some(blocks),
+            markdown: None,
             conflicts: Vec::new(),
             threads: content
                 .threads()
@@ -577,7 +604,7 @@ struct PresenceList {
 pub(crate) fn register(tools: &mut Vec<Tool>) {
     tools.push(Tool::new(
         "doc.read",
-        "Read the active blocks and revision heads of a document by content ID or link (morgan://doc/<id>)",
+        "Read a document by content ID or link (morgan://doc/<id>): its blocks and revision heads, or with format markdown the document compiled to Markdown",
         doc_read,
     ));
     tools.push(Tool::new(
@@ -612,9 +639,18 @@ pub(crate) fn register(tools: &mut Vec<Tool>) {
     ));
 }
 
-fn doc_read(cx: &mut ToolContext<'_>, args: DocArgs) -> std::result::Result<DocView, ToolError> {
+fn doc_read(cx: &mut ToolContext<'_>, args: ReadArgs) -> std::result::Result<DocView, ToolError> {
     let content = cx.store.open_doc(&args.doc_id)?;
-    Ok(DocView::from_content(content)?)
+    let markdown = match args.format {
+        DocFormat::Blocks => None,
+        DocFormat::Markdown => Some(doc_markdown(&content)?),
+    };
+    let mut view = DocView::from_content(content)?;
+    if markdown.is_some() {
+        view.blocks = None;
+        view.markdown = markdown;
+    }
+    Ok(view)
 }
 
 fn doc_patch(cx: &mut ToolContext<'_>, args: PatchArgs) -> std::result::Result<DocView, ToolError> {
@@ -704,7 +740,7 @@ fn doc_set_presence(
 fn lost_blocks(view: &DocView, targets: Vec<String>) -> Vec<PatchConflict> {
     let mut lost: Vec<String> = Vec::new();
     for id in targets {
-        if !view.blocks.iter().any(|block| block.id == id) && !lost.contains(&id) {
+        if !view.blocks.iter().flatten().any(|block| block.id == id) && !lost.contains(&id) {
             lost.push(id);
         }
     }
