@@ -19,8 +19,10 @@ export type XtermLib = {
 
 /** Imports xterm.js and its addons. */
 export async function loadXterm(): Promise<XtermLib> {
-  const [xterm, webgl, unicode, links] = await Promise.all([
+  const [xterm, , webgl, unicode, links] = await Promise.all([
     import('@xterm/xterm'),
+    // xterm.js positions its layers, hides its helper textarea and styles the scrollbar with this sheet.
+    import('@xterm/xterm/css/xterm.css'),
     import('@xterm/addon-webgl'),
     import('@xterm/addon-unicode11'),
     import('@xterm/addon-web-links'),
@@ -123,6 +125,17 @@ function bindClipboard(term: Terminal) {
   })
 }
 
+/** Dev builds only: the visible screen as text, for browser tests that cannot read a canvas. */
+function exposeScreenText(element: HTMLElement, term: Terminal) {
+  Object.defineProperty(element, 'morganScreenText', {
+    configurable: true,
+    get: () => {
+      const buffer = term.buffer.active
+      return Array.from({ length: term.rows }, (_, row) => buffer.getLine(buffer.viewportY + row)?.translateToString(true) ?? '').join('\n')
+    },
+  })
+}
+
 export function createSurface(lib: XtermLib, options: SurfaceOptions, handlers: SurfaceHandlers): Surface {
   const { element, grid, mac } = options
   const term = new lib.Terminal({
@@ -137,6 +150,7 @@ export function createSurface(lib: XtermLib, options: SurfaceOptions, handlers: 
     cursorBlink: true,
   })
   term.open(element)
+  if (import.meta.env.DEV) exposeScreenText(element, term)
   loadWebgl(lib, term)
   term.loadAddon(new lib.Unicode11Addon())
   term.unicode.activeVersion = '11'

@@ -12,6 +12,8 @@ export type FakeTerminalOptions = {
   reply?: (data: string) => TerminalFrame[]
   /** `start` refuses with this message (a folder that vanished). */
   startError?: string
+  /** `start` never answers: the terminal stays on "Starting…". */
+  startNever?: boolean
   preview?: TerminalPreview
 }
 
@@ -40,6 +42,7 @@ export function fakeTerminalCore(options: FakeTerminalOptions = {}): FakeTermina
     info: () => Promise.resolve(info),
     start: (_id, grid) => {
       fake.starts.push(grid)
+      if (options.startNever) return new Promise(() => undefined)
       if (options.startError) return Promise.reject(new Error(options.startError))
       info = { ...info, ...grid, state: 'running' }
       return Promise.resolve(info)

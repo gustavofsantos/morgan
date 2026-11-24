@@ -3,6 +3,7 @@
 // `board/core.ts` stays the one module that calls the core for board data.
 import { createContext } from 'react'
 import { invokeCore, subscribeCore } from '../transport'
+import { createCommandQueue, type CommandQueue } from './commandQueue'
 import { decodeFrame, frameBytes, type TerminalFrame } from './frames'
 
 /** A `terminals` row as the board sees it (#182). `state` is `new` until the view starts it. */
@@ -53,11 +54,25 @@ const quiet = (call: Promise<unknown>) => {
   call.catch(() => undefined)
 }
 
+/** One ordered queue per terminal: keys and resizes must not overtake each other (commandQueue.ts). */
+const queues = new Map<string, CommandQueue>()
+function queueOf(id: string): CommandQueue {
+  const existing = queues.get(id)
+  if (existing) return existing
+  const queue = createCommandQueue((command) =>
+    command.kind === 'input'
+      ? invokeCore('terminal_input', { terminalId: id, data: command.data, binary: command.binary })
+      : invokeCore('terminal_resize', { terminalId: id, cols: command.cols, rows: command.rows }),
+  )
+  queues.set(id, queue)
+  return queue
+}
+
 export const realTerminalCore: TerminalCore = {
   info: (id) => invokeCore<TerminalInfo>('terminal_info', { terminalId: id }),
   start: (id, grid) => invokeCore<TerminalInfo>('terminal_start', { terminalId: id, ...grid }),
-  input: (id, data, binary) => quiet(invokeCore('terminal_input', { terminalId: id, data, binary })),
-  resize: (id, grid) => quiet(invokeCore('terminal_resize', { terminalId: id, ...grid })),
+  input: (id, data, binary) => queueOf(id).push({ kind: 'input', data, binary }),
+  resize: (id, grid) => queueOf(id).push({ kind: 'resize', ...grid }),
   stop: (id) => invokeCore<TerminalInfo>('terminal_stop', { terminalId: id }),
   preview: (id) => invokeCore<TerminalPreview>('terminal_preview', { terminalId: id }),
   openLink: (url) => invokeCore<void>('terminal_open_link', { url }),

@@ -623,7 +623,7 @@ button.board__title:focus-visible { outline: 2px solid var(--accent); outline-of
 .node--terminal[data-entered] { border-color: var(--board-accent); box-shadow: 0 0 0 2px var(--board-accent); }
 .node__terminal-header { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 4px 0 8px; flex: none; border-bottom: 1px solid var(--terminal-rule); color: var(--terminal-muted); font-size: 11px; font-weight: 600; }
 .node__terminal-title { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.node__terminal-folder { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; color: var(--terminal-dim); font: 400 11px 'JetBrains Mono Variable', ui-monospace, monospace; }
+.node__terminal-folder { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--terminal-dim); font: 400 11px 'JetBrains Mono Variable', ui-monospace, monospace; }
 .node__terminal-action { display: grid; place-items: center; flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
 .node__terminal-action:hover { background: var(--terminal-rule); color: var(--terminal-fg); }
 .node__terminal-screen { position: relative; flex: 1; min-height: 0; overflow: hidden; }

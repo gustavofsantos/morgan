@@ -63,6 +63,20 @@ function fitted(context: Context, surface: Surface): Grid {
   return fitGrid(context.box, { w: cell.w / scale, h: cell.h / scale })
 }
 
+type Plan = { assign: (values: Partial<Context>) => void } & ((action: () => void) => void)
+
+/** Resizes the surface and tells the PTY when the node's box fits another grid. */
+function planRefit(context: Context, enqueue: Plan) {
+  const { surface, core, id } = context
+  if (!surface || context.box.w === 0) return
+  const grid = fitted(context, surface)
+  if (sameGrid(grid, context.grid)) return
+  enqueue.assign({ grid })
+  enqueue(() => surface.resize(grid))
+  // Only a running terminal has a PTY to tell.
+  if (context.exit === null) enqueue(() => core.resize(id, grid))
+}
+
 export const terminalViewMachine = setup({
   types: { context: {} as Context, input: {} as ViewInput, events: {} as ViewEvent },
   actors: {
@@ -120,16 +134,16 @@ export const terminalViewMachine = setup({
       if (!surface) return
       if (event.type === 'PROPS' && event.entered !== context.entered) enqueue(() => (event.entered ? surface.focus() : surface.blur()))
     }),
-    refit: enqueueActions(({ context, enqueue }) => {
-      const { surface } = context
-      if (!surface || context.box.w === 0) return
-      surface.setFontSize(fontSizeFor(effectiveScale(context)))
-      const grid = fitted(context, surface)
-      if (sameGrid(grid, context.grid)) return
-      enqueue.assign({ grid })
-      // Only a running terminal has a PTY to tell; one resize per gesture, because the node's size changes on release.
-      enqueue(() => surface.resize(grid))
-      enqueue(({ context: now }) => { if (now.exit === null) now.core.resize(now.id, grid) })
+    // The font follows the zoom and nothing else: zooming never resizes the PTY.
+    applyFont: ({ context }) => context.surface?.setFontSize(fontSizeFor(effectiveScale(context))),
+    // The grid follows the node's box: one resize per gesture, because the node's size changes on release.
+    refit: enqueueActions(({ context, enqueue }) => planRefit(context, enqueue)),
+    // A props change is a new box only when the node's size changed; entering or selecting is not.
+    takePropsAndFit: enqueueActions(({ context, event, enqueue }) => {
+      if (event.type !== 'PROPS') return
+      const resized = event.box.w !== context.box.w || event.box.h !== context.box.h
+      enqueue.assign({ element: event.element, box: event.box, entered: event.entered })
+      if (resized) planRefit({ ...context, box: event.box }, enqueue)
     }),
   },
   guards: {
@@ -149,8 +163,8 @@ export const terminalViewMachine = setup({
     BELL: { actions: assign({ bells: ({ context }) => context.bells + 1 }) },
     LINK: { actions: 'openLink' },
     LEAVE: { actions: ({ context }) => context.onLeave() },
-    ZOOM: { guard: ({ context, event }) => event.scale !== context.scale, actions: [assign(({ event }) => ({ scale: event.scale })), 'refit'] },
-    FULLSCREEN: { actions: [assign(({ event }) => ({ fullscreen: event.on, box: event.box })), 'refit'] },
+    ZOOM: { guard: ({ context, event }) => event.scale !== context.scale, actions: [assign(({ event }) => ({ scale: event.scale })), 'applyFont'] },
+    FULLSCREEN: { actions: [assign(({ event }) => ({ fullscreen: event.on, box: event.box })), 'applyFont', 'refit'] },
   },
   initial: 'waiting',
   states: {
@@ -195,11 +209,11 @@ export const terminalViewMachine = setup({
       on: { PROPS: { actions: 'takeProps' } },
     },
     attached: {
-      entry: 'refit',
+      entry: ['applyFont', 'refit'],
       invoke: { id: 'attach', src: 'attach', input: ({ context }) => ({ core: context.core, id: context.id }) },
       on: {
         DATA: { actions: 'sendInput' },
-        PROPS: { actions: ['syncSurface', 'takeProps', 'refit'] },
+        PROPS: { actions: ['syncSurface', 'takePropsAndFit'] },
         FRAME: [
           { guard: ({ event }) => event.frame.kind === 'exited', target: 'ended', actions: 'takeExit' },
           { actions: ['paint', 'adoptResize'] },

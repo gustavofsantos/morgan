@@ -42,8 +42,12 @@ export function decodeFrame(frame: Uint8Array): TerminalFrame | null {
 export function frameBytes(message: unknown): Uint8Array | null {
   if (message instanceof ArrayBuffer) return new Uint8Array(message)
   if (ArrayBuffer.isView(message)) return new Uint8Array(message.buffer, message.byteOffset, message.byteLength)
-  if (typeof message === 'string') return Uint8Array.from(atob(message), (char) => char.charCodeAt(0))
-  return null
+  if (typeof message !== 'string') return null
+  try {
+    return Uint8Array.from(atob(message), (char) => char.charCodeAt(0))
+  } catch {
+    return null
+  }
 }
 
 /** Encodes a frame, for fakes and tests. */

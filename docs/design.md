@@ -70,7 +70,7 @@ added later without touching components; revisit after M1.4.
 
 - Fonts are bundled locally with `@fontsource-variable/inter` and `@fontsource-variable/jetbrains-mono` (variable); no network font loads.
 - **Inter** 400/500/600 for all UI and content; `system-ui, sans-serif` fallback.
-- **JetBrains Mono** 400/500 for zoom %, key caps (`⌘K`), file names, inline code, ids.
+- **JetBrains Mono** 400/500 for zoom %, key caps (`⌘K`), file names, inline code, ids, and the terminal screen (13 px, with `ui-monospace, 'SF Mono', Menlo` as fallbacks).
 - No serif. Weight 600 is the only "bold".
 
 | Role                         | Size / line-height | Weight |
@@ -217,7 +217,7 @@ chooses, Escape or a press outside closes. On the board the webview's own menu n
 |-----------------|---------------------------------------------------------------------|
 | Document        | Open in focus (Enter), Rename (F2), Expand or Minimize (Space), Remove from board (Del) |
 | Post-it         | Edit (Enter), Convert to document, Delete note (Del)                |
-| Terminal        | Remove from board (Del); the view and lifecycle add theirs (#184, #186) |
+| Terminal        | Enter terminal (Enter), Expand / Minimize (Space), Remove from board (Del); the lifecycle adds the rest (#186) |
 | Open canvas     | New terminal (at the spot right-clicked)                            |
 
 Only the Pointer tool opens it. Board chrome (toolbar, chips, tags) keeps the default behaviour.
@@ -235,7 +235,7 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
 | Document | 290 × 230; icon, title, skeleton preview lines, tag + comment count footer | 760 × 600; header (title, `vNN · live`, minimize), live editor, word-count footer |
 | Post-it  | ~180 × 150; first lines            | 360 × 300; full text, editable      |
 | Session  | 82 px sphere, name and run status  | Transcript, composer and activity (M3) |
-| Terminal | 656 × 424 (80×24 at 13 px); one size in both modes until the view (#184) | |
+| Terminal | 656 × 424 (about 80×24 at 13 px) | 976 × 616 |
 | Record   | title + diff stats                 | Facts, claims, transcript (M4)      |
 
 - **Doc node, minimized:** `surface`, 1 px `border`, radius 10, padding 14/16, gap 10. Header: 14 px
@@ -296,13 +296,44 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
   An empty table tells the user to add a column or row. Focused cells use a 2 px `accent` outline.
 - Resizing uses the selection's transform handles (see Interaction). The minimum sizes are
   160 × 100 for a document and 100 × 80 for a post-it.
-- **Terminal (#182):** a dark screen: `#18181b` fill, 1 px `#3f3f46` border, radius 10; a 24 px
-  header (14 px `terminal-window` icon and "Terminal", 11/600 `#a1a1aa`, bottom rule `#27272a`), then
-  the screen in JetBrains Mono 13/16 px with 8 px padding. Until the live view lands (#184) the screen
-  reads "Not started" in `#71717a`. Default size 656 × 424 fits 80×24 cells (8 × 16 px at 13 px);
-  the minimum 176 × 120 fits 20×5. Selected: the usual `accent` border and halo. Its accessible name
-  is "Terminal". Zoomed out it is a plain `surface` card. Its folder, title and screen live in a
-  machine-local row, never on the board; agents see only its box (#180).
+- **Terminal (#182, #184, #185):** a dark screen (a terminal stays dark in both themes; the tokens below
+  have a light-app and a dark-app set in `board.css`): `--terminal-bg` `#18181b` (dark app `#0b0b0d`), 1 px
+  `--terminal-border` `#3f3f46`, radius 10; a 24 px header (14 px `terminal-window` icon, the title in
+  11/600 `--terminal-muted` `#a1a1aa`, the folder in JetBrains Mono 11 `--terminal-dim` `#71717a`, and a
+  20 px full-screen button with the `corners-out` icon at the right; bottom rule `--terminal-rule`
+  `#27272a`), then the screen: xterm.js in JetBrains Mono 13 px with 8 px padding (cells measure about
+  8 × 16 px; the grid is whatever fits the node). The title is what the program sets (OSC 0/2), else the
+  folder's name. Colours (foreground, cursor, selection and the 16 ANSI colours) are the `--terminal-*`
+  tokens, read when the view mounts. Default size 656 × 424 fits about 80 × 24 cells; expanded is
+  976 × 616; the minimum 176 × 120 fits 20 × 5. The grid, so the PTY's size, changes only when the
+  person resizes the node, once on release.
+  - **States.** *Starting* (the shell has never run): the screen is hidden under a "Starting…" strip.
+    *Running*: the live screen. *Entered*: a click on the screen, or Enter on the selected node; the
+    `accent` border and a 2 px halo, the cursor blinks, and every key goes to the program, Esc
+    included; board shortcuts, the wheel and nudges never fire. ⌘Esc (Ctrl+Esc on Linux) or a click
+    outside leaves it. *Exited*: the last screen stays under a strip ("Process exited", "Process
+    exited with code 3", "Process ended by Hangup"); a terminal stopped by a quit says "Stopped when
+    Morgan quit". *Failed to start*: the reason in `danger` with "Try again" (`role="alert"`). The
+    bell flashes the border once in `--terminal-accent` (240 ms, not with reduced motion; no sound).
+  - **Zoom.** While the view pans or zooms the terminal scales with the world; when it settles the font
+    becomes 13 px × zoom, the grid unchanged, and the screen is laid out at zoom × the node's size and
+    scaled back by 1/zoom, so xterm.js never sees a CSS scale (its mouse mapping and text break under
+    one). Below 50% zoom the canvas draws a card with skeleton lines and the view detaches; the
+    process keeps running.
+  - **Modes.** Minimized and expanded like other components (Space), plus full screen from the header
+    button (the browser's full-screen API on the node; the grid fits the screen and returns after).
+  - **Keys.** Shift+Enter sends ESC CR (a new line in Claude Code); Option is Meta on macOS; ⌘C copies
+    when there is a selection and does nothing otherwise, ⌘V pastes (bracketed when the program asks),
+    ⌘A selects the screen; on Linux the same with Ctrl+Shift, because Ctrl+C is the interrupt. Ctrl+C,
+    Ctrl+D, Ctrl+Z, Esc and the arrows reach the program unchanged. IME and dead keys compose. Mouse
+    reporting works for programs that ask (vim, htop, tmux); Shift+drag selects anyway.
+  - **Links and clipboard.** OSC 8 hyperlinks and detected URLs open in the default browser after a
+    click with ⌘ (Ctrl on Linux), through the core and only for web and mail links. OSC 52 writes reach
+    the clipboard; reads are refused.
+  - Its accessible name is "Terminal". Its folder, title and screen live in a machine-local row, never
+    on the board; agents see only its box (#180). Stories: Terminal/Terminal (starting, running, entered,
+    full program screen, exited, failed to start, stopped by quit) and Board/Board (Terminal,
+    Terminal zoomed out).
 - **New terminal (#182):** the toolbar's Terminal tool (`terminal-window`, after Agent session, no
   key) then a click on the canvas, or "New terminal" in the open canvas's right-click menu, opens a
   dialog over the board: 440 px, `surface`, 1 px `border-strong`, radius 12, padding 20, the menu's

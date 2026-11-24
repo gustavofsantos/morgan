@@ -1,4 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import type { ReactElement } from 'react'
+import { TerminalCoreContext } from '../terminal/core'
+import { fakeTerminalCore } from '../terminal/fakeCore'
+import { running } from '../terminal/recordings'
 import { sampleBoard } from '../stories/sampleBoard'
 import { createPointerNode } from './boardEdits'
 import { stackKey } from './model'
@@ -200,25 +204,43 @@ export const UnknownKind: Story = {
   },
 }
 
+const withTerminalNode = async (view?: { x: number; y: number; scale: number }) => {
+  const board = await sampleBoard()
+  const z = stackKey(board.view.getSnapshot().nodes, true)
+  board.scene.applyLocal([{
+    recordId: 'node-terminal',
+    recordType: 'node',
+    set: { type: 'node', kind: 'terminal', content_id: 'terminal-storefront', x: 1010, y: 120, w: 656, h: 424, mode: 'minimized', z, created_at: Date.now() },
+  }])
+  if (view) rememberLeftView(board.id, view)
+  return { board }
+}
+
+/** A recorded Claude Code session on a fake core, standing in for the PTY. */
+const recordedTerminal = (Story: () => ReactElement) => (
+  <TerminalCoreContext.Provider value={fakeTerminalCore(running())}>
+    <Story />
+  </TerminalCoreContext.Provider>
+)
+
 /**
- * Jun's terminal in `~/code/storefront` placed on the sample board (#182): a terminal node, not
- * started yet (the live view is #184). Right-click open canvas for "New terminal", or use the
- * Terminal tool.
+ * Jun's terminal in `~/code/storefront` on the sample board (#182, #184): a live xterm.js view of a
+ * recorded Claude Code session. Click the screen to enter it; ⌘Esc (Ctrl+Esc on Linux) leaves. Right-click
+ * open canvas for "New terminal", or use the Terminal tool.
  */
 export const Terminal: Story = {
   args: { board: unused },
-  loaders: [async () => {
-    const board = await sampleBoard()
-    const z = stackKey(board.view.getSnapshot().nodes, true)
-    board.scene.applyLocal([{
-      recordId: 'node-terminal',
-      recordType: 'node',
-      set: { type: 'node', kind: 'terminal', content_id: 'terminal-storefront', x: 1010, y: 120, w: 656, h: 424, mode: 'minimized', z, created_at: Date.now() },
-    }])
-    return { board }
-  }],
+  decorators: [recordedTerminal],
+  loaders: [() => withTerminalNode()],
   play: async ({ canvasElement }) => {
     const terminal = await element(canvasElement, '.node--terminal')
-    if (!terminal.textContent?.includes('Not started')) throw new Error('the terminal does not say it has not started')
+    if (!terminal.getAttribute('aria-label')?.includes('Terminal')) throw new Error('the terminal node is not named')
   },
+}
+
+/** Zoomed out below 50% (#184): no xterm.js is mounted; the canvas draws the terminal as a card with skeleton lines. */
+export const TerminalZoomedOut: Story = {
+  args: { board: unused },
+  decorators: [recordedTerminal],
+  loaders: [() => withTerminalNode({ x: -300, y: 80, scale: 0.3 })],
 }

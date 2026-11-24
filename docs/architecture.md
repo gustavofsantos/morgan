@@ -292,6 +292,33 @@ A terminal is a component kind on the board that runs the person's shell (#181 t
   right-click menu) asks for the folder (default: the last terminal's, else home), creates the row
   (`create_terminal`) and writes the node like any board record; starting the process is the view's
   job (#183, #184).
+- **The transport (#183).** The webview calls `terminal_start`, `terminal_input` (text, or a binary
+  string for mouse reports), `terminal_resize`, `terminal_stop`, `terminal_info`, `terminal_preview`,
+  `terminal_open_link`, `terminal_ack` and `terminal_detach`, and streams with `terminal_attach`. It
+  names a terminal row and a grid, never a program, arguments or environment: the core starts the
+  person's shell in the row's folder. `terminal_attach` is a Tauri channel of raw bytes
+  (`InvokeResponseBody::Raw`, an `ArrayBuffer` in the webview); the dev bridge serves the same frames
+  as base64 in server-sent events (`/__morgan_dev/streams/terminal_attach`) and the same commands, so
+  `pnpm dev` and browser e2e tests drive real terminals. A frame is one tag byte then the payload:
+  `0` snapshot (`state_formatted()`), `1` output (up to about 16 KB), `2` resized (cols, rows),
+  `3` exited (code, signal). Several views may attach to one terminal.
+- **Flow control.** The view acknowledges output chunks from xterm.js's write callback
+  (`terminal_ack`). While any attached view has 16 chunks (about 256 KB) unacknowledged the core stops
+  reading that PTY, so a flood never freezes the board; the slowest view sets the pace, and a view that
+  detaches releases it. Keys and resizes go out through one ordered queue per terminal
+  (`ui/src/terminal/commandQueue.ts`), because separate requests can overtake each other.
+- **Commands for the main window only.** The terminal commands are listed in `build.rs` as the app's
+  manifest, so each is a permission (`allow-terminal-start`, …) that `capabilities/default.json`
+  grants to the `main` window only.
+- **The row follows the process.** `terminal_start` marks the row `running`; an ending the process
+  reached on its own is recorded (exit code, last screen) the next time the row is read or a view
+  detaches; a quit marks it `stopped_by_quit` with its last screen; a row still `running` at startup
+  (a crash) is marked `stopped_by_quit`.
+- **The view (#184, #185).** xterm.js is lazy-loaded behind an XState machine
+  (`ui/src/terminal/viewMachine.ts`) in the DOM overlay: it starts a terminal that never ran, attaches
+  (snapshot, then live bytes) and detaches when the overlay unmounts the node; the process keeps
+  running. Zoom changes the font size, never the grid; see [design.md](design.md#nodes) for the
+  component's anatomy and keys.
 - **No agent access (#180).** No `terminal.*` tools; `board.read` shows a terminal node's kind,
   position and size only. Agents run commands through the shell tool (#122), which reuses this crate.
 - **Telemetry** records sizes, counts and durations only (`terminal.open`, `terminal.stop`,
