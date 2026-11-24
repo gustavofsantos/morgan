@@ -604,7 +604,7 @@ button.board__title:focus-visible { outline: 2px solid var(--accent); outline-of
   --terminal-blue: #60a5fa; --terminal-magenta: #c084fc; --terminal-cyan: #22d3ee; --terminal-white: #d4d4d8;
   --terminal-bright-black: #52525b; --terminal-bright-red: #fca5a5; --terminal-bright-green: #86efac; --terminal-bright-yellow: #fde68a;
   --terminal-bright-blue: #93c5fd; --terminal-bright-magenta: #d8b4fe; --terminal-bright-cyan: #67e8f9; --terminal-bright-white: #fafafa;
-  position: relative;
+  /* No `position` here: `.node` places it absolutely; `relative` would put terminals in flow, stacked. */
   display: flex;
   flex-direction: column;
   background: var(--terminal-bg);

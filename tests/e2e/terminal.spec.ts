@@ -178,3 +178,19 @@ test('an exited shell keeps its screen and restarts; removing a busy terminal as
   await expect(back.getByRole('button', { name: 'Restart' })).toBeVisible({ timeout: 15_000 })
   await showing(page, 'sleep 300')
 })
+
+test('each terminal sits where it was placed, not stacked under the one before (#187)', async ({ page, request, baseURL }) => {
+  test.setTimeout(60_000)
+  await openTerminal(page, request, baseURL!)
+  await page.keyboard.press('Escape')
+  // A second one to the right, at the same height: it must not be pushed below the first.
+  await page.mouse.click(900, 90, { button: 'right' })
+  await page.getByRole('menuitem', { name: 'New terminal' }).click()
+  await page.getByLabel('Folder').fill(folder)
+  await page.keyboard.press('Enter')
+  const nodes = page.getByRole('article', { name: 'Terminal' })
+  await expect(nodes).toHaveCount(2)
+  const [first, second] = [(await nodes.nth(0).boundingBox())!, (await nodes.nth(1).boundingBox())!]
+  expect(Math.abs(second.y - first.y)).toBeLessThan(2)
+  expect(second.x).toBeGreaterThan(first.x + first.width)
+})

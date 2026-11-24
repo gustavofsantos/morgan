@@ -147,6 +147,12 @@ running, and is what the owner chose (a terminal never outlives the app). Proces
 - Real webviews: a daily-use look in WebKitGTK and WKWebView for visible lag (#187). The WebGL limit is
   handled without measuring it: at most eight terminals hold a WebGL context, the rest and any whose
   context is lost draw with the DOM renderer.
+  Checked in the Tauri app on WebKitGTK 2.52 (Linux, Xvfb, software GL, debug build, driven over
+  `tauri-driver`): ten terminals on screen, eight on WebGL and two on the DOM renderer, none blank;
+  after losing all eight contexts, all ten draw with the DOM renderer. With three terminals, one
+  streaming `seq` output, frame gaps were the same as without the stream (idle p50 16 ms; panning p50
+  16 ms, p95 about 40 ms). Typing showed about 48 ms gaps with or without the stream; software GL in a
+  debug build says little about a desktop, so this needs a look on real hardware. Not run: WKWebView.
 - macOS: the session sweep (`libproc` plus `getsid`) and the process probe, not run there.
 - After a crash (Linux, checked with a killed parent holding the only master): the kernel's hangup
   stopped the shell, its background job and the foreground program; a `nohup` job survived, and
