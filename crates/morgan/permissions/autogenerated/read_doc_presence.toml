@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-doc-presence"
+description = "Enables the read_doc_presence command without any pre-configured scope."
+commands.allow = ["read_doc_presence"]
+
+[[permission]]
+identifier = "deny-read-doc-presence"
+description = "Denies the read_doc_presence command without any pre-configured scope."
+commands.deny = ["read_doc_presence"]

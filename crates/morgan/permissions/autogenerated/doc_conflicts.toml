@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-doc-conflicts"
+description = "Enables the doc_conflicts command without any pre-configured scope."
+commands.allow = ["doc_conflicts"]
+
+[[permission]]
+identifier = "deny-doc-conflicts"
+description = "Denies the doc_conflicts command without any pre-configured scope."
+commands.deny = ["doc_conflicts"]

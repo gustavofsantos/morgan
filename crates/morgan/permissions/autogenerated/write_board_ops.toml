@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-write-board-ops"
+description = "Enables the write_board_ops command without any pre-configured scope."
+commands.allow = ["write_board_ops"]
+
+[[permission]]
+identifier = "deny-write-board-ops"
+description = "Denies the write_board_ops command without any pre-configured scope."
+commands.deny = ["write_board_ops"]

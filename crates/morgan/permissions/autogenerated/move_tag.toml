@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-move-tag"
+description = "Enables the move_tag command without any pre-configured scope."
+commands.allow = ["move_tag"]
+
+[[permission]]
+identifier = "deny-move-tag"
+description = "Denies the move_tag command without any pre-configured scope."
+commands.deny = ["move_tag"]

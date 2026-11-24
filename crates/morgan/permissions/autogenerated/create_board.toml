@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-create-board"
+description = "Enables the create_board command without any pre-configured scope."
+commands.allow = ["create_board"]
+
+[[permission]]
+identifier = "deny-create-board"
+description = "Denies the create_board command without any pre-configured scope."
+commands.deny = ["create_board"]

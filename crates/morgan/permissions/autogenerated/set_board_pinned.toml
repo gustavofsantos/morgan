@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-board-pinned"
+description = "Enables the set_board_pinned command without any pre-configured scope."
+commands.allow = ["set_board_pinned"]
+
+[[permission]]
+identifier = "deny-set-board-pinned"
+description = "Denies the set_board_pinned command without any pre-configured scope."
+commands.deny = ["set_board_pinned"]

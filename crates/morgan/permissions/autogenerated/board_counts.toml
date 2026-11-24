@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-board-counts"
+description = "Enables the board_counts command without any pre-configured scope."
+commands.allow = ["board_counts"]
+
+[[permission]]
+identifier = "deny-board-counts"
+description = "Denies the board_counts command without any pre-configured scope."
+commands.deny = ["board_counts"]

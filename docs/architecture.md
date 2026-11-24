@@ -308,9 +308,11 @@ A terminal is a component kind on the board that runs the person's shell (#181 t
   reading that PTY, so a flood never freezes the board; the slowest view sets the pace, and a view that
   detaches releases it. Keys and resizes go out through one ordered queue per terminal
   (`ui/src/terminal/commandQueue.ts`), because separate requests can overtake each other.
-- **Commands for the main window only.** The terminal commands are listed in `build.rs` as the app's
-  manifest, so each is a permission (`allow-terminal-start`, …) that `capabilities/default.json`
-  grants to the `main` window only.
+- **Commands for the main window only.** `build.rs` declares every app command as the app's manifest
+  (the names come from the `app_commands!` table in `src/app.rs`, plus the handlers registered next to
+  it), so each is a permission (`allow-terminal-start`, `allow-open-default-board`, …). It writes
+  `capabilities/default.json`, which grants them to the `main` window only. A manifest turns the ACL on
+  for *all* app commands: one missing from it fails with "Command … not allowed by ACL".
 - **The row follows the process (#186).** `terminal_start` marks the row `running` and clears the
   saved screen (a restart replaces it). While terminals exist, a `terminal-tend` thread in the app (and the browser dev bridge)
   wakes every 5 s and, for each terminal: records an ending the process reached on its own (exit code,
