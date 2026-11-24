@@ -215,7 +215,7 @@ chooses, Escape or a press outside closes. On the board the webview's own menu n
 
 | Target          | Rows                                                                |
 |-----------------|---------------------------------------------------------------------|
-| Document        | Open in focus (Enter), Rename (F2), Expand or Minimize (Space), Remove from board (Del) |
+| Document        | Open in focus (Enter), Copy link, Rename (F2), Expand or Minimize (Space), Remove from board (Del) |
 | Post-it         | Edit (Enter), Convert to document, Delete note (Del)                |
 | Terminal        | Enter terminal (Enter), Expand / Minimize (Space), Remove from board (Del; asks first while a program runs, #186) |
 | Todo list       | Edit (Enter), Expand / Minimize (Space), Delete list (Del)         |
@@ -496,7 +496,7 @@ for the rest (see Context menu). Nodes carry no action buttons. Hold Space to pa
 A document edits like an agent workspace (same tokens as the Agent session prototype; styles in
 `ui/src/doc/`):
 
-- **Floating toolbar:** Locate, Full screen and Close sit at the top right of the document.
+- **Floating toolbar:** Copy link, Locate, Full screen and Close sit at the top right of the document.
   Edits persist as you type.
 - **Editing block:** the caret marks the editing position without a surrounding box or label.
   Other blocks use `surface-hover` on fine pointers with hover. The Comment tool's accent outline
@@ -537,7 +537,11 @@ A document edits like an agent workspace (same tokens as the Agent session proto
 Opened with Enter or the node's expand-to-focus button. The board shrinks to the left; a 620 px
 panel slides in on the right with a `border` left edge.
 
-- A floating toolbar provides Locate on canvas, Full screen and Close (Esc).
+- A floating toolbar provides Copy link, Locate on canvas, Full screen and Close (Esc).
+- **Copy link** (#191, `link` icon) writes `morgan://doc/<id>` to the clipboard, the reference a
+  person pastes to an agent. The button reads "Copied" (or "Couldn't copy", in `--error`) for
+  1.6 s, then shows its icon again (`doc/CopyLinkButton.tsx`, `copyLinkMachine.ts`). The
+  document's context menu has the same item, without the confirmation.
 - Body padding 28/48: 26 px title, tag pills (`surface-active`, radius 6, `#` in `connector`),
   numbered sections. Comments never render inline in the body; they show as anchors (see
   Comment Tool prototype, "In a document").

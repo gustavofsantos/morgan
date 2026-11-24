@@ -5,11 +5,10 @@ import { A } from './automerge'
 import { otherBoardCount } from './core'
 import { coreAvailable } from '../transport'
 import { draftForTarget, type ThreadDraft } from './threads'
-import { Comments } from './CommentPanel'
 import { MarginComments } from './MarginComments'
 import { DocEditor, DocLoading } from '../doc/DocEditor'
 import { readBlocks } from '../doc/blocks'
-import { CloseIcon, CornersOutIcon, CrosshairIcon, FileIcon } from '../icons'
+import { FocusHeader } from './FocusHeader'
 import { type BoardConnection, type BoardNode } from './model'
 import { contentTitle, postitText, type ContentDoc } from './content'
 import type { BoardReplicas } from './replicas'
@@ -57,14 +56,7 @@ export function FocusPanel({ node, content, nodes, edges, contents, replicas, fu
   }
   return (
     <article ref={panelRef} tabIndex={-1} onClick={(event) => selectTarget(event.target)} onKeyDown={(event) => { if (event.key === 'Enter' && document.querySelector('[data-comment-selecting]')) selectTarget(event.target) }} className="focus-panel" data-fullscreen={fullscreen || undefined} data-animate={animate || undefined} aria-label={content ? `${title}, in focus` : 'Document in focus'}>
-      <header className="focus-panel__header">
-        <span className="focus-panel__mark"><FileIcon size={20} /></span>
-        <span className="focus-panel__identity"><strong>Document</strong>{content && <small>{title}.md</small>}</span>
-        {content && <Comments content={content} contentId={node.contentId} replicas={replicas} />}
-        <button type="button" aria-label="Locate on canvas" title="Locate on canvas" onClick={() => locate(node)}><CrosshairIcon size={18} /></button>
-        <button type="button" aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} title="Full screen" onClick={toggleFullscreen}><CornersOutIcon size={18} /></button>
-        <button type="button" aria-label="Close focus" title="Close (Esc)" onClick={close}><CloseIcon size={18} /></button>
-      </header>
+      <FocusHeader node={node} content={content} title={title} replicas={replicas} fullscreen={fullscreen} actions={{ close, toggleFullscreen, locate }} />
       {content ? <div className="focus-panel__body" data-doc-scroll>
         <input
           aria-label="Document title"

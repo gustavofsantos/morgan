@@ -71,6 +71,7 @@ export const DOC: ComponentSpec = {
   canvas: { shape: 'card', fill: 'nodeBg', stroke: 'nodeBorder', radius: 10, bars: true },
   menu: (mode) => [
     { action: 'open-focus', label: 'Open in focus', hint: 'Enter' },
+    { action: 'copy-link', label: 'Copy link' },
     { action: 'rename', label: 'Rename', hint: 'F2' },
     { action: 'toggle-mode', label: mode === 'expanded' ? 'Minimize' : 'Expand', hint: 'Space' },
     REMOVE,

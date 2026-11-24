@@ -300,6 +300,8 @@ button.board__home:focus-visible { outline: 2px solid var(--board-accent); outli
 .focus-panel__comments { border: 1px solid #e4e4e0; border-radius: 8px; padding: 8px; color: #52525b; font-size: 11px; white-space: nowrap; }
 .focus-panel__header button { border: 0; border-radius: 8px; background: transparent; width: 32px; height: 32px; font-size: 21px; cursor: pointer; color: #3f3f46; }
 .focus-panel__header button:hover { background: #f6f6f3; }
+.focus-panel__header .copy-link:is([data-state=copied], [data-state=failed]) { width: auto; padding: 0 10px; font-size: 11px; white-space: nowrap; }
+.focus-panel__header .copy-link[data-state=failed] { color: var(--error, #b42318); }
 .focus-panel__body { flex: 1; min-height: 0; overflow: auto; padding: 48px 48px 20px; display: flex; flex-direction: column; }
 .focus-panel__title { display: block; box-sizing: border-box; width: 100%; margin: 0 0 18px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; font-size: 26px; line-height: 1.25; font-weight: 600; }
 .focus-panel__title:focus-visible { outline: 2px solid var(--board-accent); outline-offset: 4px; }

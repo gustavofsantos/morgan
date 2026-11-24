@@ -43,6 +43,10 @@ flowchart TD
   Board history (#154): `board.history` lists a board's batches with writer and summary,
   `board.read` with `at_seq` reads a past version, and `board.restore` writes one batch back to a
   version (`board_log/history.rs`, `restore.rs`); the app's History panel calls the same functions.
+  Document links (#191): `morgan://doc/<id>` is what the app's Copy link writes. Every doc tool
+  takes a link wherever it takes a document ID (`doc_link::resolve_doc_ref` in the core, applied when
+  the arguments are read), and `doc.read` returns the doc's `link`. Links resolve only against the
+  local store; the OS does not open them (no URL-scheme registration).
 - **`morgan-core`** (`crates/morgan-core`) holds the commands, CRDT handling, tags and search. Because
   both processes run it, a tool call and a click change data the same way.
 - Neither process is a daemon. They share one SQLite file in WAL mode, in the app's own data folder,

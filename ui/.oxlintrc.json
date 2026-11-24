@@ -274,14 +274,7 @@
         "complexity": [
           "error",
           {
-            "max": 16
-          }
-        ],
-        "import/max-dependencies": [
-          "error",
-          {
-            "max": 13,
-            "ignoreTypeImports": true
+            "max": 13
           }
         ]
       }

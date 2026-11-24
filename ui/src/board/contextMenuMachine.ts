@@ -6,7 +6,7 @@ import type { NodeMode } from './model'
 
 /** A node, or the board itself (`kind` is `BOARD_TARGET`, `at` the world point right-clicked). */
 export type MenuTarget = { nodeId: string; kind: string; mode: NodeMode; at?: { x: number; y: number } }
-export type MenuAction = 'open-focus' | 'rename' | 'toggle-mode' | 'edit' | 'convert' | 'remove' | 'new-terminal' | 'new-todo'
+export type MenuAction = 'open-focus' | 'copy-link' | 'rename' | 'toggle-mode' | 'edit' | 'convert' | 'remove' | 'new-terminal' | 'new-todo'
 export type MenuItem = { action: MenuAction; label: string; hint?: string; danger?: boolean }
 
 /** The kind of a menu target that is the board's open canvas, not a node. */

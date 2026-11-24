@@ -4,6 +4,7 @@ use morgan_core::{
     Error, Result,
     blocks::{Attr, BlockType},
     board::Content,
+    doc_link::{doc_link, resolve_doc_ref},
 };
 use rmcp::schemars;
 use serde::{Deserialize, Serialize};
@@ -11,13 +12,27 @@ use serde::{Deserialize, Serialize};
 use crate::presence::{DocPresence, PublishPresence};
 use crate::registry::{Tool, ToolContext, ToolError};
 
+/// Reads a `doc_id` that may be a document link (#191) as the plain ID.
+pub(crate) fn doc_ref<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<String, D::Error> {
+    let reference = String::deserialize(deserializer)?;
+    resolve_doc_ref(&reference).map_err(serde::de::Error::custom)
+}
+
 #[derive(Deserialize, schemars::JsonSchema)]
 pub(crate) struct DocArgs {
+    /// Document ID, or its link (`morgan://doc/<id>`) as copied in the app.
+    #[serde(deserialize_with = "doc_ref")]
+    #[schemars(with = "String")]
     pub(crate) doc_id: String,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
 pub(crate) struct PatchArgs {
+    /// Document ID, or its link (`morgan://doc/<id>`) as copied in the app.
+    #[serde(deserialize_with = "doc_ref")]
+    #[schemars(with = "String")]
     pub(crate) doc_id: String,
     /// Revision returned by doc.read. More recent edits merge with this patch.
     pub(crate) base_heads: Vec<String>,
@@ -313,6 +328,8 @@ fn set_attrs(content: &mut Content, id: &str, attrs: BTreeMap<String, Attribute>
 #[derive(Serialize, schemars::JsonSchema)]
 pub(crate) struct DocView {
     doc_id: String,
+    /// The document's link (`morgan://doc/<id>`): what a person pastes to point at it.
+    link: String,
     title: String,
     heads: Vec<String>,
     blocks: Vec<BlockView>,
@@ -409,6 +426,7 @@ impl DocView {
             .collect::<Result<_>>()?;
         Ok(Self {
             doc_id: content.id().to_owned(),
+            link: doc_link(content.id()),
             title: content.text(),
             heads: content.heads(),
             blocks,
@@ -424,6 +442,9 @@ impl DocView {
 
 #[derive(Serialize, Deserialize, schemars::JsonSchema)]
 pub(crate) struct Anchor {
+    /// Document ID, or its link (`morgan://doc/<id>`) as copied in the app.
+    #[serde(deserialize_with = "doc_ref")]
+    #[schemars(with = "String")]
     pub(crate) document: String,
     block: Option<String>,
     quote: Option<String>,
@@ -477,6 +498,9 @@ impl Anchor {
 
 #[derive(Deserialize, schemars::JsonSchema)]
 pub(crate) struct ReplyArgs {
+    /// Document ID, or its link (`morgan://doc/<id>`) as copied in the app.
+    #[serde(deserialize_with = "doc_ref")]
+    #[schemars(with = "String")]
     pub(crate) doc_id: String,
     pub(crate) thread_id: String,
     pub(crate) body: String,
@@ -484,6 +508,9 @@ pub(crate) struct ReplyArgs {
 
 #[derive(Deserialize, schemars::JsonSchema)]
 pub(crate) struct ResolveArgs {
+    /// Document ID, or its link (`morgan://doc/<id>`) as copied in the app.
+    #[serde(deserialize_with = "doc_ref")]
+    #[schemars(with = "String")]
     pub(crate) doc_id: String,
     pub(crate) thread_id: String,
     pub(crate) resolved: bool,
@@ -550,7 +577,7 @@ struct PresenceList {
 pub(crate) fn register(tools: &mut Vec<Tool>) {
     tools.push(Tool::new(
         "doc.read",
-        "Read the active blocks and revision heads of a document by content ID",
+        "Read the active blocks and revision heads of a document by content ID or link (morgan://doc/<id>)",
         doc_read,
     ));
     tools.push(Tool::new(

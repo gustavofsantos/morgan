@@ -10,6 +10,7 @@ import { bindPreview } from './interaction/preview'
 import type { CreationKind } from './viewport'
 import { removalMessage } from './removalToast'
 import type { Removal } from '../terminal/removeTerminal'
+import { copyDocLink } from '../doc/docLink'
 
 export function bindPlacement(machines: Machines): () => void {
   const { actor, selection, connections, board, terminals, terminalRemoval } = machines
@@ -226,7 +227,8 @@ export function selectEdge(machines: Machines, id: string, edit: boolean): void 
 
 /** A context-menu action on a node, other than opening it in focus (the board's own panel). */
 export function applyMenuAction(action: Exclude<MenuAction, 'open-focus' | 'new-terminal' | 'new-todo'>, node: { id: string; contentId: string }, machines: Machines): void {
-  if (action === 'rename') applyCommand({ type: 'EDIT_TITLE', id: node.id }, machines)
+  if (action === 'copy-link') void copyDocLink(node.contentId).catch(() => undefined)
+  else if (action === 'rename') applyCommand({ type: 'EDIT_TITLE', id: node.id }, machines)
   else if (action === 'toggle-mode') toggleNodeMode(machines.board, node.id)
   else if (action === 'edit') applyCommand({ type: 'EDIT_POSTIT', id: node.id }, machines)
   else if (action === 'convert') promotePostit(machines.board, node.contentId)

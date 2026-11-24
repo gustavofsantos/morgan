@@ -23,6 +23,7 @@ pub mod changes;
 pub mod components;
 pub mod conflicts;
 pub mod connectors;
+pub mod doc_link;
 pub mod fractional;
 mod indexer;
 pub mod item_tags;
@@ -890,6 +891,9 @@ pub struct StoreStatus {
 
 #[cfg(test)]
 mod compaction_tests;
+
+#[cfg(test)]
+mod doc_link_tests;
 
 #[cfg(test)]
 mod blocks_tests;

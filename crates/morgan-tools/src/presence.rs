@@ -2,8 +2,13 @@ use morgan_core::presence::{Presence, PresenceInput};
 use rmcp::schemars;
 use serde::{Deserialize, Serialize};
 
+use crate::doc::doc_ref;
+
 #[derive(Deserialize, schemars::JsonSchema)]
 pub struct PublishPresence {
+    /// Document ID, or its link (`morgan://doc/<id>`) as copied in the app.
+    #[serde(deserialize_with = "doc_ref")]
+    #[schemars(with = "String")]
     pub doc_id: String,
     /// Unique, stable ID for this writer during their editing session.
     pub session_id: String,
