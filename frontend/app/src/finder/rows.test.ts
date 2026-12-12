@@ -39,7 +39,7 @@ describe('⌘K rows', () => {
 
   it('shows recent boards and three commands when empty', () => {
     expect(titles(find('', null, { boards, here: { board: null } }))).toEqual([
-      ['Recentes', ['Plano', 'Tarefas', 'Retro']],
+      ['Recentes', ['Plano', 'Tarefas', 'Retro', 'Extra']],
       ['Comandos', ['Novo quadro', 'Configurações']],
     ])
     const onBoard = find(' ', null, { boards: [], here: { board: plano } })

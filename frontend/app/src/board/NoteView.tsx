@@ -25,11 +25,17 @@ export interface NoteProps {
 function Text({ text }: { text: string }) {
   const [first, ...rest] = text.split('\n')
   if (rest.length === 0) return <p className="note-text">{text}</p>
+  // Each line is known by where it starts in the text.
+  let start = first.length + 1
+  const lines = rest.map((line) => {
+    const known = { line, start }
+    start += line.length + 1
+    return known
+  })
   return (
     <div className="note-text">
       <b>{first}</b>
-      {/* The lines never move on their own, so their place is their key. */}
-      {rest.map((line, at) => <p key={at}>{line}</p>)}
+      {lines.map((known) => <p key={known.start}>{known.line}</p>)}
     </div>
   )
 }

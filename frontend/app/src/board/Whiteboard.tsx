@@ -77,7 +77,9 @@ function pointer(actor: WhiteboardActor) {
     onPointerUp: (event: React.PointerEvent) => actor.send({ type: 'release', at: at(event) }),
     onPointerCancel: (event: React.PointerEvent) => actor.send({ type: 'release', at: at(event) }),
     onDoubleClick: (event: React.MouseEvent) => {
-      const next = doubleAt(event.target as Element, at(event))
+      // The press captured the pointer, so the event names the wall: ask what is under the pointer.
+      const under = document.elementFromPoint?.(event.clientX, event.clientY) ?? (event.target as Element)
+      const next = doubleAt(under, at(event))
       if (next != null) actor.send(next)
     },
   }

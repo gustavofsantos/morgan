@@ -86,6 +86,14 @@ describe('Whiteboard: notas', () => {
     await waitFor(async () => expect((await content()).notes).toEqual([]))
   })
 
+  it('edits the note under the pointer when a captured double click names the wall', async () => {
+    await open([policy])
+    document.elementFromPoint = () => noteEl('Política de devoluções')
+    fireEvent.doubleClick(wall(), screenOf(100, 30, 260))
+    Reflect.deleteProperty(document, 'elementFromPoint')
+    expect(screen.getByLabelText('Texto da nota')).toHaveProperty('value', 'Política de devoluções')
+  })
+
   it('moves a note by dragging it, and Desfazer and Refazer follow', async () => {
     const { content } = await open([policy])
     const from = screenOf(100, 30, 260)

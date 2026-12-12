@@ -138,8 +138,9 @@ const group = (name: string, rows: Row[]): Group[] => (rows.length === 0 ? [] : 
 
 /** With nothing typed: recent boards and three commands. */
 function empty(boards: Board[], here: Here): Found {
-  const recent = boards.slice(0, RECENT).map((board) => boardRow(board, [], 'Quadro'))
-  return { groups: [...group('Recentes', recent), { name: 'Comandos', rows: first(here) }], nothing: null }
+  const rows = boards.slice(0, RECENT).map((board) => boardRow(board, [], 'Quadro'))
+  const recent = rows.length === 0 ? [] : [{ name: 'Recentes', rows }]
+  return { groups: [...recent, { name: 'Comandos', rows: first(here) }], nothing: null }
 }
 
 /** After ">": only commands. */
