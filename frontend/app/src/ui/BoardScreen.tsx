@@ -1,9 +1,12 @@
 import type { BoardContent } from '@morgan/protocol'
 
+import type { WhiteboardActor } from '../board/Whiteboard'
+import { Whiteboard } from '../board/Whiteboard'
 import { LinkIcon, SidebarIcon } from './icons'
 
 interface Props {
   content: BoardContent | null
+  whiteboard: WhiteboardActor | undefined
   naming: boolean
   onToggleSidebar: () => void
   onEditTitle: () => void
@@ -36,11 +39,13 @@ function Title({ title, naming, onEditTitle, onRename }: { title: string } & Pic
   )
 }
 
-export function BoardScreen({ content, naming, onToggleSidebar, onEditTitle, onRename, onCopyAddress }: Props) {
+export function BoardScreen({ content, whiteboard, naming, onToggleSidebar, onEditTitle, onRename, onCopyAddress }: Props) {
   if (content == null) return null
-  const { board, notes } = content
+  const { board } = content
   return (
     <main>
+      {board.layout === 'whiteboard' && whiteboard != null ? <Whiteboard actor={whiteboard} /> : null}
+      {board.layout === 'taskboard' ? <p className="board-empty">O taskboard chega numa próxima versão.</p> : null}
       <div className="float pill title-pill">
         <button type="button" className="icon-button" aria-label="Mostrar ou esconder o menu" onClick={onToggleSidebar}>
           <SidebarIcon />
@@ -50,9 +55,6 @@ export function BoardScreen({ content, naming, onToggleSidebar, onEditTitle, onR
           <LinkIcon />
         </button>
       </div>
-      {notes.length === 0 ? (
-        <p className="board-empty">Quadro vazio. As notas chegam na próxima etapa;<br />por enquanto, copie o endereço e entregue a um agente.</p>
-      ) : null}
     </main>
   )
 }

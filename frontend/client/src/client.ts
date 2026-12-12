@@ -1,5 +1,5 @@
 import type {
-  Board, BoardContent, Command, ErrorCode, Event, Item, Layout, Revert, Written,
+  Board, BoardContent, Command, ErrorCode, Event, Item, Layout, Line, Note, NoteInit, NotePatch, Revert, Written,
 } from '@morgan/protocol'
 
 /** What the app hears without asking. */
@@ -73,6 +73,23 @@ export class Morgan {
 
   read(uri: string): Promise<Item> {
     return this.run({ cmd: 'read', args: { uri } })
+  }
+
+  createNote(board: string, note: NoteInit): Promise<Written<Note>> {
+    return this.run({ cmd: 'createNote', args: { board, note } })
+  }
+
+  updateNote(note: string, patch: NotePatch): Promise<Written<Note>> {
+    return this.run({ cmd: 'updateNote', args: { note, patch } })
+  }
+
+  createLine(board: string, from: string, to: string): Promise<Written<Line>> {
+    return this.run({ cmd: 'createLine', args: { board, from, to } })
+  }
+
+  /** Archives a board, a note or a line by address. */
+  archive(uri: string): Promise<Written<Item>> {
+    return this.run({ cmd: 'archive', args: { uri } })
   }
 
   undo(change: string): Promise<Written<Revert>> {

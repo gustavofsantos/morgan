@@ -33,7 +33,7 @@ fn notes_get_defaults_and_stack_up() {
     let first = note(&mut core, &board, "Checklist de lançamento");
     let second = note(&mut core, &board, "Descrições de produtos");
     assert_eq!(first.color, NoteColor::Yellow);
-    assert_eq!((first.w, first.h), (260.0, 120.0));
+    assert_eq!((first.w, first.h), (260.0, 64.0));
     assert!(second.z > first.z);
     let by_agent = core
         .create_note(&claude(), &board, NoteInit::default())

@@ -9,7 +9,8 @@ use crate::writer::{Writer, finish};
 use crate::{Core, CoreError, Ctx, RecordKind, RecordRef};
 
 pub const NOTE_WIDTH: f64 = 260.0;
-pub const NOTE_HEIGHT: f64 = 120.0;
+/// The height a note is at least drawn at; it grows with its text up to 320 px, then scrolls.
+pub const NOTE_HEIGHT: f64 = 64.0;
 const NOTE_MIN: f64 = 40.0;
 const TEXT_MAX: usize = 20_000;
 

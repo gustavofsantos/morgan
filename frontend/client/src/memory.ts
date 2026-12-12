@@ -1,12 +1,17 @@
-import type { Author, Board, Change, Command, Item, Revert } from '@morgan/protocol'
+import type { Author, Board, Command, Item } from '@morgan/protocol'
 
 import type { MorganClient, Signal } from './client'
 import { MorganError } from './client'
+import {
+  archive, content, createLine, createNote, readItem, updateNote,
+} from './notes'
 import { boardColumns, cleanTitle } from './rules'
+import type { Stored } from './store'
+import { Store } from './store'
 
-interface Op { board: string; field: keyof Board | ''; prev: unknown; value: unknown; seq: number }
+type StoredBoard = Board & Stored
 
-/** An in-memory Morgan, for tests, Storybook and the app in a plain browser. Boards only, for now. */
+/** An in-memory Morgan, for tests and the app in a plain browser. */
 export interface MemoryClient extends MorganClient {
   /** Writes as an agent would, so the app hears an event it did not cause. */
   asAgent(name: string, command: Command): Promise<unknown>
@@ -22,32 +27,25 @@ export function createMemoryClient(boards: Partial<Board>[] = []): MemoryClient 
 }
 
 class Memory implements MemoryClient {
-  private boards = new Map<string, Board>()
+  private store: Store
   private opened = new Map<string, number>()
-  private changes = new Map<string, { change: Change; ops: Op[] }>()
   private listeners = new Set<(signal: Signal) => void>()
   private openers = new Set<(uri: string) => void>()
-  private seq = 0
-  private clock = Date.now()
   copied: string[] = []
 
   constructor(seed: Partial<Board>[]) {
+    this.store = new Store((change, boards, seq) => this.emit({ kind: 'event', event: { seq, change, boards } }))
     for (const partial of seed) {
       const board = this.newBoard(partial.title ?? '', partial.layout ?? 'whiteboard')
-      this.boards.set(board.id, { ...board, ...partial, id: board.id, address: board.address })
+      this.store.put('board', { ...board, ...partial, id: board.id, address: board.address })
     }
   }
 
-  private now(): number {
-    this.clock += 1
-    return this.clock
-  }
-
-  private newBoard(title: string, layout: Board['layout']): Board {
+  private newBoard(title: string, layout: Board['layout']): StoredBoard {
     const id = crypto.randomUUID()
     return {
       id, address: `morgan://board/${id}`, title: cleanTitle(title), layout,
-      columns: boardColumns(layout), createdAt: this.now(), openedAt: null, archivedAt: null,
+      columns: boardColumns(layout), createdAt: this.store.now(), openedAt: null, archivedAt: null,
     }
   }
 
@@ -95,93 +93,71 @@ class Memory implements MemoryClient {
   }
 
   private execute(author: Author, command: Command): unknown {
+    const { store } = this
     switch (command.cmd) {
       case 'listBoards': return this.list()
       case 'createBoard': return this.create(author, command.args.title, command.args.layout)
-      case 'renameBoard': return this.write(command.args.board, { title: cleanTitle(command.args.title) }, { author })
-      case 'archiveBoard': return this.archive(author, command.args.board)
+      case 'renameBoard': return this.rename(author, command.args.board, command.args.title)
+      case 'archiveBoard': return this.archive(author, `morgan://board/${command.args.board}`)
       case 'openBoard': return this.openBoard(command.args.board)
       case 'read': return this.read(command.args.uri)
-      case 'undo': return this.undo(author, command.args.change)
-      default: throw new MorganError('invalid', `${command.cmd} ainda não existe aqui`)
+      case 'createNote': return createNote(store, author, command.args)
+      case 'updateNote': return updateNote(store, author, command.args)
+      case 'createLine': return createLine(store, author, command.args)
+      case 'archive': return this.archive(author, command.args.uri)
+      case 'undo': return store.undo(author, command.args.change)
+      default: throw new MorganError('invalid', 'Comando desconhecido')
     }
   }
 
+  private withOpened(board: StoredBoard): Board {
+    return { ...board, openedAt: this.opened.get(board.id) ?? null }
+  }
+
   private list(): Board[] {
-    return [...this.boards.values()]
+    return this.store.all<StoredBoard>('board')
       .filter((board) => board.archivedAt == null)
-      .map((board) => Object.assign({}, board, { openedAt: this.opened.get(board.id) ?? null }))
+      .map((board) => this.withOpened(board))
       .toSorted((a, b) => Math.max(b.openedAt ?? 0, b.createdAt) - Math.max(a.openedAt ?? 0, a.createdAt))
-  }
-
-  private live(id: string): Board {
-    const board = this.boards.get(id)
-    if (board == null || board.archivedAt != null) throw new MorganError('not_found', `O quadro ${id} não existe`)
-    return board
-  }
-
-  private commit(author: Author, ops: Op[], reverts: string | null = null): Change {
-    const id = crypto.randomUUID()
-    const change: Change = { id, address: `morgan://change/${id}`, author, connection: null, startedAt: this.now(), reverts }
-    if (ops.length === 0) return change
-    this.changes.set(id, { change, ops })
-    this.emit({ kind: 'event', event: { seq: this.seq, change, boards: [...new Set(ops.map((op) => op.board))] } })
-    return change
-  }
-
-  private op(fields: Omit<Op, 'seq'>): Op {
-    this.seq += 1
-    return { ...fields, seq: this.seq }
   }
 
   private create(author: Author, title: string, layout: Board['layout']) {
     const board = this.newBoard(title, layout)
-    this.boards.set(board.id, board)
-    const change = this.commit(author, [this.op({ board: board.id, field: '', prev: null, value: board })])
-    return { value: board, change }
+    const tx = this.store.begin(author)
+    tx.create({ kind: 'board', id: board.id, board: board.id }, board)
+    return { value: board as Board, change: tx.commit() }
   }
 
-  private write(id: string, patch: Partial<Board>, by: { author: Author; reverts?: string }) {
-    const board = this.boards.get(id)
-    if (board == null) throw new MorganError('not_found', `O quadro ${id} não existe`)
-    const ops = Object.entries(patch)
-      .filter(([field, value]) => board[field as keyof Board] !== value)
-      .map(([field, value]) => this.op({ board: id, field: field as keyof Board, prev: board[field as keyof Board], value }))
-    const next = { ...board, ...patch }
-    this.boards.set(id, next)
-    return { value: next, change: this.commit(by.author, ops, by.reverts ?? null) }
+  private rename(author: Author, id: string, title: string) {
+    this.store.live('board', id, 'O quadro') as StoredBoard
+    const tx = this.store.begin(author)
+    const value = tx.update<StoredBoard>({ kind: 'board', id, board: id }, { title: cleanTitle(title) })
+    return { value: this.withOpened(value), change: tx.commit() }
   }
 
-  private archive(author: Author, id: string) {
-    this.live(id)
-    const { change } = this.write(id, { archivedAt: this.now() }, { author })
-    return { value: this.read(`morgan://board/${id}`), change }
+  private archive(author: Author, uri: string) {
+    const { change } = archive(this.store, author, uri)
+    return { value: this.read(uri), change }
   }
 
   private openBoard(id: string) {
-    this.live(id)
-    this.opened.set(id, this.now())
-    const { kind: _kind, ...content } = this.read(`morgan://board/${id}`)
-    return content
+    this.store.live('board', id, 'O quadro')
+    this.opened.set(id, this.store.now())
+    const { kind: _kind, ...rest } = this.read(`morgan://board/${id}`) as Item & { kind: 'board' }
+    return rest
   }
 
-  private read(uri: string): Item & { kind: 'board' } {
-    const match = /^morgan:\/\/board\/([\w-]+)$/.exec(uri)
-    const board = match == null ? undefined : this.boards.get(match[1])
-    if (board == null) throw new MorganError('not_found', `${uri} não existe`)
-    return { kind: 'board', board: { ...board, openedAt: this.opened.get(board.id) ?? null }, notes: [], lines: [] }
-  }
-
-  private undo(author: Author, changeId: string): { value: Revert; change: Change } {
-    const found = this.changes.get(changeId)
-    if (found == null) throw new MorganError('not_found', `morgan://change/${changeId} não existe`)
-    const revert: Revert = { boards: [], skipped: [] }
-    let change: Change | null = null
-    for (const op of found.ops.toReversed()) {
-      const patch = op.field === '' ? { archivedAt: this.now() } : { [op.field]: op.prev }
-      change = this.write(op.board, patch, { author, reverts: changeId }).change
-      revert.boards.push(op.board)
+  private read(uri: string): Item {
+    const match = /^morgan:\/\/(board|note|line|change)\/([\w-]+)\/?$/.exec(uri)
+    if (match == null) throw new MorganError('invalid', `${uri} não é um endereço do Morgan`)
+    const [, kind, id] = match
+    if (kind === 'board') {
+      const board = this.store.get('board', id) as StoredBoard | undefined
+      if (board == null) throw new MorganError('not_found', `${uri} não existe`)
+      return { kind: 'board', ...content(this.store, this.withOpened(board)) }
     }
-    return { value: revert, change: change ?? this.commit(author, [], changeId) }
+    const item = readItem(this.store, kind, id)
+    if (item == null) throw new MorganError('not_found', `${uri} não existe`)
+    return item
   }
 }

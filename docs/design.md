@@ -41,7 +41,8 @@ UI text is Brazilian Portuguese, as in the canvas.
 | `warn-border` | `#F1C9B5` | Agent editing outline |
 | `danger` | `#B42318` | Errors |
 
-Note colours (seven, the last used is the default for the next note):
+Note colours (seven, in colour-bar order; the last used is the default for the next note). Graphite
+is the light grey the canvas draws on cards; a dark note would need its own text colour everywhere.
 
 | Name | Fill | Text |
 | --- | --- | --- |
@@ -51,11 +52,11 @@ Note colours (seven, the last used is the default for the next note):
 | `purple` | `#DCCFF8` | `fg` |
 | `blue` | `#CBE2FA` | `fg` |
 | `green` | `#CFEFC4` | `fg` |
-| `graphite` | `#2B2B2B` | `#F6F6F4` |
+| `graphite` | `#E4E4E0` | `fg` |
 
 An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 
-- **Radius:** 12 px on cards, notes and panels; 8 px on controls; pills are fully round.
+- **Radius:** 12 px on cards and panels; 8 px on whiteboard notes and controls; pills are fully round.
 - **Shadows:** floating elements `0 4px 24px rgba(24,24,27,.07), 0 0 0 1px rgba(24,24,27,.04)`;
   notes `0 2px 8px rgba(24,24,27,.10)`; selected note `0 0 0 2px accent, 0 6px 18px rgba(24,24,27,.14)`.
 - **Acrylic:** floating pills and taskboard columns are white at 80% with a backdrop blur.
@@ -73,8 +74,18 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 - **Nota:** double-click on the empty wall creates one where you clicked; "+ Nota" creates one in the
   middle of the visible area without covering another. It opens in edit mode with the colour bar above.
   Width 260 px; it grows with its text up to 320 px high, then scrolls; dragging the corner resizes
-  freely. Esc or clicking outside ends editing; an empty note disappears. Enter adds a line break.
-- **Linha:** straight, 1.5 px, `connector` colour, drawn from a note's edge to another note.
+  freely. Esc, ⌘Enter or clicking outside ends editing, and the text is saved then; an empty note
+  disappears. Enter adds a line break. A note with several lines shows its first line in bold (display
+  only, the text stays plain). Enter on a selected note edits it; Delete removes it with Desfazer.
+- **Wall gestures:** dragging the empty wall or holding Space pans; the wheel pans and ⌘/pinch zooms
+  around the pointer, 25% to 200%. ⌘= / ⌘- / ⌘0 zoom and reset; the zoom pill resets to 100%. Each
+  board keeps its camera (local to this computer). The dot grid doubles its pitch when zoomed out so the
+  dots stay at least 14 px apart. ⌘Z / ⇧⌘Z undo and redo. ⌘C / ⌘X / ⌘V copy, cut and paste notes as
+  plain text. Only the notes on screen are drawn.
+- **Empty whiteboard:** "Clique duas vezes para escrever uma nota." in the middle of the wall.
+- **Linha:** straight, 1.5 px, `connector` colour, drawn from one of the four handles of a selected note to
+  another note. It starts and ends at the notes' edges. Click selects it, Delete removes it. Two notes
+  have at most one line.
 - **Taskboard:** columns Talvez, Fazendo, Feito and Depois (renamable, Depois folds), cards are notes.
   Enter saves a card, Shift+Enter breaks the line, Esc cancels; the first line is the title.
 - **⌘K:** recents and three commands when empty; groups Quadros, Notas and Cartões, three results each.

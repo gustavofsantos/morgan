@@ -1,0 +1,192 @@
+import { Morgan, createMemoryClient } from '@morgan/client'
+import type { Note } from '@morgan/protocol'
+import { describe, expect, it, vi } from 'vitest'
+
+import { patchNote, withContent } from './content'
+import { pressAt, scrollsNote, wheelDelta } from './dom'
+import { edgePoint, fit, freeSpot, noteAt, zoomAt } from './geometry'
+import { keyDown, keyUp } from './keys'
+import { createMeasurer } from './measure'
+import { reduce } from './reduce'
+import type { WhiteboardContext } from './types'
+import { failed, written } from './writes'
+
+function note(id: string, fields: Partial<Note> = {}): Note {
+  return {
+    id, address: `morgan://note/${id}`, boardId: 'b', text: 'Política de devoluções', color: 'yellow',
+    author: { kind: 'person' }, x: 0, y: 0, w: 260, h: 64, z: 1, column: null, order: null, originBoardId: null,
+    archivedAt: null, ...fields,
+  }
+}
+
+function context(fields: Partial<WhiteboardContext> = {}): WhiteboardContext {
+  return {
+    morgan: new Morgan(createMemoryClient()), boardId: 'b', board: null, notes: {}, lines: [], pending: {},
+    camera: { x: 0, y: 0, zoom: 1 }, placed: true, viewport: { w: 1000, h: 800 }, heights: {}, selected: null,
+    draft: null, lastColor: 'yellow', gesture: null, space: false, pointer: { x: 0, y: 0 }, undo: [], redo: [],
+    queue: [], ids: {}, clip: null, ...fields,
+  }
+}
+
+const step = (ctx: WhiteboardContext, event: Parameters<typeof reduce>[1]) => ({ ...ctx, ...reduce(ctx, event) })
+
+describe('geometry', () => {
+  it('zooms around a point and stays within 25% and 200%', () => {
+    const camera = zoomAt({ x: 0, y: 0, zoom: 1 }, { x: 100, y: 100 }, 2)
+    expect(camera).toEqual({ x: -100, y: -100, zoom: 2 })
+    expect(zoomAt(camera, { x: 0, y: 0 }, 10).zoom).toBe(2)
+    expect(zoomAt(camera, { x: 0, y: 0 }, 0.01).zoom).toBe(0.25)
+  })
+
+  it('finds where a line leaves a note', () => {
+    const box = { x: 0, y: 0, w: 200, h: 100 }
+    expect(edgePoint(box, { x: 500, y: 50 })).toEqual({ x: 200, y: 50 })
+    expect(edgePoint(box, { x: 100, y: -300 })).toEqual({ x: 100, y: 0 })
+    expect(edgePoint(box, { x: 100, y: 50 })).toEqual({ x: 100, y: 50 })
+    expect(edgePoint(box, { x: 120, y: 60 })).toEqual({ x: 120, y: 60 })
+  })
+
+  it('puts a new note clear of the others', () => {
+    const notes = [note('a', { x: -130, y: -32 })]
+    const spot = freeSpot(notes, {}, { x: 0, y: 0 })
+    expect(noteAt(notes, {}, { x: spot.x + 10, y: spot.y + 10 })).toBeNull()
+    expect(freeSpot([], {}, { x: 0, y: 0 })).toEqual({ x: -130, y: -32 })
+  })
+
+  it('picks the topmost note and centres the notes', () => {
+    const notes = [note('a', { z: 2 }), note('b', { z: 5 }), note('c', { z: 3 })]
+    expect(noteAt(notes, {}, { x: 10, y: 10 })?.id).toBe('b')
+    expect(fit([], { w: 1000, h: 800 })).toEqual({ x: 500, y: 400, zoom: 1 })
+    expect(fit([note('a', { x: 100, y: 100 })], { w: 1000, h: 800 })).toEqual({ x: 270, y: 268, zoom: 1 })
+  })
+})
+
+describe('keys and pointer targets', () => {
+  it('maps the board keys', () => {
+    const k = (key: string, meta = false, shift = false, repeat = false) => keyDown({ key, meta, shift, repeat })
+    expect(k('z', true)).toEqual({ type: 'undo' })
+    expect(k('Z', true, true)).toEqual({ type: 'redo' })
+    expect(k('y', true)).toEqual({ type: 'redo' })
+    expect(k('+', true)).toEqual({ type: 'zoom', by: 1.25 })
+    expect(k('k', true)).toBeNull()
+    expect(k(' ', false, false, true)).toBeNull()
+    expect(k('a')).toBeNull()
+    expect(keyUp({ key: ' ' })).toEqual({ type: 'space', down: false })
+    expect(keyUp({ key: 'a' })).toBeNull()
+  })
+
+  it('reads wheel units and what a press is on', () => {
+    expect(wheelDelta({ deltaX: 1, deltaY: 2, deltaMode: 1 })).toEqual({ x: 16, y: 32 })
+    expect(wheelDelta({ deltaX: 1, deltaY: 0, deltaMode: 2 })).toEqual({ x: 800, y: 0 })
+    const div = document.createElement('div')
+    div.dataset.note = 'n'
+    expect(pressAt(div, { x: 1, y: 2 }, 1)).toEqual({ type: 'pressEmpty', at: { x: 1, y: 2 }, button: 1 })
+    expect(scrollsNote(div, false)).toBe(false)
+    expect(scrollsNote(div, true)).toBe(false)
+    expect(scrollsNote(null, false)).toBe(false)
+  })
+
+  it('measures notes in batches', () => {
+    const watched: Element[] = []
+    const reports: ResizeObserverCallback[] = []
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: ResizeObserverCallback) { reports.push(callback) }
+      observe(element: Element) { watched.push(element) }
+      unobserve() {}
+    })
+    const heights = vi.fn()
+    const viewport = vi.fn()
+    const measurer = createMeasurer({ heights, viewport })
+    const element = document.createElement('div')
+    element.dataset.note = 'n'
+    const stop = measurer.note(element)
+    expect(measurer.note(null)).toBeUndefined()
+    reports[0]([{ target: element } as unknown as ResizeObserverEntry], {} as ResizeObserver)
+    expect(heights).toHaveBeenCalledWith({ n: 0 })
+    measurer.viewport(element)
+    reports[1]([{ contentRect: { width: 640, height: 480 } } as unknown as ResizeObserverEntry], {} as ResizeObserver)
+    expect(viewport).toHaveBeenCalledWith({ w: 640, h: 480 })
+    stop?.()
+    expect(watched).toEqual([element, element])
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('board reducers', () => {
+  it('keeps a note in the hand when the board is read again', () => {
+    const held = note('a', { x: 50 })
+    const ctx = context({ notes: { a: held }, gesture: { kind: 'move', id: 'a', from: { x: 0, y: 0 }, origin: { x: 0, y: 0 }, moved: true } })
+    const next = withContent(ctx, { board: {} as never, notes: [note('a'), note('b')], lines: [] })
+    expect(next.notes?.a.x).toBe(50)
+    expect(next.notes?.b).toBeTruthy()
+  })
+
+  it('folds edits of a note not yet created into its creation', () => {
+    let ctx = context({ lastColor: 'green' })
+    ctx = step(ctx, { type: 'doubleEmpty', at: { x: 10, y: 20 } })
+    ctx = step(ctx, { type: 'type', text: 'Vaso Alba' })
+    ctx = step(ctx, { type: 'finish' })
+    const [create] = ctx.queue
+    expect(create).toMatchObject({ op: 'create', note: { text: 'Vaso Alba', color: 'green', x: 10, y: 20 } })
+    const tmp = create.op === 'create' ? create.tmp : ''
+    ctx = { ...ctx, ...patchNote({ ...ctx, queue: [{ op: 'line', from: 'x', to: 'y' }, ...ctx.queue] }, tmp, { x: 99 }) }
+    expect(ctx.queue.find((write) => write.op === 'create')).toMatchObject({ note: { x: 99 } })
+  })
+
+  it('gives a created note its real id, and drops it if the write fails', () => {
+    const tmp = 'tmp:9'
+    const ctx = context({
+      notes: { [tmp]: note(tmp) }, selected: { kind: 'note', id: tmp }, heights: { [tmp]: 80 },
+      draft: { id: tmp, text: 'x', color: 'yellow', x: 0, y: 0 }, pending: { [tmp]: { x: 4 } },
+      queue: [{ op: 'create', tmp, note: { text: 'x', x: 0, y: 0 } }, { op: 'update', id: tmp, patch: { x: 4 } }],
+    })
+    const done = written(ctx, { change: 'c1', note: note('real') })
+    expect(done.ids).toEqual({ [tmp]: 'real' })
+    expect(done.selected).toEqual({ kind: 'note', id: 'real' })
+    expect(done.draft?.id).toBe('real')
+    expect(done.heights).toEqual({ [tmp]: 80, real: 80 })
+    expect(done.pending).toEqual({ real: { x: 4 } })
+    expect(done.undo).toEqual(['c1'])
+    const lost = failed(ctx)
+    expect(lost.queue).toEqual([])
+    expect(lost.notes).toEqual({})
+    expect(failed(context({ queue: [{ op: 'line', from: 'a', to: 'b' }] })).queue).toEqual([])
+  })
+
+  it('moves Undo and Redo between their stacks, and skips them when empty', () => {
+    const ctx = context({ undo: ['c1'], queue: [{ op: 'undo', from: 'undo' }] })
+    expect(written(ctx, { change: 'c2', note: null })).toMatchObject({ undo: [], redo: ['c2'] })
+    const back = context({ redo: ['c2'], queue: [{ op: 'undo', from: 'redo' }] })
+    expect(written(back, { change: 'c3', note: null })).toMatchObject({ redo: [], undo: ['c3'] })
+    expect(reduce(context(), { type: 'undo' })).toEqual({})
+    expect(written(context(), { change: null, note: null })).toEqual({ queue: [] })
+  })
+
+  it('leaves alone what it cannot act on', () => {
+    const ctx = context()
+    expect(reduce(ctx, { type: 'pressNote', id: 'gone', at: { x: 0, y: 0 } })).toEqual({})
+    expect(reduce(ctx, { type: 'pressResize', id: 'gone', at: { x: 0, y: 0 } })).toEqual({})
+    expect(reduce(ctx, { type: 'edit' })).toEqual({})
+    expect(reduce(ctx, { type: 'copy' })).toEqual({})
+    expect(reduce(ctx, { type: 'remove' })).toEqual({})
+    expect(reduce(ctx, { type: 'paste', text: '  ' })).toEqual({})
+    expect(reduce(ctx, { type: 'type', text: 'x' })).toEqual({})
+    expect(reduce(ctx, { type: 'color', color: 'blue' })).toEqual({ lastColor: 'blue' })
+    expect(reduce(ctx, { type: 'flush' })).toEqual({})
+    expect(reduce(ctx, { type: 'release', at: { x: 0, y: 0 } })).toEqual({ gesture: null })
+    expect(patchNote(ctx, 'gone', { x: 1 })).toEqual({})
+  })
+
+  it('lets a click on a note move nothing, and a resize that changes nothing write nothing', () => {
+    let ctx = context({ notes: { a: note('a') } })
+    ctx = step(ctx, { type: 'pressNote', id: 'a', at: { x: 10, y: 10 } })
+    ctx = step(ctx, { type: 'move', at: { x: 11, y: 10 } })
+    ctx = step(ctx, { type: 'release', at: { x: 11, y: 10 } })
+    ctx = step(ctx, { type: 'pressResize', id: 'a', at: { x: 0, y: 0 } })
+    ctx = step(ctx, { type: 'release', at: { x: 0, y: 0 } })
+    expect(ctx.queue).toEqual([])
+    ctx = step(ctx, { type: 'resized', size: { w: 400, h: 300 } })
+    ctx = step(ctx, { type: 'measured', heights: { a: 90 } })
+    expect([ctx.viewport, ctx.heights]).toEqual([{ w: 400, h: 300 }, { a: 90 }])
+  })
+})

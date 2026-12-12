@@ -2,6 +2,6 @@
 import type { NoteColor } from "./NoteColor";
 
 /**
- * A new note's fields. Missing ones get defaults (yellow, 260 × 120, top of the stack).
+ * A new note's fields. Missing ones get defaults (yellow, or blue for an agent; 260 × 64, top of the stack).
  */
 export type NoteInit = { text: string, color?: NoteColor, x: number, y: number, w?: number, h?: number, };

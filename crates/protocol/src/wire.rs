@@ -38,7 +38,7 @@ pub enum Welcome {
     Refused { message: String },
 }
 
-/// A new note's fields. Missing ones get defaults (yellow, 260 × 120, top of the stack).
+/// A new note's fields. Missing ones get defaults (yellow, or blue for an agent; 260 × 64, top of the stack).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, optional_fields))]
 #[serde(rename_all = "camelCase", default)]

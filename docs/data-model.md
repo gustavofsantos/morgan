@@ -8,9 +8,11 @@ One SQLite file per workspace, created by one initial migration. Locally there i
 - **Board** (quadro): `id`, `title`, `layout` (`whiteboard` or `taskboard`, fixed at creation),
   `columns` (taskboard only: id and name of each column), `created_at`, `opened_at`, `archived_at`.
 - **Note** (nota): `text` (plain text), `color` (one of 7), `author` (`person` or the agent's name),
-  `x`, `y`, `w`, `h`, `z`; on a taskboard also `column`, `order` (fractional index) and
+  `x`, `y`, `w`, `h`, `z` (`h` is the least height: a note grows with its text up to 320 px, then
+  scrolls; new notes are 260 × 64); on a taskboard also `column`, `order` (fractional index) and
   `origin_board_id`. `archived_at`.
-- **Line** (linha): `from` and `to` (note ids), `archived_at`. Straight, no label.
+- **Line** (linha): `from` and `to` (note ids on the same board), `archived_at`. Straight, no label.
+  A board's content leaves out lines whose notes are archived, so restoring a note brings its lines back.
 - **Change** (mudança): `id`, `author_kind` (`person` or `agent`), `author` (the MCP client's name),
   `connection`, `started_at`. Groups the ops that Undo or Revert takes back at once. Writes from one MCP
   connection a few seconds apart join one change.

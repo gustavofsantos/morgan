@@ -1,9 +1,10 @@
 import type { MorganClient } from '@morgan/client'
 import { Morgan } from '@morgan/client'
 import type { Board, BoardContent, Layout } from '@morgan/protocol'
-import { assign, raise, setup } from 'xstate'
+import { assign, raise, sendTo, setup } from 'xstate'
 
 import type { Heard } from './actors'
+import { savedCamera, whiteboardMachine } from './board/machine'
 import {
   archiveBoard, boardId, copyText, createBoard, listBoards, listen, message, openBoard, renameBoard, undoChange,
 } from './actors'
@@ -59,7 +60,7 @@ export const appMachine = setup({
     keepToast: assign(({ event }) => (event.type === 'toast' ? { toast: { text: event.text, change: event.change ?? null } } : {})),
     notify: raise((_, params: { text: string }) => ({ type: 'toast' as const, text: params.text })),
   },
-  actors: { listen, listBoards, openBoard, createBoard, archiveBoard, renameBoard, undoChange, copyText },
+  actors: { listen, listBoards, openBoard, createBoard, archiveBoard, renameBoard, undoChange, copyText, whiteboard: whiteboardMachine },
   guards: {
     showsChangedBoard: ({ context, event }) =>
       event.type === 'changed' && context.boardId != null && event.boards.includes(context.boardId),
@@ -117,6 +118,16 @@ export const appMachine = setup({
         },
         board: {
           initial: 'loading',
+          invoke: {
+            id: 'whiteboard',
+            src: 'whiteboard',
+            input: ({ context }) => ({
+              morgan: context.morgan,
+              boardId: context.boardId ?? '',
+              viewport: { w: globalThis.innerWidth, h: globalThis.innerHeight },
+              camera: savedCamera(context.boardId ?? ''),
+            }),
+          },
           on: {
             reloadBoard: '.loading',
             open: { target: 'board', reenter: true, actions: 'show' },
@@ -127,7 +138,13 @@ export const appMachine = setup({
               invoke: {
                 src: 'openBoard',
                 input: ({ context }) => ({ morgan: context.morgan, id: context.boardId ?? '' }),
-                onDone: { target: 'ready', actions: assign({ current: ({ event }) => event.output }) },
+                onDone: {
+                  target: 'ready',
+                  actions: [
+                    assign({ current: ({ event }) => event.output }),
+                    sendTo('whiteboard', ({ event }) => ({ type: 'content' as const, content: event.output })),
+                  ],
+                },
                 onError: { target: '#app.screen.home' },
               },
             },
