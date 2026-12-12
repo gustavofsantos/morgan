@@ -1,10 +1,13 @@
 import type { MorganClient } from '@morgan/client'
-import { useMachine } from '@xstate/react'
+import { useMachine, useSelector } from '@xstate/react'
 
+import type { AgentsActor } from './agents/machine'
+import { busyBoards, editingNotes } from './agents/works'
 import type { WhiteboardActor } from './board/Whiteboard'
 import { appMachine } from './machine'
 import { BoardScreen } from './ui/BoardScreen'
 import { Chooser } from './ui/Chooser'
+import { Connect } from './ui/Connect'
 import { Grain } from './ui/Grain'
 import { Home } from './ui/Home'
 import { SidebarIcon, SearchIcon } from './ui/icons'
@@ -13,7 +16,9 @@ import { Toast } from './ui/Toast'
 
 export function App({ client }: { client: MorganClient }) {
   const [state, send] = useMachine(appMachine, { input: { client } })
-  const { boards, loaded, boardId, current, toast, picking, sidebar, naming } = state.context
+  const { boards, loaded, boardId, current, toast, picking, sidebar, naming, connecting } = state.context
+  const tracking = useSelector(state.children.agents as AgentsActor, (agents) => agents.context.tracking)
+  const busy = busyBoards(tracking)
   const onBoard = state.matches({ screen: 'board' })
   const whiteboard = state.children.whiteboard as WhiteboardActor | undefined
   const ownActions = onBoard && current?.board.layout === 'whiteboard'
@@ -35,18 +40,24 @@ export function App({ client }: { client: MorganClient }) {
         </div>
       )}
       {sidebar ? (
-        <Sidebar boards={boards} current={boardId} onHome={() => send({ type: 'home' })}
-          onOpen={(id) => send({ type: 'open', id })} onNew={() => send({ type: 'newBoard' })} />
+        <Sidebar boards={boards} current={boardId} busy={busy} onHome={() => send({ type: 'home' })}
+          onOpen={(id) => send({ type: 'open', id })} onNew={() => send({ type: 'newBoard' })}
+          onConnect={() => send({ type: 'connectAgent' })} />
       ) : null}
       {onBoard ? (
         <BoardScreen content={current} whiteboard={whiteboard} naming={naming}
+          agentNotes={editingNotes(tracking)} busy={boardId != null && busy.has(boardId)}
           onToggleSidebar={() => send({ type: 'toggleSidebar' })} onEditTitle={() => send({ type: 'editTitle' })}
           onRename={(title) => send({ type: 'rename', title })} onCopyAddress={() => send({ type: 'copyAddress' })} />
       ) : (
-        <Home boards={boards} loaded={loaded} wide={!sidebar}
+        <Home boards={boards} loaded={loaded} wide={!sidebar} busy={busy}
           onOpen={(id) => send({ type: 'open', id })} onRemove={(id) => send({ type: 'remove', id })} />
       )}
       {picking ? <Chooser onPick={(layout) => send({ type: 'create', layout })} onCancel={() => send({ type: 'cancelNew' })} /> : null}
+      {connecting ? (
+        <Connect onClose={() => send({ type: 'closeConnect' })}
+          onCopy={(text) => send({ type: 'copyText', text, done: 'Comando copiado' })} />
+      ) : null}
       <Toast toast={toast} onUndo={() => send({ type: 'undo' })} />
     </div>
   )

@@ -1,3 +1,4 @@
+import type { MemoryClient } from '@morgan/client'
 import { createMemoryClient } from '@morgan/client'
 import type { Board } from '@morgan/protocol'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -154,5 +155,72 @@ describe('falhas', () => {
     fireEvent.click(screen.getByRole('button', { name: '+ Novo quadro' }))
     fireEvent.click(screen.getByText('Whiteboard', { selector: '.kind-name' }))
     expect(await screen.findByText('Não consegui criar o quadro')).toBeTruthy()
+  })
+})
+
+describe('Agentes', () => {
+  async function agentOn(title: string) {
+    const client = await start([{ title }])
+    const [board] = (await client.request({ cmd: 'listBoards' })) as Board[]
+    return { client, board }
+  }
+
+  const write = (client: MemoryClient, board: Board, text: string) =>
+    client.asAgent('Claude', { cmd: 'createNote', args: { board: board.id, note: { text, x: 20, y: 20 } } })
+
+  it('marks what an agent writes, then offers to undo the whole work', async () => {
+    const { client, board } = await agentOn('Plano')
+    fireEvent.click(await screen.findByRole('button', { name: 'Plano' }))
+    await screen.findByRole('button', { name: 'Renomear o quadro' })
+    let work = { id: '' }
+    act(() => { work = client.startWork('Claude', board.id) })
+    await write(client, board, 'Primeira')
+    await write(client, board, 'Segunda')
+    await waitFor(() => expect(screen.getAllByText('Agente editando')).toHaveLength(2))
+    expect(screen.getAllByRole('img', { name: 'Um agente está escrevendo' }).length).toBeGreaterThan(0)
+    act(() => client.endWork(work.id))
+    const banner = await screen.findByRole('status')
+    expect(banner.textContent).toContain('Claude alterou 2 notas')
+    expect(screen.queryByText('Agente editando')).toBeNull()
+    fireEvent.click(within(banner).getByRole('button', { name: 'Desfazer' }))
+    await waitFor(() => expect(screen.queryByText('Primeira')).toBeNull())
+    expect(screen.queryByText('Segunda')).toBeNull()
+  })
+
+  it('shows on Início which boards an agent is writing on', async () => {
+    const { client, board } = await agentOn('Plano')
+    act(() => { client.startWork('Claude', board.id) })
+    await waitFor(() => expect(within(screen.getByRole('main')).getByRole('img', { name: 'Um agente está escrevendo' })).toBeTruthy())
+  })
+
+  it('knows works that started before the app opened, and forgets the ones that ended while away', async () => {
+    const client = createMemoryClient([{ title: 'Plano' }])
+    const [board] = (await client.request({ cmd: 'listBoards' })) as Board[]
+    const work = client.startWork('Claude', board.id)
+    render(<App client={client} />)
+    await waitFor(() => expect(screen.getAllByRole('img', { name: 'Um agente está escrevendo' }).length).toBeGreaterThan(0))
+    client.endWork(work.id)
+    act(() => client.reconnect())
+    await waitFor(() => expect(screen.queryByRole('img', { name: 'Um agente está escrevendo' })).toBeNull())
+  })
+
+  it('says nothing when a work changed nothing', async () => {
+    const { client, board } = await agentOn('Plano')
+    act(() => client.endWork(client.startWork('Claude', board.id).id))
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('gives the command to connect an agent', async () => {
+    const client = await start()
+    fireEvent.click(screen.getByRole('button', { name: 'Conectar um agente' }))
+    const dialog = screen.getByRole('dialog', { name: 'Conectar um agente' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Copiar o comando do Claude Code' }))
+    await waitFor(() => expect(client.copied).toEqual(['claude mcp add morgan -- morgan mcp']))
+    expect((await screen.findByRole('status')).textContent).toContain('Comando copiado')
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Conectar um agente' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

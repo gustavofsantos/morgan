@@ -4,6 +4,7 @@ import type { Board, BoardContent, Layout } from '@morgan/protocol'
 import { assign, raise, sendTo, setup } from 'xstate'
 
 import type { Heard } from './actors'
+import { agentsMachine } from './agents/machine'
 import { savedCamera, whiteboardMachine } from './board/machine'
 import {
   archiveBoard, boardId, copyText, createBoard, listBoards, listen, message, openBoard, renameBoard, undoChange,
@@ -12,7 +13,8 @@ import {
 /** How long a notice, and its Undo, stays on screen. */
 export const TOAST_MS = 8000
 
-export interface Toast { text: string; change: string | null }
+/** A notice; `changes` are what its Desfazer takes back, none for a plain notice. */
+export interface Toast { text: string; changes: string[] }
 
 export interface AppContext {
   morgan: Morgan
@@ -26,6 +28,8 @@ export interface AppContext {
   sidebar: boolean
   /** A new board's title starts in edit mode. */
   naming: boolean
+  /** The "Conectar um agente" panel is open. */
+  connecting: boolean
 }
 
 export type AppEvent =
@@ -40,11 +44,14 @@ export type AppEvent =
   | { type: 'editTitle' }
   | { type: 'undo' }
   | { type: 'copyAddress' }
+  | { type: 'copyText'; text: string; done: string }
+  | { type: 'connectAgent' }
+  | { type: 'closeConnect' }
   | { type: 'dismissToast' }
   | { type: 'toggleSidebar' }
   | { type: 'refresh' }
   | { type: 'reloadBoard' }
-  | { type: 'toast'; text: string; change?: string }
+  | { type: 'toast'; text: string; changes?: string[] }
 
 const notify = (text: string) => ({ type: 'notify', params: { text } }) as const
 
@@ -57,10 +64,11 @@ export const appMachine = setup({
   actions: {
     show: assign(({ event }) => (event.type === 'open' ? { boardId: event.id, naming: false } : {})),
     showAddress: assign(({ event }) => (event.type === 'openAddress' ? { boardId: boardId(event.uri), naming: false } : {})),
-    keepToast: assign(({ event }) => (event.type === 'toast' ? { toast: { text: event.text, change: event.change ?? null } } : {})),
+    keepToast: assign(({ event }) => (event.type === 'toast' ? { toast: { text: event.text, changes: event.changes ?? [] } } : {})),
     notify: raise((_, params: { text: string }) => ({ type: 'toast' as const, text: params.text })),
   },
-  actors: { listen, listBoards, openBoard, createBoard, archiveBoard, renameBoard, undoChange, copyText, whiteboard: whiteboardMachine },
+  actors: { listen, listBoards, openBoard, createBoard, archiveBoard, renameBoard, undoChange, copyText, whiteboard: whiteboardMachine,
+    agents: agentsMachine },
   guards: {
     showsChangedBoard: ({ context, event }) =>
       event.type === 'changed' && context.boardId != null && event.boards.includes(context.boardId),
@@ -79,8 +87,12 @@ export const appMachine = setup({
     picking: false,
     sidebar: true,
     naming: false,
+    connecting: false,
   }),
-  invoke: { src: 'listen', input: ({ context }) => ({ client: context.morgan.client }) },
+  invoke: [
+    { src: 'listen', input: ({ context }) => ({ client: context.morgan.client }) },
+    { id: 'agents', src: 'agents', input: ({ context }) => ({ morgan: context.morgan }) },
+  ],
   on: {
     changed: [
       { guard: 'showsChangedBoard', actions: [raise({ type: 'refresh' }), raise({ type: 'reloadBoard' })] },
@@ -91,6 +103,8 @@ export const appMachine = setup({
     newBoard: { actions: assign({ picking: true }) },
     cancelNew: { actions: assign({ picking: false }) },
     editTitle: { actions: assign({ naming: true }) },
+    connectAgent: { actions: assign({ connecting: true }) },
+    closeConnect: { actions: assign({ connecting: false }) },
   },
   states: {
     boards: {
@@ -163,6 +177,7 @@ export const appMachine = setup({
             rename: { target: 'renaming', actions: assign({ naming: false }) },
             undo: 'undoing',
             copyAddress: 'copying',
+            copyText: 'copying',
           },
         },
         creating: {
@@ -188,7 +203,7 @@ export const appMachine = setup({
             input: ({ context, event }) => ({ morgan: context.morgan, id: event.type === 'remove' ? event.id : '' }),
             onDone: {
               target: 'idle',
-              actions: raise(({ event }) => ({ type: 'toast', text: 'Quadro removido', change: event.output.change.id })),
+              actions: raise(({ event }) => ({ type: 'toast', text: 'Quadro removido', changes: [event.output.change.id] })),
             },
             onError: { target: 'idle', actions: [notify('Não consegui remover o quadro'), raise({ type: 'refresh' })] },
           },
@@ -208,7 +223,7 @@ export const appMachine = setup({
         undoing: {
           invoke: {
             src: 'undoChange',
-            input: ({ context }) => ({ morgan: context.morgan, change: context.toast?.change ?? '' }),
+            input: ({ context }) => ({ morgan: context.morgan, changes: context.toast?.changes ?? [] }),
             onDone: { target: 'idle', actions: raise({ type: 'dismissToast' }) },
             onError: { target: 'idle', actions: raise(({ event }) => ({ type: 'toast', text: message(event.error) })) },
           },
@@ -216,9 +231,11 @@ export const appMachine = setup({
         copying: {
           invoke: {
             src: 'copyText',
-            input: ({ context }) => ({ morgan: context.morgan, text: context.current?.board.address ?? '' }),
-            onDone: { target: 'idle', actions: notify('Endereço copiado') },
-            onError: { target: 'idle', actions: notify('Não consegui copiar o endereço') },
+            input: ({ context, event }) => (event.type === 'copyText'
+              ? { morgan: context.morgan, text: event.text, done: event.done }
+              : { morgan: context.morgan, text: context.current?.board.address ?? '', done: 'Endereço copiado' }),
+            onDone: { target: 'idle', actions: raise(({ event }) => ({ type: 'toast' as const, text: event.output })) },
+            onError: { target: 'idle', actions: notify('Não consegui copiar') },
           },
         },
       },

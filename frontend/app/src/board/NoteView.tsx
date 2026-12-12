@@ -11,6 +11,8 @@ export interface NoteProps {
   editing: string | null
   /** True for a new note that is not stored yet. */
   draft?: boolean
+  /** An agent wrote this note in a work still open. */
+  agent?: boolean
   measure: (element: HTMLElement | null) => (() => void) | undefined
   onType: (text: string) => void
   onFinish: () => void
@@ -60,7 +62,9 @@ const ResizeIcon = () => (
   </svg>
 )
 
-function NoteBox({ note, selected, editing, draft, measure, onType, onFinish }: NoteProps) {
+const AgentBadge = () => <span className="agent-badge"><i aria-hidden="true" />Agente editando</span>
+
+function NoteBox({ note, selected, editing, draft, agent, measure, onType, onFinish }: NoteProps) {
   const classes = ['note', selected ? 'selected' : '', editing == null ? '' : 'editing'].filter(Boolean).join(' ')
   const marks = draft === true ? { 'data-draft': '' } : { 'data-note': note.id }
   return (
@@ -69,6 +73,7 @@ function NoteBox({ note, selected, editing, draft, measure, onType, onFinish }: 
         {editing == null ? <Text text={note.text} /> : <Editor text={editing} onType={onType} onFinish={onFinish} />}
       </div>
       {selected && editing == null ? <Handles id={note.id} /> : null}
+      {agent === true ? <AgentBadge /> : null}
       {draft === true ? null : <span className="note-resize" data-resize={note.id} title="Redimensionar"><ResizeIcon /></span>}
     </div>
   )
@@ -80,4 +85,4 @@ const same = (a: NoteProps['note'], b: NoteProps['note']) =>
 /** Drawn again only when what it shows changes, so a board of a thousand notes pans smoothly. */
 export const NoteView = memo(NoteBox, (before, after) =>
   same(before.note, after.note) && before.selected === after.selected && before.editing === after.editing
-  && before.measure === after.measure && before.onType === after.onType && before.onFinish === after.onFinish)
+  && before.agent === after.agent && before.measure === after.measure && before.onType === after.onType && before.onFinish === after.onFinish)

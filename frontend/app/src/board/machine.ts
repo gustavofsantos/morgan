@@ -139,5 +139,5 @@ export const whiteboardMachine = setup({
 function notice(ctx: Ctx, output: Written) {
   const [write] = ctx.queue
   if (write?.op !== 'archive' || write.notice == null || output.change == null) return null
-  return { type: 'toast' as const, text: write.notice, change: output.change }
+  return { type: 'toast' as const, text: write.notice, changes: [output.change] }
 }

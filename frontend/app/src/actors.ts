@@ -10,8 +10,10 @@ export type Heard =
 
 export const listen = fromCallback<{ type: 'noop' }, { client: MorganClient }, Heard>(
   ({ sendBack, input }) => {
-    const stopSignals = input.client.subscribe((signal) =>
-      sendBack(signal.kind === 'event' ? { type: 'changed', boards: signal.event.boards } : { type: 'reconnected' }))
+    const stopSignals = input.client.subscribe((signal) => {
+      if (signal.kind === 'event') sendBack({ type: 'changed', boards: signal.event.boards })
+      if (signal.kind === 'reconnected') sendBack({ type: 'reconnected' })
+    })
     const stopOpen = input.client.onOpen((uri) => sendBack({ type: 'openAddress', uri }))
     return () => {
       stopSignals()
@@ -34,11 +36,15 @@ export const archiveBoard = fromPromise(({ input }: { input: { morgan: Morgan; i
 export const renameBoard = fromPromise(({ input }: { input: { morgan: Morgan; id: string; title: string } }) =>
   input.morgan.renameBoard(input.id, input.title))
 
-export const undoChange = fromPromise(({ input }: { input: { morgan: Morgan; change: string } }) =>
-  input.morgan.undo(input.change))
+/** One change is an Undo; an agent's whole work goes back as one Revert. */
+export const undoChange = fromPromise(({ input }: { input: { morgan: Morgan; changes: string[] } }) =>
+  (input.changes.length === 1 ? input.morgan.undo(input.changes[0]) : input.morgan.revert(input.changes)))
 
-export const copyText = fromPromise(({ input }: { input: { morgan: Morgan; text: string } }) =>
-  input.morgan.client.copyText(input.text))
+/** Copies, and answers with the notice to show. */
+export const copyText = fromPromise(async ({ input }: { input: { morgan: Morgan; text: string; done: string } }) => {
+  await input.morgan.client.copyText(input.text)
+  return input.done
+})
 
 /** The board id in a `morgan://board/<id>` address, if it is one. */
 export function boardId(uri: string): string | null {

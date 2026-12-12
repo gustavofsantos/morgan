@@ -83,7 +83,10 @@ function pointer(actor: WhiteboardActor) {
 }
 
 /** The whiteboard: an endless dotted wall of notes and lines, moved and zoomed by its camera. */
-export function Whiteboard({ actor }: { actor: WhiteboardActor }) {
+const NONE: ReadonlySet<string> = new Set()
+
+/** `agentNotes`: notes an agent is writing now, marked "Agente editando". */
+export function Whiteboard({ actor, agentNotes = NONE }: { actor: WhiteboardActor; agentNotes?: ReadonlySet<string> }) {
   const ctx = useSelector(actor, (state) => state.context)
   const { measure, viewport, onType, onFinish } = useHandlers(actor)
   const { camera, draft, gesture } = ctx
@@ -99,7 +102,7 @@ export function Whiteboard({ actor }: { actor: WhiteboardActor }) {
         {visibleNotes(ctx).map((note) => (
           <NoteView key={note.id} note={note} measure={measure} onType={onType} onFinish={onFinish}
             selected={ctx.selected?.kind === 'note' && ctx.selected.id === note.id}
-            editing={draft?.id === note.id ? draft.text : null} />
+            editing={draft?.id === note.id ? draft.text : null} agent={agentNotes.has(note.id)} />
         ))}
         {draft?.id === null ? (
           <NoteView draft selected note={{ id: 'draft', text: '', color: draft.color, x: draft.x, y: draft.y, ...NEW_NOTE }}

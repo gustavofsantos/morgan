@@ -3,11 +3,15 @@ import type { BoardContent } from '@morgan/protocol'
 import type { WhiteboardActor } from '../board/Whiteboard'
 import { Whiteboard } from '../board/Whiteboard'
 import { LinkIcon, SidebarIcon } from './icons'
+import { BusyDot } from './Sidebar'
 
 interface Props {
   content: BoardContent | null
   whiteboard: WhiteboardActor | undefined
   naming: boolean
+  /** Notes an agent is writing now, and whether one is writing on this board. */
+  agentNotes: ReadonlySet<string>
+  busy: boolean
   onToggleSidebar: () => void
   onEditTitle: () => void
   onRename: (title: string) => void
@@ -39,18 +43,19 @@ function Title({ title, naming, onEditTitle, onRename }: { title: string } & Pic
   )
 }
 
-export function BoardScreen({ content, whiteboard, naming, onToggleSidebar, onEditTitle, onRename, onCopyAddress }: Props) {
+export function BoardScreen({ content, whiteboard, naming, agentNotes, busy, onToggleSidebar, onEditTitle, onRename, onCopyAddress }: Props) {
   if (content == null) return null
   const { board } = content
   return (
     <main>
-      {board.layout === 'whiteboard' && whiteboard != null ? <Whiteboard actor={whiteboard} /> : null}
+      {board.layout === 'whiteboard' && whiteboard != null ? <Whiteboard actor={whiteboard} agentNotes={agentNotes} /> : null}
       {board.layout === 'taskboard' ? <p className="board-empty">O taskboard chega numa próxima versão.</p> : null}
       <div className="float pill title-pill">
         <button type="button" className="icon-button" aria-label="Mostrar ou esconder o menu" onClick={onToggleSidebar}>
           <SidebarIcon />
         </button>
         <Title key={`${board.id}${String(naming)}`} title={board.title} naming={naming} onEditTitle={onEditTitle} onRename={onRename} />
+        {busy ? <BusyDot /> : null}
         <button type="button" className="icon-button" aria-label="Copiar endereço" title="Copiar endereço" onClick={onCopyAddress}>
           <LinkIcon />
         </button>

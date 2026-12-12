@@ -142,3 +142,19 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 }
 .toast button:hover { background: rgba(255, 255, 255, .12); }
 .toast.plain { padding-right: 18px; }
+
+.busy-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #C2410C; flex: none; }
+.connect { z-index: 7; left: 50%; top: 80px; transform: translateX(-50%); width: 460px; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.connect h2 { margin: 0; font-size: 15px; }
+.connect p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--fg-muted); }
+.connect-item { display: flex; flex-direction: column; gap: 6px; }
+.connect-item b { font-size: 13px; }
+.connect-code { display: flex; align-items: flex-start; gap: 8px; }
+.connect-code pre {
+  flex: 1; margin: 0; padding: 8px 10px; border-radius: 10px; background: var(--surface-active); font-size: 12px;
+  white-space: pre-wrap; word-break: break-all;
+}
+.connect-code button {
+  border: 0; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600; background: transparent;
+  box-shadow: 0 0 0 1px var(--border); cursor: pointer;
+}
