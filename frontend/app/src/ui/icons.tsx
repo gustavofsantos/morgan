@@ -24,3 +24,5 @@ export const WhiteboardIcon = () => (
   <Line><rect x="2" y="2.5" width="12" height="11" rx="2.5" />{[dot(6, 6.5), dot(10, 6.5), dot(6, 10), dot(10, 10)]}</Line>
 )
 export const TaskboardIcon = () => <Line><rect x="2" y="2.5" width="12" height="11" rx="2.5" /><path d="M6 5v6M10 5v4" /></Line>
+export const NoteIcon = () => <Line><path d="M3.5 2.5h6l3 3v8h-9z" /><path d="M9.5 2.5v3h3" /></Line>
+export const CommandIcon = () => <Line><path d="M5 4.5 8.5 8 5 11.5M9 11.5h3" /></Line>

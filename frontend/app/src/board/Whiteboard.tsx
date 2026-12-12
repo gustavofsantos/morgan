@@ -86,7 +86,9 @@ function pointer(actor: WhiteboardActor) {
 const NONE: ReadonlySet<string> = new Set()
 
 /** `agentNotes`: notes an agent is writing now, marked "Agente editando". */
-export function Whiteboard({ actor, agentNotes = NONE }: { actor: WhiteboardActor; agentNotes?: ReadonlySet<string> }) {
+interface Props { actor: WhiteboardActor; agentNotes?: ReadonlySet<string>; onFind?: () => void }
+
+export function Whiteboard({ actor, agentNotes = NONE, onFind }: Props) {
   const ctx = useSelector(actor, (state) => state.context)
   const { measure, viewport, onType, onFinish } = useHandlers(actor)
   const { camera, draft, gesture } = ctx
@@ -102,7 +104,8 @@ export function Whiteboard({ actor, agentNotes = NONE }: { actor: WhiteboardActo
         {visibleNotes(ctx).map((note) => (
           <NoteView key={note.id} note={note} measure={measure} onType={onType} onFinish={onFinish}
             selected={ctx.selected?.kind === 'note' && ctx.selected.id === note.id}
-            editing={draft?.id === note.id ? draft.text : null} agent={agentNotes.has(note.id)} />
+            editing={draft?.id === note.id ? draft.text : null} agent={agentNotes.has(note.id)}
+            pulse={ctx.pulse === note.id} />
         ))}
         {draft?.id === null ? (
           <NoteView draft selected note={{ id: 'draft', text: '', color: draft.color, x: draft.x, y: draft.y, ...NEW_NOTE }}
@@ -114,7 +117,7 @@ export function Whiteboard({ actor, agentNotes = NONE }: { actor: WhiteboardActo
           onColor={(color) => actor.send({ type: 'color', color })} onRemove={() => actor.send({ type: 'remove' })} />
       )}
       {empty ? <p className="board-hint">Clique duas vezes para escrever uma nota.</p> : null}
-      <BoardActions zoom={camera.zoom} onZoomReset={() => actor.send({ type: 'zoomReset' })} onAddNote={() => actor.send({ type: 'addNote' })} />
+      <BoardActions zoom={camera.zoom} onZoomReset={() => actor.send({ type: 'zoomReset' })} onAddNote={() => actor.send({ type: 'addNote' })} onFind={onFind} />
     </div>
   )
 }

@@ -1,0 +1,53 @@
+import type { Morgan } from '@morgan/client'
+import type { Board, BoardContent, Layout } from '@morgan/protocol'
+
+import type { Heard } from './actors'
+import type { FinderOut } from './finder/machine'
+
+/** How long a notice, and its Undo, stays on screen. */
+export const TOAST_MS = 8000
+
+/** A notice; `changes` are what its Desfazer takes back, none for a plain notice. */
+export interface Toast { text: string; changes: string[] }
+
+export interface AppContext {
+  morgan: Morgan
+  boards: Board[]
+  loaded: boolean
+  /** The board on screen, by id; its content arrives in `current`. */
+  boardId: string | null
+  current: BoardContent | null
+  toast: Toast | null
+  picking: boolean
+  sidebar: boolean
+  /** A new board's title starts in edit mode. */
+  naming: boolean
+  /** The "Conectar um agente" panel is open. */
+  connecting: boolean
+  /** A note to take the camera to when the board opens, chosen in ⌘K. */
+  focus: string | null
+}
+
+export type AppEvent =
+  | Heard
+  | { type: 'home' }
+  | { type: 'open'; id: string; note?: string }
+  | { type: 'navigate'; board: string | null; note: string | null }
+  | { type: 'find' }
+  | FinderOut
+  | { type: 'newBoard' }
+  | { type: 'cancelNew' }
+  | { type: 'create'; layout: Layout }
+  | { type: 'remove'; id: string }
+  | { type: 'rename'; title: string }
+  | { type: 'editTitle' }
+  | { type: 'undo' }
+  | { type: 'copyAddress' }
+  | { type: 'copyText'; text: string; done: string }
+  | { type: 'connectAgent' }
+  | { type: 'closeConnect' }
+  | { type: 'dismissToast' }
+  | { type: 'toggleSidebar' }
+  | { type: 'refresh' }
+  | { type: 'reloadBoard' }
+  | { type: 'toast'; text: string; changes?: string[] }

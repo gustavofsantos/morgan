@@ -4,6 +4,8 @@ import { useMachine, useSelector } from '@xstate/react'
 import type { AgentsActor } from './agents/machine'
 import { busyBoards, editingNotes } from './agents/works'
 import type { WhiteboardActor } from './board/Whiteboard'
+import { Finder } from './finder/Finder'
+import type { FinderActor } from './finder/machine'
 import { appMachine } from './machine'
 import { BoardScreen } from './ui/BoardScreen'
 import { Chooser } from './ui/Chooser'
@@ -35,25 +37,27 @@ export function App({ client }: { client: MorganClient }) {
       )}
       {ownActions ? null : (
         <div className="float pill actions">
-          <button type="button" className="icon-button" aria-label="Achar ou executar" disabled><SearchIcon /></button>
+          <button type="button" className="icon-button" aria-label="Achar ou executar" title="Achar ou executar (⌘K)" onClick={() => send({ type: 'find' })}><SearchIcon /></button>
           <button type="button" className="primary" onClick={() => send({ type: 'newBoard' })}>+ Novo quadro</button>
         </div>
       )}
       {sidebar ? (
         <Sidebar boards={boards} current={boardId} busy={busy} onHome={() => send({ type: 'home' })}
           onOpen={(id) => send({ type: 'open', id })} onNew={() => send({ type: 'newBoard' })}
-          onConnect={() => send({ type: 'connectAgent' })} />
+          onConnect={() => send({ type: 'connectAgent' })} onFind={() => send({ type: 'find' })} />
       ) : null}
       {onBoard ? (
         <BoardScreen content={current} whiteboard={whiteboard} naming={naming}
           agentNotes={editingNotes(tracking)} busy={boardId != null && busy.has(boardId)}
           onToggleSidebar={() => send({ type: 'toggleSidebar' })} onEditTitle={() => send({ type: 'editTitle' })}
-          onRename={(title) => send({ type: 'rename', title })} onCopyAddress={() => send({ type: 'copyAddress' })} />
+          onRename={(title) => send({ type: 'rename', title })} onCopyAddress={() => send({ type: 'copyAddress' })}
+          onFind={() => send({ type: 'find' })} />
       ) : (
         <Home boards={boards} loaded={loaded} wide={!sidebar} busy={busy}
           onOpen={(id) => send({ type: 'open', id })} onRemove={(id) => send({ type: 'remove', id })} />
       )}
       {picking ? <Chooser onPick={(layout) => send({ type: 'create', layout })} onCancel={() => send({ type: 'cancelNew' })} /> : null}
+      {state.matches({ finder: 'open' }) ? <Finder actor={state.children.finder as FinderActor} /> : null}
       {connecting ? (
         <Connect onClose={() => send({ type: 'closeConnect' })}
           onCopy={(text) => send({ type: 'copyText', text, done: 'Comando copiado' })} />

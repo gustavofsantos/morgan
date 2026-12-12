@@ -6,7 +6,17 @@ import type { Camera, Size, WhiteboardContext, WhiteboardEvent } from './types'
 import type { Written } from './writes'
 import { failed, runWrite, written } from './writes'
 
-export interface WhiteboardInput { morgan: Morgan; boardId: string; viewport: Size; camera: Camera | null }
+export interface WhiteboardInput {
+  morgan: Morgan
+  boardId: string
+  viewport: Size
+  camera: Camera | null
+  /** A note to go to as soon as the board opens. */
+  focus?: string | null
+}
+
+/** How long a note found by a search pulses. */
+export const PULSE_MS = 2000
 
 type Ctx = WhiteboardContext
 const cameraKey = (board: string) => `morgan.camera.${board}`
@@ -66,6 +76,8 @@ export const whiteboardMachine = setup({
     queue: [],
     ids: {},
     clip: null,
+    focus: input.focus ?? null,
+    pulse: null,
   }),
   states: {
     wall: {
@@ -97,6 +109,13 @@ export const whiteboardMachine = setup({
         wheel: { actions: ['reduce', 'saveCamera'] },
         zoom: { actions: ['reduce', 'saveCamera'] },
         zoomReset: { actions: ['reduce', 'saveCamera'] },
+      },
+    },
+    pulse: {
+      initial: 'off',
+      states: {
+        off: { always: { guard: ({ context }) => context.pulse != null, target: 'on' } },
+        on: { after: { [PULSE_MS]: { target: 'off', actions: assign({ pulse: null }) } } },
       },
     },
     writes: {

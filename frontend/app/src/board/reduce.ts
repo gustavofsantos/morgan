@@ -4,6 +4,7 @@ import { addNote, color, copy, editNote, editSelected, finishDraft, paste, remov
 import {
   doubleEmpty, move, pressEmpty, pressHandle, pressNote, pressResize, release, wheel, zoomBy, zoomReset,
 } from './pointer'
+import { arrive } from './focus'
 import type { WhiteboardContext, WhiteboardEvent } from './types'
 import { undo } from './writes'
 
@@ -12,7 +13,10 @@ type Table = { [K in WhiteboardEvent['type']]?: (ctx: Ctx, event: Extract<Whiteb
 
 /** What each event does to the board, as pure functions of the context. */
 const table: Table = {
-  content: (ctx, event) => withContent(ctx, event.content),
+  content: (ctx, event) => {
+    const next = { ...ctx, ...withContent(ctx, event.content) }
+    return { ...next, ...arrive(next, ctx.focus) }
+  },
   resized: (_, event) => ({ viewport: event.size }),
   measured: (ctx, event) => ({ heights: { ...ctx.heights, ...event.heights } }),
   pressEmpty,

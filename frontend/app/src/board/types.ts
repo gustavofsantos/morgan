@@ -56,6 +56,10 @@ export interface WhiteboardContext {
   queue: Write[]
   ids: Record<string, string>
   clip: Clip | null
+  /** A note to go to once the board's content has it, from a search. */
+  focus: string | null
+  /** The note that pulses for 2 s after a search took the camera to it. */
+  pulse: string | null
 }
 
 export type WhiteboardEvent =

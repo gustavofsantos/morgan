@@ -13,6 +13,8 @@ export interface NoteProps {
   draft?: boolean
   /** An agent wrote this note in a work still open. */
   agent?: boolean
+  /** A search just brought the camera here. */
+  pulse?: boolean
   measure: (element: HTMLElement | null) => (() => void) | undefined
   onType: (text: string) => void
   onFinish: () => void
@@ -64,8 +66,8 @@ const ResizeIcon = () => (
 
 const AgentBadge = () => <span className="agent-badge"><i aria-hidden="true" />Agente editando</span>
 
-function NoteBox({ note, selected, editing, draft, agent, measure, onType, onFinish }: NoteProps) {
-  const classes = ['note', selected ? 'selected' : '', editing == null ? '' : 'editing'].filter(Boolean).join(' ')
+function NoteBox({ note, selected, editing, draft, agent, pulse, measure, onType, onFinish }: NoteProps) {
+  const classes = ['note', selected ? 'selected' : '', editing == null ? '' : 'editing', pulse === true ? 'pulse' : ''].filter(Boolean).join(' ')
   const marks = draft === true ? { 'data-draft': '' } : { 'data-note': note.id }
   return (
     <div {...marks} ref={measure} className={classes} style={{ left: note.x, top: note.y, width: note.w, background: fillOf(note.color) }}>
@@ -85,4 +87,4 @@ const same = (a: NoteProps['note'], b: NoteProps['note']) =>
 /** Drawn again only when what it shows changes, so a board of a thousand notes pans smoothly. */
 export const NoteView = memo(NoteBox, (before, after) =>
   same(before.note, after.note) && before.selected === after.selected && before.editing === after.editing
-  && before.agent === after.agent && before.measure === after.measure && before.onType === after.onType && before.onFinish === after.onFinish)
+  && before.agent === after.agent && before.pulse === after.pulse && before.measure === after.measure && before.onType === after.onType && before.onFinish === after.onFinish)

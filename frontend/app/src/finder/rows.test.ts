@@ -1,0 +1,83 @@
+import type { Board, Note, SearchResults } from '@morgan/protocol'
+import { describe, expect, it } from 'vitest'
+
+import { find, marks, noteTitle, request, rowsOf, words } from './rows'
+
+const board = (id: string, title: string, layout: Board['layout'] = 'whiteboard'): Board =>
+  ({ id, address: `morgan://board/${id}`, title, layout, columns: [], createdAt: 1, openedAt: null, archivedAt: null })
+
+const note = (id: string, boardId: string, text: string): Note => ({
+  id, address: `morgan://note/${id}`, boardId, text, color: 'yellow', author: { kind: 'person' }, x: 0, y: 0, w: 260, h: 64,
+  z: 1, column: null, order: null, originBoardId: null, archivedAt: null,
+})
+
+const plano = board('p', 'Plano')
+const boards = [plano, board('t', 'Tarefas', 'taskboard'), board('r', 'Retro'), board('x', 'Extra'), board('y', 'Mais um')]
+const titles = (found: ReturnType<typeof find>) => found?.groups.map((group) => [group.name, group.rows.map((row) => row.title)])
+
+describe('⌘K rows', () => {
+  it('marks what matched, accents and case aside', () => {
+    expect(marks('Política de devoluções', words('POLITICA devol'))).toEqual([[0, 8], [12, 17]])
+    expect(marks('Plano', words('xyz'))).toEqual([])
+  })
+
+  it('reads a note as its first line and a piece of the rest', () => {
+    expect(noteTitle({ text: 'Só uma linha' })).toBe('Só uma linha')
+    expect(noteTitle({ text: 'Política\nPrazo de 30 dias\ncorridos' })).toBe('Política · Prazo de 30 dias corridos')
+    expect(noteTitle({ text: `Longa\n${'a'.repeat(60)}` })).toBe(`Longa · ${'a'.repeat(48)}…`)
+  })
+
+  it('shows recent boards and three commands when empty', () => {
+    expect(titles(find('', null, { boards, here: { board: null } }))).toEqual([
+      ['Recentes', ['Plano', 'Tarefas', 'Retro']],
+      ['Comandos', ['Novo quadro whiteboard', 'Novo quadro taskboard']],
+    ])
+    const onBoard = find(' ', null, { boards: [], here: { board: plano } })
+    expect(titles(onBoard)).toEqual([['Comandos', ['Novo quadro whiteboard', 'Novo quadro taskboard', 'Nova nota neste quadro']]])
+  })
+
+  it('shows only commands after >', () => {
+    const here = { board: board('t', 'Tarefas', 'taskboard') }
+    expect(titles(find('> ', null, { boards, here }))).toEqual([
+      ['Comandos', ['Novo quadro whiteboard', 'Novo quadro taskboard', 'Ir para o Início']],
+    ])
+    expect(titles(find('>tASK', null, { boards, here }))).toEqual([['Comandos', ['Novo quadro taskboard']]])
+    expect(find('>zz', null, { boards, here })?.nothing).toBe('Nenhum comando para “zz”.')
+  })
+
+  it('waits for the search, then groups this board first', () => {
+    expect(find('pol', null, { boards, here: { board: null } })).toBeNull()
+    const found: SearchResults = {
+      boards: [board('a', 'Política A'), board('b', 'Política B'), board('c', 'Política C'), board('d', 'Política D')],
+      notes: [
+        { note: note('1', 'p', 'Política aqui'), boardTitle: 'Plano' },
+        { note: note('2', 'r', 'Política lá'), boardTitle: 'Retro' },
+      ],
+    }
+    const here = find('pol', found, { boards, here: { board: plano } })
+    expect(titles(here)).toEqual([
+      ['Neste quadro', ['Política aqui']],
+      ['Quadros', ['Política A', 'Política B', 'Política C']],
+      ['Notas', ['Política lá']],
+    ])
+    expect(rowsOf(here!).at(-1)?.detail).toBe('em Retro')
+    expect(rowsOf(here!)[0].detail).toBeNull()
+  })
+
+  it('offers a note with the text when nothing matches on a whiteboard', () => {
+    const none = { boards: [], notes: [] }
+    const onBoard = find('xyzzy', none, { boards, here: { board: plano } })
+    expect(onBoard?.nothing).toBe('Nada para “xyzzy”.')
+    expect(rowsOf(onBoard!).map((row) => row.action)).toEqual([{ kind: 'write', text: 'xyzzy' }])
+    expect(find('xyzzy', none, { boards, here: { board: null } })).toEqual({ groups: [], nothing: 'Nada para “xyzzy”.' })
+  })
+
+  it('turns a row into what the app or the board does', () => {
+    expect(request({ kind: 'board', id: 'p' })).toEqual({ to: 'app', event: { type: 'open', id: 'p' } })
+    expect(request({ kind: 'note', board: 'p', note: 'n' })).toEqual({ to: 'app', event: { type: 'open', id: 'p', note: 'n' } })
+    expect(request({ kind: 'create', layout: 'taskboard' })).toEqual({ to: 'app', event: { type: 'create', layout: 'taskboard' } })
+    expect(request({ kind: 'home' })).toEqual({ to: 'app', event: { type: 'home' } })
+    expect(request({ kind: 'addNote' })).toEqual({ to: 'board', event: { type: 'addNote' } })
+    expect(request({ kind: 'write', text: 'oi' })).toEqual({ to: 'board', event: { type: 'paste', text: 'oi' } })
+  })
+})

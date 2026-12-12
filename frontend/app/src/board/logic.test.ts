@@ -24,7 +24,7 @@ function context(fields: Partial<WhiteboardContext> = {}): WhiteboardContext {
     morgan: new Morgan(createMemoryClient()), boardId: 'b', board: null, notes: {}, lines: [], pending: {},
     camera: { x: 0, y: 0, zoom: 1 }, placed: true, viewport: { w: 1000, h: 800 }, heights: {}, selected: null,
     draft: null, lastColor: 'yellow', gesture: null, space: false, pointer: { x: 0, y: 0 }, undo: [], redo: [],
-    queue: [], ids: {}, clip: null, ...fields,
+    queue: [], ids: {}, clip: null, focus: null, pulse: null, ...fields,
   }
 }
 
@@ -188,5 +188,18 @@ describe('board reducers', () => {
     ctx = step(ctx, { type: 'resized', size: { w: 400, h: 300 } })
     ctx = step(ctx, { type: 'measured', heights: { a: 90 } })
     expect([ctx.viewport, ctx.heights]).toEqual([{ w: 400, h: 300 }, { a: 90 }])
+  })
+})
+
+describe('focus', () => {
+  it('waits for the note, then centres it, selects it and pulses', () => {
+    const missing = reduce(context({ focus: 'gone' }), { type: 'content', content: { board: { id: 'b' } as never, notes: [], lines: [] } })
+    expect(missing.focus).toBe('gone')
+    const ctx = context({ focus: 'n', placed: false, camera: { x: 0, y: 0, zoom: 1 } })
+    const next = reduce(ctx, { type: 'content', content: { board: { id: 'b' } as never, notes: [note('n', { x: 100, y: 100 })], lines: [] } })
+    expect(next.camera).toEqual({ zoom: 1, x: 500 - 230, y: 400 - 132 })
+    expect(next.selected).toEqual({ kind: 'note', id: 'n' })
+    expect(next.pulse).toBe('n')
+    expect(next.focus).toBeNull()
   })
 })

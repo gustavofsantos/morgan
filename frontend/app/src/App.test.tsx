@@ -10,6 +10,7 @@ import { TOAST_MS } from './machine'
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+  globalThis.history.replaceState(null, '', '/')
 })
 
 function cards() {
@@ -222,5 +223,86 @@ describe('Agentes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Conectar um agente' }))
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('⌘K', () => {
+  const finder = () => screen.getByRole('dialog', { name: 'Achar ou executar' })
+  const input = () => within(finder()).getByRole('textbox', { name: 'Achar ou executar' })
+  const press = (key: string) => fireEvent.keyDown(input(), { key })
+  const options = () => within(finder()).queryAllByRole('option').map((option) => option.querySelector('.find-title')?.textContent)
+
+  async function seeded() {
+    const client = await start([{ title: 'Lançamento' }, { title: 'Retro' }])
+    const boards = (await client.request({ cmd: 'listBoards' })) as Board[]
+    const launch = boards.find((board) => board.title === 'Lançamento')!
+    const retro = boards.find((board) => board.title === 'Retro')!
+    await client.request({ cmd: 'createNote', args: { board: launch.id, note: { text: 'Política de devoluções\nPrazo de 30 dias', x: 2000, y: 1500 } } })
+    await client.request({ cmd: 'createNote', args: { board: retro.id, note: { text: 'Comparar devoluções', x: 0, y: 0 } } })
+    await waitFor(() => expect(cards()).toHaveLength(2))
+    return { client, launch, retro }
+  }
+
+  it('opens with ⌘K, shows recent boards and commands, and closes with Esc', async () => {
+    await seeded()
+    fireEvent.keyDown(globalThis.window, { key: 'k', metaKey: true })
+    expect(options()).toEqual(['Retro', 'Lançamento', 'Novo quadro whiteboard', 'Novo quadro taskboard'])
+    press('Escape')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getAllByRole('button', { name: /Achar ou executar/ })[0])
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    fireEvent.keyDown(globalThis.window, { key: 'k', ctrlKey: true })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('finds a note in another board and takes the camera to it', async () => {
+    const { launch } = await seeded()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Achar ou executar' })[0])
+    fireEvent.change(input(), { target: { value: 'devol' } })
+    await waitFor(() => expect(options()).toEqual(['Comparar devoluções', 'Política de devoluções · Prazo de 30 dias']))
+    expect(within(finder()).getAllByText('devol', { selector: 'mark' })).toHaveLength(2)
+    press('ArrowUp')
+    expect(within(finder()).getAllByRole('option', { selected: true })[0].textContent).toContain('Política')
+    press('Enter')
+    expect(await screen.findByRole('button', { name: 'Renomear o quadro' })).toHaveProperty('textContent', 'Lançamento')
+    await waitFor(() => expect(document.querySelector('.note.pulse.selected')?.textContent).toContain('Política'))
+    expect(globalThis.location.hash).toMatch(new RegExp(`^#/board/${launch.id}/note/`))
+  })
+
+  it('goes back with Voltar to where it was', async () => {
+    await seeded()
+    fireEvent.click(await screen.findByRole('button', { name: 'Retro' }))
+    await screen.findByRole('button', { name: 'Renomear o quadro' })
+    fireEvent.click(screen.getByRole('button', { name: 'Início' }))
+    await screen.findAllByText(/Whiteboard ·/)
+    act(() => {
+      globalThis.history.back()
+    })
+    expect(await screen.findByRole('button', { name: 'Renomear o quadro' })).toHaveProperty('textContent', 'Retro')
+    act(() => {
+      globalThis.history.back()
+    })
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Renomear o quadro' })).toBeNull())
+  })
+
+  it('offers a note with the text when nothing matches on a whiteboard', async () => {
+    await seeded()
+    fireEvent.click(await screen.findByRole('button', { name: 'Retro' }))
+    await screen.findByRole('button', { name: 'Renomear o quadro' })
+    fireEvent.keyDown(globalThis.window, { key: 'k', metaKey: true })
+    fireEvent.change(input(), { target: { value: 'xyzzy' } })
+    expect(await within(finder()).findByText('Nada para “xyzzy”.')).toBeTruthy()
+    fireEvent.click(within(finder()).getByRole('option', { name: /Criar uma nota/ }))
+    expect(await screen.findByText('xyzzy')).toBeTruthy()
+  })
+
+  it('runs a command after >', async () => {
+    await seeded()
+    fireEvent.keyDown(globalThis.window, { key: 'k', metaKey: true })
+    fireEvent.change(input(), { target: { value: '>task' } })
+    expect(options()).toEqual(['Novo quadro taskboard'])
+    press('Enter')
+    expect(await screen.findByLabelText('Nome do quadro')).toBeTruthy()
+    expect(screen.getByText('O taskboard chega numa próxima versão.')).toBeTruthy()
   })
 })

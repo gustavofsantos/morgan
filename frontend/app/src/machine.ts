@@ -1,57 +1,20 @@
 import type { MorganClient } from '@morgan/client'
 import { Morgan } from '@morgan/client'
-import type { Board, BoardContent, Layout } from '@morgan/protocol'
-import { assign, raise, sendTo, setup } from 'xstate'
+import { assign, enqueueActions, raise, sendTo, setup } from 'xstate'
 
-import type { Heard } from './actors'
 import { agentsMachine } from './agents/machine'
 import { savedCamera, whiteboardMachine } from './board/machine'
 import {
   archiveBoard, boardId, copyText, createBoard, listBoards, listen, message, openBoard, renameBoard, undoChange,
 } from './actors'
+import type { AppContext, AppEvent } from './appTypes'
+import { TOAST_MS } from './appTypes'
+import { finderMachine } from './finder/machine'
+import { request } from './finder/rows'
+import { followHistory, hotkeys, remember } from './navigation'
 
-/** How long a notice, and its Undo, stays on screen. */
-export const TOAST_MS = 8000
-
-/** A notice; `changes` are what its Desfazer takes back, none for a plain notice. */
-export interface Toast { text: string; changes: string[] }
-
-export interface AppContext {
-  morgan: Morgan
-  boards: Board[]
-  loaded: boolean
-  /** The board on screen, by id; its content arrives in `current`. */
-  boardId: string | null
-  current: BoardContent | null
-  toast: Toast | null
-  picking: boolean
-  sidebar: boolean
-  /** A new board's title starts in edit mode. */
-  naming: boolean
-  /** The "Conectar um agente" panel is open. */
-  connecting: boolean
-}
-
-export type AppEvent =
-  | Heard
-  | { type: 'home' }
-  | { type: 'open'; id: string }
-  | { type: 'newBoard' }
-  | { type: 'cancelNew' }
-  | { type: 'create'; layout: Layout }
-  | { type: 'remove'; id: string }
-  | { type: 'rename'; title: string }
-  | { type: 'editTitle' }
-  | { type: 'undo' }
-  | { type: 'copyAddress' }
-  | { type: 'copyText'; text: string; done: string }
-  | { type: 'connectAgent' }
-  | { type: 'closeConnect' }
-  | { type: 'dismissToast' }
-  | { type: 'toggleSidebar' }
-  | { type: 'refresh' }
-  | { type: 'reloadBoard' }
-  | { type: 'toast'; text: string; changes?: string[] }
+export type { AppContext, AppEvent, Toast } from './appTypes'
+export { TOAST_MS } from './appTypes'
 
 const notify = (text: string) => ({ type: 'notify', params: { text } }) as const
 
@@ -62,13 +25,21 @@ export const appMachine = setup({
     input: {} as { client: MorganClient },
   },
   actions: {
-    show: assign(({ event }) => (event.type === 'open' ? { boardId: event.id, naming: false } : {})),
-    showAddress: assign(({ event }) => (event.type === 'openAddress' ? { boardId: boardId(event.uri), naming: false } : {})),
+    show: assign(({ event }) => (event.type === 'open' ? { boardId: event.id, naming: false, focus: event.note ?? null } : {})),
+    showAddress: assign(({ event }) => (event.type === 'openAddress' ? { boardId: boardId(event.uri), naming: false, focus: null } : {})),
+    remember: ({ context }) => remember({ board: context.boardId, note: context.focus }),
+    /** Does what the row chosen in ⌘K says. */
+    follow: enqueueActions(({ event, enqueue }) => {
+      if (event.type !== 'found') return
+      const ask = request(event.action)
+      if (ask.to === 'board') enqueue.sendTo('whiteboard', ask.event)
+      else enqueue.raise(ask.event)
+    }),
     keepToast: assign(({ event }) => (event.type === 'toast' ? { toast: { text: event.text, changes: event.changes ?? [] } } : {})),
     notify: raise((_, params: { text: string }) => ({ type: 'toast' as const, text: params.text })),
   },
   actors: { listen, listBoards, openBoard, createBoard, archiveBoard, renameBoard, undoChange, copyText, whiteboard: whiteboardMachine,
-    agents: agentsMachine },
+    agents: agentsMachine, finder: finderMachine, followHistory, hotkeys },
   guards: {
     showsChangedBoard: ({ context, event }) =>
       event.type === 'changed' && context.boardId != null && event.boards.includes(context.boardId),
@@ -88,10 +59,13 @@ export const appMachine = setup({
     sidebar: true,
     naming: false,
     connecting: false,
+    focus: null,
   }),
   invoke: [
     { src: 'listen', input: ({ context }) => ({ client: context.morgan.client }) },
     { id: 'agents', src: 'agents', input: ({ context }) => ({ morgan: context.morgan }) },
+    { src: 'followHistory' },
+    { src: 'hotkeys' },
   ],
   on: {
     changed: [
@@ -105,6 +79,10 @@ export const appMachine = setup({
     editTitle: { actions: assign({ naming: true }) },
     connectAgent: { actions: assign({ connecting: true }) },
     closeConnect: { actions: assign({ connecting: false }) },
+    navigate: [
+      { guard: ({ event }) => event.board == null, actions: raise({ type: 'home' }) },
+      { actions: raise(({ event }) => ({ type: 'open' as const, id: event.board ?? '', note: event.note ?? undefined })) },
+    ],
   },
   states: {
     boards: {
@@ -127,11 +105,12 @@ export const appMachine = setup({
       on: { home: '.home' },
       states: {
         home: {
-          entry: assign({ boardId: null, current: null, naming: false }),
+          entry: [assign({ boardId: null, current: null, naming: false, focus: null }), 'remember'],
           on: { open: { target: 'board', actions: 'show' }, openAddress: { guard: 'isBoardAddress', target: 'board', actions: 'showAddress' } },
         },
         board: {
           initial: 'loading',
+          entry: 'remember',
           invoke: {
             id: 'whiteboard',
             src: 'whiteboard',
@@ -140,6 +119,7 @@ export const appMachine = setup({
               boardId: context.boardId ?? '',
               viewport: { w: globalThis.innerWidth, h: globalThis.innerHeight },
               camera: savedCamera(context.boardId ?? ''),
+              focus: context.focus,
             }),
           },
           on: {
@@ -237,6 +217,20 @@ export const appMachine = setup({
             onDone: { target: 'idle', actions: raise(({ event }) => ({ type: 'toast' as const, text: event.output })) },
             onError: { target: 'idle', actions: notify('Não consegui copiar') },
           },
+        },
+      },
+    },
+    finder: {
+      initial: 'closed',
+      states: {
+        closed: { on: { find: 'open' } },
+        open: {
+          invoke: {
+            id: 'finder',
+            src: 'finder',
+            input: ({ context }) => ({ morgan: context.morgan, boards: context.boards, here: { board: context.current?.board ?? null } }),
+          },
+          on: { find: 'closed', closeFind: 'closed', found: { target: 'closed', actions: 'follow' } },
         },
       },
     },

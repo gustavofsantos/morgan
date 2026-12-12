@@ -16,6 +16,7 @@ interface Props {
   onEditTitle: () => void
   onRename: (title: string) => void
   onCopyAddress: () => void
+  onFind: () => void
 }
 
 function Title({ title, naming, onEditTitle, onRename }: { title: string } & Pick<Props, 'naming' | 'onEditTitle' | 'onRename'>) {
@@ -43,12 +44,13 @@ function Title({ title, naming, onEditTitle, onRename }: { title: string } & Pic
   )
 }
 
-export function BoardScreen({ content, whiteboard, naming, agentNotes, busy, onToggleSidebar, onEditTitle, onRename, onCopyAddress }: Props) {
+export function BoardScreen(props: Props) {
+  const { content, whiteboard, naming, agentNotes, busy, onToggleSidebar, onEditTitle, onRename, onCopyAddress, onFind } = props
   if (content == null) return null
   const { board } = content
   return (
     <main>
-      {board.layout === 'whiteboard' && whiteboard != null ? <Whiteboard actor={whiteboard} agentNotes={agentNotes} /> : null}
+      {board.layout === 'whiteboard' && whiteboard != null ? <Whiteboard actor={whiteboard} agentNotes={agentNotes} onFind={onFind} /> : null}
       {board.layout === 'taskboard' ? <p className="board-empty">O taskboard chega numa próxima versão.</p> : null}
       <div className="float pill title-pill">
         <button type="button" className="icon-button" aria-label="Mostrar ou esconder o menu" onClick={onToggleSidebar}>
