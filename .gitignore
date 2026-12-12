@@ -10,3 +10,6 @@ coverage/
 .codex/
 .aws/
 .playwright-mcp/
+crates/morgan/
+test-results/
+ui/
