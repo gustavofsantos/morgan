@@ -48,8 +48,8 @@ pub(crate) struct Leases {
 pub(crate) enum Right {
     /// The person: anything.
     Any,
-    /// An agent with a token: the token's board.
-    Board { work: String, board: String },
+    /// An agent with a token: the token's board, and the taskboard a note is sent to.
+    Board { work: String, boards: Vec<String> },
     /// An agent without a token: only a new board.
     NewBoardOnly,
 }
@@ -67,9 +67,12 @@ impl Right {
     pub fn allows(&self, record: RecordRef<'_>, creates: bool) -> Result<(), CoreError> {
         match self {
             Self::Any => Ok(()),
-            Self::Board { board, .. } if board == record.board => Ok(()),
-            Self::Board { board, .. } => Err(CoreError::invalid(format!(
-                "este token é do quadro morgan://board/{board}; para escrever em outro quadro, {ASK}"
+            Self::Board { boards, .. } if boards.iter().any(|board| board == record.board) => {
+                Ok(())
+            }
+            Self::Board { boards, .. } => Err(CoreError::invalid(format!(
+                "este token é do quadro morgan://board/{}; para escrever em outro quadro, {ASK}",
+                boards.first().map(String::as_str).unwrap_or_default()
             ))),
             Self::NewBoardOnly if creates && record.kind == RecordKind::Board => Ok(()),
             Self::NewBoardOnly => Err(CoreError::invalid(format!(
@@ -116,8 +119,26 @@ impl Leases {
         lease.expires_at = at + TOKEN_TTL;
         Ok(Right::Board {
             work: lease.work.clone(),
-            board: board.clone(),
+            boards: vec![board.clone()],
         })
+    }
+
+    /// Lets `right` also write to `board`, unless another agent holds that board's token.
+    fn widen(&self, ctx: &Ctx, right: Right, board: &str) -> Result<Right, CoreError> {
+        let Right::Board { work, mut boards } = right else {
+            return Ok(right);
+        };
+        let key = (ctx.workspace.clone(), board.to_owned());
+        if let Some(lease) = self.by_board.get(&key)
+            && lease.connection != ctx.connection
+        {
+            return Err(CoreError::Locked(format!(
+                "{} está escrevendo no quadro de destino; tente de novo quando terminar",
+                holder_name(&lease.holder)
+            )));
+        }
+        boards.push(board.to_owned());
+        Ok(Right::Board { work, boards })
     }
 }
 
@@ -126,6 +147,11 @@ impl Core {
     pub(crate) fn right(&mut self, ctx: &Ctx, at: Millis) -> Result<Right, CoreError> {
         self.expire_tokens_at(at);
         self.leases.right(ctx, at)
+    }
+
+    /// Lets an agent writing with a token also write to `board`, the taskboard it sends a note to.
+    pub(crate) fn widen(&self, ctx: &Ctx, right: Right, board: &str) -> Result<Right, CoreError> {
+        self.leases.widen(ctx, right, board)
     }
 
     fn ended(&self, works: Vec<Work>) {

@@ -49,6 +49,8 @@ pub struct NoteInit {
     pub y: f64,
     pub w: Option<f64>,
     pub h: Option<f64>,
+    /// On a taskboard, the column's id; the first column when absent. A new card goes to the top.
+    pub column: Option<String>,
 }
 
 /// The fields of a note to change; absent fields stay.
@@ -91,6 +93,23 @@ pub enum Command {
         board: String,
         from: String,
         to: String,
+    },
+    /// → `Written<Note>`: moves a card of a taskboard to `column`, at `index` among that
+    /// column's other cards (0 is the top, the default).
+    MoveNote {
+        note: String,
+        column: String,
+        #[serde(default)]
+        index: Option<u32>,
+    },
+    /// → `Written<Note>`: takes a note off its whiteboard and puts it at the top of the taskboard
+    /// `board`'s first column, in one change. Its lines are archived; Undo brings all back.
+    SendNote { note: String, board: String },
+    /// → `Written<Board>`.
+    RenameColumn {
+        board: String,
+        column: String,
+        name: String,
     },
     /// → `Written<Item>`: archives a board, a note or a line.
     Archive { uri: String },

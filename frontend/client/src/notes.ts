@@ -1,26 +1,30 @@
 import type { Author, Board, Item, Line, Note, NoteInit, NotePatch } from '@morgan/protocol'
 
+import { placeNew } from './cards'
 import { MorganError } from './client'
 import {
   NOTE_HEIGHT, NOTE_WIDTH, checkPosition, checkSize, checkText, defaultColor,
 } from './rules'
 import type { Kind, Store, Stored } from './store'
+import { liveNotes } from './store'
 
 type StoredNote = Note & Stored
 type StoredLine = Line & Stored
 
 /** Notes, lines and archiving in the in-memory client, by the Rust core's rules. */
 export function createNote(store: Store, author: Author, args: { board: string; note: NoteInit }) {
-  store.live('board', args.board, 'O quadro')
+  const board = store.live('board', args.board, 'O quadro') as Board & Stored
   const init = args.note
-  const top = liveNotes(store, args.board).reduce((max, note) => Math.max(max, note.z), 0)
+  const notes = liveNotes(store, args.board)
+  const top = notes.reduce((max, note) => Math.max(max, note.z), 0)
+  const place = placeNew(board, notes, init.column)
   const id = crypto.randomUUID()
   const note: StoredNote = {
     id, address: `morgan://note/${id}`, boardId: args.board, text: checkText(init.text),
     color: init.color ?? defaultColor(author), author,
     x: checkPosition(init.x), y: checkPosition(init.y),
     w: checkSize(init.w ?? NOTE_WIDTH), h: checkSize(init.h ?? NOTE_HEIGHT), z: top + 1,
-    column: null, order: null, originBoardId: null, archivedAt: null,
+    ...place, originBoardId: null, archivedAt: null,
   }
   const tx = store.begin(author)
   tx.create({ kind: 'note', id, board: args.board }, note)
@@ -70,9 +74,6 @@ export function archive(store: Store, author: Author, uri: string) {
   return { change: tx.commit() }
 }
 
-export function liveNotes(store: Store, board: string): StoredNote[] {
-  return store.all<StoredNote>('note', board).filter((note) => note.archivedAt == null)
-}
 
 export function content(store: Store, board: Board) {
   const notes = liveNotes(store, board.id)

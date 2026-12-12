@@ -1,4 +1,4 @@
-import type { Author, Change, Event, Revert } from '@morgan/protocol'
+import type { Author, Change, Event, Note, Revert } from '@morgan/protocol'
 
 import { MorganError } from './client'
 
@@ -8,6 +8,11 @@ export type Kind = 'board' | 'note' | 'line'
 export type Stored = { id: string; archivedAt: number | null } & Record<string, unknown>
 
 interface Op { kind: Kind; id: string; board: string; field: string; prev: unknown; value: unknown; seq: number }
+
+/** The live notes of a board. */
+export function liveNotes(store: Store, board: string): (Note & Stored)[] {
+  return store.all<Note & Stored>('note', board).filter((note) => note.archivedAt == null)
+}
 
 /** Where a write lands: the record and the board it belongs to. */
 export interface Target { kind: Kind; id: string; board: string }
@@ -66,7 +71,8 @@ export class Store {
   }
 
   /** @internal */
-  finish(author: Author, ops: Op[], reverts: string | null): Change {
+  finish(author: Author, ops: Op[], meta: { reverts: string | null; touched: string[] }): Change {
+    const { reverts, touched } = meta
     const id = crypto.randomUUID()
     // An agent writes through one connection per name here; the daemon gives each its own. Write
     // tokens live in the daemon: this stand-in lets an agent write without one, in its open work.
@@ -74,7 +80,7 @@ export class Store {
     const change: Change = { id, address: `morgan://change/${id}`, author, connection, startedAt: this.now(), reverts, work: this.workOf(author) }
     if (ops.length === 0) return change
     this.changes.set(id, { change, ops })
-    const boards = [...new Set(ops.map((op) => op.board))]
+    const boards = [...new Set([...ops.map((op) => op.board), ...touched])]
     const notes = [...new Set(ops.filter((op) => op.kind === 'note').map((op) => op.id))]
     this.emit({ seq: this.seq, change, boards, notes })
     return change
@@ -92,23 +98,28 @@ export class Store {
     const boards = new Set<string>()
     const skipped = new Set<string>()
     for (const op of ops.toSorted((a, b) => b.seq - a.seq)) {
-      if (this.restore(tx, op)) boards.add(op.board)
-      else skipped.add(`morgan://${op.kind}/${op.id}`)
+      const board = this.restore(tx, op)
+      if (board == null) skipped.add(`morgan://${op.kind}/${op.id}`)
+      else boards.add(op.board).add(board)
     }
     return { value: { boards: [...boards], skipped: [...skipped] }, change: tx.commit() }
   }
 
-  private restore(tx: Tx, op: Op): boolean {
+  /** Restores one op, and gives the board the record is on after it; null when it can't. */
+  private restore(tx: Tx, op: Op): string | null {
     const current = this.get(op.kind, op.id)
-    if (current == null) return false
+    if (current == null) return null
     if (op.field === '') {
-      if (current.archivedAt != null) return false
+      if (current.archivedAt != null) return null
       tx.update(op, { archivedAt: this.now() })
-      return true
+      return op.board
     }
-    if (this.writtenSince(op)) return false
-    tx.update(op, { [op.field]: op.prev })
-    return true
+    if (this.writtenSince(op)) return null
+    // A note sent to a taskboard goes back to the board its restored `boardId` names.
+    const board = op.field === 'boardId' ? String(op.prev) : boardOf(current, op.board)
+    tx.update({ ...op, board }, { [op.field]: op.prev })
+    tx.touch(op.board)
+    return board
   }
 
   private writtenSince(op: Op): boolean {
@@ -117,9 +128,14 @@ export class Store {
   }
 }
 
+function boardOf(record: Stored, fallback: string): string {
+  return typeof record.boardId === 'string' ? record.boardId : fallback
+}
+
 /** One change being written. */
 export class Tx {
   private ops: Op[] = []
+  private touched = new Set<string>()
 
   constructor(private readonly store: Store, private readonly author: Author, private readonly reverts: string | null) {}
 
@@ -142,7 +158,12 @@ export class Tx {
     return next as T
   }
 
+  /** Counts a board as touched by the change, such as the whiteboard a note left. */
+  touch(board: string): void {
+    this.touched.add(board)
+  }
+
   commit(): Change {
-    return this.store.finish(this.author, this.ops, this.reverts)
+    return this.store.finish(this.author, this.ops, { reverts: this.reverts, touched: [...this.touched] })
   }
 }

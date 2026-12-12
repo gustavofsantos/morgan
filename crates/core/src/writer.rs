@@ -82,6 +82,11 @@ impl<'a> Writer<'a> {
         Ok(())
     }
 
+    /// Counts a board as touched by the change, such as the whiteboard a note left.
+    pub fn touch(&mut self, board: &str) {
+        self.boards.insert(board.to_owned());
+    }
+
     fn append(
         &mut self,
         record: RecordRef<'_>,

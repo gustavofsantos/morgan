@@ -120,7 +120,9 @@ async fn an_agent_creates_lists_and_reads_boards_under_its_name() {
             "note_create",
             "note_update",
             "line_create",
-            "archive"
+            "archive",
+            "note_move",
+            "note_send"
         ]
     );
 
@@ -367,4 +369,48 @@ async fn boards_are_resources() {
         .request("resources/read", json!({"uri": "morgan://board/nope"}))
         .await;
     assert!(missing["error"].is_object());
+}
+
+#[tokio::test]
+async fn an_agent_sends_notes_to_a_taskboard_and_moves_cards() {
+    let core = core();
+    let mut peer = connect(core.clone(), Some("Claude Code")).await;
+    let board = |kind: &str| json!({"title": "Liquidação", "layout": kind});
+    let ideas = body(&peer.tool("boards_create", board("whiteboard")).await);
+    let ideas = ideas["value"]["address"].as_str().unwrap().to_owned();
+    let tasks = body(&peer.tool("boards_create", board("taskboard")).await);
+    let tasks = tasks["value"]["address"].as_str().unwrap().to_owned();
+
+    let on_ideas = token(&mut peer, &ideas).await;
+    let created = note(
+        &mut peer,
+        json!({"token": on_ideas, "board": ideas, "text": "Testar frete grátis"}),
+    )
+    .await;
+    let uri = created["value"]["address"].as_str().unwrap().to_owned();
+    let sent = peer
+        .tool(
+            "note_send",
+            json!({"token": on_ideas, "note": uri, "board": tasks}),
+        )
+        .await;
+    assert_eq!(sent["isError"], false, "{}", said(&sent));
+    assert_eq!(body(&sent)["value"]["column"], "maybe");
+
+    let on_tasks = token(&mut peer, &tasks).await;
+    let card = |column: &str, position: Value| json!({"token": on_tasks, "note": uri, "column": column, "position": position});
+    let moved = body(&peer.tool("note_move", card("done", json!(0))).await);
+    assert_eq!(moved["value"]["column"], "done");
+    let top = body(&peer.tool("note_move", card("doing", Value::Null)).await);
+    assert_eq!(top["value"]["column"], "doing");
+    let bad = peer.tool("note_move", card("doing", json!(-1))).await;
+    assert_eq!(bad["isError"], true);
+    assert!(said(&bad).contains("posição"));
+
+    let new = note(
+        &mut peer,
+        json!({"token": on_tasks, "board": tasks, "text": "Newsletter", "column": "later"}),
+    )
+    .await;
+    assert_eq!(new["value"]["column"], "later");
 }

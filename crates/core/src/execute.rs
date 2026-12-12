@@ -22,6 +22,17 @@ impl Core {
             Command::CreateLine { board, from, to } => {
                 json(self.create_line(ctx, &board, &from, &to))
             }
+            Command::MoveNote {
+                note,
+                column,
+                index,
+            } => json(self.move_note(ctx, &note, &column, index)),
+            Command::SendNote { note, board } => json(self.send_note(ctx, &note, &board)),
+            Command::RenameColumn {
+                board,
+                column,
+                name,
+            } => json(self.rename_column(ctx, &board, &column, &name)),
             Command::Archive { uri } => json(self.archive(ctx, &uri)),
             Command::Undo { change } => json(self.undo(ctx, &change)),
             Command::Revert { changes } => json(self.revert(ctx, &changes)),

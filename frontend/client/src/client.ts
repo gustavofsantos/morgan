@@ -90,6 +90,20 @@ export class Morgan {
     return this.run({ cmd: 'createLine', args: { board, from, to } })
   }
 
+  /** Moves a card to `column`, at `index` among its other cards (0 is the top). */
+  moveNote(note: string, column: string, index = 0): Promise<Written<Note>> {
+    return this.run({ cmd: 'moveNote', args: { note, column, index } })
+  }
+
+  /** Takes a note off its whiteboard to the top of the taskboard's first column. */
+  sendNote(note: string, board: string): Promise<Written<Note>> {
+    return this.run({ cmd: 'sendNote', args: { note, board } })
+  }
+
+  renameColumn(board: string, column: string, name: string): Promise<Written<Board>> {
+    return this.run({ cmd: 'renameColumn', args: { board, column, name } })
+  }
+
   /** Archives a board, a note or a line by address. */
   archive(uri: string): Promise<Written<Item>> {
     return this.run({ cmd: 'archive', args: { uri } })

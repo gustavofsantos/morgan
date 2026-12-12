@@ -4,4 +4,8 @@ import type { NoteColor } from "./NoteColor";
 /**
  * A new note's fields. Missing ones get defaults (yellow, or blue for an agent; 260 × 64, top of the stack).
  */
-export type NoteInit = { text: string, color?: NoteColor, x: number, y: number, w?: number, h?: number, };
+export type NoteInit = { text: string, color?: NoteColor, x: number, y: number, w?: number, h?: number, 
+/**
+ * On a taskboard, the column's id; the first column when absent. A new card goes to the top.
+ */
+column?: string, };

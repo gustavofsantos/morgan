@@ -25,11 +25,10 @@ impl Core {
         let at = self.now();
         let right = self.right(ctx, at)?;
         let mut writer = Writer::new(self.store.begin()?, ctx, right, at, None);
-        live_board(writer.tx.as_ref(), &ctx.workspace, board)?;
-        let top = live_notes(writer.tx.as_ref(), &ctx.workspace, board)?
-            .iter()
-            .map(|note| note.z)
-            .fold(0.0, f64::max);
+        let found = live_board(writer.tx.as_ref(), &ctx.workspace, board)?;
+        let notes = live_notes(writer.tx.as_ref(), &ctx.workspace, board)?;
+        let top = notes.iter().map(|note| note.z).fold(0.0, f64::max);
+        let (column, order) = crate::cards::place_new(&found, &notes, init.column.as_deref())?;
         let id = crate::new_id();
         let note = Note {
             address: Address::note(&id),
@@ -43,8 +42,8 @@ impl Core {
             w: size(init.w.unwrap_or(NOTE_WIDTH))?,
             h: size(init.h.unwrap_or(NOTE_HEIGHT))?,
             z: top + 1.0,
-            column: None,
-            order: None,
+            column,
+            order,
             origin_board_id: None,
             archived_at: None,
         };

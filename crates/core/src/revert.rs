@@ -36,9 +36,14 @@ impl Core {
         let mut skipped = BTreeSet::new();
         for op in ops.iter().rev() {
             match restore(&mut writer, &ws, op)? {
-                true => boards.insert(op.board.clone()),
-                false => skipped.insert(address(op)),
-            };
+                Some(board) => {
+                    boards.insert(op.board.clone());
+                    boards.insert(board);
+                }
+                None => {
+                    skipped.insert(address(op));
+                }
+            }
         }
         let change = finish(self.events.as_ref(), writer)?;
         let value = Revert {
@@ -53,34 +58,41 @@ fn address(op: &Op) -> String {
     format!("morgan://{}/{}", op.kind.as_str(), op.id)
 }
 
-/// Restores one op. False when a later change wrote the field, or there is nothing to restore.
-fn restore(writer: &mut Writer<'_>, ws: &str, op: &Op) -> Result<bool, CoreError> {
+/// Restores one op, and gives the board the record is on after it. `None` when a later change
+/// wrote the field, or there is nothing to restore.
+fn restore(writer: &mut Writer<'_>, ws: &str, op: &Op) -> Result<Option<String>, CoreError> {
     let Some(current) = writer.tx.record(ws, op.kind, &op.id)? else {
-        return Ok(false);
+        return Ok(None);
     };
     let mut next = current.clone();
     if op.field.is_empty() {
         // Undoing a creation archives what was created.
         if !current["archivedAt"].is_null() {
-            return Ok(false);
+            return Ok(None);
         }
         next["archivedAt"] = writer.at.into();
     } else {
         if written_since(writer.tx.as_ref(), ws, op)? {
-            return Ok(false);
+            return Ok(None);
         }
         next[op.field.as_str()] = op.prev.clone();
     }
-    if next == current {
-        return Ok(true);
+    // A note sent to a taskboard goes back to the board its restored `boardId` names.
+    let board = next
+        .get("boardId")
+        .and_then(|board| board.as_str())
+        .unwrap_or(&op.board)
+        .to_owned();
+    if next != current {
+        let record = RecordRef {
+            kind: op.kind,
+            id: &op.id,
+            board: &board,
+        };
+        writer.update(record, &current, &next)?;
+        writer.touch(&op.board);
     }
-    let record = RecordRef {
-        kind: op.kind,
-        id: &op.id,
-        board: &op.board,
-    };
-    writer.update(record, &current, &next)?;
-    Ok(true)
+    Ok(Some(board))
 }
 
 fn written_since(tx: &dyn Tx, ws: &str, op: &Op) -> Result<bool, CoreError> {

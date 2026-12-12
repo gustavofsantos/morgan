@@ -77,13 +77,14 @@ fn reading() -> Vec<Tool> {
 }
 
 /// The `token` argument of every tool that writes to a board.
-fn token_schema() -> Value {
+pub(crate) fn token_schema() -> Value {
     json!({"type": "string", "description": "o token de escrita do quadro, de token_acquire"})
 }
 
 fn writing() -> Vec<Tool> {
     let mut tools = crate::tokens::tools();
     tools.extend(board_writing());
+    tools.extend(crate::cards::tools());
     tools
 }
 
@@ -105,7 +106,8 @@ fn board_writing() -> Vec<Tool> {
             "note_create",
             "Cria uma nota num quadro. O texto é simples (sem markdown); a primeira linha funciona \
              como título. Sem x e y, a nota vai para baixo das outras. A nota aparece em azul até a \
-             pessoa editar.",
+             pessoa editar. Num taskboard, a nota é um cartão: vai para o topo da coluna column \
+             (a primeira, se faltar) e x e y não contam.",
             schema(json!({
                 "type": "object",
                 "properties": {
@@ -114,7 +116,8 @@ fn board_writing() -> Vec<Tool> {
                     "text": {"type": "string"},
                     "color": {"type": "string", "enum": COLORS},
                     "x": {"type": "number"},
-                    "y": {"type": "number"}
+                    "y": {"type": "number"},
+                    "column": {"type": "string", "description": "num taskboard, o id da coluna"}
                 },
                 "required": ["token", "board", "text"]
             })),
@@ -209,6 +212,9 @@ pub fn call(
             .and_then(Value::as_str)
             .map(str::to_owned),
     );
+    if let Some(command) = crate::cards::command(name, arguments) {
+        return Ok(core.execute(ctx, command?)?);
+    }
     let command = match name {
         "read" => Command::Read {
             uri: text(arguments, "uri")?.to_owned(),
@@ -262,6 +268,10 @@ fn note_create(core: &mut Core, ctx: &Ctx, arguments: &JsonObject) -> Result<Com
             y,
             w: None,
             h: None,
+            column: arguments
+                .get("column")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
         },
     })
 }

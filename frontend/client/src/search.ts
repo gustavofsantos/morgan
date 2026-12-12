@@ -1,6 +1,6 @@
 import type { Board, Note, NoteHit, SearchResults } from '@morgan/protocol'
 
-import { liveNotes } from './notes'
+import { liveNotes } from './store'
 import type { Store } from './store'
 
 const MAX_BOARDS = 20

@@ -1,6 +1,7 @@
 //! Morgan's MCP server. It runs inside the daemon, one per `mcp` connection; the client's
 //! `clientInfo.name` becomes the author of the changes it makes.
 
+mod cards;
 mod place;
 mod resources;
 mod tokens;

@@ -4,11 +4,13 @@
 //! or SQLite.
 
 mod boards;
+mod cards;
 mod ctx;
 mod error;
 mod execute;
 mod items;
 mod notes;
+mod order;
 mod revert;
 mod search;
 mod store;
@@ -17,6 +19,7 @@ mod writer;
 
 pub use ctx::Ctx;
 pub use error::CoreError;
+pub use order::between;
 pub use store::{Op, RecordKind, RecordRef, Store, StoreError, Tx};
 pub use tokens::TOKEN_TTL;
 
