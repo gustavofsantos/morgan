@@ -2,7 +2,7 @@
 import type { Author } from "./Author";
 
 /**
- * An agent's work on a board: from the moment it gets the board's write token until it gives it
+ * An agent's work on a board: from the moment it gets a write token of the board until it gives it
  * back, the connection closes or the token ends unused. Its changes carry its id as `work`.
  */
 export type Work = { id: string, 
