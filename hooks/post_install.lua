@@ -1,5 +1,7 @@
 -- Clones the version's tag (or develop), builds it with tools/install-from-source.sh into the install
 -- folder and, on macOS, copies Morgan.app to /Applications (~/Applications when that is not writable).
+local cmd = require("cmd")
+
 local function quote(s)
   return "'" .. s:gsub("'", "'\\''") .. "'"
 end

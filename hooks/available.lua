@@ -1,3 +1,5 @@
+local cmd = require("cmd")
+
 -- Versions are the repository's v* tags, newest first; `develop` builds the newest commit.
 local function newer(a, b)
   local x, y = {}, {}

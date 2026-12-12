@@ -16,13 +16,14 @@ Rust; on macOS also Node and pnpm (Homebrew installs them for you).
 | How | Command | macOS | Linux |
 | --- | --- | --- | --- |
 | Homebrew | `brew install --HEAD gustavofsantos/tap/morgan` | Morgan.app and `morgan` | `morgan` |
-| mise | `mise use -g vfox:gustavofsantos/morgan@develop` | Morgan.app in /Applications and `morgan` | `morgan` |
+| mise | `mise plugins install morgan https://github.com/gustavofsantos/morgan#develop`<br>`mise use -g morgan@develop` | Morgan.app in /Applications and `morgan` | `morgan` |
 | cargo | `cargo install --locked --git https://github.com/gustavofsantos/morgan --branch develop morgan-cli` | `morgan` | `morgan` |
 
 - **Homebrew:** the formula is in [gustavofsantos/homebrew-tap](https://github.com/gustavofsantos/homebrew-tap).
   The app stays in `$(brew --prefix)/opt/morgan`; `brew info morgan` shows how to link it into /Applications.
-- **mise:** this repository is also a mise plugin (`metadata.lua`, `hooks/`). Released versions are the
-  `v*` tags (`mise ls-remote vfox:gustavofsantos/morgan`); `develop` builds the newest commit.
+- **mise:** this repository is also a mise plugin (`metadata.lua`, `hooks/`). Its versions are the `v*`
+  tags (`mise ls-remote morgan`) and `develop`, the newest commit. Once `main` has the plugin (the next
+  release), `#develop` can go: `mise use -g vfox:gustavofsantos/morgan`.
 - **cargo:** only the `morgan` command (daemon and MCP), which is all an agent needs; the app needs the
   bundling above. With a released tag, use `--tag vX.Y.Z` instead of `--branch develop`.
 - **Linux app:** the `.deb` or `.rpm` of a [release](https://github.com/gustavofsantos/morgan/releases),
