@@ -17,8 +17,9 @@
   --line-color: #a1a1a6;
   --note-fg: #2b2b2b;
   --float: 0 4px 24px rgba(24, 24, 27, .07), 0 0 0 1px rgba(24, 24, 27, .04);
-  --sans: 'Inter Variable', Inter, system-ui, sans-serif;
-  --mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+  /* The only place a font is named. Setting --font-text or --font-mono on <html> swaps it. */
+  --sans: var(--font-text, 'Manrope Variable'), system-ui, sans-serif;
+  --mono: var(--font-mono, 'JetBrains Mono Variable'), ui-monospace, monospace;
   font-family: var(--sans);
   color: var(--fg);
   -webkit-font-smoothing: antialiased;
@@ -28,6 +29,7 @@
 html, body, #root { margin: 0; height: 100%; }
 body { overflow: hidden; background: var(--ground); }
 button { font: inherit; color: inherit; }
+pre { font-family: var(--mono); }
 /* A native app: text is chosen only where it is written. */
 .wall { user-select: none; -webkit-user-select: none; }
 input, textarea { user-select: text; -webkit-user-select: text; }

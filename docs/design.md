@@ -60,7 +60,9 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 - **Shadows:** floating elements `0 4px 24px rgba(24,24,27,.07), 0 0 0 1px rgba(24,24,27,.04)`;
   notes `0 2px 8px rgba(24,24,27,.10)`; selected note `0 0 0 2px accent, 0 6px 18px rgba(24,24,27,.14)`.
 - **Acrylic:** floating pills and taskboard columns are white at 80% with a backdrop blur.
-- **Type:** Inter (400, 500, 600), bundled; JetBrains Mono for zoom and key caps. Note text 14 px / 1.45.
+- **Type:** Manrope (400, 500, 600) for the interface and JetBrains Mono for zoom, key caps and code, both
+  bundled. Note text 14 px / 1.45. Styles use only `var(--sans)` and `var(--mono)`; `--font-text` and
+  `--font-mono` on `<html>` override them, which is what a font choice in Configurações sets.
 - **Icons:** [Phosphor](https://phosphoricons.com), regular weight, 16 px (12 px for carets and the resize
   grip), `currentColor`, one component each in `frontend/app/src/ui/icons.tsx`. Never draw one by hand: copy
   the path from the Phosphor set.
