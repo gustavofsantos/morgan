@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::items::{Change, Layout, NoteColor};
+use crate::items::{Board, Change, Layout, Note, NoteColor};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -96,6 +96,33 @@ pub enum Command {
     Archive { uri: String },
     /// → `Written<Revert>`: takes a change back.
     Undo { change: String },
+    /// → `Written<Revert>`: takes several changes back, newest first, as one change. The changes
+    /// are given oldest first, as their events arrived.
+    Revert { changes: Vec<String> },
+    /// → `SearchResults`: boards and notes whose text has every word of `query`, ignoring case and
+    /// accents. Notes of `board` come first.
+    Search {
+        query: String,
+        #[serde(default)]
+        board: Option<String>,
+    },
+}
+
+/// What a search found, best first.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct SearchResults {
+    pub boards: Vec<Board>,
+    pub notes: Vec<NoteHit>,
+}
+
+/// A note a search found, with the title of its board.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct NoteHit {
+    pub note: Note,
+    pub board_title: String,
 }
 
 /// The result of a write: the item and the change it belongs to.
@@ -148,6 +175,9 @@ pub struct Event {
     pub change: Change,
     /// The boards the change touched, so a client refreshes only those.
     pub boards: Vec<String>,
+    /// The ids of the notes the change wrote, so the app can mark what an agent is editing.
+    #[serde(default)]
+    pub notes: Vec<String>,
 }
 
 /// A line from the daemon on an `app` connection.

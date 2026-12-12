@@ -6,10 +6,12 @@ import {
   archive, content, createLine, createNote, readItem, updateNote,
 } from './notes'
 import { boardColumns, cleanTitle } from './rules'
+import { search } from './search'
 import type { Stored } from './store'
 import { Store } from './store'
 
 type StoredBoard = Board & Stored
+type Args<C> = C extends { args: infer A } ? A : undefined
 
 /** An in-memory Morgan, for tests and the app in a plain browser. */
 export interface MemoryClient extends MorganClient {
@@ -34,7 +36,7 @@ class Memory implements MemoryClient {
   copied: string[] = []
 
   constructor(seed: Partial<Board>[]) {
-    this.store = new Store((change, boards, seq) => this.emit({ kind: 'event', event: { seq, change, boards } }))
+    this.store = new Store((event) => this.emit({ kind: 'event', event }))
     for (const partial of seed) {
       const board = this.newBoard(partial.title ?? '', partial.layout ?? 'whiteboard')
       this.store.put('board', { ...board, ...partial, id: board.id, address: board.address })
@@ -93,21 +95,27 @@ class Memory implements MemoryClient {
   }
 
   private execute(author: Author, command: Command): unknown {
-    const { store } = this
-    switch (command.cmd) {
-      case 'listBoards': return this.list()
-      case 'createBoard': return this.create(author, command.args.title, command.args.layout)
-      case 'renameBoard': return this.rename(author, command.args.board, command.args.title)
-      case 'archiveBoard': return this.archive(author, `morgan://board/${command.args.board}`)
-      case 'openBoard': return this.openBoard(command.args.board)
-      case 'read': return this.read(command.args.uri)
-      case 'createNote': return createNote(store, author, command.args)
-      case 'updateNote': return updateNote(store, author, command.args)
-      case 'createLine': return createLine(store, author, command.args)
-      case 'archive': return this.archive(author, command.args.uri)
-      case 'undo': return store.undo(author, command.args.change)
-      default: throw new MorganError('invalid', 'Comando desconhecido')
-    }
+    const table = this.handlers as Partial<Record<string, (author: Author, args: unknown) => unknown>>
+    const handle = table[command.cmd as string]
+    if (handle == null) throw new MorganError('invalid', 'Comando desconhecido')
+    return handle(author, 'args' in command ? command.args : undefined)
+  }
+
+  /** One handler per command, so adding a command is one line. */
+  private readonly handlers: { [C in Command as C['cmd']]: (author: Author, args: Args<C>) => unknown } = {
+    listBoards: () => this.list(),
+    createBoard: (author, args) => this.create(author, args.title, args.layout),
+    renameBoard: (author, args) => this.rename(author, args.board, args.title),
+    archiveBoard: (author, args) => this.archive(author, `morgan://board/${args.board}`),
+    openBoard: (_author, args) => this.openBoard(args.board),
+    read: (_author, args) => this.read(args.uri),
+    createNote: (author, args) => createNote(this.store, author, args),
+    updateNote: (author, args) => updateNote(this.store, author, args),
+    createLine: (author, args) => createLine(this.store, author, args),
+    archive: (author, args) => this.archive(author, args.uri),
+    undo: (author, args) => this.store.revert(author, [args.change]),
+    revert: (author, args) => this.store.revert(author, args.changes),
+    search: (_author, args) => search(this.store, this.list(), args),
   }
 
   private withOpened(board: StoredBoard): Board {

@@ -1,6 +1,8 @@
 //! Morgan's MCP server. It runs inside the daemon, one per `mcp` connection; the client's
 //! `clientInfo.name` becomes the author of the changes it makes.
 
+mod place;
+mod resources;
 mod tools;
 
 use std::sync::{Arc, Mutex};
@@ -8,7 +10,8 @@ use std::sync::{Arc, Mutex};
 use morgan_core::{Core, Ctx};
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
-    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
+    ListResourceTemplatesResult, ListResourcesResult, ListToolsResult, PaginatedRequestParams,
+    ReadResourceRequestParams, ReadResourceResponse, ServerCapabilities, ServerConfig,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
@@ -21,7 +24,8 @@ pub const UNNAMED_AGENT: &str = "Agente";
 
 const INSTRUCTIONS: &str = "Morgan guarda quadros de notas da pessoa. Todo item tem um endereço \
 morgan://<tipo>/<id>; leia um endereço com a ferramenta read. Cada escrita sua aparece no app com o \
-nome do seu cliente e pode ser desfeita pela pessoa.";
+nome do seu cliente e pode ser desfeita pela pessoa. O texto de uma nota é simples, sem markdown: \
+a primeira linha funciona como título.";
 
 /// The MCP server of one connection.
 pub struct MorganMcp {
@@ -58,12 +62,33 @@ impl MorganMcp {
             .unwrap_or_else(|| UNNAMED_AGENT.to_owned());
         Ctx::agent(name, self.connection.clone())
     }
+
+    /// Runs `work` with the core locked; a failure becomes the tool's error text.
+    fn with_core<T>(
+        &self,
+        work: impl FnOnce(&mut Core) -> Result<T, tools::ToolError>,
+    ) -> Result<T, ErrorData> {
+        let mut core = self
+            .core
+            .lock()
+            .map_err(|_| ErrorData::internal_error("o Morgan travou", None))?;
+        work(&mut core).map_err(|error| match error {
+            tools::ToolError::Unknown(what) | tools::ToolError::Failed(what) => {
+                ErrorData::invalid_params(what, None)
+            }
+        })
+    }
 }
 
 impl ServerHandler for MorganMcp {
     fn get_info(&self) -> ServerConfig {
-        let mut config = ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_instructions(INSTRUCTIONS);
+        let mut config = ServerConfig::new(
+            ServerCapabilities::builder()
+                .enable_tools()
+                .enable_resources()
+                .build(),
+        )
+        .with_instructions(INSTRUCTIONS);
         config.server_info = Implementation::new("morgan", morgan_protocol::VERSION);
         config
     }
@@ -77,6 +102,36 @@ impl ServerHandler for MorganMcp {
             tools: tools::all(),
             ..Default::default()
         })
+    }
+
+    async fn list_resources(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<ListResourcesResult, ErrorData> {
+        let ctx = self.ctx(&context);
+        let resources = self.with_core(|core| resources::list(core, &ctx))?;
+        Ok(ListResourcesResult::with_all_items(resources))
+    }
+
+    async fn list_resource_templates(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListResourceTemplatesResult, ErrorData> {
+        Ok(ListResourceTemplatesResult::with_all_items(
+            resources::templates(),
+        ))
+    }
+
+    async fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<ReadResourceResponse, ErrorData> {
+        let ctx = self.ctx(&context);
+        let result = self.with_core(|core| resources::read(core, &ctx, &request.uri))?;
+        Ok(result.into())
     }
 
     async fn call_tool(

@@ -8,4 +8,8 @@ export type Event = { seq: number, change: Change,
 /**
  * The boards the change touched, so a client refreshes only those.
  */
-boards: Array<string>, };
+boards: Array<string>, 
+/**
+ * The ids of the notes the change wrote, so the app can mark what an agent is editing.
+ */
+notes: Array<string>, };

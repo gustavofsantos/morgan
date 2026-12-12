@@ -102,4 +102,38 @@ describe('the in-memory Morgan', () => {
     expect(await morgan.read(a.address)).toMatchObject({ x: 99, text: 'Checklist de lançamento' })
     expect(await morgan.read(undone.change.address)).toMatchObject({ kind: 'change', reverts: moved.change.id })
   })
+
+  it('reverts what an agent did as one change and names the notes it wrote', async () => {
+    const client = createMemoryClient([{ title: 'Loja' }])
+    const morgan = new Morgan(client)
+    const [board] = await morgan.listBoards()
+    const mine = await morgan.createNote(board.id, { text: 'Minha', x: 0, y: 0 })
+    const heard = vi.fn()
+    client.subscribe(heard)
+    const made = await client.asAgent('Cursor', { cmd: 'createNote', args: { board: board.id, note: { text: 'Do agente', x: 0, y: 90 } } }) as { change: { id: string } }
+    const edited = await client.asAgent('Cursor', { cmd: 'updateNote', args: { note: mine.value.id, patch: { text: 'Minha, revisada' } } }) as { change: { id: string } }
+    const [{ event }] = heard.mock.calls.map(([signal]) => signal as { event: { notes: string[]; change: { connection: string } } })
+    expect(event.notes).toHaveLength(1)
+    expect(event.change.connection).toBe('memory:Cursor')
+
+    const reverted = await morgan.revert([made.change.id, edited.change.id])
+    expect(reverted.change.reverts).toBe(edited.change.id)
+    const content = await morgan.openBoard(board.id)
+    expect(content.notes.map((note) => note.text)).toEqual(['Minha'])
+    await expect(morgan.revert([])).rejects.toBeInstanceOf(MorganError)
+    await expect(morgan.revert(['nope'])).rejects.toBeInstanceOf(MorganError)
+  })
+
+  it('searches every word without case or accents, the current board first', async () => {
+    const client = createMemoryClient([{ title: 'Loja Ação' }, { title: 'Outro' }])
+    const morgan = new Morgan(client)
+    const [outro, loja] = await morgan.listBoards()
+    await morgan.createNote(loja.id, { text: 'Política de devoluções', x: 0, y: 0 })
+    await morgan.createNote(outro.id, { text: 'POLITICA de frete', x: 0, y: 0 })
+    const found = await morgan.search('politica', loja.id)
+    expect(found.notes.map((hit) => hit.boardTitle)).toEqual(['Loja Ação', 'Outro'])
+    expect((await morgan.search('frete política')).notes).toHaveLength(1)
+    expect((await morgan.search('acao')).boards.map((board) => board.title)).toEqual(['Loja Ação'])
+    expect(await morgan.search('   ')).toEqual({ boards: [], notes: [] })
+  })
 })

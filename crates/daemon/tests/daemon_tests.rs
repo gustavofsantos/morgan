@@ -59,7 +59,7 @@ impl Client {
 }
 
 fn hello(client: &str, version: &str) -> Value {
-    json!({"protocol": 1, "version": version, "client": client})
+    json!({"protocol": morgan_protocol::PROTOCOL_VERSION, "version": version, "client": client})
 }
 
 fn app_hello() -> Value {

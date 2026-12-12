@@ -24,6 +24,8 @@ impl Core {
             }
             Command::Archive { uri } => json(self.archive(ctx, &uri)),
             Command::Undo { change } => json(self.undo(ctx, &change)),
+            Command::Revert { changes } => json(self.revert(ctx, &changes)),
+            Command::Search { query, board } => json(self.search(ctx, &query, board.as_deref())),
         }
     }
 }

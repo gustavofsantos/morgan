@@ -1,12 +1,14 @@
 //! The tools an agent sees. Names use `_`, not `.`: model APIs accept only letters, digits, `_`
-//! and `-` in a tool name.
+//! and `-` in a tool name. Every item is named by its address; a bare id works too.
 
 use std::sync::Arc;
 
 use morgan_core::{Core, CoreError, Ctx};
-use morgan_protocol::{Command, Layout};
+use morgan_protocol::{Address, Command, Kind, Layout, NoteColor, NoteInit, NotePatch};
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
 use serde_json::{Value, json};
+
+use crate::place::below_last;
 
 pub enum ToolError {
     Unknown(String),
@@ -27,7 +29,21 @@ fn read_only(tool: Tool) -> Tool {
     tool.with_annotations(ToolAnnotations::new().read_only(true))
 }
 
+fn destructive(tool: Tool) -> Tool {
+    tool.with_annotations(ToolAnnotations::new().destructive(true))
+}
+
+const COLORS: [&str; 7] = [
+    "yellow", "orange", "pink", "purple", "blue", "green", "graphite",
+];
+
 pub fn all() -> Vec<Tool> {
+    let mut tools = reading();
+    tools.extend(writing());
+    tools
+}
+
+fn reading() -> Vec<Tool> {
     vec![
         read_only(Tool::new(
             "read",
@@ -44,6 +60,24 @@ pub fn all() -> Vec<Tool> {
             "Lista os quadros, os usados mais recentemente primeiro.",
             schema(json!({"type": "object", "properties": {}})),
         )),
+        read_only(Tool::new(
+            "search",
+            "Busca quadros pelo título e notas pelo texto. Acha o que tem todas as palavras, sem \
+             ligar para maiúsculas e acentos. Com board, as notas desse quadro vêm primeiro.",
+            schema(json!({
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string"},
+                    "board": {"type": "string", "description": "morgan://board/<id>"}
+                },
+                "required": ["query"]
+            })),
+        )),
+    ]
+}
+
+fn writing() -> Vec<Tool> {
+    vec![
         Tool::new(
             "boards_create",
             "Cria um quadro. layout é whiteboard (notas livres, o padrão) ou taskboard (colunas).",
@@ -56,6 +90,61 @@ pub fn all() -> Vec<Tool> {
                 "required": ["title"]
             })),
         ),
+        Tool::new(
+            "note_create",
+            "Cria uma nota num quadro. O texto é simples (sem markdown); a primeira linha funciona \
+             como título. Sem x e y, a nota vai para baixo das outras. A nota aparece em azul até a \
+             pessoa editar.",
+            schema(json!({
+                "type": "object",
+                "properties": {
+                    "board": {"type": "string", "description": "morgan://board/<id>"},
+                    "text": {"type": "string"},
+                    "color": {"type": "string", "enum": COLORS},
+                    "x": {"type": "number"},
+                    "y": {"type": "number"}
+                },
+                "required": ["board", "text"]
+            })),
+        ),
+        Tool::new(
+            "note_update",
+            "Muda uma nota: texto, cor, posição ou tamanho. O que não for passado fica como está.",
+            schema(json!({
+                "type": "object",
+                "properties": {
+                    "note": {"type": "string", "description": "morgan://note/<id>"},
+                    "text": {"type": "string"},
+                    "color": {"type": "string", "enum": COLORS},
+                    "x": {"type": "number"},
+                    "y": {"type": "number"},
+                    "w": {"type": "number"},
+                    "h": {"type": "number"}
+                },
+                "required": ["note"]
+            })),
+        ),
+        Tool::new(
+            "line_create",
+            "Liga duas notas do mesmo quadro com uma linha. Duas notas têm no máximo uma linha.",
+            schema(json!({
+                "type": "object",
+                "properties": {
+                    "from": {"type": "string", "description": "morgan://note/<id>"},
+                    "to": {"type": "string", "description": "morgan://note/<id>"}
+                },
+                "required": ["from", "to"]
+            })),
+        ),
+        destructive(Tool::new(
+            "archive",
+            "Remove um quadro, uma nota ou uma linha. A pessoa pode desfazer no app.",
+            schema(json!({
+                "type": "object",
+                "properties": {"uri": {"type": "string"}},
+                "required": ["uri"]
+            })),
+        )),
     ]
 }
 
@@ -64,6 +153,31 @@ fn text<'a>(arguments: &'a JsonObject, name: &str) -> Result<&'a str, ToolError>
         .get(name)
         .and_then(Value::as_str)
         .ok_or_else(|| ToolError::Failed(format!("falta o argumento `{name}`")))
+}
+
+fn number(arguments: &JsonObject, name: &str) -> Option<f64> {
+    arguments.get(name).and_then(Value::as_f64)
+}
+
+/// The id in an address of the given kind, or a bare id.
+fn id_of(arguments: &JsonObject, name: &str, kind: Kind) -> Result<String, ToolError> {
+    id_in(text(arguments, name)?, kind)
+}
+
+fn id_in(value: &str, kind: Kind) -> Result<String, ToolError> {
+    if !value.starts_with(morgan_protocol::SCHEME) {
+        return Ok(value.to_owned());
+    }
+    let address: Address = value
+        .parse()
+        .map_err(|error: morgan_protocol::AddressError| ToolError::Failed(error.to_string()))?;
+    if address.kind != kind {
+        return Err(ToolError::Failed(format!(
+            "`{value}` não é um endereço de {}",
+            kind.as_str()
+        )));
+    }
+    Ok(address.id)
 }
 
 pub fn call(
@@ -81,9 +195,91 @@ pub fn call(
             title: text(arguments, "title")?.to_owned(),
             layout: layout(arguments)?,
         },
+        "search" => Command::Search {
+            query: text(arguments, "query")?.to_owned(),
+            board: optional_id(arguments, "board", Kind::Board)?,
+        },
+        "note_create" => note_create(core, ctx, arguments)?,
+        "note_update" => Command::UpdateNote {
+            note: id_of(arguments, "note", Kind::Note)?,
+            patch: patch(arguments)?,
+        },
+        "line_create" => line_create(core, ctx, arguments)?,
+        "archive" => Command::Archive {
+            uri: text(arguments, "uri")?.to_owned(),
+        },
         other => return Err(ToolError::Unknown(other.to_owned())),
     };
     Ok(core.execute(ctx, command)?)
+}
+
+fn optional_id(
+    arguments: &JsonObject,
+    name: &str,
+    kind: Kind,
+) -> Result<Option<String>, ToolError> {
+    match arguments.get(name).and_then(Value::as_str) {
+        None => Ok(None),
+        Some(value) => id_in(value, kind).map(Some),
+    }
+}
+
+fn note_create(core: &mut Core, ctx: &Ctx, arguments: &JsonObject) -> Result<Command, ToolError> {
+    let board = id_of(arguments, "board", Kind::Board)?;
+    let (x, y) = match (number(arguments, "x"), number(arguments, "y")) {
+        (Some(x), Some(y)) => (x, y),
+        _ => below_last(core, ctx, &board)?,
+    };
+    Ok(Command::CreateNote {
+        board,
+        note: NoteInit {
+            text: text(arguments, "text")?.to_owned(),
+            color: color(arguments)?,
+            x,
+            y,
+            w: None,
+            h: None,
+        },
+    })
+}
+
+/// A line's board is the board of its first note.
+fn line_create(core: &mut Core, ctx: &Ctx, arguments: &JsonObject) -> Result<Command, ToolError> {
+    let from = id_of(arguments, "from", Kind::Note)?;
+    let to = id_of(arguments, "to", Kind::Note)?;
+    let note = core.execute(
+        ctx,
+        Command::Read {
+            uri: Address::note(&from),
+        },
+    )?;
+    let board = note["boardId"].as_str().unwrap_or_default().to_owned();
+    Ok(Command::CreateLine { board, from, to })
+}
+
+fn patch(arguments: &JsonObject) -> Result<NotePatch, ToolError> {
+    Ok(NotePatch {
+        text: arguments
+            .get("text")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        color: color(arguments)?,
+        x: number(arguments, "x"),
+        y: number(arguments, "y"),
+        w: number(arguments, "w"),
+        h: number(arguments, "h"),
+        z: None,
+    })
+}
+
+fn color(arguments: &JsonObject) -> Result<Option<NoteColor>, ToolError> {
+    arguments
+        .get("color")
+        .map(|value| {
+            serde_json::from_value(value.clone())
+                .map_err(|_| ToolError::Failed(format!("cor inválida: {value}")))
+        })
+        .transpose()
 }
 
 fn layout(arguments: &JsonObject) -> Result<Layout, ToolError> {

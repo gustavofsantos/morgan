@@ -10,14 +10,27 @@ use crate::{Core, CoreError, Ctx, Op, RecordRef, Tx};
 
 impl Core {
     pub fn undo(&mut self, ctx: &Ctx, change: &str) -> Result<Written<Revert>, CoreError> {
+        self.revert(ctx, &[change.to_owned()])
+    }
+
+    /// Takes back several changes (given oldest first) as one change, newest first.
+    pub fn revert(&mut self, ctx: &Ctx, changes: &[String]) -> Result<Written<Revert>, CoreError> {
+        let newest = changes
+            .last()
+            .ok_or_else(|| CoreError::Invalid("nenhuma mudança para desfazer".into()))?;
         let at = self.now();
-        let mut writer = Writer::new(self.store.begin()?, ctx, at, Some(change.to_owned()));
+        let mut writer = Writer::new(self.store.begin()?, ctx, at, Some(newest.clone()));
         let ws = ctx.workspace.clone();
-        writer
-            .tx
-            .change(&ws, change)?
-            .ok_or_else(|| CoreError::not_found(Address::change(change)))?;
-        let ops = writer.tx.ops(&ws, change)?;
+        let mut ops = Vec::new();
+        for change in changes {
+            writer
+                .tx
+                .change(&ws, change)?
+                .ok_or_else(|| CoreError::not_found(Address::change(change)))?;
+            ops.extend(writer.tx.ops(&ws, change)?);
+        }
+        ops.sort_by_key(|op| op.seq);
+        ops.dedup_by_key(|op| op.seq);
         let mut boards = BTreeSet::new();
         let mut skipped = BTreeSet::new();
         for op in ops.iter().rev() {

@@ -1,4 +1,4 @@
-import type { Author, Change, Revert } from '@morgan/protocol'
+import type { Author, Change, Event, Revert } from '@morgan/protocol'
 
 import { MorganError } from './client'
 
@@ -19,7 +19,7 @@ export class Store {
   private seq = 0
   private clock = Date.now()
 
-  constructor(private readonly emit: (change: Change, boards: string[], seq: number) => void) {}
+  constructor(private readonly emit: (event: Event) => void) {}
 
   now(): number {
     this.clock += 1
@@ -65,20 +65,29 @@ export class Store {
   /** @internal */
   finish(author: Author, ops: Op[], reverts: string | null): Change {
     const id = crypto.randomUUID()
-    const change: Change = { id, address: `morgan://change/${id}`, author, connection: null, startedAt: this.now(), reverts }
+    // An agent writes through one connection per name here; the daemon gives each its own.
+    const connection = author.kind === 'agent' ? `memory:${author.name}` : null
+    const change: Change = { id, address: `morgan://change/${id}`, author, connection, startedAt: this.now(), reverts }
     if (ops.length === 0) return change
     this.changes.set(id, { change, ops })
-    this.emit(change, [...new Set(ops.map((op) => op.board))], this.seq)
+    const boards = [...new Set(ops.map((op) => op.board))]
+    const notes = [...new Set(ops.filter((op) => op.kind === 'note').map((op) => op.id))]
+    this.emit({ seq: this.seq, change, boards, notes })
     return change
   }
 
-  undo(author: Author, changeId: string): { value: Revert; change: Change } {
-    const found = this.changes.get(changeId)
-    if (found == null) throw new MorganError('not_found', `morgan://change/${changeId} não existe`)
-    const tx = this.begin(author, changeId)
+  /** Takes back changes (given oldest first) as one change, newest op first. */
+  revert(author: Author, changeIds: string[]): { value: Revert; change: Change } {
+    if (changeIds.length === 0) throw new MorganError('invalid', 'nenhuma mudança para desfazer')
+    const ops = changeIds.flatMap((changeId) => {
+      const found = this.changes.get(changeId)
+      if (found == null) throw new MorganError('not_found', `morgan://change/${changeId} não existe`)
+      return found.ops
+    })
+    const tx = this.begin(author, changeIds.at(-1) ?? null)
     const boards = new Set<string>()
     const skipped = new Set<string>()
-    for (const op of found.ops.toReversed()) {
+    for (const op of ops.toSorted((a, b) => b.seq - a.seq)) {
       if (this.restore(tx, op)) boards.add(op.board)
       else skipped.add(`morgan://${op.kind}/${op.id}`)
     }

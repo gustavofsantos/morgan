@@ -10,6 +10,7 @@ mod execute;
 mod items;
 mod notes;
 mod revert;
+mod search;
 mod store;
 mod writer;
 

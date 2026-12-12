@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use morgan_protocol::{Address, Change, Event, Millis};
 use serde_json::{Map, Value};
 
-use crate::{CoreError, Ctx, EventSink, Op, RecordRef, Tx};
+use crate::{CoreError, Ctx, EventSink, Op, RecordKind, RecordRef, Tx};
 
 pub(crate) struct Writer<'a> {
     pub tx: Box<dyn Tx + 'a>,
@@ -15,6 +15,7 @@ pub(crate) struct Writer<'a> {
     change: Change,
     inserted: bool,
     boards: BTreeSet<String>,
+    notes: BTreeSet<String>,
     last_seq: i64,
 }
 
@@ -35,6 +36,7 @@ impl<'a> Writer<'a> {
             },
             inserted: false,
             boards: BTreeSet::new(),
+            notes: BTreeSet::new(),
             last_seq: 0,
         }
     }
@@ -94,6 +96,9 @@ impl<'a> Writer<'a> {
         };
         self.last_seq = self.tx.append_op(&self.ws, &op)?;
         self.boards.insert(record.board.to_owned());
+        if record.kind == RecordKind::Note {
+            self.notes.insert(record.id.to_owned());
+        }
         Ok(())
     }
 
@@ -104,6 +109,7 @@ impl<'a> Writer<'a> {
             seq: self.last_seq,
             change: self.change.clone(),
             boards: self.boards.into_iter().collect(),
+            notes: self.notes.into_iter().collect(),
         });
         Ok((self.change, event))
     }

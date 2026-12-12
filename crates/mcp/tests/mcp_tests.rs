@@ -91,7 +91,19 @@ async fn an_agent_creates_lists_and_reads_boards_under_its_name() {
         .iter()
         .map(|tool| tool["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["read", "boards_list", "boards_create"]);
+    assert_eq!(
+        names,
+        [
+            "read",
+            "boards_list",
+            "search",
+            "boards_create",
+            "note_create",
+            "note_update",
+            "line_create",
+            "archive"
+        ]
+    );
 
     let created = peer
         .tool(
@@ -145,4 +157,150 @@ async fn mistakes_come_back_as_tool_errors() {
     );
     assert_eq!(created["value"]["layout"], "whiteboard");
     let _ = Author::Person;
+}
+
+#[tokio::test]
+async fn an_agent_writes_notes_and_lines_by_address() {
+    let core = core();
+    let mut peer = connect(core.clone(), Some("Cursor")).await;
+    let board =
+        body(&peer.tool("boards_create", json!({"title": "Loja"})).await)["value"]["address"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+
+    let first = body(
+        &peer
+            .tool(
+                "note_create",
+                json!({"board": board, "text": "Política de devoluções"}),
+            )
+            .await,
+    );
+    assert_eq!(first["value"]["color"], "blue");
+    assert_eq!(
+        (first["value"]["x"].clone(), first["value"]["y"].clone()),
+        (json!(0.0), json!(0.0))
+    );
+    let second = body(
+        &peer
+            .tool(
+                "note_create",
+                json!({"board": board, "text": "Frete grátis", "color": "green"}),
+            )
+            .await,
+    );
+    assert_eq!(second["value"]["y"], 88.0);
+    let placed = body(
+        &peer
+            .tool(
+                "note_create",
+                json!({"board": board, "text": "Aqui", "x": 500, "y": -40}),
+            )
+            .await,
+    );
+    assert_eq!(placed["value"]["x"], 500.0);
+
+    let from = first["value"]["address"].as_str().unwrap();
+    let to = second["value"]["id"].as_str().unwrap();
+    let line = body(
+        &peer
+            .tool("line_create", json!({"from": from, "to": to}))
+            .await,
+    );
+    assert_eq!(line["value"]["boardId"], first["value"]["boardId"]);
+
+    let updated = body(
+        &peer
+            .tool(
+                "note_update",
+                json!({"note": from, "text": "Política de trocas", "x": 10}),
+            )
+            .await,
+    );
+    assert_eq!(updated["value"]["text"], "Política de trocas");
+    assert_eq!(updated["value"]["color"], "blue");
+
+    let found = body(
+        &peer
+            .tool("search", json!({"query": "politica", "board": board}))
+            .await,
+    );
+    assert_eq!(found["notes"].as_array().unwrap().len(), 1);
+    assert_eq!(found["notes"][0]["boardTitle"], "Loja");
+    let boards = body(&peer.tool("search", json!({"query": "loj"})).await);
+    assert_eq!(boards["boards"][0]["title"], "Loja");
+
+    let archived = peer
+        .tool("archive", json!({"uri": placed["value"]["address"]}))
+        .await;
+    assert_eq!(archived["isError"], false);
+    let read = body(&peer.tool("read", json!({"uri": board})).await);
+    assert_eq!(read["notes"].as_array().unwrap().len(), 2);
+    assert_eq!(read["lines"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn wrong_addresses_and_colours_are_refused() {
+    let mut peer = connect(core(), Some("Cursor")).await;
+    let board =
+        body(&peer.tool("boards_create", json!({"title": "Loja"})).await)["value"]["address"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+    let wrong_kind = peer
+        .tool(
+            "note_create",
+            json!({"board": "morgan://note/x", "text": "a"}),
+        )
+        .await;
+    assert_eq!(wrong_kind["isError"], true);
+    let bad_address = peer
+        .tool("note_update", json!({"note": "morgan://note/"}))
+        .await;
+    assert_eq!(bad_address["isError"], true);
+    let bad_colour = peer
+        .tool(
+            "note_create",
+            json!({"board": board, "text": "a", "color": "red"}),
+        )
+        .await;
+    assert!(
+        bad_colour["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("cor")
+    );
+    let no_note = peer
+        .tool(
+            "line_create",
+            json!({"from": "morgan://note/nope", "to": "x"}),
+        )
+        .await;
+    assert_eq!(no_note["isError"], true);
+}
+
+#[tokio::test]
+async fn boards_are_resources() {
+    let mut peer = connect(core(), Some("Claude Code")).await;
+    let board =
+        body(&peer.tool("boards_create", json!({"title": "Loja"})).await)["value"]["address"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+    let listed = peer.request("resources/list", json!({})).await;
+    assert_eq!(listed["result"]["resources"][0]["uri"], board);
+    assert_eq!(listed["result"]["resources"][0]["name"], "Loja");
+    let templates = peer.request("resources/templates/list", json!({})).await;
+    assert_eq!(
+        templates["result"]["resourceTemplates"][1]["uriTemplate"],
+        "morgan://note/{id}"
+    );
+    let read = peer.request("resources/read", json!({"uri": board})).await;
+    let text = read["result"]["contents"][0]["text"].as_str().unwrap();
+    assert!(text.contains("\"title\": \"Loja\""), "{text}");
+    let missing = peer
+        .request("resources/read", json!({"uri": "morgan://board/nope"}))
+        .await;
+    assert!(missing["error"].is_object());
 }

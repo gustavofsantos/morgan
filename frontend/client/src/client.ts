@@ -1,5 +1,6 @@
 import type {
-  Board, BoardContent, Command, ErrorCode, Event, Item, Layout, Line, Note, NoteInit, NotePatch, Revert, Written,
+  Board, BoardContent, Command, ErrorCode, Event, Item, Layout, Line, Note, NoteInit, NotePatch, Revert, SearchResults,
+  Written,
 } from '@morgan/protocol'
 
 /** What the app hears without asking. */
@@ -94,5 +95,15 @@ export class Morgan {
 
   undo(change: string): Promise<Written<Revert>> {
     return this.run({ cmd: 'undo', args: { change } })
+  }
+
+  /** Takes several changes back as one, such as everything an agent did on a board. */
+  revert(changes: string[]): Promise<Written<Revert>> {
+    return this.run({ cmd: 'revert', args: { changes } })
+  }
+
+  /** Boards by title and notes by text; notes of `board` first. */
+  search(query: string, board: string | null = null): Promise<SearchResults> {
+    return this.run({ cmd: 'search', args: { query, board } })
   }
 }
