@@ -1,13 +1,19 @@
-import type { BoardContent } from '@morgan/protocol'
+import type { Board, BoardContent } from '@morgan/protocol'
 
 import type { WhiteboardActor } from '../board/Whiteboard'
 import { Whiteboard } from '../board/Whiteboard'
+import type { TaskboardActor } from '../tasks/Taskboard'
+import { Taskboard } from '../tasks/Taskboard'
 import { LinkIcon, SidebarIcon } from './icons'
 import { BusyDot } from './Sidebar'
 
 interface Props {
   content: BoardContent | null
   whiteboard: WhiteboardActor | undefined
+  taskboard: TaskboardActor | undefined
+  boards: Board[]
+  /** The menu is open (the taskboard's columns start after it). */
+  sidebar: boolean
   naming: boolean
   /** Notes an agent is writing now, and whether one is writing on this board. */
   agentNotes: ReadonlySet<string>
@@ -17,6 +23,7 @@ interface Props {
   onRename: (title: string) => void
   onCopyAddress: () => void
   onFind: () => void
+  onOpenBoard: (id: string) => void
 }
 
 function Title({ title, naming, onEditTitle, onRename }: { title: string } & Pick<Props, 'naming' | 'onEditTitle' | 'onRename'>) {
@@ -44,19 +51,31 @@ function Title({ title, naming, onEditTitle, onRename }: { title: string } & Pic
   )
 }
 
+function Surface(props: Props & { content: BoardContent }) {
+  const { content, whiteboard, taskboard, agentNotes, onFind } = props
+  if (content.board.layout === 'whiteboard') {
+    return whiteboard == null ? null : <Whiteboard actor={whiteboard} agentNotes={agentNotes} onFind={onFind} />
+  }
+  if (taskboard == null) return null
+  return (
+    <Taskboard actor={taskboard} boards={props.boards} sidebar={props.sidebar} agentNotes={agentNotes}
+      onFind={onFind} onOpenBoard={props.onOpenBoard} />
+  )
+}
+
 export function BoardScreen(props: Props) {
-  const { content, whiteboard, naming, agentNotes, busy, onToggleSidebar, onEditTitle, onRename, onCopyAddress, onFind } = props
+  const { content, naming, busy, onToggleSidebar, onEditTitle, onRename, onCopyAddress } = props
   if (content == null) return null
   const { board } = content
   return (
     <main>
-      {board.layout === 'whiteboard' && whiteboard != null ? <Whiteboard actor={whiteboard} agentNotes={agentNotes} onFind={onFind} /> : null}
-      {board.layout === 'taskboard' ? <p className="board-empty">O taskboard chega numa próxima versão.</p> : null}
+      <Surface {...props} content={content} />
       <div className="float pill title-pill">
         <button type="button" className="icon-button" aria-label="Mostrar ou esconder o menu" onClick={onToggleSidebar}>
           <SidebarIcon />
         </button>
         <Title key={`${board.id}${String(naming)}`} title={board.title} naming={naming} onEditTitle={onEditTitle} onRename={onRename} />
+        {board.layout === 'taskboard' ? <span className="layout-tag">Taskboard</span> : null}
         {busy ? <BusyDot /> : null}
         <button type="button" className="icon-button" aria-label="Copiar endereço" title="Copiar endereço" onClick={onCopyAddress}>
           <LinkIcon />

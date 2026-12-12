@@ -1,0 +1,51 @@
+import type { Morgan } from '@morgan/client'
+import type { Board, BoardContent, Note, NoteColor, NotePatch } from '@morgan/protocol'
+
+import type { Pending } from './cards'
+
+/** A write waiting its turn. */
+export type CardWrite =
+  | { op: 'create'; column: string; text: string }
+  | { op: 'update'; id: string; patch: NotePatch }
+  | { op: 'move'; id: string; column: string; index: number }
+  | { op: 'archive'; id: string }
+  | { op: 'rename'; column: string; name: string }
+
+export interface TaskboardContext {
+  morgan: Morgan
+  boardId: string
+  board: Board | null
+  notes: Record<string, Note>
+  pending: Pending
+  /** The column whose composer is open. */
+  composing: string | null
+  /** The card open as a floating note. */
+  open: string | null
+  /** The column whose name is being edited. */
+  naming: string | null
+  /** Depois shows all its cards. */
+  unfolded: boolean
+  /** The card being dragged. */
+  dragging: string | null
+  queue: CardWrite[]
+  /** A card to open once the content has it, from a search. */
+  focus: string | null
+}
+
+export type TaskboardEvent =
+  | { type: 'content'; content: BoardContent }
+  | { type: 'compose'; column?: string }
+  | { type: 'save'; text: string }
+  | { type: 'cancelCompose' }
+  | { type: 'openCard'; id: string }
+  | { type: 'closeCard'; text: string }
+  | { type: 'color'; color: NoteColor }
+  | { type: 'moveTo'; id: string; column: string; index: number }
+  | { type: 'remove' }
+  | { type: 'nameColumn'; column: string }
+  | { type: 'rename'; name: string }
+  | { type: 'cancelName' }
+  | { type: 'toggleLater' }
+  | { type: 'drag'; id: string }
+  | { type: 'drop'; column: string; index: number }
+  | { type: 'dragEnd' }

@@ -7,6 +7,7 @@ import type { WhiteboardActor } from './board/Whiteboard'
 import { Finder } from './finder/Finder'
 import type { FinderActor } from './finder/machine'
 import { appMachine } from './machine'
+import type { TaskboardActor } from './tasks/Taskboard'
 import { BoardScreen } from './ui/BoardScreen'
 import { Chooser } from './ui/Chooser'
 import { Connect } from './ui/Connect'
@@ -23,7 +24,8 @@ export function App({ client }: { client: MorganClient }) {
   const busy = busyBoards(tracking)
   const onBoard = state.matches({ screen: 'board' })
   const whiteboard = state.children.whiteboard as WhiteboardActor | undefined
-  const ownActions = onBoard && current?.board.layout === 'whiteboard'
+  const taskboard = state.children.taskboard as TaskboardActor | undefined
+  const ownActions = onBoard && current != null
   return (
     <div className="wall">
       <Grain />
@@ -47,11 +49,11 @@ export function App({ client }: { client: MorganClient }) {
           onConnect={() => send({ type: 'connectAgent' })} onFind={() => send({ type: 'find' })} />
       ) : null}
       {onBoard ? (
-        <BoardScreen content={current} whiteboard={whiteboard} naming={naming}
+        <BoardScreen content={current} whiteboard={whiteboard} taskboard={taskboard} boards={boards} sidebar={sidebar} naming={naming}
           agentNotes={editingNotes(tracking)} busy={boardId != null && busy.has(boardId)}
           onToggleSidebar={() => send({ type: 'toggleSidebar' })} onEditTitle={() => send({ type: 'editTitle' })}
           onRename={(title) => send({ type: 'rename', title })} onCopyAddress={() => send({ type: 'copyAddress' })}
-          onFind={() => send({ type: 'find' })} />
+          onFind={() => send({ type: 'find' })} onOpenBoard={(id) => send({ type: 'open', id })} />
       ) : (
         <Home boards={boards} loaded={loaded} wide={!sidebar} busy={busy}
           onOpen={(id) => send({ type: 'open', id })} onRemove={(id) => send({ type: 'remove', id })} />

@@ -3,7 +3,7 @@ import { Morgan } from '@morgan/client'
 import { assign, enqueueActions, raise, sendTo, setup } from 'xstate'
 
 import { agentsMachine } from './agents/machine'
-import { savedCamera, whiteboardMachine } from './board/machine'
+import { whiteboardMachine } from './board/machine'
 import {
   archiveBoard, boardId, copyText, createBoard, listBoards, listen, message, openBoard, renameBoard, undoChange,
 } from './actors'
@@ -12,6 +12,8 @@ import { TOAST_MS } from './appTypes'
 import { finderMachine } from './finder/machine'
 import { request } from './finder/rows'
 import { followHistory, hotkeys, remember } from './navigation'
+import { taskboardInput, whiteboardInput } from './screens'
+import { taskboardMachine } from './tasks/machine'
 
 export type { AppContext, AppEvent, Toast } from './appTypes'
 export { TOAST_MS } from './appTypes'
@@ -39,6 +41,7 @@ export const appMachine = setup({
     notify: raise((_, params: { text: string }) => ({ type: 'toast' as const, text: params.text })),
   },
   actors: { listen, listBoards, openBoard, createBoard, archiveBoard, renameBoard, undoChange, copyText, whiteboard: whiteboardMachine,
+    taskboard: taskboardMachine,
     agents: agentsMachine, finder: finderMachine, followHistory, hotkeys },
   guards: {
     showsChangedBoard: ({ context, event }) =>
@@ -111,17 +114,10 @@ export const appMachine = setup({
         board: {
           initial: 'loading',
           entry: 'remember',
-          invoke: {
-            id: 'whiteboard',
-            src: 'whiteboard',
-            input: ({ context }) => ({
-              morgan: context.morgan,
-              boardId: context.boardId ?? '',
-              viewport: { w: globalThis.innerWidth, h: globalThis.innerHeight },
-              camera: savedCamera(context.boardId ?? ''),
-              focus: context.focus,
-            }),
-          },
+          invoke: [
+            { id: 'whiteboard', src: 'whiteboard', input: whiteboardInput },
+            { id: 'taskboard', src: 'taskboard', input: taskboardInput },
+          ],
           on: {
             reloadBoard: '.loading',
             open: { target: 'board', reenter: true, actions: 'show' },
@@ -137,6 +133,7 @@ export const appMachine = setup({
                   actions: [
                     assign({ current: ({ event }) => event.output }),
                     sendTo('whiteboard', ({ event }) => ({ type: 'content' as const, content: event.output })),
+                    sendTo('taskboard', ({ event }) => ({ type: 'content' as const, content: event.output })),
                   ],
                 },
                 onError: { target: '#app.screen.home' },
