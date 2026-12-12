@@ -5,7 +5,7 @@ import { reduce, settled } from './reduce'
 import type { CardWrite, TaskboardContext, TaskboardEvent } from './types'
 
 const EVENTS: TaskboardEvent['type'][] = [
-  'content', 'compose', 'save', 'cancelCompose', 'openCard', 'closeCard', 'color', 'moveTo', 'remove',
+  'content', 'compose', 'save', 'composeColor', 'cancelCompose', 'openCard', 'closeCard', 'color', 'moveTo', 'remove',
   'nameColumn', 'rename', 'cancelName', 'toggleLater', 'drag', 'drop', 'dragEnd',
 ]
 
@@ -14,7 +14,7 @@ export interface TaskboardInput { morgan: Morgan; boardId: string; focus?: strin
 async function run(input: { morgan: Morgan; boardId: string; write: CardWrite }): Promise<string> {
   const { morgan, boardId, write } = input
   switch (write.op) {
-    case 'create': return (await morgan.createNote(boardId, { text: write.text, x: 0, y: 0, column: write.column })).change.id
+    case 'create': return (await morgan.createNote(boardId, { text: write.text, x: 0, y: 0, column: write.column, color: write.color })).change.id
     case 'update': return (await morgan.updateNote(write.id, write.patch)).change.id
     case 'move': return (await morgan.moveNote(write.id, write.column, write.index)).change.id
     case 'archive': return (await morgan.archive(`morgan://note/${write.id}`)).change.id
@@ -41,6 +41,8 @@ export const taskboardMachine = setup({
     notes: {},
     pending: {},
     composing: null,
+    draftColor: 'yellow',
+    chained: false,
     open: null,
     naming: null,
     unfolded: false,

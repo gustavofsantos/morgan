@@ -55,8 +55,23 @@ describe('Taskboard', () => {
     fireEvent.keyDown(composer, { key: 'Enter' })
     await waitFor(() => expect(titles('Talvez')).toEqual(['Comprar café']))
     expect(screen.getByText('moído fino')).toBeTruthy()
+    // The composer stays for the next card; Esc ends the run.
+    expect(composer).toHaveProperty('placeholder', 'Próximo cartão…')
+    fireEvent.keyDown(composer, { key: 'Escape' })
+    fireEvent.blur(composer)
     expect(screen.queryByRole('textbox', { name: 'Novo cartão' })).toBeNull()
     expect((await content(client, tasks.id)).notes[0].column).toBe('maybe')
+  })
+
+  it('says how to start when empty, and writes in the colour chosen', async () => {
+    const { client, tasks } = await open()
+    fireEvent.click(screen.getByRole('button', { name: /Escreva o primeiro cartão/ }))
+    const composer = within(column('Talvez')).getByRole('textbox', { name: 'Novo cartão' })
+    fireEvent.click(within(column('Talvez')).getByRole('button', { name: 'Rosa' }))
+    fireEvent.change(composer, { target: { value: 'Ligar' } })
+    fireEvent.blur(composer)
+    await waitFor(async () => expect((await content(client, tasks.id)).notes[0]?.color).toBe('pink'))
+    expect(screen.queryByRole('button', { name: /Escreva o primeiro cartão/ })).toBeNull()
   })
 
   it('writes in the column whose + was pressed, and Esc gives up', async () => {
@@ -83,7 +98,7 @@ describe('Taskboard', () => {
     fireEvent.change(within(sheet).getByRole('textbox'), { target: { value: 'Revisar contrato\ncláusula 4' } })
     fireEvent.click(within(sheet).getByRole('button', { name: 'Verde' }))
     fireEvent.change(within(sheet).getByRole('combobox', { name: 'Coluna' }), { target: { value: 'doing' } })
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Fechar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar o cartão' }))
     await waitFor(() => expect(titles('Fazendo')).toEqual(['Revisar contrato']))
     await waitFor(async () => {
       const [note] = (await content(client, tasks.id)).notes

@@ -95,7 +95,10 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   another note. It starts and ends at the notes' edges. Click selects it, Delete removes it. Two notes
   have at most one line.
 - **Taskboard:** columns Talvez, Fazendo, Feito and Depois (renamable, Depois folds), cards are notes.
-  Enter saves a card, Shift+Enter breaks the line, Esc cancels; the first line is the title.
+  The composer has the card's colour and swatches. Enter saves and opens the next card, Shift+Enter breaks
+  the line, Esc cancels; the first line is the title. An empty taskboard says "Escreva o primeiro cartão" in
+  Talvez. A card sent from a whiteboard names it. An open card floats 560 px wide: the text on its colour,
+  then a bar with column, colours and "Excluir"; Esc or clicking outside closes it.
 - **⌘K:** a 640 px translucent panel. When empty: recent boards and three commands (Novo quadro, Nova nota
   neste quadro, Configurações); `>` lists every command. Otherwise groups Neste quadro, Quadros, Notas and
   Cartões, three results each. A row shows where the result lives and its kind at the right; a note whose

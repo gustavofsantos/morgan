@@ -16,7 +16,7 @@
 }
 .column.later { width: 240px; }
 .column.later .task { opacity: .8; }
-.column-head { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 4px; }
+.column-head { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 8px; }
 .column-head .grow { flex: 1; }
 .column-name {
   border: 0; background: transparent; font-size: 13.5px; font-weight: 600; padding: 4px 6px; border-radius: 8px; cursor: text;
@@ -43,25 +43,47 @@
 .task.dragging { opacity: .4; }
 .task .agent-badge { position: static; align-self: flex-start; margin-top: 4px; }
 
-.composer {
-  border: 0; outline: 0; border-radius: 10px; padding: 12px 14px; font: inherit; font-size: 13px; line-height: 1.45;
-  resize: none; background: var(--surface); box-shadow: 0 0 0 2px var(--accent);
+.task-origin { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--fg-body); margin-top: 2px; }
+.task-origin .icon { color: inherit; }
+.column-empty {
+  display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1.5px dashed #bdbdb6; border-radius: 10px;
+  background: transparent; text-align: left; font: inherit; font-size: 13px; line-height: 1.5; color: var(--fg-muted); cursor: text;
 }
+.column-empty b { color: #27272a; }
+
+.composer { display: flex; flex-direction: column; gap: 10px; }
+.composer textarea {
+  border: 0; outline: 0; border-radius: 10px; padding: 12px 14px; min-height: 86px; font: inherit; font-size: 13px;
+  line-height: 1.45; resize: none; color: var(--note-fg); box-shadow: 0 0 0 2px var(--accent), 0 6px 18px rgba(24, 24, 27, .14);
+}
+.composer textarea::placeholder { color: var(--fg-faint); }
+.chained .composer textarea { border: 1.5px dashed #9a9aa0; box-shadow: none; opacity: .9; }
+.composer-colors { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+.composer-colors .swatch { width: 16px; height: 16px; }
+.composer-hint { margin: 0; padding: 0 4px; font-family: var(--mono); font-size: 11px; line-height: 1.6; color: var(--fg-muted); }
+
+/* After a save, the new card stays above the next composer, ringed. CSS order, so the field keeps its focus. */
+.chained .composer + .task { order: 1; box-shadow: 0 0 0 2px var(--accent), 0 6px 18px rgba(24, 24, 27, .14); }
+.chained .composer { order: 2; }
+.chained .composer + .task ~ * { order: 3; }
 
 .sheet {
-  position: fixed; z-index: 7; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 48px)); border-radius: 12px; padding: 18px 20px 14px; color: var(--note-fg);
-  box-shadow: 0 0 0 2px var(--accent), 0 20px 60px rgba(24, 24, 27, .18); display: flex; flex-direction: column; gap: 12px;
+  position: fixed; z-index: 7; left: 50%; top: 120px; transform: translateX(-50%); width: min(560px, calc(100vw - 48px));
+  max-height: calc(100vh - 144px); overflow: auto; border-radius: 22px; background: var(--surface); box-shadow: var(--float);
 }
+.sheet-note { display: flex; flex-direction: column; gap: 10px; padding: 26px 30px 30px; color: var(--note-fg); }
 .sheet-text {
-  border: 0; outline: 0; background: transparent; resize: vertical; min-height: 180px; font: inherit; font-size: 14px;
-  line-height: 1.55; color: inherit;
+  border: 0; outline: 0; background: transparent; resize: none; min-height: 244px; field-sizing: content; font: inherit;
+  font-size: 15px; line-height: 1.6; color: inherit;
 }
 .sheet-origin {
   align-self: flex-start; border: 0; background: rgba(255, 255, 255, .55); border-radius: 8px; padding: 4px 8px;
   font-size: 12px; color: var(--fg-muted); cursor: pointer;
 }
-.sheet-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sheet-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; }
 .sheet-bar .grow { flex: 1; }
-.sheet-column { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg-muted); }
-.sheet-column select { font: inherit; font-size: 12.5px; border-radius: 8px; border: 1px solid var(--border); padding: 3px 6px; }
-
+.sheet-column { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--fg-muted); }
+.sheet-column select {
+  height: 28px; border: 0; border-radius: 14px; background: var(--surface-active); padding: 0 12px; font: inherit;
+  font-size: 12.5px; font-weight: 500; color: var(--fg); cursor: pointer;
+}

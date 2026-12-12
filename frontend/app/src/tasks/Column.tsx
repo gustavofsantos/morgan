@@ -1,14 +1,20 @@
 import type { Lane } from './cards'
-import { FOLDED, LATER, split } from './cards'
-import { fillOf } from '../board/colors'
+import { Card } from './Card'
+import { FOLDED, LATER } from './cards'
+import { Composer } from './Composer'
 import { PlusIcon } from '../ui/icons'
-import type { TaskboardEvent } from './types'
+import type { TaskboardContext, TaskboardEvent } from './types'
 
 type Send = (event: TaskboardEvent) => void
 
 interface Props {
   lane: Lane
-  composing: boolean
+  /** The composer, when it is open in this column. */
+  composer: Pick<TaskboardContext, 'chained'> & { color: TaskboardContext['draftColor'] } | null
+  /** An empty taskboard says how to start, in its first column. */
+  hint: boolean
+  /** Whiteboard titles by id, for the cards sent from one. */
+  origins: ReadonlyMap<string, string>
   naming: boolean
   unfolded: boolean
   dragging: string | null
@@ -39,24 +45,6 @@ function Name({ lane, naming, send }: Pick<Props, 'lane' | 'naming' | 'send'>) {
   )
 }
 
-/** Enter saves, Shift+Enter breaks the line, Esc gives up. The first line is the title. */
-function Composer({ send }: { send: Send }) {
-  return (
-    <textarea className="composer" aria-label="Novo cartão" placeholder="Título na primeira linha…" autoFocus rows={3}
-      onBlur={(event) => send({ type: 'save', text: event.currentTarget.value })}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' && !event.shiftKey) {
-          event.preventDefault()
-          send({ type: 'save', text: event.currentTarget.value })
-        }
-        if (event.key === 'Escape') {
-          event.currentTarget.value = ''
-          event.currentTarget.blur()
-        }
-      }} />
-  )
-}
-
 /** Where a card dropped on `target` goes: before the card it lands on, or at the end. */
 function dropIndex(lane: Lane, target: EventTarget, dragging: string | null): number {
   const others = lane.cards.filter((card) => card.id !== dragging)
@@ -65,13 +53,25 @@ function dropIndex(lane: Lane, target: EventTarget, dragging: string | null): nu
   return index < 0 ? others.length : index
 }
 
-export function Column({ lane, composing, naming, unfolded, dragging, agentNotes, send }: Props) {
+/** What sits above the cards: the open composer, or how to start an empty taskboard. */
+function Start({ column, composer, hint, send }: Pick<Props, 'composer' | 'hint' | 'send'> & { column: string }) {
+  if (composer != null) return <Composer {...composer} send={send} />
+  if (!hint) return null
+  return (
+    <button type="button" className="column-empty" onClick={() => send({ type: 'compose', column })}>
+      <b>Escreva o primeiro cartão</b>
+      <span>Clique em + ou digite aqui.</span>
+    </button>
+  )
+}
+
+export function Column({ lane, composer, hint, origins, naming, unfolded, dragging, agentNotes, send }: Props) {
   const { column, cards } = lane
   const later = column.id === LATER
   const folded = later && !unfolded && cards.length > FOLDED
   const visible = folded ? cards.slice(0, FOLDED) : cards
   return (
-    <section className={later ? 'column later' : 'column'} aria-label={column.name}
+    <section className={['column', later ? 'later' : '', composer?.chained === true ? 'chained' : ''].filter(Boolean).join(' ')} aria-label={column.name}
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => {
         event.preventDefault()
@@ -84,24 +84,11 @@ export function Column({ lane, composing, naming, unfolded, dragging, agentNotes
         <button type="button" className="icon-button" aria-label={`Novo cartão em ${column.name}`}
           onClick={() => send({ type: 'compose', column: column.id })}><PlusIcon /></button>
       </header>
-      {composing ? <Composer send={send} /> : null}
-      {visible.map((card) => {
-        const { title, rest } = split(card.text)
-        return (
-          <button key={card.id} type="button" className={card.id === dragging ? 'task dragging' : 'task'} data-card={card.id}
-            draggable style={{ background: fillOf(card.color) }}
-            onDragStart={(event) => {
-              event.dataTransfer?.setData('text/plain', card.id)
-              send({ type: 'drag', id: card.id })
-            }}
-            onDragEnd={() => send({ type: 'dragEnd' })}
-            onClick={() => send({ type: 'openCard', id: card.id })}>
-            <b>{title === '' ? 'Sem título' : title}</b>
-            {rest === '' ? null : <span className="task-rest">{rest}</span>}
-            {agentNotes.has(card.id) ? <span className="agent-badge"><i aria-hidden="true" />Agente editando</span> : null}
-          </button>
-        )
-      })}
+      <Start column={column.id} composer={composer} hint={hint} send={send} />
+      {visible.map((card) => (
+        <Card key={card.id} card={card} send={send} dragging={card.id === dragging} agent={agentNotes.has(card.id)}
+          origin={card.originBoardId == null ? undefined : origins.get(card.originBoardId)} />
+      ))}
       {later && cards.length > FOLDED ? (
         <button type="button" className="column-more" onClick={() => send({ type: 'toggleLater' })}>
           {folded ? `+ ${cards.length - FOLDED} cartões` : 'Recolher'}

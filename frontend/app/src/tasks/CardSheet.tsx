@@ -20,29 +20,31 @@ export function CardSheet({ card, board, origin, send, onOrigin }: Props) {
   return (
     <>
       <button type="button" className="scrim" aria-label="Fechar o cartão" onClick={close} />
-      <div className="sheet" role="dialog" aria-label="Cartão" style={{ background: fillOf(card.color) }}
+      <div className="sheet" role="dialog" aria-label="Cartão"
         onKeyDown={(event) => { if (event.key === 'Escape') close() }}>
-        <textarea ref={text} className="sheet-text" aria-label="Texto do cartão" autoFocus defaultValue={card.text} />
-        {origin != null && card.originBoardId != null ? (
-          <button type="button" className="sheet-origin" onClick={() => onOrigin(card.originBoardId ?? '')}>
-            Veio de {origin}
-          </button>
-        ) : null}
+        <div className="sheet-note" style={{ background: fillOf(card.color) }}>
+          <textarea ref={text} className="sheet-text" aria-label="Texto do cartão" autoFocus defaultValue={card.text} />
+          {origin != null && card.originBoardId != null ? (
+            <button type="button" className="sheet-origin" onClick={() => onOrigin(card.originBoardId ?? '')}>
+              Veio de {origin}
+            </button>
+          ) : null}
+        </div>
         <div className="sheet-bar">
-          {NOTE_COLORS.map((color) => (
-            <button key={color.id} type="button" className={color.id === card.color ? 'swatch on' : 'swatch'}
-              aria-label={color.name} aria-pressed={color.id === card.color} style={{ background: color.fill }}
-              onClick={() => send({ type: 'color', color: color.id })} />
-          ))}
-          <span className="grow" />
           <label className="sheet-column">
             Coluna
             <select value={card.column ?? ''} onChange={(event) => send({ type: 'moveTo', id: card.id, column: event.currentTarget.value, index: 0 })}>
               {board.columns.map((column) => <option key={column.id} value={column.id}>{column.name}</option>)}
             </select>
           </label>
+          <span className="bar-divider" />
+          {NOTE_COLORS.map((color) => (
+            <button key={color.id} type="button" className={color.id === card.color ? 'swatch on' : 'swatch'}
+              aria-label={color.name} aria-pressed={color.id === card.color} style={{ background: color.fill }}
+              onClick={() => send({ type: 'color', color: color.id })} />
+          ))}
+          <span className="grow" />
           <button type="button" className="bar-remove" onClick={() => send({ type: 'remove' })}>Excluir</button>
-          <button type="button" className="primary" onClick={close}>Fechar</button>
         </div>
       </div>
     </>

@@ -5,7 +5,7 @@ import type { Pending } from './cards'
 
 /** A write waiting its turn. */
 export type CardWrite =
-  | { op: 'create'; column: string; text: string }
+  | { op: 'create'; column: string; text: string; color: NoteColor }
   | { op: 'update'; id: string; patch: NotePatch }
   | { op: 'move'; id: string; column: string; index: number }
   | { op: 'archive'; id: string }
@@ -19,6 +19,10 @@ export interface TaskboardContext {
   pending: Pending
   /** The column whose composer is open. */
   composing: string | null
+  /** The colour of the next card, the last one chosen. */
+  draftColor: NoteColor
+  /** A card was saved from the open composer. */
+  chained: boolean
   /** The card open as a floating note. */
   open: string | null
   /** The column whose name is being edited. */
@@ -35,7 +39,8 @@ export interface TaskboardContext {
 export type TaskboardEvent =
   | { type: 'content'; content: BoardContent }
   | { type: 'compose'; column?: string }
-  | { type: 'save'; text: string }
+  | { type: 'save'; text: string; more?: boolean }
+  | { type: 'composeColor'; color: NoteColor }
   | { type: 'cancelCompose' }
   | { type: 'openCard'; id: string }
   | { type: 'closeCard'; text: string }

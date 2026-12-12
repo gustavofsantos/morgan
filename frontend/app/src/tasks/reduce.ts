@@ -22,10 +22,12 @@ function content(ctx: Ctx, event: Extract<TaskboardEvent, { type: 'content' }>):
 /** A card removed elsewhere closes. */
 const openStill = (open: string | null, notes: Record<string, Note>) => (open != null && notes[open] != null ? open : null)
 
-function save(ctx: Ctx, text: string): Change {
+/** `more`: the composer stays open for the next card. */
+function save(ctx: Ctx, { text, more }: Extract<TaskboardEvent, { type: 'save' }>): Change {
   if (ctx.composing == null) return {}
   if (text.trim() === '') return { composing: null }
-  return { composing: null, ...queued(ctx, { op: 'create', column: ctx.composing, text }) }
+  const write: CardWrite = { op: 'create', column: ctx.composing, text, color: ctx.draftColor }
+  return { composing: more === true ? ctx.composing : null, chained: more === true, ...queued(ctx, write) }
 }
 
 function closeCard(ctx: Ctx, text: string): Change {
@@ -74,8 +76,9 @@ type Handlers = { [K in TaskboardEvent['type']]: (ctx: Ctx, event: Extract<Taskb
 
 const HANDLERS: Handlers = {
   content,
-  compose: (ctx, event) => ({ composing: event.column ?? ctx.board?.columns[0]?.id ?? null, open: null }),
-  save: (ctx, event) => save(ctx, event.text),
+  compose: (ctx, event) => ({ composing: event.column ?? ctx.board?.columns[0]?.id ?? null, open: null, chained: false }),
+  save,
+  composeColor: (_ctx, event) => ({ draftColor: event.color }),
   cancelCompose: () => ({ composing: null }),
   openCard: (_ctx, event) => ({ open: event.id, composing: null }),
   closeCard: (ctx, event) => closeCard(ctx, event.text),

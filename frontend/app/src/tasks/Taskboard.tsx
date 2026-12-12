@@ -29,11 +29,14 @@ export function Taskboard({ actor, boards, sidebar, agentNotes = NONE, onFind, o
   const cards = shown(ctx.notes, ctx.pending)
   const open = cards.find((card) => card.id === ctx.open)
   const origin = boards.find((board) => board.id === open?.originBoardId)?.title ?? null
+  const origins = new Map(boards.map((board) => [board.id, board.title]))
+  const composer = { color: ctx.draftColor, chained: ctx.chained }
   return (
     <div className={sidebar ? 'taskboard' : 'taskboard wide'}>
       <div className="columns">
-        {lanes(ctx.board, cards).map((lane) => (
-          <Column key={lane.column.id} lane={lane} composing={ctx.composing === lane.column.id}
+        {lanes(ctx.board, cards).map((lane, at) => (
+          <Column key={lane.column.id} lane={lane} composer={ctx.composing === lane.column.id ? composer : null}
+            hint={at === 0 && cards.length === 0} origins={origins}
             naming={ctx.naming === lane.column.id} unfolded={ctx.unfolded} dragging={ctx.dragging}
             agentNotes={agentNotes} send={actor.send} />
         ))}
