@@ -1,3 +1,4 @@
+import type { RefObject } from 'react'
 import { between } from '@morgan/client'
 import type { Board, Column, Note, NotePatch } from '@morgan/protocol'
 
@@ -46,3 +47,22 @@ export function split(text: string): { title: string; rest: string } {
 export const LATER = 'later'
 /** How many cards a folded Depois still shows. */
 export const FOLDED = 2
+
+export interface SheetRefs {
+  title: RefObject<HTMLTextAreaElement | null>
+  body: RefObject<HTMLTextAreaElement | null>
+}
+
+/** The text in its two fields: the first line, and the rest after it. */
+export function parts(text: string): [string, string] {
+  const at = text.indexOf('\n')
+  return at < 0 ? [text, ''] : [text.slice(0, at), text.slice(at + 1)]
+}
+
+/** The two fields as one text again; `before` itself when nothing was written. */
+export function written(refs: SheetRefs, before: string): string {
+  const [title, body] = [refs.title.current?.value, refs.body.current?.value]
+  const [oldTitle, oldBody] = parts(before)
+  if (title == null || body == null || (title === oldTitle && body === oldBody)) return before
+  return body === '' ? title : `${title}\n${body}`
+}

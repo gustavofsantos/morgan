@@ -2,7 +2,8 @@ import type { Board, Note } from '@morgan/protocol'
 import { useRef } from 'react'
 
 import { fillOf, NOTE_COLORS } from '../board/colors'
-import { SheetText, written } from './SheetText'
+import { written } from './cards'
+import { SheetText } from './SheetText'
 import type { TaskboardEvent } from './types'
 
 interface Props {
