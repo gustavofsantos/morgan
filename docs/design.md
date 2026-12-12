@@ -96,7 +96,10 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   have at most one line.
 - **Taskboard:** columns Talvez, Fazendo, Feito and Depois (renamable, Depois folds), cards are notes.
   Enter saves a card, Shift+Enter breaks the line, Esc cancels; the first line is the title.
-- **⌘K:** recents and three commands when empty; groups Quadros, Notas and Cartões, three results each.
+- **⌘K:** a 640 px translucent panel. When empty: recent boards and three commands (Novo quadro, Nova nota
+  neste quadro, Configurações); `>` lists every command. Otherwise groups Neste quadro, Quadros, Notas and
+  Cartões, three results each. A row shows where the result lives and its kind at the right; a note whose
+  match is further down shows that line.
 - **Configurações (⌘,):** Dados (where the file is, export) and Agentes conectados.
 - **Conectar um agente:** the ready command for each MCP client, such as
   `claude mcp add morgan -- morgan mcp`.

@@ -27,13 +27,23 @@ describe('⌘K rows', () => {
     expect(noteTitle({ text: `Longa\n${'a'.repeat(60)}` })).toBe(`Longa · ${'a'.repeat(48)}…`)
   })
 
+  it('shows the matched line of a note, and cards with their column', () => {
+    expect(noteTitle({ text: 'Ideias\nMedir\nComparar devoluções' }, words('devol'))).toBe('Ideias · Comparar devoluções')
+    const tasks = { ...board('t', 'Tarefas', 'taskboard'), columns: [{ id: 'doing', name: 'Fazendo' }] }
+    const found: SearchResults = { boards: [], notes: [{ note: { ...note('1', 't', 'Revisar'), column: 'doing' }, boardTitle: 'Tarefas' }] }
+    const away = find('rev', found, { boards: [tasks], here: { board: null } })
+    expect(titles(away)).toEqual([['Cartões', ['Revisar']]])
+    expect(rowsOf(away!)[0]).toMatchObject({ icon: 'card', label: 'cartão', detail: 'em Tarefas · Fazendo' })
+    expect(rowsOf(find('rev', found, { boards: [tasks], here: { board: tasks } })!)[0].detail).toBe('Fazendo')
+  })
+
   it('shows recent boards and three commands when empty', () => {
     expect(titles(find('', null, { boards, here: { board: null } }))).toEqual([
       ['Recentes', ['Plano', 'Tarefas', 'Retro']],
-      ['Comandos', ['Novo quadro whiteboard', 'Novo quadro taskboard', 'Configurações']],
+      ['Comandos', ['Novo quadro', 'Configurações']],
     ])
     const onBoard = find(' ', null, { boards: [], here: { board: plano } })
-    expect(titles(onBoard)).toEqual([['Comandos', ['Novo quadro whiteboard', 'Novo quadro taskboard', 'Nova nota neste quadro']]])
+    expect(titles(onBoard)).toEqual([['Comandos', ['Novo quadro', 'Nova nota neste quadro', 'Configurações']]])
   })
 
   it('shows only commands after >', () => {
@@ -76,6 +86,7 @@ describe('⌘K rows', () => {
     expect(request({ kind: 'board', id: 'p' })).toEqual({ to: 'app', event: { type: 'open', id: 'p' } })
     expect(request({ kind: 'note', board: 'p', note: 'n' })).toEqual({ to: 'app', event: { type: 'open', id: 'p', note: 'n' } })
     expect(request({ kind: 'create', layout: 'taskboard' })).toEqual({ to: 'app', event: { type: 'create', layout: 'taskboard' } })
+    expect(request({ kind: 'newBoard' })).toEqual({ to: 'app', event: { type: 'newBoard' } })
     expect(request({ kind: 'home' })).toEqual({ to: 'app', event: { type: 'home' } })
     expect(request({ kind: 'settings' })).toEqual({ to: 'app', event: { type: 'openSettings' } })
     expect(request({ kind: 'addNote' })).toEqual({ to: 'board', event: { type: 'addNote' } })

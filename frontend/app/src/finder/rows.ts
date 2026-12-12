@@ -1,16 +1,19 @@
 import type { Board, Layout, Note, NoteHit, SearchResults } from '@morgan/protocol'
 
+import { ago } from '../ui/time'
+
 /** What choosing a row does. */
 export type Action =
   | { kind: 'board'; id: string }
   | { kind: 'note'; board: string; note: string }
   | { kind: 'create'; layout: Layout }
+  | { kind: 'newBoard' }
   | { kind: 'addNote' }
   | { kind: 'write'; text: string }
   | { kind: 'home' }
   | { kind: 'settings' }
 
-export type Icon = 'whiteboard' | 'taskboard' | 'note' | 'command'
+export type Icon = 'whiteboard' | 'taskboard' | 'note' | 'card' | 'command'
 
 export interface Row {
   key: string
@@ -22,6 +25,8 @@ export interface Row {
   detail: string | null
   /** The kind at the right of the row, such as "nota". */
   label: string | null
+  /** The command's shortcut. */
+  keys?: string
   action: Action
 }
 
@@ -29,7 +34,7 @@ export interface Group { name: string; rows: Row[] }
 
 /** What a chosen row asks of the app, or of the whiteboard on screen. */
 export type Request =
-  | { to: 'app'; event: { type: 'open'; id: string; note?: string } | { type: 'home' } | { type: 'create'; layout: Layout } | { type: 'openSettings' } }
+  | { to: 'app'; event: { type: 'open'; id: string; note?: string } | { type: 'home' } | { type: 'create'; layout: Layout } | { type: 'newBoard' } | { type: 'openSettings' } }
   | { to: 'board'; event: { type: 'addNote' } | { type: 'paste'; text: string } }
 
 export function request(action: Action): Request {
@@ -38,6 +43,7 @@ export function request(action: Action): Request {
     case 'note': return { to: 'app', event: { type: 'open', id: action.board, note: action.note } }
     case 'create': return { to: 'app', event: { type: 'create', layout: action.layout } }
     case 'home': return { to: 'app', event: { type: 'home' } }
+    case 'newBoard': return { to: 'app', event: { type: 'newBoard' } }
     case 'settings': return { to: 'app', event: { type: 'openSettings' } }
     case 'addNote': return { to: 'board', event: { type: 'addNote' } }
     case 'write': return { to: 'board', event: { type: 'paste', text: action.text } }
@@ -74,40 +80,57 @@ export function marks(text: string, found: string[]): [number, number][] {
   return ranges.toSorted((a, b) => a[0] - b[0])
 }
 
+const command = (title: string, action: Action, keys?: string): Row =>
+  ({ key: `cmd:${title}`, icon: 'command', title, marks: [], detail: null, label: null, keys, action })
+
+const addNote = command('Nova nota neste quadro', { kind: 'addNote' })
+const settings = command('Configurações', { kind: 'settings' }, '⌘,')
+
 /** The commands, as the place allows: a note only on a whiteboard. */
 function commands(here: Here): Row[] {
-  const list: [string, Icon, Action][] = [
-    ['Novo quadro whiteboard', 'whiteboard', { kind: 'create', layout: 'whiteboard' }],
-    ['Novo quadro taskboard', 'taskboard', { kind: 'create', layout: 'taskboard' }],
-    ['Nova nota neste quadro', 'note', { kind: 'addNote' }],
-    ['Ir para o Início', 'command', { kind: 'home' }],
-    ['Configurações', 'command', { kind: 'settings' }],
+  return [
+    command('Novo quadro whiteboard', { kind: 'create', layout: 'whiteboard' }),
+    command('Novo quadro taskboard', { kind: 'create', layout: 'taskboard' }),
+    ...(here.board?.layout === 'whiteboard' ? [addNote] : []),
+    ...(here.board == null ? [] : [command('Ir para o Início', { kind: 'home' })]),
+    settings,
   ]
-  return list
-    .filter(([, , action]) => action.kind !== 'addNote' || here.board?.layout === 'whiteboard')
-    .filter(([, , action]) => action.kind !== 'home' || here.board != null)
-    .map(([title, icon, action]) => ({ key: `cmd:${title}`, icon, title, marks: [], detail: null, label: null, action }))
 }
 
-const boardRow = (board: Board, query: string[]): Row => ({
+/** The three commands offered before anything is typed. */
+const first = (here: Here): Row[] =>
+  [command('Novo quadro', { kind: 'newBoard' }), ...(here.board?.layout === 'whiteboard' ? [addNote] : []), settings]
+
+const boardRow = (board: Board, query: string[], detail: string): Row => ({
   key: `board:${board.id}`, icon: board.layout, title: board.title, marks: marks(board.title, query),
-  detail: null, label: board.layout, action: { kind: 'board', id: board.id },
+  detail, label: board.layout, action: { kind: 'board', id: board.id },
 })
 
-/** A note reads as its first line, then a piece of the rest. */
-export function noteTitle(note: Pick<Note, 'text'>): string {
+const piece = (text: string) => (text.length > SNIPPET ? `${text.slice(0, SNIPPET).trimEnd()}…` : text)
+
+/** A note reads as its first line, then a piece of the rest: the line that matched, when one did. */
+export function noteTitle(note: Pick<Note, 'text'>, query: string[] = []): string {
   const [first, ...rest] = note.text.trim().split('\n')
-  const more = rest.join(' ').replaceAll(/\s+/g, ' ').trim()
-  if (more === '') return first
-  return `${first} · ${more.length > SNIPPET ? `${more.slice(0, SNIPPET).trimEnd()}…` : more}`
+  const lines = rest.map((line) => line.replaceAll(/\s+/g, ' ').trim()).filter((line) => line !== '')
+  if (lines.length === 0) return first
+  const hit = marks(first, query).length > 0 ? undefined : lines.find((line) => marks(line, query).length > 0)
+  return `${first} · ${piece(hit ?? lines.join(' '))}`
 }
 
-const noteRow = ({ note, boardTitle }: NoteHit, query: string[], here: Here): Row => {
-  const title = noteTitle(note)
+/** Where a note lives: its board, and its column when it is a card. */
+function place(hit: NoteHit, boards: Board[], here: Here): string | null {
+  const column = boards.find((board) => board.id === hit.note.boardId)?.columns.find((known) => known.id === hit.note.column)
+  if (hit.note.boardId === here.board?.id) return column?.name ?? null
+  return column == null ? `em ${hit.boardTitle}` : `em ${hit.boardTitle} · ${column.name}`
+}
+
+const noteRow = (hit: NoteHit, query: string[], { boards, here }: { boards: Board[]; here: Here }): Row => {
+  const title = noteTitle(hit.note, query)
+  const card = hit.note.column != null
   return {
-    key: `note:${note.id}`, icon: 'note', title, marks: marks(title, query),
-    detail: note.boardId === here.board?.id ? null : `em ${boardTitle}`, label: 'nota',
-    action: { kind: 'note', board: note.boardId, note: note.id },
+    key: `note:${hit.note.id}`, icon: card ? 'card' : 'note', title, marks: marks(title, query),
+    detail: place(hit, boards, here), label: card ? 'cartão' : 'nota',
+    action: { kind: 'note', board: hit.note.boardId, note: hit.note.id },
   }
 }
 
@@ -115,8 +138,8 @@ const group = (name: string, rows: Row[]): Group[] => (rows.length === 0 ? [] : 
 
 /** With nothing typed: recent boards and three commands. */
 function empty(boards: Board[], here: Here): Found {
-  const recent = boards.slice(0, RECENT).map((board) => boardRow(board, []))
-  return { groups: [...group('Recentes', recent), { name: 'Comandos', rows: commands(here).slice(0, 3) }], nothing: null }
+  const recent = boards.slice(0, RECENT).map((board) => boardRow(board, [], 'Quadro'))
+  return { groups: [...group('Recentes', recent), { name: 'Comandos', rows: first(here) }], nothing: null }
 }
 
 /** After ">": only commands. */
@@ -128,20 +151,23 @@ function onlyCommands(query: string, here: Here): Found {
   return { groups: rows.length === 0 ? [] : [{ name: 'Comandos', rows }], nothing: rows.length === 0 ? `Nenhum comando para “${query.trim()}”.` : null }
 }
 
-/** Search results in groups: this board's notes first, then boards and the other notes. */
-function results(query: string, found: SearchResults, here: Here): Found {
+/** Search results in groups: this board's notes first, then boards, the other notes and the cards. */
+function results(query: string, found: SearchResults, { boards, here }: { boards: Board[]; here: Here }): Found {
   const wanted = words(query)
-  const hits = found.notes.map((hit) => noteRow(hit, wanted, here))
+  const hits = found.notes.map((hit) => noteRow(hit, wanted, { boards, here }))
   const inHere = hits.filter((row) => row.action.kind === 'note' && row.action.board === here.board?.id)
+  const others = hits.filter((row) => !inHere.includes(row))
+  const changed = (board: Board) => ago(Math.max(board.openedAt ?? 0, board.createdAt))
   const groups = [
     ...group('Neste quadro', inHere),
-    ...group('Quadros', found.boards.map((board) => boardRow(board, wanted))),
-    ...group('Notas', hits.filter((row) => !inHere.includes(row))),
+    ...group('Quadros', found.boards.map((board) => boardRow(board, wanted, changed(board)))),
+    ...group('Notas', others.filter((row) => row.icon === 'note')),
+    ...group('Cartões', others.filter((row) => row.icon === 'card')),
   ]
   if (groups.length > 0) return { groups, nothing: null }
   const text = query.trim()
   const create: Row[] = here.board?.layout === 'whiteboard'
-    ? [{ key: 'write', icon: 'note', title: `Criar uma nota com “${text}”`, marks: [], detail: 'neste quadro', label: null, action: { kind: 'write', text } }]
+    ? [{ key: 'write', icon: 'note', title: `Criar uma nota com “${text}”`, marks: [], detail: 'neste quadro', label: '↵', action: { kind: 'write', text } }]
     : []
   return { groups: create.length === 0 ? [] : [{ name: '', rows: create }], nothing: `Nada para “${text}”.` }
 }
@@ -153,7 +179,7 @@ function results(query: string, found: SearchResults, here: Here): Found {
 export function find(query: string, found: SearchResults | null, { boards, here }: { boards: Board[]; here: Here }): Found | null {
   if (query.trim() === '') return empty(boards, here)
   if (query.trimStart().startsWith('>')) return onlyCommands(query.trimStart().slice(1), here)
-  return found == null ? null : results(query, found, here)
+  return found == null ? null : results(query, found, { boards, here })
 }
 
 export const rowsOf = (found: Found) => found.groups.flatMap((group) => group.rows)

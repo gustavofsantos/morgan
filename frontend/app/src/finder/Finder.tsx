@@ -1,11 +1,11 @@
 import { useSelector } from '@xstate/react'
 
-import { CommandIcon, NoteIcon, SearchIcon, TaskboardIcon, WhiteboardIcon } from '../ui/icons'
+import { CardIcon, CommandIcon, NoteIcon, SearchIcon, TaskboardIcon, WhiteboardIcon } from '../ui/icons'
 import type { FinderActor } from './machine'
 import type { Icon, Row } from './rows'
 
 const ICONS: Record<Icon, () => React.ReactNode> = {
-  whiteboard: WhiteboardIcon, taskboard: TaskboardIcon, note: NoteIcon, command: CommandIcon,
+  whiteboard: WhiteboardIcon, taskboard: TaskboardIcon, note: NoteIcon, card: CardIcon, command: CommandIcon,
 }
 
 /** The title with what matched marked. */
@@ -26,7 +26,9 @@ function RowView({ row, on, onChoose }: { row: Row; on: boolean; onChoose: () =>
   return (
     <button type="button" role="option" aria-selected={on} className={on ? 'find-row on' : 'find-row'} onClick={onChoose}>
       <Icon />
-      <span className="find-text"><Title row={row} />{row.detail == null ? null : <span className="find-detail">{row.detail}</span>}</span>
+      <Title row={row} />
+      {row.detail == null ? null : <span className="find-detail">{row.detail}</span>}
+      {row.keys == null ? null : <span className="keys">{row.keys}</span>}
       {row.label == null ? null : <span className="find-label">{row.label}</span>}
     </button>
   )
@@ -42,7 +44,7 @@ export function Finder({ actor }: { actor: FinderActor }) {
   const starts = shown.groups.map((_, at) => shown.groups.slice(0, at).reduce((sum, group) => sum + group.rows.length, 0))
   return (
     <>
-      <button type="button" className="scrim" aria-label="Fechar" onClick={() => actor.send({ type: 'close' })} />
+      <button type="button" className="scrim faint" aria-label="Fechar" onClick={() => actor.send({ type: 'close' })} />
       <div role="dialog" aria-label="Achar ou executar" className="float finder">
         <div className="find-input">
           <SearchIcon />
@@ -68,7 +70,7 @@ export function Finder({ actor }: { actor: FinderActor }) {
             </div>
           ))}
         </div>
-        <div className="find-keys"><span><b>↑↓</b> navegar</span><span><b>↵</b> abrir</span><span><b>Esc</b> fechar</span></div>
+        <div className="find-keys"><span><b>↑↓</b> navegar</span><span><b>↵</b> abrir</span><span><span className="keys">Esc</span> fechar</span></div>
       </div>
     </>
   )
