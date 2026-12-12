@@ -1,7 +1,7 @@
 {
   "name": "@morgan/protocol",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "Types shared with the Rust side, generated from crates/protocol (mise run protocol).",
   "exports": { ".": "./src/index.ts" }

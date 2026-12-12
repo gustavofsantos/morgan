@@ -1,7 +1,7 @@
 {
   "name": "@morgan/client-tauri",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "The MorganClient of the native app: Tauri IPC to the shell, which talks to the daemon.",
   "exports": { ".": "./src/index.ts" },

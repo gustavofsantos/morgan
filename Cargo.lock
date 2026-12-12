@@ -2232,7 +2232,7 @@ dependencies = [
 
 [[package]]
 name = "morgan-app"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gtk",
  "morgan-client",
@@ -2248,7 +2248,7 @@ dependencies = [
 
 [[package]]
 name = "morgan-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "morgan-client",
  "morgan-daemon",
@@ -2260,7 +2260,7 @@ dependencies = [
 
 [[package]]
 name = "morgan-client"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "morgan-daemon",
  "morgan-protocol",
@@ -2272,7 +2272,7 @@ dependencies = [
 
 [[package]]
 name = "morgan-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "morgan-protocol",
  "morgan-store-sqlite",
@@ -2284,7 +2284,7 @@ dependencies = [
 
 [[package]]
 name = "morgan-daemon"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "morgan-core",
  "morgan-mcp",
@@ -2298,7 +2298,7 @@ dependencies = [
 
 [[package]]
 name = "morgan-mcp"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "morgan-core",
  "morgan-protocol",
@@ -2310,7 +2310,7 @@ dependencies = [
 
 [[package]]
 name = "morgan-protocol"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2319,7 +2319,7 @@ dependencies = [
 
 [[package]]
 name = "morgan-store-sqlite"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "morgan-core",
  "morgan-protocol",
