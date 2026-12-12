@@ -10,22 +10,23 @@ ChatGPT, Gemini or Cursor read and write them through MCP while you watch.
 
 ## Install
 
-Morgan.app is not signed, so on macOS every way below builds it on your Mac (a few minutes). They need
-Rust; on macOS also Node and pnpm (Homebrew installs them for you).
+Every install builds a release: a `v*` tag on `main`. Work on `develop` reaches users only through a new
+release. Morgan.app is not signed, so on macOS each way below builds it on your Mac (a few minutes).
+They need Rust; on macOS also Node and pnpm (Homebrew installs them for you).
 
-| How | Command | macOS | Linux |
-| --- | --- | --- | --- |
-| Homebrew | `brew install --HEAD gustavofsantos/tap/morgan` | Morgan.app and `morgan` | `morgan` |
-| mise | `mise plugins install morgan https://github.com/gustavofsantos/morgan#develop`<br>`mise use -g morgan@develop` | Morgan.app in /Applications and `morgan` | `morgan` |
-| cargo | `cargo install --locked --git https://github.com/gustavofsantos/morgan --branch develop morgan-cli` | `morgan` | `morgan` |
+| How | Install | Update | macOS | Linux |
+| --- | --- | --- | --- | --- |
+| Homebrew | `brew install gustavofsantos/tap/morgan` | `brew upgrade morgan` | Morgan.app and `morgan` | `morgan` |
+| mise | `mise use -g vfox:gustavofsantos/morgan` | `mise up vfox:gustavofsantos/morgan` | Morgan.app in /Applications and `morgan` | `morgan` |
+| cargo | `cargo install --locked --git https://github.com/gustavofsantos/morgan --tag v0.3.1 morgan-cli` | the same with the new tag | `morgan` | `morgan` |
 
-- **Homebrew:** the formula is in [gustavofsantos/homebrew-tap](https://github.com/gustavofsantos/homebrew-tap).
-  The app stays in `$(brew --prefix)/opt/morgan`; `brew info morgan` shows how to link it into /Applications.
-- **mise:** this repository is also a mise plugin (`metadata.lua`, `hooks/`). Its versions are the `v*`
-  tags (`mise ls-remote morgan`) and `develop`, the newest commit. Once `main` has the plugin (the next
-  release), `#develop` can go: `mise use -g vfox:gustavofsantos/morgan`.
-- **cargo:** only the `morgan` command (daemon and MCP), which is all an agent needs; the app needs the
-  bundling above. With a released tag, use `--tag vX.Y.Z` instead of `--branch develop`.
+- **Homebrew:** the formula is in [gustavofsantos/homebrew-tap](https://github.com/gustavofsantos/homebrew-tap)
+  and points at one release. The app stays in `$(brew --prefix)/opt/morgan`; `brew info morgan` shows how
+  to link it into /Applications.
+- **mise:** this repository is also a mise plugin (`metadata.lua`, `hooks/`), read from `main`. Its
+  versions are the release tags: `mise ls-remote vfox:gustavofsantos/morgan`.
+- **cargo:** only the `morgan` command (daemon and MCP), which is all an agent needs; the app needs one
+  of the ways above.
 - **Linux app:** the `.deb` or `.rpm` of a [release](https://github.com/gustavofsantos/morgan/releases),
   or `mise run app:install` from a checkout.
 

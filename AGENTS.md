@@ -118,7 +118,9 @@ Homebrew, mise and cargo build; the standing permission to commit and push cover
    and publishes the GitHub release with notes generated from the commits. No CHANGELOG file.
 4. In `gustavofsantos/homebrew-tap`, point `Formula/morgan.rb` at the release: its `url` line takes the
    tag and the full commit sha (`url "https://github.com/gustavofsantos/morgan.git", tag: "vx.y.z",
-   revision: "<sha>"`). mise and cargo find the tag on their own.
+   revision: "<sha>"`). mise finds the tag on its own; the cargo command in `README.md` names it.
+
+Users install only releases: Homebrew, mise and cargo build a `v*` tag, never `develop`.
 
 `morgan-v1` is the old v1 tag, not a release. Before 0.2.0 nothing was tagged; check `git tag -l 'v*'` and
 `gh release list` to see where releases stand.

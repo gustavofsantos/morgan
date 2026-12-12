@@ -1,6 +1,6 @@
 local cmd = require("cmd")
 
--- Versions are the repository's v* tags, newest first; `develop` builds the newest commit.
+-- Versions are the repository's release tags (v*), newest first. Updates come only with a new tag.
 local function newer(a, b)
   local x, y = {}, {}
   for n in a:gmatch("%d+") do x[#x + 1] = tonumber(n) end
@@ -22,6 +22,5 @@ function PLUGIN:Available(ctx)
   for _, version in ipairs(versions) do
     result[#result + 1] = { version = version }
   end
-  result[#result + 1] = { version = "develop", rolling = true }
   return result
 end

@@ -1,4 +1,4 @@
--- Clones the version's tag (or develop), builds it with tools/install-from-source.sh into the install
+-- Clones the version's tag, builds it with tools/install-from-source.sh into the install
 -- folder and, on macOS, copies Morgan.app to /Applications (~/Applications when that is not writable).
 local cmd = require("cmd")
 
@@ -10,7 +10,7 @@ function PLUGIN:PostInstall(ctx)
   local root = ctx.rootPath
   local _, info = next(ctx.sdkInfo)
   local version = info.version
-  local ref = version == "develop" and "develop" or ("v" .. version)
+  local ref = "v" .. version
   local src = root .. "/src"
   cmd.exec("rm -rf " .. quote(src))
   cmd.exec("git clone --quiet --depth 1 --branch " .. quote(ref)
