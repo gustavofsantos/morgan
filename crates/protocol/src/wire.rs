@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::items::{Board, Change, Layout, Note, NoteColor, Work};
+use crate::items::{Board, BoardContent, Change, Layout, Millis, Note, NoteColor, Work};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -127,6 +127,13 @@ pub enum Command {
         #[serde(default)]
         board: Option<String>,
     },
+    /// → `Vec<BoardContent>`: the boards of Início, in its order, with their notes and lines, to draw
+    /// the thumbnails. Opens nothing.
+    Previews,
+    /// → `Settings`: where the data is, and the agents that have written in it.
+    Settings,
+    /// → `Export`: every board that is not archived, with its notes and lines, to keep as a file.
+    Export,
 }
 
 /// A write token, given to an agent for one board. It passes `token` on every write to the board.
@@ -140,6 +147,44 @@ pub struct WriteToken {
     pub work: String,
     /// When the token ends if unused; each write renews it.
     pub expires_at: crate::Millis,
+}
+
+/// What Configurações shows.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Settings {
+    /// The database file, when the store is a file.
+    pub database: Option<String>,
+    /// Every agent that has written, the most recent first.
+    pub agents: Vec<AgentSeen>,
+}
+
+/// An agent, as its changes show it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct AgentSeen {
+    pub name: String,
+    pub changes: u32,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub last_at: Millis,
+}
+
+/// The format of an export file.
+pub const EXPORT_FORMAT: &str = "morgan";
+/// Its version; it grows when the file changes shape.
+pub const EXPORT_VERSION: u32 = 1;
+
+/// An export: the boards as they are now, without history. Import reads it back (in a later version).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct Export {
+    pub format: String,
+    pub version: u32,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub exported_at: Millis,
+    pub boards: Vec<BoardContent>,
 }
 
 /// What a search found, best first.

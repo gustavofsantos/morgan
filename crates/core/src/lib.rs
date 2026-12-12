@@ -13,6 +13,7 @@ mod notes;
 mod order;
 mod revert;
 mod search;
+mod settings;
 mod store;
 mod tokens;
 mod writer;
@@ -45,6 +46,7 @@ pub struct Core {
     events: Box<dyn EventSink>,
     clock: fn() -> Millis,
     leases: tokens::Leases,
+    location: Option<String>,
 }
 
 impl Core {
@@ -54,6 +56,7 @@ impl Core {
             events,
             clock: now,
             leases: tokens::Leases::default(),
+            location: None,
         }
     }
 

@@ -1,4 +1,4 @@
-import type { Author, Change, Event, Note, Revert } from '@morgan/protocol'
+import type { AgentSeen, Author, Change, Event, Note, Revert } from '@morgan/protocol'
 
 import { MorganError } from './client'
 
@@ -48,6 +48,18 @@ export class Store {
     return [...this.records.entries()]
       .filter(([key, record]) => key.startsWith(`${kind}/`) && (board == null || record.boardId === board))
       .map(([, record]) => record as T)
+  }
+
+  /** The agents that wrote, with how many changes and the last one; the most recent first. */
+  agents(): AgentSeen[] {
+    const seen = new Map<string, AgentSeen>()
+    for (const { change } of this.changes.values()) {
+      if (change.author.kind !== 'agent') continue
+      const { name } = change.author
+      const before = seen.get(name)
+      seen.set(name, { name, changes: (before?.changes ?? 0) + 1, lastAt: Math.max(before?.lastAt ?? 0, change.startedAt) })
+    }
+    return [...seen.values()].toSorted((a, b) => b.lastAt - a.lastAt || a.name.localeCompare(b.name))
   }
 
   change(id: string): Change | undefined {

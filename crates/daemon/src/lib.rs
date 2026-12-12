@@ -111,7 +111,8 @@ pub async fn run(options: Options) -> io::Result<Exit> {
     let (events, _) = broadcast::channel(1024);
     let (stop, stopped) = watch::channel(false);
     let _stop = StopOnDrop(stop);
-    let core = Core::new(Box::new(store), Box::new(BroadcastSink(events.clone())));
+    let core = Core::new(Box::new(store), Box::new(BroadcastSink(events.clone())))
+        .with_location(paths.database().display().to_string());
     let shared = Arc::new(Shared {
         core: Arc::new(Mutex::new(core)),
         events,

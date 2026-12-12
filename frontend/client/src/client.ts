@@ -1,6 +1,6 @@
 import type {
-  Board, BoardContent, Command, ErrorCode, Event, Item, Layout, Line, Note, NoteInit, NotePatch, Revert, SearchResults,
-  Work, Written,
+  Board, BoardContent, Command, ErrorCode, Event, Export, Item, Layout, Line, Note, NoteInit, NotePatch, Revert,
+  SearchResults, Settings, Work, Written,
 } from '@morgan/protocol'
 
 /** What the app hears without asking. */
@@ -19,6 +19,8 @@ export interface MorganClient {
   /** Addresses (`morgan://…`) the system asks the app to open, such as a deep link. */
   onOpen(listener: (uri: string) => void): () => void
   copyText(text: string): Promise<void>
+  /** Saves a file where the person keeps downloads; resolves to where it went. */
+  saveFile(name: string, text: string): Promise<string>
 }
 
 export class MorganError extends Error {
@@ -126,5 +128,20 @@ export class Morgan {
   /** Boards by title and notes by text; notes of `board` first. */
   search(query: string, board: string | null = null): Promise<SearchResults> {
     return this.run({ cmd: 'search', args: { query, board } })
+  }
+
+  /** The boards of Início, in its order, with their notes and lines; opens nothing. */
+  previews(): Promise<BoardContent[]> {
+    return this.run({ cmd: 'previews' })
+  }
+
+  /** What Configurações shows: where the data lives and the agents that wrote. */
+  settings(): Promise<Settings> {
+    return this.run({ cmd: 'settings' })
+  }
+
+  /** Every live board with its notes and lines, without history. */
+  export(): Promise<Export> {
+    return this.run({ cmd: 'export' })
   }
 }

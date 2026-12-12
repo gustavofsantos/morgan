@@ -28,6 +28,8 @@ export interface MemoryClient extends MorganClient {
   /** Simulates a lost connection. */
   reconnect(): void
   copied: string[]
+  /** Files the app saved, by name. */
+  saved: { name: string; text: string }[]
 }
 
 export function createMemoryClient(boards: Partial<Board>[] = []): MemoryClient {
@@ -41,6 +43,7 @@ class Memory implements MemoryClient {
   private listeners = new Set<(signal: Signal) => void>()
   private openers = new Set<(uri: string) => void>()
   copied: string[] = []
+  saved: { name: string; text: string }[] = []
 
   constructor(seed: Partial<Board>[]) {
     this.store = new Store((event) => this.emit({ kind: 'event', event }), (author) => this.works.of(author))
@@ -72,6 +75,11 @@ class Memory implements MemoryClient {
   copyText(text: string): Promise<void> {
     this.copied.push(text)
     return Promise.resolve()
+  }
+
+  saveFile(name: string, text: string): Promise<string> {
+    this.saved.push({ name, text })
+    return Promise.resolve(`~/Downloads/${name}`)
   }
 
   open(uri: string): void {
@@ -136,6 +144,12 @@ class Memory implements MemoryClient {
     revert: (author, args) => this.store.revert(author, args.changes),
     search: (_author, args) => search(this.store, this.list(), args),
     listWorks: () => this.works.active(),
+    previews: () => this.list().map((board) => content(this.store, board)),
+    settings: () => ({ database: null, agents: this.store.agents() }),
+    export: () => ({
+      format: 'morgan', version: 1, exportedAt: this.store.now(),
+      boards: this.list().map((board) => content(this.store, board)),
+    }),
   }
 
   private withOpened(board: StoredBoard): Board {

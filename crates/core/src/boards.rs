@@ -134,7 +134,11 @@ impl Core {
     }
 }
 
-fn board_content(tx: &dyn crate::Tx, ws: &str, id: &str) -> Result<BoardContent, CoreError> {
+pub(crate) fn board_content(
+    tx: &dyn crate::Tx,
+    ws: &str,
+    id: &str,
+) -> Result<BoardContent, CoreError> {
     let mut board: Board = items::get(tx, ws, RecordKind::Board, id)?
         .ok_or_else(|| CoreError::not_found(format!("O quadro {id}")))?;
     board.opened_at = tx

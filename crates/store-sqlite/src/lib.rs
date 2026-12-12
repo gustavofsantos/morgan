@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use morgan_core::{Op, RecordKind, RecordRef, Store, StoreError, Tx};
-use morgan_protocol::{Change, Millis};
+use morgan_protocol::{Author, Change, Millis};
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 use serde_json::Value;
 
@@ -273,6 +273,30 @@ impl Tx for SqliteTx<'_> {
             .query_map(params![ws], |row| Ok((row.get(0)?, row.get(1)?)))
             .map_err(err)?;
         rows.collect::<Result<_, _>>().map_err(err)
+    }
+
+    fn authors(&self, ws: &str) -> Result<Vec<(Author, u32, Millis)>, StoreError> {
+        let mut statement = self
+            .tx
+            .prepare_cached(
+                "SELECT author, COUNT(*), MAX(started_at) FROM changes WHERE workspace = ?1
+                 GROUP BY author",
+            )
+            .map_err(err)?;
+        let rows = statement
+            .query_map(params![ws], |row| {
+                Ok((row.get::<_, String>(0)?, row.get(1)?, row.get(2)?))
+            })
+            .map_err(err)?;
+        let rows: Vec<(String, u32, Millis)> = rows.collect::<Result<_, _>>().map_err(err)?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(author, count, last)| {
+                serde_json::from_str(&author)
+                    .ok()
+                    .map(|author| (author, count, last))
+            })
+            .collect())
     }
 
     fn set_opened(&mut self, ws: &str, board: &str, at: Millis) -> Result<(), StoreError> {

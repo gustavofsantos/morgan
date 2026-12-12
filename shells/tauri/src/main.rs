@@ -23,6 +23,23 @@ async fn request(state: tauri::State<'_, Morgan>, command: Command) -> Result<Va
     state.0.request(command).await
 }
 
+/// Saves an export in the person's Downloads folder (their home when there is none) and says
+/// where. Only a plain file name is taken, so nothing can be written outside that folder.
+#[tauri::command]
+fn save_file(name: String, text: String) -> Result<String, String> {
+    let path = export_path(&name).ok_or("Esse nome de arquivo não serve")?;
+    std::fs::write(&path, text).map_err(|error| error.to_string())?;
+    Ok(path.display().to_string())
+}
+
+fn export_path(name: &str) -> Option<PathBuf> {
+    let plain = !name.is_empty() && !name.starts_with('.') && !name.contains(['/', '\\']);
+    let home = PathBuf::from(std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?);
+    let downloads = home.join("Downloads");
+    let folder = if downloads.is_dir() { downloads } else { home };
+    plain.then(|| folder.join(name))
+}
+
 /// The `morgan` binary shipped beside this one (a sidecar), or `MORGAN_BIN`.
 fn morgan_binary() -> PathBuf {
     if let Some(path) = std::env::var_os("MORGAN_BIN") {
@@ -73,7 +90,7 @@ fn main() {
             app.manage(Morgan(morgan));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![request])
+        .invoke_handler(tauri::generate_handler![request, save_file])
         .run(tauri::generate_context!())
         .expect("o Morgan não abriu");
 }

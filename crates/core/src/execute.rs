@@ -38,6 +38,9 @@ impl Core {
             Command::Revert { changes } => json(self.revert(ctx, &changes)),
             Command::ListWorks => json(Ok::<_, CoreError>(self.works(ctx))),
             Command::Search { query, board } => json(self.search(ctx, &query, board.as_deref())),
+            Command::Previews => json(self.previews(ctx)),
+            Command::Settings => json(self.settings(ctx)),
+            Command::Export => json(self.export(ctx)),
         }
     }
 }

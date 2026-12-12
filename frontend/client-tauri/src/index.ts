@@ -49,5 +49,6 @@ export function createTauriClient(): MorganClient {
       return later(onOpenUrl(deliver))
     },
     copyText: (text: string) => writeText(text),
+    saveFile: (name: string, text: string) => invoke<string>('save_file', { name, text }),
   }
 }

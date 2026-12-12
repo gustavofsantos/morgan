@@ -1,6 +1,6 @@
 //! The port the core writes through. `store-sqlite` is the local adapter; the cloud brings another.
 
-use morgan_protocol::{Change, Millis};
+use morgan_protocol::{Author, Change, Millis};
 use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -94,6 +94,8 @@ pub trait Tx {
         field: &str,
     ) -> Result<Option<Op>, StoreError>;
     fn opened(&self, ws: &str) -> Result<Vec<(String, Millis)>, StoreError>;
+    /// Every author of a change, with how many changes and when the last one started.
+    fn authors(&self, ws: &str) -> Result<Vec<(Author, u32, Millis)>, StoreError>;
     fn set_opened(&mut self, ws: &str, board: &str, at: Millis) -> Result<(), StoreError>;
     fn commit(self: Box<Self>) -> Result<(), StoreError>;
 }
