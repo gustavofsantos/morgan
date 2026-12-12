@@ -246,12 +246,26 @@ describe('⌘K', () => {
   it('opens with ⌘K, shows recent boards and commands, and closes with Esc', async () => {
     await seeded()
     fireEvent.keyDown(globalThis.window, { key: 'k', metaKey: true })
-    expect(options()).toEqual(['Retro', 'Lançamento', 'Novo quadro', 'Configurações'])
+    // Notes and boards together, what was touched last first.
+    await waitFor(() => expect(options()).toEqual(['Comparar devoluções', 'Política de devoluções', 'Retro', 'Lançamento', 'Novo quadro', 'Configurações']))
     press('Escape')
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getAllByRole('button', { name: /Achar ou executar/ })[0])
     expect(screen.getByRole('dialog')).toBeTruthy()
     fireEvent.keyDown(globalThis.window, { key: 'k', ctrlKey: true })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('offers the boards alone, and still searches, when the daemon has no recents', async () => {
+    const { client } = await seeded()
+    const request = client.request.bind(client)
+    client.request = (command) => (command.cmd === 'recents' ? Promise.reject(new Error('desconhecido')) : request(command))
+    fireEvent.keyDown(globalThis.window, { key: 'k', metaKey: true })
+    await act(() => Promise.resolve())
+    expect(options()).toEqual(['Retro', 'Lançamento', 'Novo quadro', 'Configurações'])
+    fireEvent.change(input(), { target: { value: 'devol' } })
+    await waitFor(() => expect(options()).toHaveLength(2))
+    press('Escape')
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 

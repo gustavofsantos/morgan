@@ -66,6 +66,8 @@ export const finderMachine = setup({
     src: 'recall',
     input: ({ context }) => ({ morgan: context.morgan }),
     onDone: { actions: { type: 'keepRecents', params: ({ event }) => event.output } },
+    // An older daemon has no recents: the palette then offers the boards alone.
+    onError: {},
   },
   on: {
     type: { target: '.waiting', actions: assign({ query: ({ event }) => event.text }) },
