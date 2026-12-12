@@ -42,7 +42,9 @@ function Text({ text }: { text: string }) {
 
 function Editor({ text, onType, onFinish }: { text: string } & Pick<NoteProps, 'onType' | 'onFinish'>) {
   return (
-    <div className="note-grow" data-value={`${text} `}>
+    <div className="note-grow">
+      {/* Sets the height: the text as the note shows it, so writing does not shrink the note. */}
+      <div className="note-sizer" aria-hidden="true"><Text text={text === '' ? ' ' : text} /></div>
       <textarea
         aria-label="Texto da nota"
         placeholder="Escreva…"

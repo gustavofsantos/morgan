@@ -7,6 +7,7 @@ import {
   archive, content, createLine, createNote, readItem, updateNote,
 } from './notes'
 import { boardColumns, cleanTitle } from './rules'
+import { recents } from './recents'
 import { search } from './search'
 import type { Stored } from './store'
 import { Store } from './store'
@@ -145,6 +146,7 @@ class Memory implements MemoryClient {
     search: (_author, args) => search(this.store, this.list(), args),
     listWorks: () => this.works.active(),
     previews: () => this.list().map((board) => content(this.store, board)),
+    recents: () => recents(this.store, this.list()),
     settings: () => ({ database: null, agents: this.store.agents() }),
     export: () => ({
       format: 'morgan', version: 1, exportedAt: this.store.now(),

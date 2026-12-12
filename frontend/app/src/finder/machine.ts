@@ -1,5 +1,5 @@
 import type { Morgan } from '@morgan/client'
-import type { Board } from '@morgan/protocol'
+import type { Board, RecentNote } from '@morgan/protocol'
 import type { ActorRefFrom } from 'xstate'
 import { assign, enqueueActions, fromPromise, setup } from 'xstate'
 
@@ -13,6 +13,7 @@ export interface FinderContext {
   morgan: Morgan
   boards: Board[]
   here: Here
+  recents: RecentNote[]
   query: string
   /** What is on screen; kept while a new search runs, so the list does not blink. */
   shown: Found
@@ -31,6 +32,8 @@ export type FinderOut = { type: 'found'; action: Action } | { type: 'closeFind' 
 const search = fromPromise(({ input }: { input: { morgan: Morgan; query: string; board: string | null } }) =>
   input.morgan.search(input.query, input.board))
 
+const recall = fromPromise(({ input }: { input: { morgan: Morgan } }) => input.morgan.recents())
+
 const wrap = (index: number, count: number) => (count === 0 ? 0 : (index + count) % count)
 
 /** ⌘K: what you type, what it finds and where the cursor is. */
@@ -40,9 +43,14 @@ export const finderMachine = setup({
     events: {} as FinderEvent,
     input: {} as { morgan: Morgan; boards: Board[]; here: Here },
   },
-  actors: { search },
+  actors: { search, recall },
   actions: {
     show: assign((_, found: Found | null) => (found == null ? {} : { shown: found, cursor: 0 })),
+    /** Recents arrive after the palette opens; they show while nothing is typed. */
+    keepRecents: assign(({ context }, recents: RecentNote[]) => {
+      const shown = context.query.trim() === '' ? find('', null, { ...context, recents }) : null
+      return shown == null ? { recents } : { recents, shown }
+    }),
     choose: enqueueActions(({ context, event, enqueue }) => {
       if (event.type !== 'choose') return
       const row = rowsOf(context.shown)[event.index ?? context.cursor]
@@ -52,8 +60,13 @@ export const finderMachine = setup({
 }).createMachine({
   id: 'finder',
   context: ({ input }) => ({
-    ...input, query: '', shown: find('', null, input) ?? { groups: [], nothing: null }, cursor: 0,
+    ...input, recents: [], query: '', shown: find('', null, { ...input, recents: [] }) ?? { groups: [], nothing: null }, cursor: 0,
   }),
+  invoke: {
+    src: 'recall',
+    input: ({ context }) => ({ morgan: context.morgan }),
+    onDone: { actions: { type: 'keepRecents', params: ({ event }) => event.output } },
+  },
   on: {
     type: { target: '.waiting', actions: assign({ query: ({ event }) => event.text }) },
     move: { actions: assign({ cursor: ({ context, event }) => wrap(context.cursor + event.by, rowsOf(context.shown).length) }) },

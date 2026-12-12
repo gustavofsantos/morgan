@@ -81,7 +81,8 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   Width 260 px; it grows with its text up to 320 px high, then scrolls; dragging the corner resizes
   freely. Esc, ⌘Enter or clicking outside ends editing, and the text is saved then; an empty note
   disappears. Enter adds a line break. A note with several lines shows its first line in bold and
-  6 px between lines (display only, the text stays plain). Enter on a selected note edits it; Delete removes it with Desfazer.
+  6 px between lines (display only, the text stays plain); it keeps that height while it is edited, though
+  the text inside the field is evenly spaced. Enter on a selected note edits it; Delete removes it with Desfazer.
 - **Wall gestures:** dragging the empty wall or holding Space pans; the wheel pans and ⌘/pinch zooms
   around the pointer, 25% to 200%. ⌘= / ⌘- / ⌘0 zoom and reset; the zoom pill resets to 100%. Each
   board keeps its camera (local to this computer). The dot grid doubles its pitch when zoomed out so the
@@ -97,9 +98,11 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 - **Taskboard:** columns Talvez, Fazendo, Feito and Depois (renamable, Depois folds), cards are notes.
   The composer has the card's colour and swatches. Enter saves and opens the next card, Shift+Enter breaks
   the line, Esc cancels; the first line is the title. An empty taskboard says "Escreva o primeiro cartão" in
-  Talvez. A card sent from a whiteboard names it. An open card floats 560 px wide: the text on its colour,
+  Talvez. A card sent from a whiteboard names it. An open card floats 560 px wide: the title in bold and the rest below, on its colour (two fields, one
+  plain text; Enter in the title goes to the rest),
   then a bar with column, colours and "Excluir"; Esc or clicking outside closes it.
-- **⌘K:** a 640 px translucent panel. When empty: recent boards and three commands (Novo quadro, Nova nota
+- **⌘K:** a 640 px translucent panel. When empty: the four boards, notes and cards touched last
+  (a board when opened, a note or card when you write it; an agent's writing does not count) and three commands (Novo quadro, Nova nota
   neste quadro, Configurações); `>` lists every command. Otherwise groups Neste quadro, Quadros, Notas and
   Cartões, three results each. A row shows where the result lives and its kind at the right; a note whose
   match is further down shows that line.

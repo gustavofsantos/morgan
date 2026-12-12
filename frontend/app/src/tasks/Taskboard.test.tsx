@@ -95,7 +95,7 @@ describe('Taskboard', () => {
     const { client, tasks } = await open((c, board) => card(c, board.id, 'Revisar contrato'))
     fireEvent.click(await screen.findByText('Revisar contrato'))
     const sheet = screen.getByRole('dialog', { name: 'Cartão' })
-    fireEvent.change(within(sheet).getByRole('textbox'), { target: { value: 'Revisar contrato\ncláusula 4' } })
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Texto do cartão' }), { target: { value: 'cláusula 4' } })
     fireEvent.click(within(sheet).getByRole('button', { name: 'Verde' }))
     fireEvent.change(within(sheet).getByRole('combobox', { name: 'Coluna' }), { target: { value: 'doing' } })
     fireEvent.click(screen.getByRole('button', { name: 'Fechar o cartão' }))
@@ -175,7 +175,7 @@ describe('Taskboard', () => {
     await waitFor(() => expect(within(finder).getAllByRole('option')[0].textContent).toContain('Pagar'))
     fireEvent.keyDown(within(finder).getByRole('textbox'), { key: 'Enter' })
     const sheet = await screen.findByRole('dialog', { name: 'Cartão' })
-    expect(within(sheet).getByRole('textbox')).toHaveProperty('value', 'Pagar a gráfica')
+    expect(within(sheet).getByRole('textbox', { name: 'Título do cartão' })).toHaveProperty('value', 'Pagar a gráfica')
   })
 
   it('links a card sent from a whiteboard back to it', async () => {
@@ -233,5 +233,24 @@ describe('Enviar para taskboard', () => {
     expect((await boards(client)).filter((board) => board.layout === 'taskboard')).toHaveLength(2)
     fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
     await waitFor(async () => expect((await boards(client)).filter((board) => board.layout === 'taskboard')).toHaveLength(1))
+  })
+})
+
+describe('Open card', () => {
+  const field = (name: string) => screen.getByRole<HTMLTextAreaElement>('textbox', { name })
+
+  it('edits the title apart from the rest, and leaves an untouched text as it was', async () => {
+    const { client, tasks, sent } = await open((memory, board) => card(memory, board.id, 'Comprar café\n', 'maybe'))
+    const openCard = () => fireEvent.click(within(column('Talvez')).getByText('Comprar café'))
+    openCard()
+    fireEvent.keyDown(field('Texto do cartão'), { key: 'Escape' })
+    expect(sent).not.toContain('updateNote')
+    openCard()
+    expect(field('Título do cartão').value).toBe('Comprar café')
+    fireEvent.keyDown(field('Título do cartão'), { key: 'Enter' })
+    expect(document.activeElement).toBe(field('Texto do cartão'))
+    fireEvent.change(field('Texto do cartão'), { target: { value: 'moído fino' } })
+    fireEvent.keyDown(field('Texto do cartão'), { key: 'Escape' })
+    await waitFor(async () => expect((await content(client, tasks.id)).notes[0].text).toBe('Comprar café\nmoído fino'))
   })
 })

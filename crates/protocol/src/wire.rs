@@ -130,6 +130,8 @@ pub enum Command {
     /// → `Vec<BoardContent>`: the boards of Início, in its order, with their notes and lines, to draw
     /// the thumbnails. Opens nothing.
     Previews,
+    /// → `Vec<RecentNote>`: the live notes and cards the person wrote last, newest first, for ⌘K.
+    Recents,
     /// → `Settings`: where the data is, and the agents that have written in it.
     Settings,
     /// → `Export`: every board that is not archived, with its notes and lines, to keep as a file.
@@ -202,6 +204,17 @@ pub struct SearchResults {
 pub struct NoteHit {
     pub note: Note,
     pub board_title: String,
+}
+
+/// A note the person wrote, and when they last did.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct RecentNote {
+    pub note: Note,
+    pub board_title: String,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub touched_at: Millis,
 }
 
 /// The result of a write: the item and the change it belongs to.

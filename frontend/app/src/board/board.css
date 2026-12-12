@@ -28,8 +28,9 @@
 
 /* The text field grows with its text: an invisible copy in the same grid cell sets the height. */
 .note-grow { display: grid; }
-.note-grow::after { content: attr(data-value); visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
-.note-grow textarea, .note-grow::after { grid-area: 1 / 1; font: inherit; color: inherit; padding: 0; margin: 0; border: 0; }
+.note-sizer { visibility: hidden; pointer-events: none; }
+.note-grow textarea, .note-sizer { grid-area: 1 / 1; min-width: 0; }
+.note-grow textarea { font: inherit; color: inherit; padding: 0; margin: 0; border: 0; }
 .note-grow textarea {
   resize: none; overflow: hidden; background: transparent; outline: 0; user-select: text; -webkit-user-select: text; min-height: 1.5em;
 }

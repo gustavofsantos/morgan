@@ -275,6 +275,24 @@ impl Tx for SqliteTx<'_> {
         rows.collect::<Result<_, _>>().map_err(err)
     }
 
+    fn touched(&self, ws: &str) -> Result<Vec<(String, Millis)>, StoreError> {
+        let person = serde_json::to_string(&Author::Person)
+            .map_err(|error| StoreError(error.to_string()))?;
+        let mut statement = self
+            .tx
+            .prepare_cached(
+                "SELECT o.item_id, MAX(o.at) AS last FROM ops o
+                 JOIN changes c ON c.workspace = o.workspace AND c.id = o.change_id
+                 WHERE o.workspace = ?1 AND o.kind = 'note' AND c.author = ?2
+                 GROUP BY o.item_id ORDER BY last DESC, MAX(o.seq) DESC",
+            )
+            .map_err(err)?;
+        let rows = statement
+            .query_map(params![ws, person], |row| Ok((row.get(0)?, row.get(1)?)))
+            .map_err(err)?;
+        rows.collect::<Result<_, _>>().map_err(err)
+    }
+
     fn authors(&self, ws: &str) -> Result<Vec<(Author, u32, Millis)>, StoreError> {
         let mut statement = self
             .tx

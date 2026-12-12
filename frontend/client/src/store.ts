@@ -62,6 +62,20 @@ export class Store {
     return [...seen.values()].toSorted((a, b) => b.lastAt - a.lastAt || a.name.localeCompare(b.name))
   }
 
+  /** The notes the person wrote, with when they last did; the most recent first. */
+  touched(): [string, number][] {
+    const last = new Map<string, number>()
+    for (const { change, ops } of this.changes.values()) {
+      if (change.author.kind !== 'person') continue
+      for (const op of ops.filter((known) => known.kind === 'note')) {
+        // Deleted first, so the map keeps the order of the latest writes.
+        last.delete(op.id)
+        last.set(op.id, change.startedAt)
+      }
+    }
+    return [...last.entries()].toReversed()
+  }
+
   change(id: string): Change | undefined {
     return this.changes.get(id)?.change
   }

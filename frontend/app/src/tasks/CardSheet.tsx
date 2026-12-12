@@ -2,6 +2,7 @@ import type { Board, Note } from '@morgan/protocol'
 import { useRef } from 'react'
 
 import { fillOf, NOTE_COLORS } from '../board/colors'
+import { SheetText, written } from './SheetText'
 import type { TaskboardEvent } from './types'
 
 interface Props {
@@ -15,15 +16,15 @@ interface Props {
 
 /** An open card: the whole note, floating over the dimmed board. Only text, colour and column. */
 export function CardSheet({ card, board, origin, send, onOrigin }: Props) {
-  const text = useRef<HTMLTextAreaElement>(null)
-  const close = () => send({ type: 'closeCard', text: text.current?.value ?? card.text })
+  const refs = { title: useRef<HTMLTextAreaElement>(null), body: useRef<HTMLTextAreaElement>(null) }
+  const close = () => send({ type: 'closeCard', text: written(refs, card.text) })
   return (
     <>
       <button type="button" className="scrim" aria-label="Fechar o cartão" onClick={close} />
       <div className="sheet" role="dialog" aria-label="Cartão"
         onKeyDown={(event) => { if (event.key === 'Escape') close() }}>
         <div className="sheet-note" style={{ background: fillOf(card.color) }}>
-          <textarea ref={text} className="sheet-text" aria-label="Texto do cartão" autoFocus defaultValue={card.text} />
+          <SheetText text={card.text} refs={refs} />
           {origin != null && card.originBoardId != null ? (
             <button type="button" className="sheet-origin" onClick={() => onOrigin(card.originBoardId ?? '')}>
               Veio de {origin}

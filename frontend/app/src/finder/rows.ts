@@ -1,4 +1,4 @@
-import type { Board, Layout, Note, NoteHit, SearchResults } from '@morgan/protocol'
+import type { Board, Layout, Note, NoteHit, RecentNote, SearchResults } from '@morgan/protocol'
 
 import { ago } from '../ui/time'
 
@@ -54,6 +54,9 @@ export interface Found { groups: Group[]; nothing: string | null }
 
 /** Where the palette opened: the board on screen, if any. */
 export interface Here { board: Board | null }
+
+/** What the palette knows before searching. */
+export interface Place { boards: Board[]; here: Here; recents: RecentNote[] }
 
 const PER_GROUP = 3
 const RECENT = 4
@@ -136,9 +139,18 @@ const noteRow = (hit: NoteHit, query: string[], { boards, here }: { boards: Boar
 
 const group = (name: string, rows: Row[]): Group[] => (rows.length === 0 ? [] : [{ name, rows: rows.slice(0, PER_GROUP) }])
 
-/** With nothing typed: recent boards and three commands. */
-function empty(boards: Board[], here: Here): Found {
-  const rows = boards.slice(0, RECENT).map((board) => boardRow(board, [], 'Quadro'))
+const touched = (board: Board) => Math.max(board.openedAt ?? 0, board.createdAt)
+
+/** A recent note reads by its first line alone, and always says where it is. */
+const recentRow = (recent: RecentNote, boards: Board[]): Row =>
+  ({ ...noteRow(recent, [], { boards, here: { board: null } }), title: recent.note.text.trim().split('\n')[0] })
+
+/** With nothing typed: what was touched last (boards, notes and cards) and three commands. */
+function empty({ boards, here, recents }: Place): Found {
+  const rows = [
+    ...boards.map((board) => ({ at: touched(board), row: boardRow(board, [], 'Quadro') })),
+    ...recents.map((recent) => ({ at: recent.touchedAt, row: recentRow(recent, boards) })),
+  ].toSorted((a, b) => b.at - a.at).slice(0, RECENT).map(({ row }) => row)
   const recent = rows.length === 0 ? [] : [{ name: 'Recentes', rows }]
   return { groups: [...recent, { name: 'Comandos', rows: first(here) }], nothing: null }
 }
@@ -153,12 +165,12 @@ function onlyCommands(query: string, here: Here): Found {
 }
 
 /** Search results in groups: this board's notes first, then boards, the other notes and the cards. */
-function results(query: string, found: SearchResults, { boards, here }: { boards: Board[]; here: Here }): Found {
+function results(query: string, found: SearchResults, { boards, here }: Place): Found {
   const wanted = words(query)
   const hits = found.notes.map((hit) => noteRow(hit, wanted, { boards, here }))
   const inHere = hits.filter((row) => row.action.kind === 'note' && row.action.board === here.board?.id)
   const others = hits.filter((row) => !inHere.includes(row))
-  const changed = (board: Board) => ago(Math.max(board.openedAt ?? 0, board.createdAt))
+  const changed = (board: Board) => ago(touched(board))
   const groups = [
     ...group('Neste quadro', inHere),
     ...group('Quadros', found.boards.map((board) => boardRow(board, wanted, changed(board)))),
@@ -177,10 +189,10 @@ function results(query: string, found: SearchResults, { boards, here }: { boards
  * What the palette shows for a query. `found` is the search for that same query, or null while it
  * runs; the palette then keeps showing what it had.
  */
-export function find(query: string, found: SearchResults | null, { boards, here }: { boards: Board[]; here: Here }): Found | null {
-  if (query.trim() === '') return empty(boards, here)
-  if (query.trimStart().startsWith('>')) return onlyCommands(query.trimStart().slice(1), here)
-  return found == null ? null : results(query, found, { boards, here })
+export function find(query: string, found: SearchResults | null, place: Place): Found | null {
+  if (query.trim() === '') return empty(place)
+  if (query.trimStart().startsWith('>')) return onlyCommands(query.trimStart().slice(1), place.here)
+  return found == null ? null : results(query, found, place)
 }
 
 export const rowsOf = (found: Found) => found.groups.flatMap((group) => group.rows)

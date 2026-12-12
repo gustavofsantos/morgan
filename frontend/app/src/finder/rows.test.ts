@@ -31,32 +31,40 @@ describe('⌘K rows', () => {
     expect(noteTitle({ text: 'Ideias\nMedir\nComparar devoluções' }, words('devol'))).toBe('Ideias · Comparar devoluções')
     const tasks = { ...board('t', 'Tarefas', 'taskboard'), columns: [{ id: 'doing', name: 'Fazendo' }] }
     const found: SearchResults = { boards: [], notes: [{ note: { ...note('1', 't', 'Revisar'), column: 'doing' }, boardTitle: 'Tarefas' }] }
-    const away = find('rev', found, { boards: [tasks], here: { board: null } })
+    const away = find('rev', found, { boards: [tasks], here: { board: null }, recents: [] })
     expect(titles(away)).toEqual([['Cartões', ['Revisar']]])
     expect(rowsOf(away!)[0]).toMatchObject({ icon: 'card', label: 'cartão', detail: 'em Tarefas · Fazendo' })
-    expect(rowsOf(find('rev', found, { boards: [tasks], here: { board: tasks } })!)[0].detail).toBe('Fazendo')
+    expect(rowsOf(find('rev', found, { boards: [tasks], here: { board: tasks }, recents: [] })!)[0].detail).toBe('Fazendo')
   })
 
-  it('shows recent boards and three commands when empty', () => {
-    expect(titles(find('', null, { boards, here: { board: null } }))).toEqual([
+  it('shows what was touched last and three commands when empty', () => {
+    expect(titles(find('', null, { boards, here: { board: null }, recents: [] }))).toEqual([
       ['Recentes', ['Plano', 'Tarefas', 'Retro', 'Extra']],
       ['Comandos', ['Novo quadro', 'Configurações']],
     ])
-    const onBoard = find(' ', null, { boards: [], here: { board: plano } })
+    const onBoard = find(' ', null, { boards: [], here: { board: plano }, recents: [] })
     expect(titles(onBoard)).toEqual([['Comandos', ['Novo quadro', 'Nova nota neste quadro', 'Configurações']]])
+  })
+
+  it('mixes recent notes and cards with the boards, latest first', () => {
+    const recent = { note: note('1', 'p', 'Política\nPrazo'), boardTitle: 'Plano', touchedAt: 9 }
+    const found = find('', null, { boards: [plano], here: { board: plano }, recents: [recent] })!
+    expect(titles(found)?.[0]).toEqual(['Recentes', ['Política', 'Plano']])
+    expect(rowsOf(found)[0]).toMatchObject({ icon: 'note', label: 'nota', detail: 'em Plano' })
   })
 
   it('shows only commands after >', () => {
     const here = { board: board('t', 'Tarefas', 'taskboard') }
-    expect(titles(find('> ', null, { boards, here }))).toEqual([
+    const place = { boards, here, recents: [] }
+    expect(titles(find('> ', null, place))).toEqual([
       ['Comandos', ['Novo quadro whiteboard', 'Novo quadro taskboard', 'Ir para o Início', 'Configurações']],
     ])
-    expect(titles(find('>tASK', null, { boards, here }))).toEqual([['Comandos', ['Novo quadro taskboard']]])
-    expect(find('>zz', null, { boards, here })?.nothing).toBe('Nenhum comando para “zz”.')
+    expect(titles(find('>tASK', null, place))).toEqual([['Comandos', ['Novo quadro taskboard']]])
+    expect(find('>zz', null, place)?.nothing).toBe('Nenhum comando para “zz”.')
   })
 
   it('waits for the search, then groups this board first', () => {
-    expect(find('pol', null, { boards, here: { board: null } })).toBeNull()
+    expect(find('pol', null, { boards, here: { board: null }, recents: [] })).toBeNull()
     const found: SearchResults = {
       boards: [board('a', 'Política A'), board('b', 'Política B'), board('c', 'Política C'), board('d', 'Política D')],
       notes: [
@@ -64,7 +72,7 @@ describe('⌘K rows', () => {
         { note: note('2', 'r', 'Política lá'), boardTitle: 'Retro' },
       ],
     }
-    const here = find('pol', found, { boards, here: { board: plano } })
+    const here = find('pol', found, { boards, here: { board: plano }, recents: [] })
     expect(titles(here)).toEqual([
       ['Neste quadro', ['Política aqui']],
       ['Quadros', ['Política A', 'Política B', 'Política C']],
@@ -76,10 +84,10 @@ describe('⌘K rows', () => {
 
   it('offers a note with the text when nothing matches on a whiteboard', () => {
     const none = { boards: [], notes: [] }
-    const onBoard = find('xyzzy', none, { boards, here: { board: plano } })
+    const onBoard = find('xyzzy', none, { boards, here: { board: plano }, recents: [] })
     expect(onBoard?.nothing).toBe('Nada para “xyzzy”.')
     expect(rowsOf(onBoard!).map((row) => row.action)).toEqual([{ kind: 'write', text: 'xyzzy' }])
-    expect(find('xyzzy', none, { boards, here: { board: null } })).toEqual({ groups: [], nothing: 'Nada para “xyzzy”.' })
+    expect(find('xyzzy', none, { boards, here: { board: null }, recents: [] })).toEqual({ groups: [], nothing: 'Nada para “xyzzy”.' })
   })
 
   it('turns a row into what the app or the board does', () => {

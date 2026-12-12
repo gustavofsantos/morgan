@@ -1,5 +1,5 @@
 import type {
-  Board, BoardContent, Command, ErrorCode, Event, Export, Item, Layout, Line, Note, NoteInit, NotePatch, Revert,
+  Board, BoardContent, Command, ErrorCode, Event, Export, Item, Layout, Line, Note, NoteInit, NotePatch, RecentNote, Revert,
   SearchResults, Settings, Work, Written,
 } from '@morgan/protocol'
 
@@ -133,6 +133,11 @@ export class Morgan {
   /** The boards of Início, in its order, with their notes and lines; opens nothing. */
   previews(): Promise<BoardContent[]> {
     return this.run({ cmd: 'previews' })
+  }
+
+  /** The notes and cards the person wrote last, newest first. */
+  recents(): Promise<RecentNote[]> {
+    return this.run({ cmd: 'recents' })
   }
 
   /** What Configurações shows: where the data lives and the agents that wrote. */

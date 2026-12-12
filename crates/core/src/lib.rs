@@ -11,6 +11,7 @@ mod execute;
 mod items;
 mod notes;
 mod order;
+mod recents;
 mod revert;
 mod search;
 mod settings;
