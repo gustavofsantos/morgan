@@ -8,6 +8,9 @@ pub enum CoreError {
     NotFound(String),
     #[error("{0}")]
     Invalid(String),
+    /// Another agent holds the board's write token.
+    #[error("{0}")]
+    Locked(String),
     #[error("o armazenamento falhou: {0}")]
     Store(#[from] StoreError),
 }
@@ -25,6 +28,7 @@ impl CoreError {
         let code = match self {
             Self::NotFound(_) => ErrorCode::NotFound,
             Self::Invalid(_) => ErrorCode::Invalid,
+            Self::Locked(_) => ErrorCode::Locked,
             Self::Store(_) => ErrorCode::Internal,
         };
         ErrorBody {

@@ -23,7 +23,8 @@ impl Core {
     ) -> Result<Written<Note>, CoreError> {
         check_text(&init.text)?;
         let at = self.now();
-        let mut writer = Writer::new(self.store.begin()?, ctx, at, None);
+        let right = self.leases.right(ctx, at)?;
+        let mut writer = Writer::new(self.store.begin()?, ctx, right, at, None);
         live_board(writer.tx.as_ref(), &ctx.workspace, board)?;
         let top = live_notes(writer.tx.as_ref(), &ctx.workspace, board)?
             .iter()
@@ -69,7 +70,8 @@ impl Core {
         patch: NotePatch,
     ) -> Result<Written<Note>, CoreError> {
         let at = self.now();
-        let mut writer = Writer::new(self.store.begin()?, ctx, at, None);
+        let right = self.leases.right(ctx, at)?;
+        let mut writer = Writer::new(self.store.begin()?, ctx, right, at, None);
         let old = live_note(writer.tx.as_ref(), &ctx.workspace, id)?;
         let new = patched(old.clone(), patch)?;
         writer.update(
@@ -96,7 +98,8 @@ impl Core {
             return Err(CoreError::invalid("Uma linha liga duas notas diferentes"));
         }
         let at = self.now();
-        let mut writer = Writer::new(self.store.begin()?, ctx, at, None);
+        let right = self.leases.right(ctx, at)?;
+        let mut writer = Writer::new(self.store.begin()?, ctx, right, at, None);
         live_board(writer.tx.as_ref(), &ctx.workspace, board)?;
         for end in [from, to] {
             let note = live_note(writer.tx.as_ref(), &ctx.workspace, end)?;
@@ -144,7 +147,8 @@ impl Core {
             Kind::Change => return Err(CoreError::invalid("Uma mudança não se arquiva")),
         };
         let at = self.now();
-        let mut writer = Writer::new(self.store.begin()?, ctx, at, None);
+        let right = self.leases.right(ctx, at)?;
+        let mut writer = Writer::new(self.store.begin()?, ctx, right, at, None);
         let old = writer
             .tx
             .record(&ctx.workspace, kind, &address.id)?

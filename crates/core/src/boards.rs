@@ -48,7 +48,8 @@ impl Core {
             opened_at: None,
             archived_at: None,
         };
-        let mut writer = Writer::new(self.store.begin()?, ctx, at, None);
+        let right = self.leases.right(ctx, at)?;
+        let mut writer = Writer::new(self.store.begin()?, ctx, right, at, None);
         writer.create(
             RecordRef {
                 kind: RecordKind::Board,
@@ -72,7 +73,8 @@ impl Core {
     ) -> Result<Written<Board>, CoreError> {
         let title = clean_title(title)?;
         let at = self.now();
-        let mut writer = Writer::new(self.store.begin()?, ctx, at, None);
+        let right = self.leases.right(ctx, at)?;
+        let mut writer = Writer::new(self.store.begin()?, ctx, right, at, None);
         let old = live_board(writer.tx.as_ref(), &ctx.workspace, id)?;
         let new = Board {
             title,

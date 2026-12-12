@@ -21,7 +21,7 @@ impl From<CoreError> for ToolError {
     }
 }
 
-fn schema(value: Value) -> Arc<JsonObject> {
+pub(crate) fn schema(value: Value) -> Arc<JsonObject> {
     Arc::new(value.as_object().cloned().unwrap_or_default())
 }
 
@@ -76,7 +76,18 @@ fn reading() -> Vec<Tool> {
     ]
 }
 
+/// The `token` argument of every tool that writes to a board.
+fn token_schema() -> Value {
+    json!({"type": "string", "description": "o token de escrita do quadro, de token_acquire"})
+}
+
 fn writing() -> Vec<Tool> {
+    let mut tools = crate::tokens::tools();
+    tools.extend(board_writing());
+    tools
+}
+
+fn board_writing() -> Vec<Tool> {
     vec![
         Tool::new(
             "boards_create",
@@ -98,13 +109,14 @@ fn writing() -> Vec<Tool> {
             schema(json!({
                 "type": "object",
                 "properties": {
+                    "token": token_schema(),
                     "board": {"type": "string", "description": "morgan://board/<id>"},
                     "text": {"type": "string"},
                     "color": {"type": "string", "enum": COLORS},
                     "x": {"type": "number"},
                     "y": {"type": "number"}
                 },
-                "required": ["board", "text"]
+                "required": ["token", "board", "text"]
             })),
         ),
         Tool::new(
@@ -113,6 +125,7 @@ fn writing() -> Vec<Tool> {
             schema(json!({
                 "type": "object",
                 "properties": {
+                    "token": token_schema(),
                     "note": {"type": "string", "description": "morgan://note/<id>"},
                     "text": {"type": "string"},
                     "color": {"type": "string", "enum": COLORS},
@@ -121,7 +134,7 @@ fn writing() -> Vec<Tool> {
                     "w": {"type": "number"},
                     "h": {"type": "number"}
                 },
-                "required": ["note"]
+                "required": ["token", "note"]
             })),
         ),
         Tool::new(
@@ -130,10 +143,11 @@ fn writing() -> Vec<Tool> {
             schema(json!({
                 "type": "object",
                 "properties": {
+                    "token": token_schema(),
                     "from": {"type": "string", "description": "morgan://note/<id>"},
                     "to": {"type": "string", "description": "morgan://note/<id>"}
                 },
-                "required": ["from", "to"]
+                "required": ["token", "from", "to"]
             })),
         ),
         destructive(Tool::new(
@@ -141,14 +155,14 @@ fn writing() -> Vec<Tool> {
             "Remove um quadro, uma nota ou uma linha. A pessoa pode desfazer no app.",
             schema(json!({
                 "type": "object",
-                "properties": {"uri": {"type": "string"}},
-                "required": ["uri"]
+                "properties": {"token": token_schema(), "uri": {"type": "string"}},
+                "required": ["token", "uri"]
             })),
         )),
     ]
 }
 
-fn text<'a>(arguments: &'a JsonObject, name: &str) -> Result<&'a str, ToolError> {
+pub(crate) fn text<'a>(arguments: &'a JsonObject, name: &str) -> Result<&'a str, ToolError> {
     arguments
         .get(name)
         .and_then(Value::as_str)
@@ -160,7 +174,7 @@ fn number(arguments: &JsonObject, name: &str) -> Option<f64> {
 }
 
 /// The id in an address of the given kind, or a bare id.
-fn id_of(arguments: &JsonObject, name: &str, kind: Kind) -> Result<String, ToolError> {
+pub(crate) fn id_of(arguments: &JsonObject, name: &str, kind: Kind) -> Result<String, ToolError> {
     id_in(text(arguments, name)?, kind)
 }
 
@@ -186,6 +200,15 @@ pub fn call(
     name: &str,
     arguments: &JsonObject,
 ) -> Result<Value, ToolError> {
+    if let Some(result) = crate::tokens::call(core, ctx, name, arguments) {
+        return result;
+    }
+    let ctx = &ctx.with_token(
+        arguments
+            .get("token")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+    );
     let command = match name {
         "read" => Command::Read {
             uri: text(arguments, "uri")?.to_owned(),

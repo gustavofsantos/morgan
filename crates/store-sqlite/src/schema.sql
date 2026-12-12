@@ -1,4 +1,4 @@
--- Morgan simples, schema 1. Records are the current state, kept as ops are appended; the op log is
+-- Morgan simples, schema 2. Records are the current state, kept as ops are appended; the op log is
 -- the history Undo reads. Nothing is deleted: items carry archivedAt.
 CREATE TABLE changes (
     workspace  TEXT NOT NULL,
@@ -7,6 +7,7 @@ CREATE TABLE changes (
     connection TEXT,
     started_at INTEGER NOT NULL,
     reverts    TEXT,
+    work       TEXT, -- the write token's work id, for an agent's change
     PRIMARY KEY (workspace, id)
 );
 

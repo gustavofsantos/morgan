@@ -8,7 +8,9 @@ use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 use serde_json::Value;
 
 const SCHEMA: &str = include_str!("schema.sql");
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
+/// What brings a database of each older version to the next.
+const MIGRATIONS: [&str; 1] = ["ALTER TABLE changes ADD COLUMN work TEXT;"];
 
 pub struct SqliteStore {
     conn: Connection,
@@ -44,9 +46,14 @@ impl SqliteStore {
                 "o banco é da versão {version}, mais nova que este Morgan ({SCHEMA_VERSION})"
             )));
         }
-        if version == 0 {
+        let steps = if version == 0 {
+            SCHEMA.to_owned()
+        } else {
+            MIGRATIONS[version as usize - 1..].concat()
+        };
+        if version < SCHEMA_VERSION {
             conn.execute_batch(&format!(
-                "BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
+                "BEGIN; {steps} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
             ))
             .map_err(err)?;
         }
@@ -111,6 +118,7 @@ fn change_from_row(row: &Row<'_>) -> rusqlite::Result<Change> {
         connection: row.get(2)?,
         started_at: row.get(3)?,
         reverts: row.get(4)?,
+        work: row.get(5)?,
     })
 }
 
@@ -174,15 +182,16 @@ impl Tx for SqliteTx<'_> {
         let author = serde_json::to_string(&change.author).unwrap_or_default();
         self.tx
             .execute(
-                "INSERT INTO changes (workspace, id, author, connection, started_at, reverts)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                "INSERT INTO changes (workspace, id, author, connection, started_at, reverts, work)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                 params![
                     ws,
                     change.id,
                     author,
                     change.connection,
                     change.started_at,
-                    change.reverts
+                    change.reverts,
+                    change.work
                 ],
             )
             .map(drop)
@@ -192,7 +201,7 @@ impl Tx for SqliteTx<'_> {
     fn change(&self, ws: &str, id: &str) -> Result<Option<Change>, StoreError> {
         self.tx
             .query_row(
-                "SELECT id, author, connection, started_at, reverts FROM changes
+                "SELECT id, author, connection, started_at, reverts, work FROM changes
                  WHERE workspace = ?1 AND id = ?2",
                 params![ws, id],
                 change_from_row,

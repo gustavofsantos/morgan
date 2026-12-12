@@ -2,7 +2,7 @@ mod support;
 
 use morgan_core::CoreError;
 use morgan_protocol::{Command, Item, Layout, NoteColor, NoteInit, NotePatch};
-use support::{claude, core, me};
+use support::{claude, core, holding, me};
 
 fn board(core: &mut morgan_core::Core) -> String {
     core.create_board(&me(), "Checkout", Layout::Whiteboard)
@@ -35,8 +35,9 @@ fn notes_get_defaults_and_stack_up() {
     assert_eq!(first.color, NoteColor::Yellow);
     assert_eq!((first.w, first.h), (260.0, 64.0));
     assert!(second.z > first.z);
+    let claude = holding(&mut core, &claude(), &board);
     let by_agent = core
-        .create_note(&claude(), &board, NoteInit::default())
+        .create_note(&claude, &board, NoteInit::default())
         .unwrap()
         .value;
     assert_eq!(by_agent.color, NoteColor::Blue);
@@ -67,9 +68,10 @@ fn notes_are_updated_field_by_field() {
         .unwrap();
     assert_eq!(moved.value.x, 100.0);
     assert_eq!(moved.value.y, 20.0);
+    let claude = holding(&mut core, &claude(), &board);
     let recolored = core
         .update_note(
-            &claude(),
+            &claude,
             &created.id,
             NotePatch {
                 color: Some(NoteColor::Pink),

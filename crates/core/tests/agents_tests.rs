@@ -2,7 +2,7 @@ mod support;
 
 use morgan_core::CoreError;
 use morgan_protocol::{Command, Layout, NoteInit, NotePatch, SearchResults};
-use support::{claude, core, me};
+use support::{claude, core, holding, me};
 
 fn note(core: &mut morgan_core::Core, ctx: &morgan_core::Ctx, board: &str, text: &str) -> String {
     core.create_note(
@@ -26,7 +26,8 @@ fn events_name_the_notes_a_change_wrote() {
         .unwrap()
         .value
         .id;
-    let id = note(&mut core, &claude(), &board, "Frete");
+    let claude = holding(&mut core, &claude(), &board);
+    let id = note(&mut core, &claude, &board, "Frete");
     let events = events.take();
     assert!(events[0].notes.is_empty());
     assert_eq!(events[1].notes, [id]);
@@ -42,12 +43,13 @@ fn several_changes_are_reverted_as_one() {
         .value
         .id;
     let kept = note(&mut core, &me(), &board, "Minha");
+    let claude = holding(&mut core, &claude(), &board);
     let created = core
-        .create_note(&claude(), &board, NoteInit::default())
+        .create_note(&claude, &board, NoteInit::default())
         .unwrap();
     let edited = core
         .update_note(
-            &claude(),
+            &claude,
             &kept,
             NotePatch {
                 text: Some("Minha, revisada pelo agente".into()),

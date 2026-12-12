@@ -54,6 +54,7 @@ fn replies_and_events_are_tagged() {
                 connection: None,
                 started_at: 0,
                 reverts: None,
+                work: None,
             },
             boards: vec!["b".into()],
             notes: vec!["n".into()],

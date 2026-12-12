@@ -37,3 +37,13 @@ pub fn me() -> Ctx {
 pub fn claude() -> Ctx {
     Ctx::agent("Claude Code", "conn-1")
 }
+
+pub fn gemini() -> Ctx {
+    Ctx::agent("Gemini", "conn-2")
+}
+
+/// `ctx` with a fresh write token of `board`.
+pub fn holding(core: &mut Core, ctx: &Ctx, board: &str) -> Ctx {
+    let token = core.acquire_token(ctx, board).unwrap();
+    ctx.with_token(Some(token.token))
+}

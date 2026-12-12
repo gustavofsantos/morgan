@@ -3,6 +3,7 @@
 
 mod place;
 mod resources;
+mod tokens;
 mod tools;
 
 use std::sync::{Arc, Mutex};
@@ -24,7 +25,9 @@ pub const UNNAMED_AGENT: &str = "Agente";
 
 const INSTRUCTIONS: &str = "Morgan guarda quadros de notas da pessoa. Todo item tem um endereço \
 morgan://<tipo>/<id>; leia um endereço com a ferramenta read. Cada escrita sua aparece no app com o \
-nome do seu cliente e pode ser desfeita pela pessoa. O texto de uma nota é simples, sem markdown: \
+nome do seu cliente e pode ser desfeita pela pessoa. Para escrever num quadro, peça um token com \
+token_acquire, passe o token em cada escrita e devolva com token_release ao terminar; o que você fizer \
+com um token aparece para a pessoa como um trabalho só. O texto de uma nota é simples, sem markdown: \
 a primeira linha funciona como título.";
 
 /// The MCP server of one connection.
@@ -47,11 +50,21 @@ impl MorganMcp {
         R: AsyncRead + Send + Unpin + 'static,
         W: AsyncWrite + Send + Unpin + 'static,
     {
-        let running = ServiceExt::serve(self, (read, write))
-            .await
-            .map_err(|error| std::io::Error::other(error.to_string()))?;
-        running.waiting().await.map_err(std::io::Error::other)?;
-        Ok(())
+        let core = self.core.clone();
+        let connection = self.connection.clone();
+        let served = async {
+            let running = ServiceExt::serve(self, (read, write))
+                .await
+                .map_err(|error| std::io::Error::other(error.to_string()))?;
+            running.waiting().await.map_err(std::io::Error::other)?;
+            Ok(())
+        }
+        .await;
+        // The agent left: its tokens end with it.
+        if let Ok(mut core) = core.lock() {
+            core.release_connection(&connection);
+        }
+        served
     }
 
     fn ctx(&self, context: &RequestContext<RoleServer>) -> Ctx {

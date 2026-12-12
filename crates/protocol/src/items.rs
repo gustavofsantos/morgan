@@ -110,6 +110,9 @@ pub struct Change {
     pub started_at: Millis,
     /// The change this one reverts, if it is an Undo or a Revert.
     pub reverts: Option<String>,
+    /// The work an agent did it in: the id of the write token it used, never the token itself.
+    #[serde(default)]
+    pub work: Option<String>,
 }
 
 /// A board with its live notes and lines.

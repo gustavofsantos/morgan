@@ -21,7 +21,7 @@ pub const REQUEST_DEADLINE: Duration = Duration::from_secs(10);
 /// What the app hears without asking.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ClientEvent {
-    Event(Event),
+    Event(Box<Event>),
     /// The connection was lost and made again (the daemon may have restarted): refetch.
     Reconnected,
 }
@@ -169,7 +169,7 @@ async fn read_loop(
                     let _ = waiting.send(outcome);
                 }
             }
-            Ok(ServerMessage::Event { event }) => listener(ClientEvent::Event(event)),
+            Ok(ServerMessage::Event { event }) => listener(ClientEvent::Event(Box::new(event))),
             Err(_) => {}
         }
     }

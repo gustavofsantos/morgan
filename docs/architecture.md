@@ -47,12 +47,21 @@ not compile until it follows.
 
 Every call takes a context: the workspace and who acts (`Actor::Person` or `Actor::Agent { name }`).
 Locally there is one workspace and the shell fills the actor; in the cloud the shell authenticates and
-fills the same context. The core never sees a password or a token.
+fills the same context. The core never sees a password or a sign-in token.
 
 The core opens "the store of this workspace" through the `Store` port and does not know how many exist.
 Every write is one **change**: a group of ops with an author. Every change emits an event with a
 sequence number; the daemon pushes the stream to whoever subscribed. Undo and Revert write a new change
 that restores the fields the reverted change set, unless someone wrote them since.
+
+**Write tokens.** An agent writes to a board only with that board's write token (`token_acquire`,
+passed as `token` on every write, given back with `token_release`). While a token is active no other
+agent gets one for the board; the person at the app needs none and is never blocked. Creating a board
+needs no token. A token is a lease: it ends after 10 minutes without a write (each write renews it) and
+when its agent's connection closes, and it works only on the connection that got it. Every change made
+with a token carries the token's `work` id, never the token itself, so the app can show and undo an
+agent's work as one. Tokens live in the daemon's memory: a restart ends them all. For now every request
+is granted when the board is free; an approval step can come later in `acquire_token`.
 
 ## The daemon
 

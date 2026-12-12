@@ -8,4 +8,8 @@ export type Change = { id: string, address: string, author: Author, connection: 
 /**
  * The change this one reverts, if it is an Undo or a Revert.
  */
-reverts: string | null, };
+reverts: string | null, 
+/**
+ * The work an agent did it in: the id of the write token it used, never the token itself.
+ */
+work: string | null, };

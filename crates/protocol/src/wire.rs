@@ -108,6 +108,19 @@ pub enum Command {
     },
 }
 
+/// A write token, given to an agent for one board. It passes `token` on every write to the board.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WriteToken {
+    pub token: String,
+    /// The board's address.
+    pub board: String,
+    /// The work's id, which the changes made with the token carry.
+    pub work: String,
+    /// When the token ends if unused; each write renews it.
+    pub expires_at: crate::Millis,
+}
+
 /// What a search found, best first.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -164,6 +177,8 @@ pub enum ErrorCode {
     Invalid,
     Internal,
     Unavailable,
+    /// Another agent holds the write token of the board.
+    Locked,
 }
 
 /// Every change, as it happens, with a sequence number that only grows.

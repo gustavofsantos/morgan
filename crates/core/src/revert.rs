@@ -19,7 +19,8 @@ impl Core {
             .last()
             .ok_or_else(|| CoreError::Invalid("nenhuma mudança para desfazer".into()))?;
         let at = self.now();
-        let mut writer = Writer::new(self.store.begin()?, ctx, at, Some(newest.clone()));
+        let right = self.leases.right(ctx, at)?;
+        let mut writer = Writer::new(self.store.begin()?, ctx, right, at, Some(newest.clone()));
         let ws = ctx.workspace.clone();
         let mut ops = Vec::new();
         for change in changes {

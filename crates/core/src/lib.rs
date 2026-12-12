@@ -12,11 +12,13 @@ mod notes;
 mod revert;
 mod search;
 mod store;
+mod tokens;
 mod writer;
 
 pub use ctx::Ctx;
 pub use error::CoreError;
 pub use store::{Op, RecordKind, RecordRef, Store, StoreError, Tx};
+pub use tokens::TOKEN_TTL;
 
 use morgan_protocol::{Event, Millis};
 
@@ -37,6 +39,7 @@ pub struct Core {
     store: Box<dyn Store>,
     events: Box<dyn EventSink>,
     clock: fn() -> Millis,
+    leases: tokens::Leases,
 }
 
 impl Core {
@@ -45,6 +48,7 @@ impl Core {
             store,
             events,
             clock: now,
+            leases: tokens::Leases::default(),
         }
     }
 

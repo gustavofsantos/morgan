@@ -44,9 +44,13 @@ impl Peer {
 }
 
 async fn connect(core: SharedCore, client: Option<&str>) -> Peer {
+    connect_as(core, client, "conn-7").await
+}
+
+async fn connect_as(core: SharedCore, client: Option<&str>, connection: &str) -> Peer {
     let (ours, theirs) = tokio::io::duplex(1 << 16);
     let (read, write) = tokio::io::split(theirs);
-    tokio::spawn(MorganMcp::new(core, "conn-7").serve(read, write));
+    tokio::spawn(MorganMcp::new(core, connection).serve(read, write));
     let (read, write) = tokio::io::split(ours);
     let mut peer = Peer {
         write,
@@ -80,6 +84,19 @@ fn body(result: &Value) -> Value {
     serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap()
 }
 
+fn said(result: &Value) -> &str {
+    result["content"][0]["text"].as_str().unwrap()
+}
+
+async fn note(peer: &mut Peer, arguments: Value) -> Value {
+    body(&peer.tool("note_create", arguments).await)
+}
+
+async fn token(peer: &mut Peer, board: &str) -> String {
+    let token = body(&peer.tool("token_acquire", json!({"board": board})).await);
+    token["token"].as_str().unwrap().to_owned()
+}
+
 #[tokio::test]
 async fn an_agent_creates_lists_and_reads_boards_under_its_name() {
     let core = core();
@@ -97,6 +114,8 @@ async fn an_agent_creates_lists_and_reads_boards_under_its_name() {
             "read",
             "boards_list",
             "search",
+            "token_acquire",
+            "token_release",
             "boards_create",
             "note_create",
             "note_update",
@@ -168,44 +187,39 @@ async fn an_agent_writes_notes_and_lines_by_address() {
             .as_str()
             .unwrap()
             .to_owned();
+    let token = token(&mut peer, &board).await;
 
-    let first = body(
-        &peer
-            .tool(
-                "note_create",
-                json!({"board": board, "text": "Política de devoluções"}),
-            )
-            .await,
-    );
+    let first = note(
+        &mut peer,
+        json!({"token": token, "board": board, "text": "Política de devoluções"}),
+    )
+    .await;
     assert_eq!(first["value"]["color"], "blue");
     assert_eq!(
         (first["value"]["x"].clone(), first["value"]["y"].clone()),
         (json!(0.0), json!(0.0))
     );
-    let second = body(
-        &peer
-            .tool(
-                "note_create",
-                json!({"board": board, "text": "Frete grátis", "color": "green"}),
-            )
-            .await,
-    );
+    let second = note(
+        &mut peer,
+        json!({"token": token, "board": board, "text": "Frete grátis", "color": "green"}),
+    )
+    .await;
     assert_eq!(second["value"]["y"], 88.0);
-    let placed = body(
-        &peer
-            .tool(
-                "note_create",
-                json!({"board": board, "text": "Aqui", "x": 500, "y": -40}),
-            )
-            .await,
-    );
+    let placed = note(
+        &mut peer,
+        json!({"token": token, "board": board, "text": "Aqui", "x": 500, "y": -40}),
+    )
+    .await;
     assert_eq!(placed["value"]["x"], 500.0);
 
     let from = first["value"]["address"].as_str().unwrap();
     let to = second["value"]["id"].as_str().unwrap();
     let line = body(
         &peer
-            .tool("line_create", json!({"from": from, "to": to}))
+            .tool(
+                "line_create",
+                json!({"token": token, "from": from, "to": to}),
+            )
             .await,
     );
     assert_eq!(line["value"]["boardId"], first["value"]["boardId"]);
@@ -214,12 +228,14 @@ async fn an_agent_writes_notes_and_lines_by_address() {
         &peer
             .tool(
                 "note_update",
-                json!({"note": from, "text": "Política de trocas", "x": 10}),
+                json!({"token": token, "note": from, "text": "Política de trocas", "x": 10}),
             )
             .await,
     );
-    assert_eq!(updated["value"]["text"], "Política de trocas");
-    assert_eq!(updated["value"]["color"], "blue");
+    assert_eq!(
+        (&updated["value"]["text"], &updated["value"]["color"]),
+        (&json!("Política de trocas"), &json!("blue"))
+    );
 
     let found = body(
         &peer
@@ -232,12 +248,56 @@ async fn an_agent_writes_notes_and_lines_by_address() {
     assert_eq!(boards["boards"][0]["title"], "Loja");
 
     let archived = peer
-        .tool("archive", json!({"uri": placed["value"]["address"]}))
+        .tool(
+            "archive",
+            json!({"token": token, "uri": placed["value"]["address"]}),
+        )
         .await;
     assert_eq!(archived["isError"], false);
     let read = body(&peer.tool("read", json!({"uri": board})).await);
     assert_eq!(read["notes"].as_array().unwrap().len(), 2);
     assert_eq!(read["lines"].as_array().unwrap().len(), 1);
+    assert!(updated["change"]["work"].is_string());
+    assert_eq!(updated["change"]["work"], first["change"]["work"]);
+}
+
+#[tokio::test]
+async fn a_board_is_closed_to_other_agents_until_its_token_is_given_back() {
+    let core = core();
+    let mut cursor = connect_as(core.clone(), Some("Cursor"), "conn-1").await;
+    let mut claude = connect_as(core.clone(), Some("Claude Code"), "conn-2").await;
+    let board =
+        body(&cursor.tool("boards_create", json!({"title": "Loja"})).await)["value"]["address"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+    let held = token(&mut cursor, &board).await;
+    let refused = claude.tool("token_acquire", json!({"board": board})).await;
+    assert_eq!(refused["isError"], true);
+    assert!(said(&refused).contains("Cursor"));
+    let borrowed = claude
+        .tool(
+            "note_create",
+            json!({"token": held, "board": board, "text": "a"}),
+        )
+        .await;
+    assert!(said(&borrowed).contains("inválido"));
+
+    let released = cursor.tool("token_release", json!({"token": held})).await;
+    assert_eq!(released["isError"], false);
+    let mine = token(&mut claude, &board).await;
+    drop(claude);
+    let mut cursor_again = false;
+    for _ in 0..50 {
+        let asked = cursor.tool("token_acquire", json!({"board": board})).await;
+        if asked["isError"] == false {
+            cursor_again = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    assert!(cursor_again, "a token of a closed connection ends with it");
+    assert!(!mine.is_empty());
 }
 
 #[tokio::test]
@@ -271,6 +331,10 @@ async fn wrong_addresses_and_colours_are_refused() {
             .unwrap()
             .contains("cor")
     );
+    let without = peer
+        .tool("note_create", json!({"board": board, "text": "a"}))
+        .await;
+    assert!(said(&without).contains("token_acquire"));
     let no_note = peer
         .tool(
             "line_create",

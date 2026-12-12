@@ -2,7 +2,7 @@ mod support;
 
 use morgan_core::{CoreError, Ctx};
 use morgan_protocol::{Author, Command, Item, Layout};
-use support::{claude, core, me};
+use support::{claude, core, holding, me};
 
 #[test]
 fn a_new_board_is_listed_and_readable_by_address() {
@@ -136,7 +136,8 @@ fn a_field_written_since_is_kept_and_reported() {
         .create_board(&me(), "A", Layout::Whiteboard)
         .unwrap()
         .value;
-    let first = core.rename_board(&claude(), &board.id, "B").unwrap();
+    let claude = holding(&mut core, &claude(), &board.id);
+    let first = core.rename_board(&claude, &board.id, "B").unwrap();
     core.rename_board(&me(), &board.id, "C").unwrap();
     let undo = core.undo(&me(), &first.change.id).unwrap();
     assert_eq!(undo.value.skipped, vec![board.address.clone()]);

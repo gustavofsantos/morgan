@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use morgan_protocol::{Address, Change, Event, Millis};
 use serde_json::{Map, Value};
 
+use crate::tokens::Right;
 use crate::{CoreError, Ctx, EventSink, Op, RecordKind, RecordRef, Tx};
 
 pub(crate) struct Writer<'a> {
@@ -13,6 +14,7 @@ pub(crate) struct Writer<'a> {
     pub ws: String,
     pub at: Millis,
     change: Change,
+    right: Right,
     inserted: bool,
     boards: BTreeSet<String>,
     notes: BTreeSet<String>,
@@ -20,7 +22,13 @@ pub(crate) struct Writer<'a> {
 }
 
 impl<'a> Writer<'a> {
-    pub fn new(tx: Box<dyn Tx + 'a>, ctx: &Ctx, at: Millis, reverts: Option<String>) -> Self {
+    pub fn new(
+        tx: Box<dyn Tx + 'a>,
+        ctx: &Ctx,
+        right: Right,
+        at: Millis,
+        reverts: Option<String>,
+    ) -> Self {
         let id = crate::new_id();
         Self {
             tx,
@@ -33,7 +41,9 @@ impl<'a> Writer<'a> {
                 connection: ctx.connection.clone(),
                 started_at: at,
                 reverts,
+                work: right.work(),
             },
+            right,
             inserted: false,
             boards: BTreeSet::new(),
             notes: BTreeSet::new(),
@@ -79,6 +89,8 @@ impl<'a> Writer<'a> {
         prev: Value,
         value: Value,
     ) -> Result<(), CoreError> {
+        self.right
+            .allows(record, field.is_empty() && prev.is_null())?;
         if !self.inserted {
             self.tx.insert_change(&self.ws, &self.change)?;
             self.inserted = true;

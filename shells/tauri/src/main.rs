@@ -44,7 +44,7 @@ fn client(app: &tauri::AppHandle) -> Result<Arc<AppClient>, String> {
     let window = app.clone();
     Ok(Arc::new(AppClient::new(daemon, move |event| {
         let _ = match event {
-            ClientEvent::Event(event) => window.emit("morgan://event", event),
+            ClientEvent::Event(event) => window.emit("morgan://event", *event),
             ClientEvent::Reconnected => window.emit("morgan://reconnected", ()),
         };
     })))

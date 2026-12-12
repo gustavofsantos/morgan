@@ -8,6 +8,8 @@ pub struct Ctx {
     pub author: Author,
     /// The connection an agent writes through, so its writes can be grouped.
     pub connection: Option<String>,
+    /// The write token an agent passed, if any.
+    pub token: Option<String>,
 }
 
 pub const LOCAL_WORKSPACE: &str = "main";
@@ -19,6 +21,7 @@ impl Ctx {
             workspace: LOCAL_WORKSPACE.into(),
             author: Author::Person,
             connection: None,
+            token: None,
         }
     }
 
@@ -28,6 +31,15 @@ impl Ctx {
             workspace: LOCAL_WORKSPACE.into(),
             author: Author::Agent { name: name.into() },
             connection: Some(connection.into()),
+            token: None,
+        }
+    }
+
+    /// The same agent, writing with a token.
+    pub fn with_token(&self, token: Option<String>) -> Self {
+        Self {
+            token,
+            ..self.clone()
         }
     }
 }
