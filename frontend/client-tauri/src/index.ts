@@ -1,6 +1,6 @@
 import type { MorganClient, Signal } from '@morgan/client'
 import { MorganError } from '@morgan/client'
-import type { Command, Event } from '@morgan/protocol'
+import type { Command, Event, Work } from '@morgan/protocol'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
@@ -9,6 +9,7 @@ import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link'
 /** Tauri events the shell emits. Keep in sync with shells/tauri/src/main.rs. */
 const EVENT = 'morgan://event'
 const RECONNECTED = 'morgan://reconnected'
+const WORK = 'morgan://work'
 
 function later(stop: Promise<() => void>): () => void {
   return () => {
@@ -33,12 +34,11 @@ export function createTauriClient(): MorganClient {
     },
     subscribe(listener: (signal: Signal) => void) {
       const events = listen<Event>(EVENT, ({ payload }) => listener({ kind: 'event', event: payload }))
+      const works = listen<Work>(WORK, ({ payload }) => listener({ kind: 'work', work: payload }))
       const reconnected = listen(RECONNECTED, () => listener({ kind: 'reconnected' }))
-      const stopEvents = later(events)
-      const stopReconnected = later(reconnected)
+      const stops = [later(events), later(works), later(reconnected)]
       return () => {
-        stopEvents()
-        stopReconnected()
+        for (const stop of stops) stop()
       }
     },
     onOpen(listener: (uri: string) => void) {

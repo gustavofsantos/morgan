@@ -12,8 +12,8 @@ use std::time::{Duration, Instant};
 
 use morgan_core::{Core, EventSink};
 use morgan_mcp::SharedCore;
-use morgan_protocol::Event;
 use morgan_protocol::paths::RuntimePaths;
+use morgan_protocol::{Event, ServerMessage, Work};
 use morgan_store_sqlite::SqliteStore;
 use tokio::net::UnixListener;
 use tokio::sync::{Notify, broadcast, watch};
@@ -50,18 +50,23 @@ pub enum Exit {
     Outdated,
 }
 
-struct BroadcastSink(broadcast::Sender<Event>);
+/// Sends events and works to every connected app.
+struct BroadcastSink(broadcast::Sender<ServerMessage>);
 
 impl EventSink for BroadcastSink {
     fn emit(&self, event: Event) {
-        let _ = self.0.send(event);
+        let _ = self.0.send(ServerMessage::Event { event });
+    }
+
+    fn work(&self, work: Work) {
+        let _ = self.0.send(ServerMessage::Work { work });
     }
 }
 
 /// What every connection shares.
 pub(crate) struct Shared {
     pub core: SharedCore,
-    pub events: broadcast::Sender<Event>,
+    pub events: broadcast::Sender<ServerMessage>,
     pub clients: AtomicUsize,
     pub next_connection: AtomicU64,
     pub last_seen: Mutex<Instant>,
@@ -163,6 +168,9 @@ async fn serve(listener: UnixListener, shared: Arc<Shared>, idle: Duration) -> i
             }
             () = shared.outdated.notified() => return Ok(Exit::Outdated),
             _ = ticker.tick() => {
+                if let Ok(mut core) = shared.core.lock() {
+                    core.expire_tokens();
+                }
                 let quiet = shared.last_seen.lock().map(|last| last.elapsed()).unwrap_or_default();
                 if shared.clients.load(Ordering::SeqCst) == 0 && quiet >= idle {
                     return Ok(Exit::Idle);

@@ -163,6 +163,18 @@ async fn mcp_connections_speak_mcp() {
     assert_eq!(result["result"]["isError"], false);
     let event = app.next().await;
     assert_eq!(event["event"]["change"]["author"]["name"], "Claude Code");
+
+    let board = event["event"]["boards"][0].as_str().unwrap().to_owned();
+    mcp.send(json!({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+        "params": {"name": "token_acquire", "arguments": {"board": board}}}))
+        .await;
+    mcp.next().await;
+    let work = app.next().await;
+    assert_eq!(work["type"], "work");
+    assert_eq!(work["work"]["board"], board.as_str());
+    drop(mcp);
+    let ended = app.next().await;
+    assert!(ended["work"]["endedAt"].is_number(), "{ended}");
 }
 
 #[test]

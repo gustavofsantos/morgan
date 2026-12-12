@@ -60,7 +60,8 @@ agent gets one for the board; the person at the app needs none and is never bloc
 needs no token. A token is a lease: it ends after 10 minutes without a write (each write renews it) and
 when its agent's connection closes, and it works only on the connection that got it. Every change made
 with a token carries the token's `work` id, never the token itself, so the app can show and undo an
-agent's work as one. Tokens live in the daemon's memory: a restart ends them all. For now every request
+agent's work as one. The work's start and end reach the app as `work` messages, and `listWorks` gives
+the works in progress. Tokens live in the daemon's memory: a restart ends them all. For now every request
 is granted when the board is free; an approval step can come later in `acquire_token`.
 
 ## The daemon

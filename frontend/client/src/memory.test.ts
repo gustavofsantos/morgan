@@ -136,4 +136,27 @@ describe('the in-memory Morgan', () => {
     expect((await morgan.search('acao')).boards.map((board) => board.title)).toEqual(['Loja Ação'])
     expect(await morgan.search('   ')).toEqual({ boards: [], notes: [] })
   })
+
+  it('keeps an agent\'s writes in its work until it gives the token back', async () => {
+    const client = createMemoryClient([{ title: 'Loja' }])
+    const morgan = new Morgan(client)
+    const [board] = await morgan.listBoards()
+    const heard = vi.fn()
+    client.subscribe(heard)
+
+    const loose = await client.asAgent('Cursor', { cmd: 'createNote', args: { board: board.id, note: { text: 'a', x: 0, y: 0 } } })
+    expect((loose as { change: { work: string | null } }).change.work).toBeNull()
+    const work = client.startWork('Cursor', board.id)
+    expect(heard).toHaveBeenLastCalledWith({ kind: 'work', work })
+    expect(await morgan.listWorks()).toEqual([work])
+    const inWork = await client.asAgent('Cursor', { cmd: 'createNote', args: { board: board.id, note: { text: 'b', x: 0, y: 0 } } })
+    expect((inWork as { change: { work: string | null } }).change.work).toBe(work.id)
+
+    client.endWork(work.id)
+    client.endWork(work.id)
+    const ended = heard.mock.calls.filter(([signal]) => signal.kind === 'work').map(([signal]) => signal.work)
+    expect(ended).toHaveLength(2)
+    expect(ended[1].endedAt).not.toBeNull()
+    expect(await morgan.listWorks()).toEqual([])
+  })
 })

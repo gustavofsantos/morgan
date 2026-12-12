@@ -20,11 +20,13 @@ pub use error::CoreError;
 pub use store::{Op, RecordKind, RecordRef, Store, StoreError, Tx};
 pub use tokens::TOKEN_TTL;
 
-use morgan_protocol::{Event, Millis};
+use morgan_protocol::{Event, Millis, Work};
 
 /// Where the core sends each event after its change is committed.
 pub trait EventSink: Send {
     fn emit(&self, event: Event);
+    /// An agent's work started or ended.
+    fn work(&self, _work: Work) {}
 }
 
 /// A sink for callers that do not listen.

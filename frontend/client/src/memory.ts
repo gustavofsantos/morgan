@@ -1,4 +1,4 @@
-import type { Author, Board, Command, Item } from '@morgan/protocol'
+import type { Author, Board, Command, Item, Work } from '@morgan/protocol'
 
 import type { MorganClient, Signal } from './client'
 import { MorganError } from './client'
@@ -9,6 +9,7 @@ import { boardColumns, cleanTitle } from './rules'
 import { search } from './search'
 import type { Stored } from './store'
 import { Store } from './store'
+import { Works } from './works'
 
 type StoredBoard = Board & Stored
 type Args<C> = C extends { args: infer A } ? A : undefined
@@ -17,6 +18,10 @@ type Args<C> = C extends { args: infer A } ? A : undefined
 export interface MemoryClient extends MorganClient {
   /** Writes as an agent would, so the app hears an event it did not cause. */
   asAgent(name: string, command: Command): Promise<unknown>
+  /** An agent takes a board's write token: its writes from now on belong to this work. */
+  startWork(name: string, board: string): Work
+  /** The agent gives the token back. */
+  endWork(id: string): void
   /** Simulates the system opening an address. */
   open(uri: string): void
   /** Simulates a lost connection. */
@@ -30,13 +35,15 @@ export function createMemoryClient(boards: Partial<Board>[] = []): MemoryClient 
 
 class Memory implements MemoryClient {
   private store: Store
+  private works: Works
   private opened = new Map<string, number>()
   private listeners = new Set<(signal: Signal) => void>()
   private openers = new Set<(uri: string) => void>()
   copied: string[] = []
 
   constructor(seed: Partial<Board>[]) {
-    this.store = new Store((event) => this.emit({ kind: 'event', event }))
+    this.store = new Store((event) => this.emit({ kind: 'event', event }), (author) => this.works.of(author))
+    this.works = new Works(() => this.store.now(), (work) => this.emit({ kind: 'work', work }))
     for (const partial of seed) {
       const board = this.newBoard(partial.title ?? '', partial.layout ?? 'whiteboard')
       this.store.put('board', { ...board, ...partial, id: board.id, address: board.address })
@@ -82,6 +89,14 @@ class Memory implements MemoryClient {
     return this.run({ kind: 'agent', name }, command)
   }
 
+  startWork(name: string, board: string): Work {
+    return this.works.start(name, board)
+  }
+
+  endWork(id: string): void {
+    this.works.end(id)
+  }
+
   private emit(signal: Signal): void {
     for (const listener of this.listeners) listener(signal)
   }
@@ -116,6 +131,7 @@ class Memory implements MemoryClient {
     undo: (author, args) => this.store.revert(author, [args.change]),
     revert: (author, args) => this.store.revert(author, args.changes),
     search: (_author, args) => search(this.store, this.list(), args),
+    listWorks: () => this.works.active(),
   }
 
   private withOpened(board: StoredBoard): Board {

@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use morgan_protocol::{Author, Millis, WriteToken};
+use morgan_protocol::{Author, Millis, Work, WriteToken};
 
 use crate::items::live_board;
 use crate::{Core, CoreError, Ctx, RecordKind, RecordRef};
@@ -21,7 +21,20 @@ struct Lease {
     token: String,
     holder: Author,
     connection: Option<String>,
+    started_at: Millis,
     expires_at: Millis,
+}
+
+impl Lease {
+    fn work(&self, board: &str, ended_at: Option<Millis>) -> Work {
+        Work {
+            id: self.work.clone(),
+            board: board.to_owned(),
+            author: self.holder.clone(),
+            started_at: self.started_at,
+            ended_at,
+        }
+    }
 }
 
 /// The active leases, by workspace and board.
@@ -67,19 +80,31 @@ impl Right {
 }
 
 impl Leases {
-    fn drop_expired(&mut self, at: Millis) {
-        self.by_board.retain(|_, lease| lease.expires_at > at);
+    /// Ends the leases `ends` picks, and gives back their works, ended at `at`.
+    fn end(&mut self, at: Millis, ends: impl Fn(&(String, String), &Lease) -> bool) -> Vec<Work> {
+        let mut ended = Vec::new();
+        self.by_board.retain(|key, lease| {
+            let ends = ends(key, lease);
+            if ends {
+                ended.push(lease.work(&key.1, Some(at)));
+            }
+            !ends
+        });
+        ended
     }
 
-    /// The right of `ctx`, renewing its token.
-    pub fn right(&mut self, ctx: &Ctx, at: Millis) -> Result<Right, CoreError> {
+    fn drop_expired(&mut self, at: Millis) -> Vec<Work> {
+        self.end(at, |_, lease| lease.expires_at <= at)
+    }
+
+    /// The right of `ctx`, renewing its token. Expired leases must be dropped first.
+    fn right(&mut self, ctx: &Ctx, at: Millis) -> Result<Right, CoreError> {
         if ctx.author == Author::Person {
             return Ok(Right::Any);
         }
         let Some(token) = &ctx.token else {
             return Ok(Right::NewBoardOnly);
         };
-        self.drop_expired(at);
         let found = self.by_board.iter_mut().find(|((ws, _), lease)| {
             ws == &ctx.workspace && &lease.token == token && lease.connection == ctx.connection
         });
@@ -94,15 +119,44 @@ impl Leases {
             board: board.clone(),
         })
     }
-
-    /// Gives back every token of a connection.
-    pub fn release_connection(&mut self, connection: &str) {
-        self.by_board
-            .retain(|_, lease| lease.connection.as_deref() != Some(connection));
-    }
 }
 
 impl Core {
+    /// The right of `ctx` to write, renewing its token.
+    pub(crate) fn right(&mut self, ctx: &Ctx, at: Millis) -> Result<Right, CoreError> {
+        self.expire_tokens_at(at);
+        self.leases.right(ctx, at)
+    }
+
+    fn ended(&self, works: Vec<Work>) {
+        for work in works {
+            self.events.work(work);
+        }
+    }
+
+    fn expire_tokens_at(&mut self, at: Millis) {
+        let ended = self.leases.drop_expired(at);
+        self.ended(ended);
+    }
+
+    /// Ends the tokens unused for [`TOKEN_TTL`]. The daemon calls it now and then.
+    pub fn expire_tokens(&mut self) {
+        self.expire_tokens_at(self.now());
+    }
+
+    /// The agents' works in progress, oldest first.
+    pub fn works(&self, ctx: &Ctx) -> Vec<Work> {
+        let mut works: Vec<Work> = self
+            .leases
+            .by_board
+            .iter()
+            .filter(|((ws, _), _)| ws == &ctx.workspace)
+            .map(|((_, board), lease)| lease.work(board, None))
+            .collect();
+        works.sort_by(|a, b| (a.started_at, &a.id).cmp(&(b.started_at, &b.id)));
+        works
+    }
+
     /// A write token for `board`. The agent that holds the board's token gets it back renewed;
     /// another agent is refused while it is active.
     pub fn acquire_token(&mut self, ctx: &Ctx, board: &str) -> Result<WriteToken, CoreError> {
@@ -111,7 +165,7 @@ impl Core {
             let tx = self.store.begin()?;
             live_board(tx.as_ref(), &ctx.workspace, board)?;
         }
-        self.leases.drop_expired(at);
+        self.expire_tokens_at(at);
         let key = (ctx.workspace.clone(), board.to_owned());
         if let Some(lease) = self.leases.by_board.get_mut(&key) {
             if lease.connection.is_none() || lease.connection != ctx.connection {
@@ -128,23 +182,29 @@ impl Core {
             token: crate::new_id(),
             holder: ctx.author.clone(),
             connection: ctx.connection.clone(),
+            started_at: at,
             expires_at: at + TOKEN_TTL,
         };
         let token = issued(board, &lease);
+        self.events.work(lease.work(board, None));
         self.leases.by_board.insert(key, lease);
         Ok(token)
     }
 
     /// Gives a token back. A token that is unknown or already over is fine.
     pub fn release_token(&mut self, ctx: &Ctx, token: &str) {
-        self.leases.by_board.retain(|(ws, _), lease| {
-            !(ws == &ctx.workspace && lease.token == token && lease.connection == ctx.connection)
+        let ended = self.leases.end(self.now(), |(ws, _), lease| {
+            ws == &ctx.workspace && lease.token == token && lease.connection == ctx.connection
         });
+        self.ended(ended);
     }
 
     /// Gives back every token of a connection that closed.
     pub fn release_connection(&mut self, connection: &str) {
-        self.leases.release_connection(connection);
+        let ended = self.leases.end(self.now(), |_, lease| {
+            lease.connection.as_deref() == Some(connection)
+        });
+        self.ended(ended);
     }
 }
 

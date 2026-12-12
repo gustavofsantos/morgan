@@ -53,6 +53,23 @@ pub enum NoteColor {
     Graphite,
 }
 
+/// An agent's work on a board: from the moment it gets the board's write token until it gives it
+/// back, the connection closes or the token ends unused. Its changes carry its id as `work`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct Work {
+    pub id: String,
+    /// The board's id.
+    pub board: String,
+    pub author: Author,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub started_at: Millis,
+    /// When it ended; `None` while the agent still holds the token.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub ended_at: Option<Millis>,
+}
+
 /// Who made a change: the person at the app, or an agent named by its MCP client.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]

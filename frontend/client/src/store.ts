@@ -19,7 +19,10 @@ export class Store {
   private seq = 0
   private clock = Date.now()
 
-  constructor(private readonly emit: (event: Event) => void) {}
+  constructor(
+    private readonly emit: (event: Event) => void,
+    private readonly workOf: (author: Author) => string | null = () => null,
+  ) {}
 
   now(): number {
     this.clock += 1
@@ -66,9 +69,9 @@ export class Store {
   finish(author: Author, ops: Op[], reverts: string | null): Change {
     const id = crypto.randomUUID()
     // An agent writes through one connection per name here; the daemon gives each its own. Write
-    // tokens live in the daemon: this stand-in lets an agent write without one.
+    // tokens live in the daemon: this stand-in lets an agent write without one, in its open work.
     const connection = author.kind === 'agent' ? `memory:${author.name}` : null
-    const change: Change = { id, address: `morgan://change/${id}`, author, connection, startedAt: this.now(), reverts, work: null }
+    const change: Change = { id, address: `morgan://change/${id}`, author, connection, startedAt: this.now(), reverts, work: this.workOf(author) }
     if (ops.length === 0) return change
     this.changes.set(id, { change, ops })
     const boards = [...new Set(ops.map((op) => op.board))]

@@ -3,7 +3,7 @@ mod support;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use morgan_core::{Core, CoreError, Ctx, TOKEN_TTL};
-use morgan_protocol::{Address, ErrorCode, Layout, NoteInit};
+use morgan_protocol::{Address, Author, Command, ErrorCode, Layout, NoteInit};
 use support::{claude, core, gemini, holding, me};
 
 fn board(core: &mut Core, title: &str) -> String {
@@ -92,6 +92,39 @@ fn a_token_ends_after_its_time_without_use() {
     NOW.store(2 * TOKEN_TTL - 1, Ordering::SeqCst);
     write(&mut core, &claude, &loja).unwrap();
     NOW.store(3 * TOKEN_TTL, Ordering::SeqCst);
+    core.expire_tokens();
+    assert!(core.works(&me()).is_empty());
     refused(write(&mut core, &claude, &loja), "vencido");
     holding(&mut core, &gemini(), &loja);
+}
+
+#[test]
+fn a_work_starts_with_its_token_and_ends_when_given_back() {
+    let (mut core, events) = core();
+    let loja = board(&mut core, "Loja");
+    let claude = holding(&mut core, &claude(), &loja);
+    let outro = board(&mut core, "Outro");
+    holding(&mut core, &gemini(), &outro);
+    let started = events.works();
+    assert_eq!(started.len(), 2);
+    assert_eq!(started[0].board, loja);
+    assert_eq!(
+        started[0].author,
+        Author::Agent {
+            name: "Claude Code".into()
+        }
+    );
+    assert_eq!(started[0].ended_at, None);
+    let listed = core.execute(&me(), Command::ListWorks).unwrap();
+    assert_eq!(listed.as_array().unwrap().len(), 2);
+    assert_eq!(listed[0]["id"], started[0].id.as_str());
+
+    write(&mut core, &claude, &loja).unwrap();
+    assert!(events.works().is_empty());
+    core.release_token(&claude, claude.token.as_deref().unwrap());
+    core.release_connection("conn-2");
+    let ended = events.works();
+    assert_eq!(ended.len(), 2);
+    assert!(ended.iter().all(|work| work.ended_at.is_some()));
+    assert!(core.works(&me()).is_empty());
 }

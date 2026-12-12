@@ -92,7 +92,7 @@ async fn app(
                 send(&mut write, &reply).await?;
             }
             event = events.recv() => match event {
-                Ok(event) => send(&mut write, &ServerMessage::Event { event }).await?,
+                Ok(message) => send(&mut write, &message).await?,
                 Err(broadcast::error::RecvError::Lagged(_)) => {}
                 Err(broadcast::error::RecvError::Closed) => return Ok(()),
             }

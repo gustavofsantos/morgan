@@ -3,21 +3,29 @@
 use std::sync::{Arc, Mutex};
 
 use morgan_core::{Core, Ctx, EventSink};
-use morgan_protocol::Event;
+use morgan_protocol::{Event, Work};
 use morgan_store_sqlite::SqliteStore;
 
 #[derive(Clone, Default)]
-pub struct Events(pub Arc<Mutex<Vec<Event>>>);
+pub struct Events(pub Arc<Mutex<Vec<Event>>>, pub Arc<Mutex<Vec<Work>>>);
 
 impl EventSink for Events {
     fn emit(&self, event: Event) {
         self.0.lock().unwrap().push(event);
+    }
+
+    fn work(&self, work: Work) {
+        self.1.lock().unwrap().push(work);
     }
 }
 
 impl Events {
     pub fn take(&self) -> Vec<Event> {
         std::mem::take(&mut self.0.lock().unwrap())
+    }
+
+    pub fn works(&self) -> Vec<Work> {
+        std::mem::take(&mut self.1.lock().unwrap())
     }
 }
 

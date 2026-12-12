@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use morgan_protocol::{
-    ClientKind, Command, ErrorBody, ErrorCode, Event, Outcome, Request, ServerMessage,
+    ClientKind, Command, ErrorBody, ErrorCode, Event, Outcome, Request, ServerMessage, Work,
 };
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
@@ -22,6 +22,8 @@ pub const REQUEST_DEADLINE: Duration = Duration::from_secs(10);
 #[derive(Clone, Debug, PartialEq)]
 pub enum ClientEvent {
     Event(Box<Event>),
+    /// An agent's work started or ended.
+    Work(Work),
     /// The connection was lost and made again (the daemon may have restarted): refetch.
     Reconnected,
 }
@@ -170,6 +172,7 @@ async fn read_loop(
                 }
             }
             Ok(ServerMessage::Event { event }) => listener(ClientEvent::Event(Box::new(event))),
+            Ok(ServerMessage::Work { work }) => listener(ClientEvent::Work(work)),
             Err(_) => {}
         }
     }

@@ -1,11 +1,13 @@
 import type {
   Board, BoardContent, Command, ErrorCode, Event, Item, Layout, Line, Note, NoteInit, NotePatch, Revert, SearchResults,
-  Written,
+  Work, Written,
 } from '@morgan/protocol'
 
 /** What the app hears without asking. */
 export type Signal =
   | { kind: 'event'; event: Event }
+  /** An agent's work on a board started or ended. */
+  | { kind: 'work'; work: Work }
   /** The connection to Morgan was lost and made again: refetch everything. */
   | { kind: 'reconnected' }
 
@@ -100,6 +102,11 @@ export class Morgan {
   /** Takes several changes back as one, such as everything an agent did on a board. */
   revert(changes: string[]): Promise<Written<Revert>> {
     return this.run({ cmd: 'revert', args: { changes } })
+  }
+
+  /** The agents' works in progress. */
+  listWorks(): Promise<Work[]> {
+    return this.run({ cmd: 'listWorks' })
   }
 
   /** Boards by title and notes by text; notes of `board` first. */

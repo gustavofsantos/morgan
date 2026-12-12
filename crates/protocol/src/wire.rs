@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::items::{Board, Change, Layout, Note, NoteColor};
+use crate::items::{Board, Change, Layout, Note, NoteColor, Work};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -99,6 +99,8 @@ pub enum Command {
     /// → `Written<Revert>`: takes several changes back, newest first, as one change. The changes
     /// are given oldest first, as their events arrived.
     Revert { changes: Vec<String> },
+    /// → `Vec<Work>`: the agents' works in progress, oldest first.
+    ListWorks,
     /// → `SearchResults`: boards and notes whose text has every word of `query`, ignoring case and
     /// accents. Notes of `board` come first.
     Search {
@@ -206,6 +208,10 @@ pub enum ServerMessage {
     },
     Event {
         event: Event,
+    },
+    /// An agent's work started or ended.
+    Work {
+        work: Work,
     },
 }
 
