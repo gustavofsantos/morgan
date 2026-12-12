@@ -45,7 +45,7 @@ impl Core {
                 }
             }
         }
-        let change = finish(self.events.as_ref(), writer)?;
+        let change = finish(self.events.as_ref(), &mut self.leases, writer)?;
         let value = Revert {
             boards: boards.into_iter().collect(),
             skipped: skipped.into_iter().collect(),

@@ -8,7 +8,7 @@ pub enum CoreError {
     NotFound(String),
     #[error("{0}")]
     Invalid(String),
-    /// Another agent holds the board's write token.
+    /// Another agent's write token holds the note, or shares the board being changed.
     #[error("{0}")]
     Locked(String),
     #[error("o armazenamento falhou: {0}")]

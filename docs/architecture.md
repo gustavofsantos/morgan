@@ -54,15 +54,21 @@ Every write is one **change**: a group of ops with an author. Every change emits
 sequence number; the daemon pushes the stream to whoever subscribed. Undo and Revert write a new change
 that restores the fields the reverted change set, unless someone wrote them since.
 
-**Write tokens.** An agent writes to a board only with that board's write token (`token_acquire`,
-passed as `token` on every write, given back with `token_release`). While a token is active no other
-agent gets one for the board; the person at the app needs none and is never blocked. Creating a board
-needs no token. A token is a lease: it ends after 10 minutes without a write (each write renews it) and
-when its agent's connection closes, and it works only on the connection that got it. Every change made
-with a token carries the token's `work` id, never the token itself, so the app can show and undo an
-agent's work as one. The work's start and end reach the app as `work` messages, and `listWorks` gives
-the works in progress. Tokens live in the daemon's memory: a restart ends them all. For now every request
-is granted when the board is free; an approval step can come later in `acquire_token`.
+**Write tokens.** An agent writes to a board only with a write token of that board (`token_acquire`,
+passed as `token` on every write, given back with `token_release`). Several agents hold tokens on the
+same board at once: what a token holds is notes. It holds the notes named in `token_acquire`'s `notes`
+(all of them or none), the notes it creates and the notes it writes. While it is active no other agent
+writes those notes, nor creates or archives a line that touches one, and the write is refused as
+`Locked`, naming the holder. The board itself (its title, columns, archiving it) changes only while no
+other agent holds a token on it. An agent's own tokens, on one connection, never stand in its way, so a
+note sent to a taskboard stays held. The person at the app needs no token and is never blocked. Creating
+a board needs no token. A token is a lease: it ends after 10 minutes without a write (each write renews
+it) and when its agent's connection closes, and it works only on the connection that got it; its notes
+are free again. Every change made with a token carries the token's `work` id, never the token itself,
+so the app can show and undo an agent's work as one. The work's start and end reach the app as `work`
+messages, and `listWorks` gives the works in progress. Tokens live in the daemon's memory: a restart
+ends them all. For now every request is granted when its notes are free; an approval step can come
+later in `acquire_token`.
 
 ## The daemon
 

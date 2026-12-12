@@ -27,7 +27,7 @@ pub fn tools() -> Vec<Tool> {
             "note_send",
             "Tira uma nota do whiteboard e põe no topo da primeira coluna de um taskboard, numa só \
              mudança. As linhas da nota saem junto; a pessoa pode desfazer tudo de uma vez. Use o \
-             token do whiteboard; o taskboard não pode estar com outro agente.",
+             token do whiteboard; a nota e suas linhas não podem estar seguradas por outro agente.",
             schema(json!({
                 "type": "object",
                 "properties": {

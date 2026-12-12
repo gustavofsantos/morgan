@@ -138,7 +138,8 @@ pub enum Command {
     Export,
 }
 
-/// A write token, given to an agent for one board. It passes `token` on every write to the board.
+/// A write token, given to an agent for one board. It passes `token` on every write. The token holds
+/// notes: those it named when asked, created or wrote; no other agent writes them while it is active.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WriteToken {
@@ -147,6 +148,8 @@ pub struct WriteToken {
     pub board: String,
     /// The work's id, which the changes made with the token carry.
     pub work: String,
+    /// The addresses of the notes the token holds so far.
+    pub notes: Vec<String>,
     /// When the token ends if unused; each write renews it.
     pub expires_at: crate::Millis,
 }
@@ -256,7 +259,7 @@ pub enum ErrorCode {
     Invalid,
     Internal,
     Unavailable,
-    /// Another agent holds the write token of the board.
+    /// Another agent's write token holds the note, or shares the board being changed.
     Locked,
 }
 

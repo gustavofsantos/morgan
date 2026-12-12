@@ -13,6 +13,7 @@ mod notes;
 mod order;
 mod recents;
 mod revert;
+mod rights;
 mod search;
 mod settings;
 mod store;

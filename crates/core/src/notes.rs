@@ -55,7 +55,7 @@ impl Core {
             },
             &to_value(&note),
         )?;
-        let change = finish(self.events.as_ref(), writer)?;
+        let change = finish(self.events.as_ref(), &mut self.leases, writer)?;
         Ok(Written {
             value: note,
             change,
@@ -82,7 +82,7 @@ impl Core {
             &to_value(&old),
             &to_value(&new),
         )?;
-        let change = finish(self.events.as_ref(), writer)?;
+        let change = finish(self.events.as_ref(), &mut self.leases, writer)?;
         Ok(Written { value: new, change })
     }
 
@@ -125,7 +125,7 @@ impl Core {
             },
             &to_value(&line),
         )?;
-        let change = finish(self.events.as_ref(), writer)?;
+        let change = finish(self.events.as_ref(), &mut self.leases, writer)?;
         Ok(Written {
             value: line,
             change,
@@ -169,7 +169,7 @@ impl Core {
             &old,
             &new,
         )?;
-        let change = finish(self.events.as_ref(), writer)?;
+        let change = finish(self.events.as_ref(), &mut self.leases, writer)?;
         let value = self.read(ctx, uri)?;
         Ok(Written { value, change })
     }

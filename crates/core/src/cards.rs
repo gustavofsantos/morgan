@@ -83,7 +83,7 @@ impl Core {
             ..old.clone()
         };
         writer.update(note_ref(&new), &to_value(&old), &to_value(&new))?;
-        let change = finish(self.events.as_ref(), writer)?;
+        let change = finish(self.events.as_ref(), &mut self.leases, writer)?;
         Ok(Written { value: new, change })
     }
 
@@ -91,8 +91,7 @@ impl Core {
     /// one change. Its lines are archived, since a card has none.
     pub fn send_note(&mut self, ctx: &Ctx, id: &str, to: &str) -> Result<Written<Note>, CoreError> {
         let at = self.now();
-        let right = self.right(ctx, at)?;
-        let right = self.widen(ctx, right, to)?;
+        let right = self.right(ctx, at)?.widen(to);
         let mut writer = Writer::new(self.store.begin()?, ctx, right, at, None);
         let ws = ctx.workspace.clone();
         let old = live_note(writer.tx.as_ref(), &ws, id)?;
@@ -128,7 +127,7 @@ impl Core {
         };
         writer.update(note_ref(&new), &to_value(&old), &to_value(&new))?;
         writer.touch(&from.id);
-        let change = finish(self.events.as_ref(), writer)?;
+        let change = finish(self.events.as_ref(), &mut self.leases, writer)?;
         Ok(Written { value: new, change })
     }
 
@@ -162,7 +161,7 @@ impl Core {
             board: id,
         };
         writer.update(record, &stored_board(&old), &stored_board(&new))?;
-        let change = finish(self.events.as_ref(), writer)?;
+        let change = finish(self.events.as_ref(), &mut self.leases, writer)?;
         Ok(Written { value: new, change })
     }
 }

@@ -1,7 +1,7 @@
 mod support;
 
 use morgan_core::{Core, CoreError};
-use morgan_protocol::{Command, Layout, Note, NoteInit};
+use morgan_protocol::{Command, Layout, Note, NoteInit, NotePatch};
 use support::{claude, core, gemini, holding, me};
 
 fn board(core: &mut Core, layout: Layout) -> String {
@@ -168,7 +168,7 @@ fn a_note_goes_only_from_a_whiteboard_to_a_taskboard() {
 }
 
 #[test]
-fn an_agent_sends_with_the_whiteboards_token_unless_the_taskboard_is_taken() {
+fn an_agent_sends_with_the_whiteboards_token_unless_another_holds_the_note() {
     let (mut core, _) = core();
     let ideas = board(&mut core, Layout::Whiteboard);
     let tasks = board(&mut core, Layout::Taskboard);
@@ -177,14 +177,28 @@ fn an_agent_sends_with_the_whiteboards_token_unless_the_taskboard_is_taken() {
         .unwrap()
         .value;
     let claude = holding(&mut core, &claude(), &ideas);
-    let gemini = holding(&mut core, &gemini(), &tasks);
+    let token = core
+        .acquire_token(&gemini(), &ideas, std::slice::from_ref(&note.id))
+        .unwrap();
+    let gemini = gemini().with_token(Some(token.token));
     assert!(matches!(
         core.send_note(&claude, &note.id, &tasks),
         Err(CoreError::Locked(_))
     ));
     core.release_token(&gemini, gemini.token.as_deref().unwrap());
+    holding(&mut core, &gemini, &tasks);
     let sent = core.send_note(&claude, &note.id, &tasks).unwrap();
     assert!(sent.change.work.is_some());
+    let on_tasks = holding(&mut core, &gemini, &tasks);
+    let patch = NotePatch {
+        text: Some("Testar frete grátis".into()),
+        ..NotePatch::default()
+    };
+    let held = core.update_note(&on_tasks, &note.id, patch);
+    assert!(
+        matches!(held, Err(CoreError::Locked(_))),
+        "the claim follows the note"
+    );
     let moved = core.execute(
         &claude,
         Command::MoveNote {

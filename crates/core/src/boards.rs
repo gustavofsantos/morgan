@@ -58,7 +58,7 @@ impl Core {
             },
             &stored_board(&board),
         )?;
-        let change = finish(self.events.as_ref(), writer)?;
+        let change = finish(self.events.as_ref(), &mut self.leases, writer)?;
         Ok(Written {
             value: board,
             change,
@@ -89,7 +89,7 @@ impl Core {
             &stored_board(&old),
             &stored_board(&new),
         )?;
-        let change = finish(self.events.as_ref(), writer)?;
+        let change = finish(self.events.as_ref(), &mut self.leases, writer)?;
         Ok(Written { value: new, change })
     }
 

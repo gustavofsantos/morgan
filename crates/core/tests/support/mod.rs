@@ -52,6 +52,6 @@ pub fn gemini() -> Ctx {
 
 /// `ctx` with a fresh write token of `board`.
 pub fn holding(core: &mut Core, ctx: &Ctx, board: &str) -> Ctx {
-    let token = core.acquire_token(ctx, board).unwrap();
+    let token = core.acquire_token(ctx, board, &[]).unwrap();
     ctx.with_token(Some(token.token))
 }

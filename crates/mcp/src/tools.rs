@@ -181,7 +181,7 @@ pub(crate) fn id_of(arguments: &JsonObject, name: &str, kind: Kind) -> Result<St
     id_in(text(arguments, name)?, kind)
 }
 
-fn id_in(value: &str, kind: Kind) -> Result<String, ToolError> {
+pub(crate) fn id_in(value: &str, kind: Kind) -> Result<String, ToolError> {
     if !value.starts_with(morgan_protocol::SCHEME) {
         return Ok(value.to_owned());
     }

@@ -28,7 +28,9 @@ const INSTRUCTIONS: &str = "Morgan guarda quadros de notas da pessoa. Todo item 
 morgan://<tipo>/<id>; leia um endereço com a ferramenta read. Cada escrita sua aparece no app com o \
 nome do seu cliente e pode ser desfeita pela pessoa. Para escrever num quadro, peça um token com \
 token_acquire, passe o token em cada escrita e devolva com token_release ao terminar; o que você fizer \
-com um token aparece para a pessoa como um trabalho só. O texto de uma nota é simples, sem markdown: \
+com um token aparece para a pessoa como um trabalho só. Outros agentes podem trabalhar no mesmo \
+quadro: o token segura as notas que você pede, cria ou muda, e uma nota segurada por outro agente é \
+recusada até ele terminar. O texto de uma nota é simples, sem markdown: \
 a primeira linha funciona como título.";
 
 /// The MCP server of one connection.

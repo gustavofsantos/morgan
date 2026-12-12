@@ -264,7 +264,7 @@ async fn an_agent_writes_notes_and_lines_by_address() {
 }
 
 #[tokio::test]
-async fn a_board_is_closed_to_other_agents_until_its_token_is_given_back() {
+async fn agents_share_a_board_and_a_note_is_closed_until_its_token_is_given_back() {
     let core = core();
     let mut cursor = connect_as(core.clone(), Some("Cursor"), "conn-1").await;
     let mut claude = connect_as(core.clone(), Some("Claude Code"), "conn-2").await;
@@ -274,9 +274,40 @@ async fn a_board_is_closed_to_other_agents_until_its_token_is_given_back() {
             .unwrap()
             .to_owned();
     let held = token(&mut cursor, &board).await;
-    let refused = claude.tool("token_acquire", json!({"board": board})).await;
+    let created = cursor
+        .tool(
+            "note_create",
+            json!({"token": held, "board": board, "text": "Política de devoluções"}),
+        )
+        .await;
+    let note = body(&created)["value"]["address"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let mine = token(&mut claude, &board).await;
+    let own = claude
+        .tool(
+            "note_create",
+            json!({"token": mine, "board": board, "text": "Frete grátis"}),
+        )
+        .await;
+    assert_eq!(own["isError"], false);
+    let refused = claude
+        .tool(
+            "note_update",
+            json!({"token": mine, "note": note, "text": "b"}),
+        )
+        .await;
     assert_eq!(refused["isError"], true);
     assert!(said(&refused).contains("Cursor"));
+    let asked = claude
+        .tool("token_acquire", json!({"board": board, "notes": [note]}))
+        .await;
+    assert!(said(&asked).contains("Cursor"));
+    let bad = claude
+        .tool("token_acquire", json!({"board": board, "notes": "x"}))
+        .await;
+    assert_eq!(bad["isError"], true);
     let borrowed = claude
         .tool(
             "note_create",
@@ -287,11 +318,19 @@ async fn a_board_is_closed_to_other_agents_until_its_token_is_given_back() {
 
     let released = cursor.tool("token_release", json!({"token": held})).await;
     assert_eq!(released["isError"], false);
-    let mine = token(&mut claude, &board).await;
+    let claimed = body(
+        &claude
+            .tool("token_acquire", json!({"board": board, "notes": [note]}))
+            .await,
+    );
+    assert_eq!(claimed["token"], mine.as_str());
+    assert_eq!(claimed["notes"].as_array().unwrap().len(), 2);
     drop(claude);
     let mut cursor_again = false;
     for _ in 0..50 {
-        let asked = cursor.tool("token_acquire", json!({"board": board})).await;
+        let asked = cursor
+            .tool("token_acquire", json!({"board": board, "notes": [note]}))
+            .await;
         if asked["isError"] == false {
             cursor_again = true;
             break;
@@ -299,7 +338,6 @@ async fn a_board_is_closed_to_other_agents_until_its_token_is_given_back() {
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     }
     assert!(cursor_again, "a token of a closed connection ends with it");
-    assert!(!mine.is_empty());
 }
 
 #[tokio::test]
