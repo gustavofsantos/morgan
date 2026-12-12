@@ -38,7 +38,7 @@
 
 .note-handle {
   position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #fff;
-  box-shadow: 0 0 0 1.5px var(--accent); cursor: crosshair;
+  outline: 1.5px solid var(--accent); cursor: crosshair;
 }
 .note-handle.top { left: calc(50% - 5px); top: -5px; }
 .note-handle.bottom { left: calc(50% - 5px); bottom: -5px; }
@@ -55,8 +55,13 @@
   z-index: 3; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 999px;
   transform: translateY(calc(-100% - 20px));
 }
-.swatch { width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; }
-.swatch.on { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--fg); }
+/* Rings around circles are borders or outlines, never a box-shadow spread: WebKitGTK draws a fractional
+   spread lopsided around a circle (thick on one side, thin on the other). */
+.swatch { position: relative; width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; }
+.swatch.on { box-shadow: 0 0 0 2px #fff; }
+.swatch.on::after {
+  content: ''; position: absolute; inset: -3.5px; border: 1.5px solid var(--fg); border-radius: 50%; pointer-events: none;
+}
 .bar-divider { width: 1px; height: 18px; background: var(--border); }
 .bar-remove {
   border: 0; background: transparent; color: var(--danger); font-size: 12px; font-weight: 500; padding: 2px 4px;
