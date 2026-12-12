@@ -30,7 +30,7 @@ describe('⌘K rows', () => {
   it('shows recent boards and three commands when empty', () => {
     expect(titles(find('', null, { boards, here: { board: null } }))).toEqual([
       ['Recentes', ['Plano', 'Tarefas', 'Retro']],
-      ['Comandos', ['Novo quadro whiteboard', 'Novo quadro taskboard']],
+      ['Comandos', ['Novo quadro whiteboard', 'Novo quadro taskboard', 'Configurações']],
     ])
     const onBoard = find(' ', null, { boards: [], here: { board: plano } })
     expect(titles(onBoard)).toEqual([['Comandos', ['Novo quadro whiteboard', 'Novo quadro taskboard', 'Nova nota neste quadro']]])
@@ -39,7 +39,7 @@ describe('⌘K rows', () => {
   it('shows only commands after >', () => {
     const here = { board: board('t', 'Tarefas', 'taskboard') }
     expect(titles(find('> ', null, { boards, here }))).toEqual([
-      ['Comandos', ['Novo quadro whiteboard', 'Novo quadro taskboard', 'Ir para o Início']],
+      ['Comandos', ['Novo quadro whiteboard', 'Novo quadro taskboard', 'Ir para o Início', 'Configurações']],
     ])
     expect(titles(find('>tASK', null, { boards, here }))).toEqual([['Comandos', ['Novo quadro taskboard']]])
     expect(find('>zz', null, { boards, here })?.nothing).toBe('Nenhum comando para “zz”.')
@@ -77,6 +77,7 @@ describe('⌘K rows', () => {
     expect(request({ kind: 'note', board: 'p', note: 'n' })).toEqual({ to: 'app', event: { type: 'open', id: 'p', note: 'n' } })
     expect(request({ kind: 'create', layout: 'taskboard' })).toEqual({ to: 'app', event: { type: 'create', layout: 'taskboard' } })
     expect(request({ kind: 'home' })).toEqual({ to: 'app', event: { type: 'home' } })
+    expect(request({ kind: 'settings' })).toEqual({ to: 'app', event: { type: 'openSettings' } })
     expect(request({ kind: 'addNote' })).toEqual({ to: 'board', event: { type: 'addNote' } })
     expect(request({ kind: 'write', text: 'oi' })).toEqual({ to: 'board', event: { type: 'paste', text: 'oi' } })
   })

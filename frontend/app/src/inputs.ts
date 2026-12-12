@@ -1,5 +1,6 @@
 import { savedCamera } from './board/machine'
 import type { Morgan } from '@morgan/client'
+import type { BoardContent } from '@morgan/protocol'
 
 import type { AppContext, AppEvent } from './appTypes'
 
@@ -54,3 +55,9 @@ export function arrive(sent: { board: string; from: string; title: string | null
   }
   return [{ type: 'open', id: sent.board }, toast, ...(sent.title == null ? [{ type: 'editTitle' } as const] : [])]
 }
+
+/** Início's boards and, by board, the notes its thumbnail draws. */
+export const shelf = (contents: BoardContent[]) => ({
+  boards: contents.map((content) => content.board),
+  thumbs: Object.fromEntries(contents.map((content) => [content.board.id, content.notes])),
+})

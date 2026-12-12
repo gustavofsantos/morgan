@@ -7,19 +7,19 @@ import type { WhiteboardActor } from './board/Whiteboard'
 import { Finder } from './finder/Finder'
 import type { FinderActor } from './finder/machine'
 import { appMachine } from './machine'
+import type { SettingsActor } from './settings/machine'
 import type { TaskboardActor } from './tasks/Taskboard'
 import { BoardScreen } from './ui/BoardScreen'
-import { Chooser } from './ui/Chooser'
-import { Connect } from './ui/Connect'
 import { Grain } from './ui/Grain'
 import { Home } from './ui/Home'
 import { SidebarIcon, SearchIcon } from './ui/icons'
+import { Panels } from './ui/Panels'
 import { Sidebar } from './ui/Sidebar'
 import { Toast } from './ui/Toast'
 
 export function App({ client }: { client: MorganClient }) {
   const [state, send] = useMachine(appMachine, { input: { client } })
-  const { boards, loaded, boardId, current, toast, picking, sidebar, naming, connecting } = state.context
+  const { boards, thumbs, loaded, boardId, current, toast, picking, sidebar, naming, connecting } = state.context
   const tracking = useSelector(state.children.agents as AgentsActor, (agents) => agents.context.tracking)
   const busy = busyBoards(tracking)
   const onBoard = state.matches({ screen: 'board' })
@@ -46,7 +46,7 @@ export function App({ client }: { client: MorganClient }) {
       {sidebar ? (
         <Sidebar boards={boards} current={boardId} busy={busy} onHome={() => send({ type: 'home' })}
           onOpen={(id) => send({ type: 'open', id })} onNew={() => send({ type: 'newBoard' })}
-          onConnect={() => send({ type: 'connectAgent' })} onFind={() => send({ type: 'find' })} />
+          onConnect={() => send({ type: 'connectAgent' })} onSettings={() => send({ type: 'openSettings' })} onFind={() => send({ type: 'find' })} />
       ) : null}
       {onBoard ? (
         <BoardScreen content={current} whiteboard={whiteboard} taskboard={taskboard} boards={boards} sidebar={sidebar} naming={naming}
@@ -56,15 +56,12 @@ export function App({ client }: { client: MorganClient }) {
           onFind={() => send({ type: 'find' })} onOpenBoard={(id) => send({ type: 'open', id })}
           onSendNote={(note, board) => send({ type: 'sendNote', note, board })} />
       ) : (
-        <Home boards={boards} loaded={loaded} wide={!sidebar} busy={busy}
+        <Home boards={boards} thumbs={thumbs} loaded={loaded} wide={!sidebar} busy={busy}
           onOpen={(id) => send({ type: 'open', id })} onRemove={(id) => send({ type: 'remove', id })} />
       )}
-      {picking ? <Chooser onPick={(layout) => send({ type: 'create', layout })} onCancel={() => send({ type: 'cancelNew' })} /> : null}
       {state.matches({ finder: 'open' }) ? <Finder actor={state.children.finder as FinderActor} /> : null}
-      {connecting ? (
-        <Connect onClose={() => send({ type: 'closeConnect' })}
-          onCopy={(text) => send({ type: 'copyText', text, done: 'Comando copiado' })} />
-      ) : null}
+      <Panels picking={picking} connecting={connecting} send={send}
+        settings={state.matches({ settings: 'open' }) ? state.children.settings as SettingsActor : null} />
       <Toast toast={toast} onUndo={() => send({ type: 'undo' })} onOpen={(id) => send({ type: 'open', id })} />
     </div>
   )

@@ -31,12 +31,13 @@ export const followHistory = fromCallback<{ type: 'noop' }, undefined, Navigate>
   return () => globalThis.removeEventListener('popstate', onPop)
 })
 
-/** ⌘K anywhere opens the palette; ⌘[ and ⌘] go back and forward. */
-export const hotkeys = fromCallback<{ type: 'noop' }, undefined, { type: 'find' }>(({ sendBack }) => {
+/** ⌘K anywhere opens the palette, ⌘, Configurações; ⌘[ and ⌘] go back and forward. */
+export const hotkeys = fromCallback<{ type: 'noop' }, undefined, { type: 'find' } | { type: 'openSettings' }>(({ sendBack }) => {
   const onKey = (event: KeyboardEvent) => {
     if (!(event.metaKey || event.ctrlKey)) return
     const key = event.key.toLowerCase()
     if (key === 'k') sendBack({ type: 'find' })
+    else if (key === ',') sendBack({ type: 'openSettings' })
     else if (key === '[') globalThis.history.back()
     else if (key === ']') globalThis.history.forward()
     else return

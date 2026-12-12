@@ -87,6 +87,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   height: 150px; background-color: var(--ground);
   background-image: radial-gradient(var(--dot) 1px, transparent 1.3px); background-size: 16px 16px;
 }
+.thumb svg { display: block; width: 100%; height: 100%; padding: 14px; box-sizing: border-box; }
 .card-text { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 4px; }
 .card-title { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; }
 .card-title .grow { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -174,3 +175,17 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 .find-nothing { margin: 0; padding: 10px; font-size: 13.5px; color: var(--fg-muted); }
 .find-keys { display: flex; gap: 16px; padding: 8px 10px 4px; border-top: 1px solid var(--border); font-size: 12px; color: var(--fg-faint); }
 .find-keys b { font-weight: 600; color: var(--fg-muted); }
+
+/* Configurações */
+.settings section { display: flex; flex-direction: column; gap: 8px; }
+.settings h3 { margin: 0; font-size: 13px; }
+.settings-row { display: flex; align-items: center; gap: 12px; }
+.settings-row p { flex: 1; }
+.settings-agents { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.settings-agent { display: flex; justify-content: space-between; font-size: 12.5px; }
+.settings-agent span { color: var(--fg-muted); }
+.settings button {
+  align-self: flex-start; border: 0; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600;
+  background: transparent; box-shadow: 0 0 0 1px var(--border); cursor: pointer;
+}
+.settings button:disabled { opacity: .5; cursor: default; }

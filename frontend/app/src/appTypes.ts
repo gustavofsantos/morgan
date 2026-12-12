@@ -1,5 +1,5 @@
 import type { Morgan } from '@morgan/client'
-import type { Board, BoardContent, Layout } from '@morgan/protocol'
+import type { Board, BoardContent, Layout, Note } from '@morgan/protocol'
 
 import type { Heard } from './actors'
 import type { FinderOut } from './finder/machine'
@@ -13,6 +13,8 @@ export interface Toast { text: string; changes: string[]; open?: { board: string
 export interface AppContext {
   morgan: Morgan
   boards: Board[]
+  /** Each board's live notes, by board id, for the thumbnails of Início. */
+  thumbs: Record<string, Note[]>
   loaded: boolean
   /** The board on screen, by id; its content arrives in `current`. */
   boardId: string | null
@@ -46,6 +48,8 @@ export type AppEvent =
   | { type: 'copyText'; text: string; done: string }
   | { type: 'connectAgent' }
   | { type: 'closeConnect' }
+  | { type: 'openSettings' }
+  | { type: 'closeSettings' }
   | { type: 'dismissToast' }
   | { type: 'toggleSidebar' }
   | { type: 'refresh' }

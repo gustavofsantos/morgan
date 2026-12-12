@@ -24,7 +24,8 @@ export const listen = fromCallback<{ type: 'noop' }, { client: MorganClient }, H
   },
 )
 
-export const listBoards = fromPromise(({ input }: { input: { morgan: Morgan } }) => input.morgan.listBoards())
+/** The boards of Início with their notes, for the thumbnails. */
+export const listBoards = fromPromise(({ input }: { input: { morgan: Morgan } }) => input.morgan.previews())
 
 export const openBoard = fromPromise(({ input }: { input: { morgan: Morgan; id: string } }) =>
   input.morgan.openBoard(input.id))

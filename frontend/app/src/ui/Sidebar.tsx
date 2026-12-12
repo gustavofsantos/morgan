@@ -11,6 +11,7 @@ interface Props {
   onOpen: (id: string) => void
   onNew: () => void
   onConnect: () => void
+  onSettings: () => void
   onFind: () => void
 }
 
@@ -21,7 +22,7 @@ export function BoardIcon({ board }: { board: Pick<Board, 'layout'> }) {
   return board.layout === 'taskboard' ? <TaskboardIcon /> : <WhiteboardIcon />
 }
 
-export function Sidebar({ boards, current, busy, onHome, onOpen, onNew, onConnect, onFind }: Props) {
+export function Sidebar({ boards, current, busy, onHome, onOpen, onNew, onConnect, onSettings, onFind }: Props) {
   return (
     <nav className="float sidebar" aria-label="Menu">
       <button type="button" className="row find" onClick={onFind}><SearchIcon /><span className="grow">Achar ou executar</span><span className="keys">⌘K</span></button>
@@ -37,7 +38,7 @@ export function Sidebar({ boards, current, busy, onHome, onOpen, onNew, onConnec
       <button type="button" className="row quiet" onClick={onNew}><PlusIcon />Novo quadro</button>
       <div className="divider" />
       <button type="button" className="row quiet" onClick={onConnect}><LinkIcon />Conectar um agente</button>
-      <div className="row quiet" aria-disabled="true"><SettingsIcon />Configurações</div>
+      <button type="button" className="row quiet" onClick={onSettings}><SettingsIcon /><span className="grow">Configurações</span><span className="keys">⌘,</span></button>
     </nav>
   )
 }

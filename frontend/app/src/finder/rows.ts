@@ -8,6 +8,7 @@ export type Action =
   | { kind: 'addNote' }
   | { kind: 'write'; text: string }
   | { kind: 'home' }
+  | { kind: 'settings' }
 
 export type Icon = 'whiteboard' | 'taskboard' | 'note' | 'command'
 
@@ -28,7 +29,7 @@ export interface Group { name: string; rows: Row[] }
 
 /** What a chosen row asks of the app, or of the whiteboard on screen. */
 export type Request =
-  | { to: 'app'; event: { type: 'open'; id: string; note?: string } | { type: 'home' } | { type: 'create'; layout: Layout } }
+  | { to: 'app'; event: { type: 'open'; id: string; note?: string } | { type: 'home' } | { type: 'create'; layout: Layout } | { type: 'openSettings' } }
   | { to: 'board'; event: { type: 'addNote' } | { type: 'paste'; text: string } }
 
 export function request(action: Action): Request {
@@ -37,6 +38,7 @@ export function request(action: Action): Request {
     case 'note': return { to: 'app', event: { type: 'open', id: action.board, note: action.note } }
     case 'create': return { to: 'app', event: { type: 'create', layout: action.layout } }
     case 'home': return { to: 'app', event: { type: 'home' } }
+    case 'settings': return { to: 'app', event: { type: 'openSettings' } }
     case 'addNote': return { to: 'board', event: { type: 'addNote' } }
     case 'write': return { to: 'board', event: { type: 'paste', text: action.text } }
   }
@@ -79,6 +81,7 @@ function commands(here: Here): Row[] {
     ['Novo quadro taskboard', 'taskboard', { kind: 'create', layout: 'taskboard' }],
     ['Nova nota neste quadro', 'note', { kind: 'addNote' }],
     ['Ir para o Início', 'command', { kind: 'home' }],
+    ['Configurações', 'command', { kind: 'settings' }],
   ]
   return list
     .filter(([, , action]) => action.kind !== 'addNote' || here.board?.layout === 'whiteboard')

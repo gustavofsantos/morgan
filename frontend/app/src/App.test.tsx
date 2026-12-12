@@ -246,7 +246,7 @@ describe('⌘K', () => {
   it('opens with ⌘K, shows recent boards and commands, and closes with Esc', async () => {
     await seeded()
     fireEvent.keyDown(globalThis.window, { key: 'k', metaKey: true })
-    expect(options()).toEqual(['Retro', 'Lançamento', 'Novo quadro whiteboard', 'Novo quadro taskboard'])
+    expect(options()).toEqual(['Retro', 'Lançamento', 'Novo quadro whiteboard', 'Novo quadro taskboard', 'Configurações'])
     press('Escape')
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getAllByRole('button', { name: /Achar ou executar/ })[0])

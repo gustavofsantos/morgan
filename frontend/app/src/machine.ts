@@ -12,7 +12,8 @@ import { TOAST_MS } from './appTypes'
 import { finderMachine } from './finder/machine'
 import { request } from './finder/rows'
 import { followHistory, hotkeys, remember } from './navigation'
-import { arrive, copyInput, createInput, renameInput, sendInput, taskboardInput, whiteboardInput } from './inputs'
+import { arrive, copyInput, shelf, createInput, renameInput, sendInput, taskboardInput, whiteboardInput } from './inputs'
+import { settingsMachine } from './settings/machine'
 import { taskboardMachine } from './tasks/machine'
 
 export type { AppContext, AppEvent, Toast } from './appTypes'
@@ -41,7 +42,7 @@ export const appMachine = setup({
     notify: raise((_, params: { text: string }) => ({ type: 'toast' as const, text: params.text })),
   },
   actors: { listen, listBoards, openBoard, createBoard, archiveBoard, renameBoard, sendNote, undoChange, copyText, whiteboard: whiteboardMachine,
-    taskboard: taskboardMachine,
+    taskboard: taskboardMachine, settings: settingsMachine,
     agents: agentsMachine, finder: finderMachine, followHistory, hotkeys },
   guards: {
     showsChangedBoard: ({ context, event }) =>
@@ -54,6 +55,7 @@ export const appMachine = setup({
   context: ({ input }) => ({
     morgan: new Morgan(input.client),
     boards: [],
+    thumbs: {},
     loaded: false,
     boardId: null,
     current: null,
@@ -96,7 +98,7 @@ export const appMachine = setup({
           invoke: {
             src: 'listBoards',
             input: ({ context }) => ({ morgan: context.morgan }),
-            onDone: { target: 'ready', actions: assign({ boards: ({ event }) => event.output, loaded: true }) },
+            onDone: { target: 'ready', actions: assign(({ event }) => ({ ...shelf(event.output), loaded: true })) },
             onError: { target: 'ready', actions: notify('Não consegui falar com o Morgan') },
           },
         },
@@ -229,6 +231,13 @@ export const appMachine = setup({
           },
           on: { find: 'closed', closeFind: 'closed', found: { target: 'closed', actions: 'follow' } },
         },
+      },
+    },
+    settings: {
+      initial: 'closed',
+      states: {
+        closed: { on: { openSettings: 'open' } },
+        open: { invoke: { id: 'settings', src: 'settings', input: ({ context }) => ({ morgan: context.morgan }) }, on: { openSettings: 'closed', closeSettings: 'closed' } },
       },
     },
     notice: {
