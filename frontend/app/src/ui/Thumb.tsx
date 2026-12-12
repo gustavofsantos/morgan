@@ -1,6 +1,7 @@
 import type { Board, Note } from '@morgan/protocol'
 
 import { fillOf } from '../board/colors'
+import { drawnHeight } from '../board/geometry'
 import { lanes } from '../tasks/cards'
 
 /** The most notes or cards a thumbnail draws. */
@@ -14,11 +15,11 @@ function Whiteboard({ notes }: { notes: Note[] }) {
   const left = Math.min(...notes.map((note) => note.x)) - PAD
   const top = Math.min(...notes.map((note) => note.y)) - PAD
   const right = Math.max(...notes.map((note) => note.x + note.w)) + PAD
-  const bottom = Math.max(...notes.map((note) => note.y + note.h)) + PAD
+  const bottom = Math.max(...notes.map((note) => note.y + drawnHeight(note))) + PAD
   return (
     <svg viewBox={`${left} ${top} ${right - left} ${bottom - top}`} preserveAspectRatio="xMidYMid meet">
       {notes.toSorted((a, b) => a.z - b.z).map((note) => (
-        <rect key={note.id} x={note.x} y={note.y} width={note.w} height={note.h} rx={14} fill={fillOf(note.color)} />
+        <rect key={note.id} x={note.x} y={note.y} width={note.w} height={drawnHeight(note)} rx={14} fill={fillOf(note.color)} />
       ))}
     </svg>
   )

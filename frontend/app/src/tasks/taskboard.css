@@ -65,7 +65,3 @@
 .sheet-column { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg-muted); }
 .sheet-column select { font: inherit; font-size: 12.5px; border-radius: 8px; border: 1px solid var(--border); padding: 3px 6px; }
 
-.layout-tag {
-  font-family: var(--mono); font-size: 10.5px; color: var(--fg-muted); border: 1px solid var(--border);
-  border-radius: 6px; padding: 2px 6px; margin-left: 2px;
-}

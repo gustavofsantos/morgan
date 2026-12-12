@@ -23,7 +23,8 @@
 .note.selected { box-shadow: 0 0 0 2px var(--accent), 0 6px 18px rgba(24, 24, 27, .14); }
 .note-scroll { overflow: auto; padding: 14px 16px; border-radius: 8px; }
 .note-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.note-text b { font-size: 14px; font-weight: 600; }
+.note-text b { display: block; font-size: 14px; font-weight: 600; }
+.note-text p { margin: 6px 0 0; min-height: 1lh; }
 
 /* The text field grows with its text: an invisible copy in the same grid cell sets the height. */
 .note-grow { display: grid; }
@@ -50,8 +51,8 @@
 .note-resize .icon { color: inherit; }
 
 .color-bar {
-  z-index: 3; display: flex; align-items: center; gap: 9px; padding: 8px 14px; border-radius: 999px;
-  transform: translateY(calc(-100% - 10px));
+  z-index: 3; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 999px;
+  transform: translateY(calc(-100% - 20px));
 }
 .swatch { width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; }
 .swatch.on { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--fg); }
@@ -90,17 +91,20 @@
 /* "Enviar para taskboard" in the colour bar: a list of taskboards under it. */
 .send-menu { position: relative; }
 .send-menu summary {
-  display: flex; align-items: center; gap: 4px; list-style: none; cursor: pointer; font-size: 12.5px; font-weight: 500; padding: 4px 8px; border-radius: 999px; white-space: nowrap;
+  display: flex; align-items: center; gap: 6px; height: 28px; list-style: none; cursor: pointer; font-size: 12.5px;
+  font-weight: 600; padding: 0 10px; border-radius: 14px; white-space: nowrap;
 }
 .send-menu summary::-webkit-details-marker { display: none; }
-.send-menu summary .icon { color: var(--fg-muted); }
-.send-menu summary:hover, .send-menu[open] summary { background: var(--surface-active); }
+.send-menu summary:hover, .send-menu[open] summary { background: #eef2fd; color: var(--accent-strong); }
+.send-menu summary:hover .icon, .send-menu[open] summary .icon { color: inherit; }
 .send-list {
-  position: absolute; top: calc(100% + 10px); left: 0; min-width: 200px; border-radius: 14px; padding: 6px;
-  display: flex; flex-direction: column;
+  position: absolute; top: calc(100% + 16px); left: -65px; width: 290px; border-radius: 16px; padding: 8px;
+  display: flex; flex-direction: column; gap: 2px;
 }
 .send-list button {
-  border: 0; background: transparent; text-align: left; font: inherit; font-size: 13px; padding: 7px 10px; border-radius: 8px; cursor: pointer;
+  display: flex; align-items: center; gap: 10px; height: 36px; flex: none; border: 0; background: transparent;
+  text-align: left; font: inherit; font-size: 13.5px; padding: 0 10px; border-radius: 10px; cursor: pointer;
 }
-.send-list button:hover { background: var(--surface-active); }
-.send-list .send-new { color: var(--fg-muted); border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; margin-top: 4px; }
+.send-list button:hover, .send-list button:focus-visible { background: var(--surface-active); }
+.send-list .send-new { color: var(--fg-muted); }
+.send-list .send-divider { height: 1px; background: var(--line); margin: 4px 8px; flex: none; }

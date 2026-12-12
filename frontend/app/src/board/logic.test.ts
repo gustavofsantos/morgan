@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { patchNote, withContent } from './content'
 import { pressAt, scrollsNote, wheelDelta } from './dom'
-import { edgePoint, fit, freeSpot, noteAt, zoomAt } from './geometry'
+import { edgePoint, fit, freeSpot, noteAt, zoomAt, drawnHeight } from './geometry'
 import { keyDown, keyUp } from './keys'
 import { createMeasurer } from './measure'
 import { reduce } from './reduce'
@@ -201,5 +201,14 @@ describe('focus', () => {
     expect(next.selected).toEqual({ kind: 'note', id: 'n' })
     expect(next.pulse).toBe('n')
     expect(next.focus).toBeNull()
+  })
+})
+
+describe('drawnHeight', () => {
+  it('grows a note with its lines and wraps, up to the limit', () => {
+    expect(drawnHeight({ text: 'a', w: 260, h: 64 })).toBe(64)
+    expect(drawnHeight({ text: 'a\nb\nc', w: 260, h: 64 })).toBe(98.5)
+    expect(drawnHeight({ text: 'a'.repeat(100), w: 260, h: 64 })).toBe(106)
+    expect(drawnHeight({ text: 'a\n'.repeat(60), w: 260, h: 64 })).toBe(320)
   })
 })

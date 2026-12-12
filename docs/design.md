@@ -23,8 +23,9 @@ UI text is Brazilian Portuguese, as in the canvas.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `bg` | `#FAFAF8` | Wall (board and Home ground) |
-| `dot` | `#CFCFCA` | Dot grid, 24 px pitch, 1 px dots, over a fine grain |
+| `bg` | `#FAFAF8` | Page ground |
+| `ground` | `#F6F6F4` | Wall (board and Home) |
+| `dot` | `#CFCFCA` | Dot grid, 28 px pitch, 1 px dots, over a fine grain |
 | `surface` | `#FFFFFF` | Floating pills, menus, panels |
 | `surface-active` | `#F1F1EE` | Pressed buttons, badges |
 | `line` | `#EDEDE9` | Inner dividers |
@@ -35,7 +36,7 @@ UI text is Brazilian Portuguese, as in the canvas.
 | `fg-muted` | `#52525B` | Meta text |
 | `fg-faint` | `#8A8A90` | Placeholders |
 | `accent` | `#2F5BEA` | Selection and focus only |
-| `accent-strong` | `#1E40AF` | Link hover |
+| `accent-strong` | `#1E40AF` | Toast actions, the open "Enviar para taskboard" |
 | `warn` | `#9A3412` | "Agente editando" text |
 | `warn-dot` | `#C2410C` | Agent working dot |
 | `warn-border` | `#F1C9B5` | Agent editing outline |
@@ -71,20 +72,24 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 
 - **Início:** the board list, most recent first, with a real thumbnail, "+ Novo quadro" and ⌘K. Removing a
   board shows "Quadro removido · Desfazer" for 8 s. An orange dot marks a board an agent is writing to.
-- **Quadro (whiteboard):** full screen wall. Floating: title with a menu (top left), actions corner
-  (⌘K, zoom, "+ Nota", top right), collapsible side menu with the boards. The title menu has
-  "Copiar endereço".
+- **Quadro (whiteboard):** full screen wall. Floating: title pill with the
+  menu button and the board's type, "Whiteboard" or "Taskboard" (top left), actions corner (⌘K, zoom,
+  "+ Nota", top right), collapsible side menu with the boards. "Copiar endereço" shows in the title pill on
+  hover or focus.
 - **Nota:** double-click on the empty wall creates one where you clicked; "+ Nota" creates one in the
   middle of the visible area without covering another. It opens in edit mode with the colour bar above.
   Width 260 px; it grows with its text up to 320 px high, then scrolls; dragging the corner resizes
   freely. Esc, ⌘Enter or clicking outside ends editing, and the text is saved then; an empty note
-  disappears. Enter adds a line break. A note with several lines shows its first line in bold (display
-  only, the text stays plain). Enter on a selected note edits it; Delete removes it with Desfazer.
+  disappears. Enter adds a line break. A note with several lines shows its first line in bold and
+  6 px between lines (display only, the text stays plain). Enter on a selected note edits it; Delete removes it with Desfazer.
 - **Wall gestures:** dragging the empty wall or holding Space pans; the wheel pans and ⌘/pinch zooms
   around the pointer, 25% to 200%. ⌘= / ⌘- / ⌘0 zoom and reset; the zoom pill resets to 100%. Each
   board keeps its camera (local to this computer). The dot grid doubles its pitch when zoomed out so the
   dots stay at least 14 px apart. ⌘Z / ⇧⌘Z undo and redo. ⌘C / ⌘X / ⌘V copy, cut and paste notes as
   plain text. Only the notes on screen are drawn.
+- **Colour bar:** 20 px above the note: the seven colours, "Enviar para taskboard" (a 290 px menu of the
+  taskboards and "Novo taskboard") and "Remover".
+- **Toast:** a white pill at the bottom, next to the menu when it is open.
 - **Empty whiteboard:** "Clique duas vezes para escrever uma nota." in the middle of the wall.
 - **Linha:** straight, 1.5 px, `connector` colour, drawn from one of the four handles of a selected note to
   another note. It starts and ends at the notes' edges. Click selects it, Delete removes it. Two notes

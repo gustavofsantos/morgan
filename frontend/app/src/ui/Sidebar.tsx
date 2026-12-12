@@ -38,7 +38,7 @@ export function Sidebar({ boards, current, busy, onHome, onOpen, onNew, onConnec
       <button type="button" className="row quiet" onClick={onNew}><PlusIcon />Novo quadro</button>
       <div className="divider" />
       <button type="button" className="row quiet" onClick={onConnect}><LinkIcon />Conectar um agente</button>
-      <button type="button" className="row quiet" onClick={onSettings}><SettingsIcon /><span className="grow">Configurações</span><span className="keys">⌘,</span></button>
+      <button type="button" className="row" onClick={onSettings}><SettingsIcon /><span className="grow">Configurações</span><span className="keys">⌘,</span></button>
     </nav>
   )
 }

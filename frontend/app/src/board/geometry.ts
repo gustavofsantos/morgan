@@ -105,3 +105,11 @@ export function edgePoint(box: Box, toward: Point): Point {
   const scale = Math.min(dx === 0 ? Infinity : box.w / 2 / Math.abs(dx), dy === 0 ? Infinity : box.h / 2 / Math.abs(dy))
   return { x: middle.x + dx * Math.min(1, scale), y: middle.y + dy * Math.min(1, scale) }
 }
+
+/** About how tall a note is on the wall, for a picture of it: its text wraps and grows it to a limit. */
+export function drawnHeight({ text, w, h }: { text: string; w: number; h: number }): number {
+  const perLine = Math.max(1, Math.floor((w - 32) / 7))
+  const lines = text.split('\n')
+  const wrapped = lines.reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / perLine)), 0)
+  return Math.max(h, Math.min(GROW_MAX, 28 + wrapped * 19.5 + (lines.length - 1) * 6))
+}

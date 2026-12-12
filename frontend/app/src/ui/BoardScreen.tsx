@@ -78,9 +78,9 @@ export function BoardScreen(props: Props) {
           <SidebarIcon />
         </button>
         <Title key={`${board.id}${String(naming)}`} title={board.title} naming={naming} onEditTitle={onEditTitle} onRename={onRename} />
-        {board.layout === 'taskboard' ? <span className="layout-tag">Taskboard</span> : null}
+        <span className="layout-tag">{board.layout === 'taskboard' ? 'Taskboard' : 'Whiteboard'}</span>
         {busy ? <BusyDot /> : null}
-        <button type="button" className="icon-button" aria-label="Copiar endereço" title="Copiar endereço" onClick={onCopyAddress}>
+        <button type="button" className="icon-button copy-address" aria-label="Copiar endereço" title="Copiar endereço" onClick={onCopyAddress}>
           <LinkIcon />
         </button>
       </div>

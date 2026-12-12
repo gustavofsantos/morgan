@@ -23,9 +23,15 @@ export interface NoteProps {
 
 /** A note's text: with more than one line, the first reads as the title. Still plain text. */
 function Text({ text }: { text: string }) {
-  const cut = text.indexOf('\n')
-  if (cut < 0) return <p className="note-text">{text}</p>
-  return <p className="note-text"><b>{text.slice(0, cut)}</b>{'\n'}{text.slice(cut + 1)}</p>
+  const [first, ...rest] = text.split('\n')
+  if (rest.length === 0) return <p className="note-text">{text}</p>
+  return (
+    <div className="note-text">
+      <b>{first}</b>
+      {/* The lines never move on their own, so their place is their key. */}
+      {rest.map((line, at) => <p key={at}>{line}</p>)}
+    </div>
+  )
 }
 
 function Editor({ text, onType, onFinish }: { text: string } & Pick<NoteProps, 'onType' | 'onFinish'>) {
