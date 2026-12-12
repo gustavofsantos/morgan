@@ -1,0 +1,221 @@
+import type { MorganClient } from '@morgan/client'
+import { Morgan } from '@morgan/client'
+import type { Board, BoardContent, Layout } from '@morgan/protocol'
+import { assign, raise, setup } from 'xstate'
+
+import type { Heard } from './actors'
+import {
+  archiveBoard, boardId, copyText, createBoard, listBoards, listen, message, openBoard, renameBoard, undoChange,
+} from './actors'
+
+/** How long a notice, and its Undo, stays on screen. */
+export const TOAST_MS = 8000
+
+export interface Toast { text: string; change: string | null }
+
+export interface AppContext {
+  morgan: Morgan
+  boards: Board[]
+  loaded: boolean
+  /** The board on screen, by id; its content arrives in `current`. */
+  boardId: string | null
+  current: BoardContent | null
+  toast: Toast | null
+  picking: boolean
+  sidebar: boolean
+  /** A new board's title starts in edit mode. */
+  naming: boolean
+}
+
+export type AppEvent =
+  | Heard
+  | { type: 'home' }
+  | { type: 'open'; id: string }
+  | { type: 'newBoard' }
+  | { type: 'cancelNew' }
+  | { type: 'create'; layout: Layout }
+  | { type: 'remove'; id: string }
+  | { type: 'rename'; title: string }
+  | { type: 'editTitle' }
+  | { type: 'undo' }
+  | { type: 'copyAddress' }
+  | { type: 'dismissToast' }
+  | { type: 'toggleSidebar' }
+  | { type: 'refresh' }
+  | { type: 'reloadBoard' }
+  | { type: 'toast'; text: string; change?: string }
+
+const notify = (text: string) => ({ type: 'notify', params: { text } }) as const
+
+export const appMachine = setup({
+  types: {
+    context: {} as AppContext,
+    events: {} as AppEvent,
+    input: {} as { client: MorganClient },
+  },
+  actions: {
+    show: assign(({ event }) => (event.type === 'open' ? { boardId: event.id, naming: false } : {})),
+    showAddress: assign(({ event }) => (event.type === 'openAddress' ? { boardId: boardId(event.uri), naming: false } : {})),
+    keepToast: assign(({ event }) => (event.type === 'toast' ? { toast: { text: event.text, change: event.change ?? null } } : {})),
+    notify: raise((_, params: { text: string }) => ({ type: 'toast' as const, text: params.text })),
+  },
+  actors: { listen, listBoards, openBoard, createBoard, archiveBoard, renameBoard, undoChange, copyText },
+  guards: {
+    showsChangedBoard: ({ context, event }) =>
+      event.type === 'changed' && context.boardId != null && event.boards.includes(context.boardId),
+    isBoardAddress: ({ event }) => event.type === 'openAddress' && boardId(event.uri) != null,
+  },
+}).createMachine({
+  id: 'app',
+  type: 'parallel',
+  context: ({ input }) => ({
+    morgan: new Morgan(input.client),
+    boards: [],
+    loaded: false,
+    boardId: null,
+    current: null,
+    toast: null,
+    picking: false,
+    sidebar: true,
+    naming: false,
+  }),
+  invoke: { src: 'listen', input: ({ context }) => ({ client: context.morgan.client }) },
+  on: {
+    changed: [
+      { guard: 'showsChangedBoard', actions: [raise({ type: 'refresh' }), raise({ type: 'reloadBoard' })] },
+      { actions: raise({ type: 'refresh' }) },
+    ],
+    reconnected: { actions: [raise({ type: 'refresh' }), raise({ type: 'reloadBoard' })] },
+    toggleSidebar: { actions: assign({ sidebar: ({ context }) => !context.sidebar }) },
+    newBoard: { actions: assign({ picking: true }) },
+    cancelNew: { actions: assign({ picking: false }) },
+    editTitle: { actions: assign({ naming: true }) },
+  },
+  states: {
+    boards: {
+      initial: 'loading',
+      states: {
+        loading: {
+          on: { refresh: { target: 'loading', reenter: true } },
+          invoke: {
+            src: 'listBoards',
+            input: ({ context }) => ({ morgan: context.morgan }),
+            onDone: { target: 'ready', actions: assign({ boards: ({ event }) => event.output, loaded: true }) },
+            onError: { target: 'ready', actions: notify('Não consegui falar com o Morgan') },
+          },
+        },
+        ready: { on: { refresh: 'loading' } },
+      },
+    },
+    screen: {
+      initial: 'home',
+      on: { home: '.home' },
+      states: {
+        home: {
+          entry: assign({ boardId: null, current: null, naming: false }),
+          on: { open: { target: 'board', actions: 'show' }, openAddress: { guard: 'isBoardAddress', target: 'board', actions: 'showAddress' } },
+        },
+        board: {
+          initial: 'loading',
+          on: {
+            reloadBoard: '.loading',
+            open: { target: 'board', reenter: true, actions: 'show' },
+            openAddress: { guard: 'isBoardAddress', target: 'board', reenter: true, actions: 'showAddress' },
+          },
+          states: {
+            loading: {
+              invoke: {
+                src: 'openBoard',
+                input: ({ context }) => ({ morgan: context.morgan, id: context.boardId ?? '' }),
+                onDone: { target: 'ready', actions: assign({ current: ({ event }) => event.output }) },
+                onError: { target: '#app.screen.home' },
+              },
+            },
+            ready: {},
+          },
+        },
+      },
+    },
+    work: {
+      initial: 'idle',
+      states: {
+        idle: {
+          on: {
+            create: { target: 'creating', actions: assign({ picking: false }) },
+            remove: 'removing',
+            rename: { target: 'renaming', actions: assign({ naming: false }) },
+            undo: 'undoing',
+            copyAddress: 'copying',
+          },
+        },
+        creating: {
+          invoke: {
+            src: 'createBoard',
+            input: ({ context, event }) => ({
+              morgan: context.morgan,
+              layout: event.type === 'create' ? event.layout : 'whiteboard',
+            }),
+            onDone: {
+              target: 'idle',
+              actions: [raise(({ event }) => ({ type: 'open', id: event.output.value.id })), raise({ type: 'editTitle' })],
+            },
+            onError: { target: 'idle', actions: notify('Não consegui criar o quadro') },
+          },
+        },
+        removing: {
+          entry: assign({
+            boards: ({ context, event }) => context.boards.filter((board) => event.type !== 'remove' || board.id !== event.id),
+          }),
+          invoke: {
+            src: 'archiveBoard',
+            input: ({ context, event }) => ({ morgan: context.morgan, id: event.type === 'remove' ? event.id : '' }),
+            onDone: {
+              target: 'idle',
+              actions: raise(({ event }) => ({ type: 'toast', text: 'Quadro removido', change: event.output.change.id })),
+            },
+            onError: { target: 'idle', actions: [notify('Não consegui remover o quadro'), raise({ type: 'refresh' })] },
+          },
+        },
+        renaming: {
+          invoke: {
+            src: 'renameBoard',
+            input: ({ context, event }) => ({
+              morgan: context.morgan,
+              id: context.boardId ?? '',
+              title: event.type === 'rename' ? event.title : '',
+            }),
+            onDone: 'idle',
+            onError: { target: 'idle', actions: notify('Não consegui renomear o quadro') },
+          },
+        },
+        undoing: {
+          invoke: {
+            src: 'undoChange',
+            input: ({ context }) => ({ morgan: context.morgan, change: context.toast?.change ?? '' }),
+            onDone: { target: 'idle', actions: raise({ type: 'dismissToast' }) },
+            onError: { target: 'idle', actions: raise(({ event }) => ({ type: 'toast', text: message(event.error) })) },
+          },
+        },
+        copying: {
+          invoke: {
+            src: 'copyText',
+            input: ({ context }) => ({ morgan: context.morgan, text: context.current?.board.address ?? '' }),
+            onDone: { target: 'idle', actions: notify('Endereço copiado') },
+            onError: { target: 'idle', actions: notify('Não consegui copiar o endereço') },
+          },
+        },
+      },
+    },
+    notice: {
+      initial: 'hidden',
+      on: { dismissToast: { target: '.hidden', actions: assign({ toast: null }) } },
+      states: {
+        hidden: { on: { toast: { target: 'shown', actions: 'keepToast' } } },
+        shown: {
+          on: { toast: { target: 'shown', reenter: true, actions: 'keepToast' } },
+          after: { [TOAST_MS]: { target: 'hidden', actions: assign({ toast: null }) } },
+        },
+      },
+    },
+  },
+})

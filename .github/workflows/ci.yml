@@ -10,129 +10,46 @@ permissions:
   contents: read
 
 jobs:
-  rust-workspace:
-    name: Rust workspace tests
+  rust:
+    name: Rust
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
+      # The workspace includes the Tauri shell, which links the system webview.
       - name: Install Tauri system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
-      - name: Update stable Rust
-        run: rustup update stable --no-self-update
-      - uses: actions/cache@v6
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - run: rustup update stable --no-self-update && rustup component add clippy rustfmt llvm-tools-preview
+      - uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry/cache
             ~/.cargo/registry/index
             ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
-      # Lints and complexity limits (clippy.toml), with every feature set that compiles other code.
-      - name: Clippy
-        run: |
-          rustup component add clippy
-          cargo clippy --workspace --all-targets --locked -- -D warnings
-          cargo clippy --workspace --all-targets --locked --features morgan/dev-telemetry -- -D warnings
-          cargo clippy -p morgan --all-targets --locked --no-default-features --features dev-browser,dev-telemetry -- -D warnings
-      - run: cargo test --workspace --locked
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      # tauri-build checks that the sidecar exists; any file will do for clippy.
+      - run: touch "shells/tauri/binaries/morgan-$(rustc -vV | sed -n 's/^host: //p')" && mkdir -p shells/tauri/web/dist
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --locked
       - uses: taiki-e/install-action@cargo-llvm-cov
-      - name: Production code coverage (80% lines)
-        run: |
-          rustup component add llvm-tools-preview
-          cargo llvm-cov --workspace --locked --ignore-filename-regex '(_tests|/tests)\.rs$|/tests/' --fail-under-lines 80
-      # Also with the dev-only telemetry sink, so its tests run (stdout stays protocol-only).
-      - run: cargo test --workspace --locked --features morgan/dev-telemetry
+      - name: Coverage (80% of lines)
+        run: cargo llvm-cov --locked --ignore-filename-regex '/tests/' --fail-under-lines 80
 
-  rust-headless:
-    name: Headless MCP build
+  frontend:
+    name: Frontend
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
-      - name: Update stable Rust
-        run: rustup update stable --no-self-update
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry/cache
-            ~/.cargo/registry/index
-            ~/.cargo/git/db
-          key: cargo-headless-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
-      - run: cargo build -p morgan --no-default-features --locked
-
-  ui:
-    name: UI checks
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 9.15.0
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter morgan-ui lint
-      - run: pnpm --filter morgan-ui typecheck
-      - run: pnpm --filter morgan-ui coverage
-      - run: pnpm --filter morgan-ui build
-
-  telemetry:
-    name: Telemetry smoke
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - name: Update stable Rust
-        run: rustup update stable --no-self-update
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry/cache
-            ~/.cargo/registry/index
-            ~/.cargo/git/db
-          key: cargo-telemetry-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 9.15.0
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - name: Telemetry on - the query tool lists a tool call's span
-        run: |
-          cargo build -p morgan --no-default-features --features dev-telemetry --locked
-          node tools/telemetry/smoke.mjs target/debug/morgan on
-      - name: Release build - env vars set, no telemetry files written
-        run: |
-          cargo build --release -p morgan --no-default-features --locked
-          node tools/telemetry/smoke.mjs target/release/morgan off
-      - name: Release build - no fake model provider inside
-        run: |
-          if grep -aq "Still working on it" target/release/morgan; then
-            echo "the scripted provider is compiled into the release binary"; exit 1
-          fi
-
-  e2e:
-    name: Browser end-to-end
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 9.15.0
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm e2e
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: browser-failure
-          path: test-results/
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm coverage
+      - run: pnpm build

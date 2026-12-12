@@ -1,0 +1,110 @@
+//! `morgan://<kind>/<id>`: the name of an item, not its location. A note keeps its address when it
+//! moves to another board.
+
+use std::fmt;
+use std::str::FromStr;
+
+/// The kinds of item an address can name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Kind {
+    Board,
+    Note,
+    Line,
+    Change,
+}
+
+impl Kind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Kind::Board => "board",
+            Kind::Note => "note",
+            Kind::Line => "line",
+            Kind::Change => "change",
+        }
+    }
+
+    fn parse(text: &str) -> Option<Self> {
+        match text {
+            "board" => Some(Kind::Board),
+            "note" => Some(Kind::Note),
+            "line" => Some(Kind::Line),
+            "change" => Some(Kind::Change),
+            _ => None,
+        }
+    }
+}
+
+/// A parsed `morgan://<kind>/<id>`.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Address {
+    pub kind: Kind,
+    pub id: String,
+}
+
+/// Why a string is not an address.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AddressError(pub String);
+
+impl fmt::Display for AddressError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for AddressError {}
+
+pub const SCHEME: &str = "morgan://";
+
+impl Address {
+    pub fn new(kind: Kind, id: impl Into<String>) -> Self {
+        Self {
+            kind,
+            id: id.into(),
+        }
+    }
+
+    pub fn board(id: &str) -> String {
+        Self::new(Kind::Board, id).to_string()
+    }
+
+    pub fn note(id: &str) -> String {
+        Self::new(Kind::Note, id).to_string()
+    }
+
+    pub fn line(id: &str) -> String {
+        Self::new(Kind::Line, id).to_string()
+    }
+
+    pub fn change(id: &str) -> String {
+        Self::new(Kind::Change, id).to_string()
+    }
+}
+
+impl fmt::Display for Address {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{SCHEME}{}/{}", self.kind.as_str(), self.id)
+    }
+}
+
+impl FromStr for Address {
+    type Err = AddressError;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let rest = text
+            .strip_prefix(SCHEME)
+            .ok_or_else(|| AddressError(format!("`{text}` does not start with {SCHEME}")))?;
+        let (kind, id) = rest
+            .split_once('/')
+            .ok_or_else(|| AddressError(format!("`{text}` has no id")))?;
+        let kind = Kind::parse(kind)
+            .ok_or_else(|| AddressError(format!("`{kind}` is not a kind of item")))?;
+        let valid = !id.is_empty()
+            && id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        if !valid {
+            return Err(AddressError(format!("`{id}` is not an item id")));
+        }
+        Ok(Self::new(kind, id))
+    }
+}

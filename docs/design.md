@@ -2,8 +2,8 @@
 
 The product is drawn in the owner's canvas "Morgan — nova interface" (23 artboards). This file keeps
 what the code needs from it: principles, tokens and the rules of each component. If this file and the
-code disagree, fix whichever is wrong. Storybook (`pnpm design`) renders the real components with the
-in-memory client, so a story is the living reference.
+code disagree, fix whichever is wrong. `pnpm web` (`mise run web`) runs the real app in a browser with the
+in-memory client, so it is the living reference.
 
 UI text is Brazilian Portuguese, as in the canvas.
 
@@ -60,7 +60,8 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   notes `0 2px 8px rgba(24,24,27,.10)`; selected note `0 0 0 2px accent, 0 6px 18px rgba(24,24,27,.14)`.
 - **Acrylic:** floating pills and taskboard columns are white at 80% with a backdrop blur.
 - **Type:** Inter (400, 500, 600), bundled; JetBrains Mono for zoom and key caps. Note text 14 px / 1.45.
-- **Icons:** Phosphor only, flat SVGs inlined one component per icon, regular weight.
+- **Icons:** the canvas's own 16 px line icons (stroke 1.4, `currentColor`), one component each in
+  `frontend/app/src/ui/icons.tsx`. Where the canvas has none, draw one in the same style.
 
 ## Screens
 

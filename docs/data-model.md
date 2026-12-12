@@ -22,25 +22,27 @@ Ids are UUIDv7. Every item has an address `morgan://<kind>/<id>` with kind `boar
 
 | Table | Columns | Notes |
 | --- | --- | --- |
-| `boards` | `id`, `title`, `layout`, `columns` (JSON), `created_at`, `opened_at`, `archived_at` | One row per board |
-| `board_ops` | `seq`, `board_id`, `record_id`, `record_type`, `set` (JSON), `prev` (JSON), `change_id`, `ts` | Append-only op log of notes and lines |
-| `board_snapshots` | `board_id`, `seq`, `records` (JSON) | Cache of resolved records; rebuildable |
-| `changes` | `id`, `author_kind`, `author`, `connection`, `started_at`, `reverts` | |
-| `search` | FTS5 over board titles and note text | Rebuildable from the op log |
-| `recents` | `address`, `opened_at` | Recents of ⌘K |
+| `records` | `workspace`, `kind`, `id`, `board_id`, `data` (JSON), `created` | Current state of every board, note and line; a projection of `ops` |
+| `ops` | `seq`, `change_id`, `workspace`, `kind`, `id`, `board_id`, `field`, `prev` (JSON), `value` (JSON), `at` | Append-only log; `field` empty means the record was created |
+| `changes` | `id`, `workspace`, `author` (JSON), `connection`, `started_at`, `reverts` | |
+| `recents` | `workspace`, `id`, `opened_at` | Boards by last opened; ⌘K recents later |
 | `settings` | `key`, `value` | Data folder, connected agents. No API keys, no model |
+
+Search (FTS5 over board titles and note text) arrives with ⌘K and is rebuildable from `records`.
 
 ## Op log
 
-A note or line is a record, resolved last-writer-wins per field from the ops of its board. An op sets
-some fields of one record (`set`) and stores the values it replaced (`prev`), so a change can be undone
-field by field. Writing `archived_at` archives; writing it back to `null` restores.
+Boards, notes and lines are records. Every write appends one op per field it changes, with the value it
+replaced (`prev`), and updates the record in `records` in the same transaction. Boards go through the
+log too, so removing a board has the same Undo as everything else. Writing `archivedAt` archives;
+writing it back to `null` restores.
 
 Undo and Revert of a change restore, for each field the change set, the `prev` value, unless a later op
-wrote the field since (then the field is skipped and reported). The revert is itself a change.
+wrote the field since (then the field is skipped and reported). Undoing a creation archives the record.
+The revert is itself a change.
 
 ## Rules
 
 - No hard delete: `archived_at`, and the address still answers.
 - Fractional order (`order` strings between `a0` and `zz`), so a move writes one field.
-- Indexes (`search`, snapshots) are rebuildable from the op log.
+- `records` and any index are rebuildable from `ops`.

@@ -1,0 +1,133 @@
+//! Boards, notes, lines and changes, as clients see them.
+
+use serde::{Deserialize, Serialize};
+
+/// Milliseconds since the Unix epoch.
+pub type Millis = i64;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "lowercase")]
+pub enum Layout {
+    #[default]
+    Whiteboard,
+    Taskboard,
+}
+
+/// A taskboard column: a fixed id and a name the person can change.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Column {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct Board {
+    pub id: String,
+    pub address: String,
+    pub title: String,
+    pub layout: Layout,
+    pub columns: Vec<Column>,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub created_at: Millis,
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub opened_at: Option<Millis>,
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub archived_at: Option<Millis>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "lowercase")]
+pub enum NoteColor {
+    #[default]
+    Yellow,
+    Orange,
+    Pink,
+    Purple,
+    Blue,
+    Green,
+    Graphite,
+}
+
+/// Who made a change: the person at the app, or an agent named by its MCP client.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Author {
+    Person,
+    Agent { name: String },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct Note {
+    pub id: String,
+    pub address: String,
+    pub board_id: String,
+    pub text: String,
+    pub color: NoteColor,
+    pub author: Author,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub z: f64,
+    pub column: Option<String>,
+    pub order: Option<String>,
+    pub origin_board_id: Option<String>,
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub archived_at: Option<Millis>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct Line {
+    pub id: String,
+    pub address: String,
+    pub board_id: String,
+    pub from: String,
+    pub to: String,
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub archived_at: Option<Millis>,
+}
+
+/// A group of edits made at once, which Undo or Revert takes back together.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct Change {
+    pub id: String,
+    pub address: String,
+    pub author: Author,
+    pub connection: Option<String>,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub started_at: Millis,
+    /// The change this one reverts, if it is an Undo or a Revert.
+    pub reverts: Option<String>,
+}
+
+/// A board with its live notes and lines.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct BoardContent {
+    pub board: Board,
+    pub notes: Vec<Note>,
+    pub lines: Vec<Line>,
+}
+
+/// Any item, as `read(uri)` returns it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Item {
+    Board(BoardContent),
+    Note(Note),
+    Line(Line),
+    Change(Change),
+}

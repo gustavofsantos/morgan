@@ -1,17 +1,12 @@
 /target/
 node_modules/
-/ui/dist/
-/ui/storybook-static/
-/crates/morgan/gen/
+dist/
+coverage/
+/shells/tauri/gen/
+/.morgan-dev/
 .DS_Store
 .claude/settings.local.json
 .amp/
 .codex/
 .aws/
-
-/test-results/
-/playwright-report/
 .playwright-mcp/
-
-# Generated coverage reports
-/ui/coverage/

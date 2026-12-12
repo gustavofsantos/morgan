@@ -1,8 +1,11 @@
-name: release
+name: Release
 
+# A tag v<version> builds the installers and publishes them as a GitHub release.
+# Run by hand (workflow_dispatch), it only builds them and keeps them as workflow artifacts.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -10,74 +13,59 @@ permissions:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, name: linux_amd64 }
-          - { os: ubuntu-24.04-arm, name: linux_arm64 }
+          - { os: macos-14, bundles: "app,dmg" }
+          - { os: ubuntu-24.04, bundles: "deb,rpm" }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - name: Install Tauri system dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
-      - name: Update stable Rust
-        run: rustup update stable --no-self-update
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry/cache
-            ~/.cargo/registry/index
-            ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 9.15.0
-      - uses: actions/setup-node@v7
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential file rpm libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - run: rustup update stable --no-self-update
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      # `tauri build` builds the UI and turns on the custom-protocol feature, so the
-      # binary serves the bundled UI instead of the dev server. No installer bundle:
-      # install.sh lays out the files.
-      - run: pnpm tauri build --no-bundle
       - name: Check the version
+        if: startsWith(github.ref, 'refs/tags/')
         run: test "$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)" = "${GITHUB_REF_NAME#v}"
-      # No version in the archive name, so releases/latest/download/<name> always
-      # resolves. install.sh depends on this.
-      - run: |
-          scripts/stage-release.sh target/release/morgan stage
-          tar -czf morgan_${{ matrix.name }}.tar.gz -C stage .
+      - name: Build the morgan sidecar
+        run: |
+          cargo build --release --locked -p morgan-cli
+          cp target/release/morgan "shells/tauri/binaries/morgan-$(rustc -vV | sed -n 's/^host: //p')"
+      - run: pnpm --filter @morgan/shell-tauri tauri build --bundles ${{ matrix.bundles }}
+      # Stable names, so releases/latest/download/<name> always resolves (Casks/morgan.rb).
+      - name: Collect the installers
+        run: |
+          mkdir out
+          for f in target/release/bundle/dmg/*.dmg; do [ -e "$f" ] && cp "$f" out/Morgan_aarch64.dmg; done
+          for f in target/release/bundle/deb/*.deb; do [ -e "$f" ] && cp "$f" out/morgan_amd64.deb; done
+          for f in target/release/bundle/rpm/*.rpm; do [ -e "$f" ] && cp "$f" out/morgan_x86_64.rpm; done
+          ls -l out
       - uses: actions/upload-artifact@v4
         with:
-          name: morgan_${{ matrix.name }}
-          path: morgan_${{ matrix.name }}.tar.gz
+          name: morgan-${{ runner.os }}
+          path: out/*
 
   release:
+    if: startsWith(github.ref, 'refs/tags/')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
-      contents: write # create the GitHub release and upload its assets
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
-      - run: cd dist && sha256sum morgan_*.tar.gz > checksums.txt
-      # A tag with a hyphen, such as v0.1.0-beta.1, is a prerelease.
-      - run: |
-          case "$GITHUB_REF_NAME" in
-          *-*) flags=--prerelease ;;
-          *) flags= ;;
-          esac
-          notes='Install or upgrade on Linux (x86_64 and arm64):
-
-          ```sh
-          curl -fsSL https://raw.githubusercontent.com/'"$GITHUB_REPOSITORY"'/main/install.sh | sh
-          ```'
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
-            --generate-notes --notes "$notes" $flags
+      - run: cd dist && sha256sum * > checksums.txt
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --generate-notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,81 @@
+import type {
+  Board, BoardContent, Command, ErrorCode, Event, Item, Layout, Revert, Written,
+} from '@morgan/protocol'
+
+/** What the app hears without asking. */
+export type Signal =
+  | { kind: 'event'; event: Event }
+  /** The connection to Morgan was lost and made again: refetch everything. */
+  | { kind: 'reconnected' }
+
+/** The port the app talks through. The Tauri shell, the browser and tests each bring one. */
+export interface MorganClient {
+  /** Runs a command; rejects with a {@link MorganError}. */
+  request(command: Command): Promise<unknown>
+  subscribe(listener: (signal: Signal) => void): () => void
+  /** Addresses (`morgan://…`) the system asks the app to open, such as a deep link. */
+  onOpen(listener: (uri: string) => void): () => void
+  copyText(text: string): Promise<void>
+}
+
+export class MorganError extends Error {
+  readonly code: ErrorCode
+
+  constructor(code: ErrorCode, message: string) {
+    super(message)
+    this.code = code
+  }
+
+  static from(error: unknown): MorganError {
+    if (error instanceof MorganError) return error
+    if (typeof error === 'object' && error != null && 'code' in error && 'message' in error) {
+      return new MorganError(error.code as ErrorCode, String(error.message))
+    }
+    return new MorganError('unavailable', String(error))
+  }
+}
+
+/** Typed commands over a {@link MorganClient}. */
+export class Morgan {
+  readonly client: MorganClient
+
+  constructor(client: MorganClient) {
+    this.client = client
+  }
+
+  private async run<T>(command: Command): Promise<T> {
+    try {
+      return (await this.client.request(command)) as T
+    } catch (error) {
+      throw MorganError.from(error)
+    }
+  }
+
+  listBoards(): Promise<Board[]> {
+    return this.run({ cmd: 'listBoards' })
+  }
+
+  createBoard(title: string, layout: Layout): Promise<Written<Board>> {
+    return this.run({ cmd: 'createBoard', args: { title, layout } })
+  }
+
+  renameBoard(board: string, title: string): Promise<Written<Board>> {
+    return this.run({ cmd: 'renameBoard', args: { board, title } })
+  }
+
+  archiveBoard(board: string): Promise<Written<Item>> {
+    return this.run({ cmd: 'archiveBoard', args: { board } })
+  }
+
+  openBoard(board: string): Promise<BoardContent> {
+    return this.run({ cmd: 'openBoard', args: { board } })
+  }
+
+  read(uri: string): Promise<Item> {
+    return this.run({ cmd: 'read', args: { uri } })
+  }
+
+  undo(change: string): Promise<Written<Revert>> {
+    return this.run({ cmd: 'undo', args: { change } })
+  }
+}

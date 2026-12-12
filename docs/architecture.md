@@ -79,13 +79,15 @@ to the daemon over a unix socket with the same commands and events the cloud wil
 
 `shells/tauri` is the composition root of the app: its web entry mounts `frontend/app` with the
 Tauri client, and its Rust side forwards each `invoke` to the daemon through `crates/client` and
-re-emits the daemon's events as Tauri events. Storybook and the UI tests mount the same app with the
+re-emits the daemon's events as Tauri events. `pnpm web` and the UI tests mount the same app with the
 in-memory client from `frontend/client`.
 
 Addresses open the app: `morgan://board/<id>` is registered as a deep link.
 
 ## Packaging
 
-- macOS: a Homebrew cask in the owner's tap installs Morgan.app and links the `morgan` inside it.
-  Opening without a warning needs Apple signing and notarization.
+- macOS: `Casks/morgan.rb` (this repository is the tap) installs Morgan.app from the latest release and
+  links the `morgan` inside it. It needs downloadable releases; until then `mise run app:install` builds
+  and installs from a checkout. Opening without a warning needs Apple signing and notarization.
+- Releases: `.github/workflows/release.yml` builds the dmg, .deb and .rpm on a `v*` tag.
 - Linux: `.deb` and `.rpm` from Tauri, each with the app and `morgan` in `/usr/bin`.

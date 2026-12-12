@@ -1,0 +1,180 @@
+use std::path::Path;
+use std::time::Duration;
+
+use morgan_daemon::{Exit, Options, is_newer, run};
+use morgan_protocol::paths::RuntimePaths;
+use serde_json::{Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
+use tokio::net::UnixStream;
+use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
+
+struct Client {
+    lines: Lines<BufReader<OwnedReadHalf>>,
+    write: OwnedWriteHalf,
+}
+
+impl Client {
+    async fn connect(socket: &Path, hello: Value) -> (Self, Value) {
+        let mut stream = None;
+        for _ in 0..100 {
+            if let Ok(found) = UnixStream::connect(socket).await {
+                stream = Some(found);
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let (read, write) = stream.expect("the daemon never listened").into_split();
+        let mut client = Self {
+            lines: BufReader::new(read).lines(),
+            write,
+        };
+        client.send(hello).await;
+        let welcome = client.next().await;
+        (client, welcome)
+    }
+
+    async fn send(&mut self, value: Value) {
+        let mut line = value.to_string();
+        line.push('\n');
+        self.write.write_all(line.as_bytes()).await.unwrap();
+    }
+
+    async fn next(&mut self) -> Value {
+        let line = tokio::time::timeout(Duration::from_secs(5), self.lines.next_line())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        serde_json::from_str(&line).unwrap()
+    }
+
+    async fn reply(&mut self, id: u64) -> Value {
+        loop {
+            let message = self.next().await;
+            if message["type"] == "reply" && message["id"] == json!(id) {
+                return message;
+            }
+        }
+    }
+}
+
+fn hello(client: &str, version: &str) -> Value {
+    json!({"protocol": 1, "version": version, "client": client})
+}
+
+fn app_hello() -> Value {
+    hello("app", morgan_protocol::VERSION)
+}
+
+fn options(dir: &Path, idle_ms: u64) -> Options {
+    Options {
+        paths: RuntimePaths::new(dir),
+        idle: Duration::from_millis(idle_ms),
+    }
+}
+
+#[tokio::test]
+async fn the_app_sends_commands_and_hears_every_change() {
+    let dir = tempfile::tempdir().unwrap();
+    let options = options(dir.path(), 300);
+    let socket = options.paths.socket();
+    let daemon = tokio::spawn(run(options.clone()));
+
+    let (mut app, welcome) = Client::connect(&socket, app_hello()).await;
+    assert_eq!(welcome["welcome"], "ok");
+    let (mut agent, _) = Client::connect(&socket, app_hello()).await;
+
+    app.send(json!({"id": 1, "cmd": "createBoard", "args": {"title": "Lançamento", "layout": "whiteboard"}}))
+        .await;
+    let created = app.reply(1).await;
+    assert_eq!(created["ok"]["value"]["title"], "Lançamento");
+    let event = agent.next().await;
+    assert_eq!(event["type"], "event");
+    assert_eq!(event["event"]["boards"][0], created["ok"]["value"]["id"]);
+
+    app.send(json!({"id": 2, "cmd": "read", "args": {"uri": "morgan://board/nope"}}))
+        .await;
+    assert_eq!(app.reply(2).await["error"]["code"], "not_found");
+    app.send(json!({"id": 3, "cmd": "explode"})).await;
+    assert_eq!(app.reply(3).await["error"]["code"], "invalid");
+
+    // A second daemon finds the lock taken.
+    assert_eq!(run(options.clone()).await.unwrap(), Exit::AlreadyRunning);
+
+    drop(app);
+    drop(agent);
+    assert_eq!(daemon.await.unwrap().unwrap(), Exit::Idle);
+    assert!(!socket.exists());
+
+    // Nothing is lost: a new daemon reads the same file.
+    let daemon = tokio::spawn(run(options.clone()));
+    let (mut app, _) = Client::connect(&socket, app_hello()).await;
+    app.send(json!({"id": 1, "cmd": "listBoards"})).await;
+    assert_eq!(app.reply(1).await["ok"][0]["title"], "Lançamento");
+    drop(app);
+    assert_eq!(daemon.await.unwrap().unwrap(), Exit::Idle);
+}
+
+#[tokio::test]
+async fn old_clients_are_refused_and_new_ones_replace_the_daemon() {
+    let dir = tempfile::tempdir().unwrap();
+    let options = options(dir.path(), 60_000);
+    let socket = options.paths.socket();
+    let daemon = tokio::spawn(run(options));
+
+    let (_, refused) = Client::connect(
+        &socket,
+        json!({"protocol": 0, "version": "0.0.1", "client": "app"}),
+    )
+    .await;
+    assert_eq!(refused["welcome"], "refused");
+    assert_eq!(refused["message"], "Atualize o Morgan");
+
+    let (_, outdated) = Client::connect(&socket, hello("mcp", "99.0.0")).await;
+    assert_eq!(outdated["welcome"], "outdated");
+    assert_eq!(daemon.await.unwrap().unwrap(), Exit::Outdated);
+}
+
+#[tokio::test]
+async fn mcp_connections_speak_mcp() {
+    let dir = tempfile::tempdir().unwrap();
+    let options = options(dir.path(), 60_000);
+    let socket = options.paths.socket();
+    tokio::spawn(run(options));
+
+    let (mut mcp, welcome) = Client::connect(&socket, hello("mcp", morgan_protocol::VERSION)).await;
+    assert_eq!(welcome["welcome"], "ok");
+    mcp.send(
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        "protocolVersion": "2025-06-18", "capabilities": {},
+        "clientInfo": {"name": "Claude Code", "version": "2.0"}}}),
+    )
+    .await;
+    let init = mcp.next().await;
+    assert_eq!(init["result"]["serverInfo"]["name"], "morgan");
+    mcp.send(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}))
+        .await;
+
+    let (mut app, _) = Client::connect(&socket, app_hello()).await;
+    mcp.send(json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+        "params": {"name": "boards_create", "arguments": {"title": "Do agente"}}}))
+        .await;
+    let result = mcp.next().await;
+    assert_eq!(result["result"]["isError"], false);
+    let event = app.next().await;
+    assert_eq!(event["event"]["change"]["author"]["name"], "Claude Code");
+}
+
+#[test]
+fn versions_compare_by_number() {
+    assert!(is_newer("0.10.0", "0.9.3"));
+    assert!(is_newer("1.0.0", "0.99.99"));
+    assert!(!is_newer("0.2.0", "0.2.0"));
+    assert!(!is_newer("0.2.0-beta", "0.2.1"));
+}
+
+#[test]
+fn options_read_the_idle_time() {
+    let options = Options::new(RuntimePaths::new("/tmp/x"));
+    assert!(options.idle >= Duration::from_secs(1));
+}

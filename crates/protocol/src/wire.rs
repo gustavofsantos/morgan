@@ -1,0 +1,172 @@
+//! What travels on the daemon's socket: one JSON object per line.
+//!
+//! A connection starts with [`Hello`] from the client and [`Welcome`] from the daemon. An `app`
+//! connection then carries [`Request`]s one way and [`ServerMessage`]s the other; an `mcp`
+//! connection carries the MCP protocol itself.
+
+use serde::{Deserialize, Serialize};
+
+use crate::items::{Change, Layout, NoteColor};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ClientKind {
+    /// The app (or any client of the command protocol).
+    App,
+    /// An MCP client through `morgan mcp`.
+    Mcp,
+}
+
+/// The first line a client sends.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hello {
+    pub protocol: u32,
+    /// The client's build of Morgan, to tell an old daemon from a new one.
+    pub version: String,
+    pub client: ClientKind,
+}
+
+/// The daemon's answer to [`Hello`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "welcome", rename_all = "lowercase")]
+pub enum Welcome {
+    /// Go ahead.
+    Ok { version: String },
+    /// The client is newer: the daemon shuts down once idle work ends; spawn the new one.
+    Outdated { version: String },
+    /// The client is older than the daemon.
+    Refused { message: String },
+}
+
+/// A new note's fields. Missing ones get defaults (yellow, 260 × 120, top of the stack).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, optional_fields))]
+#[serde(rename_all = "camelCase", default)]
+pub struct NoteInit {
+    pub text: String,
+    pub color: Option<NoteColor>,
+    pub x: f64,
+    pub y: f64,
+    pub w: Option<f64>,
+    pub h: Option<f64>,
+}
+
+/// The fields of a note to change; absent fields stay.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, optional_fields))]
+#[serde(rename_all = "camelCase", default)]
+pub struct NotePatch {
+    pub text: Option<String>,
+    pub color: Option<NoteColor>,
+    pub x: Option<f64>,
+    pub y: Option<f64>,
+    pub w: Option<f64>,
+    pub h: Option<f64>,
+    pub z: Option<f64>,
+}
+
+/// What the app asks of the daemon. Every write returns a [`Written`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(tag = "cmd", content = "args", rename_all = "camelCase")]
+pub enum Command {
+    /// → `Vec<Board>`, most recently opened or created first, without archived boards.
+    ListBoards,
+    /// → `Written<Board>`.
+    CreateBoard { title: String, layout: Layout },
+    /// → `Written<Board>`.
+    RenameBoard { board: String, title: String },
+    /// → `Written<Board>`. Undo of its change restores it.
+    ArchiveBoard { board: String },
+    /// → `BoardContent`; records the opening for Início and ⌘K.
+    OpenBoard { board: String },
+    /// → `Item`.
+    Read { uri: String },
+    /// → `Written<Note>`.
+    CreateNote { board: String, note: NoteInit },
+    /// → `Written<Note>`.
+    UpdateNote { note: String, patch: NotePatch },
+    /// → `Written<Line>`.
+    CreateLine {
+        board: String,
+        from: String,
+        to: String,
+    },
+    /// → `Written<Item>`: archives a board, a note or a line.
+    Archive { uri: String },
+    /// → `Written<Revert>`: takes a change back.
+    Undo { change: String },
+}
+
+/// The result of a write: the item and the change it belongs to.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Written<T> {
+    pub value: T,
+    pub change: Change,
+}
+
+/// What an Undo did: the boards it touched and the fields someone wrote since, which it kept.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Revert {
+    pub boards: Vec<String>,
+    pub skipped: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Request {
+    pub id: u64,
+    #[serde(flatten)]
+    pub command: Command,
+}
+
+/// Why a request failed. `code` is stable; `message` is for people.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct ErrorBody {
+    pub code: ErrorCode,
+    pub message: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum ErrorCode {
+    NotFound,
+    Invalid,
+    Internal,
+    Unavailable,
+}
+
+/// Every change, as it happens, with a sequence number that only grows.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Event {
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub seq: i64,
+    pub change: Change,
+    /// The boards the change touched, so a client refreshes only those.
+    pub boards: Vec<String>,
+}
+
+/// A line from the daemon on an `app` connection.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum ServerMessage {
+    Reply {
+        id: u64,
+        #[serde(flatten)]
+        outcome: Outcome,
+    },
+    Event {
+        event: Event,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Outcome {
+    Ok(serde_json::Value),
+    Error(ErrorBody),
+}

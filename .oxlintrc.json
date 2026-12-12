@@ -1,0 +1,850 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "react",
+    "typescript",
+    "oxc",
+    "import",
+    "unicorn",
+    "jsx-a11y",
+    "promise",
+    "vitest"
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "warn"
+  },
+  "options": {
+    "typeAware": true,
+    "typeCheck": true
+  },
+  "env": {
+    "browser": true,
+    "es2024": true
+  },
+  "ignorePatterns": [
+    "dist",
+    "node_modules",
+    "coverage",
+    "target",
+    "**/generated/**",
+    ".agents",
+    ".claude"
+  ],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "react/only-export-components": [
+      "warn",
+      {
+        "allowConstantExport": true
+      }
+    ],
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+    "typescript/no-unnecessary-type-assertion": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "warn",
+    "import/no-cycle": "error",
+    "eqeqeq": [
+      "error",
+      "always",
+      {
+        "null": "ignore"
+      }
+    ],
+    "no-console": "warn",
+    "no-debugger": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "react/react-in-jsx-scope": "off",
+    "typescript/no-unsafe-type-assertion": "off",
+    "typescript/consistent-return": "off",
+    "typescript/no-misused-spread": "off",
+    "jsx-a11y/prefer-tag-over-role": "warn",
+    "jsx-a11y/no-autofocus": "warn",
+    "jsx-a11y/no-noninteractive-element-interactions": "warn",
+    "eslint/no-shadow": "off",
+    "eslint/no-await-in-loop": "off",
+    "import/no-unassigned-import": "off",
+    "vitest/require-mock-type-parameters": "off",
+    "vitest/valid-expect": "off",
+    "typescript/no-generated-empty-object-type": "off",
+    "promise/always-return": "off",
+    "unicorn/consistent-function-scoping": "off",
+    "jsx-a11y/control-has-associated-label": "off",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "react",
+            "importNames": [
+              "useEffect",
+              "useLayoutEffect",
+              "useInsertionEffect"
+            ],
+            "message": "No useEffect. Drive effects from an XState machine (actors started and stopped by the machine)."
+          }
+        ],
+        "patterns": [
+          {
+            "group": [
+              "@tauri-apps/*"
+            ],
+            "message": "Only frontend/client-tauri talks to Tauri. The app gets a MorganClient."
+          }
+        ]
+      }
+    ],
+    "complexity": [
+      "error",
+      {
+        "max": 12
+      }
+    ],
+    "max-depth": [
+      "error",
+      {
+        "max": 3
+      }
+    ],
+    "max-lines": [
+      "error",
+      {
+        "max": 250,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "max-lines-per-function": [
+      "error",
+      {
+        "max": 80,
+        "skipBlankLines": true,
+        "skipComments": true,
+        "IIFEs": true
+      }
+    ],
+    "max-params": [
+      "error",
+      {
+        "max": 3
+      }
+    ],
+    "max-nested-callbacks": [
+      "error",
+      {
+        "max": 3
+      }
+    ],
+    "import/max-dependencies": [
+      "error",
+      {
+        "max": 12,
+        "ignoreTypeImports": true
+      }
+    ],
+    "no-nested-ternary": "error"
+  },
+  "overrides": [
+    {
+      "files": [
+        "**/*.stories.tsx",
+        "**/stories/**"
+      ],
+      "rules": {
+        "react/only-export-components": "off",
+        "import/no-default-export": "off",
+        "max-lines": "off",
+        "max-lines-per-function": "off",
+        "max-params": "off",
+        "import/max-dependencies": "off",
+        "max-nested-callbacks": [
+          "error",
+          {
+            "max": 5
+          }
+        ],
+        "no-nested-ternary": "off"
+      }
+    },
+    {
+      "files": [
+        "**/*.test.ts",
+        "**/*.test.tsx"
+      ],
+      "rules": {
+        "typescript/no-non-null-assertion": "off",
+        "no-console": "off",
+        "max-lines": "off",
+        "max-lines-per-function": "off",
+        "max-params": "off",
+        "import/max-dependencies": "off",
+        "max-nested-callbacks": [
+          "error",
+          {
+            "max": 5
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/board/Board.tsx"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 30
+          }
+        ],
+        "import/max-dependencies": [
+          "error",
+          {
+            "max": 24,
+            "ignoreTypeImports": true
+          }
+        ],
+        "max-lines": [
+          "error",
+          {
+            "max": 176,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ],
+        "max-lines-per-function": [
+          "error",
+          {
+            "max": 142,
+            "skipBlankLines": true,
+            "skipComments": true,
+            "IIFEs": true
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/board/BoardSwitcher.tsx"
+      ],
+      "rules": {
+        "max-lines-per-function": [
+          "error",
+          {
+            "max": 128,
+            "skipBlankLines": true,
+            "skipComments": true,
+            "IIFEs": true
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/board/CommentBubble.tsx"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 16
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/board/CommentPanel.tsx"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 14
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/board/ContextMenu.tsx"
+      ],
+      "rules": {
+        "no-nested-ternary": "warn"
+      }
+    },
+    {
+      "files": [
+        "src/board/FocusPanel.tsx"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 13
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/board/RemovedList.tsx"
+      ],
+      "rules": {
+        "no-nested-ternary": "warn"
+      }
+    },
+    {
+      "files": [
+        "src/board/SessionOrb.tsx"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 15
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/board/commandRules.ts"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 15
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/board/connectionPreview.ts"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 30
+          }
+        ],
+        "max-params": [
+          "error",
+          {
+            "max": 4
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/board/fractional.ts"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 14
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/board/gestures.ts"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 15
+          }
+        ],
+        "max-lines": [
+          "error",
+          {
+            "max": 139,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ],
+        "max-lines-per-function": [
+          "error",
+          {
+            "max": 122,
+            "skipBlankLines": true,
+            "skipComments": true,
+            "IIFEs": true
+          }
+        ],
+        "no-nested-ternary": "warn"
+      }
+    },
+    {
+      "files": [
+        "src/board/orb/orbHub.ts"
+      ],
+      "rules": {
+        "max-lines-per-function": [
+          "error",
+          {
+            "max": 117,
+            "skipBlankLines": true,
+            "skipComments": true,
+            "IIFEs": true
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/board/orb/orbModel.ts"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 13
+          }
+        ],
+        "max-lines-per-function": [
+          "error",
+          {
+            "max": 121,
+            "skipBlankLines": true,
+            "skipComments": true,
+            "IIFEs": true
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/board/threads.ts"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 26
+          }
+        ],
+        "max-params": [
+          "error",
+          {
+            "max": 4
+          }
+        ],
+        "no-nested-ternary": "warn"
+      }
+    },
+    {
+      "files": [
+        "src/board/viewport.ts"
+      ],
+      "rules": {
+        "max-params": [
+          "error",
+          {
+            "max": 4
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/doc/TableNodeView.ts"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 29
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/doc/binding.ts"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 25
+          }
+        ],
+        "max-depth": [
+          "error",
+          {
+            "max": 4
+          }
+        ],
+        "max-lines": [
+          "error",
+          {
+            "max": 328,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/doc/blockMove.ts"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 13
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/doc/blocks.ts"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 16
+          }
+        ],
+        "no-nested-ternary": "warn"
+      }
+    },
+    {
+      "files": [
+        "src/doc/commands.ts"
+      ],
+      "rules": {
+        "max-params": [
+          "error",
+          {
+            "max": 4
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/doc/conflicts.ts"
+      ],
+      "rules": {
+        "no-nested-ternary": "warn"
+      }
+    },
+    {
+      "files": [
+        "src/doc/slashMenu.ts"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 15
+          }
+        ],
+        "max-params": [
+          "error",
+          {
+            "max": 4
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/doc/tables.ts"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 14
+          }
+        ],
+        "max-params": [
+          "error",
+          {
+            "max": 5
+          }
+        ],
+        "no-nested-ternary": "warn"
+      }
+    },
+    {
+      "files": [
+        "src/home/Home.tsx"
+      ],
+      "rules": {
+        "max-lines": [
+          "error",
+          {
+            "max": 353,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ],
+        "max-lines-per-function": [
+          "error",
+          {
+            "max": 152,
+            "skipBlankLines": true,
+            "skipComments": true,
+            "IIFEs": true
+          }
+        ],
+        "no-nested-ternary": "warn"
+      }
+    },
+    {
+      "files": [
+        "src/knowledge/Knowledge.tsx"
+      ],
+      "rules": {
+        "max-lines": [
+          "error",
+          {
+            "max": 314,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ],
+        "max-lines-per-function": [
+          "error",
+          {
+            "max": 143,
+            "skipBlankLines": true,
+            "skipComments": true,
+            "IIFEs": true
+          }
+        ],
+        "max-params": [
+          "error",
+          {
+            "max": 4
+          }
+        ],
+        "no-nested-ternary": "warn"
+      }
+    },
+    {
+      "files": [
+        "src/perf/generateBoard.ts"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 13
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/session/ChangesPanel.tsx"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 14
+          }
+        ],
+        "no-nested-ternary": "warn"
+      }
+    },
+    {
+      "files": [
+        "src/session/SessionWorkspace.tsx"
+      ],
+      "rules": {
+        "max-lines-per-function": [
+          "error",
+          {
+            "max": 116,
+            "skipBlankLines": true,
+            "skipComments": true,
+            "IIFEs": true
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/session/ToolLine.tsx"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 17
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/session/changesView.ts"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 14
+          }
+        ],
+        "no-nested-ternary": "warn"
+      }
+    },
+    {
+      "files": [
+        "src/session/composer.ts"
+      ],
+      "rules": {
+        "no-nested-ternary": "warn"
+      }
+    },
+    {
+      "files": [
+        "src/session/toolLines.ts"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 42
+          }
+        ],
+        "max-lines-per-function": [
+          "error",
+          {
+            "max": 81,
+            "skipBlankLines": true,
+            "skipComments": true,
+            "IIFEs": true
+          }
+        ],
+        "max-params": [
+          "error",
+          {
+            "max": 4
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/session/transcriptView.ts"
+      ],
+      "rules": {
+        "max-params": [
+          "error",
+          {
+            "max": 4
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/settings/ConnectionsSection.tsx"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 38
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/settings/SettingsDialog.tsx"
+      ],
+      "rules": {
+        "complexity": [
+          "error",
+          {
+            "max": 17
+          }
+        ],
+        "max-lines-per-function": [
+          "error",
+          {
+            "max": 123,
+            "skipBlankLines": true,
+            "skipComments": true,
+            "IIFEs": true
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/tags/tagOptions.ts"
+      ],
+      "rules": {
+        "max-params": [
+          "error",
+          {
+            "max": 4
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/transport.ts"
+      ],
+      "rules": {
+        "max-params": [
+          "error",
+          {
+            "max": 4
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "frontend/client-tauri/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "importNames": [
+                  "useEffect",
+                  "useLayoutEffect",
+                  "useInsertionEffect"
+                ],
+                "message": "No useEffect. Drive effects from an XState machine (actors started and stopped by the machine)."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

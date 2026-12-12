@@ -1,0 +1,35 @@
+use morgan_protocol::{ErrorBody, ErrorCode};
+
+use crate::StoreError;
+
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum CoreError {
+    #[error("{0} não existe")]
+    NotFound(String),
+    #[error("{0}")]
+    Invalid(String),
+    #[error("o armazenamento falhou: {0}")]
+    Store(#[from] StoreError),
+}
+
+impl CoreError {
+    pub fn not_found(what: impl Into<String>) -> Self {
+        Self::NotFound(what.into())
+    }
+
+    pub fn invalid(why: impl Into<String>) -> Self {
+        Self::Invalid(why.into())
+    }
+
+    pub fn body(&self) -> ErrorBody {
+        let code = match self {
+            Self::NotFound(_) => ErrorCode::NotFound,
+            Self::Invalid(_) => ErrorCode::Invalid,
+            Self::Store(_) => ErrorCode::Internal,
+        };
+        ErrorBody {
+            code,
+            message: self.to_string(),
+        }
+    }
+}

@@ -1,28 +1,31 @@
 {
   "name": "morgan",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
   "scripts": {
-    "tauri": "tauri",
-    "dev": "tauri dev --features dev-telemetry",
-    "build": "tauri build",
-    "build:ui": "pnpm --filter morgan-ui build",
-    "design": "pnpm --filter morgan-ui storybook",
-    "telemetry": "node tools/telemetry/cli.mjs",
     "prepare": "git config core.hooksPath .githooks",
-    "lint": "pnpm --filter morgan-ui lint",
-    "typecheck": "pnpm --filter morgan-ui typecheck",
-    "coverage:rust": "cargo llvm-cov --workspace --locked --ignore-filename-regex '(_tests|/tests)\\.rs$|/tests/' --fail-under-lines 80",
-    "app:browser": "node tools/browser/start.mjs",
-    "bench:typing": "node tools/browser/typing-bench.mjs",
-    "bench:board": "node tools/browser/board-bench.mjs",
-    "e2e": "playwright test",
-    "e2e:setup": "playwright install chromium",
-    "design:build": "pnpm --filter morgan-ui build-storybook"
+    "dev": "pnpm --filter @morgan/shell-tauri tauri dev",
+    "web": "pnpm --filter @morgan/shell-tauri web",
+    "lint": "oxlint frontend shells/tauri/web",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "build": "pnpm --filter @morgan/shell-tauri build:web"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.12.6",
-    "@playwright/mcp": "0.0.86",
-    "@playwright/test": "1.65.1"
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "@vitest/coverage-v8": "^5.1.1",
+    "happy-dom": "^21.0.4",
+    "oxlint": "^1.94.0",
+    "oxlint-tsgolint": "^7.0.2007",
+    "typescript": "~7.0.2",
+    "vite": "^8.3.6",
+    "vitest": "^5.1.1"
   }
 }

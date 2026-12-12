@@ -1,0 +1,222 @@
+//! Notes, lines and archiving.
+
+use morgan_protocol::{
+    Address, Author, Item, Kind, Line, Note, NoteColor, NoteInit, NotePatch, Written,
+};
+
+use crate::items::{live_board, live_note, live_notes, to_value};
+use crate::writer::{Writer, finish};
+use crate::{Core, CoreError, Ctx, RecordKind, RecordRef};
+
+pub const NOTE_WIDTH: f64 = 260.0;
+pub const NOTE_HEIGHT: f64 = 120.0;
+const NOTE_MIN: f64 = 40.0;
+const TEXT_MAX: usize = 20_000;
+
+impl Core {
+    pub fn create_note(
+        &mut self,
+        ctx: &Ctx,
+        board: &str,
+        init: NoteInit,
+    ) -> Result<Written<Note>, CoreError> {
+        check_text(&init.text)?;
+        let at = self.now();
+        let mut writer = Writer::new(self.store.begin()?, ctx, at, None);
+        live_board(writer.tx.as_ref(), &ctx.workspace, board)?;
+        let top = live_notes(writer.tx.as_ref(), &ctx.workspace, board)?
+            .iter()
+            .map(|note| note.z)
+            .fold(0.0, f64::max);
+        let id = crate::new_id();
+        let note = Note {
+            address: Address::note(&id),
+            id: id.clone(),
+            board_id: board.to_owned(),
+            text: init.text,
+            color: init.color.unwrap_or(default_color(&ctx.author)),
+            author: ctx.author.clone(),
+            x: finite(init.x)?,
+            y: finite(init.y)?,
+            w: size(init.w.unwrap_or(NOTE_WIDTH))?,
+            h: size(init.h.unwrap_or(NOTE_HEIGHT))?,
+            z: top + 1.0,
+            column: None,
+            order: None,
+            origin_board_id: None,
+            archived_at: None,
+        };
+        writer.create(
+            RecordRef {
+                kind: RecordKind::Note,
+                id: &id,
+                board,
+            },
+            &to_value(&note),
+        )?;
+        let change = finish(self.events.as_ref(), writer)?;
+        Ok(Written {
+            value: note,
+            change,
+        })
+    }
+
+    pub fn update_note(
+        &mut self,
+        ctx: &Ctx,
+        id: &str,
+        patch: NotePatch,
+    ) -> Result<Written<Note>, CoreError> {
+        let at = self.now();
+        let mut writer = Writer::new(self.store.begin()?, ctx, at, None);
+        let old = live_note(writer.tx.as_ref(), &ctx.workspace, id)?;
+        let new = patched(old.clone(), patch)?;
+        writer.update(
+            RecordRef {
+                kind: RecordKind::Note,
+                id,
+                board: &old.board_id,
+            },
+            &to_value(&old),
+            &to_value(&new),
+        )?;
+        let change = finish(self.events.as_ref(), writer)?;
+        Ok(Written { value: new, change })
+    }
+
+    pub fn create_line(
+        &mut self,
+        ctx: &Ctx,
+        board: &str,
+        from: &str,
+        to: &str,
+    ) -> Result<Written<Line>, CoreError> {
+        if from == to {
+            return Err(CoreError::invalid("Uma linha liga duas notas diferentes"));
+        }
+        let at = self.now();
+        let mut writer = Writer::new(self.store.begin()?, ctx, at, None);
+        live_board(writer.tx.as_ref(), &ctx.workspace, board)?;
+        for end in [from, to] {
+            let note = live_note(writer.tx.as_ref(), &ctx.workspace, end)?;
+            if note.board_id != board {
+                return Err(CoreError::invalid(format!(
+                    "A nota {end} está em outro quadro"
+                )));
+            }
+        }
+        let id = crate::new_id();
+        let line = Line {
+            address: Address::line(&id),
+            id: id.clone(),
+            board_id: board.to_owned(),
+            from: from.to_owned(),
+            to: to.to_owned(),
+            archived_at: None,
+        };
+        writer.create(
+            RecordRef {
+                kind: RecordKind::Line,
+                id: &id,
+                board,
+            },
+            &to_value(&line),
+        )?;
+        let change = finish(self.events.as_ref(), writer)?;
+        Ok(Written {
+            value: line,
+            change,
+        })
+    }
+
+    /// Archives a board, a note or a line. Its address still answers; Undo restores it.
+    pub fn archive(&mut self, ctx: &Ctx, uri: &str) -> Result<Written<Item>, CoreError> {
+        let address: Address = uri
+            .parse()
+            .map_err(|error: morgan_protocol::AddressError| {
+                CoreError::invalid(error.to_string())
+            })?;
+        let kind = match address.kind {
+            Kind::Board => RecordKind::Board,
+            Kind::Note => RecordKind::Note,
+            Kind::Line => RecordKind::Line,
+            Kind::Change => return Err(CoreError::invalid("Uma mudança não se arquiva")),
+        };
+        let at = self.now();
+        let mut writer = Writer::new(self.store.begin()?, ctx, at, None);
+        let old = writer
+            .tx
+            .record(&ctx.workspace, kind, &address.id)?
+            .filter(|value| value.get("archivedAt").is_some_and(|at| at.is_null()))
+            .ok_or_else(|| CoreError::not_found(uri.to_owned()))?;
+        let board = old
+            .get("boardId")
+            .and_then(|board| board.as_str())
+            .unwrap_or(&address.id)
+            .to_owned();
+        let mut new = old.clone();
+        new["archivedAt"] = at.into();
+        writer.update(
+            RecordRef {
+                kind,
+                id: &address.id,
+                board: &board,
+            },
+            &old,
+            &new,
+        )?;
+        let change = finish(self.events.as_ref(), writer)?;
+        let value = self.read(ctx, uri)?;
+        Ok(Written { value, change })
+    }
+}
+
+fn default_color(author: &Author) -> NoteColor {
+    match author {
+        Author::Person => NoteColor::Yellow,
+        Author::Agent { .. } => NoteColor::Blue,
+    }
+}
+
+fn patched(mut note: Note, patch: NotePatch) -> Result<Note, CoreError> {
+    if let Some(text) = patch.text {
+        check_text(&text)?;
+        note.text = text;
+    }
+    if let Some(color) = patch.color {
+        note.color = color;
+    }
+    note.x = patch.x.map(finite).transpose()?.unwrap_or(note.x);
+    note.y = patch.y.map(finite).transpose()?.unwrap_or(note.y);
+    note.z = patch.z.map(finite).transpose()?.unwrap_or(note.z);
+    note.w = patch.w.map(size).transpose()?.unwrap_or(note.w);
+    note.h = patch.h.map(size).transpose()?.unwrap_or(note.h);
+    Ok(note)
+}
+
+fn check_text(text: &str) -> Result<(), CoreError> {
+    if text.chars().count() > TEXT_MAX {
+        return Err(CoreError::invalid(format!(
+            "O texto passa de {TEXT_MAX} caracteres"
+        )));
+    }
+    Ok(())
+}
+
+fn finite(value: f64) -> Result<f64, CoreError> {
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        Err(CoreError::invalid("Posição inválida"))
+    }
+}
+
+fn size(value: f64) -> Result<f64, CoreError> {
+    if value.is_finite() && value >= NOTE_MIN {
+        Ok(value)
+    } else {
+        Err(CoreError::invalid(format!(
+            "Uma nota tem ao menos {NOTE_MIN} px"
+        )))
+    }
+}

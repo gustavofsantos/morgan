@@ -1,0 +1,19 @@
+[package]
+name = "morgan-core"
+description = "Boards, notes, lines and changes: the rules, with no idea of where they run or are stored."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+morgan-protocol = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+morgan-store-sqlite = { workspace = true }
+
+[lints]
+workspace = true

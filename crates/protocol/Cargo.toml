@@ -1,0 +1,18 @@
+[package]
+name = "morgan-protocol"
+description = "The types that cross Morgan's boundaries: items, addresses, commands, events and the handshake."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+ts-rs = { workspace = true, optional = true }
+
+[features]
+# Generates frontend/protocol/src/generated (`cargo test -p morgan-protocol --features ts`).
+ts = ["dep:ts-rs"]
+
+[lints]
+workspace = true

@@ -1,0 +1,33 @@
+//! One entry point for shells: a [`Command`] in, its JSON result out.
+
+use morgan_protocol::Command;
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::{Core, CoreError, Ctx};
+
+impl Core {
+    pub fn execute(&mut self, ctx: &Ctx, command: Command) -> Result<Value, CoreError> {
+        match command {
+            Command::ListBoards => json(self.list_boards(ctx)),
+            Command::CreateBoard { title, layout } => json(self.create_board(ctx, &title, layout)),
+            Command::RenameBoard { board, title } => json(self.rename_board(ctx, &board, &title)),
+            Command::ArchiveBoard { board } => {
+                json(self.archive(ctx, &morgan_protocol::Address::board(&board)))
+            }
+            Command::OpenBoard { board } => json(self.open_board(ctx, &board)),
+            Command::Read { uri } => json(self.read(ctx, &uri)),
+            Command::CreateNote { board, note } => json(self.create_note(ctx, &board, note)),
+            Command::UpdateNote { note, patch } => json(self.update_note(ctx, &note, patch)),
+            Command::CreateLine { board, from, to } => {
+                json(self.create_line(ctx, &board, &from, &to))
+            }
+            Command::Archive { uri } => json(self.archive(ctx, &uri)),
+            Command::Undo { change } => json(self.undo(ctx, &change)),
+        }
+    }
+}
+
+fn json(result: Result<impl Serialize, CoreError>) -> Result<Value, CoreError> {
+    result.map(|value| crate::items::to_value(&value))
+}

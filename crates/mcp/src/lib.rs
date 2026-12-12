@@ -1,0 +1,114 @@
+//! Morgan's MCP server. It runs inside the daemon, one per `mcp` connection; the client's
+//! `clientInfo.name` becomes the author of the changes it makes.
+
+mod tools;
+
+use std::sync::{Arc, Mutex};
+
+use morgan_core::{Core, Ctx};
+use rmcp::model::{
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
+    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
+};
+use rmcp::service::RequestContext;
+use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
+use tokio::io::{AsyncRead, AsyncWrite};
+
+pub type SharedCore = Arc<Mutex<Core>>;
+
+/// The name an agent writes under when its client sends none.
+pub const UNNAMED_AGENT: &str = "Agente";
+
+const INSTRUCTIONS: &str = "Morgan guarda quadros de notas da pessoa. Todo item tem um endereço \
+morgan://<tipo>/<id>; leia um endereço com a ferramenta read. Cada escrita sua aparece no app com o \
+nome do seu cliente e pode ser desfeita pela pessoa.";
+
+/// The MCP server of one connection.
+pub struct MorganMcp {
+    core: SharedCore,
+    connection: String,
+}
+
+impl MorganMcp {
+    pub fn new(core: SharedCore, connection: impl Into<String>) -> Self {
+        Self {
+            core,
+            connection: connection.into(),
+        }
+    }
+
+    /// Serves MCP on a byte stream until the client leaves.
+    pub async fn serve<R, W>(self, read: R, write: W) -> std::io::Result<()>
+    where
+        R: AsyncRead + Send + Unpin + 'static,
+        W: AsyncWrite + Send + Unpin + 'static,
+    {
+        let running = ServiceExt::serve(self, (read, write))
+            .await
+            .map_err(|error| std::io::Error::other(error.to_string()))?;
+        running.waiting().await.map_err(std::io::Error::other)?;
+        Ok(())
+    }
+
+    fn ctx(&self, context: &RequestContext<RoleServer>) -> Ctx {
+        let name = context
+            .client_info()
+            .map(|info| info.name)
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or_else(|| UNNAMED_AGENT.to_owned());
+        Ctx::agent(name, self.connection.clone())
+    }
+}
+
+impl ServerHandler for MorganMcp {
+    fn get_info(&self) -> ServerConfig {
+        let mut config = ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+            .with_instructions(INSTRUCTIONS);
+        config.server_info = Implementation::new("morgan", morgan_protocol::VERSION);
+        config
+    }
+
+    async fn list_tools(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListToolsResult, ErrorData> {
+        Ok(ListToolsResult {
+            tools: tools::all(),
+            ..Default::default()
+        })
+    }
+
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let ctx = self.ctx(&context);
+        let arguments = request.arguments.unwrap_or_default();
+        let outcome = {
+            let mut core = self
+                .core
+                .lock()
+                .map_err(|_| ErrorData::internal_error("o Morgan travou", None))?;
+            tools::call(&mut core, &ctx, &request.name, &arguments)
+        };
+        let result = match outcome {
+            Ok(value) => CallToolResult::success(vec![ContentBlock::text(pretty(&value))]),
+            Err(tools::ToolError::Unknown(name)) => {
+                return Err(ErrorData::invalid_params(
+                    format!("ferramenta desconhecida: {name}"),
+                    None,
+                ));
+            }
+            Err(tools::ToolError::Failed(message)) => {
+                CallToolResult::error(vec![ContentBlock::text(message)])
+            }
+        };
+        Ok(result.into())
+    }
+}
+
+fn pretty(value: &serde_json::Value) -> String {
+    serde_json::to_string_pretty(value).unwrap_or_default()
+}

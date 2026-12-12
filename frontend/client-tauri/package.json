@@ -1,0 +1,15 @@
+{
+  "name": "@morgan/client-tauri",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "description": "The MorganClient of the native app: Tauri IPC to the shell, which talks to the daemon.",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@morgan/client": "workspace:*",
+    "@morgan/protocol": "workspace:*",
+    "@tauri-apps/api": "^2.12.5",
+    "@tauri-apps/plugin-clipboard-manager": "^2.3.0",
+    "@tauri-apps/plugin-deep-link": "^2.4.0"
+  }
+}

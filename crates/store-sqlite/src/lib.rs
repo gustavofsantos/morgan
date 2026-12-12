@@ -1,0 +1,283 @@
+//! The SQLite adapter of the core's [`Store`] port.
+
+use std::path::Path;
+
+use morgan_core::{Op, RecordKind, RecordRef, Store, StoreError, Tx};
+use morgan_protocol::{Change, Millis};
+use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
+use serde_json::Value;
+
+const SCHEMA: &str = include_str!("schema.sql");
+const SCHEMA_VERSION: i64 = 1;
+
+pub struct SqliteStore {
+    conn: Connection,
+}
+
+impl SqliteStore {
+    /// Opens (or creates) the file and brings its schema up to date.
+    pub fn open(path: &Path) -> Result<Self, StoreError> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|error| StoreError(error.to_string()))?;
+        }
+        let conn = Connection::open(path).map_err(err)?;
+        conn.pragma_update(None, "journal_mode", "WAL")
+            .map_err(err)?;
+        conn.pragma_update(None, "synchronous", "NORMAL")
+            .map_err(err)?;
+        Self::ready(conn)
+    }
+
+    /// A store that lives in memory, for tests.
+    pub fn in_memory() -> Result<Self, StoreError> {
+        Self::ready(Connection::open_in_memory().map_err(err)?)
+    }
+
+    fn ready(conn: Connection) -> Result<Self, StoreError> {
+        conn.busy_timeout(std::time::Duration::from_secs(5))
+            .map_err(err)?;
+        let version: i64 = conn
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .map_err(err)?;
+        if version > SCHEMA_VERSION {
+            return Err(StoreError(format!(
+                "o banco é da versão {version}, mais nova que este Morgan ({SCHEMA_VERSION})"
+            )));
+        }
+        if version == 0 {
+            conn.execute_batch(&format!(
+                "BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
+            ))
+            .map_err(err)?;
+        }
+        Ok(Self { conn })
+    }
+}
+
+fn err(error: rusqlite::Error) -> StoreError {
+    StoreError(error.to_string())
+}
+
+fn parse_json(text: String) -> rusqlite::Result<Value> {
+    serde_json::from_str(&text).map_err(|error| {
+        rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(error))
+    })
+}
+
+impl Store for SqliteStore {
+    fn begin(&mut self) -> Result<Box<dyn Tx + '_>, StoreError> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(err)?;
+        Ok(Box::new(SqliteTx { tx }))
+    }
+}
+
+struct SqliteTx<'a> {
+    tx: Transaction<'a>,
+}
+
+const OP_COLUMNS: &str = "seq, change_id, kind, item_id, board_id, field, prev, value, at";
+
+fn op_from_row(row: &Row<'_>) -> rusqlite::Result<Op> {
+    let kind: String = row.get(2)?;
+    Ok(Op {
+        seq: row.get(0)?,
+        change: row.get(1)?,
+        kind: RecordKind::parse(&kind).unwrap_or(RecordKind::Note),
+        id: row.get(3)?,
+        board: row.get(4)?,
+        field: row.get(5)?,
+        prev: parse_json(row.get(6)?)?,
+        value: parse_json(row.get(7)?)?,
+        at: row.get(8)?,
+    })
+}
+
+fn change_from_row(row: &Row<'_>) -> rusqlite::Result<Change> {
+    let id: String = row.get(0)?;
+    let author = parse_json(row.get(1)?)?;
+    Ok(Change {
+        address: morgan_protocol::Address::change(&id),
+        id,
+        author: serde_json::from_value(author).map_err(|error| {
+            rusqlite::Error::FromSqlConversionFailure(
+                1,
+                rusqlite::types::Type::Text,
+                Box::new(error),
+            )
+        })?,
+        connection: row.get(2)?,
+        started_at: row.get(3)?,
+        reverts: row.get(4)?,
+    })
+}
+
+impl Tx for SqliteTx<'_> {
+    fn record(&self, ws: &str, kind: RecordKind, id: &str) -> Result<Option<Value>, StoreError> {
+        self.tx
+            .query_row(
+                "SELECT data FROM records WHERE workspace = ?1 AND kind = ?2 AND id = ?3",
+                params![ws, kind.as_str(), id],
+                |row| parse_json(row.get(0)?),
+            )
+            .optional()
+            .map_err(err)
+    }
+
+    fn records(
+        &self,
+        ws: &str,
+        kind: RecordKind,
+        board: Option<&str>,
+    ) -> Result<Vec<Value>, StoreError> {
+        let mut statement = self
+            .tx
+            .prepare_cached(
+                "SELECT data FROM records WHERE workspace = ?1 AND kind = ?2
+                 AND (?3 IS NULL OR board_id = ?3) ORDER BY created, id",
+            )
+            .map_err(err)?;
+        let rows = statement
+            .query_map(params![ws, kind.as_str(), board], |row| {
+                parse_json(row.get(0)?)
+            })
+            .map_err(err)?;
+        rows.collect::<Result<_, _>>().map_err(err)
+    }
+
+    fn put_record(
+        &mut self,
+        ws: &str,
+        record: RecordRef<'_>,
+        value: &Value,
+    ) -> Result<(), StoreError> {
+        self.tx
+            .execute(
+                "INSERT INTO records (workspace, kind, id, board_id, data, created)
+                 VALUES (?1, ?2, ?3, ?4, ?5, (SELECT COALESCE(MAX(seq), 0) FROM ops))
+                 ON CONFLICT (workspace, kind, id) DO UPDATE SET board_id = ?4, data = ?5",
+                params![
+                    ws,
+                    record.kind.as_str(),
+                    record.id,
+                    record.board,
+                    value.to_string()
+                ],
+            )
+            .map(drop)
+            .map_err(err)
+    }
+
+    fn insert_change(&mut self, ws: &str, change: &Change) -> Result<(), StoreError> {
+        let author = serde_json::to_string(&change.author).unwrap_or_default();
+        self.tx
+            .execute(
+                "INSERT INTO changes (workspace, id, author, connection, started_at, reverts)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    ws,
+                    change.id,
+                    author,
+                    change.connection,
+                    change.started_at,
+                    change.reverts
+                ],
+            )
+            .map(drop)
+            .map_err(err)
+    }
+
+    fn change(&self, ws: &str, id: &str) -> Result<Option<Change>, StoreError> {
+        self.tx
+            .query_row(
+                "SELECT id, author, connection, started_at, reverts FROM changes
+                 WHERE workspace = ?1 AND id = ?2",
+                params![ws, id],
+                change_from_row,
+            )
+            .optional()
+            .map_err(err)
+    }
+
+    fn append_op(&mut self, ws: &str, op: &Op) -> Result<i64, StoreError> {
+        self.tx
+            .execute(
+                "INSERT INTO ops (workspace, change_id, kind, item_id, board_id, field, prev, value, at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                params![
+                    ws,
+                    op.change,
+                    op.kind.as_str(),
+                    op.id,
+                    op.board,
+                    op.field,
+                    op.prev.to_string(),
+                    op.value.to_string(),
+                    op.at
+                ],
+            )
+            .map_err(err)?;
+        Ok(self.tx.last_insert_rowid())
+    }
+
+    fn ops(&self, ws: &str, change: &str) -> Result<Vec<Op>, StoreError> {
+        let mut statement = self
+            .tx
+            .prepare_cached(&format!(
+                "SELECT {OP_COLUMNS} FROM ops WHERE workspace = ?1 AND change_id = ?2 ORDER BY seq"
+            ))
+            .map_err(err)?;
+        let rows = statement
+            .query_map(params![ws, change], op_from_row)
+            .map_err(err)?;
+        rows.collect::<Result<_, _>>().map_err(err)
+    }
+
+    fn last_op(
+        &self,
+        ws: &str,
+        kind: RecordKind,
+        id: &str,
+        field: &str,
+    ) -> Result<Option<Op>, StoreError> {
+        self.tx
+            .query_row(
+                &format!(
+                    "SELECT {OP_COLUMNS} FROM ops WHERE workspace = ?1 AND kind = ?2
+                     AND item_id = ?3 AND field = ?4 ORDER BY seq DESC LIMIT 1"
+                ),
+                params![ws, kind.as_str(), id, field],
+                op_from_row,
+            )
+            .optional()
+            .map_err(err)
+    }
+
+    fn opened(&self, ws: &str) -> Result<Vec<(String, Millis)>, StoreError> {
+        let mut statement = self
+            .tx
+            .prepare_cached("SELECT board_id, opened_at FROM recents WHERE workspace = ?1")
+            .map_err(err)?;
+        let rows = statement
+            .query_map(params![ws], |row| Ok((row.get(0)?, row.get(1)?)))
+            .map_err(err)?;
+        rows.collect::<Result<_, _>>().map_err(err)
+    }
+
+    fn set_opened(&mut self, ws: &str, board: &str, at: Millis) -> Result<(), StoreError> {
+        self.tx
+            .execute(
+                "INSERT INTO recents (workspace, board_id, opened_at) VALUES (?1, ?2, ?3)
+                 ON CONFLICT (workspace, board_id) DO UPDATE SET opened_at = ?3",
+                params![ws, board, at],
+            )
+            .map(drop)
+            .map_err(err)
+    }
+
+    fn commit(self: Box<Self>) -> Result<(), StoreError> {
+        self.tx.commit().map_err(err)
+    }
+}

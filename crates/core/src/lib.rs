@@ -1,0 +1,70 @@
+//! Morgan's rules. Every call takes a [`Ctx`] (the workspace and who acts); every write becomes one
+//! [`Change`](morgan_protocol::Change) of field-level ops in the [`Store`], and emits an
+//! [`Event`](morgan_protocol::Event) to the [`EventSink`]. The core knows nothing of sockets, Tauri
+//! or SQLite.
+
+mod boards;
+mod ctx;
+mod error;
+mod execute;
+mod items;
+mod notes;
+mod revert;
+mod store;
+mod writer;
+
+pub use ctx::Ctx;
+pub use error::CoreError;
+pub use store::{Op, RecordKind, RecordRef, Store, StoreError, Tx};
+
+use morgan_protocol::{Event, Millis};
+
+/// Where the core sends each event after its change is committed.
+pub trait EventSink: Send {
+    fn emit(&self, event: Event);
+}
+
+/// A sink for callers that do not listen.
+pub struct NoEvents;
+
+impl EventSink for NoEvents {
+    fn emit(&self, _event: Event) {}
+}
+
+/// The core: a store and a place for events.
+pub struct Core {
+    store: Box<dyn Store>,
+    events: Box<dyn EventSink>,
+    clock: fn() -> Millis,
+}
+
+impl Core {
+    pub fn new(store: Box<dyn Store>, events: Box<dyn EventSink>) -> Self {
+        Self {
+            store,
+            events,
+            clock: now,
+        }
+    }
+
+    /// Replaces the clock, for tests that need fixed times.
+    pub fn with_clock(mut self, clock: fn() -> Millis) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    fn now(&self) -> Millis {
+        (self.clock)()
+    }
+}
+
+fn now() -> Millis {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_millis() as Millis)
+        .unwrap_or_default()
+}
+
+pub(crate) fn new_id() -> String {
+    uuid::Uuid::now_v7().to_string()
+}

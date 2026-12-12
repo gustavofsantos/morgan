@@ -1,0 +1,119 @@
+//! Writes one change: opens a transaction, appends ops, keeps records current, and on commit gives
+//! back the change and its event.
+
+use std::collections::BTreeSet;
+
+use morgan_protocol::{Address, Change, Event, Millis};
+use serde_json::{Map, Value};
+
+use crate::{CoreError, Ctx, EventSink, Op, RecordRef, Tx};
+
+pub(crate) struct Writer<'a> {
+    pub tx: Box<dyn Tx + 'a>,
+    pub ws: String,
+    pub at: Millis,
+    change: Change,
+    inserted: bool,
+    boards: BTreeSet<String>,
+    last_seq: i64,
+}
+
+impl<'a> Writer<'a> {
+    pub fn new(tx: Box<dyn Tx + 'a>, ctx: &Ctx, at: Millis, reverts: Option<String>) -> Self {
+        let id = crate::new_id();
+        Self {
+            tx,
+            ws: ctx.workspace.clone(),
+            at,
+            change: Change {
+                address: Address::change(&id),
+                id,
+                author: ctx.author.clone(),
+                connection: ctx.connection.clone(),
+                started_at: at,
+                reverts,
+            },
+            inserted: false,
+            boards: BTreeSet::new(),
+            last_seq: 0,
+        }
+    }
+
+    /// Writes a new record whole.
+    pub fn create(&mut self, record: RecordRef<'_>, value: &Value) -> Result<(), CoreError> {
+        self.append(record, "", Value::Null, value.clone())?;
+        self.tx.put_record(&self.ws, record, value)?;
+        Ok(())
+    }
+
+    /// Writes the fields of `new` that differ from `old`, one op each.
+    pub fn update(
+        &mut self,
+        record: RecordRef<'_>,
+        old: &Value,
+        new: &Value,
+    ) -> Result<(), CoreError> {
+        let empty = Map::new();
+        let before = old.as_object().unwrap_or(&empty);
+        let after = new.as_object().unwrap_or(&empty);
+        let mut wrote = false;
+        for (field, value) in after {
+            let prev = before.get(field).cloned().unwrap_or(Value::Null);
+            if &prev != value {
+                self.append(record, field, prev, value.clone())?;
+                wrote = true;
+            }
+        }
+        if wrote {
+            self.tx.put_record(&self.ws, record, new)?;
+        }
+        Ok(())
+    }
+
+    fn append(
+        &mut self,
+        record: RecordRef<'_>,
+        field: &str,
+        prev: Value,
+        value: Value,
+    ) -> Result<(), CoreError> {
+        if !self.inserted {
+            self.tx.insert_change(&self.ws, &self.change)?;
+            self.inserted = true;
+        }
+        let op = Op {
+            seq: 0,
+            change: self.change.id.clone(),
+            kind: record.kind,
+            id: record.id.to_owned(),
+            board: record.board.to_owned(),
+            field: field.to_owned(),
+            prev,
+            value,
+            at: self.at,
+        };
+        self.last_seq = self.tx.append_op(&self.ws, &op)?;
+        self.boards.insert(record.board.to_owned());
+        Ok(())
+    }
+
+    /// Commits. The event is `None` when nothing was written.
+    pub fn commit(self) -> Result<(Change, Option<Event>), CoreError> {
+        self.tx.commit()?;
+        let event = self.inserted.then(|| Event {
+            seq: self.last_seq,
+            change: self.change.clone(),
+            boards: self.boards.into_iter().collect(),
+        });
+        Ok((self.change, event))
+    }
+}
+
+/// Commits a writer and emits its event.
+pub(crate) fn finish(events: &dyn EventSink, writer: Writer<'_>) -> Result<Change, CoreError> {
+    let (change, event) = writer.commit()?;
+    if let Some(event) = event {
+        events.emit(event);
+    }
+    Ok(change)
+}

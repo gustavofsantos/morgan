@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The main window talks to Morgan, hears its events, opens morgan:// links and copies addresses.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "allow-request",
+    "deep-link:default",
+    "clipboard-manager:allow-write-text"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "@morgan/shell-tauri",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "description": "Morgan.app: mounts frontend/app with the Tauri client.",
+  "scripts": {
+    "tauri": "tauri",
+    "web": "vite --config web/vite.config.ts",
+    "build:web": "vite build --config web/vite.config.ts"
+  },
+  "dependencies": {
+    "@morgan/app": "workspace:*",
+    "@morgan/client": "workspace:*",
+    "@morgan/client-tauri": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.6",
+    "@vitejs/plugin-react": "^6.1.2",
+    "vite": "^8.3.6"
+  }
+}

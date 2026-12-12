@@ -51,8 +51,8 @@ Before every push, run what CI runs: `mise run check` (the tasks are in `mise.to
   `pnpm test`, the coverage gate `pnpm coverage` (80% statements/lines/functions, 70% branches), `pnpm build`.
 
 Test code is whatever exercises production code: `tests/` dirs and `*_tests.rs` files, never inline
-`mod tests { .. }` (inline tests inflate coverage). UI changes come with their stories (a story per state);
-Storybook must build. Fix findings; do not disable rules to get green.
+`mod tests { .. }` (inline tests inflate coverage). UI changes come with tests that drive the app with the
+in-memory client; `pnpm web` shows the same app in a browser. Fix findings; do not disable rules to get green.
 
 First UI lint rule: **no `useEffect`** (also `useLayoutEffect`). A component that needs an effect needs an
 XState machine instead (side effects as machine actions or actors).
@@ -70,11 +70,11 @@ Complexity limits. The linters fail code that grows past them, so keep code smal
 | Nesting | depth 3, 3 nested callbacks | 5 blocks |
 | Per file | 250 lines, 12 runtime imports, no nested ternaries | |
 
-Tests and stories are exempt from the size and import limits, not from complexity. To get under a limit:
+Tests are exempt from the size and import limits, not from complexity. To get under a limit:
 pull rules out of a component into a pure, tested function; split a component by what it shows; pass an
 options object instead of a fourth parameter; return early instead of nesting; move side effects into an
 XState machine. Never add a pin, raise a limit or loosen a rule to get green: split the code.
 
-Examples and test data in stories, tests and docs use the canvas's sample shop: boards such as
+Examples and test data in tests and docs use the canvas's sample shop: boards such as
 "Lançamento da liquidação de verão" and "Fluxo de devoluções e trocas", with notes like "Política de
 devoluções".

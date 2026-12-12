@@ -1,0 +1,9 @@
+{
+  "name": "@morgan/client",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "description": "What the app asks of Morgan, and an in-memory Morgan for tests and the browser.",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@morgan/protocol": "workspace:*" }
+}
