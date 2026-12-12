@@ -68,6 +68,21 @@ fn client(app: &tauri::AppHandle) -> Result<Arc<AppClient>, String> {
     })))
 }
 
+/// WebKitGTK puts each glyph on a whole pixel under medium or full hinting, which widens and crowds
+/// an unhinted web font like Manrope (titles lose words to the ellipsis, spaces collapse). Slight
+/// hinting keeps the font's own spacing, as macOS does, and leaves the person's other font settings.
+#[cfg(target_os = "linux")]
+fn soften_font_hinting() {
+    use gtk::prelude::ObjectExt;
+    let Some(settings) = gtk::Settings::default() else {
+        return;
+    };
+    let style: Option<String> = settings.property("gtk-xft-hintstyle");
+    if matches!(style.as_deref(), Some("hintmedium" | "hintfull")) {
+        settings.set_property("gtk-xft-hintstyle", "hintslight");
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         // A second launch (a morgan:// link on Linux) focuses this window; deep-link passes the URL on.
@@ -79,6 +94,8 @@ fn main() {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
+            #[cfg(target_os = "linux")]
+            soften_font_hinting();
             #[cfg(any(target_os = "linux", debug_assertions))]
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
