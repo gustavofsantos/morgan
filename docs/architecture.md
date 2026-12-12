@@ -76,7 +76,7 @@ One process owns the database: `morgan daemon`. The app and `morgan mcp` never o
 to the daemon over a unix socket with the same commands and events the cloud will speak over HTTP.
 
 - **One binary:** `morgan` has the subcommands `daemon` and `mcp`. In Morgan.app it sits next to the
-  app executable; the Homebrew cask links it into the PATH. The app calls it by its own path.
+  app executable; the Homebrew formula and the mise plugin link it into the PATH. The app calls it by its own path.
 - **On demand:** a client tries the socket and, when nobody answers, spawns `morgan daemon` and waits.
   A single-instance lock (`flock` on `daemon.lock` beside the socket) keeps one running; the OS frees
   the lock when the daemon dies, and a free lock means a stale socket that can be removed.
@@ -103,9 +103,12 @@ Addresses open the app: `morgan://board/<id>` is registered as a deep link.
 
 ## Packaging
 
-- macOS: `Casks/morgan.rb` (this repository is the tap) installs Morgan.app from the latest release and
-  links the `morgan` inside it. It needs downloadable releases; until then `mise run app:install` builds
-  and installs from a checkout. Opening without a warning needs Apple signing and notarization.
-- Releases: `.github/workflows/release.yml` builds the dmg, .deb and .rpm on a `v*` tag.
+- macOS: Morgan.app is not signed, so it is built on the user's Mac. `tools/install-from-source.sh PREFIX`
+  builds `morgan` and Morgan.app and installs them under PREFIX (on Linux, only `morgan`). Two
+  installers run it: the Homebrew formula in `gustavofsantos/homebrew-tap` (`Formula/morgan.rb`) and the
+  mise plugin at the root of this repository (`metadata.lua`, `hooks/`). `cargo install ... morgan-cli`
+  installs only `morgan`. From a checkout, `mise run app:install` does the same. Opening a downloaded app
+  without a warning would need Apple signing and notarization.
+- Releases: `.github/workflows/release.yml` builds the .deb and .rpm on a `v*` tag.
   How versions are numbered and a release is cut: "Versions and releases" in `AGENTS.md`.
 - Linux: `.deb` and `.rpm` from Tauri, each with the app and `morgan` in `/usr/bin`.

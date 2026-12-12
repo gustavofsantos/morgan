@@ -108,14 +108,17 @@ Which part of the app version to raise (before 1.0; 1.0 is the owner's call):
 - **patch** (`0.2.1`): fixes only.
 - **minor** (`0.3.0`): any new feature, or any release that carries a protocol, schema or export bump.
 
-To release, only when the owner asks for it (a tag publishes public installers and moves the Homebrew
-cask's `latest`; the standing permission to commit and push covers `develop`, not tags):
+To release, only when the owner asks for it (a tag publishes the Linux installers and the version that
+Homebrew, mise and cargo build; the standing permission to commit and push covers `develop`, not tags):
 
 1. On `develop`: `mise run version x.y.z`, `mise run check`, commit `chore(release): vx.y.z`, push, CI green.
 2. Fast-forward `main` to it: `git push origin develop:main` (`main` only ever moves forward to `develop`).
 3. Tag that commit and push the tag: `git tag vx.y.z && git push origin vx.y.z`.
-   `.github/workflows/release.yml` refuses a tag that differs from `Cargo.toml`, builds the dmg, .deb and .rpm,
+   `.github/workflows/release.yml` refuses a tag that differs from `Cargo.toml`, builds the .deb and .rpm,
    and publishes the GitHub release with notes generated from the commits. No CHANGELOG file.
+4. In `gustavofsantos/homebrew-tap`, point `Formula/morgan.rb` at the release: its `url` line takes the
+   tag and the full commit sha (`url "https://github.com/gustavofsantos/morgan.git", tag: "vx.y.z",
+   revision: "<sha>"`). mise and cargo find the tag on their own.
 
 `morgan-v1` is the old v1 tag, not a release. Before 0.2.0 nothing was tagged; check `git tag -l 'v*'` and
 `gh release list` to see where releases stand.

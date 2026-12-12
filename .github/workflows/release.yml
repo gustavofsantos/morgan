@@ -1,7 +1,9 @@
 name: Release
 
-# A tag v<version> builds the installers and publishes them as a GitHub release.
+# A tag v<version> builds the Linux installers and publishes them as a GitHub release.
 # Run by hand (workflow_dispatch), it only builds them and keeps them as workflow artifacts.
+# No macOS build: Morgan.app is not signed, so the Homebrew formula and the mise plugin build it on
+# the user's Mac (tools/install-from-source.sh).
 on:
   push:
     tags: ["v*"]
@@ -16,13 +18,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-14, bundles: "app,dmg" }
           - { os: ubuntu-24.04, bundles: "deb,rpm" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Install Tauri system dependencies
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential file rpm libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
@@ -41,11 +41,10 @@ jobs:
           cargo build --release --locked -p morgan-cli
           cp target/release/morgan "shells/tauri/binaries/morgan-$(rustc -vV | sed -n 's/^host: //p')"
       - run: pnpm --filter @morgan/shell-tauri tauri build --bundles ${{ matrix.bundles }}
-      # Stable names, so releases/latest/download/<name> always resolves (Casks/morgan.rb).
+      # Stable names, so releases/latest/download/<name> always resolves.
       - name: Collect the installers
         run: |
           mkdir out
-          for f in target/release/bundle/dmg/*.dmg; do [ -e "$f" ] && cp "$f" out/Morgan_aarch64.dmg; done
           for f in target/release/bundle/deb/*.deb; do [ -e "$f" ] && cp "$f" out/morgan_amd64.deb; done
           for f in target/release/bundle/rpm/*.rpm; do [ -e "$f" ] && cp "$f" out/morgan_x86_64.rpm; done
           ls -l out
