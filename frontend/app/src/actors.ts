@@ -2,6 +2,8 @@ import type { Morgan, MorganClient } from '@morgan/client'
 import type { Layout } from '@morgan/protocol'
 import { fromCallback, fromPromise } from 'xstate'
 
+import type { SendInput } from './inputs'
+
 /** What the app hears from Morgan, turned into machine events. */
 export type Heard =
   | { type: 'changed'; boards: string[] }
@@ -37,11 +39,12 @@ export const renameBoard = fromPromise(({ input }: { input: { morgan: Morgan; id
   input.morgan.renameBoard(input.id, input.title))
 
 /** Sends a note to a taskboard, making the taskboard first when none was chosen; all of it is one Desfazer. */
-export const sendNote = fromPromise(async ({ input }: { input: { morgan: Morgan; note: string; board: string | null } }) => {
+export const sendNote = fromPromise(async ({ input }: { input: SendInput }) => {
   const made = input.board == null ? await input.morgan.createBoard('', 'taskboard') : null
   const board = input.board ?? made?.value.id ?? ''
   const sent = await input.morgan.sendNote(input.note, board)
-  return { board, changes: [...(made == null ? [] : [made.change.id]), sent.change.id] }
+  const changes = [...(made == null ? [] : [made.change.id]), sent.change.id]
+  return { board, from: input.from, title: made == null ? input.title : null, changes }
 })
 
 /** One change is an Undo; an agent's whole work goes back as one Revert. */

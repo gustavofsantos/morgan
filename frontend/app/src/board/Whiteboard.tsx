@@ -85,6 +85,7 @@ function pointer(actor: WhiteboardActor) {
 
 /** The whiteboard: an endless dotted wall of notes and lines, moved and zoomed by its camera. */
 const NONE: ReadonlySet<string> = new Set()
+const NO_BOARDS: Board[] = []
 
 /** `agentNotes`: notes an agent is writing now, marked "Agente editando". */
 interface Props {
@@ -96,7 +97,7 @@ interface Props {
   onSend?: (note: string, board: string | null) => void
 }
 
-export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = [], onSend }: Props) {
+export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_BOARDS, onSend }: Props) {
   const ctx = useSelector(actor, (state) => state.context)
   const { measure, viewport, onType, onFinish } = useHandlers(actor)
   const { camera, draft, gesture } = ctx

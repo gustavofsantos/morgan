@@ -1,4 +1,6 @@
 import { savedCamera } from './board/machine'
+import type { Morgan } from '@morgan/client'
+
 import type { AppContext, AppEvent } from './appTypes'
 
 /** What the app's actors start with. */
@@ -34,3 +36,21 @@ export const renameInput = ({ context, event }: Args) => ({
 export const copyInput = ({ context, event }: Args) => (event.type === 'copyText'
   ? { morgan: context.morgan, text: event.text, done: event.done }
   : { morgan: context.morgan, text: context.current?.board.address ?? '', done: 'Endereço copiado' })
+
+export interface SendInput { morgan: Morgan; note: string; board: string | null; from: string; title: string }
+
+/** Sending a note: where it goes, and the whiteboard it leaves. */
+export const sendInput = ({ context, event }: Args): SendInput => {
+  const to = event.type === 'sendNote' ? event : { note: '', board: null }
+  const title = context.boards.find((board) => board.id === to.board)?.title ?? ''
+  return { morgan: context.morgan, note: to.note, board: to.board, from: context.boardId ?? '', title }
+}
+
+/** What a sent note leads to: its taskboard opens, with Desfazer and the way back; a new taskboard asks for its name. */
+export function arrive(sent: { board: string; from: string; title: string | null; changes: string[] }): AppEvent[] {
+  const toast: AppEvent = {
+    type: 'toast', text: `Nota movida para ${sent.title ?? 'um taskboard novo'}`, changes: sent.changes,
+    open: { board: sent.from, label: 'Ver no whiteboard' },
+  }
+  return [{ type: 'open', id: sent.board }, toast, ...(sent.title == null ? [{ type: 'editTitle' } as const] : [])]
+}

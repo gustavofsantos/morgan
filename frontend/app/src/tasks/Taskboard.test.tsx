@@ -191,31 +191,32 @@ describe('Enviar para taskboard', () => {
     return { client, ideas }
   }
 
-  it('moves the note to Talvez of the chosen taskboard, and Desfazer brings it back', async () => {
+  it('moves the note to Talvez of the chosen taskboard and opens it there', async () => {
     const { client, ideas } = await selected()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Tarefas' }))
-    expect(await screen.findByText('Nota movida')).toBeTruthy()
-    await waitFor(() => expect(screen.queryByText('Testar o tema escuro')).toBeNull())
+    expect(await screen.findByText('Nota movida para Tarefas')).toBeTruthy()
+    await waitFor(() => expect(titles('Talvez')).toEqual(['Testar o tema escuro']))
     expect((await content(client, ideas.id)).notes).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
-    expect(await screen.findByText('Testar o tema escuro')).toBeTruthy()
+    await waitFor(() => expect(titles('Talvez')).toEqual([]))
+    expect((await content(client, ideas.id)).notes).toHaveLength(1)
   })
 
-  it('takes you to the card with Ver no taskboard', async () => {
+  it('goes back with Ver no whiteboard', async () => {
     await selected()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Tarefas' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Ver no taskboard' }))
-    await waitFor(() => expect(titles('Talvez')).toEqual(['Testar o tema escuro']))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver no whiteboard' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Renomear o quadro' }).textContent).toBe('Ideias'))
   })
 
   it('makes a new taskboard when asked', async () => {
     const { client } = await selected()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Novo taskboard' }))
-    expect(await screen.findByText('Nota movida')).toBeTruthy()
-    const made = (await boards(client)).filter((board) => board.layout === 'taskboard')
-    expect(made).toHaveLength(2)
+    expect(await screen.findByText('Nota movida para um taskboard novo')).toBeTruthy()
+    expect(await screen.findByLabelText('Nome do quadro')).toBeTruthy()
+    await waitFor(() => expect(titles('Talvez')).toEqual(['Testar o tema escuro']))
+    expect((await boards(client)).filter((board) => board.layout === 'taskboard')).toHaveLength(2)
     fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
-    expect(await screen.findByText('Testar o tema escuro')).toBeTruthy()
     await waitFor(async () => expect((await boards(client)).filter((board) => board.layout === 'taskboard')).toHaveLength(1))
   })
 })

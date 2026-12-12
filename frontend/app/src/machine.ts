@@ -12,7 +12,7 @@ import { TOAST_MS } from './appTypes'
 import { finderMachine } from './finder/machine'
 import { request } from './finder/rows'
 import { followHistory, hotkeys, remember } from './navigation'
-import { copyInput, createInput, renameInput, taskboardInput, whiteboardInput } from './inputs'
+import { arrive, copyInput, createInput, renameInput, sendInput, taskboardInput, whiteboardInput } from './inputs'
 import { taskboardMachine } from './tasks/machine'
 
 export type { AppContext, AppEvent, Toast } from './appTypes'
@@ -161,9 +161,8 @@ export const appMachine = setup({
         sending: {
           invoke: {
             src: 'sendNote',
-            input: ({ context, event }) => ({ morgan: context.morgan, ...(event as Extract<AppEvent, { type: 'sendNote' }>) }),
-            onDone: { target: 'idle', actions: raise(({ event }) => ({ type: 'toast' as const, text: 'Nota movida', changes: event.output.changes,
-              open: { board: event.output.board, label: 'Ver no taskboard' } })) },
+            input: sendInput,
+            onDone: { target: 'idle', actions: enqueueActions(({ event, enqueue }) => { for (const next of arrive(event.output)) enqueue.raise(next) }) },
             onError: { target: 'idle', actions: raise(({ event }) => ({ type: 'toast', text: message(event.error) })) },
           },
         },
