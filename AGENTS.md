@@ -49,6 +49,7 @@ Before every push, run what CI runs: `mise run check` (the tasks are in `mise.to
   (cargo-llvm-cov, 80% lines of production code).
 - Frontend: `pnpm lint` (oxlint, type-aware, with the import boundaries), `pnpm typecheck` (strict `tsc`),
   `pnpm test`, the coverage gate `pnpm coverage` (80% statements/lines/functions, 70% branches), `pnpm build`.
+  CI also runs `pnpm build-storybook`.
 
 Test code is whatever exercises production code: `tests/` dirs and `*_tests.rs` files, never inline
 `mod tests { .. }` (inline tests inflate coverage). UI changes come with tests that drive the app with the
@@ -77,4 +78,21 @@ XState machine. Never add a pin, raise a limit or loosen a rule to get green: sp
 
 Examples and test data in tests and docs use the canvas's sample shop: boards such as
 "Lançamento da liquidação de verão" and "Fluxo de devoluções e trocas", with notes like "Política de
-devoluções".
+devoluções". `createSample()` in `@morgan/client` builds it on the in-memory client; `pnpm web` and
+Storybook open it. Reuse it instead of writing new fixtures.
+
+## Storybook
+
+`pnpm storybook` (or `mise run storybook`) opens every component and screen at http://localhost:6006,
+over a fresh sample shop for each story. Use it to work on a component alone, in the states that are hard to
+reach in the app. How it is built, and how to add a story: `frontend/app/src/stories/Introduction.mdx`
+(the Introdução page).
+
+- Stories live next to their component as `Name.stories.tsx`, titled in one of the sections (Fundamentos,
+  Telas, Whiteboard, Taskboard, Painéis, Peças), story names in Portuguese.
+- A new component, or a new state of one (empty, loading, an agent writing, an error), gets a story.
+  When a state needs a click or typing to reach, give the story a `play` function.
+- Components that take an actor run their real machine under `childOf` (`stories/harness.ts`); floating
+  panels go in `staged(height)` (`stories/Stage.tsx`). Never fake a machine's context by hand.
+- `stories/stories.test.tsx` renders every story and runs its `play` in `pnpm test`, so a broken story fails
+  CI. Stories don't count toward coverage: a component still needs its own tests.

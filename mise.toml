@@ -32,6 +32,10 @@ run = "cargo llvm-cov --locked --ignore-filename-regex '/tests/' --fail-under-li
 description = "The interface in a browser, with an in-memory Morgan (no daemon)"
 run = "pnpm web"
 
+[tasks.storybook]
+description = "Storybook: every component and screen over the sample shop, at http://localhost:6006"
+run = "pnpm storybook"
+
 [tasks.sidecar]
 description = "Build `morgan` and put it where Tauri bundles it (shells/tauri/binaries)"
 run = """

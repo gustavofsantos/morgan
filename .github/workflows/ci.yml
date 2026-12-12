@@ -55,3 +55,4 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm coverage
       - run: pnpm build
+      - run: pnpm build-storybook

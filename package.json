@@ -12,9 +12,14 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
-    "build": "pnpm --filter @morgan/shell-tauri build:web"
+    "build": "pnpm --filter @morgan/shell-tauri build:web",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build -o storybook-static"
   },
   "devDependencies": {
+    "@storybook/addon-a11y": "^11.0.5",
+    "@storybook/addon-docs": "^11.0.5",
+    "@storybook/react-vite": "^11.0.5",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
@@ -24,6 +29,7 @@
     "happy-dom": "^21.0.4",
     "oxlint": "^1.94.0",
     "oxlint-tsgolint": "^7.0.2007",
+    "storybook": "^11.0.5",
     "typescript": "~7.0.2",
     "vite": "^8.3.6",
     "vitest": "^5.1.1"
