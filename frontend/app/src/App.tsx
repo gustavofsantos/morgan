@@ -53,7 +53,8 @@ export function App({ client }: { client: MorganClient }) {
           agentNotes={editingNotes(tracking)} busy={boardId != null && busy.has(boardId)}
           onToggleSidebar={() => send({ type: 'toggleSidebar' })} onEditTitle={() => send({ type: 'editTitle' })}
           onRename={(title) => send({ type: 'rename', title })} onCopyAddress={() => send({ type: 'copyAddress' })}
-          onFind={() => send({ type: 'find' })} onOpenBoard={(id) => send({ type: 'open', id })} />
+          onFind={() => send({ type: 'find' })} onOpenBoard={(id) => send({ type: 'open', id })}
+          onSendNote={(note, board) => send({ type: 'sendNote', note, board })} />
       ) : (
         <Home boards={boards} loaded={loaded} wide={!sidebar} busy={busy}
           onOpen={(id) => send({ type: 'open', id })} onRemove={(id) => send({ type: 'remove', id })} />
@@ -64,7 +65,7 @@ export function App({ client }: { client: MorganClient }) {
         <Connect onClose={() => send({ type: 'closeConnect' })}
           onCopy={(text) => send({ type: 'copyText', text, done: 'Comando copiado' })} />
       ) : null}
-      <Toast toast={toast} onUndo={() => send({ type: 'undo' })} />
+      <Toast toast={toast} onUndo={() => send({ type: 'undo' })} onOpen={(id) => send({ type: 'open', id })} />
     </div>
   )
 }

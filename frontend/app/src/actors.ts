@@ -36,6 +36,14 @@ export const archiveBoard = fromPromise(({ input }: { input: { morgan: Morgan; i
 export const renameBoard = fromPromise(({ input }: { input: { morgan: Morgan; id: string; title: string } }) =>
   input.morgan.renameBoard(input.id, input.title))
 
+/** Sends a note to a taskboard, making the taskboard first when none was chosen; all of it is one Desfazer. */
+export const sendNote = fromPromise(async ({ input }: { input: { morgan: Morgan; note: string; board: string | null } }) => {
+  const made = input.board == null ? await input.morgan.createBoard('', 'taskboard') : null
+  const board = input.board ?? made?.value.id ?? ''
+  const sent = await input.morgan.sendNote(input.note, board)
+  return { board, changes: [...(made == null ? [] : [made.change.id]), sent.change.id] }
+})
+
 /** One change is an Undo; an agent's whole work goes back as one Revert. */
 export const undoChange = fromPromise(({ input }: { input: { morgan: Morgan; changes: string[] } }) =>
   (input.changes.length === 1 ? input.morgan.undo(input.changes[0]) : input.morgan.revert(input.changes)))

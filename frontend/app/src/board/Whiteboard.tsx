@@ -1,3 +1,4 @@
+import type { Board } from '@morgan/protocol'
 import { useSelector } from '@xstate/react'
 import { useCallback, useState } from 'react'
 import type { ActorRefFrom } from 'xstate'
@@ -86,9 +87,16 @@ function pointer(actor: WhiteboardActor) {
 const NONE: ReadonlySet<string> = new Set()
 
 /** `agentNotes`: notes an agent is writing now, marked "Agente editando". */
-interface Props { actor: WhiteboardActor; agentNotes?: ReadonlySet<string>; onFind?: () => void }
+interface Props {
+  actor: WhiteboardActor
+  agentNotes?: ReadonlySet<string>
+  onFind?: () => void
+  taskboards?: Board[]
+  /** Sends the selected note to a taskboard (null: a new one). */
+  onSend?: (note: string, board: string | null) => void
+}
 
-export function Whiteboard({ actor, agentNotes = NONE, onFind }: Props) {
+export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = [], onSend }: Props) {
   const ctx = useSelector(actor, (state) => state.context)
   const { measure, viewport, onType, onFinish } = useHandlers(actor)
   const { camera, draft, gesture } = ctx
@@ -114,7 +122,10 @@ export function Whiteboard({ actor, agentNotes = NONE, onFind }: Props) {
       </div>
       {bar == null ? null : (
         <ColorBar at={bar} camera={camera} current={bar.color} canRemove={bar.canRemove}
-          onColor={(color) => actor.send({ type: 'color', color })} onRemove={() => actor.send({ type: 'remove' })} />
+          onColor={(color) => actor.send({ type: 'color', color })} onRemove={() => actor.send({ type: 'remove' })}
+          taskboards={taskboards} onSend={(board) => {
+            if (ctx.selected?.kind === 'note') onSend?.(ctx.selected.id, board)
+          }} />
       )}
       {empty ? <p className="board-hint">Clique duas vezes para escrever uma nota.</p> : null}
       <BoardActions zoom={camera.zoom} onZoomReset={() => actor.send({ type: 'zoomReset' })} onAddNote={() => actor.send({ type: 'addNote' })} onFind={onFind} />

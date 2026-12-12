@@ -24,6 +24,7 @@ interface Props {
   onCopyAddress: () => void
   onFind: () => void
   onOpenBoard: (id: string) => void
+  onSendNote: (note: string, board: string | null) => void
 }
 
 function Title({ title, naming, onEditTitle, onRename }: { title: string } & Pick<Props, 'naming' | 'onEditTitle' | 'onRename'>) {
@@ -54,7 +55,9 @@ function Title({ title, naming, onEditTitle, onRename }: { title: string } & Pic
 function Surface(props: Props & { content: BoardContent }) {
   const { content, whiteboard, taskboard, agentNotes, onFind } = props
   if (content.board.layout === 'whiteboard') {
-    return whiteboard == null ? null : <Whiteboard actor={whiteboard} agentNotes={agentNotes} onFind={onFind} />
+    if (whiteboard == null) return null
+    const taskboards = props.boards.filter((board) => board.layout === 'taskboard')
+    return <Whiteboard actor={whiteboard} agentNotes={agentNotes} onFind={onFind} taskboards={taskboards} onSend={props.onSendNote} />
   }
   if (taskboard == null) return null
   return (

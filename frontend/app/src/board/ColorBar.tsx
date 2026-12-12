@@ -1,4 +1,4 @@
-import type { NoteColor } from '@morgan/protocol'
+import type { Board, NoteColor } from '@morgan/protocol'
 
 import { NOTE_COLORS } from './colors'
 import type { Camera } from './types'
@@ -11,13 +11,32 @@ interface Props {
   canRemove: boolean
   onColor: (color: NoteColor) => void
   onRemove: () => void
+  /** Where "Enviar para taskboard" can take the note; null is a new taskboard. */
+  taskboards: Board[]
+  onSend: (board: string | null) => void
 }
 
 /** Keeps the note's text field focused while a swatch is clicked. */
 const keepFocus = (event: React.MouseEvent) => event.preventDefault()
 
-/** The white pill above the selected note: seven colours and Remover. */
-export function ColorBar({ at, camera, current, canRemove, onColor, onRemove }: Props) {
+/** "Enviar para taskboard": the taskboards, then a new one. The note moves; it is not copied. */
+function SendMenu({ taskboards, onSend }: Pick<Props, 'taskboards' | 'onSend'>) {
+  return (
+    <details className="send-menu">
+      <summary onMouseDown={keepFocus}>Enviar para taskboard</summary>
+      <div className="float send-list" role="menu" aria-label="Enviar para taskboard">
+        {taskboards.map((board) => (
+          <button key={board.id} type="button" role="menuitem" onMouseDown={keepFocus} onClick={() => onSend(board.id)}>{board.title}</button>
+        ))}
+        <button type="button" role="menuitem" className="send-new" onMouseDown={keepFocus} onClick={() => onSend(null)}>Novo taskboard</button>
+      </div>
+    </details>
+  )
+}
+
+/** The white pill above the selected note: seven colours, Enviar para taskboard and Remover. */
+export function ColorBar(props: Props) {
+  const { at, camera, current, canRemove, onColor, onRemove } = props
   const left = at.x * camera.zoom + camera.x
   const top = at.y * camera.zoom + camera.y
   return (
@@ -30,6 +49,7 @@ export function ColorBar({ at, camera, current, canRemove, onColor, onRemove }: 
       {canRemove ? (
         <>
           <span className="bar-divider" />
+          <SendMenu taskboards={props.taskboards} onSend={props.onSend} />
           <button type="button" className="bar-remove" onMouseDown={keepFocus} onClick={onRemove}>Remover</button>
         </>
       ) : null}

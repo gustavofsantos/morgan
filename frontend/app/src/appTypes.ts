@@ -7,8 +7,8 @@ import type { FinderOut } from './finder/machine'
 /** How long a notice, and its Undo, stays on screen. */
 export const TOAST_MS = 8000
 
-/** A notice; `changes` are what its Desfazer takes back, none for a plain notice. */
-export interface Toast { text: string; changes: string[] }
+/** A notice; `changes` are what its Desfazer takes back, none for a plain notice; `open` a board it links to. */
+export interface Toast { text: string; changes: string[]; open?: { board: string; label: string } }
 
 export interface AppContext {
   morgan: Morgan
@@ -50,4 +50,5 @@ export type AppEvent =
   | { type: 'toggleSidebar' }
   | { type: 'refresh' }
   | { type: 'reloadBoard' }
-  | { type: 'toast'; text: string; changes?: string[] }
+  | { type: 'toast'; text: string; changes?: string[]; open?: Toast['open'] }
+  | { type: 'sendNote'; note: string; board: string | null }

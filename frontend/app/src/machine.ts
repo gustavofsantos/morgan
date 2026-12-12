@@ -5,14 +5,14 @@ import { assign, enqueueActions, raise, sendTo, setup } from 'xstate'
 import { agentsMachine } from './agents/machine'
 import { whiteboardMachine } from './board/machine'
 import {
-  archiveBoard, boardId, copyText, createBoard, listBoards, listen, message, openBoard, renameBoard, undoChange,
+  archiveBoard, boardId, copyText, createBoard, listBoards, listen, message, openBoard, renameBoard, sendNote, undoChange,
 } from './actors'
 import type { AppContext, AppEvent } from './appTypes'
 import { TOAST_MS } from './appTypes'
 import { finderMachine } from './finder/machine'
 import { request } from './finder/rows'
 import { followHistory, hotkeys, remember } from './navigation'
-import { taskboardInput, whiteboardInput } from './screens'
+import { copyInput, createInput, renameInput, taskboardInput, whiteboardInput } from './inputs'
 import { taskboardMachine } from './tasks/machine'
 
 export type { AppContext, AppEvent, Toast } from './appTypes'
@@ -37,10 +37,10 @@ export const appMachine = setup({
       if (ask.to === 'board') enqueue.sendTo('whiteboard', ask.event)
       else enqueue.raise(ask.event)
     }),
-    keepToast: assign(({ event }) => (event.type === 'toast' ? { toast: { text: event.text, changes: event.changes ?? [] } } : {})),
+    keepToast: assign(({ event }) => (event.type === 'toast' ? { toast: { text: event.text, changes: event.changes ?? [], open: event.open } } : {})),
     notify: raise((_, params: { text: string }) => ({ type: 'toast' as const, text: params.text })),
   },
-  actors: { listen, listBoards, openBoard, createBoard, archiveBoard, renameBoard, undoChange, copyText, whiteboard: whiteboardMachine,
+  actors: { listen, listBoards, openBoard, createBoard, archiveBoard, renameBoard, sendNote, undoChange, copyText, whiteboard: whiteboardMachine,
     taskboard: taskboardMachine,
     agents: agentsMachine, finder: finderMachine, followHistory, hotkeys },
   guards: {
@@ -155,15 +155,22 @@ export const appMachine = setup({
             undo: 'undoing',
             copyAddress: 'copying',
             copyText: 'copying',
+            sendNote: 'sending',
+          },
+        },
+        sending: {
+          invoke: {
+            src: 'sendNote',
+            input: ({ context, event }) => ({ morgan: context.morgan, ...(event as Extract<AppEvent, { type: 'sendNote' }>) }),
+            onDone: { target: 'idle', actions: raise(({ event }) => ({ type: 'toast' as const, text: 'Nota movida', changes: event.output.changes,
+              open: { board: event.output.board, label: 'Ver no taskboard' } })) },
+            onError: { target: 'idle', actions: raise(({ event }) => ({ type: 'toast', text: message(event.error) })) },
           },
         },
         creating: {
           invoke: {
             src: 'createBoard',
-            input: ({ context, event }) => ({
-              morgan: context.morgan,
-              layout: event.type === 'create' ? event.layout : 'whiteboard',
-            }),
+            input: createInput,
             onDone: {
               target: 'idle',
               actions: [raise(({ event }) => ({ type: 'open', id: event.output.value.id })), raise({ type: 'editTitle' })],
@@ -188,11 +195,7 @@ export const appMachine = setup({
         renaming: {
           invoke: {
             src: 'renameBoard',
-            input: ({ context, event }) => ({
-              morgan: context.morgan,
-              id: context.boardId ?? '',
-              title: event.type === 'rename' ? event.title : '',
-            }),
+            input: renameInput,
             onDone: 'idle',
             onError: { target: 'idle', actions: notify('Não consegui renomear o quadro') },
           },
@@ -208,9 +211,7 @@ export const appMachine = setup({
         copying: {
           invoke: {
             src: 'copyText',
-            input: ({ context, event }) => (event.type === 'copyText'
-              ? { morgan: context.morgan, text: event.text, done: event.done }
-              : { morgan: context.morgan, text: context.current?.board.address ?? '', done: 'Endereço copiado' }),
+            input: copyInput,
             onDone: { target: 'idle', actions: raise(({ event }) => ({ type: 'toast' as const, text: event.output })) },
             onError: { target: 'idle', actions: notify('Não consegui copiar') },
           },
