@@ -81,6 +81,45 @@ Examples and test data in tests and docs use the canvas's sample shop: boards su
 devoluções". `createSample()` in `@morgan/client` builds it on the in-memory client; `pnpm web` and
 Storybook open it. Reuse it instead of writing new fixtures.
 
+## Versions and releases
+
+Morgan ships as one thing, so it has **one version**: `version` under `[workspace.package]` in `Cargo.toml`.
+Every crate inherits it (`version.workspace = true`); crates are never versioned apart and never published.
+The installers take it from Cargo (`tauri.conf.json` has no `version`), `morgan --version` and the MCP
+server info print it (`morgan_protocol::VERSION`). The six `package.json` files mirror it; they are private
+and nothing reads them, but keep them equal. Change it only with `mise run version x.y.z`, which rewrites
+`Cargo.toml`, every `package.json` and `Cargo.lock` together (CI builds with `--locked`).
+
+The version matters at run time: on the hello, a daemon that sees a client of the same protocol and a
+**newer** version answers `Outdated` and steps down for the new one (`welcome()` in
+`crates/daemon/src/connection.rs`). So every release needs a strictly higher version, or an old daemon
+that is still running keeps serving the new app.
+
+Three other numbers move on their own, in the commit that changes what they guard, not at release time:
+
+| Number | Where | Bump when |
+| --- | --- | --- |
+| `PROTOCOL_VERSION` | `crates/protocol/src/lib.rs` | a command, reply or event changes shape; then `mise run protocol` |
+| `SCHEMA_VERSION` | `crates/store-sqlite/src/lib.rs` | the database changes: append one step to `MIGRATIONS`, update `schema.sql` to the end state, never edit an old step |
+| `EXPORT_VERSION` | `crates/protocol/src/wire.rs` | the export file changes shape (and `frontend/client/src/memory.ts` writes the same number) |
+
+Which part of the app version to raise (before 1.0; 1.0 is the owner's call):
+
+- **patch** (`0.2.1`): fixes only.
+- **minor** (`0.3.0`): any new feature, or any release that carries a protocol, schema or export bump.
+
+To release, only when the owner asks for it (a tag publishes public installers and moves the Homebrew
+cask's `latest`; the standing permission to commit and push covers `develop`, not tags):
+
+1. On `develop`: `mise run version x.y.z`, `mise run check`, commit `chore(release): vx.y.z`, push, CI green.
+2. Fast-forward `main` to it: `git push origin develop:main` (`main` only ever moves forward to `develop`).
+3. Tag that commit and push the tag: `git tag vx.y.z && git push origin vx.y.z`.
+   `.github/workflows/release.yml` refuses a tag that differs from `Cargo.toml`, builds the dmg, .deb and .rpm,
+   and publishes the GitHub release with notes generated from the commits. No CHANGELOG file.
+
+`morgan-v1` is the old v1 tag, not a release. Before 0.2.0 nothing was tagged; check `git tag -l 'v*'` and
+`gh release list` to see where releases stand.
+
 ## Storybook
 
 `pnpm storybook` (or `mise run storybook`) opens every component and screen at http://localhost:6006,

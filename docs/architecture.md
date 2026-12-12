@@ -84,8 +84,9 @@ to the daemon over a unix socket with the same commands and events the cloud wil
 - **Folder:** `~/.morgan/` on macOS, `$XDG_RUNTIME_DIR/morgan/` on Linux (`~/.morgan/` as fallback),
   mode 0700. `MORGAN_HOME` overrides it. The database lives in the platform data folder
   (`MORGAN_DATA_DIR` overrides it).
-- **Handshake:** the first line of every connection is a hello with the protocol version and the
-  client kind (`app` or `mcp`). A different version is refused with "Atualize o Morgan".
+- **Handshake:** the first line of every connection is a hello with the protocol version, the build's
+  version and the client kind (`app` or `mcp`). An older client is refused with "Atualize o Morgan"; a
+  newer one gets `Outdated`, and the old daemon steps down so the client spawns its own.
 - **MCP inside the daemon:** an `mcp` connection carries the MCP protocol itself. `morgan mcp` only
   spawns the daemon if needed and copies bytes between stdio and the socket. The client's
   `clientInfo.name` becomes the author of its changes.
@@ -106,4 +107,5 @@ Addresses open the app: `morgan://board/<id>` is registered as a deep link.
   links the `morgan` inside it. It needs downloadable releases; until then `mise run app:install` builds
   and installs from a checkout. Opening without a warning needs Apple signing and notarization.
 - Releases: `.github/workflows/release.yml` builds the dmg, .deb and .rpm on a `v*` tag.
+  How versions are numbered and a release is cut: "Versions and releases" in `AGENTS.md`.
 - Linux: `.deb` and `.rpm` from Tauri, each with the app and `morgan` in `/usr/bin`.

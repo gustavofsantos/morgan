@@ -24,6 +24,21 @@ run = [
   "pnpm coverage",
 ]
 
+[tasks.version]
+description = "Set Morgan's version in Cargo.toml, every package.json and Cargo.lock: mise run version 0.3.0"
+usage = 'arg "<version>" help="The new version, x.y.z, without a v"'
+run = """
+set -e
+v="$usage_version"
+echo "$v" | grep -Eq '^[0-9]+\\.[0-9]+\\.[0-9]+$' || { echo "versão inválida: $v (use x.y.z)"; exit 1; }
+V="$v" perl -0pi -e 's/(\\[workspace\\.package\\]\\nversion = ")[^"]*"/$1$ENV{V}"/' Cargo.toml
+for f in package.json frontend/*/package.json shells/tauri/package.json; do
+  V="$v" perl -0pi -e 's/"version": "[^"]*"/"version": "$ENV{V}"/' "$f"
+done
+cargo update --workspace --quiet
+git diff --stat
+"""
+
 [tasks.coverage-rust]
 description = "Rust line coverage (needs cargo-llvm-cov), 80% minimum"
 run = "cargo llvm-cov --locked --ignore-filename-regex '/tests/' --fail-under-lines 80"
