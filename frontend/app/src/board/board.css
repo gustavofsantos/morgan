@@ -47,6 +47,7 @@
   justify-content: center; color: rgba(43, 43, 43, .5); cursor: nwse-resize; opacity: 0;
 }
 .note:hover .note-resize, .note.selected .note-resize { opacity: 1; }
+.note-resize .icon { color: inherit; }
 
 .color-bar {
   z-index: 3; display: flex; align-items: center; gap: 9px; padding: 8px 14px; border-radius: 999px;
@@ -89,10 +90,10 @@
 /* "Enviar para taskboard" in the colour bar: a list of taskboards under it. */
 .send-menu { position: relative; }
 .send-menu summary {
-  list-style: none; cursor: pointer; font-size: 12.5px; font-weight: 500; padding: 4px 8px; border-radius: 999px; white-space: nowrap;
+  display: flex; align-items: center; gap: 4px; list-style: none; cursor: pointer; font-size: 12.5px; font-weight: 500; padding: 4px 8px; border-radius: 999px; white-space: nowrap;
 }
 .send-menu summary::-webkit-details-marker { display: none; }
-.send-menu summary::after { content: ' ▾'; color: var(--fg-muted); }
+.send-menu summary .icon { color: var(--fg-muted); }
 .send-menu summary:hover, .send-menu[open] summary { background: var(--surface-active); }
 .send-list {
   position: absolute; top: calc(100% + 10px); left: 0; min-width: 200px; border-radius: 14px; padding: 6px;

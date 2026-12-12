@@ -1,6 +1,7 @@
 import type { Note } from '@morgan/protocol'
 import { memo } from 'react'
 
+import { ResizeIcon } from '../ui/icons'
 import { fillOf } from './colors'
 import { GROW_MAX } from './geometry'
 
@@ -57,12 +58,6 @@ function Handles({ id }: { id: string }) {
     </>
   )
 }
-
-const ResizeIcon = () => (
-  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" aria-hidden="true">
-    <path d="M9 3 3 9M9 6 6 9" />
-  </svg>
-)
 
 const AgentBadge = () => <span className="agent-badge"><i aria-hidden="true" />Agente editando</span>
 

@@ -1,5 +1,6 @@
 import type { Board, NoteColor } from '@morgan/protocol'
 
+import { CaretDownIcon } from '../ui/icons'
 import { NOTE_COLORS } from './colors'
 import type { Camera } from './types'
 
@@ -23,7 +24,7 @@ const keepFocus = (event: React.MouseEvent) => event.preventDefault()
 function SendMenu({ taskboards, onSend }: Pick<Props, 'taskboards' | 'onSend'>) {
   return (
     <details className="send-menu">
-      <summary onMouseDown={keepFocus}>Enviar para taskboard</summary>
+      <summary onMouseDown={keepFocus}>Enviar para taskboard<CaretDownIcon /></summary>
       <div className="float send-list" role="menu" aria-label="Enviar para taskboard">
         {taskboards.map((board) => (
           <button key={board.id} type="button" role="menuitem" onMouseDown={keepFocus} onClick={() => onSend(board.id)}>{board.title}</button>
