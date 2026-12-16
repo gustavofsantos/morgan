@@ -1,6 +1,6 @@
 import type { Diagram, Note, NodeType, NoteColor } from '@morgan/protocol'
 
-import type { Point, WhiteboardContext } from './types'
+import type { Camera, Point, WhiteboardContext } from './types'
 
 /** A type a diagram uses: its name, colour and how many members have it. */
 export interface Legend {
@@ -8,6 +8,11 @@ export interface Legend {
   name: string
   color: NoteColor
   count: number
+}
+
+/** Where a point of the wall is on screen: the corner of a panel that floats over it. */
+export function onScreen(at: Point, camera: Camera): { left: number; top: number } {
+  return { left: at.x * camera.zoom + camera.x, top: at.y * camera.zoom + camera.y }
 }
 
 /** A member is stored relative to its frame; on the wall it is where the frame has it. */

@@ -1,3 +1,4 @@
+import { onScreen } from './diagram-state'
 import type { Camera, Point } from './types'
 
 export interface Option { id: string; label: string; on: boolean }
@@ -14,11 +15,6 @@ interface Props {
   cancel: string
   onPick: (id: string) => void
   onCancel: () => void
-}
-
-/** Where a point of the wall is on screen: the corner of a panel that floats over it. */
-export function onScreen(at: Point, camera: Camera): { left: number; top: number } {
-  return { left: at.x * camera.zoom + camera.x, top: at.y * camera.zoom + camera.y }
 }
 
 /** A floating list the person picks from: a type for a member, a target or a connection type. Keys: arrows, Enter, Esc. */

@@ -1,8 +1,8 @@
 import type { Diagram, Note } from '@morgan/protocol'
 
-import { ChoicePanel, onScreen } from './ChoicePanel'
+import { ChoicePanel } from './ChoicePanel'
 import { fillOf } from './colors'
-import { frameOf, legendOf, optionsOf, titleOf, usageOf } from './diagram-state'
+import { frameOf, legendOf, onScreen, optionsOf, titleOf, usageOf } from './diagram-state'
 import { NotationPanel } from './NotationPanel'
 import type { Camera, Choosing, Point, Size, WhiteboardContext, WhiteboardEvent } from './types'
 
