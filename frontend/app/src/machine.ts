@@ -5,7 +5,7 @@ import { assign, enqueueActions, raise, sendTo, setup } from 'xstate'
 import { agentsMachine } from './agents/machine'
 import { whiteboardMachine } from './board/machine'
 import {
-  archiveBoard, boardId, copyText, createBoard, listBoards, listen, message, openBoard, renameBoard, sendNote, undoChange,
+  archiveBoard, askAgain, boardId, copyText, createBoard, listBoards, listen, message, openBoard, renameBoard, sendNote, undoChange,
 } from './actors'
 import type { AppContext, AppEvent } from './appTypes'
 import { TOAST_MS } from './appTypes'
@@ -38,7 +38,7 @@ export const appMachine = setup({
       if (ask.to === 'board') enqueue.sendTo('whiteboard', ask.event)
       else enqueue.raise(ask.event)
     }),
-    keepToast: assign(({ event }) => (event.type === 'toast' ? { toast: { text: event.text, changes: event.changes ?? [], open: event.open } } : {})),
+    keepToast: assign(({ event }) => (event.type === 'toast' ? { toast: { ...event, changes: event.changes ?? [] } } : {})),
     notify: raise((_, params: { text: string }) => ({ type: 'toast' as const, text: params.text })),
   },
   actors: { listen, listBoards, openBoard, createBoard, archiveBoard, renameBoard, sendNote, undoChange, copyText, whiteboard: whiteboardMachine,
@@ -204,8 +204,9 @@ export const appMachine = setup({
         undoing: {
           invoke: {
             src: 'undoChange',
-            input: ({ context }) => ({ morgan: context.morgan, changes: context.toast?.changes ?? [] }),
-            onDone: { target: 'idle', actions: raise({ type: 'dismissToast' }) },
+            input: ({ context }) => ({ morgan: context.morgan, changes: context.toast?.changes ?? [], ...context.toast }),
+            // Items edited since the work: the notice asks again (askAgain), and the second press reverts all of it.
+            onDone: [{ guard: ({ event }) => event.output.conflicts.length > 0, actions: raise(({ context }) => askAgain(context.toast)), target: 'idle' }, { target: 'idle', actions: raise({ type: 'dismissToast' }) }],
             onError: { target: 'idle', actions: raise(({ event }) => ({ type: 'toast', text: message(event.error) })) },
           },
         },

@@ -2,6 +2,7 @@ import type { Morgan, MorganClient } from '@morgan/client'
 import type { Layout } from '@morgan/protocol'
 import { fromCallback, fromPromise } from 'xstate'
 
+import type { Toast } from './appTypes'
 import type { SendInput } from './inputs'
 
 /** What the app hears from Morgan, turned into machine events. */
@@ -48,9 +49,26 @@ export const sendNote = fromPromise(async ({ input }: { input: SendInput }) => {
   return { board, from: input.from, title: made == null ? input.title : null, changes }
 })
 
-/** One change is an Undo; an agent's whole work goes back as one Revert. */
-export const undoChange = fromPromise(({ input }: { input: { morgan: Morgan; changes: string[] } }) =>
-  (input.changes.length === 1 ? input.morgan.undo(input.changes[0]) : input.morgan.revert(input.changes)))
+export interface UndoInput { morgan: Morgan; changes: string[]; revert?: boolean; confirm?: boolean }
+
+/** The notice that asks again, when items were edited since an agent's work. */
+export const askAgain = (toast: Toast | null) => ({
+  type: 'toast' as const, text: 'Algumas notas foram editadas depois. Reverter mesmo assim?', changes: toast?.changes ?? [], revert: true, confirm: true,
+})
+
+/**
+ * One change is an Undo; an agent's whole work goes back as one Revert. A Reverter first asks the daemon which
+ * of the items were edited after the work: if any were, nothing is undone and they are returned for the notice.
+ */
+export const undoChange = fromPromise(async ({ input }: { input: UndoInput }): Promise<{ conflicts: string[] }> => {
+  if (input.revert === true && input.confirm !== true) {
+    const conflicts = await input.morgan.changeConflicts(input.changes)
+    if (conflicts.length > 0) return { conflicts }
+  }
+  if (input.changes.length === 1) await input.morgan.undo(input.changes[0])
+  else await input.morgan.revert(input.changes)
+  return { conflicts: [] }
+})
 
 /** Copies, and answers with the notice to show. */
 export const copyText = fromPromise(async ({ input }: { input: { morgan: Morgan; text: string; done: string } }) => {

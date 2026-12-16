@@ -18,7 +18,7 @@ const hear = fromCallback<{ type: 'noop' }, { client: MorganClient }, Heard>(({ 
 const listWorks = fromPromise(({ input }: { input: { morgan: Morgan } }) => input.morgan.listWorks())
 
 /** What the app asks of its parent when a work ends: the banner with its Undo. */
-export interface WorkDone { type: 'toast'; text: string; changes: string[] }
+export interface WorkDone { type: 'toast'; text: string; changes: string[]; revert: true }
 
 /** Follows the agents' works: what they are writing now, and the banner when one ends. */
 export const agentsMachine = setup({
@@ -33,7 +33,7 @@ export const agentsMachine = setup({
       if (event.type !== 'work') return
       const tracked = context.tracking[event.work.id]
       const text = tracked == null ? null : summary(tracked)
-      if (tracked != null && text != null) enqueue.sendParent({ type: 'toast', text, changes: tracked.changes } satisfies WorkDone)
+      if (tracked != null && text != null) enqueue.sendParent({ type: 'toast', text, changes: tracked.changes, revert: true } satisfies WorkDone)
       enqueue.assign({ tracking: ended(context.tracking, event.work.id) })
     }),
   },

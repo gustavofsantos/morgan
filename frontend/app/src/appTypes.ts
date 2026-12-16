@@ -7,8 +7,12 @@ import type { FinderOut } from './finder/machine'
 /** How long a notice, and its Undo, stays on screen. */
 export const TOAST_MS = 8000
 
-/** A notice; `changes` are what its Desfazer takes back, none for a plain notice; `open` a board it links to. */
-export interface Toast { text: string; changes: string[]; open?: { board: string; label: string } }
+/**
+ * A notice; `changes` are what its Desfazer takes back, none for a plain notice; `open` a board it links to.
+ * `revert`: the changes are an agent's, so a Desfazer first checks for items edited since. `confirm`: they were,
+ * and the button says Reverter mesmo assim.
+ */
+export interface Toast { text: string; changes: string[]; open?: { board: string; label: string }; revert?: boolean; confirm?: boolean }
 
 export interface AppContext {
   morgan: Morgan
@@ -54,5 +58,5 @@ export type AppEvent =
   | { type: 'toggleSidebar' }
   | { type: 'refresh' }
   | { type: 'reloadBoard' }
-  | { type: 'toast'; text: string; changes?: string[]; open?: Toast['open'] }
+  | { type: 'toast'; text: string; changes?: string[]; open?: Toast['open']; revert?: boolean; confirm?: boolean }
   | { type: 'sendNote'; note: string; board: string | null }
