@@ -6,7 +6,7 @@ import type { CardWrite, TaskboardContext, TaskboardEvent } from './types'
 
 const EVENTS: TaskboardEvent['type'][] = [
   'content', 'compose', 'save', 'composeColor', 'cancelCompose', 'openCard', 'closeCard', 'color', 'moveTo', 'remove',
-  'nameColumn', 'rename', 'cancelName', 'toggleLater', 'drag', 'drop', 'dragEnd',
+  'nameColumn', 'rename', 'cancelName', 'toggleLater', 'drag', 'dragOver', 'drop', 'dragEnd',
 ]
 
 export interface TaskboardInput { morgan: Morgan; boardId: string; focus?: string | null }
@@ -47,6 +47,8 @@ export const taskboardMachine = setup({
     naming: null,
     unfolded: false,
     dragging: null,
+    over: null,
+    offset: { x: 0, y: 0 },
     queue: [],
     focus: input.focus ?? null,
   }),

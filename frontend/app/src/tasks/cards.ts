@@ -2,6 +2,8 @@ import type { RefObject } from 'react'
 import { between } from '@morgan/client'
 import type { Board, Column, Note, NotePatch } from '@morgan/protocol'
 
+import type { Over } from './types'
+
 /** Edits sent but not yet confirmed; null hides a removed card. */
 export type Pending = Record<string, (NotePatch & Pick<Partial<Note>, 'column' | 'order'>) | null>
 
@@ -35,6 +37,30 @@ export function orderAt(cards: Note[], where: { column: string; moving: string; 
     .toSorted()
   const at = Math.min(where.index, keys.length)
   return between(keys[at - 1] ?? null, keys[at] ?? null)
+}
+
+/** The cards of `column`, top first. */
+const inColumn = (cards: Note[], column: string) => cards.filter((card) => card.column === column).toSorted(byOrder)
+
+/**
+ * Where a card let go at `over` goes, counted among the other cards of that column; null when that is
+ * where it already is, so letting go in place writes nothing.
+ */
+export function dropIndex(cards: Note[], over: Over, moving: Note): number | null {
+  const column = inColumn(cards, over.column)
+  const others = column.filter((card) => card.id !== moving.id)
+  const at = others.findIndex((card) => card.id === over.card)
+  const index = at < 0 ? others.length : at + (over.after ? 1 : 0)
+  const now = column.findIndex((card) => card.id === moving.id)
+  return now === index ? null : index
+}
+
+/** Where the line that shows the landing place sits in a lane: next to the card it names, or after the last shown card. */
+export function markIn(cards: Note[], over: Over | null, dragging: string | null): { card: string; after: boolean } | null {
+  if (over == null || dragging == null) return null
+  if (over.card != null) return { card: over.card, after: over.after }
+  const last = cards.filter((card) => card.id !== dragging).at(-1)
+  return last == null ? null : { card: last.id, after: true }
 }
 
 /** A card shows its first line as the title and the next lines under it. */

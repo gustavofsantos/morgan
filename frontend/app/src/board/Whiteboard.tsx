@@ -12,6 +12,7 @@ import { Guides } from './Guides'
 import { Lines } from './Lines'
 import { NoteView } from './NoteView'
 import { pointer, useHandlers } from './handlers'
+import { useNoteMenu } from '../ui/NoteMenu'
 import type { WhiteboardActor } from './handlers'
 
 export type { WhiteboardActor } from './handlers'
@@ -50,9 +51,12 @@ interface Props {
   onSend?: (note: string, board: string | null) => void
   /** The stacks of addenda under the notes. */
   addenda?: AddendaActor
+  /** Copies a note's address, from the menu a right-click opens on it. */
+  onCopy?: (address: string) => void
 }
 
-export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_BOARDS, onSend, addenda }: Props) {
+export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_BOARDS, onSend, addenda, onCopy }: Props) {
+  const { onContextMenu, menu } = useNoteMenu(onCopy)
   const ctx = useSelector(actor, (state) => state.context)
   const { measure, viewport, onType, onFinish } = useHandlers(actor)
   const { camera, draft, gesture } = ctx
@@ -61,7 +65,7 @@ export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_B
   const empty = Object.keys(ctx.notes).length === 0 && draft == null
   const cursor = gesture?.kind === 'pan' ? 'panning' : spaceCursor(ctx.space)
   return (
-    <div ref={viewport} className={`board ${cursor}`} {...pointer(actor)} style={{
+    <div ref={viewport} className={`board ${cursor}`} {...pointer(actor)} onContextMenu={onContextMenu} style={{
       backgroundPosition: `${camera.x}px ${camera.y}px`, backgroundSize: `${gridSize(camera.zoom)}px ${gridSize(camera.zoom)}px`,
     }}>
       <div className="board-world" style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }}>
@@ -94,6 +98,7 @@ export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_B
       {empty ? <p className="board-hint">Clique duas vezes para escrever uma nota.</p> : null}
       <BoardActions zoom={camera.zoom} onZoomReset={() => actor.send({ type: 'zoomReset' })} onAddNote={() => actor.send({ type: 'addNote' })}
         onAddDiagram={() => actor.send({ type: 'startDiagram' })} onFind={onFind} />
+      {menu}
     </div>
   )
 }

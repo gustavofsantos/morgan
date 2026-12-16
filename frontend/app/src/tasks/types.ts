@@ -11,6 +11,9 @@ export type CardWrite =
   | { op: 'archive'; id: string }
   | { op: 'rename'; column: string; name: string }
 
+/** A place in a column: before or after the card under the pointer, or the column's end when `card` is null. */
+export interface Over { column: string; card: string | null; after: boolean }
+
 export interface TaskboardContext {
   morgan: Morgan
   boardId: string
@@ -31,6 +34,10 @@ export interface TaskboardContext {
   unfolded: boolean
   /** The card being dragged. */
   dragging: string | null
+  /** Where the dragged card would land if let go now; null over no column. */
+  over: Over | null
+  /** How far the dragged card has travelled from where it was pressed. */
+  offset: { x: number; y: number }
   queue: CardWrite[]
   /** A card to open once the content has it, from a search. */
   focus: string | null
@@ -52,5 +59,6 @@ export type TaskboardEvent =
   | { type: 'cancelName' }
   | { type: 'toggleLater' }
   | { type: 'drag'; id: string }
-  | { type: 'drop'; column: string; index: number }
+  | { type: 'dragOver'; over: Over | null; offset: { x: number; y: number } }
+  | { type: 'drop' }
   | { type: 'dragEnd' }

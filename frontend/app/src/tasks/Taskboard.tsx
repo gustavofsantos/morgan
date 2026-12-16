@@ -4,6 +4,7 @@ import type { ActorRefFrom } from 'xstate'
 
 import type { AddendaActor } from '../addenda/machine'
 import { SearchIcon } from '../ui/icons'
+import { useNoteMenu } from '../ui/NoteMenu'
 import { CardSheet } from './CardSheet'
 import { lanes, shown } from './cards'
 import { Column } from './Column'
@@ -24,10 +25,13 @@ interface Props {
   onOpenBoard: (board: string) => void
   /** The stacks of addenda under the cards. */
   addenda?: AddendaActor
+  /** Copies a card's address, from the menu a right-click opens on it. */
+  onCopy?: (address: string) => void
 }
 
 /** The taskboard: Talvez, Fazendo, Feito and Depois, side by side; a card is a note in a column. */
-export function Taskboard({ actor, boards, sidebar, agentNotes = NONE, onFind, onOpenBoard, addenda }: Props) {
+export function Taskboard({ actor, boards, sidebar, agentNotes = NONE, onFind, onOpenBoard, addenda, onCopy }: Props) {
+  const { onContextMenu, menu } = useNoteMenu(onCopy)
   const ctx = useSelector(actor, (state) => state.context)
   const cards = shown(ctx.notes, ctx.pending)
   const open = cards.find((card) => card.id === ctx.open)
@@ -35,12 +39,12 @@ export function Taskboard({ actor, boards, sidebar, agentNotes = NONE, onFind, o
   const origins = new Map(boards.map((board) => [board.id, board.title]))
   const composer = { color: ctx.draftColor, chained: ctx.chained }
   return (
-    <div className={sidebar ? 'taskboard' : 'taskboard wide'}>
+    <div className={sidebar ? 'taskboard' : 'taskboard wide'} onContextMenu={onContextMenu}>
       <div className="columns">
         {lanes(ctx.board, cards).map((lane, at) => (
           <Column key={lane.column.id} lane={lane} composer={ctx.composing === lane.column.id ? composer : null}
             hint={at === 0 && cards.length === 0} origins={origins}
-            naming={ctx.naming === lane.column.id} unfolded={ctx.unfolded} dragging={ctx.dragging}
+            naming={ctx.naming === lane.column.id} unfolded={ctx.unfolded} dragging={ctx.dragging} drag={ctx}
             agentNotes={agentNotes} send={actor.send} addenda={addenda} />
         ))}
       </div>
@@ -51,6 +55,7 @@ export function Taskboard({ actor, boards, sidebar, agentNotes = NONE, onFind, o
       {open != null && ctx.board != null ? (
         <CardSheet key={open.id} card={open} board={ctx.board} origin={origin} send={actor.send} onOrigin={onOpenBoard} addenda={addenda} />
       ) : null}
+      {menu}
     </div>
   )
 }

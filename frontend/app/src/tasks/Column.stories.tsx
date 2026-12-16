@@ -47,7 +47,7 @@ const meta = {
     return (
       <div style={{ padding: 24 }}>
         <Column {...args} lane={shown} composer={composing ? { color, chained } : null} origins={new Map([[sample.summer.id, sample.summer.title]])}
-          dragging={null} agentNotes={agentNotes} />
+          dragging={null} drag={{ over: null, offset: { x: 0, y: 0 } }} agentNotes={agentNotes} />
       </div>
     )
   },

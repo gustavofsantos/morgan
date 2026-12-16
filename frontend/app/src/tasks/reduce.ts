@@ -1,6 +1,6 @@
 import type { Note } from '@morgan/protocol'
 
-import { orderAt, shown } from './cards'
+import { dropIndex, orderAt, shown } from './cards'
 import type { CardWrite, TaskboardContext, TaskboardEvent } from './types'
 
 type Ctx = TaskboardContext
@@ -56,6 +56,17 @@ function moveTo(ctx: Ctx, where: { id: string; column: string; index: number }):
   }
 }
 
+/** Letting go: the card goes where the line shows; outside a column, or where it was, nothing changes. */
+function drop(ctx: Ctx): Change {
+  const stop = { dragging: null, over: null }
+  const card = ctx.dragging == null ? undefined : ctx.notes[ctx.dragging]
+  if (card == null || ctx.over == null) return stop
+  const cards = shown(ctx.notes, ctx.pending)
+  const index = dropIndex(cards, ctx.over, cards.find((known) => known.id === card.id) ?? card)
+  if (index == null) return stop
+  return { ...moveTo(ctx, { id: card.id, column: ctx.over.column, index }), over: null }
+}
+
 function remove(ctx: Ctx): Change {
   if (ctx.open == null) return {}
   return { open: null, pending: { ...ctx.pending, [ctx.open]: null }, ...queued(ctx, { op: 'archive', id: ctx.open }) }
@@ -89,9 +100,10 @@ const HANDLERS: Handlers = {
   rename: (ctx, event) => rename(ctx, event.name),
   cancelName: () => ({ naming: null }),
   toggleLater: (ctx) => ({ unfolded: !ctx.unfolded }),
-  drag: (_ctx, event) => ({ dragging: event.id }),
-  drop: (ctx, event) => (ctx.dragging == null ? {} : moveTo(ctx, { id: ctx.dragging, column: event.column, index: event.index })),
-  dragEnd: () => ({ dragging: null }),
+  drag: (_ctx, event) => ({ dragging: event.id, over: null, offset: { x: 0, y: 0 } }),
+  dragOver: (ctx, event) => (ctx.dragging == null ? {} : { over: event.over, offset: event.offset }),
+  drop,
+  dragEnd: () => ({ dragging: null, over: null }),
 }
 
 /** Every event but the writes' results is a pure step from one context to the next. */

@@ -133,6 +133,9 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   it: Enter adds, Shift+Enter breaks the line, Esc gives up, an empty strip disappears. When an agent adds
   one, a toast "{agente} adicionou 1 adendo em {título}" has Desfazer, and the bottom sheet gets an
   orange outline until the stack opens; the stack stays closed. Dragging the note carries the stack.
+- **Right-click menu:** a right-click on a note of the whiteboard or a card of the taskboard opens a small
+  menu at the pointer with "Copiar endereço" (its `morgan://note/<id>`, toast "Endereço copiado"); anywhere
+  else, and in a note being written, the system's own menu shows.
 - **Toast:** a white pill at the bottom, next to the menu when it is open.
 - **Empty whiteboard:** "Clique duas vezes para escrever uma nota." in the middle of the wall.
 - **Diagrama:** a frame of 1.5 px `connector` colour and a white half-transparent fill, drawn under the lines and
@@ -167,8 +170,12 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   its source in place,
   then a bar with column, colours and "Excluir"; Esc or clicking outside closes it. Cards show the same
   addenda sheets, with room under the card for them; an open stack sits in the column and pushes the cards
-  below, and "Recolher" gives the room back. Dragging a card to another column carries its addenda and
-  collapses the stack. The open card shows its addenda open under the text, without "Recolher".
+  below, and "Recolher" gives the room back. Dragging a card (with the pointer, not the browser's drag and
+  drop, which the app's WebView keeps for files) starts after 4 px, so a click still opens it: the card
+  follows the pointer, tilted, above the other columns; the column under it gets an accent outline and a
+  3 px accent line shows where it lands, before or after the card under the pointer by its half. Letting go
+  outside a column, where it already was, or pressing Esc leaves it in place and writes nothing. Dragging a
+  card to another column carries its addenda and collapses the stack. The open card shows its addenda open under the text, without "Recolher".
 - **⌘K:** a 640 px translucent panel. When empty: the four boards, notes and cards touched last
   (a board when opened, a note or card when you write it; an agent's writing does not count) and three commands (Novo quadro, Nova nota
   neste quadro, Configurações); `>` lists every command. Otherwise groups Neste quadro, Quadros, Notas and

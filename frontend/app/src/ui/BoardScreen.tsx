@@ -24,6 +24,8 @@ interface Props {
   onEditTitle: () => void
   onRename: (title: string) => void
   onCopyAddress: () => void
+  /** Copies the address of a note or card, from its right-click menu. */
+  onCopyNote: (address: string) => void
   onFind: () => void
   onOpenBoard: (id: string) => void
   onSendNote: (note: string, board: string | null) => void
@@ -59,12 +61,12 @@ function Surface(props: Props & { content: BoardContent }) {
   if (content.board.layout === 'whiteboard') {
     if (whiteboard == null) return null
     const taskboards = props.boards.filter((board) => board.layout === 'taskboard')
-    return <Whiteboard actor={whiteboard} agentNotes={agentNotes} onFind={onFind} taskboards={taskboards} onSend={props.onSendNote} addenda={addenda} />
+    return <Whiteboard actor={whiteboard} agentNotes={agentNotes} onFind={onFind} taskboards={taskboards} onSend={props.onSendNote} addenda={addenda} onCopy={props.onCopyNote} />
   }
   if (taskboard == null) return null
   return (
     <Taskboard actor={taskboard} boards={props.boards} sidebar={props.sidebar} agentNotes={agentNotes}
-      onFind={onFind} onOpenBoard={props.onOpenBoard} addenda={addenda} />
+      onFind={onFind} onOpenBoard={props.onOpenBoard} addenda={addenda} onCopy={props.onCopyNote} />
   )
 }
 

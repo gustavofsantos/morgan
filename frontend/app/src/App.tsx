@@ -56,6 +56,7 @@ export function App({ client }: { client: MorganClient }) {
           agentNotes={editingNotes(tracking)} busy={boardId != null && busy.has(boardId)}
           onToggleSidebar={() => send({ type: 'toggleSidebar' })} onEditTitle={() => send({ type: 'editTitle' })}
           onRename={(title) => send({ type: 'rename', title })} onCopyAddress={() => send({ type: 'copyAddress' })}
+          onCopyNote={(text) => send({ type: 'copyText', text, done: 'Endereço copiado' })}
           onFind={() => send({ type: 'find' })} onOpenBoard={(id) => send({ type: 'open', id })}
           onSendNote={(note, board) => send({ type: 'sendNote', note, board })} />
       ) : (

@@ -34,13 +34,23 @@
 .task {
   position: relative; border: 0; border-radius: 10px; box-shadow: 0 2px 8px rgba(24, 24, 27, .10); padding: 12px 14px;
   display: flex; flex-direction: column; gap: 4px; text-align: left; font: inherit; font-size: 13px; line-height: 1.45;
-  color: var(--note-fg); cursor: grab;
+  color: var(--note-fg); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
 }
 .task b { font-size: 13.5px; overflow-wrap: anywhere; }
 .task-rest {
   white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
 }
-.task.dragging { opacity: .4; }
+/* Dragging: the card follows the pointer, above the other columns; a line shows where it lands. */
+.task-wrap { position: relative; }
+.task-wrap.dragging { z-index: 5; }
+.column:has(.task-wrap.dragging) { position: relative; z-index: 2; }
+.task.dragging { cursor: grabbing; transform: rotate(1.5deg); box-shadow: 0 14px 36px rgba(24, 24, 27, .22); }
+.column.drop-target { outline: 2px solid var(--accent); outline-offset: -2px; }
+.task-wrap.mark-before::before, .task-wrap.mark-after::after {
+  content: ''; position: absolute; left: 6px; right: 6px; height: 3px; border-radius: 2px; background: var(--accent); pointer-events: none;
+}
+.task-wrap.mark-before::before { top: -6.5px; }
+.task-wrap.mark-after::after { bottom: -6.5px; }
 .task .agent-badge { position: static; align-self: flex-start; margin-top: 4px; }
 
 .task-origin { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--fg-body); margin-top: 2px; }
