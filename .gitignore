@@ -12,5 +12,6 @@ coverage/
 .playwright-mcp/
 crates/morgan/
 test-results/
+playwright-report/
 storybook-static/
 /ui/

@@ -11,12 +11,14 @@
     "lint": "oxlint frontend shells/tauri/web",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
+    "e2e": "playwright test",
     "coverage": "vitest run --coverage",
     "build": "pnpm --filter @morgan/shell-tauri build:web",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build -o storybook-static"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@storybook/addon-a11y": "^11.0.5",
     "@storybook/addon-docs": "^11.0.5",
     "@storybook/react-vite": "^11.0.5",
