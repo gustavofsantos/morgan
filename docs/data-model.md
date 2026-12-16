@@ -7,9 +7,9 @@ One SQLite file per workspace, created by one initial migration. Locally there i
 
 - **Board** (quadro): `id`, `title`, `layout` (`whiteboard` or `taskboard`, fixed at creation),
   `columns` (taskboard only: id and name of each column), `created_at`, `opened_at`, `archived_at`.
-- **Note** (nota): `text` (plain text), `color` (one of 7), `author` (`person` or the agent's name),
-  `x`, `y`, `w`, `h`, `z` (`h` is the least height: a note grows with its text up to 320 px, then
-  scrolls; new notes are 260 × 64); on a taskboard also `column`, `order` (fractional index) and
+- **Note** (nota): `text` (plain text, drawn as Markdown by the app), `color` (one of 7), `author` (`person`
+  or the agent's name), `x`, `y`, `w`, `h`, `z` (`h` is the least height: a note grows with its text up to
+  320 px, 560 px when it holds a ```mermaid block, then scrolls; new notes are 260 × 64); on a taskboard also `column`, `order` (fractional index) and
   `origin_board_id`. `archived_at`.
 - **Diagram** (diagrama): a frame on a board: `id`, `board_id`, `title`, `purpose`, `x`, `y`, `w`, `h` (at
   least 320 × 200; it grows when a member enters or nears its edge with a 40 px margin, and never shrinks by

@@ -1,5 +1,6 @@
 import type { Board, Layout, Note, NoteHit, RecentNote, SearchResults } from '@morgan/protocol'
 
+import { plainLines, plainTitle } from '../markdown/plain'
 import { ago } from '../ui/time'
 
 /** What choosing a row does. */
@@ -111,9 +112,13 @@ const boardRow = (board: Board, query: string[], detail: string): Row => ({
 
 const piece = (text: string) => (text.length > SNIPPET ? `${text.slice(0, SNIPPET).trimEnd()}…` : text)
 
-/** A note reads as its first line, then a piece of the rest: the line that matched, when one did. */
+/**
+ * A note reads as its first line, then a piece of the rest: the line that matched, when one did. Without
+ * Markdown marks, and without the source of its diagrams and equations: the search finds them, the row
+ * shows the words.
+ */
 export function noteTitle(note: Pick<Note, 'text'>, query: string[] = []): string {
-  const [first, ...rest] = note.text.trim().split('\n')
+  const [first = '', ...rest] = plainLines(note.text.trim()).filter((line) => line.trim() !== '')
   const lines = rest.map((line) => line.replaceAll(/\s+/g, ' ').trim()).filter((line) => line !== '')
   if (lines.length === 0) return first
   const hit = marks(first, query).length > 0 ? undefined : lines.find((line) => marks(line, query).length > 0)
@@ -143,7 +148,7 @@ const touched = (board: Board) => Math.max(board.openedAt ?? 0, board.createdAt)
 
 /** A recent note reads by its first line alone, and always says where it is. */
 const recentRow = (recent: RecentNote, boards: Board[]): Row =>
-  ({ ...noteRow(recent, [], { boards, here: { board: null } }), title: recent.note.text.trim().split('\n')[0] })
+  ({ ...noteRow(recent, [], { boards, here: { board: null } }), title: plainTitle(recent.note.text) })
 
 /** With nothing typed: what was touched last (boards, notes and cards) and three commands. */
 function empty({ boards, here, recents }: Place): Found {

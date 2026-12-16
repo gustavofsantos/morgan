@@ -62,7 +62,7 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   notes `0 2px 8px rgba(24,24,27,.10)`; selected note `0 0 0 2px accent, 0 6px 18px rgba(24,24,27,.14)`.
 - **Acrylic:** floating pills and taskboard columns are white at 80% with a backdrop blur.
 - **Type:** Manrope (400, 500, 600) for the interface and JetBrains Mono for zoom, key caps and code, both
-  bundled. Note text 13 px / 1.5, its first line 14 px at 600. Styles use only `var(--sans)` and `var(--mono)`;
+  bundled. Note text 13 px / 1.5, its first line 14 px at 600; code in a note 12 px `var(--mono)`. Styles use only `var(--sans)` and `var(--mono)`;
   `--font-text` and `--font-mono` on `<html>` override them, which is what a font choice in Configurações sets.
   On Linux the app window asks WebKitGTK for slight hinting when the desktop says medium or full: stronger
   hinting snaps Manrope's glyphs to whole pixels, which crowds the letters and widens titles.
@@ -92,18 +92,32 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   hover or focus.
 - **Nota:** double-click on the empty wall creates one where you clicked; "+ Nota" creates one in the
   middle of the visible area without covering another. It opens in edit mode with the colour bar above.
-  Width 260 px; it grows with its text up to 320 px high, then scrolls. Dragging the corner resizes it,
+  Width 260 px; it grows with its text up to 320 px high (560 px when it holds a diagram), then scrolls. Dragging the corner resizes it,
   and each side snaps to the width or height of a note near the screen (nearest first) or to a new note's
   260 × 64 when it comes within 8 screen px; an `accent` measure over the matching sides of both notes
   shows what it matched. Holding Alt/Option while dragging resizes freely. Esc, ⌘Enter or clicking outside ends editing, and the text is saved then; an empty note
   disappears. Enter adds a line break. A note with several lines shows its first line in bold and
-  6 px between lines (display only, the text stays plain); it keeps that height while it is edited, though
-  the text inside the field is evenly spaced. Enter on a selected note edits it; Delete removes it with Desfazer.
+  6 px between lines; it keeps that height while it is edited, though the text inside the field is evenly
+  spaced. Enter on a selected note edits it; Delete removes it with Desfazer.
+- **Markdown na nota:** the text is stored plain and drawn as Markdown (CommonMark and GFM): bold, italics,
+  strikethrough, inline code, lists, checklists (drawn, not clickable), quotes, tables, code blocks in
+  `var(--mono)` without syntax colours. Headings read as bold lines and a `#` before the first line changes
+  nothing; every line stays its own line and blank lines keep their room, so a note written before reads the
+  same. HTML shows as written. Links: http(s) open in the system browser, shown without the scheme when bare;
+  `morgan://` goes to the item in Morgan, and a bare address shows the item's title; other schemes are text.
+  A ```mermaid block is a diagram in the note's colours, fitted to the note's width; hovering it shows
+  "Ampliar", a panel over the app with the diagram at full size ("{título}", "Mermaid · {tipo}", the zoom,
+  Fechar), dragging to move, ⌘ + wheel to zoom and Esc to close. A ```math block is a displayed equation
+  (KaTeX); there is no math outside the block, and a `$` is just text. Until KaTeX or Mermaid loads, the block
+  shows its source in grey mono, or "Diagrama · {tipo}". A block that fails shows a short message in
+  Portuguese and its source with the line in question marked; the original message is on hover. A diagram
+  over 20,000 characters, or taking over 3 s, shows its source with a notice. Writing shows the source in
+  place, with no preview.
 - **Wall gestures:** dragging the empty wall or holding Space pans; the wheel pans and ⌘/pinch zooms
   around the pointer, 25% to 200%. ⌘= / ⌘- / ⌘0 zoom and reset; the zoom pill resets to 100%. Each
   board keeps its camera (local to this computer). The dot grid doubles its pitch when zoomed out so the
   dots stay at least 14 px apart. ⌘Z / ⇧⌘Z undo and redo. ⌘C / ⌘X / ⌘V copy, cut and paste notes as
-  plain text. Only the notes on screen are drawn.
+  plain text (the Markdown source). Only the notes on screen are drawn.
 - **Colour bar:** 20 px above the note: the seven colours, "Adicionar adendo" (Phosphor Stack icon),
   "Enviar para taskboard" (a 290 px menu of the taskboards and "Novo taskboard") and "Remover".
 - **Adendos:** dated text added to a note, collapsed by default. Collapsed, up to three sheets peek out
@@ -132,7 +146,8 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   top right): the diagram's name, its node types (name, colour swatches, members that use each, and "Remover",
   disabled while in use) with "+ Novo tipo", and its connection types with their arrow. A member is 180 px
   wide, grows to three lines and then ends with an ellipsis; it shows its type's name in capitals and a 6 px
-  stripe of the type's colour. Its own colour, when set, replaces the type's background. Its colour bar shows
+  stripe of the type's colour; its text shows inline marks only, and a ```mermaid or ```math block in it
+  becomes a chip ("Diagrama · {tipo}", "Equação"). Its own colour, when set, replaces the type's background. Its colour bar shows
   the type, the colours, "Conectar a…" and "Tirar do diagrama". "Conectar a…" lists the members of the diagram
   and then its connection types, from the keyboard (arrows, Enter, Esc). Delete on a member asks first, in a
   floating panel: "Excluir este membro e as conexões dele?" with Cancelar and Excluir (Enter excludes, Esc
@@ -145,8 +160,11 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 - **Taskboard:** columns Talvez, Fazendo, Feito and Depois (renamable, Depois folds), cards are notes.
   The composer has the card's colour and swatches. Enter saves and opens the next card, Shift+Enter breaks
   the line, Esc cancels; the first line is the title. An empty taskboard says "Escreva o primeiro cartão" in
-  Talvez. A card sent from a whiteboard names it. An open card floats 560 px wide: the title in bold and the rest below, on its colour (two fields, one
-  plain text; Enter in the title goes to the rest),
+  Talvez. A card sent from a whiteboard names it. A closed card shows its title and the start of the rest
+  with inline marks only; each diagram, equation or table becomes a chip. An open card floats 560 px wide:
+  the title in bold and the rest below, on its colour (two fields; Enter in the title goes to the rest). The
+  rest is drawn like a note on the whiteboard, diagrams and Ampliar included; a click on it, or Enter, shows
+  its source in place,
   then a bar with column, colours and "Excluir"; Esc or clicking outside closes it. Cards show the same
   addenda sheets, with room under the card for them; an open stack sits in the column and pushes the cards
   below, and "Recolher" gives the room back. Dragging a card to another column carries its addenda and
@@ -155,7 +173,8 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   (a board when opened, a note or card when you write it; an agent's writing does not count) and three commands (Novo quadro, Nova nota
   neste quadro, Configurações); `>` lists every command. Otherwise groups Neste quadro, Quadros, Notas and
   Cartões, three results each. A row shows where the result lives and its kind at the right; a note whose
-  match is further down shows that line.
+  match is further down shows that line. The search reads the Markdown source; a row shows the words
+  without marks and without the source of diagrams and equations.
 - **Configurações (⌘,):** Dados (where the file is, export) and Agentes conectados.
 - **Conectar um agente:** the ready command for each MCP client, such as
   `claude mcp add morgan -- morgan mcp`.

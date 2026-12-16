@@ -32,7 +32,7 @@ const placed = (note: Note, args: Args) => ({
 
 const meta = {
   title: 'Whiteboard/Nota',
-  parameters: { docs: { description: { component: 'A whiteboard note: plain text, seven colours, 260 px wide, growing up to 320 px and then scrolling.' } } },
+  parameters: { docs: { description: { component: 'A whiteboard note: plain text drawn as Markdown, seven colours, 260 px wide, growing up to 320 px (560 px with a diagram) and then scrolling.' } } },
   decorators: [staged(420)],
   args: {
     which: 'policy', color: null, text: null, selected: false, editing: false, draft: false, agent: false, pulse: false,
@@ -59,7 +59,7 @@ type Story = StoryObj<typeof meta>
 /** One line of text. */
 export const UmaLinha: Story = { name: 'Uma linha', args: { which: 'stock' } }
 
-/** Several lines: the first reads as the title, 6 px between lines; still plain text. */
+/** Several lines: the first reads as the title, 6 px between lines, as before Markdown. */
 export const VariasLinhas: Story = { name: 'Várias linhas' }
 
 /** Selected: the blue ring and the four handles that draw a line. */

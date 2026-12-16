@@ -2,6 +2,7 @@ import type { Note } from '@morgan/protocol'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { fn } from 'storybook/test'
 
+import { TEXTS } from '../markdown/Markdown.stories'
 import { shopOf } from '../stories/shop'
 import { Card } from './Card'
 import type { TaskboardEvent } from './types'
@@ -55,3 +56,12 @@ export const AgenteEditando: Story = { name: 'Agente editando', args: { agent: t
 
 /** Being dragged to another place. */
 export const Arrastando: Story = { args: { dragging: true } }
+
+/** Markdown in a closed card: the inline marks, and a chip for the diagram. */
+export const ComMarkdown: Story = {
+  name: 'Com Markdown',
+  render: (args, context) => {
+    const card = { ...shopOf(context).tasks.notes[0], text: TEXTS.diagram.replace('Fluxo de troca', 'Fluxo de troca\nRevisar com **o atendimento** até `sexta`') }
+    return <div className="column" style={{ margin: 24 }}><Card agent={args.agent} dragging={args.dragging} send={args.send} card={card} origin={undefined} /></div>
+  },
+}

@@ -118,6 +118,13 @@ in-memory client from `frontend/client`.
 
 Addresses open the app: `morgan://board/<id>` is registered as a deep link.
 
+Notes are drawn as Markdown in `frontend/app/src/markdown`: react-markdown with remark-gfm and one small
+remark plugin of our own (each line its own line, HTML as text, `morgan://` addresses as links). KaTeX
+(```math blocks) and Mermaid 11 (```mermaid blocks, `securityLevel: 'strict'`) are bundled and loaded
+with a dynamic `import()` when the first note needs them; one app-level actor (`markdown/machine.ts`)
+draws diagrams one at a time, keeps the last 200 drawings in memory and reads the titles of `morgan://`
+links. A drawn diagram is shown as an `<img>` of its SVG, so its markup never runs in the page.
+
 ## Packaging
 
 - macOS: Morgan.app is not signed, so it is built on the user's Mac. `tools/install-from-source.sh PREFIX`

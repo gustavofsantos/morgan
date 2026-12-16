@@ -32,9 +32,11 @@ nome do seu cliente e pode ser desfeita pela pessoa. Para escrever num quadro, p
 token_acquire, passe o token em cada escrita e devolva com token_release ao terminar; o que você fizer \
 com um token aparece para a pessoa como um trabalho só. Outros agentes podem trabalhar no mesmo \
 quadro: o token segura as notas que você pede, cria ou muda, e uma nota segurada por outro agente é \
-recusada até ele terminar. O texto de uma nota é simples, sem markdown: \
-a primeira linha funciona como título. Para guardar numa nota algo que chegou depois, como uma branch \
-ou um PR, use note_add_addendum: o adendo não muda o texto nem segura a nota.";
+recusada até ele terminar. O texto de uma nota é Markdown: listas, negrito, código, tabelas e blocos \
+```mermaid e ```math (LaTeX só dentro do bloco ```math). A primeira linha funciona como título. HTML \
+não aparece. Use diagram_* quando as partes precisam ser notas; use ```mermaid quando o desenho é o \
+ponto. Notas são curtas: para guardar numa nota algo que chegou depois, como uma branch ou um PR, use \
+note_add_addendum: o adendo não muda o texto nem segura a nota.";
 
 /// The MCP server of one connection.
 pub struct MorganMcp {

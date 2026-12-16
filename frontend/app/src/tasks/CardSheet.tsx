@@ -30,7 +30,7 @@ export function CardSheet({ card, board, origin, send, onOrigin, addenda }: Prop
       <div className="sheet" role="dialog" aria-label="Cartão"
         onKeyDown={(event) => { if (event.key === 'Escape') close() }}>
         <div className="sheet-note" style={{ background: fillOf(card.color) }}>
-          <SheetText text={card.text} refs={refs} />
+          <SheetText text={card.text} color={card.color} refs={refs} />
           {origin != null && card.originBoardId != null ? (
             <button type="button" className="sheet-origin" onClick={() => onOrigin(card.originBoardId ?? '')}>
               Veio de {origin}

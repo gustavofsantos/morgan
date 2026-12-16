@@ -3,6 +3,9 @@ import { memo } from 'react'
 
 import { Addenda } from '../addenda/Addenda'
 import type { AddendaActor } from '../addenda/machine'
+import { GROW_DIAGRAM, hasDiagram } from '../markdown/blocks'
+import { Inline, InlineTitle } from '../markdown/Inline'
+import { Markdown } from '../markdown/Markdown'
 import { ResizeIcon } from '../ui/icons'
 import { fillOf } from './colors'
 import type { MemberView } from './diagram-state'
@@ -28,8 +31,8 @@ export interface NoteProps {
   onFinish: () => void
 }
 
-/** A note's text: with more than one line, the first reads as the title. Still plain text. */
-function Text({ text }: { text: string }) {
+/** The text as it is typed: the first line bold, as it shows once written; used only to size the editor. */
+function Source({ text }: { text: string }) {
   const [first, ...rest] = text.split('\n')
   if (rest.length === 0) return <p className="note-text">{text}</p>
   // Each line is known by where it starts in the text.
@@ -47,22 +50,28 @@ function Text({ text }: { text: string }) {
   )
 }
 
-/** A member's text: three lines at most, then an ellipsis; the whole text shows when it is written. */
+/**
+ * A member's text: its inline marks only, three lines at most, then an ellipsis. A diagram or an equation
+ * in it shows as a chip: the member is a part of a diagram, not a place to draw one.
+ */
 function MemberText({ text }: { text: string }) {
   const [first, ...rest] = text.split('\n')
   return (
     <p className="note-text member-text">
-      <b>{first}</b>
-      {rest.map((line, index) => <span key={index}><br />{line}</span>)}
+      <b><InlineTitle text={first} /></b>
+      {rest.length === 0 ? null : <Inline text={rest.join('\n')} />}
     </p>
   )
 }
 
-function Editor({ text, onType, onFinish }: { text: string } & Pick<NoteProps, 'onType' | 'onFinish'>) {
+type EditorProps = { text: string; note: NoteProps['note'] } & Pick<NoteProps, 'onType' | 'onFinish'>
+
+function Editor({ text, note, onType, onFinish }: EditorProps) {
   return (
     <div className="note-grow">
-      {/* Sets the height: the text as the note shows it, so writing does not shrink the note. */}
-      <div className="note-sizer" aria-hidden="true"><Text text={text === '' ? ' ' : text} /></div>
+      {/* Set the height: the note as it showed and the text as typed, so writing never shrinks the note. */}
+      <div className="note-sizer" aria-hidden="true"><Markdown text={note.text} color={note.color} /></div>
+      <div className="note-sizer" aria-hidden="true"><Source text={text === '' ? ' ' : text} /></div>
       <textarea
         aria-label="Texto da nota"
         placeholder="Escreva…"
@@ -105,10 +114,10 @@ function MemberMarks({ member }: { member: MemberView }) {
   )
 }
 
-/** What a note shows: the editor while it is written, else its text (a member's text is kept to three lines). */
+/** What a note shows: its source while it is written, else its text drawn as Markdown (a member's, kept to three lines). */
 function Content({ note, member, editing, onType, onFinish }: Pick<NoteProps, 'note' | 'member' | 'editing' | 'onType' | 'onFinish'>) {
-  if (editing != null) return <Editor text={editing} onType={onType} onFinish={onFinish} />
-  return member == null ? <Text text={note.text} /> : <MemberText text={note.text} />
+  if (editing != null) return <Editor text={editing} note={note} onType={onType} onFinish={onFinish} />
+  return member == null ? <Markdown text={note.text} color={note.color} /> : <MemberText text={note.text} />
 }
 
 /** The classes of a note: its state, and whether it is a member. */
@@ -117,11 +126,14 @@ function classesOf({ member, selected, editing, pulse }: Pick<NoteProps, 'member
     .filter(Boolean).join(' ')
 }
 
+/** How tall a note grows before it scrolls: more room when it draws a diagram, never less than its own size. */
+const tallest = (note: NoteProps['note']) => Math.max(note.h, hasDiagram(note.text) ? GROW_DIAGRAM : GROW_MAX)
+
 function NoteBox({ note, selected, editing, draft, agent, pulse, member, addenda, measure, onType, onFinish }: NoteProps) {
   const classes = classesOf({ member, selected, editing, pulse })
   const marks = draft === true ? { 'data-draft': '' } : { 'data-note': note.id }
   const fill = member == null ? note.color : member.fill
-  const limit = member == null ? { maxHeight: Math.max(note.h, GROW_MAX) } : {}
+  const limit = member == null ? { maxHeight: tallest(note) } : {}
   return (
     <div {...marks} ref={measure} className={classes} style={{ left: note.x, top: note.y, width: note.w, background: fillOf(fill) }}>
       {member == null ? null : <MemberMarks member={member} />}

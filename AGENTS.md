@@ -28,7 +28,10 @@ code, these rules and the technical docs. No roadmap file, no decision log, no i
 Do not build these, and do not add hooks "for later". They were in Morgan v1 (commit `a45be8e`,
 tag `morgan-v1`) and are gone:
 
-- Documents, block editor, rich text, markdown. A note is plain text, always.
+- Documents, a block editor, rich text editing. A note's text is stored as plain text, always; the app
+  only draws it as Markdown (lists, bold, code, tables, ```mermaid diagrams and ```math equations, see
+  [docs/design.md](docs/design.md)). Writing shows the source in place: no live preview, no toolbar, no
+  `$…$` or `$$…$$` math outside a ```math block, no HTML, no syntax colours, no clickable checkboxes.
 - Tags, the Knowledge library, pinning, archive views, sorting or filtering boards.
 - Comments, conflict cards, Automerge or any CRDT.
 - An agent inside Morgan: chat, sessions, model or API key settings, the floating conversation, terminals.

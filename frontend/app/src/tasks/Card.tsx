@@ -3,6 +3,7 @@ import type { Note } from '@morgan/protocol'
 import { Addenda } from '../addenda/Addenda'
 import type { AddendaActor } from '../addenda/machine'
 import { fillOf } from '../board/colors'
+import { Inline, InlineTitle } from '../markdown/Inline'
 import { WhiteboardIcon } from '../ui/icons'
 import { split } from './cards'
 import type { TaskboardEvent } from './types'
@@ -18,7 +19,10 @@ interface Props {
   addenda?: AddendaActor
 }
 
-/** A note in a column: its first line as the title, then the start of the rest; its addenda under it. */
+/**
+ * A note in a column: its first line as the title, then the start of the rest with its inline marks (a chip
+ * for each diagram, equation or table); its addenda under it.
+ */
 export function Card({ card, dragging, agent, origin, send, addenda }: Props) {
   const { title, rest } = split(card.text)
   return (
@@ -43,8 +47,8 @@ function Face({ card, dragging, agent, origin, send, title, rest, onDragStart }:
       }}
       onDragEnd={() => send({ type: 'dragEnd' })}
       onClick={() => send({ type: 'openCard', id: card.id })}>
-      <b>{title === '' ? 'Sem título' : title}</b>
-      {rest === '' ? null : <span className="task-rest">{rest}</span>}
+      <b>{title === '' ? 'Sem título' : <InlineTitle text={title} />}</b>
+      {rest === '' ? null : <span className="task-rest"><Inline text={rest} /></span>}
       {origin == null ? null : <span className="task-origin"><WhiteboardIcon />{origin}</span>}
       {agent ? <span className="agent-badge"><i aria-hidden="true" />Agente editando</span> : null}
     </button>

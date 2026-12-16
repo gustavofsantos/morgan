@@ -4,7 +4,9 @@ import { action } from 'storybook/actions'
 import { fn } from 'storybook/test'
 
 import { addendaMachine } from '../addenda/machine'
+import { TEXTS } from '../markdown/Markdown.stories'
 import { childOf } from '../stories/harness'
+import { withMarkdown } from '../stories/markdown'
 import { shopOf } from '../stories/shop'
 import { staged } from '../stories/Stage'
 import { CardSheet } from './CardSheet'
@@ -38,3 +40,14 @@ export const Cartao: Story = { name: 'Cartão' }
 
 /** A card sent from a whiteboard: "Veio de" goes back to it; its addendum shows open below the text. */
 export const VeioDeUmWhiteboard: Story = { name: 'Veio de um whiteboard', args: { sent: true } }
+
+/** An open card drawn like a note on the whiteboard: the diagram with Ampliar; a click on the text shows its source. */
+export const ComDiagrama: Story = {
+  name: 'Com diagrama',
+  decorators: [withMarkdown],
+  render: (args, context) => {
+    const { tasks, morgan } = shopOf(context)
+    const card = { ...tasks.notes[0], text: TEXTS.diagram, color: 'blue' as const }
+    return <CardSheet send={args.send} onOrigin={args.onOrigin} card={card} board={tasks.board} addenda={childOf(addendaMachine, { morgan }, action('app'))} origin={null} />
+  },
+}

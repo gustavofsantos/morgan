@@ -7,6 +7,8 @@ import type { WhiteboardActor } from './board/Whiteboard'
 import { Finder } from './finder/Finder'
 import type { FinderActor } from './finder/machine'
 import { appMachine } from './machine'
+import { MarkdownContext } from './markdown/context'
+import type { MarkdownActor } from './markdown/machine'
 import type { SettingsActor } from './settings/machine'
 import type { TaskboardActor } from './tasks/Taskboard'
 import { BoardScreen } from './ui/BoardScreen'
@@ -27,6 +29,7 @@ export function App({ client }: { client: MorganClient }) {
   const taskboard = state.children.taskboard as TaskboardActor | undefined
   const ownActions = onBoard && current != null
   return (
+    <MarkdownContext value={state.children.markdown as MarkdownActor}>
     <div className="wall">
       <Grain />
       {onBoard ? null : (
@@ -64,5 +67,6 @@ export function App({ client }: { client: MorganClient }) {
         settings={state.matches({ settings: 'open' }) ? state.children.settings as SettingsActor : null} />
       <Toast toast={toast} onUndo={() => send({ type: 'undo' })} onOpen={(id) => send({ type: 'open', id })} />
     </div>
+    </MarkdownContext>
   )
 }

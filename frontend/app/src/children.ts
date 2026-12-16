@@ -2,6 +2,7 @@ import { addendaMachine } from './addenda/machine'
 import { agentsMachine } from './agents/machine'
 import { whiteboardMachine } from './board/machine'
 import { finderMachine } from './finder/machine'
+import { markdownMachine } from './markdown/machine'
 import { settingsMachine } from './settings/machine'
 import { taskboardMachine } from './tasks/machine'
 
@@ -13,4 +14,5 @@ export const children = {
   agents: agentsMachine,
   addenda: addendaMachine,
   finder: finderMachine,
+  markdown: markdownMachine,
 }

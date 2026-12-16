@@ -107,8 +107,8 @@ fn board_writing() -> Vec<Tool> {
         ),
         Tool::new(
             "note_create",
-            "Cria uma nota num quadro. O texto é simples (sem markdown); a primeira linha funciona \
-             como título. Sem x e y, a nota vai para baixo das outras. A nota aparece em azul até a \
+            "Cria uma nota num quadro. O texto é Markdown, com blocos ```mermaid e ```math; a \
+             primeira linha funciona como título. Sem x e y, a nota vai para baixo das outras. A nota aparece em azul até a \
              pessoa editar. Num taskboard, a nota é um cartão: vai para o topo da coluna column \
              (a primeira, se faltar) e x e y não contam.",
             schema(json!({

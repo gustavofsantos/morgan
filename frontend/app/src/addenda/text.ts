@@ -1,5 +1,6 @@
 import type { Addendum, Author } from '@morgan/protocol'
 
+import { plainTitle } from '../markdown/plain'
 import { ago } from '../ui/time'
 
 /** A piece of an addendum's text: plain, or an http(s) link. */
@@ -42,7 +43,7 @@ export const sheetCount = (addenda: Addendum[]) => Math.min(addenda.length, SHEE
 
 /** The notice when an agent added addenda to a note. */
 export function addedNotice(agent: string, count: number, noteText: string): string {
-  const title = noteText.split('\n')[0].trim()
+  const title = plainTitle(noteText)
   const what = count === 1 ? '1 adendo' : `${count} adendos`
   return `${agent} adicionou ${what} em ${title === '' ? 'uma nota sem título' : title}`
 }

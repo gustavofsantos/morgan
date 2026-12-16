@@ -14,8 +14,12 @@
     "@morgan/client": "workspace:*",
     "@morgan/protocol": "workspace:*",
     "@xstate/react": "^6.1.0",
+    "katex": "^0.16.47",
+    "mermaid": "^11.17.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "xstate": "^5.33.4"
   }
 }

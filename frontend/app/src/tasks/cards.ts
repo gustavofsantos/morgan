@@ -61,8 +61,9 @@ export function parts(text: string): [string, string] {
 
 /** The two fields as one text again; `before` itself when nothing was written. */
 export function written(refs: SheetRefs, before: string): string {
-  const [title, body] = [refs.title.current?.value, refs.body.current?.value]
   const [oldTitle, oldBody] = parts(before)
-  if (title == null || body == null || (title === oldTitle && body === oldBody)) return before
+  // A field not open (the body shown drawn, say) keeps what it had.
+  const [title, body] = [refs.title.current?.value ?? oldTitle, refs.body.current?.value ?? oldBody]
+  if (title === oldTitle && body === oldBody) return before
   return body === '' ? title : `${title}\n${body}`
 }

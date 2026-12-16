@@ -1,5 +1,6 @@
 import type { Diagram, Note, NodeType, NoteColor } from '@morgan/protocol'
 
+import { plainTitle } from '../markdown/plain'
 import type { Camera, Point, WhiteboardContext } from './types'
 
 /** A type a diagram uses: its name, colour and how many members have it. */
@@ -68,7 +69,7 @@ export function mostUsedType(diagram: Diagram, notes: Record<string, Note>): Nod
 
 /** The first line of a member's text, cut for a list. */
 export function titleOf(note: Note): string {
-  const first = note.text.split('\n')[0] ?? ''
+  const first = plainTitle(note.text)
   return first.length > 40 ? `${first.slice(0, 39)}…` : first || 'Sem texto'
 }
 

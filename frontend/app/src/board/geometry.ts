@@ -1,10 +1,11 @@
 import type { Note } from '@morgan/protocol'
 
+import { GROW_DIAGRAM, hasDiagram } from '../markdown/blocks'
 import type { Camera, Point, Size } from './types'
 
 export const MIN_ZOOM = 0.25
 export const MAX_ZOOM = 2
-/** A note grows with its text up to this height, then scrolls. */
+/** A note grows with its text up to this height, then scrolls (one with a diagram, up to GROW_DIAGRAM). */
 export const GROW_MAX = 320
 export const NEW_NOTE = { w: 260, h: 64 }
 export const MIN_NOTE = { w: 120, h: 40 }
@@ -119,5 +120,5 @@ export function drawnHeight({ text, w, h }: { text: string; w: number; h: number
   const perLine = Math.max(1, Math.floor((w - 32) / 7))
   const lines = text.split('\n')
   const wrapped = lines.reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / perLine)), 0)
-  return Math.max(h, Math.min(GROW_MAX, 28 + wrapped * 19.5 + (lines.length - 1) * 6))
+  return Math.max(h, Math.min(hasDiagram(text) ? GROW_DIAGRAM : GROW_MAX, 28 + wrapped * 19.5 + (lines.length - 1) * 6))
 }

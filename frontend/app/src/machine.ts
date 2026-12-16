@@ -64,6 +64,7 @@ export const appMachine = setup({
     { src: 'listen', input: ({ context }) => ({ client: context.morgan.client }) },
     { id: 'agents', src: 'agents', input: ({ context }) => ({ morgan: context.morgan }) },
     { id: 'addenda', src: 'addenda', input: ({ context }) => ({ morgan: context.morgan }) },
+    { id: 'markdown', src: 'markdown', input: ({ context }) => ({ morgan: context.morgan }) },
     { src: 'followHistory' },
     { src: 'hotkeys' },
   ],
