@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::edge::{EdgeInit, live_typed, patched_edge, typed_line};
 use crate::items::{live_diagram, live_members, live_note, to_value};
-use crate::member::{add_member, leave};
+use crate::member::{add_member, fit_frame, leave};
 use crate::notes::check_text;
 use crate::refusal::Refusal;
 use crate::view::{Index, type_alias};
@@ -72,7 +72,8 @@ impl Core {
         for op in batch {
             run.op(op)?;
         }
-        let (writer, created) = run.into_parts();
+        let (mut writer, created) = run.into_parts();
+        fit_frame(&mut writer, diagram)?;
         let change = finish(self.events.as_ref(), &mut self.leases, writer)?;
         let frame = self.reread_diagram(&ctx.workspace, diagram)?;
         let index = {

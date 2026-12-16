@@ -887,3 +887,29 @@ fn the_agent_read_of_a_diagram_has_the_format_and_the_revision() {
     let _ = holding;
     let _ = Ctx::person();
 }
+
+#[test]
+fn an_agent_batch_grows_the_frame_around_the_members_it_places() {
+    let mut s = setup();
+    let pessoa = s.pessoa.clone();
+    member(&mut s, &pessoa, "Cliente", 700.0, 300.0);
+    let read_at = revision(&mut s);
+    let diagram = s.diagram.clone();
+    s.core
+        .diagram_apply(
+            &claude(),
+            &diagram,
+            read_at,
+            vec![DiagramOp::MemberAdd {
+                node_type: pessoa,
+                text: "Vizinho".into(),
+                color: None,
+                near: Some("n1".into()),
+                reference: None,
+            }],
+        )
+        .unwrap();
+    let frame = diagram_value(&mut s.core, &s.diagram);
+    // The neighbour sits 220 px right of the first member: 920 + 180 + 40 of margin.
+    assert!(frame["w"].as_f64().unwrap() >= 1140.0, "{frame}");
+}

@@ -71,7 +71,7 @@ pub struct NotePatch {
     pub node_type: Option<String>,
     /// A member's own colour: absent keeps it, `null` clears it.
     #[serde(deserialize_with = "double_option")]
-    #[cfg_attr(feature = "ts", ts(type = "NoteColor | null", optional))]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub own_color: Option<Option<NoteColor>>,
 }
 
@@ -170,6 +170,7 @@ pub enum Command {
     /// the batch was read at.
     DiagramApply {
         diagram: String,
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         revision: i64,
         batch: Vec<DiagramOp>,
     },
