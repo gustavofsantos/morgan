@@ -167,4 +167,40 @@ test.describe('diagrams', () => {
     await notice.getByRole('button', { name: 'Reverter mesmo assim' }).click()
     await expect(member(page, 'Avisar a logística às 9h')).toHaveCount(0)
   })
+
+  // Rule 7: Delete on a member asks first; Cancelar keeps it. Excluir removes it with its typed line, and Desfazer brings both back.
+  test('rule 7: deleting a member asks first, and Desfazer brings it and its connection back', async ({ page }) => {
+    await openBoard(page)
+    const first = member(page, FIRST)
+    await first.click()
+    await page.keyboard.press('Delete')
+    const ask = page.getByRole('dialog', { name: 'Excluir membro' })
+    await expect(ask).toBeVisible()
+    await ask.getByRole('button', { name: 'Cancelar' }).click()
+    await expect(ask).toHaveCount(0)
+    await expect(member(page, FIRST)).toHaveCount(1)
+
+    await first.click()
+    await page.keyboard.press('Delete')
+    await page.getByRole('dialog', { name: 'Excluir membro' }).getByRole('button', { name: 'Excluir' }).click()
+    await expect(member(page, FIRST)).toHaveCount(0)
+    await expect(typedLines(page)).toHaveCount(4)
+
+    const notice = page.getByRole('status')
+    await expect(notice).toContainText('Membro excluído')
+    await notice.getByRole('button', { name: 'Desfazer' }).click()
+    await expect(member(page, FIRST)).toHaveCount(1)
+    await expect(typedLines(page)).toHaveCount(5)
+  })
+
+  // Rule 7: Desfazer for a deleted member is offered for 8 s, then the notice goes.
+  test('rule 7: the Desfazer of a deleted member goes away after 8 s', async ({ page }) => {
+    await openBoard(page)
+    await member(page, FIRST).click()
+    await page.keyboard.press('Delete')
+    await page.getByRole('dialog', { name: 'Excluir membro' }).getByRole('button', { name: 'Excluir' }).click()
+    const notice = page.getByRole('status')
+    await expect(notice.getByRole('button', { name: 'Desfazer' })).toBeVisible()
+    await expect(notice).toHaveCount(0, { timeout: 9_000 })
+  })
 })

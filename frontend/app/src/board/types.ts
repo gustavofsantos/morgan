@@ -70,6 +70,8 @@ export interface WhiteboardContext {
   connect: Connect | null
   /** The diagram whose notation panel is open. */
   notation: string | null
+  /** A member asked to be deleted: "Excluir este membro e as conexões dele?" stays open until it is answered. */
+  confirm: string | null
   camera: Camera
   /** False until the first content, so a board opens centred on its notes. */
   placed: boolean
@@ -112,6 +114,8 @@ export type WhiteboardEvent =
   | { type: 'finish' }
   | { type: 'edit' }
   | { type: 'remove' }
+  /** "Excluir" in the question about a member. */
+  | { type: 'confirmRemove' }
   | { type: 'addNote' }
   | { type: 'copy' }
   | { type: 'paste'; text: string }

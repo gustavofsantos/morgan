@@ -82,6 +82,7 @@ export const whiteboardMachine = setup({
     choosing: null,
     connect: null,
     notation: null,
+    confirm: null,
   }),
   states: {
     wall: {
@@ -103,6 +104,7 @@ export const whiteboardMachine = setup({
         finish: { actions: 'reduce' },
         edit: { actions: 'reduce' },
         remove: { actions: 'reduce' },
+        confirmRemove: { actions: 'reduce' },
         addNote: { actions: 'reduce' },
         copy: { actions: 'reduce' },
         paste: { actions: 'reduce' },

@@ -6,13 +6,17 @@ import {
 } from './pointer'
 import { arrive } from './focus'
 import {
-  arrow, choose, connectStart, doubleInFrame, enter, escape, leave, notation, pick, releaseDiagram, renameDiagram,
+  arrow, askRemove, choose, confirmRemove, connectStart, doubleInFrame, enter, escape, leave, notation, pick,
+  releaseDiagram, renameDiagram,
 } from './diagram-reduce'
 import type { WhiteboardContext, WhiteboardEvent } from './types'
 import { undo } from './writes'
 
 type Ctx = WhiteboardContext
 type Table = { [K in WhiteboardEvent['type']]?: (ctx: Ctx, event: Extract<WhiteboardEvent, { type: K }>) => Change }
+
+/** A press on the wall or a note answers the question about a member's removal by dropping it. */
+const unasked = (ctx: Ctx, change: Change): Change => (ctx.confirm == null ? change : { ...change, confirm: null })
 
 /** What each event does to the board, as pure functions of the context. */
 const table: Table = {
@@ -22,13 +26,13 @@ const table: Table = {
   },
   resized: (_, event) => ({ viewport: event.size }),
   measured: (ctx, event) => ({ heights: { ...ctx.heights, ...event.heights } }),
-  pressEmpty,
+  pressEmpty: (ctx, event) => unasked(ctx, pressEmpty(ctx, event)),
   doubleEmpty: (ctx, event) => doubleInFrame(ctx, event.at) ?? doubleEmpty(ctx, event),
-  pressNote,
-  doubleNote: (ctx, event) => editNote(ctx, event.id),
+  pressNote: (ctx, event) => unasked(ctx, pressNote(ctx, event)),
+  doubleNote: (ctx, event) => unasked(ctx, editNote(ctx, event.id)),
   pressResize,
   pressHandle,
-  pressLine: (ctx, event) => ({ ...finishDraft(ctx), selected: { kind: 'line', id: event.id } }),
+  pressLine: (ctx, event) => unasked(ctx, { ...finishDraft(ctx), selected: { kind: 'line', id: event.id } }),
   move,
   release: releaseDiagram,
   wheel,
@@ -49,7 +53,8 @@ const table: Table = {
   notation: (_, event) => notation(event.diagram),
   notationChange: (ctx, event) => enqueue(ctx, { op: 'notation', diagram: event.diagram, change: event.change }),
   renameDiagram: (ctx, event) => renameDiagram(ctx, event.diagram, event.title),
-  remove: removeSelected,
+  remove: (ctx) => askRemove(ctx) ?? removeSelected(ctx),
+  confirmRemove,
   addNote,
   copy,
   paste: (ctx, event) => paste(ctx, event.text),

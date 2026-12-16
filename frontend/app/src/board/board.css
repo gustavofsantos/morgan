@@ -167,6 +167,8 @@
 .choice.on { background: var(--accent-soft); color: var(--accent-strong); box-shadow: inset 0 0 0 1px var(--accent); }
 .choice-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 11.5px; color: var(--fg-faint); }
 .choice-cancel { font: inherit; color: var(--accent-strong); background: none; border: 0; cursor: pointer; }
+.choice-buttons { display: flex; align-items: center; gap: 10px; }
+.choice-danger { font: inherit; font-weight: 600; padding: 4px 12px; border: 0; border-radius: 6px; background: var(--danger); color: #fff; cursor: pointer; }
 
 /* The notation panel: the diagram's own types and connections, changed here and kept to this diagram. */
 .notation-panel { right: 24px; top: 80px; width: 320px; box-sizing: border-box; max-height: calc(100vh - 120px); overflow: auto; padding: 16px; border-radius: 14px; z-index: 4; }

@@ -16,12 +16,16 @@ interface Props {
   onCancel: () => void
 }
 
+/** Where a point of the wall is on screen: the corner of a panel that floats over it. */
+export function onScreen(at: Point, camera: Camera): { left: number; top: number } {
+  return { left: at.x * camera.zoom + camera.x, top: at.y * camera.zoom + camera.y }
+}
+
 /** A floating list the person picks from: a type for a member, a target or a connection type. Keys: arrows, Enter, Esc. */
 export function ChoicePanel({ title, hint, empty, options, at, camera, cancel, onPick, onCancel }: Props) {
-  const left = at.x * camera.zoom + camera.x
-  const top = at.y * camera.zoom + camera.y
+  const style = onScreen(at, camera)
   return (
-    <div className="float choice-panel" role="dialog" aria-label={title} style={{ left, top }}>
+    <div className="float choice-panel" role="dialog" aria-label={title} style={style}>
       <p className="choice-title">{title}</p>
       {options.length === 0 ? <p className="choice-empty">{empty}</p> : null}
       <ul className="choice-list">

@@ -99,6 +99,17 @@ export const NotaSelecionada: Story = {
   },
 }
 
+/** Delete on a member asks first: "Excluir este membro e as conexões dele?", with Cancelar and Excluir. */
+export const ExcluirMembro: Story = {
+  name: 'Excluir membro',
+  args: { board: 'returns' },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(await within(canvasElement).findByText('Pedido de troca recebido'))
+    await userEvent.keyboard('{Delete}')
+    await within(canvasElement).findByRole('dialog', { name: 'Excluir membro' })
+  },
+}
+
 /** "+ Nota" opens a new note for writing in the middle of the view. */
 export const NovaNota: Story = {
   name: 'Nova nota',

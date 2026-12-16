@@ -1,10 +1,10 @@
 import type { Diagram, Note } from '@morgan/protocol'
 
-import { ChoicePanel } from './ChoicePanel'
+import { ChoicePanel, onScreen } from './ChoicePanel'
 import { fillOf } from './colors'
 import { frameOf, legendOf, optionsOf, titleOf, usageOf } from './diagram-state'
 import { NotationPanel } from './NotationPanel'
-import type { Choosing, Point, WhiteboardContext, WhiteboardEvent } from './types'
+import type { Camera, Choosing, Point, Size, WhiteboardContext, WhiteboardEvent } from './types'
 
 interface Props {
   ctx: WhiteboardContext
@@ -104,6 +104,37 @@ function Connecting({ ctx, send }: Props) {
   )
 }
 
+/** The removal question is 260 px wide and about 160 px tall; it stays this far from the viewport's edges. */
+const QUESTION = { w: 260, h: 160, margin: 16 }
+
+/** Beside its member, kept inside the viewport: a member at an edge still shows its buttons. */
+function questionAt(at: Point, camera: Camera, viewport: Size) {
+  const { left, top } = onScreen(at, camera)
+  const { margin } = QUESTION
+  return {
+    left: Math.min(Math.max(margin, left), Math.max(margin, viewport.w - QUESTION.w - margin)),
+    top: Math.min(Math.max(margin, top), Math.max(margin, viewport.h - QUESTION.h - margin)),
+  }
+}
+
+/** Rule 7: "Excluir" removes the member and its connections; Cancelar, Esc or a press on the wall keeps it. */
+function Removing({ ctx, send }: Props) {
+  const note = ctx.confirm == null ? undefined : ctx.notes[ctx.confirm]
+  if (note == null) return null
+  return (
+    <div className="float choice-panel" role="dialog" aria-label="Excluir membro" style={questionAt(beside(note), ctx.camera, ctx.viewport)}>
+      <p className="choice-title">Excluir este membro e as conexões dele?</p>
+      <div className="choice-foot">
+        <span>Enter exclui · Esc cancela</span>
+        <div className="choice-buttons">
+          <button type="button" className="choice-cancel" onClick={() => send({ type: 'escape' })}>Cancelar</button>
+          <button type="button" className="choice-danger" onClick={() => send({ type: 'confirmRemove' })}>Excluir</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /** The notation of the diagram whose panel is open, if it still exists. */
 function Notation({ ctx, send }: Props) {
   const diagram = frameOf(ctx.diagrams, ctx.notation)
@@ -119,12 +150,13 @@ function Notation({ ctx, send }: Props) {
   )
 }
 
-/** The floating panels of the diagrams: the chooser, the connection panel and the notation panel. */
+/** The floating panels of the diagrams: the chooser, the connection panel, the removal question and the notation panel. */
 export function DiagramPanels(props: Props) {
   return (
     <>
       <Chooser {...props} />
       <Connecting {...props} />
+      <Removing {...props} />
       <Notation {...props} />
     </>
   )

@@ -1,5 +1,5 @@
 import { Morgan, createMemoryClient } from '@morgan/client'
-import type { Diagram, Note } from '@morgan/protocol'
+import type { Diagram, Line, Note } from '@morgan/protocol'
 import { describe, expect, it } from 'vitest'
 
 import { memberView, legendOf, mostUsedType, optionsOf } from './diagram-state'
@@ -39,7 +39,7 @@ function context(fields: Partial<WhiteboardContext> = {}): WhiteboardContext {
   const notes = Object.fromEntries([member('a', 40, 120), member('b', 300, 120, 't2'), member('c', 300, 330)].map((note) => [note.id, note]))
   return {
     morgan: new Morgan(createMemoryClient()), boardId: 'b', board: null, notes, lines: [], pending: {}, diagrams: [frame],
-    choosing: null, connect: null, notation: null, camera: { x: 0, y: 0, zoom: 1 }, placed: true, viewport: { w: 1000, h: 800 },
+    choosing: null, connect: null, notation: null, confirm: null, camera: { x: 0, y: 0, zoom: 1 }, placed: true, viewport: { w: 1000, h: 800 },
     heights: {}, selected: { kind: 'note', id: 'a' }, draft: null, lastColor: 'yellow', gesture: null, space: false,
     pointer: { x: 0, y: 0 }, undo: [], redo: [], queue: [], ids: {}, clip: null, focus: null, pulse: null, ...fields,
   }
@@ -110,6 +110,43 @@ describe('connecting from the keyboard (T14)', () => {
     const dragged = step(context(), { type: 'pressHandle', id: 'a', at: { x: 0, y: 0 } }, { type: 'release', at: { x: 330, y: 150 } })
     expect(dragged.connect).toMatchObject({ from: 'a', to: 'b' })
     expect(dragged.queue).toEqual([])
+  })
+})
+
+describe('removing a member (rule 7)', () => {
+  const typed: Line = {
+    id: 'l1', address: 'morgan://line/l1', boardId: 'b', from: 'a', to: 'b', edge: 'typed', diagram: 'd1',
+    edgeType: 'c1', arrow: 'fim', label: null, archivedAt: null,
+  }
+
+  it('asks before a member goes, and Esc or a press on the wall keeps it', () => {
+    const asked = step(context({ lines: [typed] }), { type: 'remove' })
+    expect(asked).toMatchObject({ confirm: 'a', queue: [] })
+    expect(step(asked, { type: 'escape' })).toMatchObject({ confirm: null, queue: [] })
+    expect(step(asked, { type: 'pressEmpty', at: { x: 900, y: 700 }, button: 0 })).toMatchObject({ confirm: null, queue: [] })
+  })
+
+  it('Excluir removes the member and its connections, as one notice with Desfazer', () => {
+    const removed = step(context({ lines: [typed] }), { type: 'remove' }, { type: 'confirmRemove' })
+    expect(removed.queue).toEqual([{ op: 'archive', uri: 'morgan://note/a', notice: 'Membro excluído' }])
+    expect(removed).toMatchObject({ confirm: null, lines: [] })
+    expect(removed.notes.a).toBeUndefined()
+  })
+
+  it('Enter confirms the question', () => {
+    const removed = step(context(), { type: 'remove' }, keyDownEvent('Enter'))
+    expect(removed.queue).toEqual([{ op: 'archive', uri: 'morgan://note/a', notice: 'Membro excluído' }])
+  })
+
+  it('a loose note still goes at once, with its own notice', () => {
+    const looseCtx = context({ notes: { x: loose('x', 40, 500) }, selected: { kind: 'note', id: 'x' } })
+    expect(step(looseCtx, { type: 'remove' })).toMatchObject({
+      confirm: null, queue: [{ op: 'archive', uri: 'morgan://note/x', notice: 'Nota removida' }],
+    })
+  })
+
+  it('leaving the diagram drops the question', () => {
+    expect(step(context(), { type: 'remove' }, { type: 'leave' })).toMatchObject({ confirm: null })
   })
 })
 
