@@ -29,8 +29,10 @@ tag `morgan-v1`) and are gone:
 - Tags, the Knowledge library, pinning, archive views, sorting or filtering boards.
 - Comments, conflict cards, Automerge or any CRDT.
 - An agent inside Morgan: chat, sessions, model or API key settings, the floating conversation, terminals.
-- Shapes, free text, todo lists, frames, groups, custom components, connector routing or labels.
-  A line is straight, 1.5 px, with no label.
+- Shapes, free text, todo lists, groups, custom components, connector routing.
+  A line is straight, 1.5 px, with no label. The one exception is a typed connection inside a diagram,
+  which has an arrow, a verb and an optional label; a diagram's frame exists only around its members.
+- Diagrams: export, versions, real-time collaboration, diagrams on a taskboard, automatic layout ("Organizar").
 - A toolbar. Double-click creates a note; dragging from a note's edge draws a line; Space pans.
 - A trash screen. Removing has an 8 s Undo, nothing more.
 - Moving a note between whiteboards other than cut and paste. The only cross-board move is

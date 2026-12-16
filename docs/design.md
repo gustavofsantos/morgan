@@ -96,6 +96,16 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   taskboards and "Novo taskboard") and "Remover".
 - **Toast:** a white pill at the bottom, next to the menu when it is open.
 - **Empty whiteboard:** "Clique duas vezes para escrever uma nota." in the middle of the wall.
+- **Diagrama:** a frame of 1.5 px `connector` colour and a white half-transparent fill, drawn under the lines and
+  notes. Its title and purpose sit at the top left; its legend at the bottom left lists only the node types in
+  use, with their counts; "Notação" sits at the bottom right and opens the notation panel (floating, 320 px,
+  top right): the diagram's name, its node types (name, colour swatches, members that use each, and "Remover",
+  disabled while in use) with "+ Novo tipo", and its connection types with their arrow. A member is 180 px
+  wide, grows to three lines and then ends with an ellipsis; it shows its type's name in capitals and a 6 px
+  stripe of the type's colour. Its own colour, when set, replaces the type's background. Its colour bar shows
+  the type, the colours, "Conectar a…" and "Tirar do diagrama". "Conectar a…" lists the members of the diagram
+  and then its connection types, from the keyboard (arrows, Enter, Esc). A typed connection is solid, with its
+  arrow and its verb (and label) at the middle. The blue ring means selection only; no connection is dashed.
 - **Linha:** straight, 1.5 px, `connector` colour, drawn from one of the four handles of a selected note to
   another note. It starts and ends at the notes' edges. Click selects it, Delete removes it. Two notes
   have at most one line.

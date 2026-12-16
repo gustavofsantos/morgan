@@ -11,8 +11,19 @@ One SQLite file per workspace, created by one initial migration. Locally there i
   `x`, `y`, `w`, `h`, `z` (`h` is the least height: a note grows with its text up to 320 px, then
   scrolls; new notes are 260 × 64); on a taskboard also `column`, `order` (fractional index) and
   `origin_board_id`. `archived_at`.
-- **Line** (linha): `from` and `to` (note ids on the same board), `archived_at`. Straight, no label.
-  A board's content leaves out lines whose notes are archived, so restoring a note brings its lines back.
+- **Diagram** (diagrama): a frame on a board: `id`, `board_id`, `title`, `purpose`, `x`, `y`, `w`, `h` (at
+  least 320 × 200; it grows when a member enters or nears its edge with a 40 px margin, and never shrinks by
+  itself), `revision` (bumped by every change to the diagram or its members), `changed` (per item, the revision
+  that last changed it), `notation` (the template it was copied from, its node types and connection types, each
+  with an id, name, colour or arrow, and description), `archived_at`. Ids of types never change.
+- **Note** (nota): as above, and a **member** when `diagram` is set: `node_type` (a type of its diagram's
+  notation), `own_color` (replaces the type's colour behind the text, when set). A member's `x` and `y` are
+  relative to its frame; a loose note's are on the board.
+- **Line** (linha): `from` and `to` (note ids on the same board), `archived_at`. Straight, no label, unless
+  it is a typed connection: `edge` (`common`, `typed` or `annotation`, set when the line is made), `diagram`,
+  `edge_type`, `arrow` (`fim`, `dois_lados` or `nenhuma`), `label`. A line between a member and a loose note is
+  an annotation, never a typed connection. A board's content leaves out lines whose notes are archived, so
+  restoring a note brings its lines back.
 - **Change** (mudança): `id`, `author_kind` (`person` or `agent`), `author` (the MCP client's name),
   `connection`, `started_at`. Groups the ops that Undo or Revert takes back at once. Writes from one MCP
   connection a few seconds apart join one change.
@@ -24,7 +35,7 @@ Ids are UUIDv7. Every item has an address `morgan://<kind>/<id>` with kind `boar
 
 | Table | Columns | Notes |
 | --- | --- | --- |
-| `records` | `workspace`, `kind`, `id`, `board_id`, `data` (JSON), `created` | Current state of every board, note and line; a projection of `ops` |
+| `records` | `workspace`, `kind`, `id`, `board_id`, `data` (JSON), `created`, `diagram_id` (generated from `data`) | Current state of every board, note, line and diagram (`kind`); a projection of `ops`. Schema version 3 adds `diagram_id` and its index |
 | `ops` | `seq`, `change_id`, `workspace`, `kind`, `id`, `board_id`, `field`, `prev` (JSON), `value` (JSON), `at` | Append-only log; `field` empty means the record was created |
 | `changes` | `id`, `workspace`, `author` (JSON), `connection`, `started_at`, `reverts` | |
 | `recents` | `workspace`, `id`, `opened_at` | Boards by last opened; ⌘K recents later |
@@ -47,4 +58,7 @@ The revert is itself a change.
 
 - No hard delete: `archived_at`, and the address still answers.
 - Fractional order (`order` strings between `a0` and `zz`), so a move writes one field.
+- A diagram's batch from an agent (`diagram_apply`) is one change: Undo takes all of it back at once. Before
+  a Desfazer of an agent's work, the app lists the items edited since, and asks the person to confirm.
+- Limits per diagram: 60 members, 120 typed connections, 10 types. The agent never creates, changes or removes a type.
 - `records` and any index are rebuildable from `ops`.

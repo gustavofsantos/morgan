@@ -70,6 +70,12 @@ messages, and `listWorks` gives the works in progress. Tokens live in the daemon
 ends them all. For now every request is granted when its notes are free; an approval step can come
 later in `acquire_token`.
 
+**Diagrams.** A diagram is a frame on a board with its members (notes that name a node type) and typed
+connections (lines with an edge type). The core owns membership, the notation and the revision: a
+`diagram_apply` batch is refused with `REVISAO_DESATUALIZADA` when its revision is old, and otherwise applies
+all of its operations in one change. The MCP server exposes `diagram_read` (ids, types, members, connections,
+annotations; no coordinates) and `diagram_apply`. The app shows an agent's work as "Agente do quadro".
+
 ## The daemon
 
 One process owns the database: `morgan daemon`. The app and `morgan mcp` never open SQLite; they talk
