@@ -8,7 +8,7 @@
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
     "dev": "pnpm --filter @morgan/shell-tauri tauri dev",
     "web": "pnpm --filter @morgan/shell-tauri web",
-    "lint": "oxlint frontend shells/tauri/web",
+    "lint": "oxlint frontend shells/tauri/web && node scripts/module-names.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "e2e": "playwright test",

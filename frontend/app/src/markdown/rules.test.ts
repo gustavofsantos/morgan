@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest'
 
 import {
   drawKey, hasDiagram, mathFailure, mermaidFailure, mermaidKind, mermaidType, pictureOf, tooLong,
-} from './blocks'
+} from './rules'
 import { chipOf } from './Inline'
 import { plain, plainLines, plainTitle } from './plain'
 import { fenceOf, keepUrl, labelOf, renderMath, shortUrl, splitTitle } from './text'
 import { mermaidTheme, mix } from './theme'
 import { zoomed } from './Zoom'
 
-describe('blocks', () => {
+describe('rules', () => {
   it('reads a diagram type past front matter and comments', () => {
     expect(mermaidType('---\ntitle: x\n---\n%% nota\nflowchart LR\n  a --> b')).toBe('flowchart')
     expect(mermaidType('')).toBe('')

@@ -3,7 +3,7 @@ import { memo } from 'react'
 
 import { Addenda } from '../addenda/Addenda'
 import type { AddendaActor } from '../addenda/machine'
-import { GROW_DIAGRAM, hasDiagram } from '../markdown/blocks'
+import { GROW_DIAGRAM, hasDiagram } from '../markdown/rules'
 import { Inline, InlineTitle } from '../markdown/Inline'
 import { Markdown } from '../markdown/Markdown'
 import { ResizeIcon } from '../ui/icons'

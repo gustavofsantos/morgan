@@ -4,7 +4,7 @@ import ReactMarkdown from 'react-markdown'
 import type { Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
-import { mermaidKind } from './blocks'
+import { mermaidKind } from './rules'
 import { remarkNote } from './remark'
 import { fenceOf, keepUrl, labelOf, shortUrl } from './text'
 

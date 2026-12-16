@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent, SyntheticEvent, WheelEvent } from 'react'
 import { createPortal } from 'react-dom'
 
-import type { Picture } from './blocks'
+import type { Picture } from './rules'
 
 const SCALES = { min: 0.25, max: 4 }
 

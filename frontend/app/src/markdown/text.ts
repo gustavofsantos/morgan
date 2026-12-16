@@ -1,8 +1,8 @@
 /** Pure rules for drawing a note's text: the title line, fenced blocks, link targets. */
 import type { ExtraProps } from 'react-markdown'
 
-import type { Failure } from './blocks'
-import { mathFailure } from './blocks'
+import type { Failure } from './rules'
+import { mathFailure } from './rules'
 import type { RenderMath } from './loaders'
 
 /** A note's text cut in two: the first line read as the title, and the rest as Markdown. */

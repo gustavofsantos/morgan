@@ -4,8 +4,8 @@
  */
 import type { NoteColor } from '@morgan/protocol'
 
-import { MERMAID_MAX, MERMAID_MS, pictureOf } from './blocks'
-import type { Picture } from './blocks'
+import { MERMAID_MAX, MERMAID_MS, pictureOf } from './rules'
+import type { Picture } from './rules'
 import { mermaidTheme } from './theme'
 
 /** Draws one formula to HTML; throws on a syntax error. */

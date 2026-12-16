@@ -5,8 +5,8 @@ import { createActor, fromPromise, waitFor } from 'xstate'
 import { describe, expect, it, vi } from 'vitest'
 
 import { childOf } from '../stories/harness'
-import { DRAWN_MAX, drawKey } from './blocks'
-import type { Picture } from './blocks'
+import { DRAWN_MAX, drawKey } from './rules'
+import type { Picture } from './rules'
 import { markdownMachine } from './machine'
 
 const picture: Picture = { src: 'data:image/svg+xml,x', width: 100, height: 50 }

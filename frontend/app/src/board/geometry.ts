@@ -1,6 +1,6 @@
 import type { Note } from '@morgan/protocol'
 
-import { GROW_DIAGRAM, hasDiagram } from '../markdown/blocks'
+import { GROW_DIAGRAM, hasDiagram } from '../markdown/rules'
 import type { Camera, Point, Size } from './types'
 
 export const MIN_ZOOM = 0.25

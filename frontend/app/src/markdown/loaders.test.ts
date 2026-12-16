@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { mathFailure } from './blocks'
+import { mathFailure } from './rules'
 import { drawMermaid, loadKatex } from './loaders'
 
 function catchOf(run: () => unknown): unknown {

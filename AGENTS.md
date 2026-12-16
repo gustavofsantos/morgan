@@ -56,9 +56,11 @@ mise only installs the tool versions in `mise.toml`). It covers:
 - Rust: `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`,
   `cargo test --workspace --locked`, and the coverage gate `make coverage-rust`
   (cargo-llvm-cov, 80% lines of production code).
-- Frontend: `pnpm lint` (oxlint, type-aware, with the import boundaries), `pnpm typecheck` (strict `tsc`),
+- Frontend: `pnpm lint` (oxlint, type-aware, with the import boundaries, plus `scripts/module-names.mjs`:
+  no two modules whose import paths differ only in case or extension, like `Blocks.tsx` and `blocks.ts`,
+  because macOS ignores case and builds the wrong one), `pnpm typecheck` (strict `tsc`),
   `pnpm test`, the coverage gate `pnpm coverage` (80% statements/lines/functions, 70% branches), `pnpm build`.
-  CI also runs `pnpm build-storybook`.
+  CI also runs `pnpm build-storybook`, and `pnpm build` on macOS.
 
 Test code is whatever exercises production code: `tests/` dirs and `*_tests.rs` files, never inline
 `mod tests { .. }` (inline tests inflate coverage). UI changes come with tests that drive the app with the

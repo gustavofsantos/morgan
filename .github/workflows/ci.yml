@@ -56,3 +56,17 @@ jobs:
       - run: pnpm coverage
       - run: pnpm build
       - run: pnpm build-storybook
+
+  # The app's build:web on macOS, whose file system ignores case (Blocks.tsx vs blocks.ts).
+  web-macos:
+    name: Web build (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
