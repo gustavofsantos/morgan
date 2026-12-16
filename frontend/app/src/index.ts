@@ -1,6 +1,7 @@
 import '@fontsource-variable/manrope'
 import '@fontsource-variable/jetbrains-mono'
 import './ui/styles.css'
+import './ui/select.css'
 import './board/board.css'
 import './tasks/taskboard.css'
 import './addenda/addenda.css'

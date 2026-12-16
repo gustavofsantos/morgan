@@ -70,6 +70,18 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   grip), `currentColor`, one component each in `frontend/app/src/ui/icons.tsx`. Never draw one by hand: copy
   the path from the Phosphor set.
 
+## Components
+
+- **Select** (`frontend/app/src/ui/Select.tsx`): one choice from a short list. It serves the column of an open
+  card and the arrow of a connection type. The browser's `<select>` is not used: its menu is the platform's and
+  cannot take this look. Built on [Base UI](https://base-ui.com) (`@base-ui/react`, MIT), which is headless, so
+  the keyboard and the ARIA come from it and the look from `ui/select.css`.
+  - Trigger: 30 px high, 8 px radius, a 1 px `border` and a `surface` fill; the caret is `fg-muted`. Hovered or
+    open, it takes `surface-active`. In a card's bar it is a pill on `surface-active`.
+  - Menu: `surface`, 12 px radius, the floating shadow, 6 px padding, drawn in a portal. A row is 32 px high
+    and takes `surface-active` when highlighted; the current choice has a check in `accent`.
+  - Esc closes the menu and keeps the card open around it.
+
 ## Screens
 
 - **Início:** the board list, most recent first, with a real thumbnail, "+ Novo quadro" and ⌘K. Removing a

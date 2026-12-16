@@ -7,8 +7,9 @@ import preview from '../../../../.storybook/preview'
 setProjectAnnotations(preview)
 
 afterEach(() => {
+  // cleanup() unmounts every story, portals included. Wiping document.body here too would remove a portal
+  // container that React still holds, and the next story's unmount would throw.
   cleanup()
-  document.body.innerHTML = ''
   globalThis.history.replaceState(null, '', '/')
 })
 

@@ -4,6 +4,7 @@ import { useRef } from 'react'
 import { Addenda } from '../addenda/Addenda'
 import type { AddendaActor } from '../addenda/machine'
 import { fillOf, NOTE_COLORS } from '../board/colors'
+import { Select } from '../ui/Select'
 import { written } from './cards'
 import { SheetText } from './SheetText'
 import type { TaskboardEvent } from './types'
@@ -38,12 +39,12 @@ export function CardSheet({ card, board, origin, send, onOrigin, addenda }: Prop
         </div>
         {addenda == null ? null : <div className="sheet-addenda"><Addenda note={card} actor={addenda} fixed /></div>}
         <div className="sheet-bar">
-          <label className="sheet-column">
-            Coluna
-            <select value={card.column ?? ''} onChange={(event) => send({ type: 'moveTo', id: card.id, column: event.currentTarget.value, index: 0 })}>
-              {board.columns.map((column) => <option key={column.id} value={column.id}>{column.name}</option>)}
-            </select>
-          </label>
+          <div className="sheet-column">
+            <span>Coluna</span>
+            <Select label="Coluna" value={card.column ?? ''}
+              options={board.columns.map((column) => ({ id: column.id, label: column.name }))}
+              onChange={(column) => send({ type: 'moveTo', id: card.id, column, index: 0 })} />
+          </div>
           <span className="bar-divider" />
           {NOTE_COLORS.map((color) => (
             <button key={color.id} type="button" className={color.id === card.color ? 'swatch on' : 'swatch'}

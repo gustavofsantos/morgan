@@ -1,5 +1,6 @@
 import type { Arrow, Diagram, EdgeType, NodeType, NotationChange } from '@morgan/protocol'
 
+import { Select } from '../ui/Select'
 import { NOTE_COLORS } from './colors'
 
 interface Props {
@@ -60,10 +61,8 @@ function EdgeTypeRow({ type, onChange }: { type: EdgeType; onChange: Props['onCh
     <li className="type-row">
       <NameField label="Nome da conexão" value={type.name}
         onSave={(name) => onChange({ op: 'updateEdgeType', edge_type: type.id, name })} />
-      <select aria-label={`Seta de ${type.name}`} value={type.arrow}
-        onChange={(event) => onChange({ op: 'updateEdgeType', edge_type: type.id, arrow: event.currentTarget.value as Arrow })}>
-        {ARROWS.map((arrow) => <option key={arrow.id} value={arrow.id}>{arrow.label}</option>)}
-      </select>
+      <Select label={`Seta de ${type.name}`} value={type.arrow} options={ARROWS}
+        onChange={(arrow) => onChange({ op: 'updateEdgeType', edge_type: type.id, arrow })} />
     </li>
   )
 }

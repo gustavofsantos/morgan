@@ -97,13 +97,25 @@ describe('Taskboard', () => {
     const sheet = screen.getByRole('dialog', { name: 'Cartão' })
     fireEvent.change(within(sheet).getByRole('textbox', { name: 'Texto do cartão' }), { target: { value: 'cláusula 4' } })
     fireEvent.click(within(sheet).getByRole('button', { name: 'Verde' }))
-    fireEvent.change(within(sheet).getByRole('combobox', { name: 'Coluna' }), { target: { value: 'doing' } })
+    fireEvent.click(within(sheet).getByRole('combobox', { name: 'Coluna' }))
+    const fazendo = await screen.findByRole('option', { name: 'Fazendo' })
+    fireEvent.pointerDown(fazendo)
+    fireEvent.click(fazendo)
     fireEvent.click(screen.getByRole('button', { name: 'Fechar o cartão' }))
     await waitFor(() => expect(titles('Fazendo')).toEqual(['Revisar contrato']))
     await waitFor(async () => {
       const [note] = (await content(client, tasks.id)).notes
       expect(note).toMatchObject({ text: 'Revisar contrato\ncláusula 4', color: 'green', column: 'doing' })
     })
+  })
+
+  it('Esc closes the column menu and keeps the card open', async () => {
+    await open((c, board) => card(c, board.id, 'Ligar para a gráfica'))
+    fireEvent.click(await screen.findByText('Ligar para a gráfica'))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Cartão' })).getByRole('combobox', { name: 'Coluna' }))
+    fireEvent.keyDown(await screen.findByRole('listbox'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
+    expect(screen.getByRole('dialog', { name: 'Cartão' })).toBeTruthy()
   })
 
   it('closes a card with Esc, or a click outside, without writing when nothing changed', async () => {
