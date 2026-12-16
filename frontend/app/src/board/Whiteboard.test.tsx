@@ -112,6 +112,22 @@ describe('Whiteboard: notas', () => {
     await waitFor(async () => expect((await content()).notes[0]).toMatchObject({ w: 320, h: 124 }))
   })
 
+  it('snaps a resize to the size of a note nearby, with a guide, and resizes freely with Alt', async () => {
+    const shelf: NoteInit = { text: 'Separar bermudas para a vitrine', color: 'blue', x: 400, y: 0, w: 300, h: 120 }
+    const { content } = await open([policy, shelf])
+    const corner = () => noteEl('Política de devoluções').querySelector('.note-resize') as HTMLElement
+    fireEvent.pointerDown(corner(), { clientX: 500, clientY: 400, button: 0 })
+    fireEvent.pointerMove(wall(), { clientX: 536, clientY: 452 })
+    expect(screen.getByTestId('snap-guides').querySelectorAll('.snap-guide')).toHaveLength(4)
+    fireEvent.pointerUp(wall(), { clientX: 536, clientY: 452 })
+    expect(screen.queryByTestId('snap-guides')).toBeNull()
+    await waitFor(async () => expect((await content()).notes[0]).toMatchObject({ w: 300, h: 120 }))
+    fireEvent.pointerDown(corner(), { clientX: 500, clientY: 400, button: 0 })
+    fireEvent.pointerMove(wall(), { clientX: 495, clientY: 396, altKey: true })
+    fireEvent.pointerUp(wall(), { clientX: 495, clientY: 396 })
+    await waitFor(async () => expect((await content()).notes[0]).toMatchObject({ w: 295, h: 116 }))
+  })
+
   it('colours the selected note and makes the colour the next one', async () => {
     const { content } = await open([policy])
     click(noteEl('Política de devoluções'))

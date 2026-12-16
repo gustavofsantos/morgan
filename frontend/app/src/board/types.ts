@@ -1,6 +1,8 @@
 import type { Morgan } from '@morgan/client'
 import type { Board, BoardContent, Line, Note, NoteColor, NoteInit, NotePatch } from '@morgan/protocol'
 
+import type { SnapTarget, Snapped } from './snap'
+
 /** Screen = world × zoom + (x, y). */
 export interface Camera { x: number; y: number; zoom: number }
 
@@ -16,7 +18,8 @@ export type Selection = { kind: 'note' | 'line'; id: string } | null
 /** What the pointer is doing between press and release, in screen pixels where it says so. */
 export type Gesture =
   | { kind: 'move'; id: string; from: Point; origin: Point; moved: boolean }
-  | { kind: 'resize'; id: string; from: Point; origin: Size }
+  /** `targets`: the sizes it can snap to, nearest first; `snapped`: what each side snapped to now. */
+  | { kind: 'resize'; id: string; from: Point; origin: Size; targets: SnapTarget[]; snapped: Snapped }
   | { kind: 'pan'; from: Point; origin: Point }
   | { kind: 'link'; id: string; to: Point }
   | null
@@ -73,7 +76,8 @@ export type WhiteboardEvent =
   | { type: 'pressResize'; id: string; at: Point }
   | { type: 'pressHandle'; id: string; at: Point }
   | { type: 'pressLine'; id: string }
-  | { type: 'move'; at: Point }
+  /** `free`: a modifier (Alt/Option) is held, so a resize does not snap. */
+  | { type: 'move'; at: Point; free?: boolean }
   | { type: 'release'; at: Point }
   | { type: 'wheel'; at: Point; dx: number; dy: number; zoom: boolean }
   | { type: 'type'; text: string }

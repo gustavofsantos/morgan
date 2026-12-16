@@ -8,6 +8,7 @@ import { ColorBar } from './ColorBar'
 import { visibleNotes } from './content'
 import { doubleAt, ownsPointer, pressAt } from './dom'
 import { NEW_NOTE } from './geometry'
+import { Guides } from './Guides'
 import { Lines } from './Lines'
 import { listen } from './listeners'
 import type { whiteboardMachine } from './machine'
@@ -72,7 +73,7 @@ function pointer(actor: WhiteboardActor) {
       actor.send(pressAt(target, at(event), event.button))
     },
     onPointerMove: (event: React.PointerEvent) => {
-      if (actor.getSnapshot().context.gesture != null) actor.send({ type: 'move', at: at(event) })
+      if (actor.getSnapshot().context.gesture != null) actor.send({ type: 'move', at: at(event), free: event.altKey })
     },
     onPointerUp: (event: React.PointerEvent) => actor.send({ type: 'release', at: at(event) }),
     onPointerCancel: (event: React.PointerEvent) => actor.send({ type: 'release', at: at(event) }),
@@ -122,6 +123,7 @@ export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_B
           <NoteView draft selected note={{ id: 'draft', text: '', color: draft.color, x: draft.x, y: draft.y, ...NEW_NOTE }}
             editing={draft.text} measure={measure} onType={onType} onFinish={onFinish} />
         ) : null}
+        <Guides notes={ctx.notes} heights={ctx.heights} gesture={gesture} />
       </div>
       {bar == null ? null : (
         <ColorBar at={bar} camera={camera} current={bar.color} canRemove={bar.canRemove}

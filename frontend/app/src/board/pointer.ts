@@ -1,8 +1,9 @@
 import type { Change } from './content'
-import { enqueue, patchNote, topZ } from './content'
+import { enqueue, patchNote, topZ, visibleNotes } from './content'
 import { finishDraft, startDraft } from './edit'
 import { MIN_NOTE, noteAt, toWorld, zoomAt } from './geometry'
-import type { Point, WhiteboardContext, WhiteboardEvent } from './types'
+import { SNAP_PX, snapSize, snapTargets, UNSNAPPED } from './snap'
+import type { Gesture, Point, WhiteboardContext, WhiteboardEvent } from './types'
 
 type Ctx = WhiteboardContext
 type Of<T extends WhiteboardEvent['type']> = Extract<WhiteboardEvent, { type: T }>
@@ -41,7 +42,11 @@ export function pressResize(ctx: Ctx, event: Of<'pressResize'>): Change {
   const note = ctx.notes[event.id]
   if (note == null) return {}
   const h = ctx.heights[event.id] ?? note.h
-  return { selected: { kind: 'note', id: event.id }, gesture: { kind: 'resize', id: event.id, from: event.at, origin: { w: note.w, h } } }
+  const targets = snapTargets(event.id, visibleNotes(ctx), ctx.heights)
+  return {
+    selected: { kind: 'note', id: event.id },
+    gesture: { kind: 'resize', id: event.id, from: event.at, origin: { w: note.w, h }, targets, snapped: UNSNAPPED },
+  }
 }
 
 export function pressHandle(ctx: Ctx, event: Of<'pressHandle'>): Change {
@@ -63,15 +68,28 @@ export function move(ctx: Ctx, event: Of<'move'>): Change {
   const note = ctx.notes[gesture.id]
   if (note == null) return { gesture: null }
   const d = delta(ctx, gesture.from, event.at)
-  if (gesture.kind === 'resize') {
-    const w = Math.max(MIN_NOTE.w, gesture.origin.w + d.x)
-    const h = Math.max(MIN_NOTE.h, gesture.origin.h + d.y)
-    return { notes: { ...ctx.notes, [note.id]: { ...note, w, h } }, heights: { ...ctx.heights, [note.id]: h } }
-  }
+  if (gesture.kind === 'resize') return resize(ctx, gesture, { d, free: event.free === true })
   if (!gesture.moved && Math.hypot(event.at.x - gesture.from.x, event.at.y - gesture.from.y) < DRAG_START) return {}
   return {
     notes: { ...ctx.notes, [note.id]: { ...note, x: gesture.origin.x + d.x, y: gesture.origin.y + d.y } },
     gesture: { ...gesture, moved: true },
+  }
+}
+
+type Resizing = Extract<Gesture, { kind: 'resize' }>
+
+/**
+ * Follows the corner; each side snaps to the size of a note nearby (or of a new note) when it comes
+ * within a few screen pixels of it, unless `free`.
+ */
+function resize(ctx: Ctx, gesture: Resizing, { d, free }: { d: Point; free: boolean }): Change {
+  const note = ctx.notes[gesture.id]
+  const wanted = { w: Math.max(MIN_NOTE.w, gesture.origin.w + d.x), h: Math.max(MIN_NOTE.h, gesture.origin.h + d.y) }
+  const { size, snapped } = free ? { size: wanted, snapped: UNSNAPPED } : snapSize(wanted, gesture.targets, SNAP_PX / ctx.camera.zoom)
+  return {
+    notes: { ...ctx.notes, [note.id]: { ...note, ...size } },
+    heights: { ...ctx.heights, [note.id]: size.h },
+    gesture: { ...gesture, snapped },
   }
 }
 

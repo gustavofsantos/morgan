@@ -3,7 +3,7 @@ import type { Board, BoardContent } from '@morgan/protocol'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { action } from 'storybook/actions'
-import { fn, userEvent, within } from 'storybook/test'
+import { fireEvent, fn, userEvent, within } from 'storybook/test'
 
 import { childOf } from '../stories/harness'
 import { shopOf } from '../stories/shop'
@@ -92,5 +92,19 @@ export const NovaNota: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: '+ Nota' }))
     await within(canvasElement).findByLabelText('Texto da nota')
+  },
+}
+
+/** Resizing a note: its width snaps to the other notes' 260 px, and a measure marks the matching sides. */
+export const RedimensionarComEncaixe: Story = {
+  name: 'Redimensionar com encaixe',
+  play: async ({ canvasElement }) => {
+    const note = (await within(canvasElement).findByText('Confirmar estoque das bermudas')).closest('.note') as HTMLElement
+    const corner = note.querySelector('.note-resize') as HTMLElement
+    const board = canvasElement.querySelector('.board') as HTMLElement
+    const { right, bottom } = corner.getBoundingClientRect()
+    await fireEvent.pointerDown(corner, { clientX: right, clientY: bottom, button: 0 })
+    await fireEvent.pointerMove(board, { clientX: right + 4, clientY: bottom + 40 })
+    await within(canvasElement).findByTestId('snap-guides')
   },
 }

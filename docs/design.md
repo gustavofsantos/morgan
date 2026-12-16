@@ -35,7 +35,7 @@ UI text is Brazilian Portuguese, as in the canvas.
 | `fg-body` | `#3F3F46` | Body, icons |
 | `fg-muted` | `#52525B` | Meta text |
 | `fg-faint` | `#8A8A90` | Placeholders |
-| `accent` | `#2F5BEA` | Selection and focus only |
+| `accent` | `#2F5BEA` | Selection, focus and resize snap guides |
 | `accent-strong` | `#1E40AF` | Toast actions, the open "Enviar para taskboard" |
 | `warn` | `#9A3412` | "Agente editando" text |
 | `warn-dot` | `#C2410C` | Agent working dot |
@@ -80,8 +80,10 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   hover or focus.
 - **Nota:** double-click on the empty wall creates one where you clicked; "+ Nota" creates one in the
   middle of the visible area without covering another. It opens in edit mode with the colour bar above.
-  Width 260 px; it grows with its text up to 320 px high, then scrolls; dragging the corner resizes
-  freely. Esc, ⌘Enter or clicking outside ends editing, and the text is saved then; an empty note
+  Width 260 px; it grows with its text up to 320 px high, then scrolls. Dragging the corner resizes it,
+  and each side snaps to the width or height of a note near the screen (nearest first) or to a new note's
+  260 × 64 when it comes within 8 screen px; an `accent` measure over the matching sides of both notes
+  shows what it matched. Holding Alt/Option while dragging resizes freely. Esc, ⌘Enter or clicking outside ends editing, and the text is saved then; an empty note
   disappears. Enter adds a line break. A note with several lines shows its first line in bold and
   6 px between lines (display only, the text stays plain); it keeps that height while it is edited, though
   the text inside the field is evenly spaced. Enter on a selected note edits it; Delete removes it with Desfazer.
