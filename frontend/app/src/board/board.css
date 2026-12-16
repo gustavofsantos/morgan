@@ -132,7 +132,7 @@
   border: 1.5px solid var(--line-color); border-radius: 12px; background: rgba(255, 255, 255, .5); pointer-events: none;
 }
 .frame-head, .frame-foot { pointer-events: auto; }
-.frame-head { padding: 14px 18px; }
+.frame-head { padding: 14px 18px; cursor: move; }
 .frame-head h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--fg); }
 .frame-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--fg-muted); }
 .frame-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; }
@@ -141,6 +141,39 @@
 .legend i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(24, 24, 27, .18); }
 .legend span { color: var(--fg-faint); }
 .frame-notation { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
+
+/* "+ Diagrama" in the board's corner: a quiet pill beside "+ Nota". */
+.quiet-action {
+  height: 30px; border: 0; border-radius: 15px; background: transparent; color: var(--fg-body); font: inherit;
+  font-size: 12.5px; font-weight: 500; padding: 0 12px; margin-left: 4px; cursor: pointer;
+}
+.quiet-action:hover { background: var(--surface-active); }
+
+/* The form for a new diagram: centred over the wall, its template as a choice of three. */
+.diagram-create {
+  z-index: 7; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 420px; box-sizing: border-box;
+  padding: 18px; border-radius: 20px; display: flex; flex-direction: column; gap: 12px;
+}
+.diagram-create h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--fg); }
+.diagram-create label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--fg-muted); }
+.diagram-create input {
+  font: inherit; font-size: 13.5px; color: var(--fg); padding: 8px 10px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--surface);
+}
+.templates { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.templates legend { font-size: 12px; color: var(--fg-muted); padding: 0; margin-bottom: 6px; }
+.template {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 0;
+  border-radius: 10px; background: transparent; box-shadow: inset 0 0 0 1px var(--border); text-align: left;
+  font: inherit; cursor: pointer;
+}
+.template:hover { background: var(--surface-active); }
+.template.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.template b { font-size: 13px; font-weight: 600; color: var(--fg); }
+.template span { font-size: 12px; color: var(--fg-muted); }
+.create-foot { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--fg-faint); }
+.create-buttons { display: flex; align-items: center; gap: 10px; }
+.diagram-create .primary { margin-left: 0; }
 
 /* A member: fixed width, its type's name and stripe, its text at most three lines (the whole text shows when written). */
 .note.member .note-scroll { overflow: hidden; }

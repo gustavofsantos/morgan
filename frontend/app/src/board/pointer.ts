@@ -1,5 +1,6 @@
 import type { Change } from './content'
 import { enqueue, patchNote, topZ, visibleNotes } from './content'
+import { dragFrame } from './diagram-move'
 import { finishDraft, startDraft } from './edit'
 import { MIN_NOTE, noteAt, toWorld, zoomAt } from './geometry'
 import { SNAP_PX, snapSize, snapTargets, UNSNAPPED } from './snap'
@@ -65,6 +66,7 @@ export function move(ctx: Ctx, event: Of<'move'>): Change {
     return { camera: { ...ctx.camera, x: gesture.origin.x + event.at.x - gesture.from.x, y: gesture.origin.y + event.at.y - gesture.from.y } }
   }
   if (gesture.kind === 'link') return { pointer, gesture: { ...gesture, to: pointer } }
+  if (gesture.kind === 'frame') return dragFrame(ctx, gesture, event.at)
   const note = ctx.notes[gesture.id]
   if (note == null) return { gesture: null }
   const d = delta(ctx, gesture.from, event.at)

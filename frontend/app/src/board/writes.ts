@@ -1,6 +1,6 @@
 import type { Morgan } from '@morgan/client'
 import { MorganError } from '@morgan/client'
-import type { Note } from '@morgan/protocol'
+import type { Diagram, Note } from '@morgan/protocol'
 import { fromPromise } from 'xstate'
 
 import type { Change } from './content'
@@ -12,7 +12,7 @@ type Ctx = WhiteboardContext
 export interface WriteInput { morgan: Morgan; boardId: string; write: Write; ids: Record<string, string>; undo: string[]; redo: string[] }
 
 /** What a write did: its change, and the note it created. `refusal`: the daemon said no, and why. */
-export interface Written { change: string | null; note: Note | null; refusal?: string }
+export interface Written { change: string | null; note: Note | null; refusal?: string; diagram?: Diagram }
 
 const real = (ids: Record<string, string>, id: string) => ids[id] ?? id
 
@@ -21,10 +21,11 @@ function address(ids: Record<string, string>, uri: string): string {
   return id == null ? uri : `morgan://${kind}/${real(ids, id)}`
 }
 
-type DiagramWrite = Extract<Write, { op: 'leave' | 'enter' | 'edge' | 'notation' | 'diagram' }>
+type DiagramWrite = Extract<Write, { op: 'leave' | 'enter' | 'edge' | 'notation' | 'diagram' | 'newDiagram' }>
 
 const isDiagramWrite = (write: Write): write is DiagramWrite =>
   write.op === 'leave' || write.op === 'enter' || write.op === 'edge' || write.op === 'notation' || write.op === 'diagram'
+  || write.op === 'newDiagram'
 
 /** The writes of a diagram: membership, connections and notation. */
 async function diagramWrite(morgan: Morgan, write: DiagramWrite, ids: Record<string, string>): Promise<Written> {
@@ -37,6 +38,12 @@ async function diagramWrite(morgan: Morgan, write: DiagramWrite, ids: Record<str
     }
     case 'notation': return { change: (await morgan.editNotation(write.diagram, write.change)).change.id, note: null }
     case 'diagram': return { change: (await morgan.updateDiagram(write.diagram, write.patch)).change.id, note: null }
+    case 'newDiagram': {
+      const { value, change } = await morgan.createDiagram(write.board, {
+        title: write.title, purpose: write.purpose, template: write.template, x: write.x, y: write.y,
+      })
+      return { change: change.id, note: null, diagram: value }
+    }
   }
 }
 
@@ -106,11 +113,18 @@ export function written(ctx: Ctx, output: Written): Change {
   if (write.op === 'create' && output.note != null) return { ...base, undo, ...created(ctx, write.tmp, output.note) }
   if (write.op === 'update') return { ...base, undo, ...settled(ctx, queue, real(ctx.ids, write.id)) }
   if (write.op === 'leave' || write.op === 'enter') return { ...base, undo }
+  if (write.op === 'newDiagram') return { ...base, undo, ...withFrame(ctx, output.diagram) }
   if (write.op === 'archive') {
     const id = write.uri.split('/').at(-1) ?? ''
     return { ...base, undo, ...settled(ctx, queue, real(ctx.ids, id)) }
   }
   return { ...base, undo }
+}
+
+/** A new frame shows at once, once the daemon has made it; the next read of the board has it too. */
+function withFrame(ctx: Ctx, diagram: Diagram | undefined): Change {
+  if (diagram == null) return {}
+  return { diagrams: [...ctx.diagrams.filter((frame) => frame.id !== diagram.id), diagram] }
 }
 
 function stacks(ctx: Ctx, from: 'undo' | 'redo', change: string | null): Change {

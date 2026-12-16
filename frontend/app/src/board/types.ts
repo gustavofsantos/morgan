@@ -26,6 +26,9 @@ export type Choosing =
   | { kind: 'enter'; note: string; diagram: string; index: number }
   | { kind: 'create'; diagram: string; at: Point; index: number }
 
+/** The new diagram's form: its name, purpose and the template its notation is copied from (the ids of `TEMPLATES`). */
+export interface Creating { title: string; purpose: string; template: string }
+
 /** Connecting a member: first its target (`to` null), then the connection type. `index` is the option the arrows point at. */
 export interface Connect { diagram: string; from: string; to: string | null; index: number }
 
@@ -38,6 +41,8 @@ export type Gesture =
   | { kind: 'resize'; id: string; from: Point; origin: Size; targets: SnapTarget[]; snapped: Snapped }
   | { kind: 'pan'; from: Point; origin: Point }
   | { kind: 'link'; id: string; to: Point }
+  /** A frame dragged by its header: `origin` is where the frame stood when the press began. */
+  | { kind: 'frame'; id: string; from: Point; origin: Point; moved: boolean }
   | null
 
 /** A write waiting its turn. Ids may still be temporary (`tmp:`) until their note is created. */
@@ -52,6 +57,7 @@ export type Write =
   | { op: 'edge'; diagram: string; from: string; to: string; edgeType: string }
   | { op: 'notation'; diagram: string; change: NotationChange }
   | { op: 'diagram'; diagram: string; patch: DiagramPatch }
+  | { op: 'newDiagram'; board: string; title: string; purpose: string; template: string; x: number; y: number }
 
 /** Text copied from a note, with the look to paste it back with. */
 export interface Clip { text: string; color: NoteColor; w: number; h: number }
@@ -70,6 +76,8 @@ export interface WhiteboardContext {
   connect: Connect | null
   /** The diagram whose notation panel is open. */
   notation: string | null
+  /** The form for a new diagram, open until it is created or cancelled. */
+  creating: Creating | null
   /** A member asked to be deleted: "Excluir este membro e as conexões dele?" stays open until it is answered. */
   confirm: string | null
   camera: Camera
@@ -105,6 +113,8 @@ export type WhiteboardEvent =
   | { type: 'pressResize'; id: string; at: Point }
   | { type: 'pressHandle'; id: string; at: Point }
   | { type: 'pressLine'; id: string }
+  /** A press on a frame's header: it moves the frame, with its members. */
+  | { type: 'pressFrame'; id: string; at: Point }
   /** `free`: a modifier (Alt/Option) is held, so a resize does not snap. */
   | { type: 'move'; at: Point; free?: boolean }
   | { type: 'release'; at: Point }
@@ -136,5 +146,10 @@ export type WhiteboardEvent =
   | { type: 'notation'; diagram: string | null }
   | { type: 'notationChange'; diagram: string; change: NotationChange }
   | { type: 'renameDiagram'; diagram: string; title: string }
+  /** "+ Diagrama": opens the form for a new diagram. */
+  | { type: 'startDiagram' }
+  | { type: 'editDiagramForm'; patch: Partial<Creating> }
+  | { type: 'createDiagram' }
+  | { type: 'cancelDiagram' }
   /** A change made elsewhere on this board (an addendum) that ⌘Z takes back too. */
   | { type: 'remember'; change: string }

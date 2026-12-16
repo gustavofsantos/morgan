@@ -1,6 +1,7 @@
 import type { Diagram, Note } from '@morgan/protocol'
 
 import { ChoicePanel } from './ChoicePanel'
+import { CreateDiagram } from './CreateDiagram'
 import { fillOf } from './colors'
 import { frameOf, legendOf, onScreen, optionsOf, titleOf, usageOf } from './diagram-state'
 import { NotationPanel } from './NotationPanel'
@@ -23,7 +24,7 @@ function Frame({ diagram, notes, onNotation }: { diagram: Diagram } & Omit<Frame
   return (
     <section className="frame" aria-label={`Diagrama ${diagram.title}`} data-frame={diagram.id}
       style={{ left: diagram.x, top: diagram.y, width: diagram.w, height: diagram.h }}>
-      <header className="frame-head">
+      <header className="frame-head" data-frame-move={diagram.id} title="Arraste para mover o diagrama">
         <h2>{diagram.title}</h2>
         {diagram.purpose === '' ? null : <p>{diagram.purpose}</p>}
       </header>
@@ -73,6 +74,7 @@ function Chooser({ ctx, send }: Props) {
       options={frame.notation.nodeTypes.map((type, index) => ({ id: type.id, label: type.name, on: index === choosing.index }))}
       at={at}
       camera={ctx.camera}
+      viewport={ctx.viewport}
       cancel={enter ? 'Deixar fora' : 'Cancelar'}
       onPick={(id) => send({ type: 'pick', id })}
       onCancel={() => send({ type: 'escape' })}
@@ -97,6 +99,7 @@ function Connecting({ ctx, send }: Props) {
       options={options}
       at={beside(from)}
       camera={ctx.camera}
+      viewport={ctx.viewport}
       cancel="Cancelar"
       onPick={(id) => send({ type: 'pick', id })}
       onCancel={() => send({ type: 'escape' })}
@@ -150,10 +153,20 @@ function Notation({ ctx, send }: Props) {
   )
 }
 
-/** The floating panels of the diagrams: the chooser, the connection panel, the removal question and the notation panel. */
+/** The form that makes a new diagram, while it is open. */
+function Creation({ ctx, send }: Props) {
+  if (ctx.creating == null) return null
+  return (
+    <CreateDiagram form={ctx.creating} onChange={(patch) => send({ type: 'editDiagramForm', patch })}
+      onSubmit={() => send({ type: 'createDiagram' })} onCancel={() => send({ type: 'cancelDiagram' })} />
+  )
+}
+
+/** The floating panels of the diagrams: the form for a new one, the chooser, the connection panel, the removal question and the notation panel. */
 export function DiagramPanels(props: Props) {
   return (
     <>
+      <Creation {...props} />
       <Chooser {...props} />
       <Connecting {...props} />
       <Removing {...props} />

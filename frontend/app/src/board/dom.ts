@@ -21,13 +21,15 @@ export function pressAt(target: Element, at: Point, button: number): WhiteboardE
   if (handle != null) return { type: 'pressHandle', id: handle, at }
   const line = idOf(target, 'data-line')
   if (line != null) return { type: 'pressLine', id: line }
+  const frame = idOf(target, 'data-frame-move')
+  if (frame != null && button === 0) return { type: 'pressFrame', id: frame, at }
   const note = idOf(target, 'data-note')
   if (note != null && button === 0) return { type: 'pressNote', id: note, at }
   return { type: 'pressEmpty', at, button }
 }
 
 export function doubleAt(target: Element, at: Point): WhiteboardEvent | null {
-  if (ownsPointer(target) || target.closest('[data-line]') != null) return null
+  if (ownsPointer(target) || target.closest('[data-line], [data-frame-move]') != null) return null
   const note = idOf(target, 'data-note')
   return note == null ? { type: 'doubleEmpty', at } : { type: 'doubleNote', id: note }
 }

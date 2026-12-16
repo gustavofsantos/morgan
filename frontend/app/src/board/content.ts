@@ -1,4 +1,4 @@
-import type { BoardContent, Note, NotePatch } from '@morgan/protocol'
+import type { BoardContent, Diagram, DiagramPatch, Note, NotePatch } from '@morgan/protocol'
 
 import { frameOf, onWall } from './diagram-state'
 import { fit, noteBox, overlaps, visibleRect } from './geometry'
@@ -11,9 +11,10 @@ export const isTemporary = (id: string) => id.startsWith('tmp:')
 
 /** What the daemon returned, with the edits still on their way laid over it. */
 export function withContent(ctx: Ctx, content: BoardContent): Change {
+  const diagrams = content.diagrams.map((frame) => placedFrame(ctx, frame))
   const notes: Record<string, Note> = {}
   for (const stored of content.notes) {
-    const note = onWall(stored, content.diagrams)
+    const note = onWall(stored, diagrams)
     if (ctx.pending[note.id] === null) continue
     notes[note.id] = { ...note, ...ctx.pending[note.id] }
   }
@@ -23,7 +24,20 @@ export function withContent(ctx: Ctx, content: BoardContent): Change {
     if (isTemporary(note.id) && ctx.ids[note.id] == null) notes[note.id] = note
   }
   const placed = ctx.placed ? {} : { camera: fit(content.notes, ctx.viewport), placed: true }
-  return { board: content.board, notes, lines: content.lines, diagrams: content.diagrams, ...placed }
+  return { board: content.board, notes, lines: content.lines, diagrams, ...placed }
+}
+
+/**
+ * A frame the person is dragging, or has moved and not yet saved, stays where they put it over what the
+ * daemon last said: its members are drawn from it, so the board does not jump back while the save runs.
+ */
+function placedFrame(ctx: Ctx, frame: Diagram): Diagram {
+  if (ctx.gesture?.kind === 'frame' && ctx.gesture.id === frame.id) return frameOf(ctx.diagrams, frame.id) ?? frame
+  let moved: DiagramPatch | undefined
+  for (const write of ctx.queue) {
+    if (write.op === 'diagram' && write.diagram === frame.id && write.patch.x != null) moved = write.patch
+  }
+  return moved == null ? frame : { ...frame, x: moved.x ?? frame.x, y: moved.y ?? frame.y }
 }
 
 /** The note under the pointer keeps where the hand has it until it is let go. */
