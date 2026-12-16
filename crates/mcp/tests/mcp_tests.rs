@@ -529,6 +529,105 @@ async fn an_agent_reads_a_diagram_and_applies_a_batch_in_one_change() {
     assert_eq!(after["conexoes"].as_array().unwrap().len(), 1);
 }
 
+/// A board with an architecture diagram on it: the ids of both.
+fn board_with_diagram(core: &SharedCore) -> (String, String) {
+    let mut core = core.lock().unwrap();
+    let board = core
+        .create_board(
+            &Ctx::person(),
+            "Fluxo de devoluções e trocas",
+            Layout::Whiteboard,
+        )
+        .unwrap()
+        .value
+        .id;
+    let diagram = core
+        .create_diagram(
+            &Ctx::person(),
+            morgan_core::NewDiagram {
+                board: board.clone(),
+                title: "Arquitetura de devoluções".into(),
+                purpose: "Como um pedido de devolução vira reembolso".into(),
+                template: "arquitetura".into(),
+                x: 320.0,
+                y: 110.0,
+            },
+        )
+        .unwrap()
+        .value
+        .id;
+    (board, diagram)
+}
+
+#[tokio::test]
+async fn note_update_keeps_a_members_diagram_and_type_and_still_moves_the_revision() {
+    let core = core();
+    let (board, diagram) = board_with_diagram(&core);
+    let mut peer = connect(core.clone(), Some("Claude Code")).await;
+    let write = token(&mut peer, &board).await;
+    let read = body(&peer.tool("diagram_read", json!({"id": diagram})).await);
+    let applied = body(
+        &peer
+            .tool(
+                "diagram_apply",
+                json!({
+                    "id": diagram,
+                    "revisao": read["revisao"],
+                    "lote": [{"op": "member_add", "tipo": "t1", "texto": "Cliente"}]
+                }),
+            )
+            .await,
+    );
+    let note = applied["created"][0]["address"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let before = body(&peer.tool("diagram_read", json!({"id": diagram})).await);
+    let member = before["membros"][0].clone();
+
+    // The text may change. Membership and type are not arguments of note_update: passed anyway, they do nothing.
+    let edited = peer
+        .tool(
+            "note_update",
+            json!({
+                "token": write,
+                "note": note,
+                "text": "Cliente que devolve",
+                "tipo": "t2",
+                "diagram": null
+            }),
+        )
+        .await;
+    assert_eq!(edited["isError"], false, "{}", said(&edited));
+
+    let after = body(&peer.tool("diagram_read", json!({"id": diagram})).await);
+    assert_eq!(after["membros"].as_array().unwrap().len(), 1);
+    assert_eq!(after["membros"][0]["id"], member["id"]);
+    assert_eq!(after["membros"][0]["tipo"], member["tipo"]);
+    assert_eq!(after["membros"][0]["texto"], "Cliente que devolve");
+    assert!(after["revisao"].as_i64().unwrap() > before["revisao"].as_i64().unwrap());
+
+    // A batch read before the edit is refused, and the refusal names the member the edit changed.
+    let stale = peer
+        .tool(
+            "diagram_apply",
+            json!({
+                "id": diagram,
+                "revisao": before["revisao"],
+                "lote": [{"op": "member_add", "tipo": "t1", "texto": "Atrasado"}]
+            }),
+        )
+        .await;
+    assert_eq!(stale["isError"], true);
+    assert!(
+        said(&stale).contains("REVISAO_DESATUALIZADA"),
+        "{}",
+        said(&stale)
+    );
+    let changed = format!("\"{}\"", member["id"].as_str().unwrap());
+    assert!(said(&stale).contains(&changed), "{}", said(&stale));
+}
+
 #[tokio::test]
 async fn agents_add_addenda_and_remove_only_their_own() {
     let core = core();
