@@ -10,7 +10,7 @@ members = [
     "shells/cli",
     "shells/tauri",
 ]
-# The Tauri shell needs the system webview libraries: build it with `-p morgan-app` (mise run app).
+# The Tauri shell needs the system webview libraries: build it with `-p morgan-app` (make app).
 default-members = [
     "crates/protocol",
     "crates/core",

@@ -28,7 +28,7 @@ They need Rust; on macOS also Node and pnpm (Homebrew installs them for you).
 - **cargo:** only the `morgan` command (daemon and MCP), which is all an agent needs; the app needs one
   of the ways above.
 - **Linux app:** the `.deb` or `.rpm` of a [release](https://github.com/gustavofsantos/morgan/releases),
-  or `mise run app:install` from a checkout.
+  or `make app-install` from a checkout.
 
 While the repository is private, each of these clones it with your git credentials
 (`gh auth setup-git` sets them up; cargo also needs `CARGO_NET_GIT_FETCH_WITH_CLI=true`).
@@ -42,16 +42,18 @@ claude mcp add --scope user morgan -- morgan mcp
 ## Try it from a checkout
 
 Needs Rust (stable), Node 24 with pnpm, and on Linux the Tauri system libraries
-(`libwebkit2gtk-4.1-dev`, `librsvg2-dev`, `libayatana-appindicator3-dev`). With [mise](https://mise.jdx.dev):
+(`libwebkit2gtk-4.1-dev`, `librsvg2-dev`, `libayatana-appindicator3-dev`). [mise](https://mise.jdx.dev)
+installs the tool versions in `mise.toml`; the tasks are in the `Makefile` (`make help` lists them):
 
 ```sh
-mise run setup          # pnpm install
-mise run app:install    # macOS: Morgan.app in /Applications and `morgan` in the PATH
-                        # Linux: builds the .deb (or .rpm) and prints the install command
+mise install        # Rust, Node and pnpm
+make setup          # pnpm install
+make app-install    # macOS: Morgan.app in /Applications and `morgan` in the PATH
+                    # Linux: builds the .deb (or .rpm) and prints the install command
 claude mcp add --scope user morgan -- morgan mcp
 ```
 
-`mise run app` runs the app in development with its own data in `.morgan-dev/`. `mise run web` shows the
+`make app` runs the app in development with its own data in `.morgan-dev/`. `make web` shows the
 interface in a browser with an in-memory Morgan.
 
 ## Layout

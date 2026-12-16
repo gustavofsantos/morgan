@@ -1,4 +1,4 @@
-// Re-exports the types generated from crates/protocol. Regenerate with `mise run protocol`.
+// Re-exports the types generated from crates/protocol. Regenerate with `make protocol`.
 export type { AgentSeen } from './generated/AgentSeen'
 export type { Author } from './generated/Author'
 export type { Board } from './generated/Board'

@@ -3,6 +3,6 @@
   "private": true,
   "version": "0.3.1",
   "type": "module",
-  "description": "Types shared with the Rust side, generated from crates/protocol (mise run protocol).",
+  "description": "Types shared with the Rust side, generated from crates/protocol (make protocol).",
   "exports": { ".": "./src/index.ts" }
 }

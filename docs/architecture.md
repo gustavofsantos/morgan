@@ -40,7 +40,7 @@ Cargo enforces the Rust side: a crate sees only what it declares. The frontend s
 (`no-restricted-imports`) that fails CI when anything but `client-tauri` imports `@tauri-apps/*`.
 
 The types that cross a boundary are born in `crates/protocol` and generated into
-`frontend/protocol/src/generated` (ts-rs, `mise run protocol`). If the Rust changes, the frontend does
+`frontend/protocol/src/generated` (ts-rs, `make protocol`). If the Rust changes, the frontend does
 not compile until it follows.
 
 ## The core
@@ -107,7 +107,7 @@ Addresses open the app: `morgan://board/<id>` is registered as a deep link.
   builds `morgan` and Morgan.app and installs them under PREFIX (on Linux, only `morgan`). Two
   installers run it: the Homebrew formula in `gustavofsantos/homebrew-tap` (`Formula/morgan.rb`) and the
   mise plugin at the root of this repository (`metadata.lua`, `hooks/`). `cargo install ... morgan-cli`
-  installs only `morgan`. From a checkout, `mise run app:install` does the same. Opening a downloaded app
+  installs only `morgan`. From a checkout, `make app-install` does the same. Opening a downloaded app
   without a warning would need Apple signing and notarization.
 - Releases: `.github/workflows/release.yml` builds the .deb and .rpm on a `v*` tag.
   How versions are numbered and a release is cut: "Versions and releases" in `AGENTS.md`.

@@ -42,10 +42,11 @@ tag `morgan-v1`) and are gone:
 Work on `develop` and push there (continuous integration, no pull requests). Pull before you start.
 Commit with conventional commits.
 
-Before every push, run what CI runs: `mise run check` (the tasks are in `mise.toml`). It covers:
+Before every push, run what CI runs: `make check` (the tasks are in the `Makefile`, `make help` lists them;
+mise only installs the tool versions in `mise.toml`). It covers:
 
 - Rust: `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`,
-  `cargo test --workspace --locked`, and the coverage gate `mise run coverage-rust`
+  `cargo test --workspace --locked`, and the coverage gate `make coverage-rust`
   (cargo-llvm-cov, 80% lines of production code).
 - Frontend: `pnpm lint` (oxlint, type-aware, with the import boundaries), `pnpm typecheck` (strict `tsc`),
   `pnpm test`, the coverage gate `pnpm coverage` (80% statements/lines/functions, 70% branches), `pnpm build`.
@@ -87,7 +88,7 @@ Morgan ships as one thing, so it has **one version**: `version` under `[workspac
 Every crate inherits it (`version.workspace = true`); crates are never versioned apart and never published.
 The installers take it from Cargo (`tauri.conf.json` has no `version`), `morgan --version` and the MCP
 server info print it (`morgan_protocol::VERSION`). The six `package.json` files mirror it; they are private
-and nothing reads them, but keep them equal. Change it only with `mise run version x.y.z`, which rewrites
+and nothing reads them, but keep them equal. Change it only with `make version V=x.y.z`, which rewrites
 `Cargo.toml`, every `package.json` and `Cargo.lock` together (CI builds with `--locked`).
 
 The version matters at run time: on the hello, a daemon that sees a client of the same protocol and a
@@ -99,7 +100,7 @@ Three other numbers move on their own, in the commit that changes what they guar
 
 | Number | Where | Bump when |
 | --- | --- | --- |
-| `PROTOCOL_VERSION` | `crates/protocol/src/lib.rs` | a command, reply or event changes shape; then `mise run protocol` |
+| `PROTOCOL_VERSION` | `crates/protocol/src/lib.rs` | a command, reply or event changes shape; then `make protocol` |
 | `SCHEMA_VERSION` | `crates/store-sqlite/src/lib.rs` | the database changes: append one step to `MIGRATIONS`, update `schema.sql` to the end state, never edit an old step |
 | `EXPORT_VERSION` | `crates/protocol/src/wire.rs` | the export file changes shape (and `frontend/client/src/memory.ts` writes the same number) |
 
@@ -111,7 +112,7 @@ Which part of the app version to raise (before 1.0; 1.0 is the owner's call):
 To release, only when the owner asks for it (a tag publishes the Linux installers and the version that
 Homebrew, mise and cargo build; the standing permission to commit and push covers `develop`, not tags):
 
-1. On `develop`: `mise run version x.y.z`, `mise run check`, commit `chore(release): vx.y.z`, push, CI green.
+1. On `develop`: `make version V=x.y.z`, `make check`, commit `chore(release): vx.y.z`, push, CI green.
 2. Fast-forward `main` to it: `git push origin develop:main` (`main` only ever moves forward to `develop`).
 3. Tag that commit and push the tag: `git tag vx.y.z && git push origin vx.y.z`.
    `.github/workflows/release.yml` refuses a tag that differs from `Cargo.toml`, builds the .deb and .rpm,
@@ -127,7 +128,7 @@ Users install only releases: Homebrew, mise and cargo build a `v*` tag, never `d
 
 ## Storybook
 
-`pnpm storybook` (or `mise run storybook`) opens every component and screen at http://localhost:6006,
+`pnpm storybook` (or `make storybook`) opens every component and screen at http://localhost:6006,
 over a fresh sample shop for each story. Use it to work on a component alone, in the states that are hard to
 reach in the app. How it is built, and how to add a story: `frontend/app/src/stories/Introduction.mdx`
 (the Introdução page).

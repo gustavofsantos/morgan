@@ -2,7 +2,7 @@
 
 The product is drawn in the owner's canvas "Morgan — nova interface" (23 artboards). This file keeps
 what the code needs from it: principles, tokens and the rules of each component. If this file and the
-code disagree, fix whichever is wrong. `pnpm web` (`mise run web`) runs the real app in a browser with the
+code disagree, fix whichever is wrong. `pnpm web` (`make web`) runs the real app in a browser with the
 in-memory client, so it is the living reference.
 
 UI text is Brazilian Portuguese, as in the canvas.
