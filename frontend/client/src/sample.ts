@@ -1,4 +1,4 @@
-import type { Board, Command, Line, Note, NoteInit, Written } from '@morgan/protocol'
+import type { Board, Command, Diagram, Line, Note, NoteInit, Written } from '@morgan/protocol'
 
 import type { MemoryClient } from './memory'
 import { createMemoryClient } from './memory'
@@ -57,6 +57,28 @@ async function line(client: MemoryClient, from: Note, to: Note): Promise<Line> {
   return (await run<Written<Line>>(client, { cmd: 'createLine', args: { board: from.boardId, from: from.id, to: to.id } })).value
 }
 
+/** A frame of the returns board, with the flow template's types and five members joined by typed connections. */
+async function returnsFlow(client: MemoryClient, returns: Board): Promise<void> {
+  const args = { board: returns.id, title: 'Fluxo de devoluções', purpose: 'Do pedido ao reembolso ou à troca', template: 'fluxo', x: 720, y: 60 }
+  const { value: diagram } = await run<Written<Diagram>>(client, { cmd: 'createDiagram', args })
+  const typeOf = (name: string) => diagram.notation.nodeTypes.find((type) => type.name === name)?.id ?? ''
+  const edgeOf = (name: string) => diagram.notation.edgeTypes.find((type) => type.name === name)?.id ?? ''
+  const member = async (text: string, type: string, at: { x: number; y: number }): Promise<Note> => (await run<Written<Note>>(client, {
+    cmd: 'createMember', args: { diagram: diagram.id, member: { nodeType: typeOf(type), text, ...at } },
+  })).value
+  const first = await member('Pedido de troca recebido', 'etapa', { x: 40, y: 120 })
+  const check = await member('Peça em bom estado?', 'decisão', { x: 300, y: 120 })
+  const swap = await member('Enviar etiqueta de troca', 'etapa', { x: 560, y: 120 })
+  const refund = await member('Reembolsar o cliente', 'etapa', { x: 300, y: 330 })
+  const end = await member('Troca concluída', 'fim', { x: 560, y: 330 })
+  const joins: [Note, Note, string][] = [
+    [first, check, 'segue para'], [check, swap, 'se sim'], [check, refund, 'se não'], [swap, end, 'segue para'], [refund, end, 'segue para'],
+  ]
+  for (const [from, to, edge] of joins) {
+    await run(client, { cmd: 'createEdge', args: { diagram: diagram.id, from: from.id, to: to.id, edge_type: edgeOf(edge), arrow: null, label: null } })
+  }
+}
+
 /** Cards go to the top of their column, so each column's list is written bottom first. */
 async function fillTasks(client: MemoryClient, tasks: Board): Promise<void> {
   for (const [column, texts] of Object.entries(CARDS)) {
@@ -71,6 +93,7 @@ export async function createSample(): Promise<Sample> {
   await fillTasks(client, tasks)
   const returns = await board(client, 'Fluxo de devoluções e trocas', 'whiteboard')
   for (const init of RETURNS) await note(client, returns.id, init)
+  await returnsFlow(client, returns)
   const summer = await board(client, 'Lançamento da liquidação de verão', 'whiteboard')
   const notes: Record<string, Note> = {}
   for (const { key, ...init } of SUMMER) notes[key] = await note(client, summer.id, init)
