@@ -117,7 +117,9 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   wide, grows to three lines and then ends with an ellipsis; it shows its type's name in capitals and a 6 px
   stripe of the type's colour. Its own colour, when set, replaces the type's background. Its colour bar shows
   the type, the colours, "Conectar a…" and "Tirar do diagrama". "Conectar a…" lists the members of the diagram
-  and then its connection types, from the keyboard (arrows, Enter, Esc). A typed connection is solid, with its
+  and then its connection types, from the keyboard (arrows, Enter, Esc). Delete on a member asks first, in a
+  floating panel: "Excluir este membro e as conexões dele?" with Cancelar and Excluir (Enter excludes, Esc
+  cancels); then the member and its connections go, with "Membro excluído · Desfazer" for 8 s. A typed connection is solid, with its
   arrow and its verb (and label) at the middle. The blue ring means selection only; no connection is dashed.
 - **Linha:** straight, 1.5 px, `connector` colour, drawn from one of the four handles of a selected note to
   another note. It starts and ends at the notes' edges. Click selects it, Delete removes it. Two notes
