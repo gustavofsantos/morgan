@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use morgan_core::{Core, Ctx, NoEvents};
 use morgan_mcp::{MorganMcp, SharedCore};
-use morgan_protocol::Author;
+use morgan_protocol::{Author, Layout};
 use morgan_store_sqlite::SqliteStore;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -114,6 +114,8 @@ async fn an_agent_creates_lists_and_reads_boards_under_its_name() {
             "read",
             "boards_list",
             "search",
+            "diagram_read",
+            "diagram_apply",
             "token_acquire",
             "token_release",
             "boards_create",
@@ -451,4 +453,76 @@ async fn an_agent_sends_notes_to_a_taskboard_and_moves_cards() {
     )
     .await;
     assert_eq!(new["value"]["column"], "later");
+}
+
+#[tokio::test]
+async fn an_agent_reads_a_diagram_and_applies_a_batch_in_one_change() {
+    let core = core();
+    let diagram = {
+        let mut core = core.lock().unwrap();
+        let board = core
+            .create_board(
+                &Ctx::person(),
+                "Fluxo de devoluções e trocas",
+                Layout::Whiteboard,
+            )
+            .unwrap()
+            .value
+            .id;
+        core.create_diagram(
+            &Ctx::person(),
+            morgan_core::NewDiagram {
+                board,
+                title: "Arquitetura de devoluções".into(),
+                purpose: "Como um pedido de devolução vira reembolso".into(),
+                template: "arquitetura".into(),
+                x: 320.0,
+                y: 110.0,
+            },
+        )
+        .unwrap()
+        .value
+        .id
+    };
+    let mut peer = connect(core.clone(), Some("Claude Code")).await;
+    let read = body(&peer.tool("diagram_read", json!({"id": diagram})).await);
+    assert_eq!(read["formato"], 1);
+    assert!(read["membros"].as_array().unwrap().is_empty());
+    let revision = read["revisao"].clone();
+    let applied = peer
+        .tool(
+            "diagram_apply",
+            json!({
+                "id": diagram,
+                "revisao": revision,
+                "lote": [
+                    {"op": "member_add", "tipo": "t1", "texto": "Cliente", "ref": "cli"},
+                    {"op": "member_add", "tipo": "t2", "texto": "API de devoluções", "ref": "api"},
+                    {"op": "edge_add", "origem": "cli", "destino": "api", "tipo": "c1"}
+                ]
+            }),
+        )
+        .await;
+    assert_eq!(applied["isError"], false);
+    assert_eq!(body(&applied)["created"].as_array().unwrap().len(), 3);
+
+    let stale = peer
+        .tool(
+            "diagram_apply",
+            json!({
+                "id": diagram,
+                "revisao": revision,
+                "lote": [{"op": "member_add", "tipo": "t1", "texto": "Atrasado"}]
+            }),
+        )
+        .await;
+    assert_eq!(stale["isError"], true);
+    assert!(
+        said(&stale).contains("REVISAO_DESATUALIZADA"),
+        "{}",
+        said(&stale)
+    );
+    let after = body(&peer.tool("diagram_read", json!({"id": diagram})).await);
+    assert_eq!(after["membros"].as_array().unwrap().len(), 2);
+    assert_eq!(after["conexoes"].as_array().unwrap().len(), 1);
 }

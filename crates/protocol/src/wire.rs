@@ -6,6 +6,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::diagram::double_option;
+use crate::diagram::{Arrow, DiagramOp, DiagramPatch, EdgePatch, MemberInit, NotationChange};
 use crate::items::{Board, BoardContent, Change, Layout, Millis, Note, NoteColor, Work};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -65,6 +67,12 @@ pub struct NotePatch {
     pub w: Option<f64>,
     pub h: Option<f64>,
     pub z: Option<f64>,
+    /// A member's type, an id of its diagram's notation.
+    pub node_type: Option<String>,
+    /// A member's own colour: absent keeps it, `null` clears it.
+    #[serde(deserialize_with = "double_option")]
+    #[cfg_attr(feature = "ts", ts(type = "NoteColor | null", optional))]
+    pub own_color: Option<Option<NoteColor>>,
 }
 
 /// What the app asks of the daemon. Every write returns a [`Written`].
@@ -111,8 +119,62 @@ pub enum Command {
         column: String,
         name: String,
     },
-    /// → `Written<Item>`: archives a board, a note or a line.
+    /// → `Written<Item>`: archives a board, a note, a line or a diagram. Archiving a diagram takes its
+    /// members out as loose notes and its typed connections out as common lines; nothing is deleted.
     Archive { uri: String },
+    /// → `Written<Diagram>`: a frame on a whiteboard, with the notation of `template`
+    /// (`arquitetura`, `fluxo` or `vazio`).
+    CreateDiagram {
+        board: String,
+        title: String,
+        purpose: String,
+        template: String,
+        x: f64,
+        y: f64,
+    },
+    /// → `Written<Diagram>`: moves or renames a diagram.
+    UpdateDiagram {
+        diagram: String,
+        patch: DiagramPatch,
+    },
+    /// → `Written<Diagram>`: the person changes a type of its notation; renaming keeps ids.
+    EditNotation {
+        diagram: String,
+        change: NotationChange,
+    },
+    /// → `Written<Note>`: a loose note joins the diagram as a member of `node_type`.
+    EnterDiagram {
+        note: String,
+        diagram: String,
+        node_type: String,
+    },
+    /// → `Written<Note>`: a member leaves the diagram and becomes a loose note; its typed
+    /// connections become common lines.
+    LeaveDiagram { note: String },
+    /// → `Written<Note>`: a new member.
+    CreateMember { diagram: String, member: MemberInit },
+    /// → `Written<Line>`: a typed connection between two members of `diagram`.
+    CreateEdge {
+        diagram: String,
+        from: String,
+        to: String,
+        edge_type: String,
+        #[serde(default)]
+        arrow: Option<Arrow>,
+        #[serde(default)]
+        label: Option<String>,
+    },
+    /// → `Written<Line>`: changes a typed connection.
+    UpdateEdge { edge: String, patch: EdgePatch },
+    /// → `Written<Applied>`: an agent's batch, all or nothing, as one change. `revision` is the one
+    /// the batch was read at.
+    DiagramApply {
+        diagram: String,
+        revision: i64,
+        batch: Vec<DiagramOp>,
+    },
+    /// → `Vec<String>`: the addresses of the items the given changes wrote that someone wrote since.
+    ChangeConflicts { changes: Vec<String> },
     /// → `Written<Revert>`: takes a change back.
     Undo { change: String },
     /// → `Written<Revert>`: takes several changes back, newest first, as one change. The changes
@@ -178,7 +240,7 @@ pub struct AgentSeen {
 /// The format of an export file.
 pub const EXPORT_FORMAT: &str = "morgan";
 /// Its version; it grows when the file changes shape.
-pub const EXPORT_VERSION: u32 = 1;
+pub const EXPORT_VERSION: u32 = 2;
 
 /// An export: the boards as they are now, without history. Import reads it back (in a later version).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -275,6 +337,9 @@ pub struct Event {
     /// The ids of the notes the change wrote, so the app can mark what an agent is editing.
     #[serde(default)]
     pub notes: Vec<String>,
+    /// The ids of the lines the change wrote.
+    #[serde(default)]
+    pub lines: Vec<String>,
 }
 
 /// A line from the daemon on an `app` connection.

@@ -58,6 +58,7 @@ fn replies_and_events_are_tagged() {
             },
             boards: vec!["b".into()],
             notes: vec!["n".into()],
+            lines: vec!["l".into()],
         },
     };
     let text = serde_json::to_string(&event).unwrap();

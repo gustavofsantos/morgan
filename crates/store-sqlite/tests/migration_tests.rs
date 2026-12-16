@@ -33,9 +33,20 @@ fn a_schema_1_database_is_brought_up_to_date() {
         .create_board(&Ctx::person(), "Loja", Layout::Whiteboard)
         .unwrap();
     assert_eq!(board.value.title, "Loja");
-    let version: i64 = rusqlite::Connection::open(&path)
-        .unwrap()
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    let version: i64 = connection
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 2);
+    assert_eq!(version, 3);
+    let diagram_column: i64 = connection
+        .query_row(
+            "SELECT count(*) FROM pragma_table_xinfo('records') WHERE name = 'diagram_id'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        diagram_column, 1,
+        "schema 3 indexes members by their diagram"
+    );
 }

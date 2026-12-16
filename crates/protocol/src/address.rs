@@ -11,6 +11,7 @@ pub enum Kind {
     Note,
     Line,
     Change,
+    Diagram,
 }
 
 impl Kind {
@@ -20,6 +21,7 @@ impl Kind {
             Kind::Note => "note",
             Kind::Line => "line",
             Kind::Change => "change",
+            Kind::Diagram => "diagram",
         }
     }
 
@@ -29,6 +31,7 @@ impl Kind {
             "note" => Some(Kind::Note),
             "line" => Some(Kind::Line),
             "change" => Some(Kind::Change),
+            "diagram" => Some(Kind::Diagram),
             _ => None,
         }
     }
@@ -77,6 +80,10 @@ impl Address {
 
     pub fn change(id: &str) -> String {
         Self::new(Kind::Change, id).to_string()
+    }
+
+    pub fn diagram(id: &str) -> String {
+        Self::new(Kind::Diagram, id).to_string()
     }
 }
 

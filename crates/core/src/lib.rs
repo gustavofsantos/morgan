@@ -3,28 +3,40 @@
 //! [`Event`](morgan_protocol::Event) to the [`EventSink`]. The core knows nothing of sockets, Tauri
 //! or SQLite.
 
+mod apply;
 mod boards;
 mod cards;
 mod ctx;
+mod diagram;
+mod edge;
 mod error;
 mod execute;
+mod frame;
 mod items;
+mod member;
 mod notes;
 mod order;
 mod recents;
+mod refusal;
 mod revert;
 mod rights;
 mod search;
 mod settings;
 mod store;
+mod template;
 mod tokens;
+mod view;
 mod writer;
 
 pub use ctx::Ctx;
+pub use diagram::NewDiagram;
+pub use edge::EdgeInit;
 pub use error::CoreError;
 pub use order::between;
+pub use refusal::Refusal;
 pub use store::{Op, RecordKind, RecordRef, Store, StoreError, Tx};
 pub use tokens::TOKEN_TTL;
+pub use view::DIAGRAM_FORMAT;
 
 use morgan_protocol::{Event, Millis, Work};
 

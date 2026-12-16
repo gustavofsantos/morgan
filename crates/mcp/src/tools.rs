@@ -39,6 +39,7 @@ const COLORS: [&str; 7] = [
 
 pub fn all() -> Vec<Tool> {
     let mut tools = reading();
+    tools.extend(crate::diagrams::tools());
     tools.extend(writing());
     tools
 }
@@ -215,6 +216,9 @@ pub fn call(
     if let Some(command) = crate::cards::command(name, arguments) {
         return Ok(core.execute(ctx, command?)?);
     }
+    if let Some(result) = crate::diagrams::call(core, ctx, name, arguments) {
+        return result;
+    }
     let command = match name {
         "read" => Command::Read {
             uri: text(arguments, "uri")?.to_owned(),
@@ -302,6 +306,7 @@ fn patch(arguments: &JsonObject) -> Result<NotePatch, ToolError> {
         w: number(arguments, "w"),
         h: number(arguments, "h"),
         z: None,
+        ..NotePatch::default()
     })
 }
 

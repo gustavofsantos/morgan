@@ -4,7 +4,9 @@ use morgan_protocol::{
     Address, Author, Item, Kind, Line, Note, NoteColor, NoteInit, NotePatch, Written,
 };
 
-use crate::items::{live_board, live_note, live_notes, to_value};
+use crate::edge::plain_kind;
+use crate::items::{live_board, live_diagram, live_note, live_notes, to_value};
+use crate::member::{check_node_type, fit_frame};
 use crate::writer::{Writer, finish};
 use crate::{Core, CoreError, Ctx, RecordKind, RecordRef};
 
@@ -45,6 +47,9 @@ impl Core {
             column,
             order,
             origin_board_id: None,
+            diagram: None,
+            node_type: None,
+            own_color: None,
             archived_at: None,
         };
         writer.create(
@@ -72,7 +77,16 @@ impl Core {
         let right = self.right(ctx, at)?;
         let mut writer = Writer::new(self.store.begin()?, ctx, right, at, None);
         let old = live_note(writer.tx.as_ref(), &ctx.workspace, id)?;
+        let member_fields = patch.node_type.is_some() || patch.own_color.is_some();
         let new = patched(old.clone(), patch)?;
+        if let Some(diagram) = &new.diagram {
+            let frame = live_diagram(writer.tx.as_ref(), &ctx.workspace, diagram)?;
+            if let Some(node_type) = &new.node_type {
+                check_node_type(&frame, node_type)?;
+            }
+        } else if member_fields {
+            return Err(CoreError::invalid("Só um membro tem tipo e cor própria"));
+        }
         writer.update(
             RecordRef {
                 kind: RecordKind::Note,
@@ -82,8 +96,12 @@ impl Core {
             &to_value(&old),
             &to_value(&new),
         )?;
+        if let Some(diagram) = new.diagram.clone() {
+            fit_frame(&mut writer, &diagram)?;
+        }
         let change = finish(self.events.as_ref(), &mut self.leases, writer)?;
-        Ok(Written { value: new, change })
+        let value = self.reread_note(&ctx.workspace, id)?;
+        Ok(Written { value, change })
     }
 
     pub fn create_line(
@@ -108,6 +126,7 @@ impl Core {
                 )));
             }
         }
+        let edge = plain_kind(writer.tx.as_ref(), &ctx.workspace, from, to)?;
         let id = crate::new_id();
         let line = Line {
             address: Address::line(&id),
@@ -115,6 +134,11 @@ impl Core {
             board_id: board.to_owned(),
             from: from.to_owned(),
             to: to.to_owned(),
+            edge,
+            diagram: None,
+            edge_type: None,
+            arrow: None,
+            label: None,
             archived_at: None,
         };
         writer.create(
@@ -139,10 +163,14 @@ impl Core {
             .map_err(|error: morgan_protocol::AddressError| {
                 CoreError::invalid(error.to_string())
             })?;
+        if address.kind == Kind::Diagram {
+            return self.archive_diagram(ctx, &address.id);
+        }
         let kind = match address.kind {
             Kind::Board => RecordKind::Board,
             Kind::Note => RecordKind::Note,
             Kind::Line => RecordKind::Line,
+            Kind::Diagram => RecordKind::Diagram,
             Kind::Change => return Err(CoreError::invalid("Uma mudança não se arquiva")),
         };
         let at = self.now();
@@ -175,7 +203,7 @@ impl Core {
     }
 }
 
-fn default_color(author: &Author) -> NoteColor {
+pub(crate) fn default_color(author: &Author) -> NoteColor {
     match author {
         Author::Person => NoteColor::Yellow,
         Author::Agent { .. } => NoteColor::Blue,
@@ -190,6 +218,12 @@ fn patched(mut note: Note, patch: NotePatch) -> Result<Note, CoreError> {
     if let Some(color) = patch.color {
         note.color = color;
     }
+    if let Some(node_type) = patch.node_type {
+        note.node_type = Some(node_type);
+    }
+    if let Some(own_color) = patch.own_color {
+        note.own_color = own_color;
+    }
     note.x = patch.x.map(finite).transpose()?.unwrap_or(note.x);
     note.y = patch.y.map(finite).transpose()?.unwrap_or(note.y);
     note.z = patch.z.map(finite).transpose()?.unwrap_or(note.z);
@@ -198,7 +232,7 @@ fn patched(mut note: Note, patch: NotePatch) -> Result<Note, CoreError> {
     Ok(note)
 }
 
-fn check_text(text: &str) -> Result<(), CoreError> {
+pub(crate) fn check_text(text: &str) -> Result<(), CoreError> {
     if text.chars().count() > TEXT_MAX {
         return Err(CoreError::invalid(format!(
             "O texto passa de {TEXT_MAX} caracteres"

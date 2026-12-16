@@ -8,9 +8,13 @@ use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 use serde_json::Value;
 
 const SCHEMA: &str = include_str!("schema.sql");
-const SCHEMA_VERSION: i64 = 2;
+const SCHEMA_VERSION: i64 = 3;
 /// What brings a database of each older version to the next.
-const MIGRATIONS: [&str; 1] = ["ALTER TABLE changes ADD COLUMN work TEXT;"];
+const MIGRATIONS: [&str; 2] = [
+    "ALTER TABLE changes ADD COLUMN work TEXT;",
+    "ALTER TABLE records ADD COLUMN diagram_id TEXT GENERATED ALWAYS AS (json_extract(data, '$.diagram')) VIRTUAL;
+     CREATE INDEX records_by_diagram ON records (workspace, kind, diagram_id, created);",
+];
 
 pub struct SqliteStore {
     conn: Connection,
@@ -155,6 +159,20 @@ impl Tx for SqliteTx<'_> {
         rows.collect::<Result<_, _>>().map_err(err)
     }
 
+    fn members(&self, ws: &str, diagram: &str) -> Result<Vec<Value>, StoreError> {
+        let mut statement = self
+            .tx
+            .prepare_cached(
+                "SELECT data FROM records WHERE workspace = ?1 AND kind = 'note' AND diagram_id = ?2
+                 ORDER BY created, id",
+            )
+            .map_err(err)?;
+        let rows = statement
+            .query_map(params![ws, diagram], |row| parse_json(row.get(0)?))
+            .map_err(err)?;
+        rows.collect::<Result<_, _>>().map_err(err)
+    }
+
     fn put_record(
         &mut self,
         ws: &str,
@@ -258,6 +276,20 @@ impl Tx for SqliteTx<'_> {
                      AND item_id = ?3 AND field = ?4 ORDER BY seq DESC LIMIT 1"
                 ),
                 params![ws, kind.as_str(), id, field],
+                op_from_row,
+            )
+            .optional()
+            .map_err(err)
+    }
+
+    fn last_item_op(&self, ws: &str, kind: RecordKind, id: &str) -> Result<Option<Op>, StoreError> {
+        self.tx
+            .query_row(
+                &format!(
+                    "SELECT {OP_COLUMNS} FROM ops WHERE workspace = ?1 AND kind = ?2
+                     AND item_id = ?3 ORDER BY seq DESC LIMIT 1"
+                ),
+                params![ws, kind.as_str(), id],
                 op_from_row,
             )
             .optional()

@@ -1,6 +1,6 @@
 use morgan_protocol::{ErrorBody, ErrorCode};
 
-use crate::StoreError;
+use crate::{Refusal, StoreError};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum CoreError {
@@ -11,6 +11,9 @@ pub enum CoreError {
     /// Another agent's write token holds the note, or shares the board being changed.
     #[error("{0}")]
     Locked(String),
+    /// A diagram batch refused, with the code and detail an agent needs.
+    #[error("{0}")]
+    Refused(Refusal),
     #[error("o armazenamento falhou: {0}")]
     Store(#[from] StoreError),
 }
@@ -29,6 +32,7 @@ impl CoreError {
             Self::NotFound(_) => ErrorCode::NotFound,
             Self::Invalid(_) => ErrorCode::Invalid,
             Self::Locked(_) => ErrorCode::Locked,
+            Self::Refused(_) => ErrorCode::Invalid,
             Self::Store(_) => ErrorCode::Internal,
         };
         ErrorBody {

@@ -1,7 +1,8 @@
 //! Writes one change: opens a transaction, appends ops, keeps records current, and on commit gives
-//! back the change and its event.
+//! back the change and its event. A write that touches a diagram's content also bumps that diagram's
+//! revision, in the same change, so a batch read earlier is refused.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use morgan_protocol::{Address, Change, Event, Millis};
 use serde_json::{Map, Value};
@@ -9,6 +10,9 @@ use serde_json::{Map, Value};
 use crate::rights::{Right, held};
 use crate::tokens::Leases;
 use crate::{CoreError, Ctx, EventSink, Op, RecordKind, RecordRef, Tx};
+
+/// The diagram fields that only the bookkeeping writes; Undo does not restore them.
+pub(crate) const BOOKKEEPING: [&str; 2] = ["revision", "changed"];
 
 pub(crate) struct Writer<'a> {
     pub tx: Box<dyn Tx + 'a>,
@@ -19,6 +23,11 @@ pub(crate) struct Writer<'a> {
     inserted: bool,
     boards: BTreeSet<String>,
     notes: BTreeSet<String>,
+    lines: BTreeSet<String>,
+    /// The diagrams whose content this change touched; each gets a new revision on commit.
+    diagrams: BTreeSet<String>,
+    /// For each diagram, the notes and lines of it that this change wrote.
+    items: BTreeMap<String, BTreeSet<String>>,
     /// The notes an agent's token comes to hold with this change.
     claims: BTreeSet<String>,
     last_seq: i64,
@@ -50,6 +59,9 @@ impl<'a> Writer<'a> {
             inserted: false,
             boards: BTreeSet::new(),
             notes: BTreeSet::new(),
+            lines: BTreeSet::new(),
+            diagrams: BTreeSet::new(),
+            items: BTreeMap::new(),
             claims: BTreeSet::new(),
             last_seq: 0,
         }
@@ -60,6 +72,7 @@ impl<'a> Writer<'a> {
         self.check(record, value, true)?;
         self.append(record, "", Value::Null, value.clone())?;
         self.tx.put_record(&self.ws, record, value)?;
+        self.track(record, &Value::Null, value);
         Ok(())
     }
 
@@ -89,6 +102,7 @@ impl<'a> Writer<'a> {
             self.append(record, field, prev, value.clone())?;
         }
         self.tx.put_record(&self.ws, record, new)?;
+        self.track(record, old, new);
         Ok(())
     }
 
@@ -107,6 +121,27 @@ impl<'a> Writer<'a> {
     /// Counts a board as touched by the change, such as the whiteboard a note left.
     pub fn touch(&mut self, board: &str) {
         self.boards.insert(board.to_owned());
+    }
+
+    /// Remembers which diagrams a write touches, through the note or line's `diagram` field, before
+    /// and after the write, and which of their items it wrote.
+    fn track(&mut self, record: RecordRef<'_>, old: &Value, new: &Value) {
+        if record.kind == RecordKind::Diagram {
+            self.diagrams.insert(record.id.to_owned());
+            return;
+        }
+        if record.kind == RecordKind::Board {
+            return;
+        }
+        for value in [old, new] {
+            if let Some(diagram) = value.get("diagram").and_then(Value::as_str) {
+                self.diagrams.insert(diagram.to_owned());
+                self.items
+                    .entry(diagram.to_owned())
+                    .or_default()
+                    .insert(record.id.to_owned());
+            }
+        }
     }
 
     fn append(
@@ -133,20 +168,58 @@ impl<'a> Writer<'a> {
         };
         self.last_seq = self.tx.append_op(&self.ws, &op)?;
         self.boards.insert(record.board.to_owned());
-        if record.kind == RecordKind::Note {
-            self.notes.insert(record.id.to_owned());
+        match record.kind {
+            RecordKind::Note => {
+                self.notes.insert(record.id.to_owned());
+            }
+            RecordKind::Line => {
+                self.lines.insert(record.id.to_owned());
+            }
+            RecordKind::Board | RecordKind::Diagram => {}
+        }
+        Ok(())
+    }
+
+    /// Gives each diagram this change touched its next revision, and records which of its items
+    /// the change wrote. The bookkeeping is not a right: it follows the write that caused it.
+    fn bump_diagrams(&mut self) -> Result<(), CoreError> {
+        for diagram in std::mem::take(&mut self.diagrams) {
+            let Some(old) = self.tx.record(&self.ws, RecordKind::Diagram, &diagram)? else {
+                continue;
+            };
+            let board = old["boardId"].as_str().unwrap_or_default().to_owned();
+            let revision = old["revision"].as_i64().unwrap_or(0) + 1;
+            let mut changed = old["changed"].as_object().cloned().unwrap_or_default();
+            for item in self.items.get(&diagram).into_iter().flatten() {
+                changed.insert(item.clone(), revision.into());
+            }
+            let mut new = old.clone();
+            new["revision"] = revision.into();
+            new["changed"] = Value::Object(changed);
+            let record = RecordRef {
+                kind: RecordKind::Diagram,
+                id: &diagram,
+                board: &board,
+            };
+            for field in BOOKKEEPING {
+                let (prev, value) = (old[field].clone(), new[field].clone());
+                self.append(record, field, prev, value)?;
+            }
+            self.tx.put_record(&self.ws, record, &new)?;
         }
         Ok(())
     }
 
     /// Commits. The event is `None` when nothing was written.
-    pub fn commit(self) -> Result<(Change, Option<Event>), CoreError> {
+    pub fn commit(mut self) -> Result<(Change, Option<Event>), CoreError> {
+        self.bump_diagrams()?;
         self.tx.commit()?;
         let event = self.inserted.then(|| Event {
             seq: self.last_seq,
             change: self.change.clone(),
             boards: self.boards.into_iter().collect(),
             notes: self.notes.into_iter().collect(),
+            lines: self.lines.into_iter().collect(),
         });
         Ok((self.change, event))
     }

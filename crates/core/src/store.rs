@@ -8,6 +8,7 @@ pub enum RecordKind {
     Board,
     Note,
     Line,
+    Diagram,
 }
 
 impl RecordKind {
@@ -16,6 +17,7 @@ impl RecordKind {
             Self::Board => "board",
             Self::Note => "note",
             Self::Line => "line",
+            Self::Diagram => "diagram",
         }
     }
 
@@ -24,6 +26,7 @@ impl RecordKind {
             "board" => Some(Self::Board),
             "note" => Some(Self::Note),
             "line" => Some(Self::Line),
+            "diagram" => Some(Self::Diagram),
             _ => None,
         }
     }
@@ -73,6 +76,8 @@ pub trait Tx {
         kind: RecordKind,
         board: Option<&str>,
     ) -> Result<Vec<Value>, StoreError>;
+    /// The notes that are members of `diagram`, archived ones included, oldest first.
+    fn members(&self, ws: &str, diagram: &str) -> Result<Vec<Value>, StoreError>;
     fn put_record(
         &mut self,
         ws: &str,
@@ -93,6 +98,8 @@ pub trait Tx {
         id: &str,
         field: &str,
     ) -> Result<Option<Op>, StoreError>;
+    /// The last op that wrote any field of a record, creation included.
+    fn last_item_op(&self, ws: &str, kind: RecordKind, id: &str) -> Result<Option<Op>, StoreError>;
     fn opened(&self, ws: &str) -> Result<Vec<(String, Millis)>, StoreError>;
     /// The notes the person wrote, with when they last did; the most recent first.
     fn touched(&self, ws: &str) -> Result<Vec<(String, Millis)>, StoreError>;

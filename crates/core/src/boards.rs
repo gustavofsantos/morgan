@@ -3,10 +3,10 @@
 use std::collections::{HashMap, HashSet};
 
 use morgan_protocol::{
-    Address, Board, BoardContent, Column, Item, Kind, Layout, Line, Note, Written,
+    Address, Board, BoardContent, Column, Diagram, Item, Kind, Layout, Line, Note, Written,
 };
 
-use crate::items::{self, live_board, live_lines, live_notes, stored_board};
+use crate::items::{self, live_board, live_diagrams, live_lines, live_notes, stored_board};
 use crate::writer::{Writer, finish};
 use crate::{Core, CoreError, Ctx, RecordKind, RecordRef};
 
@@ -129,6 +129,10 @@ impl Core {
                     .ok_or_else(missing)?,
             ),
             Kind::Change => Item::Change(tx.change(ws, &address.id)?.ok_or_else(missing)?),
+            Kind::Diagram => Item::Diagram(
+                items::get::<Diagram>(tx.as_ref(), ws, RecordKind::Diagram, &address.id)?
+                    .ok_or_else(missing)?,
+            ),
         };
         Ok(item)
     }
@@ -152,10 +156,12 @@ pub(crate) fn board_content(
         .into_iter()
         .filter(|line| live.contains(line.from.as_str()) && live.contains(line.to.as_str()))
         .collect();
+    let diagrams = live_diagrams(tx, ws, id)?;
     Ok(BoardContent {
         board,
         notes,
         lines,
+        diagrams,
     })
 }
 

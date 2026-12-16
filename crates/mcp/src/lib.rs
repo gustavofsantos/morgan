@@ -2,6 +2,7 @@
 //! `clientInfo.name` becomes the author of the changes it makes.
 
 mod cards;
+mod diagrams;
 mod place;
 mod resources;
 mod tokens;

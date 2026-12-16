@@ -4,6 +4,8 @@ use morgan_protocol::Command;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::diagram::NewDiagram;
+use crate::edge::EdgeInit;
 use crate::{Core, CoreError, Ctx};
 
 impl Core {
@@ -42,6 +44,72 @@ impl Core {
             Command::Recents => json(self.recents(ctx)),
             Command::Settings => json(self.settings(ctx)),
             Command::Export => json(self.export(ctx)),
+            other => self.execute_diagram(ctx, other),
+        }
+    }
+
+    /// The diagram commands. [`execute`](Self::execute) sends only these here.
+    fn execute_diagram(&mut self, ctx: &Ctx, command: Command) -> Result<Value, CoreError> {
+        match command {
+            Command::CreateDiagram {
+                board,
+                title,
+                purpose,
+                template,
+                x,
+                y,
+            } => json(self.create_diagram(
+                ctx,
+                NewDiagram {
+                    board,
+                    title,
+                    purpose,
+                    template,
+                    x,
+                    y,
+                },
+            )),
+            Command::UpdateDiagram { diagram, patch } => {
+                json(self.update_diagram(ctx, &diagram, patch))
+            }
+            Command::EditNotation { diagram, change } => {
+                json(self.edit_notation(ctx, &diagram, change))
+            }
+            Command::EnterDiagram {
+                note,
+                diagram,
+                node_type,
+            } => json(self.enter_diagram(ctx, &note, &diagram, &node_type)),
+            Command::LeaveDiagram { note } => json(self.leave_diagram(ctx, &note)),
+            Command::CreateMember { diagram, member } => {
+                json(self.create_member(ctx, &diagram, member))
+            }
+            Command::CreateEdge {
+                diagram,
+                from,
+                to,
+                edge_type,
+                arrow,
+                label,
+            } => json(self.create_edge(
+                ctx,
+                EdgeInit {
+                    diagram,
+                    from,
+                    to,
+                    edge_type,
+                    arrow,
+                    label,
+                },
+            )),
+            Command::UpdateEdge { edge, patch } => json(self.update_edge(ctx, &edge, patch)),
+            Command::DiagramApply {
+                diagram,
+                revision,
+                batch,
+            } => json(self.diagram_apply(ctx, &diagram, revision, batch)),
+            Command::ChangeConflicts { changes } => json(self.conflicts(ctx, &changes)),
+            _ => unreachable!("execute sends only diagram commands here"),
         }
     }
 }

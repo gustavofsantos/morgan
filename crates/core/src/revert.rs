@@ -5,10 +5,33 @@ use std::collections::BTreeSet;
 
 use morgan_protocol::{Address, Revert, Written};
 
-use crate::writer::{Writer, finish};
-use crate::{Core, CoreError, Ctx, Op, RecordRef, Tx};
+use crate::writer::{BOOKKEEPING, Writer, finish};
+use crate::{Core, CoreError, Ctx, Op, RecordKind, RecordRef, Tx};
 
 impl Core {
+    /// The items the given changes wrote that someone wrote again since: Undo of them keeps the
+    /// fields those writes changed, and asks the person first.
+    pub fn conflicts(&mut self, ctx: &Ctx, changes: &[String]) -> Result<Vec<String>, CoreError> {
+        let tx = self.store.begin()?;
+        let ws = ctx.workspace.as_str();
+        let mut found = BTreeSet::new();
+        for change in changes {
+            for op in tx.ops(ws, change)?.iter().filter(|op| !is_bookkeeping(op)) {
+                let later = if op.field.is_empty() {
+                    tx.last_item_op(ws, op.kind, &op.id)?
+                } else {
+                    tx.last_op(ws, op.kind, &op.id, &op.field)?
+                };
+                // A write by the same change is undone with the change itself, so only a later
+                // change counts as a conflict.
+                if later.is_some_and(|later| later.seq > op.seq && later.change != *change) {
+                    found.insert(address(op));
+                }
+            }
+        }
+        Ok(found.into_iter().collect())
+    }
+
     pub fn undo(&mut self, ctx: &Ctx, change: &str) -> Result<Written<Revert>, CoreError> {
         self.revert(ctx, &[change.to_owned()])
     }
@@ -34,7 +57,7 @@ impl Core {
         ops.dedup_by_key(|op| op.seq);
         let mut boards = BTreeSet::new();
         let mut skipped = BTreeSet::new();
-        for op in ops.iter().rev() {
+        for op in ops.iter().rev().filter(|op| !is_bookkeeping(op)) {
             match restore(&mut writer, &ws, op)? {
                 Some(board) => {
                     boards.insert(op.board.clone());
@@ -52,6 +75,11 @@ impl Core {
         };
         Ok(Written { value, change })
     }
+}
+
+/// The diagram bookkeeping that every change writes again; Undo leaves it to the new change.
+fn is_bookkeeping(op: &Op) -> bool {
+    op.kind == RecordKind::Diagram && BOOKKEEPING.contains(&op.field.as_str())
 }
 
 fn address(op: &Op) -> String {

@@ -129,6 +129,20 @@ impl Leases {
             .collect()
     }
 
+    /// The right of an agent writing a diagram's batch with no token on `board`: no lock, so only the
+    /// notes other agents' tokens hold are refused.
+    pub(crate) fn diagram_right(&self, ctx: &Ctx, board: &str) -> Right {
+        let others = || self.leases.iter().filter(|other| other.of_another(ctx));
+        Right::Diagram(Grant {
+            taken: others()
+                .flat_map(|other| other.notes.iter().map(|note| (note.clone(), name(other))))
+                .collect(),
+            shared: HashMap::new(),
+            boards: vec![board.to_owned()],
+            work: String::new(),
+        })
+    }
+
     /// Records that `work`'s token now holds `notes`, which it just wrote.
     pub(crate) fn claim(&mut self, work: &str, notes: BTreeSet<String>) {
         if let Some(lease) = self.leases.iter_mut().find(|lease| lease.work == work) {
@@ -142,6 +156,15 @@ impl Core {
     pub(crate) fn right(&mut self, ctx: &Ctx, at: Millis) -> Result<Right, CoreError> {
         self.expire_tokens_at(at);
         self.leases.right(ctx, at)
+    }
+
+    /// The right of `ctx` to write a diagram's batch on `board`. The person has the right to anything.
+    pub(crate) fn diagram_right(&mut self, ctx: &Ctx, board: &str, at: Millis) -> Right {
+        self.expire_tokens_at(at);
+        match ctx.author {
+            Author::Person => Right::Any,
+            Author::Agent { .. } => self.leases.diagram_right(ctx, board),
+        }
     }
 
     fn ended(&self, works: Vec<Work>) {

@@ -1,4 +1,4 @@
--- Morgan simples, schema 2. Records are the current state, kept as ops are appended; the op log is
+-- Morgan simples, schema 3. Records are the current state, kept as ops are appended; the op log is
 -- the history Undo reads. Nothing is deleted: items carry archivedAt.
 CREATE TABLE changes (
     workspace  TEXT NOT NULL,
@@ -27,15 +27,18 @@ CREATE INDEX ops_by_change ON ops (workspace, change_id, seq);
 CREATE INDEX ops_by_field ON ops (workspace, kind, item_id, field, seq);
 
 CREATE TABLE records (
-    workspace TEXT NOT NULL,
-    kind      TEXT NOT NULL,
-    id        TEXT NOT NULL,
-    board_id  TEXT NOT NULL,
-    data      TEXT NOT NULL, -- JSON of Board, Note or Line
-    created   INTEGER NOT NULL,
+    workspace  TEXT NOT NULL,
+    kind       TEXT NOT NULL,
+    id         TEXT NOT NULL,
+    board_id   TEXT NOT NULL,
+    data       TEXT NOT NULL, -- JSON of Board, Note, Line or Diagram
+    created    INTEGER NOT NULL,
+    -- The diagram a note is a member of, read from its data: members of one diagram are found by it.
+    diagram_id TEXT GENERATED ALWAYS AS (json_extract(data, '$.diagram')) VIRTUAL,
     PRIMARY KEY (workspace, kind, id)
 );
 CREATE INDEX records_by_board ON records (workspace, kind, board_id, created);
+CREATE INDEX records_by_diagram ON records (workspace, kind, diagram_id, created);
 
 CREATE TABLE recents (
     workspace TEXT NOT NULL,

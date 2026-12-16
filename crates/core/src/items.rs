@@ -1,6 +1,6 @@
 //! Reading and writing records as protocol types.
 
-use morgan_protocol::{Board, Line, Note};
+use morgan_protocol::{Board, Diagram, Line, Note};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -69,5 +69,39 @@ pub(crate) fn live_lines(tx: &dyn Tx, ws: &str, board: &str) -> Result<Vec<Line>
     Ok(lines
         .into_iter()
         .filter(|line| line.archived_at.is_none())
+        .collect())
+}
+
+pub(crate) fn live_diagram(tx: &dyn Tx, ws: &str, id: &str) -> Result<Diagram, CoreError> {
+    get::<Diagram>(tx, ws, RecordKind::Diagram, id)?
+        .filter(|diagram| diagram.archived_at.is_none())
+        .ok_or_else(|| CoreError::not_found(format!("O diagrama {id}")))
+}
+
+/// The live members of a diagram, oldest first.
+pub(crate) fn live_members(tx: &dyn Tx, ws: &str, diagram: &str) -> Result<Vec<Note>, CoreError> {
+    let members = tx
+        .members(ws, diagram)?
+        .into_iter()
+        .map(from_value::<Note>)
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(members
+        .into_iter()
+        .filter(|note| note.archived_at.is_none())
+        .collect())
+}
+
+/// Whether a live note is a member of some diagram.
+pub(crate) fn is_member(tx: &dyn Tx, ws: &str, id: &str) -> Result<bool, CoreError> {
+    Ok(get::<Note>(tx, ws, RecordKind::Note, id)?
+        .is_some_and(|note| note.archived_at.is_none() && note.diagram.is_some()))
+}
+
+/// The live diagrams of a board.
+pub(crate) fn live_diagrams(tx: &dyn Tx, ws: &str, board: &str) -> Result<Vec<Diagram>, CoreError> {
+    let diagrams: Vec<Diagram> = all(tx, ws, RecordKind::Diagram, Some(board))?;
+    Ok(diagrams
+        .into_iter()
+        .filter(|diagram| diagram.archived_at.is_none())
         .collect())
 }

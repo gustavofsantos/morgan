@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::diagram::{Arrow, Diagram, EdgeKind};
+
 /// Milliseconds since the Unix epoch.
 pub type Millis = i64;
 
@@ -97,6 +99,15 @@ pub struct Note {
     pub column: Option<String>,
     pub order: Option<String>,
     pub origin_board_id: Option<String>,
+    /// The diagram this note is a member of. A note belongs to one diagram at most.
+    #[serde(default)]
+    pub diagram: Option<String>,
+    /// A member's type: an id of its diagram's notation.
+    #[serde(default)]
+    pub node_type: Option<String>,
+    /// A member's own colour; it replaces its type's colour behind the text.
+    #[serde(default)]
+    pub own_color: Option<NoteColor>,
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub archived_at: Option<Millis>,
 }
@@ -110,6 +121,19 @@ pub struct Line {
     pub board_id: String,
     pub from: String,
     pub to: String,
+    /// Common, typed or annotation. Set when the line is made, never inferred from its shape.
+    #[serde(default)]
+    pub edge: EdgeKind,
+    /// The diagram of a typed connection.
+    #[serde(default)]
+    pub diagram: Option<String>,
+    /// The connection type of a typed connection.
+    #[serde(default)]
+    pub edge_type: Option<String>,
+    #[serde(default)]
+    pub arrow: Option<Arrow>,
+    #[serde(default)]
+    pub label: Option<String>,
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub archived_at: Option<Millis>,
 }
@@ -139,6 +163,8 @@ pub struct BoardContent {
     pub board: Board,
     pub notes: Vec<Note>,
     pub lines: Vec<Line>,
+    #[serde(default)]
+    pub diagrams: Vec<Diagram>,
 }
 
 /// Any item, as `read(uri)` returns it.
@@ -150,4 +176,5 @@ pub enum Item {
     Note(Note),
     Line(Line),
     Change(Change),
+    Diagram(Diagram),
 }

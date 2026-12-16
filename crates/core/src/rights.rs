@@ -16,6 +16,9 @@ pub(crate) enum Right {
     Any,
     /// An agent with a token.
     Token(Grant),
+    /// An agent writing a diagram's batch without a token: diagrams have no lock, so only the notes
+    /// other agents' tokens hold are refused. The batch has no work of its own.
+    Diagram(Grant),
     /// An agent without a token: only a new board.
     NewBoardOnly,
 }
@@ -63,6 +66,10 @@ impl Right {
         match self {
             Self::Any => Ok(()),
             Self::Token(grant) => grant.allows(record, value),
+            Self::Diagram(grant) if record.kind != RecordKind::Board => grant.allows(record, value),
+            Self::Diagram(_) => Err(CoreError::invalid(
+                "um lote de diagrama não escreve quadros",
+            )),
             Self::NewBoardOnly if creates && record.kind == RecordKind::Board => Ok(()),
             Self::NewBoardOnly => Err(CoreError::invalid(format!(
                 "escrever num quadro pede um token de escrita: {ASK} e passe o token"
@@ -81,6 +88,7 @@ impl Grant {
         }
         match record.kind {
             RecordKind::Board => self.board_free(record.id),
+            RecordKind::Diagram => Ok(()),
             RecordKind::Note => self.note_free(record.id),
             RecordKind::Line => ends(value)
                 .into_iter()
@@ -114,7 +122,7 @@ pub(crate) fn held(record: RecordRef<'_>, value: &Value) -> Vec<String> {
     match record.kind {
         RecordKind::Note => vec![record.id.to_owned()],
         RecordKind::Line => ends(value).into_iter().map(str::to_owned).collect(),
-        RecordKind::Board => Vec::new(),
+        RecordKind::Board | RecordKind::Diagram => Vec::new(),
     }
 }
 
