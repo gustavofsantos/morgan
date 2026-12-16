@@ -39,7 +39,7 @@ function context(fields: Partial<WhiteboardContext> = {}): WhiteboardContext {
   const notes = Object.fromEntries([member('a', 40, 120), member('b', 300, 120, 't2'), member('c', 300, 330)].map((note) => [note.id, note]))
   return {
     morgan: new Morgan(createMemoryClient()), boardId: 'b', board: null, notes, lines: [], pending: {}, diagrams: [frame],
-    choosing: null, connect: null, notation: null, confirm: null, camera: { x: 0, y: 0, zoom: 1 }, placed: true, viewport: { w: 1000, h: 800 },
+    choosing: null, connect: null, notation: null, creating: null, confirm: null, camera: { x: 0, y: 0, zoom: 1 }, placed: true, viewport: { w: 1000, h: 800 },
     heights: {}, selected: { kind: 'note', id: 'a' }, draft: null, lastColor: 'yellow', gesture: null, space: false,
     pointer: { x: 0, y: 0 }, undo: [], redo: [], queue: [], ids: {}, clip: null, focus: null, pulse: null, ...fields,
   }

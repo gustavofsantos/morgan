@@ -2,6 +2,8 @@ import type { Note } from '@morgan/protocol'
 
 import type { Change } from './content'
 import { archive, enqueue } from './content'
+import { cancelForm } from './diagram-create'
+import { releaseFrame } from './diagram-move'
 import { frameAt, frameOf, memberOptions, mostUsedType, optionsOf } from './diagram-state'
 import { center, noteAt, noteBox, toWorld } from './geometry'
 import { editSelected, finishDraft } from './edit'
@@ -62,6 +64,7 @@ export function choose(ctx: Ctx, nodeType: string): Change {
 
 /** Escape and the chooser's "Deixar fora": the open panel closes and nothing changes. */
 export function escape(ctx: Ctx): Change {
+  if (ctx.creating != null) return cancelForm(ctx)
   if (ctx.confirm != null) return { confirm: null }
   if (ctx.connect != null) return { connect: null }
   if (ctx.choosing != null) return { choosing: null }
@@ -161,6 +164,7 @@ function linkMembers(ctx: Ctx, from: string, at: Point): Change | null {
 /** A release: what a drag from a border or a note let go in a frame means, else the plain release. */
 export function releaseDiagram(ctx: Ctx, event: Parameters<typeof release>[1]): Change {
   const { gesture } = ctx
+  if (gesture?.kind === 'frame') return releaseFrame(ctx, gesture)
   if (gesture?.kind === 'link') {
     const typed = linkMembers(ctx, gesture.id, toWorld(ctx.camera, event.at))
     if (typed != null) return typed

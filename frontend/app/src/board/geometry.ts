@@ -8,7 +8,7 @@ export const MAX_ZOOM = 2
 export const GROW_MAX = 320
 export const NEW_NOTE = { w: 260, h: 64 }
 export const MIN_NOTE = { w: 120, h: 40 }
-const GAP = 32
+export const GAP = 32
 
 export interface Box { x: number; y: number; w: number; h: number }
 
@@ -62,13 +62,21 @@ export function noteAt(notes: Note[], heights: Record<string, number>, at: Point
 
 /** Where a new note goes so its box is centred near `around` without covering another note. */
 export function freeSpot(notes: Note[], heights: Record<string, number>, around: Point): Point {
-  const boxes = notes.map((note) => noteBox(note, heights))
-  const start = { x: around.x - NEW_NOTE.w / 2, y: around.y - NEW_NOTE.h / 2 }
+  return freeBox(notes.map((note) => noteBox(note, heights)), NEW_NOTE, around)
+}
+
+/**
+ * Where a box of `size` goes: centred on `around` if that covers none of `taken`, else the nearest
+ * place of the same grid around it that does (rings of boxes, `GAP` apart). Without a free place
+ * within the rings, the centred one.
+ */
+export function freeBox(taken: Box[], size: { w: number; h: number }, around: Point): Point {
+  const start = { x: around.x - size.w / 2, y: around.y - size.h / 2 }
   for (let ring = 0; ring < 12; ring += 1) {
     for (const [dx, dy] of ringSteps(ring)) {
-      const spot = { x: start.x + dx * (NEW_NOTE.w + GAP), y: start.y + dy * (NEW_NOTE.h + GAP) }
-      const box = { ...spot, ...NEW_NOTE }
-      if (!boxes.some((other) => overlaps(box, other))) return spot
+      const spot = { x: start.x + dx * (size.w + GAP), y: start.y + dy * (size.h + GAP) }
+      const box = { ...spot, ...size }
+      if (!taken.some((other) => overlaps(box, other))) return spot
     }
   }
   return start

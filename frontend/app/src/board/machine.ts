@@ -82,6 +82,7 @@ export const whiteboardMachine = setup({
     choosing: null,
     connect: null,
     notation: null,
+    creating: null,
     confirm: null,
   }),
   states: {
@@ -126,6 +127,11 @@ export const whiteboardMachine = setup({
         notation: { actions: 'reduce' },
         notationChange: { actions: 'reduce' },
         renameDiagram: { actions: 'reduce' },
+        pressFrame: { actions: 'reduce' },
+        startDiagram: { actions: 'reduce' },
+        editDiagramForm: { actions: 'reduce' },
+        createDiagram: { actions: 'reduce' },
+        cancelDiagram: { actions: 'reduce' },
       },
     },
     pulse: {

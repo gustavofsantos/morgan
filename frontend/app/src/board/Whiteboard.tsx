@@ -92,7 +92,8 @@ export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_B
       )}
       <DiagramPanels ctx={ctx} send={send} />
       {empty ? <p className="board-hint">Clique duas vezes para escrever uma nota.</p> : null}
-      <BoardActions zoom={camera.zoom} onZoomReset={() => actor.send({ type: 'zoomReset' })} onAddNote={() => actor.send({ type: 'addNote' })} onFind={onFind} />
+      <BoardActions zoom={camera.zoom} onZoomReset={() => actor.send({ type: 'zoomReset' })} onAddNote={() => actor.send({ type: 'addNote' })}
+        onAddDiagram={() => actor.send({ type: 'startDiagram' })} onFind={onFind} />
     </div>
   )
 }

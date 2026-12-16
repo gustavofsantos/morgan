@@ -24,7 +24,7 @@ function context(fields: Partial<WhiteboardContext> = {}): WhiteboardContext {
     morgan: new Morgan(createMemoryClient()), boardId: 'b', board: null, notes: {}, lines: [], pending: {},
     camera: { x: 0, y: 0, zoom: 1 }, placed: true, viewport: { w: 1000, h: 800 }, heights: {}, selected: null,
     draft: null, lastColor: 'yellow', gesture: null, space: false, pointer: { x: 0, y: 0 }, undo: [], redo: [],
-    queue: [], ids: {}, clip: null, focus: null, pulse: null, diagrams: [], choosing: null, connect: null, notation: null, confirm: null, ...fields,
+    queue: [], ids: {}, clip: null, focus: null, pulse: null, diagrams: [], choosing: null, connect: null, notation: null, creating: null, confirm: null, ...fields,
   }
 }
 
