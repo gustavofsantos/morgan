@@ -56,3 +56,34 @@ jobs:
       - run: pnpm coverage
       - run: pnpm build
       - run: pnpm build-storybook
+
+  # The scenarios in e2e/tauri against the real app (Tauri + WebKitGTK), through tauri-driver.
+  # Linux only: macOS has no WebDriver for WKWebView, and there is no Windows runner here.
+  app:
+    name: App (Linux, tauri-driver)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Tauri system dependencies, WebKitWebDriver, a virtual display and xclip
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev webkit2gtk-driver xvfb xclip
+      - run: rustup update stable --no-self-update
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            ~/.cargo/git/db
+            ~/.cargo/bin/tauri-driver
+            target
+          key: cargo-app-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - name: Install tauri-driver
+        run: command -v tauri-driver || cargo install tauri-driver --locked
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: make app-test

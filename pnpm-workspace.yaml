@@ -1,5 +1,6 @@
 packages:
   - frontend/*
   - shells/tauri
+  - e2e/tauri
 allowBuilds:
   esbuild: true

@@ -1,0 +1,20 @@
+{
+  "name": "@morgan/e2e-tauri",
+  "private": true,
+  "version": "0.3.1",
+  "type": "module",
+  "description": "Scenarios (Gherkin) run against the real Morgan app through tauri-driver (Linux, Windows).",
+  "scripts": {
+    "test": "wdio run wdio.conf.ts"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@types/node": "^24.19.2",
+    "@wdio/cli": "^10.2.0",
+    "@wdio/cucumber-framework": "^10.2.0",
+    "@wdio/globals": "^10.2.0",
+    "@wdio/local-runner": "^10.2.0",
+    "@wdio/spec-reporter": "^10.2.0",
+    "webdriverio": "^10.2.0"
+  }
+}

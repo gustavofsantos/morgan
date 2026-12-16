@@ -66,6 +66,13 @@ Test code is whatever exercises production code: `tests/` dirs and `*_tests.rs` 
 `mod tests { .. }` (inline tests inflate coverage). UI changes come with tests that drive the app with the
 in-memory client; `pnpm web` shows the same app in a browser. Fix findings; do not disable rules to get green.
 
+What only the real app shows (pointer and drag input in the WebView, the clipboard, the daemon behind it)
+gets a scenario in `e2e/tauri/features` (Gherkin in Portuguese), run by `make app-test` against the built app
+through tauri-driver and WebdriverIO with Cucumber, and by the CI job "App (Linux, tauri-driver)". Scenarios
+set up boards and check what was saved over MCP, with a Morgan of their own (`MORGAN_HOME` in a temp folder).
+Linux needs `webkit2gtk-driver`, `xvfb` and `xclip`; everywhere, `cargo install tauri-driver --locked`.
+macOS has no WebDriver for WKWebView, so there the app is checked by hand.
+
 First UI lint rule: **no `useEffect`** (also `useLayoutEffect`). A component that needs an effect needs an
 XState machine instead (side effects as machine actions or actors).
 

@@ -16,5 +16,6 @@
     "noEmit": true,
     "types": ["vite/client"]
   },
-  "include": ["frontend/*/src", "shells/tauri/web", ".storybook", "vitest.config.ts", "playwright.config.ts", "e2e"]
+  "include": ["frontend/*/src", "shells/tauri/web", ".storybook", "vitest.config.ts", "playwright.config.ts", "e2e"],
+  "exclude": ["e2e/tauri"]
 }

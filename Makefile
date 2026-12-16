@@ -4,7 +4,7 @@
 # Kept to what the GNU make 3.81 that ships with macOS understands (no .ONESHELL).
 
 .DEFAULT_GOAL := help
-.PHONY: help setup protocol check version coverage-rust web storybook sidecar app app-build app-install
+.PHONY: help setup protocol check version coverage-rust web storybook sidecar app app-build app-install app-test-build app-test
 
 PROFILE ?= release
 TRIPLE = $$(rustc -vV | sed -n 's/^host: //p')
@@ -74,4 +74,17 @@ app-install: sidecar ## Build Morgan and install it on this computer
 	  package=$$(ls -t target/release/bundle/"$$kind"/*."$$kind" | head -1); \
 	  if [ "$$kind" = deb ]; then cmd="apt install"; else cmd="dnf install"; fi; \
 	  echo "Para instalar: sudo $$cmd ./$$package"; \
+	fi
+
+app-test-build: ## Build the app the scenarios run against: debug, with its frontend inside, no installers
+	$(MAKE) sidecar PROFILE=debug
+	pnpm --filter @morgan/shell-tauri tauri build --debug --no-bundle
+
+# On Linux the window opens in a virtual display (xvfb), so it stays off the screen and the clipboard.
+app-test: app-test-build ## The scenarios in e2e/tauri against the real app, through tauri-driver (Linux, Windows)
+	@if [ "$$(uname)" = Linux ] && command -v xvfb-run >/dev/null; then \
+	  echo "xvfb-run -a pnpm --filter @morgan/e2e-tauri test"; \
+	  GDK_BACKEND=x11 xvfb-run -a pnpm --filter @morgan/e2e-tauri test; \
+	else \
+	  pnpm --filter @morgan/e2e-tauri test; \
 	fi

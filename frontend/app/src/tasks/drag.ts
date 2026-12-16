@@ -16,6 +16,25 @@ export const moved = (from: Point, to: Point) => Math.hypot(to.x - from.x, to.y 
 
 const cardOf = (element: Element) => element.closest('.task-wrap[data-card]')
 
+const below = (card: Element, y: number) => {
+  const box = card.getBoundingClientRect()
+  return y <= box.top + box.height / 2
+}
+
+/**
+ * Over a column but on no card (a gap, the space below the cards, or the place the dragged card left, which
+ * is empty while it follows the pointer): before the first card whose middle is below the pointer, or after
+ * the last one.
+ */
+function placeIn(column: Element, y: number, dragging: string): Over {
+  const id = column.getAttribute('data-column') ?? ''
+  const cards = [...column.querySelectorAll('.task-wrap[data-card]')].filter((card) => card.getAttribute('data-card') !== dragging)
+  const next = cards.find((card) => below(card, y))
+  const last = cards.at(-1)
+  if (next != null) return { column: id, card: next.getAttribute('data-card'), after: false }
+  return { column: id, card: last?.getAttribute('data-card') ?? null, after: last != null }
+}
+
 /**
  * Where the dragged card would land, from what lies under the pointer (top first): the column there, and the
  * card there, before it or after it by which half of it the pointer is on. The dragged card itself, which
@@ -23,12 +42,11 @@ const cardOf = (element: Element) => element.closest('.task-wrap[data-card]')
  */
 export function dropAt(elements: readonly Element[], y: number, dragging: string): Over | null {
   const top = elements.find((element) => cardOf(element)?.getAttribute('data-card') !== dragging)
-  const column = top?.closest('[data-column]')?.getAttribute('data-column')
+  const column = top?.closest('[data-column]')
   if (top == null || column == null) return null
   const card = cardOf(top)
-  if (card == null) return { column, card: null, after: false }
-  const box = card.getBoundingClientRect()
-  return { column, card: card.getAttribute('data-card'), after: y > box.top + box.height / 2 }
+  if (card == null) return placeIn(column, y, dragging)
+  return { column: column.getAttribute('data-column') ?? '', card: card.getAttribute('data-card'), after: !below(card, y) }
 }
 
 const at = (event: React.PointerEvent) => ({ x: event.clientX, y: event.clientY })

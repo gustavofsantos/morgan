@@ -9,7 +9,7 @@
     "dev": "pnpm --filter @morgan/shell-tauri tauri dev",
     "web": "pnpm --filter @morgan/shell-tauri web",
     "lint": "oxlint frontend shells/tauri/web && node scripts/module-names.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p e2e/tauri/tsconfig.json",
     "test": "vitest run",
     "e2e": "playwright test",
     "coverage": "vitest run --coverage",

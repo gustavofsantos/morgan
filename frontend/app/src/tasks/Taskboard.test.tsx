@@ -232,6 +232,32 @@ describe('Taskboard', () => {
     expect(titles('Talvez')).toEqual(['Um', 'Dois'])
   })
 
+  it('writes nothing when the top card is let go in the place it left, over no card', async () => {
+    const { sent } = await open(async (c, board) => {
+      await card(c, board.id, 'Um')
+      await card(c, board.id, 'Dois')
+    })
+    await waitFor(() => expect(titles('Talvez')).toEqual(['Dois', 'Um']))
+    box('Um', 140)
+    // The pointer is back where Dois was: only the column is under it, and Um's middle is lower.
+    drag('Dois', column('Talvez'), { x: 20, y: 110 })
+    expect(titles('Talvez')).toEqual(['Dois', 'Um'])
+    expect(sent).not.toContain('moveNote')
+  })
+
+  it('drops between two cards when it is let go in the gap between them', async () => {
+    await open(async (c, board) => {
+      await card(c, board.id, 'Fechar a edição', 'done')
+      await card(c, board.id, 'Revisar a capa', 'done')
+      await card(c, board.id, 'Escrever o editorial')
+    })
+    await waitFor(() => expect(titles('Feito')).toEqual(['Revisar a capa', 'Fechar a edição']))
+    box('Revisar a capa', 100)
+    box('Fechar a edição', 160)
+    drag('Escrever o editorial', column('Feito'), { x: 400, y: 150 })
+    await waitFor(() => expect(titles('Feito')).toEqual(['Revisar a capa', 'Escrever o editorial', 'Fechar a edição']))
+  })
+
   it('leaves the card where it was when it is let go outside the columns, or with Esc', async () => {
     const { sent } = await open(async (c, board) => card(c, board.id, 'Escrever o editorial'))
     await screen.findByText('Escrever o editorial')

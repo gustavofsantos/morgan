@@ -173,7 +173,8 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   below, and "Recolher" gives the room back. Dragging a card (with the pointer, not the browser's drag and
   drop, which the app's WebView keeps for files) starts after 4 px, so a click still opens it: the card
   follows the pointer, tilted, above the other columns; the column under it gets an accent outline and a
-  3 px accent line shows where it lands, before or after the card under the pointer by its half. Letting go
+  3 px accent line shows where it lands, before or after the card under the pointer by its half; over no card
+  (a gap, the place the card left, below the last one) it lands before the first card whose middle is lower. Letting go
   outside a column, where it already was, or pressing Esc leaves it in place and writes nothing. Dragging a
   card to another column carries its addenda and collapses the stack. The open card shows its addenda open under the text, without "Recolher".
 - **⌘K:** a 640 px translucent panel. When empty: the four boards, notes and cards touched last
