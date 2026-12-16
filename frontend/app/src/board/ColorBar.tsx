@@ -15,6 +15,8 @@ interface Props {
   /** Where "Enviar para taskboard" can take the note; null is a new taskboard. */
   taskboards: Board[]
   onSend: (board: string | null) => void
+  /** A member of a diagram: its type's name, and what its own buttons do. */
+  member?: { name: string; onConnect: () => void; onLeave: () => void }
 }
 
 /** Keeps the note's text field focused while a swatch is clicked. */
@@ -36,18 +38,26 @@ function SendMenu({ taskboards, onSend }: Pick<Props, 'taskboards' | 'onSend'>) 
   )
 }
 
-/** The white pill above the selected note: seven colours, Enviar para taskboard and Remover. */
+/** The white pill above the selected note: seven colours, Enviar para taskboard and Remover. A member shows its type and its own buttons. */
 export function ColorBar(props: Props) {
-  const { at, camera, current, canRemove, onColor, onRemove } = props
+  const { at, camera, current, canRemove, onColor, onRemove, member } = props
   const left = at.x * camera.zoom + camera.x
   const top = at.y * camera.zoom + camera.y
   return (
     <div className="float color-bar" role="toolbar" aria-label="Cor da nota" style={{ left, top }}>
+      {member == null ? null : <span className="member-chip">{member.name}</span>}
       {NOTE_COLORS.map((color) => (
         <button key={color.id} type="button" className={color.id === current ? 'swatch on' : 'swatch'}
           aria-label={color.name} aria-pressed={color.id === current} style={{ background: color.fill }}
           onMouseDown={keepFocus} onClick={() => onColor(color.id)} />
       ))}
+      {member == null ? null : (
+        <>
+          <span className="bar-divider" />
+          <button type="button" className="bar-connect" onMouseDown={keepFocus} onClick={member.onConnect}>Conectar a…</button>
+          <button type="button" className="bar-leave" onMouseDown={keepFocus} onClick={member.onLeave}>Tirar do diagrama</button>
+        </>
+      )}
       {canRemove ? (
         <>
           <span className="bar-divider" />

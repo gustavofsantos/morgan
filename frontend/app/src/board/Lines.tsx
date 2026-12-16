@@ -1,7 +1,8 @@
-import type { Line, Note } from '@morgan/protocol'
+import type { Arrow, Diagram, Line, Note } from '@morgan/protocol'
 
 import { center, edgePoint, noteBox } from './geometry'
 import type { Box } from './geometry'
+import { edgeText, frameOf } from './diagram-state'
 import type { Gesture, Point, Selection } from './types'
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
   heights: Record<string, number>
   selected: Selection
   gesture: Gesture
+  diagrams: Diagram[]
 }
 
 /** The two ends of a line, where it leaves each note's edge. */
@@ -27,20 +29,43 @@ function Drawing({ notes, heights, gesture }: Pick<Props, 'notes' | 'heights' | 
   return <path className="line-drawing" d={path([edgePoint(box, gesture.to), gesture.to])} />
 }
 
-/** Straight 1.5 px lines between notes, under the notes, each with a wider invisible stroke to click. */
-export function Lines({ lines, notes, heights, selected, gesture }: Props) {
+/** The arrowhead of a typed connection's end: the marker sits at the end, pointing along the line. */
+const ARROWHEAD: Record<Arrow, ('start' | 'end')[]> = { fim: ['end'], dois_lados: ['start', 'end'], nenhuma: [] }
+
+const lineClass = (selected: boolean, typed: boolean) => {
+  if (selected) return 'line selected'
+  return typed ? 'line typed' : 'line'
+}
+
+/** The middle of a typed connection, where its verb and label read. */
+function Label({ line, diagram, at }: { line: Line; diagram: Diagram | undefined; at: Point }) {
+  return <text className="line-label" x={at.x} y={at.y - 6} textAnchor="middle">{edgeText(diagram, line.edgeType, line.label)}</text>
+}
+
+/** Straight 1.5 px lines between notes, under the notes. A typed connection has its arrow and its verb; each line has a wider invisible stroke to click. */
+export function Lines({ lines, notes, heights, selected, gesture, diagrams }: Props) {
   return (
     <svg className="board-lines" aria-hidden="true">
+      <defs>
+        <marker id="arrow-end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" />
+        </marker>
+      </defs>
       {lines.map((line) => {
         const from = notes[line.from]
         const to = notes[line.to]
         if (from == null || to == null) return null
-        const d = path(ends(noteBox(from, heights), noteBox(to, heights)))
+        const [a, b] = ends(noteBox(from, heights), noteBox(to, heights))
+        const d = path([a, b])
         const on = selected?.kind === 'line' && selected.id === line.id
+        const typed = line.edge === 'typed'
+        const heads = typed && line.arrow != null ? ARROWHEAD[line.arrow] : []
+        const markers = { markerStart: heads.includes('start') ? 'url(#arrow-end)' : undefined, markerEnd: heads.includes('end') ? 'url(#arrow-end)' : undefined }
         return (
-          <g key={line.id} data-line={line.id} className={on ? 'line selected' : 'line'}>
+          <g key={line.id} data-line={line.id} className={lineClass(on, typed)}>
             <path className="line-hit" d={d} />
-            <path className="line-stroke" d={d} />
+            <path className="line-stroke" d={d} {...markers} />
+            {typed ? <Label line={line} diagram={frameOf(diagrams, line.diagram)} at={{ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }} /> : null}
           </g>
         )
       })}

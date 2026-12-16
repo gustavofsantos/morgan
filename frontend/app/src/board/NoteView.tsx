@@ -3,6 +3,7 @@ import { memo } from 'react'
 
 import { ResizeIcon } from '../ui/icons'
 import { fillOf } from './colors'
+import type { MemberView } from './diagram-state'
 import { GROW_MAX } from './geometry'
 
 export interface NoteProps {
@@ -16,6 +17,8 @@ export interface NoteProps {
   agent?: boolean
   /** A search just brought the camera here. */
   pulse?: boolean
+  /** A member of a diagram: its type's name, stripe and fill. */
+  member?: MemberView
   measure: (element: HTMLElement | null) => (() => void) | undefined
   onType: (text: string) => void
   onFinish: () => void
@@ -37,6 +40,17 @@ function Text({ text }: { text: string }) {
       <b>{first}</b>
       {lines.map((known) => <p key={known.start}>{known.line}</p>)}
     </div>
+  )
+}
+
+/** A member's text: three lines at most, then an ellipsis; the whole text shows when it is written. */
+function MemberText({ text }: { text: string }) {
+  const [first, ...rest] = text.split('\n')
+  return (
+    <p className="note-text member-text">
+      <b>{first}</b>
+      {rest.map((line, index) => <span key={index}><br />{line}</span>)}
+    </p>
   )
 }
 
@@ -73,19 +87,46 @@ function Handles({ id }: { id: string }) {
   )
 }
 
+const Resize = ({ id }: { id: string }) => <span className="note-resize" data-resize={id} title="Redimensionar"><ResizeIcon /></span>
+
 const AgentBadge = () => <span className="agent-badge"><i aria-hidden="true" />Agente editando</span>
 
-function NoteBox({ note, selected, editing, draft, agent, pulse, measure, onType, onFinish }: NoteProps) {
-  const classes = ['note', selected ? 'selected' : '', editing == null ? '' : 'editing', pulse === true ? 'pulse' : ''].filter(Boolean).join(' ')
-  const marks = draft === true ? { 'data-draft': '' } : { 'data-note': note.id }
+/** A member's type: its stripe at the left edge and its name above the text. */
+function MemberMarks({ member }: { member: MemberView }) {
   return (
-    <div {...marks} ref={measure} className={classes} style={{ left: note.x, top: note.y, width: note.w, background: fillOf(note.color) }}>
-      <div className="note-scroll" style={{ minHeight: note.h, maxHeight: Math.max(note.h, GROW_MAX) }}>
-        {editing == null ? <Text text={note.text} /> : <Editor text={editing} onType={onType} onFinish={onFinish} />}
+    <>
+      <span className="member-stripe" style={{ background: fillOf(member.stripe) }} aria-hidden="true" />
+      <span className="member-name">{member.name}</span>
+    </>
+  )
+}
+
+/** What a note shows: the editor while it is written, else its text (a member's text is kept to three lines). */
+function Content({ note, member, editing, onType, onFinish }: Pick<NoteProps, 'note' | 'member' | 'editing' | 'onType' | 'onFinish'>) {
+  if (editing != null) return <Editor text={editing} onType={onType} onFinish={onFinish} />
+  return member == null ? <Text text={note.text} /> : <MemberText text={note.text} />
+}
+
+/** The classes of a note: its state, and whether it is a member. */
+function classesOf({ member, selected, editing, pulse }: Pick<NoteProps, 'member' | 'selected' | 'editing' | 'pulse'>): string {
+  return ['note', member == null ? '' : 'member', selected ? 'selected' : '', editing == null ? '' : 'editing', pulse === true ? 'pulse' : '']
+    .filter(Boolean).join(' ')
+}
+
+function NoteBox({ note, selected, editing, draft, agent, pulse, member, measure, onType, onFinish }: NoteProps) {
+  const classes = classesOf({ member, selected, editing, pulse })
+  const marks = draft === true ? { 'data-draft': '' } : { 'data-note': note.id }
+  const fill = member == null ? note.color : member.fill
+  const limit = member == null ? { maxHeight: Math.max(note.h, GROW_MAX) } : {}
+  return (
+    <div {...marks} ref={measure} className={classes} style={{ left: note.x, top: note.y, width: note.w, background: fillOf(fill) }}>
+      {member == null ? null : <MemberMarks member={member} />}
+      <div className="note-scroll" style={{ minHeight: note.h, ...limit }}>
+        <Content note={note} member={member} editing={editing} onType={onType} onFinish={onFinish} />
       </div>
       {selected && editing == null ? <Handles id={note.id} /> : null}
       {agent === true ? <AgentBadge /> : null}
-      {draft === true ? null : <span className="note-resize" data-resize={note.id} title="Redimensionar"><ResizeIcon /></span>}
+      {draft === true || member != null ? null : <Resize id={note.id} />}
     </div>
   )
 }
@@ -93,7 +134,10 @@ function NoteBox({ note, selected, editing, draft, agent, pulse, measure, onType
 const same = (a: NoteProps['note'], b: NoteProps['note']) =>
   a === b || (a.id === b.id && a.text === b.text && a.color === b.color && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h)
 
+const sameMember = (a: MemberView | undefined, b: MemberView | undefined) =>
+  a === b || (a?.name === b?.name && a?.stripe === b?.stripe && a?.fill === b?.fill)
+
 /** Drawn again only when what it shows changes, so a board of a thousand notes pans smoothly. */
 export const NoteView = memo(NoteBox, (before, after) =>
   same(before.note, after.note) && before.selected === after.selected && before.editing === after.editing
-  && before.agent === after.agent && before.pulse === after.pulse && before.measure === after.measure && before.onType === after.onType && before.onFinish === after.onFinish)
+  && before.agent === after.agent && before.pulse === after.pulse && sameMember(before.member, after.member) && before.measure === after.measure && before.onType === after.onType && before.onFinish === after.onFinish)

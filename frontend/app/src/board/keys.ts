@@ -4,16 +4,25 @@ export interface Key { key: string; meta: boolean; shift: boolean; repeat: boole
 
 const ZOOM_STEP = 1.25
 
+/** The keys that mean one thing on the board, whatever is selected. */
+const PLAIN = new Map<string, WhiteboardEvent>([
+  ['Backspace', { type: 'remove' }],
+  ['Delete', { type: 'remove' }],
+  ['Enter', { type: 'enter' }],
+  ['F2', { type: 'edit' }],
+  ['Escape', { type: 'escape' }],
+  ['c', { type: 'connect' }],
+  ['ArrowUp', { type: 'arrow', by: -1 }],
+  ['ArrowLeft', { type: 'arrow', by: -1 }],
+  ['ArrowDown', { type: 'arrow', by: 1 }],
+  ['ArrowRight', { type: 'arrow', by: 1 }],
+])
+
 /** The board's keyboard, outside a note being written. */
 export function keyDown(key: Key): WhiteboardEvent | null {
   if (key.meta) return command(key)
-  switch (key.key) {
-    case ' ': return key.repeat ? null : { type: 'space', down: true }
-    case 'Backspace':
-    case 'Delete': return { type: 'remove' }
-    case 'Enter': return { type: 'edit' }
-    default: return null
-  }
+  if (key.key === ' ') return key.repeat ? null : { type: 'space', down: true }
+  return PLAIN.get(key.key) ?? null
 }
 
 function command(key: Key): WhiteboardEvent | null {

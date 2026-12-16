@@ -117,3 +117,58 @@
 .send-list button:hover, .send-list button:focus-visible { background: var(--surface-active); }
 .send-list .send-new { color: var(--fg-muted); }
 .send-list .send-divider { height: 1px; background: var(--line); margin: 4px 8px; flex: none; }
+
+/* Diagrams (docs/design.md, "Diagramas"): a frame is drawn under the lines and the notes; only its header and footer take presses. */
+.frame {
+  position: absolute; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between;
+  border: 1.5px solid var(--line-color); border-radius: 12px; background: rgba(255, 255, 255, .5); pointer-events: none;
+}
+.frame-head, .frame-foot { pointer-events: auto; }
+.frame-head { padding: 14px 18px; }
+.frame-head h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--fg); }
+.frame-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--fg-muted); }
+.frame-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--fg-body); }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(24, 24, 27, .18); }
+.legend span { color: var(--fg-faint); }
+.frame-notation { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
+
+/* A member: fixed width, its type's name and stripe, its text at most three lines (the whole text shows when written). */
+.note.member .note-scroll { overflow: hidden; }
+.member-stripe { position: absolute; left: 0; top: 0; bottom: 0; width: 6px; border-radius: 8px 0 0 8px; }
+.member-name { display: block; padding: 10px 16px 0 18px; font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--fg-muted); }
+.member-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-left: 2px; }
+.member-text b { display: inline; }
+
+/* Typed connections: the verb at the middle of the line, arrowheads from the marker, the same solid stroke as any line. */
+.board-lines marker path { fill: var(--line-color); }
+.line.typed .line-stroke { stroke: var(--fg-muted); }
+.line-label { font-family: var(--sans); font-size: 12px; fill: var(--fg-body); paint-order: stroke; stroke: var(--ground); stroke-width: 5px; stroke-linejoin: round; }
+
+.member-chip { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--surface-active); color: var(--fg-body); }
+.bar-connect, .bar-leave { font: inherit; font-size: 13px; color: var(--accent-strong); background: none; border: 0; cursor: pointer; }
+
+/* The panels that ask (a type, a target, a connection type): floating, beside the note they are about. */
+.choice-panel { z-index: 4; width: 260px; box-sizing: border-box; padding: 12px; border-radius: 12px; }
+.choice-title { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--fg); }
+.choice-empty { margin: 0 0 8px; font-size: 12.5px; color: var(--fg-muted); }
+.choice-list { display: grid; gap: 2px; max-height: 240px; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.choice { width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; font: inherit; font-size: 13px; color: var(--fg-body); cursor: pointer; }
+.choice:hover { background: var(--surface-active); }
+.choice.on { background: var(--accent-soft); color: var(--accent-strong); box-shadow: inset 0 0 0 1px var(--accent); }
+.choice-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 11.5px; color: var(--fg-faint); }
+.choice-cancel { font: inherit; color: var(--accent-strong); background: none; border: 0; cursor: pointer; }
+
+/* The notation panel: the diagram's own types and connections, changed here and kept to this diagram. */
+.notation-panel { right: 24px; top: 80px; width: 320px; box-sizing: border-box; max-height: calc(100vh - 120px); overflow: auto; padding: 16px; border-radius: 14px; z-index: 4; }
+.notation-panel header { display: flex; align-items: center; justify-content: space-between; }
+.notation-panel h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.notation-panel h3 { margin: 14px 0 6px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--fg-muted); }
+.close-button, .add-type, .type-remove { font: inherit; font-size: 12.5px; color: var(--accent-strong); background: none; border: 0; cursor: pointer; }
+.type-remove:disabled { color: var(--fg-faint); cursor: default; }
+.type-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.type-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; }
+.type-row .swatches { display: flex; gap: 4px; grid-column: 1 / -1; }
+.name-field { min-width: 0; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: 13px; color: var(--fg); background: var(--surface); }
+.type-count { font-size: 12px; color: var(--fg-faint); }

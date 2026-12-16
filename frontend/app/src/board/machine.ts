@@ -78,6 +78,10 @@ export const whiteboardMachine = setup({
     clip: null,
     focus: input.focus ?? null,
     pulse: null,
+    diagrams: [],
+    choosing: null,
+    connect: null,
+    notation: null,
   }),
   states: {
     wall: {
@@ -109,6 +113,16 @@ export const whiteboardMachine = setup({
         wheel: { actions: ['reduce', 'saveCamera'] },
         zoom: { actions: ['reduce', 'saveCamera'] },
         zoomReset: { actions: ['reduce', 'saveCamera'] },
+        enter: { actions: 'reduce' },
+        choose: { actions: 'reduce' },
+        leave: { actions: 'reduce' },
+        connect: { actions: 'reduce' },
+        pick: { actions: 'reduce' },
+        arrow: { actions: 'reduce' },
+        escape: { actions: 'reduce' },
+        notation: { actions: 'reduce' },
+        notationChange: { actions: 'reduce' },
+        renameDiagram: { actions: 'reduce' },
       },
     },
     pulse: {
@@ -156,6 +170,7 @@ export const whiteboardMachine = setup({
 
 /** A removed note gets the 8 s notice with Undo; other writes tell the parent nothing. */
 function notice(ctx: Ctx, output: Written) {
+  if (output.refusal != null) return { type: 'toast' as const, text: output.refusal, changes: [] }
   const [write] = ctx.queue
   if (write?.op !== 'archive' || write.notice == null || output.change == null) return null
   return { type: 'toast' as const, text: write.notice, changes: [output.change] }

@@ -1,5 +1,6 @@
 import type { BoardContent, Note, NotePatch } from '@morgan/protocol'
 
+import { frameOf, onWall } from './diagram-state'
 import { fit, noteBox, overlaps, visibleRect } from './geometry'
 import type { WhiteboardContext, Write } from './types'
 
@@ -11,7 +12,8 @@ export const isTemporary = (id: string) => id.startsWith('tmp:')
 /** What the daemon returned, with the edits still on their way laid over it. */
 export function withContent(ctx: Ctx, content: BoardContent): Change {
   const notes: Record<string, Note> = {}
-  for (const note of content.notes) {
+  for (const stored of content.notes) {
+    const note = onWall(stored, content.diagrams)
     if (ctx.pending[note.id] === null) continue
     notes[note.id] = { ...note, ...ctx.pending[note.id] }
   }
@@ -21,7 +23,7 @@ export function withContent(ctx: Ctx, content: BoardContent): Change {
     if (isTemporary(note.id) && ctx.ids[note.id] == null) notes[note.id] = note
   }
   const placed = ctx.placed ? {} : { camera: fit(content.notes, ctx.viewport), placed: true }
-  return { board: content.board, notes, lines: content.lines, ...placed }
+  return { board: content.board, notes, lines: content.lines, diagrams: content.diagrams, ...placed }
 }
 
 /** The note under the pointer keeps where the hand has it until it is let go. */
@@ -37,6 +39,22 @@ export function enqueue(ctx: Ctx, write: Write): Change {
   return { queue: [...ctx.queue, write], redo }
 }
 
+/** Queues several writes at once, in order. */
+export function enqueueAll(ctx: Ctx, writes: Write[]): Change {
+  return { queue: [...ctx.queue, ...writes], redo: writes.every((write) => write.op === 'undo') ? ctx.redo : [] }
+}
+
+/** A member's place is stored relative to its frame; the wall shows it where the frame has it. */
+function stored(ctx: Ctx, note: Note, patch: NotePatch): NotePatch {
+  const frame = note.diagram == null || isTemporary(note.id) ? undefined : frameOf(ctx.diagrams, note.diagram)
+  if (frame == null) return patch
+  return {
+    ...patch,
+    ...(patch.x == null ? {} : { x: patch.x - frame.x }),
+    ...(patch.y == null ? {} : { y: patch.y - frame.y }),
+  }
+}
+
 /** Changes a note on screen now and queues the write. */
 export function patchNote(ctx: Ctx, id: string, patch: NotePatch): Change {
   const note = ctx.notes[id]
@@ -49,7 +67,7 @@ export function patchNote(ctx: Ctx, id: string, patch: NotePatch): Change {
   return {
     notes,
     pending: { ...ctx.pending, [id]: { ...ctx.pending[id], ...patch } },
-    ...enqueue(ctx, { op: 'update', id, patch }),
+    ...enqueue(ctx, { op: 'update', id, patch: stored(ctx, note, patch) }),
   }
 }
 

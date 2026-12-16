@@ -1,5 +1,7 @@
 import type { Morgan } from '@morgan/client'
-import type { Board, BoardContent, Line, Note, NoteColor, NoteInit, NotePatch } from '@morgan/protocol'
+import type {
+  Board, BoardContent, Diagram, DiagramPatch, Line, Note, NoteColor, NoteInit, NotePatch, NotationChange,
+} from '@morgan/protocol'
 
 import type { SnapTarget, Snapped } from './snap'
 
@@ -11,7 +13,21 @@ export interface Size { w: number; h: number }
 export interface Point { x: number; y: number }
 
 /** The note being written: an existing one by id, or a new one (`id` null) not stored until it has text. */
-export interface Draft { id: string | null; text: string; color: NoteColor; x: number; y: number }
+export interface Draft { id: string | null; text: string; color: NoteColor; x: number; y: number; enter?: Enter }
+
+/** A loose note that joins a diagram as a member of a node type. */
+export interface Enter { diagram: string; nodeType: string }
+
+/**
+ * A question put to the person in a floating panel: which type a note takes when dropped in a
+ * frame (`enter`), or which type a new member gets when the frame had none (`create`, at `at`).
+ */
+export type Choosing =
+  | { kind: 'enter'; note: string; diagram: string; index: number }
+  | { kind: 'create'; diagram: string; at: Point; index: number }
+
+/** Connecting a member: first its target (`to` null), then the connection type. `index` is the option the arrows point at. */
+export interface Connect { diagram: string; from: string; to: string | null; index: number }
 
 export type Selection = { kind: 'note' | 'line'; id: string } | null
 
@@ -31,6 +47,11 @@ export type Write =
   | { op: 'line'; from: string; to: string }
   | { op: 'archive'; uri: string; notice: string | null }
   | { op: 'undo'; from: 'undo' | 'redo' }
+  | { op: 'leave'; note: string }
+  | { op: 'enter'; note: string; diagram: string; nodeType: string }
+  | { op: 'edge'; diagram: string; from: string; to: string; edgeType: string }
+  | { op: 'notation'; diagram: string; change: NotationChange }
+  | { op: 'diagram'; diagram: string; patch: DiagramPatch }
 
 /** Text copied from a note, with the look to paste it back with. */
 export interface Clip { text: string; color: NoteColor; w: number; h: number }
@@ -42,7 +63,13 @@ export interface WhiteboardContext {
   notes: Record<string, Note>
   lines: Line[]
   /** Edits sent but not yet confirmed, laid over what the daemon returns; null hides a removed note. */
-  pending: Record<string, NotePatch | null>
+  pending: Record<string, Partial<Note> | null>
+  /** The diagrams of this board: frames with their notation. */
+  diagrams: Diagram[]
+  choosing: Choosing | null
+  connect: Connect | null
+  /** The diagram whose notation panel is open. */
+  notation: string | null
   camera: Camera
   /** False until the first content, so a board opens centred on its notes. */
   placed: boolean
@@ -94,3 +121,14 @@ export type WhiteboardEvent =
   | { type: 'zoomReset' }
   | { type: 'space'; down: boolean }
   | { type: 'flush' }
+  | { type: 'choose'; nodeType: string }
+  | { type: 'leave' }
+  | { type: 'connect' }
+  /** A target or a connection type, picked by id (a click, or the option the arrows point at). */
+  | { type: 'pick'; id: string }
+  | { type: 'enter' }
+  | { type: 'arrow'; by: number }
+  | { type: 'escape' }
+  | { type: 'notation'; diagram: string | null }
+  | { type: 'notationChange'; diagram: string; change: NotationChange }
+  | { type: 'renameDiagram'; diagram: string; title: string }

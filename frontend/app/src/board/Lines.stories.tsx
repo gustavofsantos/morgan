@@ -25,7 +25,7 @@ const meta = {
     const gesture: Gesture = drawing ? { kind: 'link', id: summer.notes[0].id, to: { x: -40, y: 420 } } : null
     return (
       <div className="board-world" style={{ transform: 'translate(120px, 80px) scale(.8)' }}>
-        <Lines lines={summer.lines} notes={notes} heights={{}} selected={selected ? { kind: 'line', id: first.id } : null} gesture={gesture} />
+        <Lines lines={summer.lines} notes={notes} heights={{}} selected={selected ? { kind: 'line', id: first.id } : null} gesture={gesture} diagrams={[]} />
         {summer.notes.map((note) => (
           <NoteView key={note.id} note={note} selected={false} editing={null} measure={() => undefined} onType={() => {}} onFinish={() => {}} />
         ))}

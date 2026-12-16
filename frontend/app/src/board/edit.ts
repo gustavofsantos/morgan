@@ -1,9 +1,9 @@
 import type { Note, NoteColor, NotePatch } from '@morgan/protocol'
 
 import type { Change } from './content'
-import { archive, enqueue, patchNote, topZ } from './content'
+import { archive, enqueueAll, patchNote, topZ } from './content'
 import { NEW_NOTE, freeSpot, toWorld } from './geometry'
-import type { Point, WhiteboardContext } from './types'
+import type { Enter, Point, WhiteboardContext, Write } from './types'
 
 type Ctx = WhiteboardContext
 
@@ -38,7 +38,7 @@ export function finishDraft(ctx: Ctx): Change {
   const done = { draft: null }
   if (draft.id == null) {
     if (text === '') return done
-    return { ...done, ...create(ctx, { text, color: draft.color, x: draft.x, y: draft.y, ...NEW_NOTE }) }
+    return { ...done, ...create(ctx, { text, color: draft.color, x: draft.x, y: draft.y, ...NEW_NOTE }, draft.enter) }
   }
   const note = ctx.notes[draft.id]
   if (note == null) return done
@@ -50,18 +50,21 @@ export function finishDraft(ctx: Ctx): Change {
   return { ...done, selected: { kind: 'note', id: note.id }, ...patchNote(ctx, note.id, patch) }
 }
 
-/** Shows a new note at once under a temporary id and queues its creation. */
-function create(ctx: Ctx, fields: Pick<Note, 'text' | 'color' | 'x' | 'y' | 'w' | 'h'>): Change {
+/** Shows a new note at once under a temporary id and queues its creation; a member also joins its frame. */
+function create(ctx: Ctx, fields: Pick<Note, 'text' | 'color' | 'x' | 'y' | 'w' | 'h'>, enters?: Enter): Change {
   const tmp = temporaryId()
+  const member = enters == null ? {} : { diagram: enters.diagram, nodeType: enters.nodeType }
   const note: Note = {
     ...fields, id: tmp, address: `morgan://note/${tmp}`, boardId: ctx.boardId, author: { kind: 'person' },
     z: topZ(ctx) + 1, column: null, order: null, originBoardId: null, diagram: null, nodeType: null, ownColor: null,
-    archivedAt: null,
+    archivedAt: null, ...member,
   }
+  const writes: Write[] = [{ op: 'create', tmp, note: fields }]
+  if (enters != null) writes.push({ op: 'enter', note: tmp, diagram: enters.diagram, nodeType: enters.nodeType })
   return {
     notes: { ...ctx.notes, [tmp]: note },
     selected: { kind: 'note', id: tmp },
-    ...enqueue(ctx, { op: 'create', tmp, note: fields }),
+    ...enqueueAll(ctx, writes),
   }
 }
 
@@ -69,12 +72,14 @@ export function type(ctx: Ctx, text: string): Change {
   return ctx.draft == null ? {} : { draft: { ...ctx.draft, text } }
 }
 
-/** Colours the note being written or the selected one, and makes it the colour of the next. */
+/** Colours the note being written or the selected one, and makes it the colour of the next. A member's own colour replaces its type's. */
 export function color(ctx: Ctx, value: NoteColor): Change {
   if (ctx.draft != null) return { lastColor: value, draft: { ...ctx.draft, color: value } }
   if (ctx.selected?.kind !== 'note') return { lastColor: value }
   const note = ctx.notes[ctx.selected.id]
-  if (note == null || note.color === value) return { lastColor: value }
+  if (note == null) return { lastColor: value }
+  if (note.diagram != null) return note.ownColor === value ? { lastColor: value } : { lastColor: value, ...patchNote(ctx, note.id, { ownColor: value }) }
+  if (note.color === value) return { lastColor: value }
   return { lastColor: value, ...patchNote(ctx, note.id, { color: value }) }
 }
 

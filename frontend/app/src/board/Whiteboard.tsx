@@ -1,22 +1,20 @@
 import type { Board } from '@morgan/protocol'
 import { useSelector } from '@xstate/react'
-import { useCallback, useState } from 'react'
-import type { ActorRefFrom } from 'xstate'
 
 import { BoardActions } from './BoardActions'
 import { ColorBar } from './ColorBar'
 import { visibleNotes } from './content'
-import { doubleAt, ownsPointer, pressAt } from './dom'
+import { DiagramPanels, Frames } from './DiagramPanels'
+import { memberView } from './diagram-state'
 import { NEW_NOTE } from './geometry'
 import { Guides } from './Guides'
 import { Lines } from './Lines'
-import { listen } from './listeners'
-import type { whiteboardMachine } from './machine'
-import { createMeasurer } from './measure'
 import { NoteView } from './NoteView'
-import type { WhiteboardContext } from './types'
+import { pointer, useHandlers } from './handlers'
+import type { WhiteboardActor } from './handlers'
 
-export type WhiteboardActor = ActorRefFrom<typeof whiteboardMachine>
+export type { WhiteboardActor } from './handlers'
+import type { WhiteboardContext } from './types'
 
 const GRID = 28
 /** Dots stay at least 14 px apart when zoomed out, so the wall doesn't turn grey. */
@@ -26,64 +24,15 @@ function gridSize(zoom: number): number {
   return size
 }
 const spaceCursor = (space: boolean) => (space ? 'grab' : '')
-const at = (event: React.PointerEvent | React.MouseEvent) => ({ x: event.clientX, y: event.clientY })
 
-/** The note the colour bar sits on: the one being written, or the selected one. */
+/** The note the colour bar sits on: the one being written, or the selected one. A member's colour is its own, or its type's. */
 function barFor(ctx: WhiteboardContext) {
-  if (ctx.draft != null) return { x: ctx.draft.x, y: ctx.draft.y, color: ctx.draft.color, canRemove: false }
+  if (ctx.draft != null) return { x: ctx.draft.x, y: ctx.draft.y, color: ctx.draft.color, canRemove: false, member: null }
   if (ctx.selected?.kind !== 'note' || ctx.gesture != null) return null
   const note = ctx.notes[ctx.selected.id]
-  return note == null ? null : { x: note.x, y: note.y, color: note.color, canRemove: true }
-}
-
-function useHandlers(actor: WhiteboardActor) {
-  const [measurer] = useState(() => createMeasurer({
-    heights: (heights) => actor.send({ type: 'measured', heights }),
-    viewport: (size) => actor.send({ type: 'resized', size }),
-  }))
-  const viewport = useCallback((element: HTMLElement | null) => {
-    if (element == null) return undefined
-    const stopListening = listen(element, actor)
-    const stopMeasuring = measurer.viewport(element)
-    return () => {
-      stopListening()
-      stopMeasuring?.()
-    }
-  }, [actor, measurer])
-  const onType = useCallback((text: string) => actor.send({ type: 'type', text }), [actor])
-  const onFinish = useCallback(() => actor.send({ type: 'finish' }), [actor])
-  return { measure: measurer.note, viewport, onType, onFinish }
-}
-
-/** Keeps the moves coming while the pointer leaves the window; a pointer that is already gone has none. */
-function capture(event: React.PointerEvent<HTMLDivElement>) {
-  try {
-    event.currentTarget.setPointerCapture(event.pointerId)
-  } catch {
-    // Nothing to capture.
-  }
-}
-
-function pointer(actor: WhiteboardActor) {
-  return {
-    onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => {
-      const target = event.target as Element
-      if (ownsPointer(target) || event.button > 1) return
-      capture(event)
-      actor.send(pressAt(target, at(event), event.button))
-    },
-    onPointerMove: (event: React.PointerEvent) => {
-      if (actor.getSnapshot().context.gesture != null) actor.send({ type: 'move', at: at(event), free: event.altKey })
-    },
-    onPointerUp: (event: React.PointerEvent) => actor.send({ type: 'release', at: at(event) }),
-    onPointerCancel: (event: React.PointerEvent) => actor.send({ type: 'release', at: at(event) }),
-    onDoubleClick: (event: React.MouseEvent) => {
-      // The press captured the pointer, so the event names the wall: ask what is under the pointer.
-      const under = document.elementFromPoint?.(event.clientX, event.clientY) ?? (event.target as Element)
-      const next = doubleAt(under, at(event))
-      if (next != null) actor.send(next)
-    },
-  }
+  if (note == null) return null
+  const member = memberView(note, ctx.diagrams)
+  return { x: note.x, y: note.y, color: member?.fill ?? note.color, canRemove: true, member: member ?? null }
 }
 
 /** The whiteboard: an endless dotted wall of notes and lines, moved and zoomed by its camera. */
@@ -105,6 +54,7 @@ export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_B
   const { measure, viewport, onType, onFinish } = useHandlers(actor)
   const { camera, draft, gesture } = ctx
   const bar = barFor(ctx)
+  const send = actor.send
   const empty = Object.keys(ctx.notes).length === 0 && draft == null
   const cursor = gesture?.kind === 'pan' ? 'panning' : spaceCursor(ctx.space)
   return (
@@ -112,12 +62,13 @@ export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_B
       backgroundPosition: `${camera.x}px ${camera.y}px`, backgroundSize: `${gridSize(camera.zoom)}px ${gridSize(camera.zoom)}px`,
     }}>
       <div className="board-world" style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }}>
-        <Lines lines={ctx.lines} notes={ctx.notes} heights={ctx.heights} selected={ctx.selected} gesture={gesture} />
+        <Frames diagrams={ctx.diagrams} notes={ctx.notes} onNotation={(diagram) => send({ type: 'notation', diagram })} />
+        <Lines lines={ctx.lines} notes={ctx.notes} heights={ctx.heights} selected={ctx.selected} gesture={gesture} diagrams={ctx.diagrams} />
         {visibleNotes(ctx).map((note) => (
           <NoteView key={note.id} note={note} measure={measure} onType={onType} onFinish={onFinish}
             selected={ctx.selected?.kind === 'note' && ctx.selected.id === note.id}
             editing={draft?.id === note.id ? draft.text : null} agent={agentNotes.has(note.id)}
-            pulse={ctx.pulse === note.id} />
+            pulse={ctx.pulse === note.id} member={memberView(note, ctx.diagrams)} />
         ))}
         {draft?.id === null ? (
           <NoteView draft selected note={{ id: 'draft', text: '', color: draft.color, x: draft.x, y: draft.y, ...NEW_NOTE }}
@@ -130,8 +81,11 @@ export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_B
           onColor={(color) => actor.send({ type: 'color', color })} onRemove={() => actor.send({ type: 'remove' })}
           taskboards={taskboards} onSend={(board) => {
             if (ctx.selected?.kind === 'note') onSend?.(ctx.selected.id, board)
+          }} member={bar.member == null ? undefined : {
+            name: bar.member.name, onConnect: () => send({ type: 'connect' }), onLeave: () => send({ type: 'leave' }),
           }} />
       )}
+      <DiagramPanels ctx={ctx} send={send} />
       {empty ? <p className="board-hint">Clique duas vezes para escrever uma nota.</p> : null}
       <BoardActions zoom={camera.zoom} onZoomReset={() => actor.send({ type: 'zoomReset' })} onAddNote={() => actor.send({ type: 'addNote' })} onFind={onFind} />
     </div>

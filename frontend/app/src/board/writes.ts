@@ -1,4 +1,5 @@
 import type { Morgan } from '@morgan/client'
+import { MorganError } from '@morgan/client'
 import type { Note } from '@morgan/protocol'
 import { fromPromise } from 'xstate'
 
@@ -10,8 +11,8 @@ type Ctx = WhiteboardContext
 
 export interface WriteInput { morgan: Morgan; boardId: string; write: Write; ids: Record<string, string>; undo: string[]; redo: string[] }
 
-/** What a write did: its change, and the note it created. */
-export interface Written { change: string | null; note: Note | null }
+/** What a write did: its change, and the note it created. `refusal`: the daemon said no, and why. */
+export interface Written { change: string | null; note: Note | null; refusal?: string }
 
 const real = (ids: Record<string, string>, id: string) => ids[id] ?? id
 
@@ -20,8 +21,28 @@ function address(ids: Record<string, string>, uri: string): string {
   return id == null ? uri : `morgan://${kind}/${real(ids, id)}`
 }
 
+type DiagramWrite = Extract<Write, { op: 'leave' | 'enter' | 'edge' | 'notation' | 'diagram' }>
+
+const isDiagramWrite = (write: Write): write is DiagramWrite =>
+  write.op === 'leave' || write.op === 'enter' || write.op === 'edge' || write.op === 'notation' || write.op === 'diagram'
+
+/** The writes of a diagram: membership, connections and notation. */
+async function diagramWrite(morgan: Morgan, write: DiagramWrite, ids: Record<string, string>): Promise<Written> {
+  switch (write.op) {
+    case 'leave': return { change: (await morgan.leaveDiagram(real(ids, write.note))).change.id, note: null }
+    case 'enter': return { change: (await morgan.enterDiagram(real(ids, write.note), write.diagram, write.nodeType)).change.id, note: null }
+    case 'edge': {
+      const edge = { from: real(ids, write.from), to: real(ids, write.to), edgeType: write.edgeType }
+      return { change: (await morgan.createEdge(write.diagram, edge)).change.id, note: null }
+    }
+    case 'notation': return { change: (await morgan.editNotation(write.diagram, write.change)).change.id, note: null }
+    case 'diagram': return { change: (await morgan.updateDiagram(write.diagram, write.patch)).change.id, note: null }
+  }
+}
+
 async function run(input: WriteInput): Promise<Written> {
   const { morgan, write, ids } = input
+  if (isDiagramWrite(write)) return diagramWrite(morgan, write, ids)
   switch (write.op) {
     case 'create': {
       const { value, change } = await morgan.createNote(input.boardId, write.note)
@@ -42,7 +63,18 @@ async function run(input: WriteInput): Promise<Written> {
   }
 }
 
-export const runWrite = fromPromise(({ input }: { input: WriteInput }) => run(input))
+/** The daemon's refusals (`invalid`) are shown as they are; anything else is a failed save. */
+async function attempt(input: WriteInput): Promise<Written> {
+  try {
+    return await run(input)
+  } catch (error) {
+    const refused = error instanceof MorganError && error.code === 'invalid'
+    if (!refused) throw error
+    return { change: null, note: null, refusal: error.message }
+  }
+}
+
+export const runWrite = fromPromise(({ input }: { input: WriteInput }) => attempt(input))
 
 /** Undo and Redo go through the queue, so they apply after the writes before them. */
 export function undo(ctx: Ctx, from: 'undo' | 'redo'): Change {
@@ -73,6 +105,7 @@ export function written(ctx: Ctx, output: Written): Change {
   const undo = change == null ? ctx.undo : [...ctx.undo, change]
   if (write.op === 'create' && output.note != null) return { ...base, undo, ...created(ctx, write.tmp, output.note) }
   if (write.op === 'update') return { ...base, undo, ...settled(ctx, queue, real(ctx.ids, write.id)) }
+  if (write.op === 'leave' || write.op === 'enter') return { ...base, undo }
   if (write.op === 'archive') {
     const id = write.uri.split('/').at(-1) ?? ''
     return { ...base, undo, ...settled(ctx, queue, real(ctx.ids, id)) }
@@ -113,8 +146,9 @@ export function failed(ctx: Ctx): Change {
 }
 
 function mentions(write: Write, tmp: string): boolean {
-  if (write.op === 'line') return write.from === tmp || write.to === tmp
+  if (write.op === 'line' || write.op === 'edge') return write.from === tmp || write.to === tmp
   if (write.op === 'update') return write.id === tmp
+  if (write.op === 'enter' || write.op === 'leave') return write.note === tmp
   return write.op === 'archive' && write.uri.endsWith(`/${tmp}`)
 }
 

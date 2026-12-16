@@ -1,0 +1,132 @@
+import type { Diagram, Note } from '@morgan/protocol'
+
+import { ChoicePanel } from './ChoicePanel'
+import { fillOf } from './colors'
+import { frameOf, legendOf, optionsOf, titleOf, usageOf } from './diagram-state'
+import { NotationPanel } from './NotationPanel'
+import type { Choosing, Point, WhiteboardContext, WhiteboardEvent } from './types'
+
+interface Props {
+  ctx: WhiteboardContext
+  send: (event: WhiteboardEvent) => void
+}
+
+interface FramesProps {
+  diagrams: Diagram[]
+  notes: Record<string, Note>
+  onNotation: (diagram: string) => void
+}
+
+/** A diagram's frame on the wall: its title and purpose on top, its legend and Notação below. */
+function Frame({ diagram, notes, onNotation }: { diagram: Diagram } & Omit<FramesProps, 'diagrams'>) {
+  const legend = legendOf(diagram, notes)
+  return (
+    <section className="frame" aria-label={`Diagrama ${diagram.title}`} data-frame={diagram.id}
+      style={{ left: diagram.x, top: diagram.y, width: diagram.w, height: diagram.h }}>
+      <header className="frame-head">
+        <h2>{diagram.title}</h2>
+        {diagram.purpose === '' ? null : <p>{diagram.purpose}</p>}
+      </header>
+      <footer className="frame-foot">
+        <ul className="legend" aria-label="Legenda">
+          {legend.map((item) => (
+            <li key={item.id}><i style={{ background: fillOf(item.color) }} aria-hidden="true" />{item.name} <span>{item.count}</span></li>
+          ))}
+        </ul>
+        <button type="button" className="frame-notation" onClick={() => onNotation(diagram.id)}>Notação</button>
+      </footer>
+    </section>
+  )
+}
+
+/** The frames of a board, under its lines and notes. Their bodies let presses pass through to the wall. */
+export function Frames({ diagrams, notes, onNotation }: FramesProps) {
+  return (
+    <>
+      {diagrams.map((diagram) => <Frame key={diagram.id} diagram={diagram} notes={notes} onNotation={onNotation} />)}
+    </>
+  )
+}
+
+/** Just right of a note, on the wall: where the panels that ask about it open. */
+const beside = (note: Note) => ({ x: note.x + note.w + 12, y: note.y })
+
+/** Where a chooser opens: beside the note it is about, or where a new member is drawn. */
+function spot(choosing: Choosing, note: Note | undefined): Point | null {
+  if (choosing.kind === 'create') return choosing.at
+  return note == null ? null : beside(note)
+}
+
+/** Which type a note dropped in a frame takes, or which type a new member gets. */
+function Chooser({ ctx, send }: Props) {
+  const { choosing } = ctx
+  const frame = choosing == null ? undefined : frameOf(ctx.diagrams, choosing.diagram)
+  if (choosing == null || frame == null) return null
+  const enter = choosing.kind === 'enter'
+  const at = spot(choosing, enter ? ctx.notes[choosing.note] : undefined)
+  if (at == null) return null
+  return (
+    <ChoicePanel
+      title={enter ? `Entrar em ${frame.title} como` : 'Tipo do novo membro'}
+      hint="Setas e Enter"
+      empty="Ainda não há tipos. Crie um no painel Notação."
+      options={frame.notation.nodeTypes.map((type, index) => ({ id: type.id, label: type.name, on: index === choosing.index }))}
+      at={at}
+      camera={ctx.camera}
+      cancel={enter ? 'Deixar fora' : 'Cancelar'}
+      onPick={(id) => send({ type: 'pick', id })}
+      onCancel={() => send({ type: 'escape' })}
+    />
+  )
+}
+
+/** "Conectar a…": first the target member, then the connection type. */
+function Connecting({ ctx, send }: Props) {
+  const { connect } = ctx
+  const from = connect == null ? undefined : ctx.notes[connect.from]
+  if (connect == null || from == null) return null
+  const target = connect.to == null ? undefined : ctx.notes[connect.to]
+  const title = target == null ? 'Conectar a…' : `Conectar ${titleOf(from)} a ${titleOf(target)} como…`
+  const options = optionsOf(ctx).map((option, index) => ({ ...option, on: index === connect.index }))
+  const empty = connect.to == null ? 'Não há outro membro neste diagrama.' : 'Este diagrama não tem tipos de conexão.'
+  return (
+    <ChoicePanel
+      title={title}
+      hint="Setas e Enter"
+      empty={empty}
+      options={options}
+      at={beside(from)}
+      camera={ctx.camera}
+      cancel="Cancelar"
+      onPick={(id) => send({ type: 'pick', id })}
+      onCancel={() => send({ type: 'escape' })}
+    />
+  )
+}
+
+/** The notation of the diagram whose panel is open, if it still exists. */
+function Notation({ ctx, send }: Props) {
+  const diagram = frameOf(ctx.diagrams, ctx.notation)
+  if (diagram == null) return null
+  return (
+    <NotationPanel
+      diagram={diagram}
+      usage={usageOf(diagram, ctx.notes)}
+      onChange={(change) => send({ type: 'notationChange', diagram: diagram.id, change })}
+      onRename={(title) => send({ type: 'renameDiagram', diagram: diagram.id, title })}
+      onClose={() => send({ type: 'notation', diagram: null })}
+    />
+  )
+}
+
+/** The floating panels of the diagrams: the chooser, the connection panel and the notation panel. */
+export function DiagramPanels(props: Props) {
+  return (
+    <>
+      <Chooser {...props} />
+      <Connecting {...props} />
+      <Notation {...props} />
+    </>
+  )
+}
+
