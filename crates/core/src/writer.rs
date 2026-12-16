@@ -28,6 +28,7 @@ pub(crate) struct Writer<'a> {
     diagrams: BTreeSet<String>,
     /// For each diagram, the notes and lines of it that this change wrote.
     items: BTreeMap<String, BTreeSet<String>>,
+    addenda: BTreeSet<String>,
     /// The notes an agent's token comes to hold with this change.
     claims: BTreeSet<String>,
     last_seq: i64,
@@ -62,6 +63,7 @@ impl<'a> Writer<'a> {
             lines: BTreeSet::new(),
             diagrams: BTreeSet::new(),
             items: BTreeMap::new(),
+            addenda: BTreeSet::new(),
             claims: BTreeSet::new(),
             last_seq: 0,
         }
@@ -69,6 +71,7 @@ impl<'a> Writer<'a> {
 
     /// Writes a new record whole.
     pub fn create(&mut self, record: RecordRef<'_>, value: &Value) -> Result<(), CoreError> {
+        let value = &stored(record, value);
         self.check(record, value, true)?;
         self.append(record, "", Value::Null, value.clone())?;
         self.tx.put_record(&self.ws, record, value)?;
@@ -83,6 +86,7 @@ impl<'a> Writer<'a> {
         old: &Value,
         new: &Value,
     ) -> Result<(), CoreError> {
+        let (old, new) = (&stored(record, old), &stored(record, new));
         let empty = Map::new();
         let before = old.as_object().unwrap_or(&empty);
         let after = new.as_object().unwrap_or(&empty);
@@ -175,6 +179,9 @@ impl<'a> Writer<'a> {
             RecordKind::Line => {
                 self.lines.insert(record.id.to_owned());
             }
+            RecordKind::Addendum => {
+                self.addenda.insert(record.id.to_owned());
+            }
             RecordKind::Board | RecordKind::Diagram => {}
         }
         Ok(())
@@ -220,9 +227,21 @@ impl<'a> Writer<'a> {
             boards: self.boards.into_iter().collect(),
             notes: self.notes.into_iter().collect(),
             lines: self.lines.into_iter().collect(),
+            addenda: self.addenda.into_iter().collect(),
         });
         Ok((self.change, event))
     }
+}
+
+/// A record as stored: a note's addenda live in their own records and are filled on read.
+fn stored(record: RecordRef<'_>, value: &Value) -> Value {
+    let mut value = value.clone();
+    if record.kind == RecordKind::Note
+        && let Some(fields) = value.as_object_mut()
+    {
+        fields.remove("addenda");
+    }
+    value
 }
 
 /// Commits a writer, emits its event and lets the agent's token hold the notes it wrote.

@@ -3,8 +3,9 @@ import type { Board, BoardContent } from '@morgan/protocol'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { action } from 'storybook/actions'
-import { fn, userEvent, within } from 'storybook/test'
+import { expect, fn, userEvent, within } from 'storybook/test'
 
+import { addendaMachine } from '../addenda/machine'
 import { childOf } from '../stories/harness'
 import { shopOf } from '../stories/shop'
 import { staged } from '../stories/Stage'
@@ -20,7 +21,8 @@ function TaskboardAlone({ morgan, content, ...props }: Alone) {
     child.send({ type: 'content', content })
     return child
   })
-  return <Taskboard {...props} actor={actor} onFind={fn()} onOpenBoard={fn()} />
+  const [addenda] = useState(() => childOf(addendaMachine, { morgan }, action('app')))
+  return <Taskboard {...props} actor={actor} addenda={addenda} onFind={fn()} onOpenBoard={fn()} />
 }
 
 interface Args {
@@ -73,5 +75,15 @@ export const CartaoAberto: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(await within(canvasElement).findByText('Definir datas da liquidação'))
     await within(canvasElement).findByRole('dialog', { name: 'Cartão' })
+  },
+}
+
+/** The card sent from the summer board has an addendum: a sheet under it; open, the stack pushes the cards below. */
+export const CartaoComAdendos: Story = {
+  name: 'Cartão com adendos',
+  play: async ({ canvasElement }) => {
+    const card = (await within(canvasElement).findByText('Avisar o atendimento sobre as trocas')).closest('.task-wrap') as HTMLElement
+    await userEvent.click(card.querySelector('.addenda-sheets') as HTMLElement)
+    await expect(within(card).getByRole('group', { name: 'Adendos' })).toBeVisible()
   },
 }

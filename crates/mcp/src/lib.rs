@@ -1,6 +1,7 @@
 //! Morgan's MCP server. It runs inside the daemon, one per `mcp` connection; the client's
 //! `clientInfo.name` becomes the author of the changes it makes.
 
+mod addenda;
 mod cards;
 mod diagrams;
 mod place;
@@ -32,7 +33,8 @@ token_acquire, passe o token em cada escrita e devolva com token_release ao term
 com um token aparece para a pessoa como um trabalho só. Outros agentes podem trabalhar no mesmo \
 quadro: o token segura as notas que você pede, cria ou muda, e uma nota segurada por outro agente é \
 recusada até ele terminar. O texto de uma nota é simples, sem markdown: \
-a primeira linha funciona como título.";
+a primeira linha funciona como título. Para guardar numa nota algo que chegou depois, como uma branch \
+ou um PR, use note_add_addendum: o adendo não muda o texto nem segura a nota.";
 
 /// The MCP server of one connection.
 pub struct MorganMcp {

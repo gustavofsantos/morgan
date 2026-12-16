@@ -16,13 +16,14 @@ interface Args {
   onColor: (color: NoteColor) => void
   onRemove: () => void
   onSend: (board: string | null) => void
+  onAddendum: () => void
 }
 
 const meta = {
   title: 'Whiteboard/Barra de cores',
-  parameters: { docs: { description: { component: 'The pill above the note being written or selected: the colours, Enviar para taskboard and Remover.' } } },
+  parameters: { docs: { description: { component: 'The pill above the note being written or selected: the colours, Adicionar adendo, Enviar para taskboard and Remover.' } } },
   decorators: [staged(420)],
-  args: { current: 'yellow', canRemove: true, taskboards: true, onColor: fn(), onRemove: fn(), onSend: fn() },
+  args: { current: 'yellow', canRemove: true, taskboards: true, onColor: fn(), onRemove: fn(), onSend: fn(), onAddendum: fn() },
   argTypes: { current: { control: 'select', options: NOTE_COLORS.map((color) => color.id) } },
   render: ({ taskboards, ...args }, context) => {
     const boards = shopOf(context).boards.filter((board) => board.layout === 'taskboard')
@@ -54,5 +55,14 @@ export const SemTaskboards: Story = {
   args: { taskboards: false },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByText('Enviar para taskboard'))
+  },
+}
+
+/** "Adicionar adendo" asks for a strip under the selected note. */
+export const AdicionarAdendo: Story = {
+  name: 'Adicionar adendo',
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Adicionar adendo' }))
+    await expect(args.onAddendum).toHaveBeenCalled()
   },
 }

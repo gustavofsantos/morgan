@@ -1,4 +1,5 @@
 // Re-exports the types generated from crates/protocol. Regenerate with `make protocol`.
+export type { Addendum } from './generated/Addendum'
 export type { AgentSeen } from './generated/AgentSeen'
 export type { Applied } from './generated/Applied'
 export type { Arrow } from './generated/Arrow'

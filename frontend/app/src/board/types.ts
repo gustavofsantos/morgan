@@ -132,3 +132,5 @@ export type WhiteboardEvent =
   | { type: 'notation'; diagram: string | null }
   | { type: 'notationChange'; diagram: string; change: NotationChange }
   | { type: 'renameDiagram'; diagram: string; title: string }
+  /** A change made elsewhere on this board (an addendum) that ⌘Z takes back too. */
+  | { type: 'remember'; change: string }

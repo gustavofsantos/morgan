@@ -8,4 +8,5 @@ export const answering = (inner: MorganClient, cmd: Command['cmd'], answer: () =
   onOpen: (listener) => inner.onOpen(listener),
   copyText: (text) => inner.copyText(text),
   saveFile: (name, text) => inner.saveFile(name, text),
+  openUrl: (url) => inner.openUrl(url),
 })

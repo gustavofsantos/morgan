@@ -1,5 +1,5 @@
 import type {
-  Applied, Arrow, Board, BoardContent, Command, DiagramOp, DiagramPatch, Diagram, EdgePatch, ErrorCode, Event, Export, Item,
+  Addendum, Applied, Arrow, Board, BoardContent, Command, DiagramOp, DiagramPatch, Diagram, EdgePatch, ErrorCode, Event, Export, Item,
   Layout, Line, MemberInit, Note, NoteInit, NotePatch, NotationChange, RecentNote, Revert, SearchResults, Settings, Work, Written,
 } from '@morgan/protocol'
 
@@ -21,6 +21,8 @@ export interface MorganClient {
   copyText(text: string): Promise<void>
   /** Saves a file where the person keeps downloads; resolves to where it went. */
   saveFile(name: string, text: string): Promise<string>
+  /** Opens an http(s) link in the person's browser. */
+  openUrl(url: string): Promise<void>
 }
 
 export class MorganError extends Error {
@@ -104,6 +106,16 @@ export class Morgan {
 
   renameColumn(board: string, column: string, name: string): Promise<Written<Board>> {
     return this.run({ cmd: 'renameColumn', args: { board, column, name } })
+  }
+
+  /** Adds a dated addendum to a note; the note's text stays. */
+  addAddendum(note: string, text: string): Promise<Written<Addendum>> {
+    return this.run({ cmd: 'addAddendum', args: { note, text } })
+  }
+
+  /** Removes an addendum; Undo of its change brings it back. */
+  removeAddendum(addendum: string): Promise<Written<Addendum>> {
+    return this.run({ cmd: 'removeAddendum', args: { addendum } })
   }
 
   /** Archives a board, a note or a line by address. */

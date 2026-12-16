@@ -92,8 +92,21 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   board keeps its camera (local to this computer). The dot grid doubles its pitch when zoomed out so the
   dots stay at least 14 px apart. ⌘Z / ⇧⌘Z undo and redo. ⌘C / ⌘X / ⌘V copy, cut and paste notes as
   plain text. Only the notes on screen are drawn.
-- **Colour bar:** 20 px above the note: the seven colours, "Enviar para taskboard" (a 290 px menu of the
-  taskboards and "Novo taskboard") and "Remover".
+- **Colour bar:** 20 px above the note: the seven colours, "Adicionar adendo" (Phosphor Stack icon),
+  "Enviar para taskboard" (a 290 px menu of the taskboards and "Novo taskboard") and "Remover".
+- **Adendos:** dated text added to a note, collapsed by default. Collapsed, up to three sheets peek out
+  under the note, one per addendum and three at most however many there are; each deeper sheet is 6 px
+  narrower per side and shows 7 px, in the note's colour faded, with a light shadow. They change neither the
+  note's height nor its text, and snapping measures only the note's box. Hovering the sheets says
+  "N adendos · último de {autor}, {data}"; a click opens the stack. Open, the sheets become readable strips
+  under the note, in order of arrival with the newest at the bottom; each shows its author (an agent with
+  the `#C2410C` dot, "Você" in grey) and date, and Copiar and Apagar on hover (Apagar has the 8 s Desfazer
+  and goes on ⌘Z). Only http:// and https:// become links, shown without the scheme and opened in the
+  system browser; a branch name stays plain text. The foot has "+ Adicionar adendo" and "Recolher"; Esc
+  also closes. "+ Adicionar adendo" and the colour bar's button open a strip for writing with the cursor in
+  it: Enter adds, Shift+Enter breaks the line, Esc gives up, an empty strip disappears. When an agent adds
+  one, a toast "{agente} adicionou 1 adendo em {título}" has Desfazer, and the bottom sheet gets an
+  orange outline until the stack opens; the stack stays closed. Dragging the note carries the stack.
 - **Toast:** a white pill at the bottom, next to the menu when it is open.
 - **Empty whiteboard:** "Clique duas vezes para escrever uma nota." in the middle of the wall.
 - **Diagrama:** a frame of 1.5 px `connector` colour and a white half-transparent fill, drawn under the lines and
@@ -114,7 +127,10 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   the line, Esc cancels; the first line is the title. An empty taskboard says "Escreva o primeiro cartão" in
   Talvez. A card sent from a whiteboard names it. An open card floats 560 px wide: the title in bold and the rest below, on its colour (two fields, one
   plain text; Enter in the title goes to the rest),
-  then a bar with column, colours and "Excluir"; Esc or clicking outside closes it.
+  then a bar with column, colours and "Excluir"; Esc or clicking outside closes it. Cards show the same
+  addenda sheets, with room under the card for them; an open stack sits in the column and pushes the cards
+  below, and "Recolher" gives the room back. Dragging a card to another column carries its addenda and
+  collapses the stack. The open card shows its addenda open under the text, without "Recolher".
 - **⌘K:** a 640 px translucent panel. When empty: the four boards, notes and cards touched last
   (a board when opened, a note or card when you write it; an agent's writing does not count) and three commands (Novo quadro, Nova nota
   neste quadro, Configurações); `>` lists every command. Otherwise groups Neste quadro, Quadros, Notas and

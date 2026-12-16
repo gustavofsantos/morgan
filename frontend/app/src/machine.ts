@@ -2,19 +2,15 @@ import type { MorganClient } from '@morgan/client'
 import { Morgan } from '@morgan/client'
 import { assign, enqueueActions, raise, sendTo, setup } from 'xstate'
 
-import { agentsMachine } from './agents/machine'
-import { whiteboardMachine } from './board/machine'
 import {
   archiveBoard, askAgain, boardId, copyText, createBoard, listBoards, listen, message, openBoard, renameBoard, sendNote, undoChange,
 } from './actors'
 import type { AppContext, AppEvent } from './appTypes'
+import { children } from './children'
 import { TOAST_MS } from './appTypes'
-import { finderMachine } from './finder/machine'
 import { request } from './finder/rows'
 import { followHistory, hotkeys, remember } from './navigation'
 import { arrive, copyInput, shelf, createInput, renameInput, sendInput, taskboardInput, whiteboardInput } from './inputs'
-import { settingsMachine } from './settings/machine'
-import { taskboardMachine } from './tasks/machine'
 
 export type { AppContext, AppEvent, Toast } from './appTypes'
 export { TOAST_MS } from './appTypes'
@@ -41,9 +37,7 @@ export const appMachine = setup({
     keepToast: assign(({ event }) => (event.type === 'toast' ? { toast: { ...event, changes: event.changes ?? [] } } : {})),
     notify: raise((_, params: { text: string }) => ({ type: 'toast' as const, text: params.text })),
   },
-  actors: { listen, listBoards, openBoard, createBoard, archiveBoard, renameBoard, sendNote, undoChange, copyText, whiteboard: whiteboardMachine,
-    taskboard: taskboardMachine, settings: settingsMachine,
-    agents: agentsMachine, finder: finderMachine, followHistory, hotkeys },
+  actors: { listen, listBoards, openBoard, createBoard, archiveBoard, renameBoard, sendNote, undoChange, copyText, ...children, followHistory, hotkeys },
   guards: {
     showsChangedBoard: ({ context, event }) =>
       event.type === 'changed' && context.boardId != null && event.boards.includes(context.boardId),
@@ -69,6 +63,7 @@ export const appMachine = setup({
   invoke: [
     { src: 'listen', input: ({ context }) => ({ client: context.morgan.client }) },
     { id: 'agents', src: 'agents', input: ({ context }) => ({ morgan: context.morgan }) },
+    { id: 'addenda', src: 'addenda', input: ({ context }) => ({ morgan: context.morgan }) },
     { src: 'followHistory' },
     { src: 'hotkeys' },
   ],
@@ -122,6 +117,8 @@ export const appMachine = setup({
           ],
           on: {
             reloadBoard: '.loading',
+            // A write in a stack of addenda goes on the whiteboard's ⌘Z.
+            remember: { actions: sendTo('whiteboard', ({ event }) => event) },
             open: { target: 'board', reenter: true, actions: 'show' },
             openAddress: { guard: 'isBoardAddress', target: 'board', reenter: true, actions: 'showAddress' },
           },

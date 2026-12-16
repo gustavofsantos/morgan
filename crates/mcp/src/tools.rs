@@ -29,7 +29,7 @@ fn read_only(tool: Tool) -> Tool {
     tool.with_annotations(ToolAnnotations::new().read_only(true))
 }
 
-fn destructive(tool: Tool) -> Tool {
+pub(crate) fn destructive(tool: Tool) -> Tool {
     tool.with_annotations(ToolAnnotations::new().destructive(true))
 }
 
@@ -49,10 +49,11 @@ fn reading() -> Vec<Tool> {
         read_only(Tool::new(
             "read",
             "Lê um item pelo endereço morgan://<tipo>/<id>: um quadro (com notas e linhas), \
-             uma nota, uma linha ou uma mudança.",
+             uma nota (com seus adendos, do mais antigo para o mais novo), uma linha, um adendo ou \
+             uma mudança.",
             schema(json!({
                 "type": "object",
-                "properties": {"uri": {"type": "string", "description": "morgan://board/<id>, morgan://note/<id>, …"}},
+                "properties": {"uri": {"type": "string", "description": "morgan://board/<id>, morgan://note/<id>, morgan://addendum/<id>, …"}},
                 "required": ["uri"]
             })),
         )),
@@ -86,6 +87,7 @@ fn writing() -> Vec<Tool> {
     let mut tools = crate::tokens::tools();
     tools.extend(board_writing());
     tools.extend(crate::cards::tools());
+    tools.extend(crate::addenda::tools());
     tools
 }
 
@@ -125,7 +127,8 @@ fn board_writing() -> Vec<Tool> {
         ),
         Tool::new(
             "note_update",
-            "Muda uma nota: texto, cor, posição ou tamanho. O que não for passado fica como está.",
+            "Muda uma nota: texto, cor, posição ou tamanho. O que não for passado fica como está. \
+             Não mexe nos adendos.",
             schema(json!({
                 "type": "object",
                 "properties": {
@@ -156,7 +159,8 @@ fn board_writing() -> Vec<Tool> {
         ),
         destructive(Tool::new(
             "archive",
-            "Remove um quadro, uma nota ou uma linha. A pessoa pode desfazer no app.",
+            "Remove um quadro, uma nota ou uma linha. A pessoa pode desfazer no app. Para um \
+             adendo, use note_remove_addendum.",
             schema(json!({
                 "type": "object",
                 "properties": {"token": token_schema(), "uri": {"type": "string"}},
@@ -213,7 +217,9 @@ pub fn call(
             .and_then(Value::as_str)
             .map(str::to_owned),
     );
-    if let Some(command) = crate::cards::command(name, arguments) {
+    if let Some(command) =
+        crate::cards::command(name, arguments).or_else(|| crate::addenda::command(name, arguments))
+    {
         return Ok(core.execute(ctx, command?)?);
     }
     if let Some(result) = crate::diagrams::call(core, ctx, name, arguments) {

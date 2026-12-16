@@ -6,9 +6,9 @@ export function isTyping(target: EventTarget | null): boolean {
   return target.isContentEditable || target.tagName === 'TEXTAREA' || target.tagName === 'INPUT'
 }
 
-/** Controls that handle their own presses: buttons, text fields, the colour bar, a note being written. */
+/** Controls that handle their own presses: buttons, text fields, the colour bar, a note being written, a stack of addenda. */
 export function ownsPointer(target: Element): boolean {
-  return target.closest('button, textarea, input, .color-bar, [data-draft]') != null
+  return target.closest('button, textarea, input, a, .color-bar, .addenda-stack, [data-draft]') != null
 }
 
 const idOf = (target: Element, attribute: string) => target.closest(`[${attribute}]`)?.getAttribute(attribute) ?? null

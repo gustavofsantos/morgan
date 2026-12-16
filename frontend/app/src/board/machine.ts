@@ -108,6 +108,7 @@ export const whiteboardMachine = setup({
         paste: { actions: 'reduce' },
         undo: { actions: 'reduce' },
         redo: { actions: 'reduce' },
+        remember: { actions: 'reduce' },
         space: { actions: 'reduce' },
         release: { actions: ['reduce', 'saveCamera'] },
         wheel: { actions: ['reduce', 'saveCamera'] },

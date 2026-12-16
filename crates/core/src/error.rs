@@ -14,6 +14,9 @@ pub enum CoreError {
     /// A diagram batch refused, with the code and detail an agent needs.
     #[error("{0}")]
     Refused(Refusal),
+    /// An agent tried to remove an addendum someone else added.
+    #[error("not_author: {0}")]
+    NotAuthor(String),
     #[error("o armazenamento falhou: {0}")]
     Store(#[from] StoreError),
 }
@@ -33,6 +36,7 @@ impl CoreError {
             Self::Invalid(_) => ErrorCode::Invalid,
             Self::Locked(_) => ErrorCode::Locked,
             Self::Refused(_) => ErrorCode::Invalid,
+            Self::NotAuthor(_) => ErrorCode::NotAuthor,
             Self::Store(_) => ErrorCode::Internal,
         };
         ErrorBody {

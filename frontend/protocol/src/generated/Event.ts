@@ -16,4 +16,8 @@ notes: Array<string>,
 /**
  * The ids of the lines the change wrote.
  */
-lines: Array<string>, };
+lines: Array<string>, 
+/**
+ * The ids of the addenda the change wrote, so the app can mark the ones an agent added.
+ */
+addenda: Array<string>, };

@@ -19,6 +19,12 @@ One SQLite file per workspace, created by one initial migration. Locally there i
 - **Note** (nota): as above, and a **member** when `diagram` is set: `node_type` (a type of its diagram's
   notation), `own_color` (replaces the type's colour behind the text, when set). A member's `x` and `y` are
   relative to its frame; a loose note's are on the board.
+- **Addendum** (adendo): `note_id`, `board_id` (the note's board), `text` (plain text, 1 to 2,000
+  characters, trimmed), `author`, `created_at`, `archived_at`. A child record of the note: it has no colour,
+  position or lines. A note is read with `addenda`, its live addenda oldest first; that list is filled on
+  every read (`read`, `openBoard`, previews, export) and never stored in the note's record. An archived
+  note hides its addenda and restoring it brings them back; archiving the note writes nothing on them.
+  Sending a note to a taskboard rewrites each live addendum's `board_id` in the same change.
 - **Line** (linha): `from` and `to` (note ids on the same board), `archived_at`. Straight, no label, unless
   it is a typed connection: `edge` (`common`, `typed` or `annotation`, set when the line is made), `diagram`,
   `edge_type`, `arrow` (`fim`, `dois_lados` or `nenhuma`), `label`. A line between a member and a loose note is
@@ -28,14 +34,14 @@ One SQLite file per workspace, created by one initial migration. Locally there i
   `connection`, `started_at`. Groups the ops that Undo or Revert takes back at once. Writes from one MCP
   connection a few seconds apart join one change.
 
-Ids are UUIDv7. Every item has an address `morgan://<kind>/<id>` with kind `board`, `note`, `line` or
-`change`. The address names the item, not where it is: a note keeps its address when it moves.
+Ids are UUIDv7. Every item has an address `morgan://<kind>/<id>` with kind `board`, `note`, `line`,
+`diagram`, `addendum` or `change`. The address names the item, not where it is: a note keeps its address when it moves.
 
 ## Tables
 
 | Table | Columns | Notes |
 | --- | --- | --- |
-| `records` | `workspace`, `kind`, `id`, `board_id`, `data` (JSON), `created`, `diagram_id` (generated from `data`) | Current state of every board, note, line and diagram (`kind`); a projection of `ops`. Schema version 3 adds `diagram_id` and its index |
+| `records` | `workspace`, `kind`, `id`, `board_id`, `data` (JSON), `created`, `diagram_id` (generated from `data`) | Current state of every board, note, line, diagram and addendum (`kind`); a projection of `ops`. Schema version 3 adds `diagram_id` and its index |
 | `ops` | `seq`, `change_id`, `workspace`, `kind`, `id`, `board_id`, `field`, `prev` (JSON), `value` (JSON), `at` | Append-only log; `field` empty means the record was created |
 | `changes` | `id`, `workspace`, `author` (JSON), `connection`, `started_at`, `reverts` | |
 | `recents` | `workspace`, `id`, `opened_at` | Boards by last opened; ⌘K recents later |
@@ -45,7 +51,8 @@ Search (FTS5 over board titles and note text) arrives with ⌘K and is rebuildab
 
 ## Op log
 
-Boards, notes and lines are records. Every write appends one op per field it changes, with the value it
+Boards, notes, lines and addenda are records. Each addendum being its own record gives it its own
+creation, archiving and Undo: adding a second addendum never blocks undoing the first. Every write appends one op per field it changes, with the value it
 replaced (`prev`), and updates the record in `records` in the same transaction. Boards go through the
 log too, so removing a board has the same Undo as everything else. Writing `archivedAt` archives;
 writing it back to `null` restores.
@@ -62,3 +69,8 @@ The revert is itself a change.
   a Desfazer of an agent's work, the app lists the items edited since, and asks the person to confirm.
 - Limits per diagram: 60 members, 120 typed connections, 10 types. The agent never creates, changes or removes a type.
 - `records` and any index are rebuildable from `ops`.
+- Adding or removing an addendum is one change. The person removes any addendum; an agent removes only one
+  whose author is that agent (`not_author` otherwise). `archive` refuses an addendum's address and points
+  to `note_remove_addendum`, so the authorship rule lives in one place.
+- Addenda are not searched: search and ⌘K read board titles and note text only.
+- The export file (version 3) carries each note's `addenda`.

@@ -121,6 +121,7 @@ pub enum Command {
     },
     /// → `Written<Item>`: archives a board, a note, a line or a diagram. Archiving a diagram takes its
     /// members out as loose notes and its typed connections out as common lines; nothing is deleted.
+    /// An addendum goes through `RemoveAddendum`.
     Archive { uri: String },
     /// → `Written<Diagram>`: a frame on a whiteboard, with the notation of `template`
     /// (`arquitetura`, `fluxo` or `vazio`).
@@ -176,6 +177,10 @@ pub enum Command {
     },
     /// → `Vec<String>`: the addresses of the items the given changes wrote that someone wrote since.
     ChangeConflicts { changes: Vec<String> },
+    /// → `Written<Addendum>`: adds a dated addendum to a note. The note's text stays as it is.
+    AddAddendum { note: String, text: String },
+    /// → `Written<Addendum>`: archives an addendum. Undo of its change brings it back.
+    RemoveAddendum { addendum: String },
     /// → `Written<Revert>`: takes a change back.
     Undo { change: String },
     /// → `Written<Revert>`: takes several changes back, newest first, as one change. The changes
@@ -241,7 +246,7 @@ pub struct AgentSeen {
 /// The format of an export file.
 pub const EXPORT_FORMAT: &str = "morgan";
 /// Its version; it grows when the file changes shape.
-pub const EXPORT_VERSION: u32 = 2;
+pub const EXPORT_VERSION: u32 = 3;
 
 /// An export: the boards as they are now, without history. Import reads it back (in a later version).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -324,6 +329,8 @@ pub enum ErrorCode {
     Unavailable,
     /// Another agent's write token holds the note, or shares the board being changed.
     Locked,
+    /// An agent tried to remove an addendum that someone else added.
+    NotAuthor,
 }
 
 /// Every change, as it happens, with a sequence number that only grows.
@@ -341,6 +348,9 @@ pub struct Event {
     /// The ids of the lines the change wrote.
     #[serde(default)]
     pub lines: Vec<String>,
+    /// The ids of the addenda the change wrote, so the app can mark the ones an agent added.
+    #[serde(default)]
+    pub addenda: Vec<String>,
 }
 
 /// A line from the daemon on an `app` connection.

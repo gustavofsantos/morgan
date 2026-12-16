@@ -57,7 +57,7 @@ function create(ctx: Ctx, fields: Pick<Note, 'text' | 'color' | 'x' | 'y' | 'w' 
   const note: Note = {
     ...fields, id: tmp, address: `morgan://note/${tmp}`, boardId: ctx.boardId, author: { kind: 'person' },
     z: topZ(ctx) + 1, column: null, order: null, originBoardId: null, diagram: null, nodeType: null, ownColor: null,
-    archivedAt: null, ...member,
+    archivedAt: null, addenda: [], ...member,
   }
   const writes: Write[] = [{ op: 'create', tmp, note: fields }]
   if (enters != null) writes.push({ op: 'enter', note: tmp, diagram: enters.diagram, nodeType: enters.nodeType })

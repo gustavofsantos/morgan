@@ -122,6 +122,7 @@ pub(crate) fn add_member(
         text: init.text.clone(),
         color: default_color(author),
         author: author.clone(),
+        addenda: Vec::new(),
         x,
         y,
         w: MEMBER_W,

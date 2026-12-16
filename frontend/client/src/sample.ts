@@ -12,7 +12,7 @@ export interface Sample {
   returns: Board
   /** "Tarefas da liquidação": a taskboard with cards in every column, one sent from the summer board. */
   tasks: Board
-  /** The summer board's notes, by the first words of their text. */
+  /** The summer board's notes, by the first words of their text, with their addenda as written. */
   notes: Record<string, Note>
 }
 
@@ -40,6 +40,19 @@ const CARDS: Record<string, string[]> = {
   done: ['Definir datas da liquidação'],
   later: ['Pesquisa de satisfação', 'Vitrine da loja física', 'Parceria com influenciadoras', 'Liquidação de inverno'],
 }
+
+/** The addenda of "Política de devoluções": three authors, one link. */
+const POLICY_ADDENDA: { agent?: string; text: string }[] = [
+  { text: 'Combinado com o atendimento: trocas só pelo site.' },
+  { agent: SAMPLE_AGENT, text: 'Branch feat/politica-trocas, PR https://github.com/loja/site/pull/42' },
+  { agent: 'Gemini', text: 'Revisei o texto do rodapé com a política nova.' },
+]
+
+/** Seven addenda on one note: the collapsed note still shows three sheets. */
+const STOCK_ADDENDA = [
+  'Bermudas azuis: 120 peças', 'Bermudas verdes: 80 peças', 'Bermudas estampadas: 45 peças', 'Reposição chega na sexta',
+  'Fornecedor confirmou o prazo', 'Loja física pediu 30 peças', 'Conferido com o financeiro',
+]
 
 async function run<T>(client: MemoryClient, command: Command): Promise<T> {
   return (await client.request(command)) as T
@@ -86,6 +99,17 @@ async function fillTasks(client: MemoryClient, tasks: Board): Promise<void> {
   }
 }
 
+async function addenda(client: MemoryClient, notes: Record<string, Note>): Promise<void> {
+  for (const { agent, text } of POLICY_ADDENDA) {
+    const command = { cmd: 'addAddendum', args: { note: notes.policy.id, text } } as const
+    await (agent == null ? client.request(command) : client.asAgent(agent, command))
+  }
+  for (const text of STOCK_ADDENDA) await run(client, { cmd: 'addAddendum', args: { note: notes.stock.id, text } })
+  for (const key of ['policy', 'stock']) {
+    notes[key] = await run<Note>(client, { cmd: 'read', args: { uri: notes[key].address } })
+  }
+}
+
 /** Builds the sample shop: three boards, notes of every colour, lines, cards and an agent's work. */
 export async function createSample(): Promise<Sample> {
   const client = createMemoryClient()
@@ -103,6 +127,8 @@ export async function createSample(): Promise<Sample> {
   const agent = { cmd: 'createNote', args: { board: summer.id, note: { text: 'Ideia do agente: contagem regressiva no topo do site', x: 1020, y: 40 } } } as const
   notes.agent = ((await client.asAgent(SAMPLE_AGENT, agent)) as Written<Note>).value
   const sent = await note(client, summer.id, { text: 'Avisar o atendimento sobre as trocas', color: 'blue', x: 1020, y: 220 })
+  await run(client, { cmd: 'addAddendum', args: { note: sent.id, text: 'A Ana prefere receber por e-mail.' } })
   await run(client, { cmd: 'sendNote', args: { note: sent.id, board: tasks.id } })
+  await addenda(client, notes)
   return { client, summer, returns, tasks, notes }
 }

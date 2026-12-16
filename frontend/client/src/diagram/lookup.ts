@@ -4,7 +4,7 @@ import { MorganError } from '../client'
 import type { Store, Stored, Tx } from '../store'
 
 export type StoredDiagram = Diagram & Stored
-export type StoredNote = Note & Stored
+export type StoredNote = Omit<Note, 'addenda'> & Stored
 export type StoredLine = Line & Stored
 
 /** What a diagram write uses: the store to read and the change it writes into. */

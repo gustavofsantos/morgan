@@ -36,6 +36,8 @@ impl Core {
                 name,
             } => json(self.rename_column(ctx, &board, &column, &name)),
             Command::Archive { uri } => json(self.archive(ctx, &uri)),
+            Command::AddAddendum { note, text } => json(self.add_addendum(ctx, &note, &text)),
+            Command::RemoveAddendum { addendum } => json(self.remove_addendum(ctx, &addendum)),
             Command::Undo { change } => json(self.undo(ctx, &change)),
             Command::Revert { changes } => json(self.revert(ctx, &changes)),
             Command::ListWorks => json(Ok::<_, CoreError>(self.works(ctx))),

@@ -1,6 +1,6 @@
 import type { Board, NoteColor } from '@morgan/protocol'
 
-import { CaretDownIcon, PlusIcon, TaskboardIcon } from '../ui/icons'
+import { CaretDownIcon, StackIcon, PlusIcon, TaskboardIcon } from '../ui/icons'
 import { NOTE_COLORS } from './colors'
 import type { Camera, Size } from './types'
 
@@ -18,6 +18,8 @@ interface Props {
   /** A member of a diagram: its type's name, and what its own buttons do. */
   member?: { name: string; onConnect: () => void; onLeave: () => void }
   viewport: Size
+  /** Opens a strip under the note to write an addendum; absent where the board has no addenda. */
+  onAddendum?: () => void
 }
 
 /** About how wide the bar is: it is kept inside the viewport, so a note at the right edge still shows it. */
@@ -42,7 +44,7 @@ function SendMenu({ taskboards, onSend }: Pick<Props, 'taskboards' | 'onSend'>) 
   )
 }
 
-/** The white pill above the selected note: seven colours, Enviar para taskboard and Remover. A member shows its type and its own buttons. */
+/** The white pill above the selected note: seven colours, Adicionar adendo, Enviar para taskboard and Remover. A member shows its type and its own buttons. */
 export function ColorBar(props: Props) {
   const { at, camera, current, canRemove, onColor, onRemove, member, viewport } = props
   const width = member == null ? BAR_WIDTH.plain : BAR_WIDTH.member
@@ -66,6 +68,9 @@ export function ColorBar(props: Props) {
       {canRemove ? (
         <>
           <span className="bar-divider" />
+          {props.onAddendum == null ? null : (
+            <button type="button" className="bar-addendum" onMouseDown={keepFocus} onClick={props.onAddendum}><StackIcon />Adicionar adendo</button>
+          )}
           <SendMenu taskboards={props.taskboards} onSend={props.onSend} />
           <button type="button" className="bar-remove" onMouseDown={keepFocus} onClick={onRemove}>Remover</button>
         </>

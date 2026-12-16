@@ -3,8 +3,10 @@ import type { Board, BoardContent } from '@morgan/protocol'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { action } from 'storybook/actions'
-import { fireEvent, fn, userEvent, within } from 'storybook/test'
+import { expect, fireEvent, fn, userEvent, within } from 'storybook/test'
 
+import { addendaMachine } from '../addenda/machine'
+import type { AddendaEvent } from '../addenda/types'
 import { childOf } from '../stories/harness'
 import { shopOf } from '../stories/shop'
 import { staged } from '../stories/Stage'
@@ -19,10 +21,17 @@ interface Alone {
   agentNotes: ReadonlySet<string>
   /** Sent to the machine once the content is in, such as a zoom. */
   events: WhiteboardEvent[]
+  /** Sent to the stacks of addenda, such as an agent's new addendum. */
+  stacks: AddendaEvent[]
 }
 
 /** The whiteboard machine with its content, under a stand-in for the app that logs what it asks. */
-function WhiteboardAlone({ morgan, content, taskboards, agentNotes, events }: Alone) {
+function WhiteboardAlone({ morgan, content, taskboards, agentNotes, events, stacks }: Alone) {
+  const [addenda] = useState(() => {
+    const child = childOf(addendaMachine, { morgan }, action('app'))
+    for (const event of stacks) child.send(event)
+    return child
+  })
   const [actor] = useState(() => {
     const viewport = { w: globalThis.innerWidth, h: globalThis.innerHeight }
     const child = childOf(whiteboardMachine, { morgan, boardId: content.board.id, viewport, camera: null }, action('app'))
@@ -30,7 +39,7 @@ function WhiteboardAlone({ morgan, content, taskboards, agentNotes, events }: Al
     for (const event of events) child.send(event)
     return child
   })
-  return <Whiteboard actor={actor} agentNotes={agentNotes} taskboards={taskboards} onFind={fn()} onSend={fn()} />
+  return <Whiteboard actor={actor} addenda={addenda} agentNotes={agentNotes} taskboards={taskboards} onFind={fn()} onSend={fn()} />
 }
 
 interface Args {
@@ -40,25 +49,29 @@ interface Args {
   /** An agent is writing the note it made. */
   agent: boolean
   zoom: number
+  /** Claude Code has just added an addendum to "Política de devoluções": the orange outline. */
+  agentAddendum: boolean
 }
 
 const meta = {
   title: 'Whiteboard/Whiteboard',
   parameters: { docs: { description: { component: 'The whiteboard with its real machine over the sample shop, alone; what it asks of the app shows in Actions.' } } },
   decorators: [staged(560)],
-  args: { board: 'summer', empty: false, agent: false, zoom: 1 },
+  args: { board: 'summer', empty: false, agent: false, zoom: 1, agentAddendum: false },
   argTypes: {
     board: { control: 'inline-radio', options: ['summer', 'returns'] },
     zoom: { control: { type: 'range', min: 0.25, max: 2, step: 0.25 } },
   },
-  render: ({ board, empty, agent, zoom }, context) => {
+  render: ({ board, empty, agent, zoom, agentAddendum }, context) => {
     const shop = shopOf(context)
     const full = shop[board]
     const content = empty ? { ...full, notes: [], lines: [] } : full
     const taskboards = shop.boards.filter((one) => one.layout === 'taskboard')
     const agentNotes = new Set(agent ? [shop.sample.notes.agent.id] : [])
     const events: WhiteboardEvent[] = zoom === 1 ? [] : [{ type: 'zoom', by: zoom }]
-    return <WhiteboardAlone key={`${board}${String(empty)}${zoom}`} morgan={shop.morgan} content={content} taskboards={taskboards} agentNotes={agentNotes} events={events} />
+    const byAgent = shop.sample.notes.policy.addenda.filter((addendum) => addendum.author.kind === 'agent').slice(0, 1)
+    const stacks: AddendaEvent[] = agentAddendum ? [{ type: 'agentAdded', ids: byAgent.map((addendum) => addendum.id), text: '', change: '' }] : []
+    return <WhiteboardAlone key={`${board}${String(empty)}${zoom}${String(agentAddendum)}`} morgan={shop.morgan} content={content} taskboards={taskboards} agentNotes={agentNotes} events={events} stacks={stacks} />
   },
 } satisfies Meta<Args>
 
@@ -106,5 +119,44 @@ export const RedimensionarComEncaixe: Story = {
     await fireEvent.pointerDown(corner, { clientX: right, clientY: bottom, button: 0 })
     await fireEvent.pointerMove(board, { clientX: right + 4, clientY: bottom + 40 })
     await within(canvasElement).findByTestId('snap-guides')
+  },
+}
+
+/** Seven addenda on "Confirmar estoque das bermudas" still show three sheets; the hover says how many and whose is last. */
+export const Adendos: Story = {
+  play: async ({ canvasElement }) => {
+    const note = (await within(canvasElement).findByText('Confirmar estoque das bermudas')).closest('.note') as HTMLElement
+    await expect(note.querySelectorAll('.addenda-sheets .sheet')).toHaveLength(3)
+  },
+}
+
+/** A click on the sheets opens the stack: who and when, the link, Copiar and Apagar on hover, + Adicionar adendo. */
+export const PilhaAberta: Story = {
+  name: 'Pilha aberta',
+  play: async ({ canvasElement }) => {
+    const note = (await within(canvasElement).findByText(/Política de devoluções/)).closest('.note') as HTMLElement
+    await userEvent.click(note.querySelector('.addenda-sheets') as HTMLElement)
+    const stack = await within(canvasElement).findByRole('group', { name: 'Adendos' })
+    await expect(within(stack).getByRole('link')).toBeVisible()
+  },
+}
+
+/** "Adicionar adendo" on the colour bar opens a strip for writing, with the cursor in it. */
+export const AdicionarAdendo: Story = {
+  name: 'Adicionar adendo',
+  play: async ({ canvasElement }) => {
+    await userEvent.click(await within(canvasElement).findByText('Confirmar estoque das bermudas'))
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Adicionar adendo' }))
+    await expect(await within(canvasElement).findByLabelText('Texto do adendo')).toHaveFocus()
+  },
+}
+
+/** An agent has just added an addendum: the bottom sheet has an orange outline until the stack opens. */
+export const AdendoDeAgente: Story = {
+  name: 'Adendo de agente',
+  args: { agentAddendum: true },
+  play: async ({ canvasElement }) => {
+    const note = (await within(canvasElement).findByText(/Política de devoluções/)).closest('.note') as HTMLElement
+    await expect(note.querySelector('.sheet.fresh')).not.toBeNull()
   },
 }

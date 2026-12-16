@@ -1,13 +1,15 @@
 import type { Note } from '@morgan/protocol'
 import { memo } from 'react'
 
+import { Addenda } from '../addenda/Addenda'
+import type { AddendaActor } from '../addenda/machine'
 import { ResizeIcon } from '../ui/icons'
 import { fillOf } from './colors'
 import type { MemberView } from './diagram-state'
 import { GROW_MAX } from './geometry'
 
 export interface NoteProps {
-  note: Pick<Note, 'id' | 'text' | 'color' | 'x' | 'y' | 'w' | 'h'>
+  note: Pick<Note, 'id' | 'text' | 'color' | 'x' | 'y' | 'w' | 'h'> & Partial<Pick<Note, 'addenda'>>
   selected: boolean
   /** The text being written, when this note is open for writing. */
   editing: string | null
@@ -19,6 +21,8 @@ export interface NoteProps {
   pulse?: boolean
   /** A member of a diagram: its type's name, stripe and fill. */
   member?: MemberView
+  /** The stacks of addenda; a note without it shows none. */
+  addenda?: AddendaActor
   measure: (element: HTMLElement | null) => (() => void) | undefined
   onType: (text: string) => void
   onFinish: () => void
@@ -113,7 +117,7 @@ function classesOf({ member, selected, editing, pulse }: Pick<NoteProps, 'member
     .filter(Boolean).join(' ')
 }
 
-function NoteBox({ note, selected, editing, draft, agent, pulse, member, measure, onType, onFinish }: NoteProps) {
+function NoteBox({ note, selected, editing, draft, agent, pulse, member, addenda, measure, onType, onFinish }: NoteProps) {
   const classes = classesOf({ member, selected, editing, pulse })
   const marks = draft === true ? { 'data-draft': '' } : { 'data-note': note.id }
   const fill = member == null ? note.color : member.fill
@@ -127,12 +131,17 @@ function NoteBox({ note, selected, editing, draft, agent, pulse, member, measure
       {selected && editing == null ? <Handles id={note.id} /> : null}
       {agent === true ? <AgentBadge /> : null}
       {draft === true || member != null ? null : <Resize id={note.id} />}
+      {addenda == null ? null : <Addenda note={{ id: note.id, color: note.color, addenda: note.addenda ?? [] }} actor={addenda} />}
     </div>
   )
 }
 
+/** The addenda change by being added or removed, so their ids say whether to draw again. */
+const ids = (note: NoteProps['note']) => (note.addenda ?? []).map((addendum) => addendum.id).join()
+
 const same = (a: NoteProps['note'], b: NoteProps['note']) =>
-  a === b || (a.id === b.id && a.text === b.text && a.color === b.color && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h)
+  a === b || (a.id === b.id && a.text === b.text && a.color === b.color && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
+    && ids(a) === ids(b))
 
 const sameMember = (a: MemberView | undefined, b: MemberView | undefined) =>
   a === b || (a?.name === b?.name && a?.stripe === b?.stripe && a?.fill === b?.fill)
@@ -140,4 +149,5 @@ const sameMember = (a: MemberView | undefined, b: MemberView | undefined) =>
 /** Drawn again only when what it shows changes, so a board of a thousand notes pans smoothly. */
 export const NoteView = memo(NoteBox, (before, after) =>
   same(before.note, after.note) && before.selected === after.selected && before.editing === after.editing
-  && before.agent === after.agent && before.pulse === after.pulse && sameMember(before.member, after.member) && before.measure === after.measure && before.onType === after.onType && before.onFinish === after.onFinish)
+  && before.agent === after.agent && before.pulse === after.pulse && sameMember(before.member, after.member) && before.addenda === after.addenda
+  && before.measure === after.measure && before.onType === after.onType && before.onFinish === after.onFinish)

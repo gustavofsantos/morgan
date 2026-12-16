@@ -3,6 +3,7 @@
 //! [`Event`](morgan_protocol::Event) to the [`EventSink`]. The core knows nothing of sockets, Tauri
 //! or SQLite.
 
+mod addenda;
 mod apply;
 mod boards;
 mod cards;

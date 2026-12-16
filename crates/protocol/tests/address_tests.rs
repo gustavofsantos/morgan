@@ -14,6 +14,7 @@ fn every_kind_has_a_name() {
         (Kind::Board, "board"),
         (Kind::Note, "note"),
         (Kind::Line, "line"),
+        (Kind::Addendum, "addendum"),
         (Kind::Change, "change"),
     ] {
         assert_eq!(kind.as_str(), name);
@@ -23,6 +24,7 @@ fn every_kind_has_a_name() {
     assert_eq!(Address::board("b"), "morgan://board/b");
     assert_eq!(Address::note("n"), "morgan://note/n");
     assert_eq!(Address::line("l"), "morgan://line/l");
+    assert_eq!(Address::addendum("a"), "morgan://addendum/a");
     assert_eq!(Address::change("c"), "morgan://change/c");
 }
 

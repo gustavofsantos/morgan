@@ -9,6 +9,7 @@ pub enum RecordKind {
     Note,
     Line,
     Diagram,
+    Addendum,
 }
 
 impl RecordKind {
@@ -18,6 +19,7 @@ impl RecordKind {
             Self::Note => "note",
             Self::Line => "line",
             Self::Diagram => "diagram",
+            Self::Addendum => "addendum",
         }
     }
 
@@ -27,6 +29,7 @@ impl RecordKind {
             "note" => Some(Self::Note),
             "line" => Some(Self::Line),
             "diagram" => Some(Self::Diagram),
+            "addendum" => Some(Self::Addendum),
             _ => None,
         }
     }

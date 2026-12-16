@@ -27,7 +27,7 @@ function member(id: string, x: number, y: number, nodeType = 't1', fields: Parti
   return {
     id, address: `morgan://note/${id}`, boardId: 'b', text: `Passo ${id}`, color: 'yellow', author: { kind: 'person' },
     x, y, w: 180, h: 76, z: 1, column: null, order: null, originBoardId: null, diagram: 'd1', nodeType, ownColor: null,
-    archivedAt: null, ...fields,
+    archivedAt: null, addenda: [], ...fields,
   }
 }
 

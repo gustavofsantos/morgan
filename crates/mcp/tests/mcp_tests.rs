@@ -124,7 +124,9 @@ async fn an_agent_creates_lists_and_reads_boards_under_its_name() {
             "line_create",
             "archive",
             "note_move",
-            "note_send"
+            "note_send",
+            "note_add_addendum",
+            "note_remove_addendum"
         ]
     );
 
@@ -525,4 +527,87 @@ async fn an_agent_reads_a_diagram_and_applies_a_batch_in_one_change() {
     let after = body(&peer.tool("diagram_read", json!({"id": diagram})).await);
     assert_eq!(after["membros"].as_array().unwrap().len(), 2);
     assert_eq!(after["conexoes"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn agents_add_addenda_and_remove_only_their_own() {
+    let core = core();
+    let mut claude = connect_as(core.clone(), Some("Claude Code"), "conn-1").await;
+    let mut gemini = connect_as(core.clone(), Some("Gemini"), "conn-2").await;
+    let board = body(
+        &claude
+            .tool("boards_create", json!({"title": "Verão"}))
+            .await,
+    );
+    let board = board["value"]["address"].as_str().unwrap().to_owned();
+    let on_board = token(&mut claude, &board).await;
+    let created = note(
+        &mut claude,
+        json!({"token": on_board, "board": board, "text": "Política de devoluções"}),
+    )
+    .await;
+    let uri = created["value"]["address"].as_str().unwrap().to_owned();
+
+    // Gemini adds while Claude's token holds the note.
+    let gemini_token = token(&mut gemini, &board).await;
+    let theirs = gemini
+        .tool(
+            "note_add_addendum",
+            json!({"token": gemini_token, "note": uri, "text": "PR https://example.com/pr/1"}),
+        )
+        .await;
+    assert_eq!(theirs["isError"], false, "{}", said(&theirs));
+    let theirs = body(&theirs)["value"]["address"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(theirs.starts_with("morgan://addendum/"));
+    let own = body(
+        &claude
+            .tool(
+                "note_add_addendum",
+                json!({"token": on_board, "note": uri, "text": "branch feat/trocas"}),
+            )
+            .await,
+    );
+    let own = own["value"]["address"].as_str().unwrap().to_owned();
+
+    let read = body(&claude.tool("read", json!({"uri": uri})).await);
+    assert_eq!(read["text"], "Política de devoluções");
+    assert_eq!(read["addenda"][0]["author"]["name"], "Gemini");
+    assert_eq!(read["addenda"][1]["text"], "branch feat/trocas");
+
+    let refused = claude
+        .tool(
+            "note_remove_addendum",
+            json!({"token": on_board, "addendum": theirs}),
+        )
+        .await;
+    assert_eq!(refused["isError"], true);
+    assert!(
+        said(&refused).starts_with("not_author"),
+        "{}",
+        said(&refused)
+    );
+    let removed = claude
+        .tool(
+            "note_remove_addendum",
+            json!({"token": on_board, "addendum": own}),
+        )
+        .await;
+    assert_eq!(removed["isError"], false, "{}", said(&removed));
+    let archived = claude
+        .tool("archive", json!({"token": on_board, "uri": theirs}))
+        .await;
+    assert_eq!(archived["isError"], true);
+    assert!(said(&archived).contains("note_remove_addendum"));
+    let read = body(&claude.tool("read", json!({"uri": uri})).await);
+    assert_eq!(read["addenda"].as_array().unwrap().len(), 1);
+    let wrong = claude
+        .tool(
+            "note_remove_addendum",
+            json!({"token": on_board, "addendum": uri}),
+        )
+        .await;
+    assert_eq!(wrong["isError"], true);
 }
