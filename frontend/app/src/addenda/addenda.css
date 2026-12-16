@@ -1,0 +1,58 @@
+/* Addenda under a note (docs/design.md, "Adendos"). --sheet is the note's colour. */
+
+/* Collapsed: up to three sheets peeking out 7 px each, every deeper one 6 px narrower per side. */
+.addenda-sheets {
+  display: block; position: relative; width: 100%; padding: 0; border: 0; background: transparent; cursor: pointer;
+}
+.note > .addenda-sheets { position: absolute; left: 0; top: 100%; }
+.addenda-sheets .sheet {
+  position: absolute; height: 7px; border-radius: 0 0 6px 6px;
+  background: color-mix(in srgb, var(--sheet) 62%, #fff); box-shadow: 0 2px 4px rgba(24, 24, 27, .10);
+}
+.addenda-sheets .sheet.fresh { box-shadow: 0 0 0 1.5px #C2410C, 0 2px 4px rgba(24, 24, 27, .10); }
+.addenda-sheets:hover .sheet { background: color-mix(in srgb, var(--sheet) 80%, #fff); }
+
+/* Open: readable strips in order of arrival, the newest at the bottom. */
+.addenda-stack {
+  display: flex; flex-direction: column; gap: 4px; padding: 6px 0 0; outline: 0; cursor: default;
+  font-size: 12.5px; line-height: 1.45; color: var(--note-fg);
+}
+.note > .addenda-stack { position: absolute; left: 6px; right: 6px; top: 100%; z-index: 1; }
+.addenda-stack ol { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.addendum {
+  padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--sheet) 62%, #fff);
+  box-shadow: 0 1px 4px rgba(24, 24, 27, .10);
+}
+.addendum.fresh { box-shadow: 0 0 0 1.5px #C2410C, 0 1px 4px rgba(24, 24, 27, .10); }
+.addendum-head { display: flex; align-items: center; gap: 8px; min-height: 20px; font-size: 11.5px; }
+.addendum-head .grow, .addenda-foot .grow { flex: 1; }
+.addendum-author { display: flex; align-items: center; gap: 5px; color: var(--fg-faint); font-weight: 600; }
+.addendum-author.agent { color: var(--note-fg); }
+.addendum-author i { width: 7px; height: 7px; border-radius: 50%; background: #C2410C; flex: none; }
+.addendum-date { color: var(--fg-faint); }
+.addendum-action {
+  border: 0; background: transparent; padding: 1px 4px; border-radius: 6px; font-size: 11.5px; font-weight: 600;
+  color: var(--fg-muted); cursor: pointer; opacity: 0;
+}
+.addendum:hover .addendum-action, .addendum:focus-within .addendum-action { opacity: 1; }
+.addendum-action:hover { background: rgba(24, 24, 27, .06); }
+.addendum-action.danger { color: var(--danger); }
+.addendum-text { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.addendum-text a { color: var(--accent-strong); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.addendum.writing textarea {
+  display: block; width: 100%; field-sizing: content; min-height: 1.45em; resize: none; border: 0; padding: 0; margin: 0;
+  background: transparent; font: inherit; color: inherit; outline: 0;
+}
+.addendum.writing textarea::placeholder { color: rgba(43, 43, 43, .45); }
+.addenda-foot { display: flex; align-items: center; gap: 8px; padding: 0 2px; }
+.addenda-add, .addenda-close {
+  border: 0; background: transparent; padding: 4px 6px; border-radius: 6px; font-size: 11.5px; font-weight: 600;
+  color: var(--fg-muted); cursor: pointer;
+}
+.addenda-add:hover, .addenda-close:hover { background: rgba(24, 24, 27, .06); color: var(--fg); }
+
+/* Taskboard: the card keeps room under it for the sheets, and an open stack pushes the cards below. */
+.task-wrap { display: flex; flex-direction: column; }
+.task-wrap > .addenda-stack { padding: 6px 4px 2px; }
+.sheet-addenda { padding: 4px 6px 0; }
+.sheet-addenda .addenda-stack { padding-top: 0; }

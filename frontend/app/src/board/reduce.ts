@@ -42,6 +42,7 @@ const table: Table = {
   paste: (ctx, event) => paste(ctx, event.text),
   undo: (ctx) => undo(ctx, 'undo'),
   redo: (ctx) => undo(ctx, 'redo'),
+  remember: (ctx, event) => ({ undo: [...ctx.undo, event.change], redo: [] }),
 }
 
 export function reduce(ctx: Ctx, event: WhiteboardEvent): Change {

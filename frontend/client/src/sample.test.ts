@@ -30,12 +30,15 @@ describe('the sample shop', () => {
     expect(settings.agents.map((agent) => agent.name)).toEqual(['Gemini', SAMPLE_AGENT])
   })
 
-  it('puts addenda of three authors on the return policy and seven on the stock note', async () => {
-    const { notes } = await createSample()
+  it('puts addenda of three authors on the return policy, seven on the stock note and one on the sent card', async () => {
+    const { client, tasks: taskboard, notes } = await createSample()
     expect(notes.policy.addenda.map((addendum) => addendum.author)).toEqual([
       { kind: 'person' }, { kind: 'agent', name: SAMPLE_AGENT }, { kind: 'agent', name: 'Gemini' },
     ])
     expect(notes.policy.addenda.some((addendum) => addendum.text.includes('https://'))).toBe(true)
     expect(notes.stock.addenda).toHaveLength(7)
+    const tasks = (await client.request({ cmd: 'openBoard', args: { board: taskboard.id } })) as BoardContent
+    const sent = tasks.notes.find((card) => card.text === 'Avisar o atendimento sobre as trocas')
+    expect(sent?.addenda.map((addendum) => addendum.text)).toEqual(['A Ana prefere receber por e-mail.'])
   })
 })

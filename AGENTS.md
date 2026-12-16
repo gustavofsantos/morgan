@@ -7,7 +7,10 @@ Cursor, ChatGPT, Gemini or any MCP client is the agent. Hold to these when you c
 - **One store, one owner:** the `morgan daemon` process owns the SQLite file. The app and `morgan mcp`
   are its clients over a local socket. No second writer, no agent-only data path.
 - **Addresses:** every item an agent can reach has an address, `morgan://<kind>/<id>` (`board`, `note`,
-  `line`, `change`). Tools take and return addresses.
+  `line`, `addendum`, `change`). Tools take and return addresses.
+- **Addenda:** an addendum (adendo) is dated text added to a note after it was written, without changing
+  the note. It is its own record, not a note. An agent removes only the addenda it added itself; anyone
+  else's is refused with `not_author`.
 - **Transparent and reversible:** every write is a **change** (mudança) with an author (you, or the
   MCP client's name). The app shows what an agent changed, and Undo or Revert takes it back.
 - **Local-only:** data never leaves the computer. No network calls from the app or the daemon.

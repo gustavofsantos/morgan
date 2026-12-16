@@ -2,6 +2,7 @@ import type { Morgan } from '@morgan/client'
 import type { Board, BoardContent, Layout, Note } from '@morgan/protocol'
 
 import type { Heard } from './actors'
+import type { Remember } from './addenda/machine'
 import type { FinderOut } from './finder/machine'
 
 /** How long a notice, and its Undo, stays on screen. */
@@ -56,3 +57,4 @@ export type AppEvent =
   | { type: 'reloadBoard' }
   | { type: 'toast'; text: string; changes?: string[]; open?: Toast['open'] }
   | { type: 'sendNote'; note: string; board: string | null }
+  | Remember

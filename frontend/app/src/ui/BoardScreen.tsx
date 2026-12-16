@@ -1,5 +1,6 @@
 import type { Board, BoardContent } from '@morgan/protocol'
 
+import type { AddendaActor } from '../addenda/machine'
 import type { WhiteboardActor } from '../board/Whiteboard'
 import { Whiteboard } from '../board/Whiteboard'
 import type { TaskboardActor } from '../tasks/Taskboard'
@@ -11,6 +12,7 @@ interface Props {
   content: BoardContent | null
   whiteboard: WhiteboardActor | undefined
   taskboard: TaskboardActor | undefined
+  addenda?: AddendaActor
   boards: Board[]
   /** The menu is open (the taskboard's columns start after it). */
   sidebar: boolean
@@ -53,16 +55,16 @@ function Title({ title, naming, onEditTitle, onRename }: { title: string } & Pic
 }
 
 function Surface(props: Props & { content: BoardContent }) {
-  const { content, whiteboard, taskboard, agentNotes, onFind } = props
+  const { content, whiteboard, taskboard, agentNotes, onFind, addenda } = props
   if (content.board.layout === 'whiteboard') {
     if (whiteboard == null) return null
     const taskboards = props.boards.filter((board) => board.layout === 'taskboard')
-    return <Whiteboard actor={whiteboard} agentNotes={agentNotes} onFind={onFind} taskboards={taskboards} onSend={props.onSendNote} />
+    return <Whiteboard actor={whiteboard} agentNotes={agentNotes} onFind={onFind} taskboards={taskboards} onSend={props.onSendNote} addenda={addenda} />
   }
   if (taskboard == null) return null
   return (
     <Taskboard actor={taskboard} boards={props.boards} sidebar={props.sidebar} agentNotes={agentNotes}
-      onFind={onFind} onOpenBoard={props.onOpenBoard} />
+      onFind={onFind} onOpenBoard={props.onOpenBoard} addenda={addenda} />
   )
 }
 

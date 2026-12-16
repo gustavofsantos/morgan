@@ -4,6 +4,7 @@ import { FOLDED, LATER } from './cards'
 import { Composer } from './Composer'
 import { PlusIcon } from '../ui/icons'
 import type { TaskboardContext, TaskboardEvent } from './types'
+import type { AddendaActor } from '../addenda/machine'
 
 type Send = (event: TaskboardEvent) => void
 
@@ -20,6 +21,7 @@ interface Props {
   dragging: string | null
   agentNotes: ReadonlySet<string>
   send: Send
+  addenda?: AddendaActor
 }
 
 function Name({ lane, naming, send }: Pick<Props, 'lane' | 'naming' | 'send'>) {
@@ -65,7 +67,7 @@ function Start({ column, composer, hint, send }: Pick<Props, 'composer' | 'hint'
   )
 }
 
-export function Column({ lane, composer, hint, origins, naming, unfolded, dragging, agentNotes, send }: Props) {
+export function Column({ lane, composer, hint, origins, naming, unfolded, dragging, agentNotes, send, addenda }: Props) {
   const { column, cards } = lane
   const later = column.id === LATER
   const folded = later && !unfolded && cards.length > FOLDED
@@ -86,7 +88,7 @@ export function Column({ lane, composer, hint, origins, naming, unfolded, draggi
       </header>
       <Start column={column.id} composer={composer} hint={hint} send={send} />
       {visible.map((card) => (
-        <Card key={card.id} card={card} send={send} dragging={card.id === dragging} agent={agentNotes.has(card.id)}
+        <Card key={card.id} card={card} send={send} dragging={card.id === dragging} agent={agentNotes.has(card.id)} addenda={addenda}
           origin={card.originBoardId == null ? undefined : origins.get(card.originBoardId)} />
       ))}
       {later && cards.length > FOLDED ? (

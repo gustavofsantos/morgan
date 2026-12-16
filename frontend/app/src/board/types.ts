@@ -94,3 +94,5 @@ export type WhiteboardEvent =
   | { type: 'zoomReset' }
   | { type: 'space'; down: boolean }
   | { type: 'flush' }
+  /** A change made elsewhere on this board (an addendum) that ⌘Z takes back too. */
+  | { type: 'remember'; change: string }

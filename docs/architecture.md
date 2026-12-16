@@ -70,6 +70,17 @@ messages, and `listWorks` gives the works in progress. Tokens live in the daemon
 ends them all. For now every request is granted when its notes are free; an approval step can come
 later in `acquire_token`.
 
+**Addenda and tokens.** Adding or removing an addendum (`note_add_addendum`, `note_remove_addendum`) needs
+a write token of the note's board, like every agent write, but it neither holds the note nor is refused
+when another agent holds it: an addendum never writes the note's fields. In `Grant::allows` an addendum
+checks only the board, and `held()` is empty for it. The app hears an agent's addendum on the event
+stream (`Event.addenda`) and marks it new until the person opens the stack; that mark is app state only
+and is never stored.
+
+**Opening links.** The app never imports Tauri, so `MorganClient` has `openUrl(url)` for the http(s)
+links in addenda. The Tauri shell implements it with its own `open_url` command (http and https only,
+handed to `open` on macOS or `xdg-open` on Linux); the web dev shell uses `window.open`.
+
 ## The daemon
 
 One process owns the database: `morgan daemon`. The app and `morgan mcp` never open SQLite; they talk

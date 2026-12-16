@@ -1,6 +1,6 @@
 import type { Board, NoteColor } from '@morgan/protocol'
 
-import { CaretDownIcon, PlusIcon, TaskboardIcon } from '../ui/icons'
+import { CaretDownIcon, StackIcon, PlusIcon, TaskboardIcon } from '../ui/icons'
 import { NOTE_COLORS } from './colors'
 import type { Camera } from './types'
 
@@ -15,6 +15,8 @@ interface Props {
   /** Where "Enviar para taskboard" can take the note; null is a new taskboard. */
   taskboards: Board[]
   onSend: (board: string | null) => void
+  /** Opens a strip under the note to write an addendum; absent where the board has no addenda. */
+  onAddendum?: () => void
 }
 
 /** Keeps the note's text field focused while a swatch is clicked. */
@@ -36,7 +38,7 @@ function SendMenu({ taskboards, onSend }: Pick<Props, 'taskboards' | 'onSend'>) 
   )
 }
 
-/** The white pill above the selected note: seven colours, Enviar para taskboard and Remover. */
+/** The white pill above the selected note: seven colours, Adicionar adendo, Enviar para taskboard and Remover. */
 export function ColorBar(props: Props) {
   const { at, camera, current, canRemove, onColor, onRemove } = props
   const left = at.x * camera.zoom + camera.x
@@ -51,6 +53,9 @@ export function ColorBar(props: Props) {
       {canRemove ? (
         <>
           <span className="bar-divider" />
+          {props.onAddendum == null ? null : (
+            <button type="button" className="bar-addendum" onMouseDown={keepFocus} onClick={props.onAddendum}><StackIcon />Adicionar adendo</button>
+          )}
           <SendMenu taskboards={props.taskboards} onSend={props.onSend} />
           <button type="button" className="bar-remove" onMouseDown={keepFocus} onClick={onRemove}>Remover</button>
         </>

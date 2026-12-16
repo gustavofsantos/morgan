@@ -104,6 +104,7 @@ export async function createSample(): Promise<Sample> {
   const agent = { cmd: 'createNote', args: { board: summer.id, note: { text: 'Ideia do agente: contagem regressiva no topo do site', x: 1020, y: 40 } } } as const
   notes.agent = ((await client.asAgent(SAMPLE_AGENT, agent)) as Written<Note>).value
   const sent = await note(client, summer.id, { text: 'Avisar o atendimento sobre as trocas', color: 'blue', x: 1020, y: 220 })
+  await run(client, { cmd: 'addAddendum', args: { note: sent.id, text: 'A Ana prefere receber por e-mail.' } })
   await run(client, { cmd: 'sendNote', args: { note: sent.id, board: tasks.id } })
   await addenda(client, notes)
   return { client, summer, returns, tasks, notes }

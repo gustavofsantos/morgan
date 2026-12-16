@@ -1,6 +1,8 @@
 import type { Board, Note } from '@morgan/protocol'
 import { useRef } from 'react'
 
+import { Addenda } from '../addenda/Addenda'
+import type { AddendaActor } from '../addenda/machine'
 import { fillOf, NOTE_COLORS } from '../board/colors'
 import { written } from './cards'
 import { SheetText } from './SheetText'
@@ -13,10 +15,12 @@ interface Props {
   origin: string | null
   send: (event: TaskboardEvent) => void
   onOrigin: (board: string) => void
+  /** The card's addenda show open under its text. */
+  addenda?: AddendaActor
 }
 
 /** An open card: the whole note, floating over the dimmed board. Only text, colour and column. */
-export function CardSheet({ card, board, origin, send, onOrigin }: Props) {
+export function CardSheet({ card, board, origin, send, onOrigin, addenda }: Props) {
   const refs = { title: useRef<HTMLTextAreaElement>(null), body: useRef<HTMLTextAreaElement>(null) }
   const close = () => send({ type: 'closeCard', text: written(refs, card.text) })
   return (
@@ -32,6 +36,7 @@ export function CardSheet({ card, board, origin, send, onOrigin }: Props) {
             </button>
           ) : null}
         </div>
+        {addenda == null ? null : <div className="sheet-addenda"><Addenda note={card} actor={addenda} fixed /></div>}
         <div className="sheet-bar">
           <label className="sheet-column">
             Coluna

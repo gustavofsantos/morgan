@@ -3,6 +3,7 @@ import { useSelector } from '@xstate/react'
 import { useCallback, useState } from 'react'
 import type { ActorRefFrom } from 'xstate'
 
+import type { AddendaActor } from '../addenda/machine'
 import { BoardActions } from './BoardActions'
 import { ColorBar } from './ColorBar'
 import { visibleNotes } from './content'
@@ -98,9 +99,11 @@ interface Props {
   taskboards?: Board[]
   /** Sends the selected note to a taskboard (null: a new one). */
   onSend?: (note: string, board: string | null) => void
+  /** The stacks of addenda under the notes. */
+  addenda?: AddendaActor
 }
 
-export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_BOARDS, onSend }: Props) {
+export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_BOARDS, onSend, addenda }: Props) {
   const ctx = useSelector(actor, (state) => state.context)
   const { measure, viewport, onType, onFinish } = useHandlers(actor)
   const { camera, draft, gesture } = ctx
@@ -117,7 +120,7 @@ export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_B
           <NoteView key={note.id} note={note} measure={measure} onType={onType} onFinish={onFinish}
             selected={ctx.selected?.kind === 'note' && ctx.selected.id === note.id}
             editing={draft?.id === note.id ? draft.text : null} agent={agentNotes.has(note.id)}
-            pulse={ctx.pulse === note.id} />
+            pulse={ctx.pulse === note.id} addenda={addenda} />
         ))}
         {draft?.id === null ? (
           <NoteView draft selected note={{ id: 'draft', text: '', color: draft.color, x: draft.x, y: draft.y, ...NEW_NOTE }}
@@ -130,6 +133,8 @@ export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_B
           onColor={(color) => actor.send({ type: 'color', color })} onRemove={() => actor.send({ type: 'remove' })}
           taskboards={taskboards} onSend={(board) => {
             if (ctx.selected?.kind === 'note') onSend?.(ctx.selected.id, board)
+          }} onAddendum={addenda == null ? undefined : () => {
+            if (ctx.selected?.kind === 'note') addenda.send({ type: 'startAdd', note: ctx.selected.id })
           }} />
       )}
       {empty ? <p className="board-hint">Clique duas vezes para escrever uma nota.</p> : null}

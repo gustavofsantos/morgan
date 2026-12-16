@@ -1,12 +1,14 @@
 import type { Note } from '@morgan/protocol'
 import { memo } from 'react'
 
+import { Addenda } from '../addenda/Addenda'
+import type { AddendaActor } from '../addenda/machine'
 import { ResizeIcon } from '../ui/icons'
 import { fillOf } from './colors'
 import { GROW_MAX } from './geometry'
 
 export interface NoteProps {
-  note: Pick<Note, 'id' | 'text' | 'color' | 'x' | 'y' | 'w' | 'h'>
+  note: Pick<Note, 'id' | 'text' | 'color' | 'x' | 'y' | 'w' | 'h'> & Partial<Pick<Note, 'addenda'>>
   selected: boolean
   /** The text being written, when this note is open for writing. */
   editing: string | null
@@ -16,6 +18,8 @@ export interface NoteProps {
   agent?: boolean
   /** A search just brought the camera here. */
   pulse?: boolean
+  /** The stacks of addenda; a note without it shows none. */
+  addenda?: AddendaActor
   measure: (element: HTMLElement | null) => (() => void) | undefined
   onType: (text: string) => void
   onFinish: () => void
@@ -75,7 +79,7 @@ function Handles({ id }: { id: string }) {
 
 const AgentBadge = () => <span className="agent-badge"><i aria-hidden="true" />Agente editando</span>
 
-function NoteBox({ note, selected, editing, draft, agent, pulse, measure, onType, onFinish }: NoteProps) {
+function NoteBox({ note, selected, editing, draft, agent, pulse, addenda, measure, onType, onFinish }: NoteProps) {
   const classes = ['note', selected ? 'selected' : '', editing == null ? '' : 'editing', pulse === true ? 'pulse' : ''].filter(Boolean).join(' ')
   const marks = draft === true ? { 'data-draft': '' } : { 'data-note': note.id }
   return (
@@ -86,14 +90,19 @@ function NoteBox({ note, selected, editing, draft, agent, pulse, measure, onType
       {selected && editing == null ? <Handles id={note.id} /> : null}
       {agent === true ? <AgentBadge /> : null}
       {draft === true ? null : <span className="note-resize" data-resize={note.id} title="Redimensionar"><ResizeIcon /></span>}
+      {addenda == null ? null : <Addenda note={{ id: note.id, color: note.color, addenda: note.addenda ?? [] }} actor={addenda} />}
     </div>
   )
 }
 
+/** The addenda change by being added or removed, so their ids say whether to draw again. */
+const ids = (note: NoteProps['note']) => (note.addenda ?? []).map((addendum) => addendum.id).join()
+
 const same = (a: NoteProps['note'], b: NoteProps['note']) =>
-  a === b || (a.id === b.id && a.text === b.text && a.color === b.color && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h)
+  a === b || (a.id === b.id && a.text === b.text && a.color === b.color && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
+    && ids(a) === ids(b))
 
 /** Drawn again only when what it shows changes, so a board of a thousand notes pans smoothly. */
 export const NoteView = memo(NoteBox, (before, after) =>
   same(before.note, after.note) && before.selected === after.selected && before.editing === after.editing
-  && before.agent === after.agent && before.pulse === after.pulse && before.measure === after.measure && before.onType === after.onType && before.onFinish === after.onFinish)
+  && before.agent === after.agent && before.pulse === after.pulse && before.addenda === after.addenda && before.measure === after.measure && before.onType === after.onType && before.onFinish === after.onFinish)
