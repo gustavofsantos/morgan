@@ -60,7 +60,7 @@ mise only installs the tool versions in `mise.toml`). It covers:
   no two modules whose import paths differ only in case or extension, like `Blocks.tsx` and `blocks.ts`,
   because macOS ignores case and builds the wrong one), `pnpm typecheck` (strict `tsc`),
   `pnpm test`, the coverage gate `pnpm coverage` (80% statements/lines/functions, 70% branches), `pnpm build`.
-  CI also runs `pnpm build-storybook`, and `pnpm build` on macOS.
+  CI also runs `pnpm build-storybook`.
 
 Test code is whatever exercises production code: `tests/` dirs and `*_tests.rs` files, never inline
 `mod tests { .. }` (inline tests inflate coverage). UI changes come with tests that drive the app with the
