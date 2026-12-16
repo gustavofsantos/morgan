@@ -23,7 +23,7 @@ interface Props {
 }
 
 /** About how wide the bar is: it is kept inside the viewport, so a note at the right edge still shows it. */
-const BAR_WIDTH = { plain: 480, member: 760 }
+const BAR_WIDTH = { plain: 680, member: 1000 }
 
 /** Keeps the note's text field focused while a swatch is clicked. */
 const keepFocus = (event: React.MouseEvent) => event.preventDefault()
