@@ -12,4 +12,8 @@ boards: Array<string>,
 /**
  * The ids of the notes the change wrote, so the app can mark what an agent is editing.
  */
-notes: Array<string>, };
+notes: Array<string>, 
+/**
+ * The ids of the lines the change wrote.
+ */
+lines: Array<string>, };

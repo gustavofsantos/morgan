@@ -55,7 +55,8 @@ function create(ctx: Ctx, fields: Pick<Note, 'text' | 'color' | 'x' | 'y' | 'w' 
   const tmp = temporaryId()
   const note: Note = {
     ...fields, id: tmp, address: `morgan://note/${tmp}`, boardId: ctx.boardId, author: { kind: 'person' },
-    z: topZ(ctx) + 1, column: null, order: null, originBoardId: null, archivedAt: null,
+    z: topZ(ctx) + 1, column: null, order: null, originBoardId: null, diagram: null, nodeType: null, ownColor: null,
+    archivedAt: null,
   }
   return {
     notes: { ...ctx.notes, [tmp]: note },

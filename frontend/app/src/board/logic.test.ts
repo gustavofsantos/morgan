@@ -15,7 +15,7 @@ function note(id: string, fields: Partial<Note> = {}): Note {
   return {
     id, address: `morgan://note/${id}`, boardId: 'b', text: 'Política de devoluções', color: 'yellow',
     author: { kind: 'person' }, x: 0, y: 0, w: 260, h: 64, z: 1, column: null, order: null, originBoardId: null,
-    archivedAt: null, ...fields,
+    diagram: null, nodeType: null, ownColor: null, archivedAt: null, ...fields,
   }
 }
 
@@ -116,7 +116,7 @@ describe('board reducers', () => {
   it('keeps a note in the hand when the board is read again', () => {
     const held = note('a', { x: 50 })
     const ctx = context({ notes: { a: held }, gesture: { kind: 'move', id: 'a', from: { x: 0, y: 0 }, origin: { x: 0, y: 0 }, moved: true } })
-    const next = withContent(ctx, { board: {} as never, notes: [note('a'), note('b')], lines: [] })
+    const next = withContent(ctx, { board: {} as never, notes: [note('a'), note('b')], lines: [], diagrams: [] })
     expect(next.notes?.a.x).toBe(50)
     expect(next.notes?.b).toBeTruthy()
   })
@@ -193,10 +193,10 @@ describe('board reducers', () => {
 
 describe('focus', () => {
   it('waits for the note, then centres it, selects it and pulses', () => {
-    const missing = reduce(context({ focus: 'gone' }), { type: 'content', content: { board: { id: 'b' } as never, notes: [], lines: [] } })
+    const missing = reduce(context({ focus: 'gone' }), { type: 'content', content: { board: { id: 'b' } as never, notes: [], lines: [], diagrams: [] } })
     expect(missing.focus).toBe('gone')
     const ctx = context({ focus: 'n', placed: false, camera: { x: 0, y: 0, zoom: 1 } })
-    const next = reduce(ctx, { type: 'content', content: { board: { id: 'b' } as never, notes: [note('n', { x: 100, y: 100 })], lines: [] } })
+    const next = reduce(ctx, { type: 'content', content: { board: { id: 'b' } as never, notes: [note('n', { x: 100, y: 100 })], lines: [], diagrams: [] } })
     expect(next.camera).toEqual({ zoom: 1, x: 500 - 230, y: 400 - 132 })
     expect(next.selected).toEqual({ kind: 'note', id: 'n' })
     expect(next.pulse).toBe('n')

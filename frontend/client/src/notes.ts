@@ -1,7 +1,11 @@
-import type { Author, Board, Item, Line, Note, NoteInit, NotePatch } from '@morgan/protocol'
+import type { Author, Board, Diagram, Item, Line, Note, NoteInit, NotePatch } from '@morgan/protocol'
 
 import { placeNew } from './cards'
 import { MorganError } from './client'
+import { archiveDiagram } from './diagram/diagrams'
+import { fitFrame, checkNodeType } from './diagram/members'
+import { liveDiagram } from './diagram/lookup'
+import { plainKind } from './diagram/edges'
 import {
   NOTE_HEIGHT, NOTE_WIDTH, checkPosition, checkSize, checkText, defaultColor,
 } from './rules'
@@ -10,6 +14,7 @@ import { liveNotes } from './store'
 
 type StoredNote = Note & Stored
 type StoredLine = Line & Stored
+type StoredDiagram = Diagram & Stored
 
 /** Notes, lines and archiving in the in-memory client, by the Rust core's rules. */
 export function createNote(store: Store, author: Author, args: { board: string; note: NoteInit }) {
@@ -24,7 +29,7 @@ export function createNote(store: Store, author: Author, args: { board: string; 
     color: init.color ?? defaultColor(author), author,
     x: checkPosition(init.x), y: checkPosition(init.y),
     w: checkSize(init.w ?? NOTE_WIDTH), h: checkSize(init.h ?? NOTE_HEIGHT), z: top + 1,
-    ...place, originBoardId: null, archivedAt: null,
+    ...place, originBoardId: null, diagram: null, nodeType: null, ownColor: null, archivedAt: null,
   }
   const tx = store.begin(author)
   tx.create({ kind: 'note', id, board: args.board }, note)
@@ -33,9 +38,26 @@ export function createNote(store: Store, author: Author, args: { board: string; 
 
 export function updateNote(store: Store, author: Author, args: { note: string; patch: NotePatch }) {
   const old = store.live('note', args.note, 'A nota') as StoredNote
-  const { patch } = args
+  checkMemberPatch(store, old, args.patch)
   const tx = store.begin(author)
-  const value = tx.update<StoredNote>({ kind: 'note', id: old.id, board: old.boardId }, {
+  tx.update<StoredNote>({ kind: 'note', id: old.id, board: old.boardId }, notePatchFields(args.patch))
+  const diagram = old.diagram
+  if (diagram != null) fitFrame({ store, tx }, diagram)
+  return { value: store.get('note', old.id) as Note, change: tx.commit() }
+}
+
+/** Only a member has a type and its own colour; a member's type is one its diagram has. */
+function checkMemberPatch(store: Store, old: StoredNote, patch: NotePatch): void {
+  const diagram = old.diagram
+  if (diagram == null) {
+    if (patch.nodeType != null || patch.ownColor !== undefined) throw new MorganError('invalid', 'Só um membro tem tipo e cor própria')
+    return
+  }
+  if (patch.nodeType != null) checkNodeType(liveDiagram(store, diagram), patch.nodeType)
+}
+
+function notePatchFields(patch: NotePatch): Partial<StoredNote> {
+  return {
     text: patch.text == null ? undefined : checkText(patch.text),
     color: patch.color ?? undefined,
     x: patch.x == null ? undefined : checkPosition(patch.x),
@@ -43,8 +65,9 @@ export function updateNote(store: Store, author: Author, args: { note: string; p
     z: patch.z == null ? undefined : checkPosition(patch.z),
     w: patch.w == null ? undefined : checkSize(patch.w),
     h: patch.h == null ? undefined : checkSize(patch.h),
-  })
-  return { value: value as Note, change: tx.commit() }
+    nodeType: patch.nodeType ?? undefined,
+    ownColor: patch.ownColor,
+  }
 }
 
 export function createLine(store: Store, author: Author, args: { board: string; from: string; to: string }) {
@@ -56,7 +79,8 @@ export function createLine(store: Store, author: Author, args: { board: string; 
   }
   const id = crypto.randomUUID()
   const line: StoredLine = {
-    id, address: `morgan://line/${id}`, boardId: args.board, from: args.from, to: args.to, archivedAt: null,
+    id, address: `morgan://line/${id}`, boardId: args.board, from: args.from, to: args.to,
+    edge: plainKind(store, args.from, args.to), diagram: null, edgeType: null, arrow: null, label: null, archivedAt: null,
   }
   const tx = store.begin(author)
   tx.create({ kind: 'line', id, board: args.board }, line)
@@ -64,9 +88,10 @@ export function createLine(store: Store, author: Author, args: { board: string; 
 }
 
 export function archive(store: Store, author: Author, uri: string) {
-  const match = /^morgan:\/\/(board|note|line)\/([\w-]+)$/.exec(uri)
+  const match = /^morgan:\/\/(board|note|line|diagram)\/([\w-]+)$/.exec(uri)
   if (match == null) throw new MorganError('invalid', `${uri} não é um endereço que se arquiva`)
   const kind = match[1] as Kind
+  if (kind === 'diagram') return archiveDiagram(store, author, match[2])
   const record = store.live(kind, match[2], uri)
   const board = typeof record.boardId === 'string' ? record.boardId : record.id
   const tx = store.begin(author)
@@ -80,12 +105,13 @@ export function content(store: Store, board: Board) {
   const live = new Set(notes.map((note) => note.id))
   const lines = store.all<StoredLine>('line', board.id)
     .filter((line) => line.archivedAt == null && live.has(line.from) && live.has(line.to))
-  return { board, notes: notes as Note[], lines: lines as Line[] }
+  const diagrams = store.all<StoredDiagram>('diagram', board.id).filter((diagram) => diagram.archivedAt == null)
+  return { board, notes: notes as Note[], lines: lines as Line[], diagrams: diagrams as Diagram[] }
 }
 
 /** A note, line or change by address; boards are read by the caller. */
 export function readItem(store: Store, kind: string, id: string): Item | undefined {
-  if (kind === 'note' || kind === 'line') {
+  if (kind === 'note' || kind === 'line' || kind === 'diagram') {
     const record = store.get(kind, id)
     return record == null ? undefined : ({ kind, ...record } as unknown as Item)
   }

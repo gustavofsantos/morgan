@@ -4,4 +4,12 @@ import type { NoteColor } from "./NoteColor";
 /**
  * The fields of a note to change; absent fields stay.
  */
-export type NotePatch = { text?: string, color?: NoteColor, x?: number, y?: number, w?: number, h?: number, z?: number, };
+export type NotePatch = { text?: string, color?: NoteColor, x?: number, y?: number, w?: number, h?: number, z?: number, 
+/**
+ * A member's type, an id of its diagram's notation.
+ */
+nodeType?: string, 
+/**
+ * A member's own colour: absent keeps it, `null` clears it.
+ */
+ownColor?: NoteColor | null, };

@@ -2,7 +2,12 @@ import type { AgentSeen, Author, Change, Event, Note, Revert } from '@morgan/pro
 
 import { MorganError } from './client'
 
-export type Kind = 'board' | 'note' | 'line'
+export type Kind = 'board' | 'note' | 'line' | 'diagram'
+
+/** Fields the core writes itself: a diagram's revision and the revision of each item. Undo skips them. */
+export function isBookkeeping(op: { kind: Kind; field: string }): boolean {
+  return op.kind === 'diagram' && (op.field === 'revision' || op.field === 'changed')
+}
 
 /** A stored board, note or line: what the Rust core keeps in `records`. */
 export type Stored = { id: string; archivedAt: number | null } & Record<string, unknown>
@@ -108,7 +113,8 @@ export class Store {
     this.changes.set(id, { change, ops })
     const boards = [...new Set([...ops.map((op) => op.board), ...touched])]
     const notes = [...new Set(ops.filter((op) => op.kind === 'note').map((op) => op.id))]
-    this.emit({ seq: this.seq, change, boards, notes })
+    const lines = [...new Set(ops.filter((op) => op.kind === 'line').map((op) => op.id))]
+    this.emit({ seq: this.seq, change, boards, notes, lines })
     return change
   }
 
@@ -123,12 +129,41 @@ export class Store {
     const tx = this.begin(author, changeIds.at(-1) ?? null)
     const boards = new Set<string>()
     const skipped = new Set<string>()
-    for (const op of ops.toSorted((a, b) => b.seq - a.seq)) {
+    for (const op of ops.filter((known) => !isBookkeeping(known)).toSorted((a, b) => b.seq - a.seq)) {
       const board = this.restore(tx, op)
       if (board == null) skipped.add(`morgan://${op.kind}/${op.id}`)
       else boards.add(op.board).add(board)
     }
     return { value: { boards: [...boards], skipped: [...skipped] }, change: tx.commit() }
+  }
+
+  /**
+   * The items the given changes wrote that a later change wrote too: the same field, or any field
+   * when the item was created. Undo of them asks the person first.
+   */
+  conflicts(changeIds: string[]): string[] {
+    const found = new Set<string>()
+    for (const changeId of changeIds) {
+      for (const op of this.changes.get(changeId)?.ops ?? []) {
+        if (isBookkeeping(op)) continue
+        const latest = this.latestWrite(op)
+        if (latest != null && latest.change !== changeId && latest.seq > op.seq) found.add(`morgan://${op.kind}/${op.id}`)
+      }
+    }
+    return [...found].toSorted()
+  }
+
+  /** The last op, and the change that wrote it, of the field of `op`; of any field when `op` created it. */
+  private latestWrite(op: Op): { seq: number; change: string } | undefined {
+    let latest: { seq: number; change: string } | undefined
+    for (const [change, { ops }] of this.changes) {
+      for (const other of ops) {
+        const sameItem = other.kind === op.kind && other.id === op.id
+        if (!sameItem || (op.field !== '' && other.field !== op.field)) continue
+        if (latest == null || other.seq > latest.seq) latest = { seq: other.seq, change }
+      }
+    }
+    return latest
   }
 
   /** Restores one op, and gives the board the record is on after it; null when it can't. */
@@ -162,12 +197,16 @@ function boardOf(record: Stored, fallback: string): string {
 export class Tx {
   private ops: Op[] = []
   private touched = new Set<string>()
+  /** The diagrams the change wrote, and the notes and lines it wrote in each. */
+  private diagrams = new Set<string>()
+  private written = new Map<string, Set<string>>()
 
   constructor(private readonly store: Store, private readonly author: Author, private readonly reverts: string | null) {}
 
   create<T extends Stored>(target: Target, record: T): T {
     this.store.put(target.kind, record)
     this.ops.push(this.store.apply(target, { field: '', prev: null, value: record }))
+    this.track(target, record)
     return record
   }
 
@@ -175,13 +214,44 @@ export class Tx {
     const current = this.store.get(target.kind, target.id) as T | undefined
     if (current == null) throw new MorganError('not_found', `morgan://${target.kind}/${target.id} não existe`)
     const next: Stored = { ...current }
+    let wrote = false
     for (const [field, value] of Object.entries(patch)) {
       if (value === undefined || current[field] === value) continue
       this.ops.push(this.store.apply(target, { field, prev: current[field], value }))
       next[field] = value
+      wrote = true
     }
     this.store.put(target.kind, next)
+    if (wrote) this.track(target, next)
     return next as T
+  }
+
+  /** Notes and lines mark their diagrams; a diagram is marked by itself. */
+  private track(target: Target, record: Stored): void {
+    if (target.kind === 'diagram') {
+      this.diagrams.add(target.id)
+      return
+    }
+    const diagram = record.diagram
+    if (typeof diagram !== 'string') return
+    this.diagrams.add(diagram)
+    const items = this.written.get(diagram) ?? new Set<string>()
+    this.written.set(diagram, items.add(target.id))
+  }
+
+  /** Each diagram the change wrote gets the next revision, and the items written in it. */
+  private bumpDiagrams(): void {
+    for (const id of this.diagrams) {
+      const old = this.store.get('diagram', id)
+      if (old == null) continue
+      const target = { kind: 'diagram' as const, id, board: String(old.boardId) }
+      const revision = Number(old.revision) + 1
+      const changed: Record<string, number> = { ...(old.changed as Record<string, number>) }
+      for (const item of this.written.get(id) ?? []) changed[item] = revision
+      this.ops.push(this.store.apply(target, { field: 'revision', prev: old.revision, value: revision }))
+      this.ops.push(this.store.apply(target, { field: 'changed', prev: old.changed, value: changed }))
+      this.store.put('diagram', { ...old, revision, changed })
+    }
   }
 
   /** Counts a board as touched by the change, such as the whiteboard a note left. */
@@ -190,6 +260,7 @@ export class Tx {
   }
 
   commit(): Change {
+    this.bumpDiagrams()
     return this.store.finish(this.author, this.ops, { reverts: this.reverts, touched: [...this.touched] })
   }
 }

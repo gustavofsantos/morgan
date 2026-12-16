@@ -3,6 +3,10 @@ import type { Author, Board, Command, Item, Work } from '@morgan/protocol'
 import { moveNote, renameColumn, sendNote } from './cards'
 import type { MorganClient, Signal } from './client'
 import { MorganError } from './client'
+import { diagramApply } from './diagram/apply'
+import { createEdge, updateEdge } from './diagram/edges'
+import { createDiagram, editNotation, updateDiagram } from './diagram/diagrams'
+import { createMember, enterDiagram, leaveDiagram } from './diagram/members'
 import {
   archive, content, createLine, createNote, readItem, updateNote,
 } from './notes'
@@ -148,8 +152,18 @@ class Memory implements MemoryClient {
     previews: () => this.list().map((board) => content(this.store, board)),
     recents: () => recents(this.store, this.list()),
     settings: () => ({ database: null, agents: this.store.agents() }),
+    createDiagram: (author, args) => createDiagram(this.store, author, args),
+    updateDiagram: (author, args) => updateDiagram(this.store, author, args),
+    editNotation: (author, args) => editNotation(this.store, author, args),
+    enterDiagram: (author, args) => enterDiagram(this.store, author, args),
+    leaveDiagram: (author, args) => leaveDiagram(this.store, author, args),
+    createMember: (author, args) => createMember(this.store, author, args),
+    createEdge: (author, args) => createEdge(this.store, author, args),
+    updateEdge: (author, args) => updateEdge(this.store, author, args),
+    diagramApply: (author, args) => diagramApply(this.store, author, args),
+    changeConflicts: (_author, args) => this.store.conflicts(args.changes),
     export: () => ({
-      format: 'morgan', version: 1, exportedAt: this.store.now(),
+      format: 'morgan', version: 2, exportedAt: this.store.now(),
       boards: this.list().map((board) => content(this.store, board)),
     }),
   }
@@ -192,7 +206,7 @@ class Memory implements MemoryClient {
   }
 
   private read(uri: string): Item {
-    const match = /^morgan:\/\/(board|note|line|change)\/([\w-]+)\/?$/.exec(uri)
+    const match = /^morgan:\/\/(board|note|line|diagram|change)\/([\w-]+)\/?$/.exec(uri)
     if (match == null) throw new MorganError('invalid', `${uri} não é um endereço do Morgan`)
     const [, kind, id] = match
     if (kind === 'board') {

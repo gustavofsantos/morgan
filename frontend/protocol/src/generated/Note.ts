@@ -2,4 +2,16 @@
 import type { Author } from "./Author";
 import type { NoteColor } from "./NoteColor";
 
-export type Note = { id: string, address: string, boardId: string, text: string, color: NoteColor, author: Author, x: number, y: number, w: number, h: number, z: number, column: string | null, order: string | null, originBoardId: string | null, archivedAt: number | null, };
+export type Note = { id: string, address: string, boardId: string, text: string, color: NoteColor, author: Author, x: number, y: number, w: number, h: number, z: number, column: string | null, order: string | null, originBoardId: string | null, 
+/**
+ * The diagram this note is a member of. A note belongs to one diagram at most.
+ */
+diagram: string | null, 
+/**
+ * A member's type: an id of its diagram's notation.
+ */
+nodeType: string | null, 
+/**
+ * A member's own colour; it replaces its type's colour behind the text.
+ */
+ownColor: NoteColor | null, archivedAt: number | null, };
