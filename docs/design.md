@@ -76,7 +76,7 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   board shows "Quadro removido · Desfazer" for 8 s. An orange dot marks a board an agent is writing to.
 - **Quadro (whiteboard):** full screen wall. Floating: title pill with the
   menu button and the board's type, "Whiteboard" or "Taskboard" (top left), actions corner (⌘K, zoom,
-  "+ Nota", top right), collapsible side menu with the boards. "Copiar endereço" shows in the title pill on
+  "+ Diagrama", "+ Nota", top right), collapsible side menu with the boards. "Copiar endereço" shows in the title pill on
   hover or focus.
 - **Nota:** double-click on the empty wall creates one where you clicked; "+ Nota" creates one in the
   middle of the visible area without covering another. It opens in edit mode with the colour bar above.
@@ -110,7 +110,12 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 - **Toast:** a white pill at the bottom, next to the menu when it is open.
 - **Empty whiteboard:** "Clique duas vezes para escrever uma nota." in the middle of the wall.
 - **Diagrama:** a frame of 1.5 px `connector` colour and a white half-transparent fill, drawn under the lines and
-  notes. Its title and purpose sit at the top left; its legend at the bottom left lists only the node types in
+  notes. "+ Diagrama" in the actions corner opens "Novo diagrama", a floating form centred over the wall: the name
+  (empty becomes "Sem título"), the purpose (optional) and one of three templates, Arquitetura, Fluxo or Em branco,
+  each with a line on what it holds. "Criar diagrama" (Enter) makes it, "Cancelar" or Esc closes it. The frame goes
+  at the centre of the view, or else beside the nearest frame or note, where its title is on screen; a frame placed
+  out of sight brings the view to it. The header is the grip: dragging it moves the frame with its members, as one
+  change that Desfazer takes back; the frame does not resize by hand. Its title and purpose sit at the top left; its legend at the bottom left lists only the node types in
   use, with their counts; "Notação" sits at the bottom right and opens the notation panel (floating, 320 px,
   top right): the diagram's name, its node types (name, colour swatches, members that use each, and "Remover",
   disabled while in use) with "+ Novo tipo", and its connection types with their arrow. A member is 180 px
@@ -120,7 +125,8 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   and then its connection types, from the keyboard (arrows, Enter, Esc). Delete on a member asks first, in a
   floating panel: "Excluir este membro e as conexões dele?" with Cancelar and Excluir (Enter excludes, Esc
   cancels); then the member and its connections go, with "Membro excluído · Desfazer" for 8 s. A typed connection is solid, with its
-  arrow and its verb (and label) at the middle. The blue ring means selection only; no connection is dashed.
+  arrow and its verb (and label) at the middle. The blue ring means selection only; no connection is dashed. The panels that ask (a type, a target, a connection
+  type) open beside their point, below it, or above it when the point is low on the wall, so they stay on screen.
 - **Linha:** straight, 1.5 px, `connector` colour, drawn from one of the four handles of a selected note to
   another note. It starts and ends at the notes' edges. Click selects it, Delete removes it. Two notes
   have at most one line.
