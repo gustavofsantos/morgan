@@ -2,7 +2,7 @@ import type { Board, NoteColor } from '@morgan/protocol'
 
 import { CaretDownIcon, PlusIcon, TaskboardIcon } from '../ui/icons'
 import { NOTE_COLORS } from './colors'
-import type { Camera } from './types'
+import type { Camera, Size } from './types'
 
 interface Props {
   at: { x: number; y: number }
@@ -17,7 +17,11 @@ interface Props {
   onSend: (board: string | null) => void
   /** A member of a diagram: its type's name, and what its own buttons do. */
   member?: { name: string; onConnect: () => void; onLeave: () => void }
+  viewport: Size
 }
+
+/** About how wide the bar is: it is kept inside the viewport, so a note at the right edge still shows it. */
+const BAR_WIDTH = { plain: 480, member: 760 }
 
 /** Keeps the note's text field focused while a swatch is clicked. */
 const keepFocus = (event: React.MouseEvent) => event.preventDefault()
@@ -40,8 +44,9 @@ function SendMenu({ taskboards, onSend }: Pick<Props, 'taskboards' | 'onSend'>) 
 
 /** The white pill above the selected note: seven colours, Enviar para taskboard and Remover. A member shows its type and its own buttons. */
 export function ColorBar(props: Props) {
-  const { at, camera, current, canRemove, onColor, onRemove, member } = props
-  const left = at.x * camera.zoom + camera.x
+  const { at, camera, current, canRemove, onColor, onRemove, member, viewport } = props
+  const width = member == null ? BAR_WIDTH.plain : BAR_WIDTH.member
+  const left = Math.min(Math.max(16, at.x * camera.zoom + camera.x), Math.max(16, viewport.w - width - 16))
   const top = at.y * camera.zoom + camera.y
   return (
     <div className="float color-bar" role="toolbar" aria-label="Cor da nota" style={{ left, top }}>

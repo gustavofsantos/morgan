@@ -77,7 +77,7 @@ export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_B
         <Guides notes={ctx.notes} heights={ctx.heights} gesture={gesture} />
       </div>
       {bar == null ? null : (
-        <ColorBar at={bar} camera={camera} current={bar.color} canRemove={bar.canRemove}
+        <ColorBar at={bar} camera={camera} current={bar.color} canRemove={bar.canRemove} viewport={ctx.viewport}
           onColor={(color) => actor.send({ type: 'color', color })} onRemove={() => actor.send({ type: 'remove' })}
           taskboards={taskboards} onSend={(board) => {
             if (ctx.selected?.kind === 'note') onSend?.(ctx.selected.id, board)

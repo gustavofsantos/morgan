@@ -147,7 +147,7 @@
 .line-label { font-family: var(--sans); font-size: 12px; fill: var(--fg-body); paint-order: stroke; stroke: var(--ground); stroke-width: 5px; stroke-linejoin: round; }
 
 .member-chip { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--surface-active); color: var(--fg-body); }
-.bar-connect, .bar-leave { font: inherit; font-size: 13px; color: var(--accent-strong); background: none; border: 0; cursor: pointer; }
+.bar-connect, .bar-leave { font: inherit; font-size: 13px; color: var(--accent-strong); background: none; border: 0; cursor: pointer; white-space: nowrap; }
 
 /* The panels that ask (a type, a target, a connection type): floating, beside the note they are about. */
 .choice-panel { z-index: 4; width: 260px; box-sizing: border-box; padding: 12px; border-radius: 12px; }

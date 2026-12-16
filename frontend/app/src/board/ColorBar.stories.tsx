@@ -26,7 +26,7 @@ const meta = {
   argTypes: { current: { control: 'select', options: NOTE_COLORS.map((color) => color.id) } },
   render: ({ taskboards, ...args }, context) => {
     const boards = shopOf(context).boards.filter((board) => board.layout === 'taskboard')
-    return <ColorBar {...args} at={{ x: 48, y: 72 }} camera={{ x: 0, y: 0, zoom: 1 }} taskboards={taskboards ? boards : []} />
+    return <ColorBar {...args} at={{ x: 48, y: 72 }} camera={{ x: 0, y: 0, zoom: 1 }} viewport={{ w: 1200, h: 800 }} taskboards={taskboards ? boards : []} />
   },
 } satisfies Meta<Args>
 
