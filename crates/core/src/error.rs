@@ -11,6 +11,9 @@ pub enum CoreError {
     /// Another agent's write token holds the note, or shares the board being changed.
     #[error("{0}")]
     Locked(String),
+    /// An agent tried to remove an addendum someone else added.
+    #[error("not_author: {0}")]
+    NotAuthor(String),
     #[error("o armazenamento falhou: {0}")]
     Store(#[from] StoreError),
 }
@@ -29,6 +32,7 @@ impl CoreError {
             Self::NotFound(_) => ErrorCode::NotFound,
             Self::Invalid(_) => ErrorCode::Invalid,
             Self::Locked(_) => ErrorCode::Locked,
+            Self::NotAuthor(_) => ErrorCode::NotAuthor,
             Self::Store(_) => ErrorCode::Internal,
         };
         ErrorBody {

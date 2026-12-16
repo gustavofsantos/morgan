@@ -27,6 +27,15 @@ describe('the sample shop', () => {
     const sent = content.notes.find((note) => note.originBoardId === summer.id)
     expect(sent?.column).toBe('maybe')
     const settings = (await client.request({ cmd: 'settings' })) as Settings
-    expect(settings.agents.map((agent) => agent.name)).toEqual([SAMPLE_AGENT])
+    expect(settings.agents.map((agent) => agent.name)).toEqual(['Gemini', SAMPLE_AGENT])
+  })
+
+  it('puts addenda of three authors on the return policy and seven on the stock note', async () => {
+    const { notes } = await createSample()
+    expect(notes.policy.addenda.map((addendum) => addendum.author)).toEqual([
+      { kind: 'person' }, { kind: 'agent', name: SAMPLE_AGENT }, { kind: 'agent', name: 'Gemini' },
+    ])
+    expect(notes.policy.addenda.some((addendum) => addendum.text.includes('https://'))).toBe(true)
+    expect(notes.stock.addenda).toHaveLength(7)
   })
 })

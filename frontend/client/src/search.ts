@@ -1,4 +1,4 @@
-import type { Board, Note, NoteHit, SearchResults } from '@morgan/protocol'
+import type { Board, NoteHit, SearchResults } from '@morgan/protocol'
 
 import { liveNotes } from './store'
 import type { Store } from './store'
@@ -22,10 +22,10 @@ export function search(store: Store, boards: Board[], args: { query: string; boa
   if (words.length === 0) return { boards: [], notes: [] }
   const ordered = boards.toSorted((a, b) => Number(a.id !== args.board) - Number(b.id !== args.board))
   const notes: NoteHit[] = ordered.flatMap((board) =>
-    (liveNotes(store, board.id) as Note[])
+    liveNotes(store, board.id)
       .filter((note) => matches(note.text, words))
       .toSorted((a, b) => b.z - a.z)
-      .map((note) => ({ note, boardTitle: board.title })))
+      .map((note) => ({ note: { ...note, addenda: [] }, boardTitle: board.title })))
   return {
     boards: ordered.filter((board) => matches(board.title, words)).slice(0, MAX_BOARDS),
     notes: notes.slice(0, MAX_NOTES),

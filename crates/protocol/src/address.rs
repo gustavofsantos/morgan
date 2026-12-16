@@ -10,6 +10,7 @@ pub enum Kind {
     Board,
     Note,
     Line,
+    Addendum,
     Change,
 }
 
@@ -19,6 +20,7 @@ impl Kind {
             Kind::Board => "board",
             Kind::Note => "note",
             Kind::Line => "line",
+            Kind::Addendum => "addendum",
             Kind::Change => "change",
         }
     }
@@ -28,6 +30,7 @@ impl Kind {
             "board" => Some(Kind::Board),
             "note" => Some(Kind::Note),
             "line" => Some(Kind::Line),
+            "addendum" => Some(Kind::Addendum),
             "change" => Some(Kind::Change),
             _ => None,
         }
@@ -73,6 +76,10 @@ impl Address {
 
     pub fn line(id: &str) -> String {
         Self::new(Kind::Line, id).to_string()
+    }
+
+    pub fn addendum(id: &str) -> String {
+        Self::new(Kind::Addendum, id).to_string()
     }
 
     pub fn change(id: &str) -> String {

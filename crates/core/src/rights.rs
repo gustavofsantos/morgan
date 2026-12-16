@@ -1,6 +1,6 @@
 //! What a writer may write. The person writes anything. An agent with a token writes on the token's
 //! board: any note no other agent's token holds, any line between such notes, and the board itself
-//! only while no other agent holds a token on it. An agent without a token only creates boards.
+//! only while no other agent holds a token on it, and any addendum on the board. An agent without a token only creates boards.
 
 use std::collections::HashMap;
 
@@ -85,6 +85,8 @@ impl Grant {
             RecordKind::Line => ends(value)
                 .into_iter()
                 .try_for_each(|note| self.note_free(note)),
+            // An addendum needs only the board: it does not hold its note.
+            RecordKind::Addendum => Ok(()),
         }
     }
 
@@ -114,7 +116,7 @@ pub(crate) fn held(record: RecordRef<'_>, value: &Value) -> Vec<String> {
     match record.kind {
         RecordKind::Note => vec![record.id.to_owned()],
         RecordKind::Line => ends(value).into_iter().map(str::to_owned).collect(),
-        RecordKind::Board => Vec::new(),
+        RecordKind::Board | RecordKind::Addendum => Vec::new(),
     }
 }
 

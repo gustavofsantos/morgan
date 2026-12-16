@@ -10,7 +10,7 @@ export function recents(store: Store, boards: Board[]): RecentNote[] {
   return store.touched().flatMap(([id, touchedAt]): RecentNote[] => {
     const record = store.get('note', id)
     if (record == null || record.archivedAt != null) return []
-    const note = record as unknown as Note
+    const note = { ...record, addenda: [] } as unknown as Note
     const boardTitle = titles.get(note.boardId)
     return boardTitle == null ? [] : [{ note, boardTitle, touchedAt }]
   }).slice(0, MAX_RECENTS)

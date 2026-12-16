@@ -99,6 +99,28 @@ pub struct Note {
     pub origin_board_id: Option<String>,
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub archived_at: Option<Millis>,
+    /// The note's live addenda, oldest first. Filled on read; never stored in the note.
+    #[serde(default)]
+    pub addenda: Vec<Addendum>,
+}
+
+/// A dated piece of plain text added to a note after it was written (a branch, a PR, a result).
+/// It is its own record: it never changes the note's text, has its own Undo and stays out of search.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct Addendum {
+    pub id: String,
+    pub address: String,
+    pub note_id: String,
+    /// The board of its note; it follows the note when the note is sent to a taskboard.
+    pub board_id: String,
+    pub text: String,
+    pub author: Author,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub created_at: Millis,
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub archived_at: Option<Millis>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -149,5 +171,6 @@ pub enum Item {
     Board(BoardContent),
     Note(Note),
     Line(Line),
+    Addendum(Addendum),
     Change(Change),
 }

@@ -1,10 +1,10 @@
 import type { Author, Board, Column, Line, Note } from '@morgan/protocol'
 
+import { moveAddenda } from './addenda'
 import { MorganError } from './client'
 import { liveNotes } from './store'
-import type { Store, Stored } from './store'
+import type { Store, Stored, StoredNote } from './store'
 
-type StoredNote = Note & Stored
 type StoredBoard = Board & Stored
 
 const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyz'
@@ -35,7 +35,7 @@ function columnOf(board: Board, column: string | null | undefined): string {
 }
 
 /** An order key for position `index` among the cards of `column`, leaving `moving` out. */
-function slot(notes: Note[], where: { column: string; moving?: string; index: number }): string {
+function slot(notes: StoredNote[], where: { column: string; moving?: string; index: number }): string {
   const { column, moving, index } = where
   const keys = notes
     .filter((note) => note.column === column && note.id !== moving && note.order != null)
@@ -46,7 +46,7 @@ function slot(notes: Note[], where: { column: string; moving?: string; index: nu
 }
 
 /** Where a new note goes: nowhere special on a whiteboard, the top of a column on a taskboard. */
-export function placeNew(board: Board, notes: Note[], column: string | null | undefined) {
+export function placeNew(board: Board, notes: StoredNote[], column: string | null | undefined) {
   if (board.layout === 'whiteboard') {
     if (column != null) throw new MorganError('invalid', 'Só as notas de um taskboard ficam em colunas')
     return { column: null, order: null }
@@ -63,7 +63,7 @@ export function moveNote(store: Store, author: Author, args: { note: string; col
   const order = slot(liveNotes(store, board.id), { column, moving: old.id, index: args.index ?? 0 })
   const tx = store.begin(author)
   const value = tx.update<StoredNote>({ kind: 'note', id: old.id, board: board.id }, { column, order })
-  return { value: value as Note, change: tx.commit() }
+  return { value: { ...value, addenda: [] } as Note, change: tx.commit() }
 }
 
 /** Takes a note off its whiteboard to the top of the taskboard's first column, in one change. */
@@ -83,8 +83,9 @@ export function sendNote(store: Store, author: Author, args: { note: string; boa
   const value = tx.update<StoredNote>({ kind: 'note', id: old.id, board: board.id }, {
     boardId: board.id, ...placeNew(board, notes, null), originBoardId: from.id, z: top + 1,
   })
+  moveAddenda(store, tx, { note: old.id, to: board.id })
   tx.touch(from.id)
-  return { value: value as Note, change: tx.commit() }
+  return { value: { ...value, addenda: [] } as Note, change: tx.commit() }
 }
 
 export function renameColumn(store: Store, author: Author, args: { board: string; column: string; name: string }) {

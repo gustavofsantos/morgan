@@ -1,14 +1,15 @@
 import type { Author, Board, Item, Line, Note, NoteInit, NotePatch } from '@morgan/protocol'
 
+import { withAddenda } from './addenda'
+
 import { placeNew } from './cards'
 import { MorganError } from './client'
 import {
   NOTE_HEIGHT, NOTE_WIDTH, checkPosition, checkSize, checkText, defaultColor,
 } from './rules'
-import type { Kind, Store, Stored } from './store'
+import type { Kind, Store, Stored, StoredNote } from './store'
 import { liveNotes } from './store'
 
-type StoredNote = Note & Stored
 type StoredLine = Line & Stored
 
 /** Notes, lines and archiving in the in-memory client, by the Rust core's rules. */
@@ -28,7 +29,7 @@ export function createNote(store: Store, author: Author, args: { board: string; 
   }
   const tx = store.begin(author)
   tx.create({ kind: 'note', id, board: args.board }, note)
-  return { value: note as Note, change: tx.commit() }
+  return { value: { ...note, addenda: [] } as Note, change: tx.commit() }
 }
 
 export function updateNote(store: Store, author: Author, args: { note: string; patch: NotePatch }) {
@@ -44,7 +45,7 @@ export function updateNote(store: Store, author: Author, args: { note: string; p
     w: patch.w == null ? undefined : checkSize(patch.w),
     h: patch.h == null ? undefined : checkSize(patch.h),
   })
-  return { value: value as Note, change: tx.commit() }
+  return { value: { ...value, addenda: [] } as Note, change: tx.commit() }
 }
 
 export function createLine(store: Store, author: Author, args: { board: string; from: string; to: string }) {
@@ -64,6 +65,7 @@ export function createLine(store: Store, author: Author, args: { board: string; 
 }
 
 export function archive(store: Store, author: Author, uri: string) {
+  if (uri.startsWith('morgan://addendum/')) throw new MorganError('invalid', 'Um adendo sai com note_remove_addendum, não com archive')
   const match = /^morgan:\/\/(board|note|line)\/([\w-]+)$/.exec(uri)
   if (match == null) throw new MorganError('invalid', `${uri} não é um endereço que se arquiva`)
   const kind = match[1] as Kind
@@ -80,12 +82,16 @@ export function content(store: Store, board: Board) {
   const live = new Set(notes.map((note) => note.id))
   const lines = store.all<StoredLine>('line', board.id)
     .filter((line) => line.archivedAt == null && live.has(line.from) && live.has(line.to))
-  return { board, notes: notes as Note[], lines: lines as Line[] }
+  return { board, notes: notes.map((note) => withAddenda(store, note)), lines: lines as Line[] }
 }
 
-/** A note, line or change by address; boards are read by the caller. */
+/** A note, line, addendum or change by address; boards are read by the caller. */
 export function readItem(store: Store, kind: string, id: string): Item | undefined {
-  if (kind === 'note' || kind === 'line') {
+  if (kind === 'note') {
+    const record = store.get(kind, id) as StoredNote | undefined
+    return record == null ? undefined : { kind, ...withAddenda(store, record) }
+  }
+  if (kind === 'line' || kind === 'addendum') {
     const record = store.get(kind, id)
     return record == null ? undefined : ({ kind, ...record } as unknown as Item)
   }

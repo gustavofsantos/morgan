@@ -2,16 +2,19 @@ import type { AgentSeen, Author, Change, Event, Note, Revert } from '@morgan/pro
 
 import { MorganError } from './client'
 
-export type Kind = 'board' | 'note' | 'line'
+export type Kind = 'board' | 'note' | 'line' | 'addendum'
 
-/** A stored board, note or line: what the Rust core keeps in `records`. */
+/** A stored board, note, line or addendum: what the Rust core keeps in `records`. */
 export type Stored = { id: string; archivedAt: number | null } & Record<string, unknown>
 
 interface Op { kind: Kind; id: string; board: string; field: string; prev: unknown; value: unknown; seq: number }
 
-/** The live notes of a board. */
-export function liveNotes(store: Store, board: string): (Note & Stored)[] {
-  return store.all<Note & Stored>('note', board).filter((note) => note.archivedAt == null)
+/** A note as stored: its addenda live in their own records. */
+export type StoredNote = Omit<Note, 'addenda'> & Stored
+
+/** The live notes of a board, as stored (without their addenda). */
+export function liveNotes(store: Store, board: string): StoredNote[] {
+  return store.all<StoredNote>('note', board).filter((note) => note.archivedAt == null)
 }
 
 /** Where a write lands: the record and the board it belongs to. */
@@ -107,8 +110,8 @@ export class Store {
     if (ops.length === 0) return change
     this.changes.set(id, { change, ops })
     const boards = [...new Set([...ops.map((op) => op.board), ...touched])]
-    const notes = [...new Set(ops.filter((op) => op.kind === 'note').map((op) => op.id))]
-    this.emit({ seq: this.seq, change, boards, notes })
+    const of = (kind: Kind) => [...new Set(ops.filter((op) => op.kind === kind).map((op) => op.id))]
+    this.emit({ seq: this.seq, change, boards, notes: of('note'), addenda: of('addendum') })
     return change
   }
 

@@ -1,5 +1,6 @@
 import type { Author, Board, Command, Item, Work } from '@morgan/protocol'
 
+import { addAddendum, removeAddendum } from './addenda'
 import { moveNote, renameColumn, sendNote } from './cards'
 import type { MorganClient, Signal } from './client'
 import { MorganError } from './client'
@@ -31,6 +32,8 @@ export interface MemoryClient extends MorganClient {
   copied: string[]
   /** Files the app saved, by name. */
   saved: { name: string; text: string }[]
+  /** Links the app opened in the browser. */
+  visited: string[]
 }
 
 export function createMemoryClient(boards: Partial<Board>[] = []): MemoryClient {
@@ -45,6 +48,7 @@ class Memory implements MemoryClient {
   private openers = new Set<(uri: string) => void>()
   copied: string[] = []
   saved: { name: string; text: string }[] = []
+  visited: string[] = []
 
   constructor(seed: Partial<Board>[]) {
     this.store = new Store((event) => this.emit({ kind: 'event', event }), (author) => this.works.of(author))
@@ -81,6 +85,13 @@ class Memory implements MemoryClient {
   saveFile(name: string, text: string): Promise<string> {
     this.saved.push({ name, text })
     return Promise.resolve(`~/Downloads/${name}`)
+  }
+
+  /** Notes the link; the web shell opens it in a new tab. */
+  openUrl(url: string): Promise<void> {
+    if (!/^https?:\/\//.test(url)) return Promise.reject(new MorganError('invalid', 'Só endereços http(s) abrem no navegador'))
+    this.visited.push(url)
+    return Promise.resolve()
   }
 
   open(uri: string): void {
@@ -141,6 +152,8 @@ class Memory implements MemoryClient {
     sendNote: (author, args) => sendNote(this.store, author, args),
     renameColumn: (author, args) => renameColumn(this.store, author, args),
     archive: (author, args) => this.archive(author, args.uri),
+    addAddendum: (author, args) => addAddendum(this.store, author, args),
+    removeAddendum: (author, args) => removeAddendum(this.store, author, args),
     undo: (author, args) => this.store.revert(author, [args.change]),
     revert: (author, args) => this.store.revert(author, args.changes),
     search: (_author, args) => search(this.store, this.list(), args),
@@ -149,7 +162,7 @@ class Memory implements MemoryClient {
     recents: () => recents(this.store, this.list()),
     settings: () => ({ database: null, agents: this.store.agents() }),
     export: () => ({
-      format: 'morgan', version: 1, exportedAt: this.store.now(),
+      format: 'morgan', version: 2, exportedAt: this.store.now(),
       boards: this.list().map((board) => content(this.store, board)),
     }),
   }
@@ -192,7 +205,7 @@ class Memory implements MemoryClient {
   }
 
   private read(uri: string): Item {
-    const match = /^morgan:\/\/(board|note|line|change)\/([\w-]+)\/?$/.exec(uri)
+    const match = /^morgan:\/\/(board|note|line|addendum|change)\/([\w-]+)\/?$/.exec(uri)
     if (match == null) throw new MorganError('invalid', `${uri} não é um endereço do Morgan`)
     const [, kind, id] = match
     if (kind === 'board') {

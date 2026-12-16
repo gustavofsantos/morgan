@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use morgan_protocol::{
-    Address, Board, BoardContent, Column, Item, Kind, Layout, Line, Note, Written,
+    Addendum, Address, Board, BoardContent, Column, Item, Kind, Layout, Line, Note, Written,
 };
 
 use crate::items::{self, live_board, live_lines, live_notes, stored_board};
@@ -120,8 +120,14 @@ impl Core {
                     .ok_or_else(missing)?;
                 Item::Board(board_content(tx.as_ref(), ws, &address.id)?)
             }
-            Kind::Note => Item::Note(
-                items::get::<Note>(tx.as_ref(), ws, RecordKind::Note, &address.id)?
+            Kind::Note => {
+                let mut note = items::get::<Note>(tx.as_ref(), ws, RecordKind::Note, &address.id)?
+                    .ok_or_else(missing)?;
+                note.addenda = crate::addenda::of_note(tx.as_ref(), ws, &note)?;
+                Item::Note(note)
+            }
+            Kind::Addendum => Item::Addendum(
+                items::get::<Addendum>(tx.as_ref(), ws, RecordKind::Addendum, &address.id)?
                     .ok_or_else(missing)?,
             ),
             Kind::Line => Item::Line(
@@ -146,7 +152,8 @@ pub(crate) fn board_content(
         .into_iter()
         .find(|(board_id, _)| board_id == id)
         .map(|(_, at)| at);
-    let notes = live_notes(tx, ws, id)?;
+    let mut notes = live_notes(tx, ws, id)?;
+    crate::addenda::attach(tx, ws, id, &mut notes)?;
     let live: HashSet<&str> = notes.iter().map(|note| note.id.as_str()).collect();
     let lines = live_lines(tx, ws, id)?
         .into_iter()

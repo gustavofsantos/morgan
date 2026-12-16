@@ -58,6 +58,7 @@ fn replies_and_events_are_tagged() {
             },
             boards: vec!["b".into()],
             notes: vec!["n".into()],
+            addenda: vec!["a".into()],
         },
     };
     let text = serde_json::to_string(&event).unwrap();
@@ -91,4 +92,47 @@ fn hello_and_welcome() {
     assert_eq!(init.x, 10.0);
     assert_eq!(NoteColor::default(), NoteColor::Yellow);
     assert_eq!(Layout::default(), Layout::Whiteboard);
+}
+
+#[test]
+fn addendum_round_trips_and_note_reads_without_addenda() {
+    let addendum = Addendum {
+        id: "a".into(),
+        address: Address::addendum("a"),
+        note_id: "n".into(),
+        board_id: "b".into(),
+        text: "branch feat/x".into(),
+        author: Author::Agent {
+            name: "Claude Code".into(),
+        },
+        created_at: 5,
+        archived_at: None,
+    };
+    let value = serde_json::to_value(&addendum).unwrap();
+    assert_eq!(value["address"], "morgan://addendum/a");
+    assert_eq!(value["noteId"], "n");
+    assert_eq!(value["createdAt"], 5);
+    assert_eq!(serde_json::from_value::<Addendum>(value).unwrap(), addendum);
+    let item = serde_json::to_value(Item::Addendum(addendum.clone())).unwrap();
+    assert_eq!(item["kind"], "addendum");
+    // A note stored before addenda existed still reads, with none.
+    let note: Note = serde_json::from_value(json!({
+        "id": "n", "address": "morgan://note/n", "boardId": "b", "text": "", "color": "yellow",
+        "author": {"kind": "person"}, "x": 0, "y": 0, "w": 260, "h": 64, "z": 1, "column": null,
+        "order": null, "originBoardId": null, "archivedAt": null
+    }))
+    .unwrap();
+    assert!(note.addenda.is_empty());
+    let command: Command =
+        serde_json::from_value(json!({"cmd": "addAddendum", "args": {"note": "n", "text": "t"}}))
+            .unwrap();
+    assert_eq!(
+        command,
+        Command::AddAddendum {
+            note: "n".into(),
+            text: "t".into()
+        }
+    );
+    let code = serde_json::to_value(ErrorCode::NotAuthor).unwrap();
+    assert_eq!(code, "not_author");
 }

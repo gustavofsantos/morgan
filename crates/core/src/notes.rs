@@ -46,6 +46,7 @@ impl Core {
             order,
             origin_board_id: None,
             archived_at: None,
+            addenda: Vec::new(),
         };
         writer.create(
             RecordRef {
@@ -143,6 +144,11 @@ impl Core {
             Kind::Board => RecordKind::Board,
             Kind::Note => RecordKind::Note,
             Kind::Line => RecordKind::Line,
+            Kind::Addendum => {
+                return Err(CoreError::invalid(
+                    "Um adendo sai com note_remove_addendum, não com archive",
+                ));
+            }
             Kind::Change => return Err(CoreError::invalid("Uma mudança não se arquiva")),
         };
         let at = self.now();

@@ -32,6 +32,27 @@ fn save_file(name: String, text: String) -> Result<String, String> {
     Ok(path.display().to_string())
 }
 
+/// Opens a link of an addendum in the system browser. Only http(s) addresses open, and the
+/// address goes to `open` or `xdg-open` as one argument, never through a shell.
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    let web = url.starts_with("https://") || url.starts_with("http://");
+    if !web || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err("Só endereços http(s) abrem no navegador".into());
+    }
+    let opener = if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    let mut child = std::process::Command::new(opener)
+        .arg(&url)
+        .spawn()
+        .map_err(|error| error.to_string())?;
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
+
 fn export_path(name: &str) -> Option<PathBuf> {
     let plain = !name.is_empty() && !name.starts_with('.') && !name.contains(['/', '\\']);
     let home = PathBuf::from(std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?);
@@ -107,7 +128,7 @@ fn main() {
             app.manage(Morgan(morgan));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![request, save_file])
+        .invoke_handler(tauri::generate_handler![request, save_file, open_url])
         .run(tauri::generate_context!())
         .expect("o Morgan não abriu");
 }

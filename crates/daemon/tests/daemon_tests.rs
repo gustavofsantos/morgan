@@ -116,6 +116,39 @@ async fn the_app_sends_commands_and_hears_every_change() {
 }
 
 #[tokio::test]
+async fn the_app_adds_and_removes_addenda() {
+    let dir = tempfile::tempdir().unwrap();
+    let options = options(dir.path(), 300);
+    let socket = options.paths.socket();
+    let daemon = tokio::spawn(run(options.clone()));
+    let (mut app, _) = Client::connect(&socket, app_hello()).await;
+
+    app.send(
+        json!({"id": 1, "cmd": "createBoard", "args": {"title": "Verão", "layout": "whiteboard"}}),
+    )
+    .await;
+    let board = app.reply(1).await["ok"]["value"]["id"].clone();
+    app.send(json!({"id": 2, "cmd": "createNote", "args": {"board": board, "note": {"text": "Política"}}}))
+        .await;
+    let note = app.reply(2).await["ok"]["value"]["id"].clone();
+    app.send(json!({"id": 3, "cmd": "addAddendum", "args": {"note": note, "text": "PR #12"}}))
+        .await;
+    let added = app.reply(3).await;
+    assert_eq!(added["ok"]["value"]["text"], "PR #12");
+    let addendum = added["ok"]["value"]["id"].clone();
+    app.send(json!({"id": 4, "cmd": "openBoard", "args": {"board": board}}))
+        .await;
+    let content = app.reply(4).await;
+    assert_eq!(content["ok"]["notes"][0]["addenda"][0]["id"], addendum);
+    app.send(json!({"id": 5, "cmd": "removeAddendum", "args": {"addendum": addendum}}))
+        .await;
+    assert!(app.reply(5).await["ok"]["value"]["archivedAt"].is_number());
+
+    drop(app);
+    assert_eq!(daemon.await.unwrap().unwrap(), Exit::Idle);
+}
+
+#[tokio::test]
 async fn old_clients_are_refused_and_new_ones_replace_the_daemon() {
     let dir = tempfile::tempdir().unwrap();
     let options = options(dir.path(), 60_000);

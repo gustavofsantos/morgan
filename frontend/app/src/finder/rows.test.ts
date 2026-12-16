@@ -8,7 +8,7 @@ const board = (id: string, title: string, layout: Board['layout'] = 'whiteboard'
 
 const note = (id: string, boardId: string, text: string): Note => ({
   id, address: `morgan://note/${id}`, boardId, text, color: 'yellow', author: { kind: 'person' }, x: 0, y: 0, w: 260, h: 64,
-  z: 1, column: null, order: null, originBoardId: null, archivedAt: null,
+  z: 1, column: null, order: null, originBoardId: null, archivedAt: null, addenda: [],
 })
 
 const plano = board('p', 'Plano')

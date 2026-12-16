@@ -1,6 +1,6 @@
 //! Taskboards: cards in columns, moving them, sending a note from a whiteboard, and naming columns.
 
-use morgan_protocol::{Board, Layout, Note, Written};
+use morgan_protocol::{Addendum, Board, Layout, Note, Written};
 
 use crate::items::{live_board, live_lines, live_note, live_notes, stored_board, to_value};
 use crate::order::between;
@@ -126,6 +126,18 @@ impl Core {
             ..old.clone()
         };
         writer.update(note_ref(&new), &to_value(&old), &to_value(&new))?;
+        for addendum in crate::addenda::of_note(writer.tx.as_ref(), &ws, &old)? {
+            let moved = Addendum {
+                board_id: board.id.clone(),
+                ..addendum.clone()
+            };
+            let record = RecordRef {
+                kind: RecordKind::Addendum,
+                id: &addendum.id,
+                board: &board.id,
+            };
+            writer.update(record, &to_value(&addendum), &to_value(&moved))?;
+        }
         writer.touch(&from.id);
         let change = finish(self.events.as_ref(), &mut self.leases, writer)?;
         Ok(Written { value: new, change })
