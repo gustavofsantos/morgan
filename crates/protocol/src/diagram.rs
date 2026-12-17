@@ -116,7 +116,10 @@ pub struct DiagramPatch {
 pub struct EdgePatch {
     pub edge_type: Option<String>,
     pub arrow: Option<Arrow>,
-    #[serde(deserialize_with = "double_option")]
+    #[serde(
+        deserialize_with = "double_option",
+        skip_serializing_if = "Option::is_none"
+    )]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub label: Option<Option<String>>,
 }
@@ -197,7 +200,12 @@ pub enum DiagramOp {
         #[serde(rename = "tipo", default)]
         node_type: Option<String>,
         /// Absent keeps the colour, `null` clears it.
-        #[serde(rename = "cor", default, deserialize_with = "double_option")]
+        #[serde(
+            rename = "cor",
+            default,
+            deserialize_with = "double_option",
+            skip_serializing_if = "Option::is_none"
+        )]
         #[cfg_attr(feature = "ts", ts(optional))]
         color: Option<Option<NoteColor>>,
     },
@@ -225,7 +233,12 @@ pub enum DiagramOp {
         #[serde(rename = "seta", default)]
         arrow: Option<Arrow>,
         /// Absent keeps the label, `null` removes it.
-        #[serde(rename = "rotulo", default, deserialize_with = "double_option")]
+        #[serde(
+            rename = "rotulo",
+            default,
+            deserialize_with = "double_option",
+            skip_serializing_if = "Option::is_none"
+        )]
         #[cfg_attr(feature = "ts", ts(optional))]
         label: Option<Option<String>>,
     },

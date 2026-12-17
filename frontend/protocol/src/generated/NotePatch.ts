@@ -10,6 +10,7 @@ export type NotePatch = { text?: string, color?: NoteColor, x?: number, y?: numb
  */
 nodeType?: string, 
 /**
- * A member's own colour: absent keeps it, `null` clears it.
+ * A member's own colour: absent keeps it, `null` clears it. Absent stays absent when the patch is
+ * sent on (the app's shell forwards it to the daemon), or every patch would read as clearing it.
  */
 ownColor?: NoteColor | null, };

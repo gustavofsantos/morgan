@@ -137,3 +137,30 @@ fn addendum_round_trips_and_note_reads_without_addenda() {
     let code = serde_json::to_value(ErrorCode::NotAuthor).unwrap();
     assert_eq!(code, "not_author");
 }
+
+/// The app's shell takes a command and sends it on to the daemon, so a patch must read the same after a
+/// round trip: a colour change must not turn into "clear the member's own colour", nor a new arrow into
+/// "remove the label".
+#[test]
+fn patches_keep_absent_fields_absent_when_sent_on() {
+    let round = |value: serde_json::Value| -> Command {
+        let command: Command = serde_json::from_value(value).unwrap();
+        serde_json::from_value(serde_json::to_value(&command).unwrap()).unwrap()
+    };
+    let Command::UpdateNote { patch, .. } =
+        round(json!({"cmd": "updateNote", "args": {"note": "n1", "patch": {"color": "green"}}}))
+    else {
+        panic!("not an updateNote");
+    };
+    assert_eq!(patch.color, Some(NoteColor::Green));
+    assert_eq!(patch.own_color, None);
+    let Command::UpdateNote { patch, .. } =
+        round(json!({"cmd": "updateNote", "args": {"note": "n1", "patch": {"ownColor": null}}}))
+    else {
+        panic!("not an updateNote");
+    };
+    assert_eq!(patch.own_color, Some(None));
+    let edge: EdgePatch = serde_json::from_value(json!({"arrow": "dois_lados"})).unwrap();
+    let again: EdgePatch = serde_json::from_value(serde_json::to_value(&edge).unwrap()).unwrap();
+    assert_eq!(again.label, None);
+}

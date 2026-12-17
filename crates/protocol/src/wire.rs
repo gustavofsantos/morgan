@@ -69,8 +69,12 @@ pub struct NotePatch {
     pub z: Option<f64>,
     /// A member's type, an id of its diagram's notation.
     pub node_type: Option<String>,
-    /// A member's own colour: absent keeps it, `null` clears it.
-    #[serde(deserialize_with = "double_option")]
+    /// A member's own colour: absent keeps it, `null` clears it. Absent stays absent when the patch is
+    /// sent on (the app's shell forwards it to the daemon), or every patch would read as clearing it.
+    #[serde(
+        deserialize_with = "double_option",
+        skip_serializing_if = "Option::is_none"
+    )]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub own_color: Option<Option<NoteColor>>,
 }
