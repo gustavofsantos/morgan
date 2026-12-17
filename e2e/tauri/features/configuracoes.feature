@@ -7,6 +7,7 @@ Funcionalidade: Configurações e conectar um agente
     Dado o whiteboard "Lançamento da liquidação de verão" com as notas:
       | nota                   |
       | Política de devoluções |
+    E que eu abri o quadro "Lançamento da liquidação de verão"
     Quando eu aperto "⌘,"
     Então a janela "Configurações" mostra "Agentes conectados"
     E a janela "Configurações" mostra "cenários"
