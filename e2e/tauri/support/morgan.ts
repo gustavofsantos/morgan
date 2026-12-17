@@ -7,10 +7,16 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
  * also passed in the database.
  */
 
-export interface Card { address: string; id: string; text: string; column: string | null; order: string | null }
+export interface Addendum { address: string; text: string; author: { kind: 'agent' | 'person'; name?: string } }
+export interface Card {
+  address: string; id: string; text: string; column: string | null; order: string | null
+  color: string; x: number; y: number; w: number; h: number; addenda: Addendum[]
+}
 export interface Column { id: string; name: string }
-export interface Board { address: string; id: string; title: string; columns: Column[] }
-export interface Content { board: Board; notes: Card[] }
+export interface Board { address: string; id: string; title: string; layout: 'whiteboard' | 'taskboard'; columns: Column[] }
+export interface Line { address: string; from: string; to: string }
+export interface Diagram { address: string; title: string }
+export interface Content { board: Board; notes: Card[]; lines: Line[]; diagrams: Diagram[] }
 
 let client: Promise<Client> | null = null
 
@@ -54,4 +60,23 @@ export async function columnOf(board: string, name: string): Promise<string[]> {
     .filter((note) => note.column === column.id)
     .toSorted((a, b) => ((a.order ?? '') < (b.order ?? '') ? -1 : 1))
     .map(titleOf)
+}
+
+/** A note of a board by its title (first line), or undefined. */
+export async function noteOf(board: string, title: string): Promise<Card | undefined> {
+  const { notes } = await read(board)
+  return notes.find((note) => titleOf(note) === title)
+}
+
+/** The boards that are not archived, as `boards_list` gives them. */
+export const boards = () => call<Board[]>('boards_list', {})
+
+/** Runs `work` with a write token of the board, released after. */
+export async function withToken<T>(board: string, work: (token: string) => Promise<T>): Promise<T> {
+  const { token } = await call<{ token: string }>('token_acquire', { board })
+  try {
+    return await work(token)
+  } finally {
+    await call('token_release', { token })
+  }
 }

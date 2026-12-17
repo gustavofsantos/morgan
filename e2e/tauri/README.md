@@ -15,5 +15,11 @@ pnpm --filter @morgan/e2e-tauri test --spec features/arrastar-cartoes.feature   
   keeps it). On Linux the window opens in xvfb, off your screen and your clipboard.
 - Steps set up boards and check what was saved over MCP (`morgan mcp`, `support/morgan.ts`), the way an
   agent would; the window is driven by visible names (`support/screen.ts`).
+- Pictures: a scenario that fails leaves a picture of the window in `shots/` (in CI, the `e2e-shots`
+  artifact). `MORGAN_E2E_SHOTS=/tmp/shots make app-test` saves one for every scenario, plus each
+  `eu tiro o print "…"` step, to look over the screens by eye.
+- Steps go by subject: `boards`, `whiteboard`, `taskboard`, `addenda`, `menu`, `screens` (⌘K, Configurações,
+  agents, Markdown, diagrams) and `common` (clicks, keys, typing, toasts, pictures). WebKitWebDriver types
+  a doubled letter once when keys go one by one, so typing goes through `addValue` on the focused field.
 - Linux and Windows only (Windows needs `msedgedriver` on the PATH, not set up in CI). macOS has no
   WebDriver for WKWebView: check the app there by hand.

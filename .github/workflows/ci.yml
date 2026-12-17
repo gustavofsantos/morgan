@@ -87,3 +87,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: make app-test
+      - name: Pictures of the scenarios that failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-shots
+          path: e2e/tauri/shots/
+          if-no-files-found: ignore

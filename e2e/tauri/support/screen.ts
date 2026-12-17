@@ -1,4 +1,4 @@
-import { $, $$ } from '@wdio/globals'
+import { $, $$, browser } from '@wdio/globals'
 
 /** Where things are in the app's window, found the way a person reads them: by their visible names. */
 
@@ -28,3 +28,32 @@ export const menuItem = (name: string) => $(`//*[@role='menuitem'][normalize-spa
 export async function titlesIn(name: string): Promise<string[]> {
   return $$(`section[data-column][aria-label=${JSON.stringify(name)}] .task-wrap > button.task > b`).map((title) => title.getText())
 }
+
+/** A button by what it says, its accessible name or its title, among those on screen. */
+export async function button(name: string) {
+  const q = quoted(name)
+  const exact = `//button[normalize-space()=${q} or @aria-label=${q} or @title=${q}] | //summary[normalize-space()=${q}]`
+  // A button whose name comes first, before a description or a shortcut: "Whiteboard" + "Notas soltas…".
+  const leading = `//button[starts-with(normalize-space(), ${q})]`
+  for (const path of [exact, leading]) {
+    for (const each of await $$(path).getElements()) if (await each.isDisplayed()) return each
+  }
+  throw new Error(`nenhum botão "${name}" na tela`)
+}
+
+export const wall = () => $('.board')
+
+export const dialog = (name: string) => $(`[role=dialog][aria-label=${JSON.stringify(name)}]`)
+
+export const toast = () => $('[role=status].toast')
+
+export const titlePill = () => $('.title-text')
+
+/** The title shown at the top of the open board, or the field when it is being named. */
+export async function boardTitle(): Promise<string> {
+  const field = $('input.title-input')
+  if (await field.isExisting()) return field.getValue()
+  // WebKit's driver can read a button's text as empty while it settles, so ask the page.
+  return browser.execute(() => document.querySelector('.title-text')?.textContent?.trim() ?? '')
+}
+
