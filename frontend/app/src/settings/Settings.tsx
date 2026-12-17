@@ -33,7 +33,8 @@ function Data({ actor, database }: { actor: SettingsActor; database: string | nu
       )}
       <div className="settings-row">
         <p>Um arquivo JSON com todos os quadros, notas e linhas como estão agora, sem o histórico.</p>
-        <button type="button" autoFocus disabled={exporting} onClick={() => actor.send({ type: 'export' })}>
+        {/* aria-disabled, not disabled: a disabled button drops the focus to the page, and Esc stops closing. */}
+        <button type="button" autoFocus aria-disabled={exporting} onClick={() => actor.send({ type: 'export' })}>
           {exporting ? 'Exportando…' : 'Exportar'}
         </button>
       </div>

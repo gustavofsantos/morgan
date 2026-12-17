@@ -207,4 +207,4 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   align-self: flex-start; border: 0; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600;
   background: transparent; box-shadow: 0 0 0 1px var(--border); cursor: pointer;
 }
-.settings button:disabled { opacity: .5; cursor: default; }
+.settings button:disabled, .settings button[aria-disabled="true"] { opacity: .5; cursor: default; }

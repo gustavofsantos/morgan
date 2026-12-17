@@ -81,6 +81,22 @@ describe('Configurações', () => {
     expect(data.boards.flatMap((content) => content.notes.map((note) => note.text))).toEqual(['Ideia'])
   })
 
+  it('keeps the focus on Exportar while it exports, so Esc still closes', async () => {
+    const client = createMemoryClient()
+    client.saveFile = () => new Promise(() => undefined)
+    await start([], client)
+    fireEvent.keyDown(globalThis.window, { key: ',', metaKey: true })
+    const button = await within(panel()).findByRole('button', { name: 'Exportar' })
+    button.focus()
+    fireEvent.click(button)
+    const busy = await within(panel()).findByRole('button', { name: 'Exportando…' })
+    expect(busy.getAttribute('aria-disabled')).toBe('true')
+    expect((busy as HTMLButtonElement).disabled).toBe(false)
+    expect(document.activeElement).toBe(busy)
+    fireEvent.keyDown(busy, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configurações' })).toBeNull())
+  })
+
   it('says when the export could not be saved', async () => {
     const client = createMemoryClient()
     client.saveFile = () => Promise.reject(new Error('disco cheio'))
