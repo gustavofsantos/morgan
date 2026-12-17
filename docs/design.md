@@ -137,13 +137,13 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   menu at the pointer with "Copiar endereço" (its `morgan://note/<id>`, toast "Endereço copiado"); anywhere
   else, and in a note being written, the system's own menu shows.
 - **Toast:** a white pill at the bottom, next to the menu when it is open.
-- **Empty whiteboard:** "Clique duas vezes para escrever uma nota." in the middle of the wall.
+- **Empty whiteboard:** "Clique duas vezes para escrever uma nota." in the middle of the wall, while the board has no note and no diagram.
 - **Diagrama:** a frame of 1.5 px `connector` colour and a white half-transparent fill, drawn under the lines and
   notes. "+ Diagrama" in the actions corner opens "Novo diagrama", a floating form centred over the wall: the name
   (empty becomes "Sem título"), the purpose (optional) and one of three templates, Arquitetura, Fluxo or Em branco,
   each with a line on what it holds. "Criar diagrama" (Enter) makes it, "Cancelar" or Esc closes it. The frame goes
-  at the centre of the view, or else beside the nearest frame or note, where its title is on screen; a frame placed
-  out of sight brings the view to it. The header is the grip: dragging it moves the frame with its members, as one
+  at the centre of the view (of the part the open menu leaves, so the menu never hides its title), or else beside
+  the nearest frame or note, where its title is on screen; a frame placed out of sight brings the view to it. The header is the grip: dragging it moves the frame with its members, as one
   change that Desfazer takes back; the frame does not resize by hand. Its title and purpose sit at the top left; its legend at the bottom left lists only the node types in
   use, with their counts; "Notação" sits at the bottom right and opens the notation panel (floating, 320 px,
   top right): the diagram's name, its node types (name, colour swatches, members that use each, and "Remover",

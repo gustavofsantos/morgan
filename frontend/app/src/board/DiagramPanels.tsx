@@ -4,6 +4,7 @@ import { ChoicePanel } from './ChoicePanel'
 import { CreateDiagram } from './CreateDiagram'
 import { fillOf } from './colors'
 import { frameOf, legendOf, onScreen, optionsOf, titleOf, usageOf } from './diagram-state'
+import { coveredByMenu } from './dom'
 import { NotationPanel } from './NotationPanel'
 import type { Camera, Choosing, Point, Size, WhiteboardContext, WhiteboardEvent } from './types'
 
@@ -158,7 +159,7 @@ function Creation({ ctx, send }: Props) {
   if (ctx.creating == null) return null
   return (
     <CreateDiagram form={ctx.creating} onChange={(patch) => send({ type: 'editDiagramForm', patch })}
-      onSubmit={() => send({ type: 'createDiagram' })} onCancel={() => send({ type: 'cancelDiagram' })} />
+      onSubmit={() => send({ type: 'createDiagram', covered: coveredByMenu() })} onCancel={() => send({ type: 'cancelDiagram' })} />
   )
 }
 

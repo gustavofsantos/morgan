@@ -49,3 +49,17 @@ export function wheelDelta(event: Pick<WheelEvent, 'deltaX' | 'deltaY' | 'deltaM
   const unit = UNITS[event.deltaMode] ?? 1
   return { x: event.deltaX * unit, y: event.deltaY * unit }
 }
+
+/** The gap kept between the menu and a frame placed beside it: the menu's own margin from the window's edge. */
+const MENU_MARGIN = 24
+
+/**
+ * How much of the board's left side the open menu hides, in screen pixels, with the menu's margin past
+ * it; 0 when the menu is closed. A new diagram is centred on the rest, so its title is not under the menu.
+ */
+export function coveredByMenu(root: ParentNode = document): number {
+  const menu = root.querySelector('nav.sidebar')
+  const board = root.querySelector('.board')
+  if (menu == null || board == null) return 0
+  return Math.max(0, menu.getBoundingClientRect().right + MENU_MARGIN - board.getBoundingClientRect().left)
+}

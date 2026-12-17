@@ -64,7 +64,7 @@ const table: Table = {
   renameDiagram: (ctx, event) => renameDiagram(ctx, event.diagram, event.title),
   startDiagram: (ctx) => startDiagram(ctx),
   editDiagramForm: (ctx, event) => editForm(ctx, event.patch),
-  createDiagram: (ctx) => createFrame(ctx),
+  createDiagram: (ctx, event) => createFrame(ctx, event.covered),
   cancelDiagram: (ctx) => cancelForm(ctx),
   remove: (ctx) => askRemove(ctx) ?? removeSelected(ctx),
   confirmRemove,

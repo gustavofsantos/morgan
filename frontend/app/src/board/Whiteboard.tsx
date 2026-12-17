@@ -55,6 +55,9 @@ interface Props {
   onCopy?: (address: string) => void
 }
 
+/** A wall with no note, no diagram and no note being written: it shows how to start. */
+const isEmpty = (ctx: WhiteboardContext) => Object.keys(ctx.notes).length === 0 && ctx.diagrams.length === 0 && ctx.draft == null
+
 export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_BOARDS, onSend, addenda, onCopy }: Props) {
   const { onContextMenu, menu } = useNoteMenu(onCopy)
   const ctx = useSelector(actor, (state) => state.context)
@@ -62,7 +65,7 @@ export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_B
   const { camera, draft, gesture } = ctx
   const bar = barFor(ctx)
   const send = actor.send
-  const empty = Object.keys(ctx.notes).length === 0 && draft == null
+  const empty = isEmpty(ctx)
   const cursor = gesture?.kind === 'pan' ? 'panning' : spaceCursor(ctx.space)
   return (
     <div ref={viewport} className={`board ${cursor}`} {...pointer(actor)} onContextMenu={onContextMenu} style={{

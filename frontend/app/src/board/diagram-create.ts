@@ -7,6 +7,15 @@ import type { Camera, Creating, Point, Size, WhiteboardContext } from './types'
 
 type Ctx = WhiteboardContext
 
+/**
+ * The view a frame is placed in. `covered` is how much of its left side the open menu hides, in screen
+ * pixels: the frame is centred on what is left, so the menu does not hide its title.
+ */
+export interface View { camera: Camera; viewport: Size; covered?: number }
+
+/** The left and right edges of the part of the view that shows, in screen pixels. */
+const shownEdges = (view: View) => ({ left: view.covered ?? 0, right: view.viewport.w })
+
 /** The templates a new diagram copies the notation of. The ids are the client's (`notationFrom`). */
 export const TEMPLATES = [
   { id: 'arquitetura', name: 'Arquitetura', text: 'Pessoas, serviços, bancos, filas e sistemas externos' },
@@ -23,10 +32,12 @@ export const EMPTY_FORM: Creating = { title: '', purpose: '', template: TEMPLATE
 /**
  * Where a new frame goes: centred in the view, or else the nearest place that no frame or note covers,
  * next to one of them. A place whose top left corner (its title) is on screen wins over one that is not,
- * so the new frame can be seen and grabbed. Whole pixels, so the frame lands on the grid of the wall.
+ * so the new frame can be seen and grabbed. The view is what the menu leaves uncovered. Whole pixels, so the
+ * frame lands on the grid of the wall.
  */
-export function placeFrame(view: { camera: Camera; viewport: Size }, taken: Box[], size: Size = NEW_FRAME): Point {
-  const centre = toWorld(view.camera, { x: view.viewport.w / 2, y: view.viewport.h / 2 })
+export function placeFrame(view: View, taken: Box[], size: Size = NEW_FRAME): Point {
+  const { left, right } = shownEdges(view)
+  const centre = toWorld(view.camera, { x: (left + right) / 2, y: view.viewport.h / 2 })
   const start = { x: centre.x - size.w / 2, y: centre.y - size.h / 2 }
   const spot = clear(start, size, taken) ? start : nearestClear(view, { start, size, taken })
   return { x: Math.round(spot.x), y: Math.round(spot.y) }
@@ -46,15 +57,16 @@ function beside({ start, size, taken }: Search): Point[] {
   ])
 }
 
-/** Whether the top left corner of a frame at `spot` is inside the view: its title shows. */
-function cornerShown(view: { camera: Camera; viewport: Size }, spot: Point): boolean {
-  const topLeft = toWorld(view.camera, { x: 0, y: 0 })
-  const bottomRight = toWorld(view.camera, { x: view.viewport.w, y: view.viewport.h })
+/** Whether the top left corner of a frame at `spot` is inside the view, clear of the menu: its title shows. */
+function cornerShown(view: View, spot: Point): boolean {
+  const { left, right } = shownEdges(view)
+  const topLeft = toWorld(view.camera, { x: left, y: 0 })
+  const bottomRight = toWorld(view.camera, { x: right, y: view.viewport.h })
   return spot.x >= topLeft.x && spot.x <= bottomRight.x && spot.y >= topLeft.y && spot.y <= bottomRight.y
 }
 
 /** The nearest clear place beside a box, the ones with their title on screen first; the ring search when none is clear. */
-function nearestClear(view: { camera: Camera; viewport: Size }, search: Search): Point {
+function nearestClear(view: View, search: Search): Point {
   const { start, size, taken } = search
   const options = beside(search).filter((spot) => clear(spot, size, taken))
   const distance = (spot: Point) => Math.hypot(spot.x - start.x, spot.y - start.y)
@@ -82,33 +94,37 @@ export function editForm(ctx: Ctx, patch: Partial<Creating>): Change {
   return ctx.creating == null ? {} : { creating: { ...ctx.creating, ...patch } }
 }
 
-/** Whether a frame at `at` is wholly inside the view, on screen. */
-function whollyShown(view: { camera: Camera; viewport: Size }, at: Point, size: Size): boolean {
+/** Whether a frame at `at` is wholly inside the view, on screen and clear of the menu. */
+function whollyShown(view: View, at: Point, size: Size): boolean {
   const { camera, viewport } = view
+  const edges = shownEdges(view)
   const left = at.x * camera.zoom + camera.x
   const top = at.y * camera.zoom + camera.y
-  return left >= 0 && top >= 0 && left + size.w * camera.zoom <= viewport.w && top + size.h * camera.zoom <= viewport.h
+  return left >= edges.left && top >= 0 && left + size.w * camera.zoom <= edges.right && top + size.h * camera.zoom <= viewport.h
 }
 
 /** The camera at the same zoom, with the frame at `at` in the middle of the view: a frame placed out of sight is shown. */
-function centredOn(view: { camera: Camera; viewport: Size }, at: Point, size: Size): Camera {
+function centredOn(view: View, at: Point, size: Size): Camera {
   const { zoom } = view.camera
+  const { left, right } = shownEdges(view)
   return {
     zoom,
-    x: view.viewport.w / 2 - (at.x + size.w / 2) * zoom,
+    x: (left + right) / 2 - (at.x + size.w / 2) * zoom,
     y: view.viewport.h / 2 - (at.y + size.h / 2) * zoom,
   }
 }
 
 /**
  * "Criar diagrama": the frame is placed in the view and its creation is queued; the form closes. A frame
- * placed partly out of sight brings the view to it, so the person sees what they made.
+ * placed partly out of sight brings the view to it, so the person sees what they made. `covered` is the
+ * part of the view the open menu hides.
  */
-export function createFrame(ctx: Ctx): Change {
+export function createFrame(ctx: Ctx, covered = 0): Change {
   const { creating } = ctx
   if (creating == null) return {}
-  const at = placeFrame(ctx, takenBoxes(ctx))
-  const view = whollyShown(ctx, at, NEW_FRAME) ? {} : { camera: centredOn(ctx, at, NEW_FRAME) }
+  const shown: View = { camera: ctx.camera, viewport: ctx.viewport, covered }
+  const at = placeFrame(shown, takenBoxes(ctx))
+  const view = whollyShown(shown, at, NEW_FRAME) ? {} : { camera: centredOn(shown, at, NEW_FRAME) }
   return {
     creating: null,
     ...view,

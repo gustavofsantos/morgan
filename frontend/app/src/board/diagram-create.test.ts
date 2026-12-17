@@ -76,6 +76,12 @@ describe('placement', () => {
     expect(overlaps({ ...spot, ...NEW_FRAME }, taken[0])).toBe(false)
   })
 
+  it('centres the frame on what the open menu leaves of the view, so its title is not under the menu', () => {
+    // The menu hides the 312 px on the left of a 1280 px view; the rest is centred on (312 + 1280) / 2 = 796.
+    const wide = { camera: { x: 0, y: 0, zoom: 1 }, viewport: { w: 1280, h: 800 }, covered: 312 }
+    expect(placeFrame(wide, [])).toEqual({ x: 376, y: 75 })
+  })
+
   it('rounds to whole pixels, so the frame sits on the wall grid', () => {
     const odd = { camera: { x: 0.4, y: 0, zoom: 1 }, viewport: { w: 1001, h: 800 } }
     const spot = placeFrame(odd, [])
@@ -124,6 +130,24 @@ describe('the form', () => {
     expect(next.camera.x).toBeCloseTo(500 - 500)
     expect(next.camera.y).toBeCloseTo(250 - 721)
     expect(next.camera.zoom).toBe(1)
+  })
+
+  it('"Criar diagrama" with the menu open places the frame clear of the menu', () => {
+    const start = context({ creating: EMPTY_FORM, viewport: { w: 1280, h: 800 } })
+    const next = step(start, { type: 'createDiagram', covered: 312 })
+    expect(next.queue).toEqual([expect.objectContaining({ op: 'newDiagram', x: 376, y: 75 })])
+    expect(next.camera).toEqual({ x: 0, y: 0, zoom: 1 })
+  })
+
+  it('a frame wider than what the menu leaves brings the view to it, centred on that part', () => {
+    // The menu hides 600 of the 1200 px: the 840 px frame starts under it, so the view moves.
+    const start = context({ creating: EMPTY_FORM, viewport: { w: 1200, h: 800 } })
+    const next = step(start, { type: 'createDiagram', covered: 600 })
+    const [write] = next.queue
+    expect(write).toMatchObject({ op: 'newDiagram' })
+    // The frame's middle lands at the middle of what shows, (600 + 1200) / 2 = 900.
+    const { x } = write as { x: number }
+    expect(next.camera.x + (x + 420) * next.camera.zoom).toBeCloseTo(900)
   })
 
   it('a frame placed in sight leaves the view where it is', () => {

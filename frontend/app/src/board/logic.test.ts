@@ -3,7 +3,7 @@ import type { Note } from '@morgan/protocol'
 import { describe, expect, it, vi } from 'vitest'
 
 import { patchNote, withContent } from './content'
-import { pressAt, scrollsNote, wheelDelta } from './dom'
+import { coveredByMenu, pressAt, scrollsNote, wheelDelta } from './dom'
 import { edgePoint, fit, freeSpot, noteAt, zoomAt, drawnHeight } from './geometry'
 import { keyDown, keyUp } from './keys'
 import { createMeasurer } from './measure'
@@ -73,6 +73,17 @@ describe('keys and pointer targets', () => {
     expect(k('a')).toBeNull()
     expect(keyUp({ key: ' ' })).toEqual({ type: 'space', down: false })
     expect(keyUp({ key: 'a' })).toBeNull()
+  })
+
+  it('measures how much of the board the open menu hides, with its margin', () => {
+    const root = document.createElement('div')
+    expect(coveredByMenu(root)).toBe(0)
+    root.innerHTML = '<nav class="sidebar"></nav><div class="board"></div>'
+    const [menu, board] = [root.querySelector('nav')!, root.querySelector('.board')!]
+    vi.spyOn(menu, 'getBoundingClientRect').mockReturnValue(new DOMRect(24, 84, 264, 300))
+    vi.spyOn(board, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1280, 800))
+    // The menu ends at 24 + 264 = 288; with its 24 px margin it hides 312 px of the board.
+    expect(coveredByMenu(root)).toBe(312)
   })
 
   it('reads wheel units and what a press is on', () => {

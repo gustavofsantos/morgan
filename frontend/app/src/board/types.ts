@@ -149,7 +149,8 @@ export type WhiteboardEvent =
   /** "+ Diagrama": opens the form for a new diagram. */
   | { type: 'startDiagram' }
   | { type: 'editDiagramForm'; patch: Partial<Creating> }
-  | { type: 'createDiagram' }
+  /** "Criar diagrama". `covered`: the screen pixels on the left of the board that the open menu hides. */
+  | { type: 'createDiagram'; covered?: number }
   | { type: 'cancelDiagram' }
   /** A change made elsewhere on this board (an addendum) that ⌘Z takes back too. */
   | { type: 'remember'; change: string }
