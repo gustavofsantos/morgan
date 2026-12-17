@@ -16,7 +16,10 @@ interface Props {
   fixed?: boolean
 }
 
-/** Up to three sheets peeking out under the note, one per addendum; a click opens the stack. */
+/**
+ * Up to three sheets peeking out under the note, one per addendum; a click opens the stack. The class is
+ * addenda-sheet, not sheet: the open card of a taskboard owns .sheet, a fixed 560 px dialog.
+ */
 function Sheets({ note, actor, fresh }: Props & { fresh: boolean }) {
   const count = sheetCount(note.addenda)
   const ids = note.addenda.map((addendum) => addendum.id)
@@ -25,7 +28,7 @@ function Sheets({ note, actor, fresh }: Props & { fresh: boolean }) {
       style={{ height: count * 7, ['--sheet' as string]: fillOf(note.color) }}
       onClick={() => actor.send({ type: 'openStack', note: note.id, ids })}>
       {Array.from({ length: count }, (_, depth) => (
-        <i key={depth} className={fresh && depth === count - 1 ? 'sheet fresh' : 'sheet'}
+        <i key={depth} className={fresh && depth === count - 1 ? 'addenda-sheet fresh' : 'addenda-sheet'}
           style={{ top: depth * 7, left: (depth + 1) * 6, right: (depth + 1) * 6 }} />
       ))}
     </button>

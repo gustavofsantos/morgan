@@ -5,12 +5,12 @@
   display: block; position: relative; width: 100%; padding: 0; border: 0; background: transparent; cursor: pointer;
 }
 .note > .addenda-sheets { position: absolute; left: 0; top: 100%; }
-.addenda-sheets .sheet {
+.addenda-sheets .addenda-sheet {
   position: absolute; height: 7px; border-radius: 0 0 6px 6px;
   background: color-mix(in srgb, var(--sheet) 62%, #fff); box-shadow: 0 2px 4px rgba(24, 24, 27, .10);
 }
-.addenda-sheets .sheet.fresh { box-shadow: 0 0 0 1.5px #C2410C, 0 2px 4px rgba(24, 24, 27, .10); }
-.addenda-sheets:hover .sheet { background: color-mix(in srgb, var(--sheet) 80%, #fff); }
+.addenda-sheets .addenda-sheet.fresh { box-shadow: 0 0 0 1.5px #C2410C, 0 2px 4px rgba(24, 24, 27, .10); }
+.addenda-sheets:hover .addenda-sheet { background: color-mix(in srgb, var(--sheet) 80%, #fff); }
 
 /* Open: readable strips in order of arrival, the newest at the bottom. */
 .addenda-stack {

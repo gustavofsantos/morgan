@@ -137,7 +137,7 @@ export const RedimensionarComEncaixe: Story = {
 export const Adendos: Story = {
   play: async ({ canvasElement }) => {
     const note = (await within(canvasElement).findByText('Confirmar estoque das bermudas')).closest('.note') as HTMLElement
-    await expect(note.querySelectorAll('.addenda-sheets .sheet')).toHaveLength(3)
+    await expect(note.querySelectorAll('.addenda-sheets .addenda-sheet')).toHaveLength(3)
   },
 }
 
@@ -168,6 +168,6 @@ export const AdendoDeAgente: Story = {
   args: { agentAddendum: true },
   play: async ({ canvasElement }) => {
     const note = (await within(canvasElement).findByText(/Política de devoluções/)).closest('.note') as HTMLElement
-    await expect(note.querySelector('.sheet.fresh')).not.toBeNull()
+    await expect(note.querySelector('.addenda-sheet.fresh')).not.toBeNull()
   },
 }

@@ -35,7 +35,7 @@ async function addenda({ client, note }: Seeded) {
   return ((await client.request({ cmd: 'read', args: { uri: note.address } })) as Note).addenda
 }
 
-const sheets = () => document.querySelectorAll('.addenda-sheets .sheet')
+const sheets = () => document.querySelectorAll('.addenda-sheets .addenda-sheet')
 const stack = () => screen.getByRole('group', { name: 'Adendos' })
 const SEVEN = ['um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete']
 
@@ -130,11 +130,11 @@ describe('Adendos no whiteboard', () => {
     const seeded = await open('whiteboard', ['um'])
     await seeded.client.asAgent('Claude Code', { cmd: 'addAddendum', args: { note: seeded.note.id, text: 'PR aberto' } })
     expect(await screen.findByText('Claude Code adicionou 1 adendo em Política de devoluções')).toBeTruthy()
-    await waitFor(() => expect(document.querySelector('.sheet.fresh')).not.toBeNull())
+    await waitFor(() => expect(document.querySelector('.addenda-sheet.fresh')).not.toBeNull())
     fireEvent.click(document.querySelector('.addenda-sheets') as HTMLElement)
     expect(within(stack()).getByText('Claude Code')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Recolher' }))
-    expect(document.querySelector('.sheet.fresh')).toBeNull()
+    expect(document.querySelector('.addenda-sheet.fresh')).toBeNull()
   })
 })
 
