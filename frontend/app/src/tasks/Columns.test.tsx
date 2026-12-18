@@ -110,6 +110,9 @@ describe('Kanban columns', () => {
     expect(regions()).toEqual(['Maybe', 'Done'])
     const moved = (await content(client, tasks.id)).notes.find((note) => note.text === 'Revisar')
     expect(moved?.column).toBe('maybe')
+    fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }))
+    await waitFor(() => expect(titles('Doing')).toEqual(['Revisar']))
+    expect(titles('Maybe')).toEqual(['Ideia'])
   })
 })
 

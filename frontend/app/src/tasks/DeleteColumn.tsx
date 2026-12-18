@@ -33,8 +33,8 @@ export function DeleteColumn({ board, column, count, send }: Props) {
         <div className="dialog-bar">
           <span className="capt">Undo for 8 s after</span>
           <span className="grow" />
-          <button type="button" className="quiet" onClick={cancel} autoFocus>Cancel</button>
-          <button type="button" className="danger" onClick={() => send({ type: 'removeColumn', to })}>Delete column</button>
+          <button type="button" className="btn-quiet" onClick={cancel} autoFocus>Cancel</button>
+          <button type="button" className="btn-danger" onClick={() => send({ type: 'removeColumn', to })}>Delete column</button>
         </div>
       </div>
     </>

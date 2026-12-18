@@ -36,7 +36,7 @@ export function CardSheet({ card, board, origin, now, send, onOrigin, onCopy, ad
       <div className="sheet" role="dialog" aria-label="Card" onKeyDown={(event) => { if (event.key === 'Escape') close() }}>
         <div className="sheet-top">
           <span className="sheet-address">{address}</span>
-          {onCopy == null ? null : <button type="button" className="quiet small" onClick={() => onCopy(address)}><LinkIcon />Copy address</button>}
+          {onCopy == null ? null : <button type="button" className="btn-quiet small" onClick={() => onCopy(address)}><LinkIcon />Copy address</button>}
           <span className="grow" />
           <button type="button" className="icon-button small" aria-label="Close" onClick={close}><CloseIcon /></button>
         </div>

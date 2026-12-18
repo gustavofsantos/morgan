@@ -80,7 +80,7 @@ function removed(ctx: Ctx, column: string, to: string | null): Change {
     ...CLOSED,
     pending,
     ...withColumns(ctx, columnsOf(ctx).filter((known) => known.id !== column)),
-    ...queued(ctx, { op: 'removeColumn', column, to }),
+    ...queued(ctx, { op: 'removeColumn', column, to, moved: moving.map((note) => note.id) }),
   }
 }
 

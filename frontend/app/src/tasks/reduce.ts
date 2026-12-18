@@ -105,11 +105,20 @@ const HANDLERS: Handlers = {
 export const reduce = (ctx: Ctx, event: TaskboardEvent): Change =>
   (HANDLERS[event.type] as (ctx: Ctx, event: TaskboardEvent) => Change)(ctx, event)
 
-/** The first write landed: its card's pending edits go once no later write touches it. */
+/** The cards a write touches: its own, or those a deleted column sent elsewhere. */
+const touched = (write: CardWrite | undefined): string[] => {
+  if (write == null) return []
+  if ('id' in write) return [write.id]
+  return write.op === 'removeColumn' ? write.moved : []
+}
+
+/** The first write landed: its cards' pending edits go once no later write touches them. */
 export function settled(ctx: Ctx): Change {
   const [write, ...queue] = ctx.queue
-  const id = write != null && 'id' in write ? write.id : null
-  if (id == null || queue.some((next) => 'id' in next && next.id === id)) return { queue }
-  const { [id]: _done, ...pending } = ctx.pending
+  const later = new Set(queue.flatMap(touched))
+  const done = touched(write).filter((id) => !later.has(id))
+  if (done.length === 0) return { queue }
+  const pending = { ...ctx.pending }
+  for (const id of done) delete pending[id]
   return { queue, pending }
 }

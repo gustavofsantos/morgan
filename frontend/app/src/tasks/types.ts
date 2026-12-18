@@ -12,7 +12,7 @@ export type CardWrite =
   | { op: 'addColumn'; name: string }
   | { op: 'updateColumn'; column: string; patch: ColumnPatch }
   | { op: 'moveColumn'; column: string; index: number }
-  | { op: 'removeColumn'; column: string; to: string | null }
+  | { op: 'removeColumn'; column: string; to: string | null; moved: string[] }
 
 /** A place in a column: before or after the card under the pointer, or the column's end when `card` is null. */
 export interface Over { column: string; card: string | null; after: boolean }
