@@ -63,7 +63,7 @@ fn hello(client: &str, version: &str) -> Value {
 }
 
 fn app_hello() -> Value {
-    hello("app", morgan_protocol::VERSION)
+    hello("app", morgan_protocol::BUILD)
 }
 
 fn options(dir: &Path, idle_ms: u64) -> Options {
@@ -169,6 +169,20 @@ async fn old_clients_are_refused_and_new_ones_replace_the_daemon() {
 }
 
 #[tokio::test]
+async fn a_later_build_of_the_same_version_replaces_the_daemon() {
+    let dir = tempfile::tempdir().unwrap();
+    let options = options(dir.path(), 60_000);
+    let socket = options.paths.socket();
+    let daemon = tokio::spawn(run(options));
+    let (_, same) = Client::connect(&socket, app_hello()).await;
+    assert_eq!(same["welcome"], "ok");
+    let later = format!("{}+99999999999", morgan_protocol::VERSION);
+    let (_, outdated) = Client::connect(&socket, hello("app", &later)).await;
+    assert_eq!(outdated["welcome"], "outdated");
+    assert_eq!(daemon.await.unwrap().unwrap(), Exit::Outdated);
+}
+
+#[tokio::test]
 async fn mcp_connections_speak_mcp() {
     let dir = tempfile::tempdir().unwrap();
     let options = options(dir.path(), 60_000);
@@ -216,6 +230,9 @@ fn versions_compare_by_number() {
     assert!(is_newer("1.0.0", "0.99.99"));
     assert!(!is_newer("0.2.0", "0.2.0"));
     assert!(!is_newer("0.2.0-beta", "0.2.1"));
+    assert!(is_newer("0.2.0+1766080001", "0.2.0+1766080000"));
+    assert!(is_newer("0.2.0+1766080000", "0.2.0"));
+    assert!(is_newer("0.3.0+1", "0.2.0+1766080000"));
 }
 
 #[test]

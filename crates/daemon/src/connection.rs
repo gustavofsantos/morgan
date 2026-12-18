@@ -8,8 +8,8 @@ use std::time::Duration;
 use morgan_core::Ctx;
 use morgan_mcp::MorganMcp;
 use morgan_protocol::{
-    ClientKind, ErrorBody, ErrorCode, Hello, Outcome, PROTOCOL_VERSION, Request, ServerMessage,
-    VERSION, Welcome,
+    BUILD, ClientKind, ErrorBody, ErrorCode, Hello, Outcome, PROTOCOL_VERSION, Request,
+    ServerMessage, VERSION, Welcome,
 };
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
@@ -52,7 +52,7 @@ pub(crate) async fn handle(stream: UnixStream, shared: Arc<Shared>) -> io::Resul
 
 fn welcome(hello: &Hello) -> Welcome {
     let newer_client = hello.protocol > PROTOCOL_VERSION
-        || (hello.protocol == PROTOCOL_VERSION && is_newer(&hello.version, VERSION));
+        || (hello.protocol == PROTOCOL_VERSION && is_newer(&hello.version, BUILD));
     if newer_client {
         Welcome::Outdated {
             version: VERSION.into(),

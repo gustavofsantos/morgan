@@ -22,3 +22,7 @@ pub const PROTOCOL_VERSION: u32 = 9;
 
 /// The version of this build of Morgan, shared by the app, the daemon and `morgan mcp`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// [`VERSION`] and the time of this build's git commit (`0.3.1+1766080000`), what clients send in
+/// [`Hello`] so a daemon left running from an older commit of the same version steps down.
+pub const BUILD: &str = concat!(env!("CARGO_PKG_VERSION"), "+", env!("MORGAN_BUILD"));

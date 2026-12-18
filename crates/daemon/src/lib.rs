@@ -157,7 +157,7 @@ pub async fn run(options: Options) -> io::Result<Exit> {
     std::fs::set_permissions(paths.socket(), std::fs::Permissions::from_mode(0o600))?;
     eprintln!(
         "morgan daemon {} em {}",
-        morgan_protocol::VERSION,
+        morgan_protocol::BUILD,
         paths.socket().display()
     );
     tokio::spawn(runner::run(woken, shared.clone()));

@@ -8,7 +8,7 @@ use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use morgan_protocol::paths::RuntimePaths;
-use morgan_protocol::{ClientKind, Hello, PROTOCOL_VERSION, VERSION, Welcome};
+use morgan_protocol::{BUILD, ClientKind, Hello, PROTOCOL_VERSION, Welcome};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
@@ -71,7 +71,7 @@ impl Daemon {
         let (read, mut write) = stream.into_split();
         let hello = Hello {
             protocol: PROTOCOL_VERSION,
-            version: VERSION.into(),
+            version: BUILD.into(),
             client: kind,
         };
         let mut line = serde_json::to_vec(&hello).map_err(std::io::Error::other)?;
