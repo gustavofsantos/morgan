@@ -1,6 +1,6 @@
 import type { Change } from './content'
 import { enqueue, withContent } from './content'
-import { addNote, color, copy, editNote, editSelected, finishDraft, paste, removeSelected, type } from './edit'
+import { addNote, color, copy, editNote, editSelected, finishDraft, paste, removeSelected, type, writeBelow } from './edit'
 import {
   doubleEmpty, move, pressEmpty, pressHandle, pressNote, pressResize, wheel, zoomBy, zoomFit, zoomReset,
 } from './pointer'
@@ -52,6 +52,7 @@ const table: Table = {
   type: (ctx, event) => type(ctx, event.text),
   color: (ctx, event) => color(ctx, event.color),
   finish: finishDraft,
+  below: writeBelow,
   edit: editSelected,
   enter,
   choose: (ctx, event) => choose(ctx, event.nodeType),

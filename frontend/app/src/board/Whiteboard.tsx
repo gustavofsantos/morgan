@@ -7,10 +7,10 @@ import { ColorBar } from './ColorBar'
 import { visibleNotes } from './content'
 import { DiagramPanels, Frames } from './DiagramPanels'
 import { memberView } from './diagram-state'
-import { NEW_NOTE } from './geometry'
 import { Guides } from './Guides'
+import { BoardHint } from './Hints'
 import { Lines } from './Lines'
-import { NoteView } from './NoteView'
+import { DraftView, NoteView } from './NoteView'
 import { pointer, useHandlers } from './handlers'
 import { useNoteMenu } from '../ui/NoteMenu'
 import type { WhiteboardActor } from './handlers'
@@ -56,9 +56,6 @@ interface Props {
   wide?: boolean
 }
 
-/** A wall with no note, no diagram and no note being written: it shows how to start. */
-const isEmpty = (ctx: WhiteboardContext) => Object.keys(ctx.notes).length === 0 && ctx.diagrams.length === 0 && ctx.draft == null
-
 export function Whiteboard({ actor, agentNotes = NONE, taskboards = NO_BOARDS, onSend, addenda, onCopy, wide }: Props) {
   const { onContextMenu, menu } = useNoteMenu(onCopy)
   const ctx = useSelector(actor, (state) => state.context)
@@ -66,7 +63,6 @@ export function Whiteboard({ actor, agentNotes = NONE, taskboards = NO_BOARDS, o
   const { camera, draft, gesture } = ctx
   const bar = barFor(ctx)
   const send = actor.send
-  const empty = isEmpty(ctx)
   const cursor = gesture?.kind === 'pan' ? 'panning' : spaceCursor(ctx.space)
   return (
     <div ref={viewport} className={`board ${cursor}`} {...pointer(actor)} onContextMenu={onContextMenu} style={{
@@ -82,8 +78,7 @@ export function Whiteboard({ actor, agentNotes = NONE, taskboards = NO_BOARDS, o
             pulse={ctx.pulse === note.id} member={memberView(note, ctx.diagrams)} addenda={addenda} />
         ))}
         {draft?.id === null ? (
-          <NoteView draft selected note={{ id: 'draft', text: '', color: draft.color, x: draft.x, y: draft.y, ...NEW_NOTE }}
-            editing={draft.text} measure={measure} onType={onType} onFinish={onFinish} />
+          <DraftView draft={draft} measure={measure} onType={onType} onFinish={onFinish} />
         ) : null}
         <Guides notes={ctx.notes} heights={ctx.heights} gesture={gesture} />
       </div>
@@ -96,10 +91,12 @@ export function Whiteboard({ actor, agentNotes = NONE, taskboards = NO_BOARDS, o
             name: bar.member.name, onConnect: () => send({ type: 'connect' }), onLeave: () => send({ type: 'leave' }),
           }} onAddendum={addenda == null ? undefined : () => {
             if (ctx.selected?.kind === 'note') addenda.send({ type: 'startAdd', note: ctx.selected.id })
+          }} onCopyAddress={onCopy == null ? undefined : () => {
+            if (ctx.selected?.kind === 'note') onCopy(ctx.notes[ctx.selected.id]?.address ?? '')
           }} />
       )}
       <DiagramPanels ctx={ctx} send={send} />
-      {empty ? <p className="board-hint">Double-click to write a note.</p> : null}
+      <BoardHint ctx={ctx} />
       <BoardActions zoom={camera.zoom} send={send} wide={wide} />
       {menu}
     </div>

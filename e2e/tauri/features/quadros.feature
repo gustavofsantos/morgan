@@ -12,7 +12,7 @@ Funcionalidade: Quadros no Início
     E eu aperto "Enter"
     Então o título do quadro é "Lançamento da liquidação de verão"
     E o Morgan guarda o whiteboard "Lançamento da liquidação de verão"
-    E a tela mostra "Double-click to write a note."
+    E a tela mostra "Double-click to add a note · N"
 
   Cenário: Criar um taskboard
     Quando eu clico em "New board"

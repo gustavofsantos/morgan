@@ -141,7 +141,7 @@ describe('removing a member (rule 7)', () => {
   it('a loose note still goes at once, with its own notice', () => {
     const looseCtx = context({ notes: { x: loose('x', 40, 500) }, selected: { kind: 'note', id: 'x' } })
     expect(step(looseCtx, { type: 'remove' })).toMatchObject({
-      confirm: null, queue: [{ op: 'archive', uri: 'morgan://note/x', notice: 'Note removed' }],
+      confirm: null, queue: [{ op: 'archive', uri: 'morgan://note/x', notice: 'Deleted 1 note' }],
     })
   })
 

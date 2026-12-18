@@ -29,7 +29,7 @@ export function ColumnMenu({ column, at, send }: Props) {
               <Menu.GroupLabel className="capt">Color</Menu.GroupLabel>
               <Menu.Item className={column.color == null ? 'swatch none on' : 'swatch none'} aria-label="No color"
                 onClick={() => send({ type: 'patchColumn', column: column.id, patch: { color: null } })} />
-              {NOTE_COLORS.filter((color) => color.id !== 'graphite').map((color) => (
+              {NOTE_COLORS.filter((color) => color.id !== 'white').map((color) => (
                 <Menu.Item key={color.id} className={color.id === column.color ? 'swatch on' : 'swatch'} aria-label={color.name}
                   style={{ background: color.fill }}
                   onClick={() => send({ type: 'patchColumn', column: column.id, patch: { color: color.id } })} />

@@ -42,8 +42,8 @@ UI text is English, as in the V3 canvas. The e2e scenarios stay in Portuguese.
 | `warn-border` | `#F1C9B5` | Agent editing outline |
 | `danger` | `#B42318` | Errors |
 
-Note colours (seven, in colour-bar order; the last used is the default for the next note). Graphite
-is the light grey the canvas draws on cards; a dark note would need its own text colour everywhere.
+Note colours (seven, in colour-bar order; the last used is the default for the next note). White
+(stored as `graphite` before V3, when it was a light grey) has a faint ring so it reads on the wall.
 
 | Name | Fill | Text |
 | --- | --- | --- |
@@ -53,7 +53,7 @@ is the light grey the canvas draws on cards; a dark note would need its own text
 | `purple` | `#DCCFF8` | `fg` |
 | `blue` | `#CBE2FA` | `fg` |
 | `green` | `#CFEFC4` | `fg` |
-| `graphite` | `#E4E4E0` | `fg` |
+| `white` | `#FFFFFF` | `fg` |
 
 An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 
@@ -95,13 +95,13 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 - **Quadro (whiteboard):** full screen wall under the menu and the top bar. The bar holds the title (click to
   rename), the "Whiteboard" or "Kanban" tag, a blue tag for each project that links the board, "Copy address", "Connect an agent" (whiteboard only) and the
   board's own actions: "+ Diagram" and "+ Note" on a whiteboard; "Important only" and "Card" on a kanban.
-- **Note:** double-click on the empty wall creates one where you clicked; "+ Note" creates one in the
+- **Note:** double-click on the empty wall creates one where you clicked; "+ Note" or the N key creates one in the
   middle of the visible area without covering another. It opens in edit mode with the colour bar above.
-  Width 260 px; it grows with its text up to 320 px high (560 px when it holds a diagram), then scrolls. Dragging the corner resizes it,
+  Width 260 px; it grows with its text up to 320 px high (560 px when it holds a diagram), then scrolls. Dragging any of its four corners resizes it (the opposite corner stays put),
   and each side snaps to the width or height of a note near the screen (nearest first) or to a new note's
   260 × 64 when it comes within 8 screen px; an `accent` measure over the matching sides of both notes
-  shows what it matched. Holding Alt/Option while dragging resizes freely. Esc, ⌘Enter or clicking outside ends editing, and the text is saved then; an empty note
-  disappears. Enter adds a line break. A note with several lines shows its first line in bold and
+  shows what it matched. Holding Alt/Option while dragging resizes freely. Esc or clicking outside ends editing, and the text is saved then; an empty note
+  disappears. ⌘Enter ends it too and opens a new note right below, in the same colour. Enter adds a line break. A note with several lines shows its first line in bold and
   6 px between lines; it keeps that height while it is edited, though the text inside the field is evenly
   spaced. Enter on a selected note edits it; Delete removes it with Undo.
 - **Markdown na nota:** the text is stored plain and drawn as Markdown (CommonMark and GFM): bold, italics,
@@ -142,8 +142,11 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 - **Right-click menu:** a right-click on a note of the whiteboard or a card of the taskboard opens a small
   menu at the pointer with "Copy address" (its `morgan://note/<id>`, toast "Address copied"); anywhere
   else, and in a note being written, the system's own menu shows.
-- **Toast:** a white pill at the bottom, next to the menu when it is open.
-- **Empty whiteboard:** "Double-click to write a note." in the middle of the wall, while the board has no note and no diagram.
+- **Toast:** a dark pill at the bottom, next to the menu when it is open; with Undo it counts the 8 s down.
+- **Hints:** a white 12 px box with a `#E7E7E2` ring, next to what is happening: under the note being written
+  ("Editing the Markdown source in place · Esc to finish · ⌘↵ new note below"), at the corner being dragged
+  (the size in mono, "· snapped · ⌥ to resize freely" while a side snaps), and by a line being drawn.
+- **Empty whiteboard:** a dashed 240 × 120 box, "Double-click to add a note · N", in the middle of the wall, while the board has no note and no diagram.
 - **Diagrama:** a frame of 1.5 px `connector` colour and a white half-transparent fill, drawn under the lines and
   notes. "+ Diagram" in the actions corner opens "New diagram", a floating form centred over the wall: the name
   (empty becomes "Untitled"), the purpose (optional) and one of three templates, Architecture, Flow or Blank,

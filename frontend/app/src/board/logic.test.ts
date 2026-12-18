@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { patchNote, withContent } from './content'
 import { coveredByMenu, pressAt, scrollsNote, wheelDelta } from './dom'
 import { edgePoint, fit, fitAll, freeSpot, noteAt, zoomAt, drawnHeight } from './geometry'
+import { hintFor } from './Hints'
 import { keyDown, keyUp } from './keys'
 import { createMeasurer } from './measure'
 import { reduce } from './reduce'
@@ -68,9 +69,33 @@ describe('geometry', () => {
     expect(fitAll([{ x: 0, y: 0, w: 100, h: 100 }, { x: 0, y: 99_900, w: 100, h: 100 }], viewport).zoom).toBe(0.25)
   })
 
+  it('resizes from any corner, the opposite corner staying put', () => {
+    const start = context({ notes: { a: note('a', { x: 100, y: 100, w: 260, h: 64 }) }, camera: { x: 0, y: 0, zoom: 1 } })
+    const pressed = { ...start, ...reduce(start, { type: 'pressResize', id: 'a', at: { x: 100, y: 100 }, corner: 'nw' }) }
+    const dragged = { ...pressed, ...reduce(pressed, { type: 'move', at: { x: 60, y: 80 }, free: true }) }
+    expect(dragged.notes.a).toMatchObject({ x: 60, y: 80, w: 300, h: 84 })
+    const released = reduce(dragged, { type: 'release', at: { x: 60, y: 80 } })
+    expect(released.queue?.at(-1)).toMatchObject({ op: 'update', patch: { x: 60, y: 80, w: 300, h: 84 } })
+  })
+
   it('fits the notes on a Fit, and keeps the camera', () => {
     const ctx = context({ notes: { a: note('a', { x: 0, y: 0, w: 1680, h: 64 }) }, viewport: { w: 1000, h: 800 } })
     expect(reduce(ctx, { type: 'fit' }).camera?.zoom).toBe(0.5)
+  })
+})
+
+describe('hints', () => {
+  it('shows a line under the note being written, at the corner being resized and by a line being drawn', () => {
+    expect(hintFor(context())).toBeNull()
+    const writing = hintFor(context({ draft: { id: null, text: '', color: 'yellow', x: 100, y: 50 }, camera: { x: 10, y: 0, zoom: 2 } }))
+    expect(writing?.text).toContain('⌘↵ new note below')
+    expect(writing?.at.x).toBe(210)
+    const notes = { a: note('a', { w: 300, h: 132 }) }
+    const resize = { kind: 'resize' as const, id: 'a', from: { x: 0, y: 0 }, origin: { x: 0, y: 0, w: 260, h: 64 }, corner: 'se' as const, targets: [] }
+    expect(hintFor(context({ notes, gesture: { ...resize, snapped: { w: { id: null }, h: null } } }))).toMatchObject({ text: '300 × 132 · snapped · ⌥ to resize freely', mono: true })
+    expect(hintFor(context({ notes, gesture: { ...resize, snapped: { w: null, h: null } } }))?.text).toBe('300 × 132')
+    expect(hintFor(context({ gesture: { kind: 'link', id: 'a', to: { x: 5, y: 5 } } }))?.text).toContain('lines carry no text')
+    expect(hintFor(context({ gesture: { ...resize, id: 'gone', snapped: { w: null, h: null } } }))).toBeNull()
   })
 })
 
@@ -84,6 +109,7 @@ describe('keys and pointer targets', () => {
     expect(k('k', true)).toBeNull()
     expect(k(' ', false, false, true)).toBeNull()
     expect(k('a')).toBeNull()
+    expect(k('n')).toEqual({ type: 'addNote' })
     expect(keyUp({ key: ' ' })).toEqual({ type: 'space', down: false })
     expect(keyUp({ key: 'a' })).toBeNull()
   })
@@ -155,6 +181,18 @@ describe('board reducers', () => {
     const tmp = create.op === 'create' ? create.tmp : ''
     ctx = { ...ctx, ...patchNote({ ...ctx, queue: [{ op: 'line', from: 'x', to: 'y' }, ...ctx.queue] }, tmp, { x: 99 }) }
     expect(ctx.queue.find((write) => write.op === 'create')).toMatchObject({ note: { x: 99 } })
+  })
+
+  it('opens a new note right below on ⌘↵, in the same colour', () => {
+    let ctx = context({ lastColor: 'green' })
+    ctx = step(ctx, { type: 'doubleEmpty', at: { x: 10, y: 20 } })
+    ctx = step(ctx, { type: 'type', text: 'Vaso Alba' })
+    ctx = step(ctx, { type: 'color', color: 'pink' })
+    ctx = step(ctx, { type: 'below' })
+    expect(ctx.queue[0]).toMatchObject({ op: 'create', note: { text: 'Vaso Alba', color: 'pink', y: 20 } })
+    expect(ctx.draft).toMatchObject({ id: null, text: '', color: 'pink', x: 10 })
+    expect(ctx.draft?.y).toBeGreaterThan(20 + 64)
+    expect(reduce(context(), { type: 'below' })).toEqual({})
   })
 
   it('gives a created note its real id, and drops it if the write fails', () => {

@@ -23,7 +23,7 @@ function Bubble({ message, mailbox }: { message: Message; mailbox: string }) {
         <span className="grow"><b>{who}</b><br /><span className="mail-to">{message.author.kind === 'person' ? `to #${mailbox}` : `#${mailbox} · to you`}</span></span>
         <span className="keys">{stamp(message.createdAt)}</span>
       </header>
-      <div className="mail-body"><Markdown text={message.body} color="graphite" heading="" /></div>
+      <div className="mail-body"><Markdown text={message.body} color="white" heading="" /></div>
     </article>
   )
 }

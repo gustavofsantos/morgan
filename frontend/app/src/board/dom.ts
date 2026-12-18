@@ -1,4 +1,4 @@
-import type { Point, WhiteboardEvent } from './types'
+import type { Corner, Point, WhiteboardEvent } from './types'
 
 /** Where people type: the board's own keys and clipboard leave these alone. */
 export function isTyping(target: EventTarget | null): boolean {
@@ -13,10 +13,18 @@ export function ownsPointer(target: Element): boolean {
 
 const idOf = (target: Element, attribute: string) => target.closest(`[${attribute}]`)?.getAttribute(attribute) ?? null
 
+const CORNERS: readonly Corner[] = ['nw', 'ne', 'sw', 'se']
+
+/** The corner a resize handle sits on (its data-corner), south-east by default. */
+function cornerOf(target: Element): Corner {
+  const corner = target.closest('[data-corner]')?.getAttribute('data-corner')
+  return CORNERS.find((each) => each === corner) ?? 'se'
+}
+
 /** What a press on the board means, by what is under it. */
 export function pressAt(target: Element, at: Point, button: number): WhiteboardEvent {
   const resize = idOf(target, 'data-resize')
-  if (resize != null) return { type: 'pressResize', id: resize, at }
+  if (resize != null) return { type: 'pressResize', id: resize, at, corner: cornerOf(target) }
   const handle = idOf(target, 'data-handle')
   if (handle != null) return { type: 'pressHandle', id: handle, at }
   const line = idOf(target, 'data-line')

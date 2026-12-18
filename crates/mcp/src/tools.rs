@@ -35,7 +35,7 @@ pub(crate) fn destructive(tool: Tool) -> Tool {
 
 const PRIORITIES: [&str; 3] = ["low", "normal", "important"];
 const COLORS: [&str; 7] = [
-    "yellow", "orange", "pink", "purple", "blue", "green", "graphite",
+    "yellow", "orange", "pink", "purple", "blue", "green", "white",
 ];
 
 pub fn all() -> Vec<Tool> {

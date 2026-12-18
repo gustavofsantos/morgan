@@ -9,7 +9,7 @@ const PURPOSE_MAX = 300
 const NAME_MAX = 40
 
 /** The colours node types take in turn; the eighth type repeats the first. */
-const PALETTE: NoteColor[] = ['yellow', 'orange', 'pink', 'purple', 'blue', 'green', 'graphite']
+const PALETTE: NoteColor[] = ['yellow', 'orange', 'pink', 'purple', 'blue', 'green', 'white']
 
 /** The colour of the next node type of a notation with `count` types. */
 export function nextColor(count: number): NoteColor {
@@ -26,7 +26,7 @@ const TEMPLATES = new Map<string, { nodes: NodeSpec[]; edges: EdgeSpec[] }>([
       ['serviço', 'blue', 'Processo nosso que roda e responde'],
       ['banco', 'purple', 'Onde os dados ficam guardados'],
       ['fila', 'pink', 'Mensagens esperando quem as consuma'],
-      ['sistema externo', 'graphite', 'Sistema de outra empresa'],
+      ['sistema externo', 'white', 'Sistema de outra empresa'],
     ],
     edges: [
       ['usa', 'fim', 'Pessoa usa uma tela'],

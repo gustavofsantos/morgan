@@ -12,6 +12,7 @@ const PLAIN = new Map<string, WhiteboardEvent>([
   ['F2', { type: 'edit' }],
   ['Escape', { type: 'escape' }],
   ['c', { type: 'connect' }],
+  ['n', { type: 'addNote' }],
   ['ArrowUp', { type: 'arrow', by: -1 }],
   ['ArrowLeft', { type: 'arrow', by: -1 }],
   ['ArrowDown', { type: 'arrow', by: 1 }],

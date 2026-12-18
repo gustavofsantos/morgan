@@ -156,15 +156,24 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 }
 
 .toast {
-  z-index: 9; left: 50%; bottom: 24px; transform: translateX(-50%); border-radius: 999px; height: 48px;
-  padding: 0 8px 0 18px; display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap;
+  z-index: 9; left: 50%; bottom: 24px; transform: translateX(-50%); border-radius: 999px; height: 40px;
+  padding: 0 8px 0 18px; display: flex; align-items: center; gap: 14px; font-size: 13px; white-space: nowrap;
+  background: var(--fg); color: #fff; box-shadow: 0 8px 28px rgba(24, 24, 27, 0.24);
 }
 .sidebar ~ .toast { left: calc(50% + var(--menu-width) / 2); }
 .toast button {
-  border: 0; background: transparent; color: var(--accent-strong); font: inherit; font-weight: 600; padding: 6px 7px;
-  border-radius: 999px; cursor: pointer;
+  border: 0; background: rgba(255, 255, 255, 0.14); color: #fff; font: inherit; font-size: 12.5px; font-weight: 600;
+  padding: 6px 12px; border-radius: 999px; cursor: pointer;
 }
-.toast button:hover { background: var(--surface-active); }
+.toast button:hover { background: rgba(255, 255, 255, 0.24); }
+/* The seconds left to undo, counted down by the browser (8 s, as TOAST_MS): a new notice restarts it. */
+@property --toast-left { syntax: '<integer>'; inherits: false; initial-value: 8; }
+@keyframes toast-countdown { from { --toast-left: 8; } to { --toast-left: 0; } }
+.toast-countdown {
+  font-family: var(--mono); font-size: 11px; color: #a1a1a6; padding-right: 10px;
+  counter-reset: left var(--toast-left); animation: toast-countdown 8s steps(8, end) forwards;
+}
+.toast-countdown::after { content: counter(left) ' s'; }
 .toast.plain { padding-right: 18px; }
 
 .busy-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #C2410C; flex: none; }

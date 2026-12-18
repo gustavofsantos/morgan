@@ -13,7 +13,7 @@ pub const PALETTE: [NoteColor; 7] = [
     NoteColor::Purple,
     NoteColor::Blue,
     NoteColor::Green,
-    NoteColor::Graphite,
+    NoteColor::White,
 ];
 
 /// The colour of the next node type of a notation with `count` types.
@@ -70,7 +70,7 @@ const ARCHITECTURE_NODES: [NodeSpec; 5] = [
     ),
     (
         "sistema externo",
-        NoteColor::Graphite,
+        NoteColor::White,
         "Sistema de outra empresa",
     ),
 ];

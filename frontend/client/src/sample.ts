@@ -25,7 +25,7 @@ const SUMMER: (NoteInit & { key: string })[] = [
   { key: 'banner', text: 'Banner da home\nFoto da coleção de praia, texto curto.', color: 'pink', x: 680, y: 10 },
   { key: 'email', text: 'E-mail para a base de clientes na véspera', color: 'orange', x: 340, y: 160 },
   { key: 'prices', text: 'Revisar preços de 40% e 50%', color: 'purple', x: 0, y: 220 },
-  { key: 'shipping', text: 'Frete grátis acima de R$ 199?', color: 'graphite', x: 680, y: 220 },
+  { key: 'shipping', text: 'Frete grátis acima de R$ 199?', color: 'white', x: 680, y: 220 },
 ]
 
 const RETURNS: NoteInit[] = [

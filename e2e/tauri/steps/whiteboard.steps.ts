@@ -10,7 +10,7 @@ import { settles } from '../support/settles.ts'
 /** The whiteboard: notes written, coloured, moved, resized and linked with the pointer and the keyboard. */
 
 const COLORS: Record<string, string> = {
-  amarelo: 'yellow', laranja: 'orange', rosa: 'pink', roxo: 'purple', azul: 'blue', verde: 'green', grafite: 'graphite',
+  amarelo: 'yellow', laranja: 'orange', rosa: 'pink', roxo: 'purple', azul: 'blue', verde: 'green', branco: 'white',
 }
 
 const mouse = () => browser.action('pointer', { parameters: { pointerType: 'mouse' } })
@@ -38,7 +38,7 @@ When('eu arrasto a nota {string} {int} px para a direita e {int} px para baixo',
 
 When('eu puxo o canto da nota {string} {int} px para a direita', async (title: string, dx: number) => {
   await note(title).moveTo()
-  const corner = note(title).$('.note-resize')
+  const corner = note(title).$('.note-resize.se')
   await corner.waitForDisplayed()
   const from = await pointOf(corner)
   await drag(from, { x: from.x + dx, y: from.y })

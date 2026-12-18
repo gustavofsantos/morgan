@@ -5,6 +5,9 @@ import type {
 
 import type { SnapTarget, Snapped } from './snap'
 
+/** The corner of a note a resize drags: north-west, north-east, south-west or south-east. */
+export type Corner = 'nw' | 'ne' | 'sw' | 'se'
+
 /** Screen = world × zoom + (x, y). */
 export interface Camera { x: number; y: number; zoom: number }
 
@@ -38,7 +41,7 @@ export type Selection = { kind: 'note' | 'line'; id: string } | null
 export type Gesture =
   | { kind: 'move'; id: string; from: Point; origin: Point; moved: boolean }
   /** `targets`: the sizes it can snap to, nearest first; `snapped`: what each side snapped to now. */
-  | { kind: 'resize'; id: string; from: Point; origin: Size; targets: SnapTarget[]; snapped: Snapped }
+  | { kind: 'resize'; id: string; from: Point; origin: Size & Point; corner: Corner; targets: SnapTarget[]; snapped: Snapped }
   | { kind: 'pan'; from: Point; origin: Point }
   | { kind: 'link'; id: string; to: Point }
   /** A frame dragged by its header: `origin` is where the frame stood when the press began. */
@@ -110,7 +113,7 @@ export type WhiteboardEvent =
   | { type: 'doubleEmpty'; at: Point }
   | { type: 'pressNote'; id: string; at: Point }
   | { type: 'doubleNote'; id: string }
-  | { type: 'pressResize'; id: string; at: Point }
+  | { type: 'pressResize'; id: string; at: Point; corner?: Corner }
   | { type: 'pressHandle'; id: string; at: Point }
   | { type: 'pressLine'; id: string }
   /** A press on a frame's header: it moves the frame, with its members. */
@@ -134,6 +137,7 @@ export type WhiteboardEvent =
   | { type: 'zoom'; by: number }
   | { type: 'zoomReset' }
   | { type: 'fit' }
+  | { type: 'below' }
   | { type: 'space'; down: boolean }
   | { type: 'flush' }
   | { type: 'choose'; nodeType: string }

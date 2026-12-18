@@ -51,7 +51,7 @@ const key = (k: string, extra: Partial<KeyboardEventInit> = {}) => fireEvent.key
 describe('Whiteboard: notas', () => {
   it('creates a note with a double click, text and Escape', async () => {
     const { content } = await open()
-    expect(screen.getByText('Double-click to write a note.')).toBeTruthy()
+    expect(screen.getByText('Double-click to add a note · N')).toBeTruthy()
     fireEvent.doubleClick(wall(), { clientX: 300, clientY: 300 })
     const field = screen.getByLabelText('Note text')
     expect(screen.getByRole('button', { name: 'Yellow' }).getAttribute('aria-pressed')).toBe('true')
@@ -76,13 +76,13 @@ describe('Whiteboard: notas', () => {
     fireEvent.doubleClick(noteEl('Política de devoluções'))
     const field = screen.getByLabelText('Note text')
     fireEvent.change(field, { target: { value: 'Política de devoluções\nPrazo de 30 dias' } })
-    fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+    fireEvent.keyDown(field, { key: 'Escape' })
     await waitFor(async () => expect((await content()).notes[0]?.text).toBe('Política de devoluções\nPrazo de 30 dias'))
     expect(screen.getByText('Política de devoluções', { selector: 'b' })).toBeTruthy()
     key('Enter')
     fireEvent.change(screen.getByLabelText('Note text'), { target: { value: '  ' } })
     fireEvent.pointerDown(wall(), { clientX: 5, clientY: 700, button: 0 })
-    expect(await screen.findByText('Note removed')).toBeTruthy()
+    expect(await screen.findByText('Deleted 1 note')).toBeTruthy()
     await waitFor(async () => expect((await content()).notes).toEqual([]))
   })
 
@@ -141,7 +141,7 @@ describe('Whiteboard: notas', () => {
     const { content } = await open([policy])
     click(noteEl('Política de devoluções'))
     key('Delete')
-    expect(await screen.findByText('Note removed')).toBeTruthy()
+    expect(await screen.findByText('Deleted 1 note')).toBeTruthy()
     expect(screen.queryByText('Política de devoluções')).toBeNull()
     await waitFor(async () => expect((await content()).notes).toEqual([]))
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
@@ -151,7 +151,7 @@ describe('Whiteboard: notas', () => {
   it('removes from the colour bar too', async () => {
     const { content } = await open([policy])
     click(noteEl('Política de devoluções'))
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await waitFor(async () => expect((await content()).notes).toEqual([]))
   })
 

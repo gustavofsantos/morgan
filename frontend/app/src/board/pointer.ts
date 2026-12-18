@@ -46,7 +46,9 @@ export function pressResize(ctx: Ctx, event: Of<'pressResize'>): Change {
   const targets = snapTargets(event.id, visibleNotes(ctx), ctx.heights)
   return {
     selected: { kind: 'note', id: event.id },
-    gesture: { kind: 'resize', id: event.id, from: event.at, origin: { w: note.w, h }, targets, snapped: UNSNAPPED },
+    gesture: {
+      kind: 'resize', id: event.id, from: event.at, origin: { x: note.x, y: note.y, w: note.w, h }, corner: event.corner ?? 'se', targets, snapped: UNSNAPPED,
+    },
   }
 }
 
@@ -81,15 +83,19 @@ export function move(ctx: Ctx, event: Of<'move'>): Change {
 type Resizing = Extract<Gesture, { kind: 'resize' }>
 
 /**
- * Follows the corner; each side snaps to the size of a note nearby (or of a new note) when it comes
- * within a few screen pixels of it, unless `free`.
+ * Follows the corner, the opposite corner staying put; each side snaps to the size of a note nearby (or
+ * of a new note) when it comes within a few screen pixels of it, unless `free`.
  */
 function resize(ctx: Ctx, gesture: Resizing, { d, free }: { d: Point; free: boolean }): Change {
   const note = ctx.notes[gesture.id]
-  const wanted = { w: Math.max(MIN_NOTE.w, gesture.origin.w + d.x), h: Math.max(MIN_NOTE.h, gesture.origin.h + d.y) }
+  const { origin, corner } = gesture
+  const east = corner.endsWith('e') ? 1 : -1
+  const south = corner.startsWith('s') ? 1 : -1
+  const wanted = { w: Math.max(MIN_NOTE.w, origin.w + east * d.x), h: Math.max(MIN_NOTE.h, origin.h + south * d.y) }
   const { size, snapped } = free ? { size: wanted, snapped: UNSNAPPED } : snapSize(wanted, gesture.targets, SNAP_PX / ctx.camera.zoom)
+  const at = { x: east > 0 ? origin.x : origin.x + origin.w - size.w, y: south > 0 ? origin.y : origin.y + origin.h - size.h }
   return {
-    notes: { ...ctx.notes, [note.id]: { ...note, ...size } },
+    notes: { ...ctx.notes, [note.id]: { ...note, ...size, ...at } },
     heights: { ...ctx.heights, [note.id]: size.h },
     gesture: { ...gesture, snapped },
   }
@@ -103,8 +109,11 @@ export function release(ctx: Ctx, event: Of<'release'>): Change {
   const note = ctx.notes[gesture.id]
   if (note == null) return base
   if (gesture.kind === 'resize') {
-    const same = note.w === gesture.origin.w && note.h === gesture.origin.h
-    return same ? base : { ...base, ...patchNote(ctx, note.id, { w: note.w, h: note.h }) }
+    const { origin } = gesture
+    const same = note.w === origin.w && note.h === origin.h
+    if (same) return base
+    const moved = note.x === origin.x && note.y === origin.y ? {} : { x: note.x, y: note.y }
+    return { ...base, ...patchNote(ctx, note.id, { w: note.w, h: note.h, ...moved }) }
   }
   if (!gesture.moved) return base
   const z = note.z < topZ(ctx) ? { z: topZ(ctx) + 1 } : {}

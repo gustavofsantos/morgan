@@ -52,11 +52,11 @@ describe('New diagram', () => {
 
   it('a diagram on the wall takes away the hint of an empty whiteboard', async () => {
     const { diagrams } = await open()
-    expect(screen.getByText('Double-click to write a note.')).toBeTruthy()
+    expect(screen.getByText('Double-click to add a note · N')).toBeTruthy()
     await create('Fluxo de devoluções e trocas')
     await waitFor(async () => expect(await diagrams()).toHaveLength(1))
     await screen.findByRole('region', { name: 'Diagram Fluxo de devoluções e trocas' })
-    expect(screen.queryByText('Double-click to write a note.')).toBeNull()
+    expect(screen.queryByText('Double-click to add a note · N')).toBeNull()
   })
 
   it('an empty name makes a diagram called Untitled', async () => {

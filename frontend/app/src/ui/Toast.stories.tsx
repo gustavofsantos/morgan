@@ -18,7 +18,7 @@ type Story = StoryObj<typeof meta>
 export const Simples: Story = {}
 
 /** Something was removed: Desfazer for 8 seconds. */
-export const ComDesfazer: Story = { name: 'Com Desfazer', args: { toast: { text: 'Note removed', changes: ['c1'] } } }
+export const ComDesfazer: Story = { name: 'Com Desfazer', args: { toast: { text: 'Deleted 1 note', changes: ['c1'] } } }
 
 /** A note sent to a taskboard: Desfazer and the way back to the whiteboard. */
 export const NotaEnviada: Story = {

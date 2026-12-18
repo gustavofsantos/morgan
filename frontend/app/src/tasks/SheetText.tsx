@@ -33,7 +33,7 @@ export function SheetText({ text, refs }: Props) {
         <div className="sheet-body sheet-drawn" role="button" tabIndex={0} aria-label="Edit the description"
           onClick={(event) => { if (onText(event)) setWriting(true) }}
           onKeyDown={(event) => { if (event.key === 'Enter' && onText(event)) setWriting(true) }}>
-          <Markdown text={body} color="graphite" heading={title} />
+          <Markdown text={body} color="white" heading={title} />
         </div>
       )}
     </div>

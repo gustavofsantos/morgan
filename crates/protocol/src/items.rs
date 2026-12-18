@@ -94,7 +94,9 @@ pub enum NoteColor {
     Purple,
     Blue,
     Green,
-    Graphite,
+    /// White; stored as "graphite" before V3, when it was a light grey.
+    #[serde(alias = "graphite")]
+    White,
 }
 
 /// An agent's work on a board: from the moment it gets a write token of the board until it gives it

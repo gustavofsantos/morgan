@@ -1,6 +1,6 @@
 import type { Board, NoteColor } from '@morgan/protocol'
 
-import { CaretDownIcon, StackIcon, PlusIcon, TaskboardIcon } from '../ui/icons'
+import { CaretDownIcon, LinkIcon, PlusIcon, StackIcon, TaskboardIcon, TrashIcon } from '../ui/icons'
 import { NOTE_COLORS } from './colors'
 import type { Camera, Size } from './types'
 
@@ -20,10 +20,12 @@ interface Props {
   viewport: Size
   /** Opens a strip under the note to write an addendum; absent where the board has no addenda. */
   onAddendum?: () => void
+  /** Copies the note's address. */
+  onCopyAddress?: () => void
 }
 
 /** About how wide the bar is: it is kept inside the viewport, so a note at the right edge still shows it. */
-const BAR_WIDTH = { plain: 680, member: 1000 }
+const BAR_WIDTH = { plain: 760, member: 1000 }
 
 /** Keeps the note's text field focused while a swatch is clicked. */
 const keepFocus = (event: React.MouseEvent) => event.preventDefault()
@@ -44,7 +46,7 @@ function SendMenu({ taskboards, onSend }: Pick<Props, 'taskboards' | 'onSend'>) 
   )
 }
 
-/** The white pill above the selected note: seven colours, Adicionar adendo, Enviar para taskboard and Remover. A member shows its type and its own buttons. */
+/** The white pill above the selected note: seven colours, Add addendum, Copy address, Send to kanban and Delete. A member shows its type and its own buttons. */
 export function ColorBar(props: Props) {
   const { at, camera, current, canRemove, onColor, onRemove, member, viewport } = props
   const width = member == null ? BAR_WIDTH.plain : BAR_WIDTH.member
@@ -71,8 +73,12 @@ export function ColorBar(props: Props) {
           {props.onAddendum == null ? null : (
             <button type="button" className="bar-addendum" onMouseDown={keepFocus} onClick={props.onAddendum}><StackIcon />Add addendum</button>
           )}
+          {props.onCopyAddress == null ? null : (
+            <button type="button" className="bar-addendum" onMouseDown={keepFocus} onClick={props.onCopyAddress}><LinkIcon />Copy address</button>
+          )}
           <SendMenu taskboards={props.taskboards} onSend={props.onSend} />
-          <button type="button" className="bar-remove" onMouseDown={keepFocus} onClick={onRemove}>Remove</button>
+          <span className="bar-divider" />
+          <button type="button" className="bar-remove" aria-label="Delete" title="Delete (⌫)" onMouseDown={keepFocus} onClick={onRemove}><TrashIcon /></button>
         </>
       ) : null}
     </div>

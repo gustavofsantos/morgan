@@ -6,10 +6,10 @@ import type { AddendaActor } from '../addenda/machine'
 import { GROW_DIAGRAM, hasDiagram } from '../markdown/rules'
 import { Inline, InlineTitle } from '../markdown/Inline'
 import { Markdown } from '../markdown/Markdown'
-import { ResizeIcon } from '../ui/icons'
 import { fillOf } from './colors'
 import type { MemberView } from './diagram-state'
-import { GROW_MAX } from './geometry'
+import { GROW_MAX, NEW_NOTE } from './geometry'
+import type { Draft } from './types'
 
 export interface NoteProps {
   note: Pick<Note, 'id' | 'text' | 'color' | 'x' | 'y' | 'w' | 'h'> & Partial<Pick<Note, 'addenda'>>
@@ -28,7 +28,8 @@ export interface NoteProps {
   addenda?: AddendaActor
   measure: (element: HTMLElement | null) => (() => void) | undefined
   onType: (text: string) => void
-  onFinish: () => void
+  /** Ends writing; `below` opens a new note under this one (⌘↵). */
+  onFinish: (below?: boolean) => void
 }
 
 /** The text as it is typed: the first line bold, as it shows once written; used only to size the editor. */
@@ -80,9 +81,10 @@ function Editor({ text, note, onType, onFinish }: EditorProps) {
         onFocus={(event) => event.currentTarget.setSelectionRange(text.length, text.length)}
         onChange={(event) => onType(event.currentTarget.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
+          const below = event.key === 'Enter' && (event.metaKey || event.ctrlKey)
+          if (event.key === 'Escape' || below) {
             event.preventDefault()
-            onFinish()
+            onFinish(below)
           }
         }}
       />
@@ -100,7 +102,12 @@ function Handles({ id }: { id: string }) {
   )
 }
 
-const Resize = ({ id }: { id: string }) => <span className="note-resize" data-resize={id} title="Resize"><ResizeIcon /></span>
+/** Square handles on the four corners; south-east first, the one most people reach for. */
+const CORNERS = ['se', 'sw', 'ne', 'nw'] as const
+
+function Resize({ id }: { id: string }) {
+  return CORNERS.map((corner) => <span key={corner} className={`note-resize ${corner}`} data-resize={id} data-corner={corner} title="Resize" />)
+}
 
 const AgentBadge = () => <span className="agent-badge"><i aria-hidden="true" />Agent editing</span>
 
@@ -163,3 +170,13 @@ export const NoteView = memo(NoteBox, (before, after) =>
   same(before.note, after.note) && before.selected === after.selected && before.editing === after.editing
   && before.agent === after.agent && before.pulse === after.pulse && sameMember(before.member, after.member) && before.addenda === after.addenda
   && before.measure === after.measure && before.onType === after.onType && before.onFinish === after.onFinish)
+
+type Writing = Pick<NoteProps, 'measure' | 'onType' | 'onFinish'>
+
+/** A new note being written, not stored yet: the new-note size, at the draft's place. */
+export function DraftView({ draft, ...props }: Writing & { draft: Draft }) {
+  return (
+    <NoteView draft selected note={{ id: 'draft', text: '', color: draft.color, x: draft.x, y: draft.y, ...NEW_NOTE }}
+      editing={draft.text} {...props} />
+  )
+}

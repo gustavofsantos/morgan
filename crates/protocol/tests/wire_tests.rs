@@ -166,3 +166,10 @@ fn patches_keep_absent_fields_absent_when_sent_on() {
     let again: EdgePatch = serde_json::from_value(serde_json::to_value(&edge).unwrap()).unwrap();
     assert_eq!(again.label, None);
 }
+
+#[test]
+fn a_note_stored_as_graphite_reads_as_white() {
+    let old: morgan_protocol::NoteColor = serde_json::from_str("\"graphite\"").unwrap();
+    assert_eq!(old, morgan_protocol::NoteColor::White);
+    assert_eq!(serde_json::to_string(&old).unwrap(), "\"white\"");
+}

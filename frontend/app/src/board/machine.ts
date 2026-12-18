@@ -103,6 +103,7 @@ export const whiteboardMachine = setup({
         type: { actions: 'reduce' },
         color: { actions: 'reduce' },
         finish: { actions: 'reduce' },
+        below: { actions: 'reduce' },
         edit: { actions: 'reduce' },
         remove: { actions: 'reduce' },
         confirmRemove: { actions: 'reduce' },

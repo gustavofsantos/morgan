@@ -2,7 +2,7 @@ import type { Note, NoteColor, NotePatch } from '@morgan/protocol'
 
 import type { Change } from './content'
 import { archive, enqueueAll, patchNote, topZ } from './content'
-import { NEW_NOTE, freeSpot, toWorld } from './geometry'
+import { GAP, NEW_NOTE, drawnHeight, freeSpot, toWorld } from './geometry'
 import type { Enter, Point, WhiteboardContext, Write } from './types'
 
 type Ctx = WhiteboardContext
@@ -42,12 +42,29 @@ export function finishDraft(ctx: Ctx): Change {
   }
   const note = ctx.notes[draft.id]
   if (note == null) return done
-  if (text === '') return { ...done, ...archive(ctx, note.address, 'Note removed') }
+  if (text === '') return { ...done, ...archive(ctx, note.address, 'Deleted 1 note') }
   const patch: NotePatch = {}
   if (text !== note.text) patch.text = text
   if (draft.color !== note.color) patch.color = draft.color
   if (Object.keys(patch).length === 0) return { ...done, selected: { kind: 'note', id: note.id } }
   return { ...done, selected: { kind: 'note', id: note.id }, ...patchNote(ctx, note.id, patch) }
+}
+
+/** How tall the note being written is drawn now. */
+export function draftHeight(ctx: Ctx): number {
+  const { draft } = ctx
+  if (draft == null) return 0
+  const stored = draft.id == null ? undefined : ctx.notes[draft.id]
+  return ctx.heights[draft.id ?? ''] ?? drawnHeight({ text: draft.text, w: stored?.w ?? NEW_NOTE.w, h: stored?.h ?? NEW_NOTE.h })
+}
+
+/** ⌘↵ while writing: ends this note and opens a new one right below it, in the same colour. */
+export function writeBelow(ctx: Ctx): Change {
+  const { draft } = ctx
+  if (draft == null) return {}
+  const tall = draftHeight(ctx)
+  const done = finishDraft(ctx)
+  return { ...done, ...startDraft({ ...ctx, ...done, lastColor: draft.color }, { x: draft.x, y: draft.y + tall + GAP }) }
 }
 
 /** Shows a new note at once under a temporary id and queues its creation; a member also joins its frame. */
@@ -88,7 +105,7 @@ export function removeSelected(ctx: Ctx): Change {
   if (selected == null || ctx.draft != null) return {}
   if (selected.kind === 'line') return archive(ctx, `morgan://line/${selected.id}`, null)
   const note = ctx.notes[selected.id]
-  return note == null ? {} : archive(ctx, note.address, 'Note removed')
+  return note == null ? {} : archive(ctx, note.address, 'Deleted 1 note')
 }
 
 function middle(ctx: Ctx): Point {

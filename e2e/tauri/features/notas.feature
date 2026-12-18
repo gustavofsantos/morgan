@@ -8,7 +8,7 @@ Funcionalidade: Escrever notas no whiteboard
     E que eu abri o quadro "Lançamento da liquidação de verão"
 
   Cenário: Um quadro vazio diz como começar
-    Então a tela mostra "Double-click to write a note."
+    Então a tela mostra "Double-click to add a note · N"
 
   Cenário: Escrever uma nota com um clique duplo na parede
     Quando eu clico duas vezes na parede, 0 px abaixo do meio
@@ -23,17 +23,26 @@ Funcionalidade: Escrever notas no whiteboard
       Faixa com 40% de desconto
       """
 
-  Cenário: Escrever uma nota pelo "+ Note"
+  Cenário: Escrever uma nota pelo "+ Note" e outra logo abaixo com ⌘Enter
     Quando eu clico em "+ Note"
-    E eu escrevo "Cupom para a lista de e-mails"
+    Então a tela mostra "Editing the Markdown source in place · Esc to finish · ⌘↵ new note below"
+    Quando eu escrevo "Cupom para a lista de e-mails"
     E eu aperto "⌘Enter"
-    Então o Morgan guarda as notas "Cupom para a lista de e-mails"
+    E eu escrevo "Frete grátis acima de R$ 199"
+    E eu aperto "Esc"
+    Então o Morgan guarda as notas "Cupom para a lista de e-mails, Frete grátis acima de R$ 199"
+
+  Cenário: Escrever uma nota pela tecla N
+    Quando eu aperto "N"
+    E eu escrevo "Vitrine de inverno"
+    E eu aperto "Esc"
+    Então o Morgan guarda as notas "Vitrine de inverno"
 
   Cenário: Uma nota que fica vazia some
     Quando eu clico duas vezes na parede, 0 px abaixo do meio
     E eu aperto "Esc"
     Então o Morgan não guarda nenhuma nota
-    E a tela mostra "Double-click to write a note."
+    E a tela mostra "Double-click to add a note · N"
 
   Cenário: Mudar a cor de uma nota
     Dado o whiteboard "Ideias da vitrine" com as notas:
@@ -53,7 +62,7 @@ Funcionalidade: Escrever notas no whiteboard
     Quando eu seleciono a nota "Política de devoluções"
     E eu aperto "Delete"
     Então o quadro não mostra a nota "Política de devoluções"
-    E aparece o aviso "Note removed"
+    E aparece o aviso "Deleted 1 note"
     E o Morgan guarda as notas "Prazo de reembolso"
     Quando eu desfaço pelo aviso
     Então o quadro mostra a nota "Política de devoluções"
@@ -65,7 +74,7 @@ Funcionalidade: Escrever notas no whiteboard
       | Política de devoluções |
     E que eu abri o quadro "Ideias da vitrine"
     Quando eu seleciono a nota "Política de devoluções"
-    E eu clico em "Remove"
+    E eu clico em "Delete"
     Então o quadro não mostra a nota "Política de devoluções"
     Quando eu aperto "⌘Z"
     Então o quadro mostra a nota "Política de devoluções"

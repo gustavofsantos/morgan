@@ -25,7 +25,7 @@ export function useHandlers(actor: WhiteboardActor) {
     }
   }, [actor, measurer])
   const onType = useCallback((text: string) => actor.send({ type: 'type', text }), [actor])
-  const onFinish = useCallback(() => actor.send({ type: 'finish' }), [actor])
+  const onFinish = useCallback((below?: boolean) => actor.send({ type: below === true ? 'below' : 'finish' }), [actor])
   return { measure: measurer.note, viewport, onType, onFinish }
 }
 
