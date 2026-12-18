@@ -1,4 +1,4 @@
-import type { Board, Command, Diagram, Line, Note, NoteInit, Written } from '@morgan/protocol'
+import type { Board, Command, Diagram, Line, Note, NoteInit, Priority, Written } from '@morgan/protocol'
 
 import type { MemoryClient } from './memory'
 import { createMemoryClient } from './memory'
@@ -39,6 +39,14 @@ const CARDS: Record<string, string[]> = {
   doing: ['Fotos da coleção de praia\nEstúdio na terça, modelos confirmadas.', 'Texto das páginas de produto'],
   done: ['Definir datas da liquidação'],
   later: ['Pesquisa de satisfação', 'Vitrine da loja física', 'Parceria com influenciadoras', 'Liquidação de inverno'],
+}
+
+/** The cards that are not of normal priority. */
+const PRIORITY: Record<string, Priority> = {
+  'Texto das páginas de produto': 'important',
+  'Cupom para quem comprou no inverno': 'important',
+  'Pesquisa de satisfação': 'low',
+  'Liquidação de inverno': 'low',
 }
 
 /** The addenda of "Política de devoluções": three authors, one link. */
@@ -96,7 +104,7 @@ async function returnsFlow(client: MemoryClient, returns: Board): Promise<void> 
 async function fillTasks(client: MemoryClient, tasks: Board): Promise<void> {
   await run(client, { cmd: 'addColumn', args: { board: tasks.id, name: 'Later', index: null } })
   for (const [column, texts] of Object.entries(CARDS)) {
-    for (const text of texts.toReversed()) await note(client, tasks.id, { text, x: 0, y: 0, column })
+    for (const text of texts.toReversed()) await note(client, tasks.id, { text, x: 0, y: 0, column, priority: PRIORITY[text] ?? null })
   }
 }
 

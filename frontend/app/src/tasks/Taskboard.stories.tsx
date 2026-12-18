@@ -33,8 +33,8 @@ interface Args {
 }
 
 const meta = {
-  title: 'Taskboard/Taskboard',
-  parameters: { docs: { description: { component: 'The taskboard with its real machine over the sample shop: Talvez, Fazendo, Feito and Depois. What it asks of the app shows in Actions.' } } },
+  title: 'Kanban/Kanban',
+  parameters: { docs: { description: { component: 'The kanban with its real machine over the sample shop: its columns, Add column, the Important only filter and + Card. What it asks of the app shows in Actions.' } } },
   decorators: [staged(640)],
   args: { empty: false, sidebar: false, agent: false },
   render: ({ empty, agent, sidebar }, context) => {
@@ -48,39 +48,47 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** Cards in every column, Depois folded. */
-export const ComCartoes: Story = { name: 'Com cartões' }
+/** Cards in every column. */
+export const WithCards: Story = { name: 'With cards' }
 
-/** Nothing yet: "Escreva o primeiro cartão" in Talvez. */
-export const Vazio: Story = { args: { empty: true } }
+/** Nothing yet. */
+export const Empty: Story = { args: { empty: true } }
 
 /** With the menu open, the columns start after it. */
-export const ComMenu: Story = { name: 'Com menu', args: { sidebar: true } }
+export const WithMenu: Story = { name: 'With menu', args: { sidebar: true } }
 
 /** Cards an agent is writing. */
-export const AgenteEditando: Story = { name: 'Agente editando', args: { agent: true } }
+export const AgentEditing: Story = { name: 'Agent editing', args: { agent: true } }
 
-/** "+ Cartão" opens the composer at the top of Talvez. */
-export const NovoCartao: Story = {
-  name: 'Novo cartão',
+/** "+ Card" opens the composer at the top of Maybe. */
+export const NewCard: Story = {
+  name: 'New card',
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: '+ Cartão' }))
-    await within(canvasElement).findByLabelText('Novo cartão')
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Card' }))
+    await within(canvasElement).findByLabelText('New card')
   },
 }
 
 /** A click opens the card over the board. */
-export const CartaoAberto: Story = {
-  name: 'Cartão aberto',
+export const OpenCard: Story = {
+  name: 'Open card',
   play: async ({ canvasElement }) => {
     await userEvent.click(await within(canvasElement).findByText('Definir datas da liquidação'))
-    await within(canvasElement).findByRole('dialog', { name: 'Cartão' })
+    await within(canvasElement).findByRole('dialog', { name: 'Card' })
+  },
+}
+
+/** A column's menu: rename, colour, fold, limit, move and delete. */
+export const ColumnMenu: Story = {
+  name: 'Column menu',
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Doing menu' }))
   },
 }
 
 /** The card sent from the summer board has an addendum: a sheet under it; open, the stack pushes the cards below. */
-export const CartaoComAdendos: Story = {
-  name: 'Cartão com adendos',
+export const CardWithAddenda: Story = {
+  name: 'Card with addenda',
   play: async ({ canvasElement }) => {
     const card = (await within(canvasElement).findByText('Avisar o atendimento sobre as trocas')).closest('.task-wrap') as HTMLElement
     await userEvent.click(card.querySelector('.addenda-sheets') as HTMLElement)

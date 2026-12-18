@@ -1,6 +1,7 @@
-import type { Note } from '@morgan/protocol'
+import type { Note, NotePatch } from '@morgan/protocol'
 
 import { dropIndex, orderAt, shown } from './cards'
+import { COLUMN_HANDLERS, firstColumn } from './columns'
 import type { CardWrite, TaskboardContext, TaskboardEvent } from './types'
 
 type Ctx = TaskboardContext
@@ -26,7 +27,7 @@ const openStill = (open: string | null, notes: Record<string, Note>) => (open !=
 function save(ctx: Ctx, { text, more }: Extract<TaskboardEvent, { type: 'save' }>): Change {
   if (ctx.composing == null) return {}
   if (text.trim() === '') return { composing: null }
-  const write: CardWrite = { op: 'create', column: ctx.composing, text, color: ctx.draftColor }
+  const write: CardWrite = { op: 'create', column: ctx.composing, text, priority: ctx.draftPriority }
   return { composing: more === true ? ctx.composing : null, chained: more === true, ...queued(ctx, write) }
 }
 
@@ -38,7 +39,7 @@ function closeCard(ctx: Ctx, text: string): Change {
   return { open: null, ...edit(ctx, card.id, { text }) }
 }
 
-function edit(ctx: Ctx, id: string, patch: { text?: string; color?: Note['color'] }): Change {
+function edit(ctx: Ctx, id: string, patch: NotePatch): Change {
   return {
     pending: { ...ctx.pending, [id]: { ...ctx.pending[id], ...patch } },
     ...queued(ctx, { op: 'update', id, patch }),
@@ -72,34 +73,28 @@ function remove(ctx: Ctx): Change {
   return { open: null, pending: { ...ctx.pending, [ctx.open]: null }, ...queued(ctx, { op: 'archive', id: ctx.open }) }
 }
 
-function rename(ctx: Ctx, name: string): Change {
-  const column = ctx.board?.columns.find((known) => known.id === ctx.naming)
-  if (column == null || name.trim() === '' || name.trim() === column.name) return { naming: null }
-  const columns = (ctx.board?.columns ?? []).map((known) => (known.id === column.id ? { ...known, name: name.trim() } : known))
-  return {
-    naming: null,
-    board: ctx.board == null ? null : { ...ctx.board, columns },
-    ...queued(ctx, { op: 'rename', column: column.id, name: name.trim() }),
-  }
-}
+/** Something is open or being written, so a key is not a command. */
+const busy = (ctx: Ctx) => ctx.open != null || ctx.composing != null || ctx.removing != null || ctx.naming != null || ctx.limiting != null || ctx.adding
 
 type Handlers = { [K in TaskboardEvent['type']]: (ctx: Ctx, event: Extract<TaskboardEvent, { type: K }>) => Change }
 
 const HANDLERS: Handlers = {
   content,
-  compose: (ctx, event) => ({ composing: event.column ?? ctx.board?.columns[0]?.id ?? null, open: null, chained: false }),
+  compose: (ctx, event) => ({ composing: event.column ?? firstColumn(ctx.board?.columns ?? []), open: null, chained: false }),
+  newCardKey: (ctx) => (busy(ctx) ? {} : HANDLERS.compose(ctx, { type: 'compose' })),
   save,
-  composeColor: (_ctx, event) => ({ draftColor: event.color }),
+  composePriority: (_ctx, event) => ({ draftPriority: event.priority }),
   cancelCompose: () => ({ composing: null }),
   openCard: (_ctx, event) => ({ open: event.id, composing: null }),
   closeCard: (ctx, event) => closeCard(ctx, event.text),
-  color: (ctx, event) => (ctx.open == null ? {} : edit(ctx, ctx.open, { color: event.color })),
+  priority: (ctx, event) => {
+    const id = event.id ?? ctx.open
+    return id == null ? {} : edit(ctx, id, { priority: event.priority })
+  },
   moveTo,
   remove,
-  nameColumn: (_ctx, event) => ({ naming: event.column }),
-  rename: (ctx, event) => rename(ctx, event.name),
-  cancelName: () => ({ naming: null }),
-  toggleLater: (ctx) => ({ unfolded: !ctx.unfolded }),
+  ...COLUMN_HANDLERS,
+  toggleImportant: (ctx) => ({ importantOnly: !ctx.importantOnly }),
   drag: (_ctx, event) => ({ dragging: event.id, over: null, offset: { x: 0, y: 0 } }),
   dragOver: (ctx, event) => (ctx.dragging == null ? {} : { over: event.over, offset: event.offset }),
   drop,

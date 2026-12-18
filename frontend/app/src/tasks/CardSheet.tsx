@@ -3,9 +3,11 @@ import { useRef } from 'react'
 
 import { Addenda } from '../addenda/Addenda'
 import type { AddendaActor } from '../addenda/machine'
-import { fillOf, NOTE_COLORS } from '../board/colors'
+import { CloseIcon, LinkIcon, TrashIcon } from '../ui/icons'
 import { Select } from '../ui/Select'
 import { written } from './cards'
+import { lifeLine } from './life'
+import { PriorityPicker } from './Priority'
 import { SheetText } from './SheetText'
 import type { TaskboardEvent } from './types'
 
@@ -14,45 +16,49 @@ interface Props {
   board: Board
   /** The title of the whiteboard the card came from, if it still exists. */
   origin: string | null
+  now?: number
   send: (event: TaskboardEvent) => void
   onOrigin: (board: string) => void
+  onCopy?: (address: string) => void
   /** The card's addenda show open under its text. */
   addenda?: AddendaActor
 }
 
-/** An open card: the whole note, floating over the dimmed board. Only text, colour and column. */
-export function CardSheet({ card, board, origin, send, onOrigin, addenda }: Props) {
+/** An open card, over the dimmed board: its column, priority and lifetime, then its title and description. */
+export function CardSheet({ card, board, origin, now, send, onOrigin, onCopy, addenda }: Props) {
   const refs = { title: useRef<HTMLTextAreaElement>(null), body: useRef<HTMLTextAreaElement>(null) }
   const close = () => send({ type: 'closeCard', text: written(refs, card.text) })
+  const address = `morgan://note/${card.id}`
+  const column = board.columns.find((known) => known.id === card.column)?.name ?? ''
   return (
     <>
-      <button type="button" className="scrim" aria-label="Fechar o cartão" onClick={close} />
-      <div className="sheet" role="dialog" aria-label="Cartão"
-        onKeyDown={(event) => { if (event.key === 'Escape') close() }}>
-        <div className="sheet-note" style={{ background: fillOf(card.color) }}>
-          <SheetText text={card.text} color={card.color} refs={refs} />
+      <button type="button" className="scrim" aria-label="Close the card" onClick={close} />
+      <div className="sheet" role="dialog" aria-label="Card" onKeyDown={(event) => { if (event.key === 'Escape') close() }}>
+        <div className="sheet-top">
+          <span className="sheet-address">{address}</span>
+          {onCopy == null ? null : <button type="button" className="quiet small" onClick={() => onCopy(address)}><LinkIcon />Copy address</button>}
+          <span className="grow" />
+          <button type="button" className="icon-button small" aria-label="Close" onClick={close}><CloseIcon /></button>
+        </div>
+        <div className="sheet-props">
+          <span className="capt">Column</span>
+          <Select label="Column" value={card.column ?? ''} options={board.columns.map((known) => ({ id: known.id, label: known.name }))}
+            onChange={(next) => send({ type: 'moveTo', id: card.id, column: next, index: 0 })} />
+          <span className="capt">Priority</span>
+          <PriorityPicker value={card.priority} onChange={(priority) => send({ type: 'priority', priority })} />
+          <span className="sheet-life">{lifeLine(card, column, now)}</span>
+        </div>
+        <div className="sheet-note">
+          <SheetText text={card.text} refs={refs} />
           {origin != null && card.originBoardId != null ? (
-            <button type="button" className="sheet-origin" onClick={() => onOrigin(card.originBoardId ?? '')}>
-              Veio de {origin}
-            </button>
+            <button type="button" className="sheet-origin" onClick={() => onOrigin(card.originBoardId ?? '')}>Came from {origin}</button>
           ) : null}
         </div>
         {addenda == null ? null : <div className="sheet-addenda"><Addenda note={card} actor={addenda} fixed /></div>}
         <div className="sheet-bar">
-          <div className="sheet-column">
-            <span>Coluna</span>
-            <Select label="Coluna" value={card.column ?? ''}
-              options={board.columns.map((column) => ({ id: column.id, label: column.name }))}
-              onChange={(column) => send({ type: 'moveTo', id: card.id, column, index: 0 })} />
-          </div>
-          <span className="bar-divider" />
-          {NOTE_COLORS.map((color) => (
-            <button key={color.id} type="button" className={color.id === card.color ? 'swatch on' : 'swatch'}
-              aria-label={color.name} aria-pressed={color.id === card.color} style={{ background: color.fill }}
-              onClick={() => send({ type: 'color', color: color.id })} />
-          ))}
+          <span className="capt">Esc close</span>
           <span className="grow" />
-          <button type="button" className="bar-remove" onClick={() => send({ type: 'remove' })}>Excluir</button>
+          <button type="button" className="bar-remove" onClick={() => send({ type: 'remove' })}><TrashIcon />Delete card</button>
         </div>
       </div>
     </>

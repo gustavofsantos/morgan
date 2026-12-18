@@ -49,7 +49,7 @@ export const Whiteboard: Story = {
   play: async ({ canvasElement }) => { await within(canvasElement).findByText('Confirmar estoque das bermudas') },
 }
 
-/** A taskboard with cards in every column, Depois folded, and a card sent from a whiteboard. */
+/** A kanban with cards in every column, and a card sent from a whiteboard. */
 export const Taskboard: Story = {
   args: { where: 'tasks' },
   play: async ({ canvasElement }) => { await within(canvasElement).findByText('Definir datas da liquidação') },

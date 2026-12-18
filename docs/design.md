@@ -160,15 +160,23 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 - **Linha:** straight, 1.5 px, `connector` colour, drawn from one of the four handles of a selected note to
   another note. It starts and ends at the notes' edges. Click selects it, Delete removes it. Two notes
   have at most one line.
-- **Taskboard:** columns Talvez, Fazendo, Feito and Depois (renamable, Depois folds), cards are notes.
-  The composer has the card's colour and swatches. Enter saves and opens the next card, Shift+Enter breaks
-  the line, Esc cancels; the first line is the title. An empty taskboard says "Escreva o primeiro cartão" in
-  Talvez. A card sent from a whiteboard names it. A closed card shows its title and the start of the rest
-  with inline marks only; each diagram, equation or table becomes a chip. An open card floats 560 px wide:
-  the title in bold and the rest below, on its colour (two fields; Enter in the title goes to the rest). The
-  rest is drawn like a note on the whiteboard, diagrams and Ampliar included; a click on it, or Enter, shows
-  its source in place,
-  then a bar with column, colours and "Excluir"; Esc or clicking outside closes it. Cards show the same
+- **Kanban (taskboard):** a new kanban has Maybe, Doing and Done. Columns are 240 px, light grey with
+  12 px corners; each has an optional colour (a tint and a swatch), folds to a 44 px vertical strip, and may
+  have a card limit (the count reads "n/limit" and turns red over it). The column menu renames, recolours,
+  folds, sets the limit, moves left or right and deletes; double-clicking the name renames it too. Maybe
+  and Done are on every kanban: they can be renamed, recoloured and moved, never deleted. Deleting a column
+  that has cards asks where they go (Maybe by default) and has the 8 s Undo. "Add column" sits after the last
+  column. A card is white with its title, and under it its priority (Low or Important; Normal shows none),
+  a mark when it says more, and its lifetime in days: its age, frozen when it reaches Done. The pill at the
+  top has ⌘K, the "Important only" filter and "Card" (also the C key), which opens the composer in Maybe.
+  The composer has a title, an optional description and the priority: Enter adds and closes, Shift+Enter
+  adds and opens the next, ⌘Enter in the description adds, Esc cancels. A card sent from a whiteboard lands
+  in Maybe and names its board in the open card. A closed card shows its title only. An open card floats
+  560 px wide: its address with "Copy address", its column and priority, a line with its lifetime, created
+  date and days in its column, then the title in bold and the description below (two fields; Enter in the
+  title goes to the description). The description is drawn like a note on the whiteboard, diagrams and
+  Ampliar included; a click on it, or Enter, shows its source in place,
+  then a bar with "Delete card"; Esc or clicking outside closes it. Cards show the same
   addenda sheets, with room under the card for them; an open stack sits in the column and pushes the cards
   below, and "Recolher" gives the room back. Dragging a card (with the pointer, not the browser's drag and
   drop, which the app's WebView keeps for files) starts after 4 px, so a click still opens it: the card

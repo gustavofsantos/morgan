@@ -317,6 +317,6 @@ describe('⌘K', () => {
     expect(options()).toEqual(['Novo quadro taskboard'])
     press('Enter')
     expect(await screen.findByLabelText('Nome do quadro')).toBeTruthy()
-    expect(await screen.findByRole('region', { name: 'Talvez' })).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'Maybe' })).toBeTruthy()
   })
 })

@@ -1,44 +1,62 @@
-import type { NoteColor } from '@morgan/protocol'
+import type { Priority } from '@morgan/protocol'
+import { useRef } from 'react'
 
-import { fillOf, NOTE_COLORS } from '../board/colors'
+import { PriorityPicker } from './Priority'
 import type { TaskboardEvent } from './types'
 
 interface Props {
-  color: NoteColor
+  priority: Priority
   /** A card was just saved from here, and this is the next one. */
   chained: boolean
   send: (event: TaskboardEvent) => void
 }
 
-/** Keeps the text field focused while a swatch is clicked. */
+/** The title, and the description after it on the next lines, as one text. */
+export const joined = (title: string, description: string) => (description.trim() === '' ? title : `${title}\n${description}`)
+
+/** Keeps the field focused while a button is clicked. */
 const keepFocus = (event: React.MouseEvent) => event.preventDefault()
 
-/** Enter saves and opens the next one, Shift+Enter breaks the line, Esc gives up. The first line is the title. */
-export function Composer({ color, chained, send }: Props) {
+/**
+ * A new card: its title, an optional description and its priority. Enter adds it, Shift+Enter adds it and
+ * opens the next, Esc gives up; leaving the composer adds what was written.
+ */
+export function Composer({ priority, chained, send }: Props) {
+  const title = useRef<HTMLInputElement>(null)
+  const body = useRef<HTMLTextAreaElement>(null)
+  const clear = () => {
+    if (title.current != null) title.current.value = ''
+    if (body.current != null) body.current.value = ''
+    title.current?.focus()
+  }
+  const save = (more: boolean) => {
+    send({ type: 'save', text: joined(title.current?.value ?? '', body.current?.value ?? ''), more })
+    if (more) clear()
+  }
   return (
-    <div className="composer">
-      <textarea aria-label="Novo cartão" placeholder={chained ? 'Próximo cartão…' : 'Escreva…'} autoFocus rows={3}
-        style={{ background: fillOf(color) }}
-        onBlur={(event) => send({ type: 'save', text: event.currentTarget.value })}
+    <div className="composer" role="group" aria-label="New card composer"
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) save(false) }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return
+        clear()
+        send({ type: 'cancelCompose' })
+      }}>
+      <input ref={title} className="composer-title" aria-label="New card" placeholder={chained ? 'Next card…' : 'Card title'} autoFocus
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.shiftKey) {
-            event.preventDefault()
-            send({ type: 'save', text: event.currentTarget.value, more: true })
-            event.currentTarget.value = ''
-          }
-          if (event.key === 'Escape') {
-            event.currentTarget.value = ''
-            event.currentTarget.blur()
-          }
+          if (event.key !== 'Enter') return
+          event.preventDefault()
+          save(event.shiftKey)
         }} />
-      <div className="composer-colors">
-        {NOTE_COLORS.map((known) => (
-          <button key={known.id} type="button" className={known.id === color ? 'swatch on' : 'swatch'}
-            aria-label={known.name} aria-pressed={known.id === color} style={{ background: known.fill }}
-            onMouseDown={keepFocus} onClick={() => send({ type: 'composeColor', color: known.id })} />
-        ))}
+      <textarea ref={body} className="composer-body" aria-label="Description" placeholder="Description (optional)" rows={2}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) save(false)
+        }} />
+      <div className="composer-bar">
+        <PriorityPicker value={priority} onChange={(next) => send({ type: 'composePriority', priority: next })} />
+        <span className="grow" />
+        <button type="button" className="primary small" onMouseDown={keepFocus} onClick={() => save(false)}>Add card</button>
       </div>
-      <p className="composer-hint">Enter salva · Shift+Enter quebra linha · Esc cancela</p>
+      <p className="composer-hint">↵ add · ⇧↵ add and next · Esc cancel</p>
     </div>
   )
 }

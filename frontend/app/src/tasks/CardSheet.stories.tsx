@@ -12,6 +12,8 @@ import { staged } from '../stories/Stage'
 import { CardSheet } from './CardSheet'
 import type { TaskboardEvent } from './types'
 
+const NOW = Date.UTC(2026, 11, 18)
+
 interface Args {
   /** The card that came from the summer whiteboard. */
   sent: boolean
@@ -20,15 +22,15 @@ interface Args {
 }
 
 const meta = {
-  title: 'Taskboard/Cartão aberto',
-  parameters: { docs: { description: { component: 'An open card, 560 px over the dimmed board: the title in bold and the rest below, then column, colours and Excluir.' } } },
+  title: 'Kanban/Open card',
+  parameters: { docs: { description: { component: 'An open card over the dimmed board: its address, column, priority and lifetime, then the title and the description, and Delete card.' } } },
   decorators: [staged(520)],
   args: { sent: false, send: fn(), onOrigin: fn() },
   render: ({ sent, ...args }, context) => {
     const { tasks, sample, morgan } = shopOf(context)
     const card = tasks.notes.find((note) => (sent ? note.originBoardId != null : note.text.startsWith('Fotos'))) as Note
     const addenda = childOf(addendaMachine, { morgan }, action('app'))
-    return <CardSheet {...args} card={card} board={tasks.board} addenda={addenda} origin={sent ? sample.summer.title : null} />
+    return <CardSheet {...args} card={card} board={tasks.board} addenda={addenda} origin={sent ? sample.summer.title : null} now={NOW} onCopy={fn()} />
   },
 } satisfies Meta<Args>
 
@@ -36,18 +38,18 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 /** A card with a title and more text. */
-export const Cartao: Story = { name: 'Cartão' }
+export const Card: Story = {}
 
-/** A card sent from a whiteboard: "Veio de" goes back to it; its addendum shows open below the text. */
-export const VeioDeUmWhiteboard: Story = { name: 'Veio de um whiteboard', args: { sent: true } }
+/** A card sent from a whiteboard: "Came from" goes back to it; its addendum shows open below the text. */
+export const FromAWhiteboard: Story = { name: 'From a whiteboard', args: { sent: true } }
 
-/** An open card drawn like a note on the whiteboard: the diagram with Ampliar; a click on the text shows its source. */
-export const ComDiagrama: Story = {
-  name: 'Com diagrama',
+/** The description drawn as Markdown: the diagram; a click on the text shows its source. */
+export const WithADiagram: Story = {
+  name: 'With a diagram',
   decorators: [withMarkdown],
   render: (args, context) => {
     const { tasks, morgan } = shopOf(context)
     const card = { ...tasks.notes[0], text: TEXTS.diagram, color: 'blue' as const }
-    return <CardSheet send={args.send} onOrigin={args.onOrigin} card={card} board={tasks.board} addenda={childOf(addendaMachine, { morgan }, action('app'))} origin={null} />
+    return <CardSheet send={args.send} onOrigin={args.onOrigin} card={card} board={tasks.board} addenda={childOf(addendaMachine, { morgan }, action('app'))} origin={null} now={NOW} />
   },
 }

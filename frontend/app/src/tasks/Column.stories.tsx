@@ -2,7 +2,6 @@ import type { NoteColor } from '@morgan/protocol'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { fn } from 'storybook/test'
 
-import { NOTE_COLORS } from '../board/colors'
 import { shopOf } from '../stories/shop'
 import { lanes } from './cards'
 import { Column } from './Column'
@@ -12,42 +11,51 @@ type Which = 'maybe' | 'doing' | 'done' | 'later'
 
 interface Args {
   column: Which
-  /** The column has no cards (on an empty taskboard, the first column says how to start). */
   empty: boolean
-  hint: boolean
-  /** The composer is open here, in this colour. */
+  /** The column's colour; none is the plain grey. */
+  color: NoteColor | 'none'
+  collapsed: boolean
+  /** A card limit, 0 for none. */
+  limit: number
+  /** The composer is open here. */
   composing: boolean
-  color: NoteColor
-  /** A card was just saved from the composer, and this is the next one. */
+  /** A card was just added from the composer, and this is the next one. */
   chained: boolean
-  naming: boolean
-  /** Depois shows all its cards. */
-  unfolded: boolean
+  editing: 'none' | 'name' | 'limit'
   agent: boolean
   send: (event: TaskboardEvent) => void
 }
 
+const NOW = Date.UTC(2026, 11, 18)
+
 const meta = {
-  title: 'Taskboard/Coluna',
-  parameters: { docs: { description: { component: 'A taskboard column: its name (click renames), the count, + and its cards, top first. Depois folds past three cards.' } } },
+  title: 'Kanban/Column',
+  parameters: { docs: { description: { component: 'A kanban column: colour, name (double-click renames), the count or count/limit, its menu, its cards top first and Add card. Folded, it is a narrow strip.' } } },
   args: {
-    column: 'doing', empty: false, hint: false, composing: false, color: 'yellow', chained: false, naming: false,
-    unfolded: false, agent: false, send: fn(),
+    column: 'doing', empty: false, color: 'none', collapsed: false, limit: 0, composing: false, chained: false, editing: 'none',
+    agent: false, send: fn(),
   },
   argTypes: {
     column: { control: 'inline-radio', options: ['maybe', 'doing', 'done', 'later'] },
-    color: { control: 'select', options: NOTE_COLORS.map((color) => color.id) },
+    color: { control: 'select', options: ['none', 'yellow', 'orange', 'pink', 'purple', 'blue', 'green'] },
+    editing: { control: 'inline-radio', options: ['none', 'name', 'limit'] },
   },
-  render: ({ column, empty, composing, color, chained, agent, ...args }, context) => {
-    const { tasks, sample } = shopOf(context)
-    const lane = lanes(tasks.board, tasks.notes).find((one) => one.column.id === column)
-    if (lane == null) return <p>Sem coluna</p>
-    const shown = empty ? { ...lane, cards: [] } : lane
+  render: ({ column, empty, color, collapsed, limit, composing, chained, editing, agent, send }, context) => {
+    const { tasks } = shopOf(context)
+    const all = lanes(tasks.board, tasks.notes)
+    const index = all.findIndex((one) => one.column.id === column)
+    const lane = all[index]
+    if (lane == null) return <p>No such column</p>
+    const shown = {
+      column: { ...lane.column, color: color === 'none' ? null : color, collapsed, limit: limit === 0 ? null : limit },
+      cards: empty ? [] : lane.cards,
+    }
     const agentNotes = new Set(agent ? lane.cards.slice(0, 1).map((card) => card.id) : [])
     return (
-      <div style={{ padding: 24 }}>
-        <Column {...args} lane={shown} composer={composing ? { color, chained } : null} origins={new Map([[sample.summer.id, sample.summer.title]])}
-          dragging={null} drag={{ over: null, offset: { x: 0, y: 0 } }} agentNotes={agentNotes} />
+      <div style={{ padding: 24, display: 'flex' }}>
+        <Column lane={shown} at={{ index, count: all.length }} composer={composing ? { draftPriority: 'normal', chained } : null}
+          editing={editing === 'none' ? null : editing} dragging={null} drag={{ over: null, offset: { x: 0, y: 0 } }}
+          agentNotes={agentNotes} now={NOW} send={send} />
       </div>
     )
   },
@@ -57,28 +65,34 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 /** Cards, top first. */
-export const Fazendo: Story = {}
+export const Doing: Story = {}
 
-/** A card sent from a whiteboard names it. */
-export const Talvez: Story = { args: { column: 'maybe' } }
+/** Maybe, where new cards fall; it cannot be deleted. */
+export const Maybe: Story = { args: { column: 'maybe' } }
 
-/** Depois folds past three cards… */
-export const DepoisRecolhida: Story = { name: 'Depois recolhida', args: { column: 'later' } }
+/** A coloured column: a swatch by the name and a wash of the colour. */
+export const Colored: Story = { args: { color: 'blue' } }
 
-/** …and "+ N cartões" shows the rest. */
-export const DepoisAberta: Story = { name: 'Depois aberta', args: { column: 'later', unfolded: true } }
+/** A limit of three: the count reads 4/3 when it is over. */
+export const WithALimit: Story = { name: 'With a limit', args: { limit: 3 } }
 
-/** The first column of an empty taskboard says how to start. */
-export const Vazia: Story = { args: { column: 'maybe', empty: true, hint: true } }
+/** Folded into a strip. */
+export const Collapsed: Story = { args: { column: 'later', collapsed: true } }
+
+/** No cards. */
+export const Empty: Story = { args: { column: 'maybe', empty: true } }
 
 /** The composer open at the top. */
-export const Escrevendo: Story = { args: { composing: true } }
+export const Writing: Story = { args: { composing: true } }
 
-/** After Enter: the card is saved and the next one opens. */
-export const ProximoCartao: Story = { name: 'Próximo cartão', args: { composing: true, chained: true, color: 'green' } }
+/** After Shift+Enter: the card is added and the next one opens. */
+export const NextCard: Story = { name: 'Next card', args: { composing: true, chained: true } }
 
 /** Renaming the column. */
-export const Renomeando: Story = { args: { naming: true } }
+export const Renaming: Story = { args: { editing: 'name' } }
+
+/** Setting the card limit. */
+export const SettingTheLimit: Story = { name: 'Setting the limit', args: { editing: 'limit' } }
 
 /** An agent is writing a card. */
-export const AgenteEditando: Story = { name: 'Agente editando', args: { agent: true } }
+export const AgentEditing: Story = { name: 'Agent editing', args: { agent: true } }

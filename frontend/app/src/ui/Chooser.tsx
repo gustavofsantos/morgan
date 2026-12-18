@@ -33,7 +33,7 @@ export function Chooser({ onPick, onCancel }: Props) {
           </span>
           <span>
             <span className="kind-name"><TaskboardIcon />Taskboard</span>
-            <span className="kind-text">As mesmas notas, em colunas: Talvez, Fazendo, Feito e Depois.</span>
+            <span className="kind-text">As mesmas notas, em colunas: Maybe, Doing e Done, e as que você criar.</span>
           </span>
         </button>
         <span className="hint">Escolher cria o quadro na hora; o nome vem em seguida.</span>

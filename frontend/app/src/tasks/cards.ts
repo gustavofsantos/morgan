@@ -69,11 +69,6 @@ export function split(text: string): { title: string; rest: string } {
   return cut < 0 ? { title: text, rest: '' } : { title: text.slice(0, cut), rest: text.slice(cut + 1) }
 }
 
-/** The column that folds away what is not for now. */
-export const LATER = 'later'
-/** How many cards a folded Depois still shows. */
-export const FOLDED = 2
-
 export interface SheetRefs {
   title: RefObject<HTMLTextAreaElement | null>
   body: RefObject<HTMLTextAreaElement | null>
