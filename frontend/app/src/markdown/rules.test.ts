@@ -13,8 +13,8 @@ describe('rules', () => {
   it('reads a diagram type past front matter and comments', () => {
     expect(mermaidType('---\ntitle: x\n---\n%% nota\nflowchart LR\n  a --> b')).toBe('flowchart')
     expect(mermaidType('')).toBe('')
-    expect(mermaidKind('sequenceDiagram\n  a->>b: oi')).toBe('sequência')
-    expect(mermaidKind('graph TD')).toBe('fluxograma')
+    expect(mermaidKind('sequenceDiagram\n  a->>b: oi')).toBe('sequence')
+    expect(mermaidKind('graph TD')).toBe('flowchart')
     expect(mermaidKind('sankey-beta')).toBe('diagrama')
   })
 
@@ -25,22 +25,22 @@ describe('rules', () => {
     expect(hasDiagram('mermaid sem cerca')).toBe(false)
   })
 
-  it('says why Mermaid failed, in Portuguese', () => {
-    expect(mermaidFailure(new Error('timeout'), '').message).toContain('demorou demais')
+  it('says why Mermaid failed', () => {
+    expect(mermaidFailure(new Error('timeout'), '').message).toContain('took too long')
     const unknown = mermaidFailure(new Error('No diagram type detected matching given configuration for text: foo'), 'flowchat LR')
     expect(unknown.message).toContain('“flowchat”')
     expect(unknown.line).toBe(1)
-    expect(mermaidFailure(new Error('Parse error on line 3:\n...'), 'a\nb\nc')).toMatchObject({ message: 'Mermaid não entendeu a linha 3.', line: 3 })
+    expect(mermaidFailure(new Error('Parse error on line 3:\n...'), 'a\nb\nc')).toMatchObject({ message: 'Mermaid did not understand line 3.', line: 3 })
     expect(mermaidFailure(new Error('Parse error on line 3:\n...'), 'flowchart LR\n  pedido --> ')).toMatchObject({ line: 2 })
-    expect(mermaidFailure('strange', 'x')).toEqual({ message: 'Mermaid não entendeu este diagrama.', line: null, detail: 'strange' })
-    expect(tooLong('x'.repeat(25_000)).message).toContain('25 mil caracteres')
+    expect(mermaidFailure('strange', 'x')).toEqual({ message: 'Mermaid did not understand this diagram.', line: null, detail: 'strange' })
+    expect(tooLong('x'.repeat(25_000)).message).toContain('25 thousand characters')
   })
 
-  it('says why KaTeX failed, in Portuguese', () => {
-    expect(mathFailure(new Error("KaTeX parse error: Expected '}', got 'EOF'")).message).toBe('LaTeX: falta fechar uma chave }')
+  it('says why KaTeX failed', () => {
+    expect(mathFailure(new Error("KaTeX parse error: Expected '}', got 'EOF'")).message).toBe('LaTeX: a brace } is missing')
     expect(mathFailure(new Error('KaTeX parse error: Undefined control sequence: \\fracc at position 1')).message)
-      .toBe('LaTeX: não conheço o comando \\fracc')
-    expect(mathFailure(new Error('other')).message).toBe('LaTeX: não consegui ler esta equação')
+      .toBe('LaTeX: unknown command \\fracc')
+    expect(mathFailure(new Error('other')).message).toBe('LaTeX: could not read this equation')
   })
 
   it('turns an SVG into an image with its own size', () => {
@@ -105,16 +105,16 @@ describe('text', () => {
     }
     expect(renderMath(render, 'x')).toEqual({ html: '<span>x</span>' })
     expect(renderMath(render, 'x')).toEqual({ html: '<span>x</span>' })
-    expect(renderMath(render, 'bad')).toMatchObject({ failure: { message: 'LaTeX: não conheço o comando \\bad' } })
+    expect(renderMath(render, 'bad')).toMatchObject({ failure: { message: 'LaTeX: unknown command \\bad' } })
     expect(calls).toBe(2)
   })
 })
 
 describe('chips, theme and zoom', () => {
   it('names each block in a chip', () => {
-    expect(chipOf('mermaid', 'flowchart LR')).toBe('Diagrama · fluxograma')
-    expect(chipOf('math', 'x')).toBe('Equação')
-    expect(chipOf('ts', 'x')).toBe('Código')
+    expect(chipOf('mermaid', 'flowchart LR')).toBe('Diagram · flowchart')
+    expect(chipOf('math', 'x')).toBe('Equation')
+    expect(chipOf('ts', 'x')).toBe('Code')
   })
 
   it('takes the diagram colours from the note', () => {

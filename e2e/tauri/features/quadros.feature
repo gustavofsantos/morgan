@@ -3,8 +3,8 @@ Funcionalidade: Quadros no Início
   Eu crio um whiteboard ou um taskboard, dou um nome, e removo um quadro com Desfazer.
 
   Cenário: Criar um whiteboard e dar um nome
-    Quando eu clico em "Novo quadro"
-    Então a janela "Novo quadro" está aberta
+    Quando eu clico em "New board"
+    Então a janela "New board" está aberta
     E eu tiro o print "novo quadro"
     Quando eu clico em "Whiteboard"
     Então o quadro novo pede um nome
@@ -12,11 +12,11 @@ Funcionalidade: Quadros no Início
     E eu aperto "Enter"
     Então o título do quadro é "Lançamento da liquidação de verão"
     E o Morgan guarda o whiteboard "Lançamento da liquidação de verão"
-    E a tela mostra "Clique duas vezes para escrever uma nota."
+    E a tela mostra "Double-click to write a note."
 
   Cenário: Criar um taskboard
-    Quando eu clico em "Novo quadro"
-    E eu clico em "Taskboard"
+    Quando eu clico em "New board"
+    E eu clico em "Kanban"
     Então o quadro novo pede um nome
     Quando eu escrevo "Fluxo de devoluções e trocas"
     E eu aperto "Enter"
@@ -33,13 +33,13 @@ Funcionalidade: Quadros no Início
     E o taskboard "Fluxo de devoluções e trocas" com os cartões:
       | coluna | cartão            |
       | Maybe  | Etiqueta de troca |
-    Quando eu clico em "Início"
+    Quando eu clico em "Home"
     Então o Início mostra o quadro "Lançamento da liquidação de verão"
     E o Início mostra o quadro "Fluxo de devoluções e trocas"
     E eu tiro o print "início"
     Quando eu passo o mouse em "Lançamento da liquidação de verão"
-    E eu clico em "Remover Lançamento da liquidação de verão"
-    Então aparece o aviso "Quadro removido"
+    E eu clico em "Remove Lançamento da liquidação de verão"
+    Então aparece o aviso "Board removed"
     E o Início não mostra o quadro "Lançamento da liquidação de verão"
     Quando eu desfaço pelo aviso
     Então o Início mostra o quadro "Lançamento da liquidação de verão"

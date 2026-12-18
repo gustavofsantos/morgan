@@ -19,7 +19,7 @@ When('eu clico duas vezes na parede, {int} px abaixo do meio', async (below: num
   const board = wall()
   await board.waitForDisplayed()
   await mouse().move({ origin: board, x: 0, y: below }).down().up().pause(40).down().up().perform()
-  await $('textarea[aria-label="Texto da nota"]').waitForDisplayed()
+  await $('textarea[aria-label="Note text"]').waitForDisplayed()
 })
 
 When('eu seleciono a nota {string}', async (title: string) => {

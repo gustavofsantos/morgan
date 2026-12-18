@@ -30,8 +30,8 @@ export function MathBlock({ source }: { source: string }) {
   const ask = useCallback((element: HTMLElement | null) => {
     if (element != null) actor?.send({ type: 'needMath' })
   }, [actor])
-  if (failed) return <BlockError failure={{ message: 'Não deu para carregar as equações.', line: null, detail: '' }} source={source} />
-  if (render == null) return <pre ref={ask} className="md-math pending" aria-label="Equação">{source}</pre>
+  if (failed) return <BlockError failure={{ message: 'Could not load the equations.', line: null, detail: '' }} source={source} />
+  if (render == null) return <pre ref={ask} className="md-math pending" aria-label="Equation">{source}</pre>
   const out = renderMath(render, source)
   if ('failure' in out) return <BlockError failure={out.failure} source={source} />
   // KaTeX's own markup, with trust off: no links, no styles of the note's author.
@@ -48,14 +48,14 @@ export function MermaidBlock({ source, color, title }: { source: string; color: 
   const ask = useCallback((element: HTMLElement | null) => {
     if (element != null) actor?.send({ type: 'draw', source, color })
   }, [actor, source, color])
-  if (drawn == null) return <div ref={ask} className="md-diagram pending">Diagrama · {kind}</div>
+  if (drawn == null) return <div ref={ask} className="md-diagram pending">Diagram · {kind}</div>
   if ('failure' in drawn) return <BlockError failure={drawn.failure} source={source} />
   const { picture } = drawn
   return (
     <figure className="md-diagram">
-      <img src={picture.src} alt={`Diagrama: ${kind}`} width={picture.width} height={picture.height} draggable={false} />
-      <button type="button" className="md-zoom-open" onClick={() => setZoomed(true)}>Ampliar</button>
-      {zoomed ? <Zoom picture={picture} heading={{ title: title === '' ? 'Diagrama' : title, kind }} onClose={() => setZoomed(false)} /> : null}
+      <img src={picture.src} alt={`Diagram: ${kind}`} width={picture.width} height={picture.height} draggable={false} />
+      <button type="button" className="md-zoom-open" onClick={() => setZoomed(true)}>Enlarge</button>
+      {zoomed ? <Zoom picture={picture} heading={{ title: title === '' ? 'Diagram' : title, kind }} onClose={() => setZoomed(false)} /> : null}
     </figure>
   )
 }

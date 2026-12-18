@@ -42,7 +42,7 @@ export function finishDraft(ctx: Ctx): Change {
   }
   const note = ctx.notes[draft.id]
   if (note == null) return done
-  if (text === '') return { ...done, ...archive(ctx, note.address, 'Nota removida') }
+  if (text === '') return { ...done, ...archive(ctx, note.address, 'Note removed') }
   const patch: NotePatch = {}
   if (text !== note.text) patch.text = text
   if (draft.color !== note.color) patch.color = draft.color
@@ -88,14 +88,14 @@ export function removeSelected(ctx: Ctx): Change {
   if (selected == null || ctx.draft != null) return {}
   if (selected.kind === 'line') return archive(ctx, `morgan://line/${selected.id}`, null)
   const note = ctx.notes[selected.id]
-  return note == null ? {} : archive(ctx, note.address, 'Nota removida')
+  return note == null ? {} : archive(ctx, note.address, 'Note removed')
 }
 
 function middle(ctx: Ctx): Point {
   return toWorld(ctx.camera, { x: ctx.viewport.w / 2, y: ctx.viewport.h / 2 })
 }
 
-/** "+ Nota": a new note in the middle of the screen, clear of the others. */
+/** "+ Note": a new note in the middle of the screen, clear of the others. */
 export function addNote(ctx: Ctx): Change {
   const done = finishDraft(ctx)
   const next = { ...ctx, ...done }

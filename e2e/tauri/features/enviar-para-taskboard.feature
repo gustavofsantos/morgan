@@ -9,8 +9,8 @@ Funcionalidade: Enviar uma nota para um taskboard
       | Política de devoluções |
     E que eu abri o quadro "Lançamento da liquidação de verão"
     Quando eu seleciono a nota "Política de devoluções"
-    E eu clico em "Enviar para taskboard"
+    E eu clico em "Send to kanban"
     E eu tiro o print "enviar para taskboard"
     E escolho "Fluxo de devoluções e trocas"
-    Então aparece o aviso "Nota movida para Fluxo de devoluções e trocas"
+    Então aparece o aviso "Note moved to Fluxo de devoluções e trocas"
     E o quadro não mostra a nota "Política de devoluções"

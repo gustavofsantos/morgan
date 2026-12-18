@@ -1,6 +1,6 @@
 # language: pt
 Funcionalidade: Agentes mudando um quadro
-  Enquanto um agente muda um quadro, a nota mostra "Agente editando"; quando ele termina,
+  Enquanto um agente muda um quadro, a nota mostra "Agent editing"; quando ele termina,
   um aviso diz o que mudou, com Desfazer.
 
   Cenário: Um agente muda uma nota e eu desfaço
@@ -13,7 +13,7 @@ Funcionalidade: Agentes mudando um quadro
     Então o quadro mostra que um agente está mudando a nota "Política de trocas"
     E eu tiro o print "agente editando"
     Quando o agente termina
-    Então aparece o aviso "cenários alterou 1 nota"
+    Então aparece o aviso "cenários changed 1 note"
     Quando eu desfaço pelo aviso
     Então o quadro mostra a nota "Política de devoluções"
     E o Morgan guarda a nota "Política de devoluções" com o título "Política de devoluções"

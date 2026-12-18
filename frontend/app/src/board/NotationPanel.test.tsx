@@ -22,8 +22,8 @@ describe('NotationPanel', () => {
     const edge = diagram.notation.edgeTypes[0]
     render(<NotationPanel diagram={diagram} usage={{}} onChange={onChange} onRename={vi.fn()} onClose={vi.fn()} />)
 
-    fireEvent.click(screen.getByRole('combobox', { name: `Seta de ${edge.name}` }))
-    const option = await screen.findByRole('option', { name: 'Nos dois lados' })
+    fireEvent.click(screen.getByRole('combobox', { name: `Arrow of ${edge.name}` }))
+    const option = await screen.findByRole('option', { name: 'Both ends' })
     fireEvent.pointerDown(option)
     fireEvent.click(option)
 

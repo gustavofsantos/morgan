@@ -33,7 +33,7 @@ const step = (ctx: WhiteboardContext, ...events: WhiteboardEvent[]) => events.re
 describe('templates', () => {
   it('offers the three templates of the spec, with the client ids', () => {
     expect(TEMPLATES.map((template) => [template.id, template.name])).toEqual([
-      ['arquitetura', 'Arquitetura'], ['fluxo', 'Fluxo'], ['vazio', 'Em branco'],
+      ['arquitetura', 'Architecture'], ['fluxo', 'Flow'], ['vazio', 'Blank'],
     ])
   })
 
@@ -91,7 +91,7 @@ describe('placement', () => {
 })
 
 describe('the form', () => {
-  it('"+ Diagrama" opens the form and closes the panels that were open', () => {
+  it('"+ Diagram" opens the form and closes the panels that were open', () => {
     const open = context({ notation: 'd1', choosing: { kind: 'create', diagram: 'd1', at: { x: 1, y: 1 }, index: 0 } })
     const next = step(open, { type: 'startDiagram' })
     expect(next.creating).toEqual(EMPTY_FORM)
@@ -105,7 +105,7 @@ describe('the form', () => {
     expect(next.queue).toEqual([])
   })
 
-  it('"Criar diagrama" queues the creation with the form and the placed frame, and closes the form', () => {
+  it('"Create diagram" queues the creation with the form and the placed frame, and closes the form', () => {
     const start = context({ creating: { title: 'Fluxo de cadastro', purpose: 'Conta ativa', template: 'fluxo' } })
     const next = step(start, { type: 'createDiagram' })
     expect(next.creating).toBeNull()
@@ -132,7 +132,7 @@ describe('the form', () => {
     expect(next.camera.zoom).toBe(1)
   })
 
-  it('"Criar diagrama" with the menu open places the frame clear of the menu', () => {
+  it('"Create diagram" with the menu open places the frame clear of the menu', () => {
     const start = context({ creating: EMPTY_FORM, viewport: { w: 1280, h: 800 } })
     const next = step(start, { type: 'createDiagram', covered: 312 })
     expect(next.queue).toEqual([expect.objectContaining({ op: 'newDiagram', x: 376, y: 75 })])

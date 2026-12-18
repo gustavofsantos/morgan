@@ -26,8 +26,8 @@ describe('loaders', () => {
     const render = await loadKatex()
     expect(render('m = \\frac{p - c}{p}')).toContain('katex')
     expect(() => render('\\frac{a')).toThrow(/expected '\}'/)
-    expect(mathFailure(catchOf(() => render('\\frac{a'))).message).toBe('LaTeX: falta fechar uma chave }')
-    expect(mathFailure(catchOf(() => render('\\fracc{a}{b}'))).message).toBe('LaTeX: não conheço o comando \\fracc')
+    expect(mathFailure(catchOf(() => render('\\frac{a'))).message).toBe('LaTeX: a brace } is missing')
+    expect(mathFailure(catchOf(() => render('\\fracc{a}{b}'))).message).toBe('LaTeX: unknown command \\fracc')
     expect(render('\\href{https://x.y}{a}')).not.toContain('href="https://x.y"')
   })
 

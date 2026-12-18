@@ -34,21 +34,21 @@ export function Zoom({ picture, heading, onClose }: Props) {
   }
   return createPortal(
     <div className="md-zoom-layer" role="presentation" onPointerDown={keep} onClick={keep} onDoubleClick={keep} onKeyDown={onKeyDown} onWheel={onWheel}>
-      <button type="button" className="scrim md-zoom-scrim" aria-label="Fechar o diagrama" onClick={onClose} />
-      <div className="md-zoom" role="dialog" aria-label={`Diagrama ampliado: ${heading.title}`}>
+      <button type="button" className="scrim md-zoom-scrim" aria-label="Close the diagram" onClick={onClose} />
+      <div className="md-zoom" role="dialog" aria-label={`Enlarged diagram: ${heading.title}`}>
         <header className="md-zoom-head">
           <b>{heading.title}</b>
           <span>Mermaid · {heading.kind}</span>
           <span className="md-zoom-scale">{Math.round(scale * 100)}%</span>
-          <button type="button" autoFocus onClick={onClose}>Fechar</button>
+          <button type="button" autoFocus onClick={onClose}>Close</button>
         </header>
         <div className="md-zoom-body" role="presentation"
           onPointerDown={(event) => { drag.current = { x: event.clientX, y: event.clientY } }}
           onPointerMove={onPointerMove} onPointerUp={() => { drag.current = null }} onPointerLeave={() => { drag.current = null }}>
-          <img src={picture.src} alt={`Diagrama: ${heading.kind}`} draggable={false}
+          <img src={picture.src} alt={`Diagram: ${heading.kind}`} draggable={false}
             style={{ width: picture.width * scale, height: picture.height * scale }} />
         </div>
-        <footer className="md-zoom-foot">Arraste para mover · ⌘ + roda para zoom · Esc fecha</footer>
+        <footer className="md-zoom-foot">Drag to move · ⌘ + wheel to zoom · Esc closes</footer>
       </div>
     </div>,
     document.body,

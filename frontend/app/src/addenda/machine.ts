@@ -18,10 +18,10 @@ interface Done { change: string | null; notice: string | null }
 async function run(morgan: Morgan, write: AddendaWrite): Promise<Done> {
   switch (write.op) {
     case 'add': return { change: (await morgan.addAddendum(write.note, write.text)).change.id, notice: null }
-    case 'remove': return { change: (await morgan.removeAddendum(write.addendum)).change.id, notice: 'Adendo apagado' }
+    case 'remove': return { change: (await morgan.removeAddendum(write.addendum)).change.id, notice: 'Addendum deleted' }
     case 'copy':
       await morgan.client.copyText(write.text)
-      return { change: null, notice: 'Adendo copiado' }
+      return { change: null, notice: 'Addendum copied' }
     case 'open':
       await morgan.client.openUrl(write.url)
       return { change: null, notice: null }

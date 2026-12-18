@@ -72,7 +72,7 @@ export const Escrevendo: Story = { args: { selected: true, editing: true } }
 export const Nova: Story = { args: { selected: true, editing: true, draft: true, text: '' } }
 
 /** An agent is writing it now. */
-export const AgenteEditando: Story = { name: 'Agente editando', args: { which: 'agent', agent: true } }
+export const AgenteEditando: Story = { name: 'Agent editing', args: { which: 'agent', agent: true } }
 
 /** ⌘K just brought the camera here. */
 export const Encontrada: Story = { args: { pulse: true } }
@@ -85,7 +85,7 @@ export const TextoLongo: Story = {
   },
 }
 
-/** The seven colours, in the order of the colour bar; Grafite is the light grey. */
+/** The seven colours, in the order of the colour bar; Graphite is the light grey. */
 export const Cores: Story = {
   render: (_args, context) => {
     const note = shopOf(context).sample.notes.stock

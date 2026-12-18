@@ -7,11 +7,11 @@ import { boardAddress, noteAddress } from '../support/scenario.ts'
 import { item } from '../support/screen.ts'
 import { settles } from '../support/settles.ts'
 
-// Addenda: short records an agent (or the person) adds under a note or a card (docs/design.md, "Adendos").
+// Addenda: short records an agent (or the person) adds under a note or a card (docs/design.md, "Addenda").
 
 /** The note or the card, with the sheets or the stack under it. */
 const holder = async (title: string) => item(title)
-const stack = () => $('[role="group"][aria-label="Adendos"]')
+const stack = () => $('[role="group"][aria-label="Addenda"]')
 const strip = (text: string) => $(`//li[contains(@class,'addendum')][.//p[contains(normalize-space(.), "${text}")]]`)
 
 When('um agente adicionou à nota {string} os adendos:', async (title: string, table: DataTable) => {
@@ -30,7 +30,7 @@ When('eu abro os adendos de {string}', async (title: string) => {
 
 When('eu adiciono o adendo {string}', async (text: string) => {
   await stack().$('button=+ Adicionar adendo').click()
-  const field = $('textarea[aria-label="Texto do adendo"]')
+  const field = $('textarea[aria-label="Addendum text"]')
   await field.waitForDisplayed()
   await field.addValue(text)
   await browser.keys('Enter')

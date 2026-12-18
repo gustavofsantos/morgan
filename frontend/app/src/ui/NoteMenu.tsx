@@ -29,9 +29,9 @@ function NoteMenu({ open, onClose, onCopy }: { open: Open | null; onClose: () =>
     <Menu.Root open={open != null} onOpenChange={(next) => { if (!next) onClose() }}>
       <Menu.Portal>
         <Menu.Positioner className="select-positioner" anchor={open == null ? null : pointAt(open)} side="bottom" align="start" sideOffset={4}>
-          <Menu.Popup className="select-popup" aria-label="Nota">
+          <Menu.Popup className="select-popup" aria-label="Note">
             <Menu.Item className="select-item" onClick={() => { if (open != null) onCopy(open.address) }}>
-              <LinkIcon />Copiar endereço
+              <LinkIcon />Copy address
             </Menu.Item>
           </Menu.Popup>
         </Menu.Positioner>

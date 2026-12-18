@@ -65,7 +65,7 @@ describe('markdown actor', () => {
     expect(order).toEqual(['flowchart LR', 'ruim'])
     expect(drawn[drawKey('flowchart LR', 'yellow')]).toEqual({ picture })
     expect(drawn[drawKey('ruim', 'yellow')]).toMatchObject({ failure: { line: 1 } })
-    expect(drawn[drawKey('x'.repeat(20_001), 'yellow')]).toMatchObject({ failure: { message: expect.stringContaining('grande demais') } })
+    expect(drawn[drawKey('x'.repeat(20_001), 'yellow')]).toMatchObject({ failure: { message: expect.stringContaining('too large') } })
     actor.send({ type: 'draw', source: 'flowchart LR', color: 'yellow' })
     expect(order).toHaveLength(2)
   })

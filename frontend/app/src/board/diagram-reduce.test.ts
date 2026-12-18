@@ -61,7 +61,7 @@ describe('membership', () => {
     expect(drafted.draft?.enter).toEqual({ diagram: 'd1', nodeType: 't2' })
   })
 
-  it('a loose note let go inside a frame asks which type it takes; "Deixar fora" keeps it loose (rule 4)', () => {
+  it('a loose note let go inside a frame asks which type it takes; "Leave out" keeps it loose (rule 4)', () => {
     const ctx = context({ notes: { ...context().notes, n: loose('n', 400, 300) }, selected: { kind: 'note', id: 'n' } })
     const dragged = step(ctx, { type: 'pressNote', id: 'n', at: { x: 0, y: 0 } }, { type: 'move', at: { x: 60, y: 30 } }, { type: 'release', at: { x: 60, y: 30 } })
     expect(dragged.choosing).toEqual({ kind: 'enter', note: 'n', diagram: 'd1', index: 0 })
@@ -76,7 +76,7 @@ describe('membership', () => {
     expect(next.queue).toEqual([{ op: 'enter', note: 'n', diagram: 'd1', nodeType: 't2' }])
   })
 
-  it('"Tirar do diagrama" enqueues the leave of the selected member; a loose note has nothing to leave', () => {
+  it('"Take out of the diagram" enqueues the leave of the selected member; a loose note has nothing to leave', () => {
     expect(step(context(), { type: 'leave' }).queue).toEqual([{ op: 'leave', note: 'a' }])
     const loosely = context({ notes: { x: loose('x', 0, 0) }, selected: { kind: 'note', id: 'x' } })
     expect(step(loosely, { type: 'leave' }).queue).toEqual([])
@@ -84,7 +84,7 @@ describe('membership', () => {
 })
 
 describe('connecting from the keyboard (T14)', () => {
-  it('Enter on a selected member opens "Conectar a…", the arrows choose the target, Enter confirms, then the type', () => {
+  it('Enter on a selected member opens "Connect to…", the arrows choose the target, Enter confirms, then the type', () => {
     const opened = step(context(), keyDownEvent('Enter'))
     expect(opened.connect).toEqual({ diagram: 'd1', from: 'a', to: null, index: 0 })
     expect(optionsOf(opened).map((option) => option.id)).toEqual(['b', 'c'])
@@ -128,20 +128,20 @@ describe('removing a member (rule 7)', () => {
 
   it('Excluir removes the member and its connections, as one notice with Desfazer', () => {
     const removed = step(context({ lines: [typed] }), { type: 'remove' }, { type: 'confirmRemove' })
-    expect(removed.queue).toEqual([{ op: 'archive', uri: 'morgan://note/a', notice: 'Membro excluído' }])
+    expect(removed.queue).toEqual([{ op: 'archive', uri: 'morgan://note/a', notice: 'Member deleted' }])
     expect(removed).toMatchObject({ confirm: null, lines: [] })
     expect(removed.notes.a).toBeUndefined()
   })
 
   it('Enter confirms the question', () => {
     const removed = step(context(), { type: 'remove' }, keyDownEvent('Enter'))
-    expect(removed.queue).toEqual([{ op: 'archive', uri: 'morgan://note/a', notice: 'Membro excluído' }])
+    expect(removed.queue).toEqual([{ op: 'archive', uri: 'morgan://note/a', notice: 'Member deleted' }])
   })
 
   it('a loose note still goes at once, with its own notice', () => {
     const looseCtx = context({ notes: { x: loose('x', 40, 500) }, selected: { kind: 'note', id: 'x' } })
     expect(step(looseCtx, { type: 'remove' })).toMatchObject({
-      confirm: null, queue: [{ op: 'archive', uri: 'morgan://note/x', notice: 'Nota removida' }],
+      confirm: null, queue: [{ op: 'archive', uri: 'morgan://note/x', notice: 'Note removed' }],
     })
   })
 
@@ -151,7 +151,7 @@ describe('removing a member (rule 7)', () => {
 })
 
 describe('notation and helpers', () => {
-  it('"Notação" opens the panel of its diagram; Esc closes it', () => {
+  it('"Notation" opens the panel of its diagram; Esc closes it', () => {
     expect(step(context(), { type: 'notation', diagram: 'd1' }).notation).toBe('d1')
     expect(step(context({ notation: 'd1' }), { type: 'escape' }).notation).toBeNull()
   })

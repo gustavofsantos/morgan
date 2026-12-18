@@ -78,7 +78,7 @@ export interface WhiteboardContext {
   notation: string | null
   /** The form for a new diagram, open until it is created or cancelled. */
   creating: Creating | null
-  /** A member asked to be deleted: "Excluir este membro e as conexões dele?" stays open until it is answered. */
+  /** A member asked to be deleted: "Delete this member and its connections?" stays open until it is answered. */
   confirm: string | null
   camera: Camera
   /** False until the first content, so a board opens centred on its notes. */
@@ -124,7 +124,7 @@ export type WhiteboardEvent =
   | { type: 'finish' }
   | { type: 'edit' }
   | { type: 'remove' }
-  /** "Excluir" in the question about a member. */
+  /** "Delete" in the question about a member. */
   | { type: 'confirmRemove' }
   | { type: 'addNote' }
   | { type: 'copy' }
@@ -146,10 +146,10 @@ export type WhiteboardEvent =
   | { type: 'notation'; diagram: string | null }
   | { type: 'notationChange'; diagram: string; change: NotationChange }
   | { type: 'renameDiagram'; diagram: string; title: string }
-  /** "+ Diagrama": opens the form for a new diagram. */
+  /** "+ Diagram": opens the form for a new diagram. */
   | { type: 'startDiagram' }
   | { type: 'editDiagramForm'; patch: Partial<Creating> }
-  /** "Criar diagrama". `covered`: the screen pixels on the left of the board that the open menu hides. */
+  /** "Create diagram". `covered`: the screen pixels on the left of the board that the open menu hides. */
   | { type: 'createDiagram'; covered?: number }
   | { type: 'cancelDiagram' }
   /** A change made elsewhere on this board (an addendum) that ⌘Z takes back too. */

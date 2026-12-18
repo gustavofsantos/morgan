@@ -20,7 +20,7 @@ async function open(notes: NoteInit[] = []): Promise<Opened> {
   for (const note of notes) await client.request({ cmd: 'createNote', args: { board: board.id, note } })
   render(<App client={client} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Lançamento da liquidação de verão' }))
-  await screen.findByRole('button', { name: '+ Nota' })
+  await screen.findByRole('button', { name: '+ Note' })
   if (notes.length > 0) await screen.findByText(notes[0].text)
   const content = () => client.request({ cmd: 'openBoard', args: { board: board.id } }) as Promise<BoardContent>
   return { client, board, content }
@@ -51,10 +51,10 @@ const key = (k: string, extra: Partial<KeyboardEventInit> = {}) => fireEvent.key
 describe('Whiteboard: notas', () => {
   it('creates a note with a double click, text and Escape', async () => {
     const { content } = await open()
-    expect(screen.getByText('Clique duas vezes para escrever uma nota.')).toBeTruthy()
+    expect(screen.getByText('Double-click to write a note.')).toBeTruthy()
     fireEvent.doubleClick(wall(), { clientX: 300, clientY: 300 })
-    const field = screen.getByLabelText('Texto da nota')
-    expect(screen.getByRole('button', { name: 'Amarelo' }).getAttribute('aria-pressed')).toBe('true')
+    const field = screen.getByLabelText('Note text')
+    expect(screen.getByRole('button', { name: 'Yellow' }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.change(field, { target: { value: 'Ligar para a transportadora' } })
     fireEvent.keyDown(field, { key: 'Escape' })
     expect(await screen.findByText('Ligar para a transportadora')).toBeTruthy()
@@ -65,24 +65,24 @@ describe('Whiteboard: notas', () => {
 
   it('lets an empty new note disappear', async () => {
     const { content } = await open()
-    fireEvent.click(screen.getByRole('button', { name: '+ Nota' }))
-    fireEvent.keyDown(screen.getByLabelText('Texto da nota'), { key: 'Escape' })
-    expect(screen.queryByLabelText('Texto da nota')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '+ Note' }))
+    fireEvent.keyDown(screen.getByLabelText('Note text'), { key: 'Escape' })
+    expect(screen.queryByLabelText('Note text')).toBeNull()
     expect((await content()).notes).toEqual([])
   })
 
   it('edits a note with a double click and removes it when emptied', async () => {
     const { content } = await open([policy])
     fireEvent.doubleClick(noteEl('Política de devoluções'))
-    const field = screen.getByLabelText('Texto da nota')
+    const field = screen.getByLabelText('Note text')
     fireEvent.change(field, { target: { value: 'Política de devoluções\nPrazo de 30 dias' } })
     fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
     await waitFor(async () => expect((await content()).notes[0]?.text).toBe('Política de devoluções\nPrazo de 30 dias'))
     expect(screen.getByText('Política de devoluções', { selector: 'b' })).toBeTruthy()
     key('Enter')
-    fireEvent.change(screen.getByLabelText('Texto da nota'), { target: { value: '  ' } })
+    fireEvent.change(screen.getByLabelText('Note text'), { target: { value: '  ' } })
     fireEvent.pointerDown(wall(), { clientX: 5, clientY: 700, button: 0 })
-    expect(await screen.findByText('Nota removida')).toBeTruthy()
+    expect(await screen.findByText('Note removed')).toBeTruthy()
     await waitFor(async () => expect((await content()).notes).toEqual([]))
   })
 
@@ -91,7 +91,7 @@ describe('Whiteboard: notas', () => {
     document.elementFromPoint = () => noteEl('Política de devoluções')
     fireEvent.doubleClick(wall(), screenOf(100, 30, 260))
     Reflect.deleteProperty(document, 'elementFromPoint')
-    expect(screen.getByLabelText('Texto da nota')).toHaveProperty('value', 'Política de devoluções')
+    expect(screen.getByLabelText('Note text')).toHaveProperty('value', 'Política de devoluções')
   })
 
   it('moves a note by dragging it, and Desfazer and Refazer follow', async () => {
@@ -131,27 +131,27 @@ describe('Whiteboard: notas', () => {
   it('colours the selected note and makes the colour the next one', async () => {
     const { content } = await open([policy])
     click(noteEl('Política de devoluções'))
-    fireEvent.click(screen.getByRole('button', { name: 'Rosa' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pink' }))
     await waitFor(async () => expect((await content()).notes[0]?.color).toBe('pink'))
     fireEvent.doubleClick(wall(), { clientX: 100, clientY: 600 })
-    expect(screen.getByRole('button', { name: 'Rosa' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Pink' }).getAttribute('aria-pressed')).toBe('true')
   })
 
   it('removes the selected note with Delete and brings it back with Desfazer', async () => {
     const { content } = await open([policy])
     click(noteEl('Política de devoluções'))
     key('Delete')
-    expect(await screen.findByText('Nota removida')).toBeTruthy()
+    expect(await screen.findByText('Note removed')).toBeTruthy()
     expect(screen.queryByText('Política de devoluções')).toBeNull()
     await waitFor(async () => expect((await content()).notes).toEqual([]))
-    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(await screen.findByText('Política de devoluções')).toBeTruthy()
   })
 
   it('removes from the colour bar too', async () => {
     const { content } = await open([policy])
     click(noteEl('Política de devoluções'))
-    fireEvent.click(screen.getByRole('button', { name: 'Remover' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
     await waitFor(async () => expect((await content()).notes).toEqual([]))
   })
 
@@ -219,18 +219,18 @@ describe('Whiteboard: linhas, colar e câmera', () => {
   it('zooms with the keys and the wheel, and the pill goes back to 100%', async () => {
     await open([policy])
     key('=', { metaKey: true })
-    expect(screen.getByRole('button', { name: 'Voltar para 100%' }).textContent).toBe('125%')
+    expect(screen.getByRole('button', { name: 'Back to 100%' }).textContent).toBe('125%')
     key('-', { ctrlKey: true })
     key('-', { ctrlKey: true })
-    expect(screen.getByRole('button', { name: 'Voltar para 100%' }).textContent).toBe('80%')
+    expect(screen.getByRole('button', { name: 'Back to 100%' }).textContent).toBe('80%')
     const pinch = new WheelEvent('wheel', { deltaY: -200, clientX: 10, clientY: 10, cancelable: true })
     Object.defineProperty(pinch, 'ctrlKey', { value: true })
     act(() => { wall().dispatchEvent(pinch) })
-    expect(screen.getByRole('button', { name: 'Voltar para 100%' }).textContent).toBe('103%')
-    fireEvent.click(screen.getByRole('button', { name: 'Voltar para 100%' }))
-    expect(screen.getByRole('button', { name: 'Voltar para 100%' }).textContent).toBe('100%')
+    expect(screen.getByRole('button', { name: 'Back to 100%' }).textContent).toBe('103%')
+    fireEvent.click(screen.getByRole('button', { name: 'Back to 100%' }))
+    expect(screen.getByRole('button', { name: 'Back to 100%' }).textContent).toBe('100%')
     key('0', { metaKey: true })
-    expect(screen.getByRole('button', { name: 'Voltar para 100%' }).textContent).toBe('100%')
+    expect(screen.getByRole('button', { name: 'Back to 100%' }).textContent).toBe('100%')
   })
 
   it('moves the view with a drag on the wall, the wheel, or Space over a note', async () => {
@@ -257,9 +257,9 @@ describe('Whiteboard: falhas', () => {
     const request = client.request.bind(client)
     client.request = (command) => (command.cmd === 'createNote' ? Promise.reject(new Error('fora do ar')) : request(command))
     fireEvent.doubleClick(wall(), { clientX: 300, clientY: 300 })
-    fireEvent.change(screen.getByLabelText('Texto da nota'), { target: { value: 'Vaso Alba' } })
-    fireEvent.keyDown(screen.getByLabelText('Texto da nota'), { key: 'Escape' })
-    expect(await screen.findByText('Não consegui salvar a mudança')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Note text'), { target: { value: 'Vaso Alba' } })
+    fireEvent.keyDown(screen.getByLabelText('Note text'), { key: 'Escape' })
+    expect(await screen.findByText('Could not save the change')).toBeTruthy()
     await waitFor(() => expect(screen.queryByText('Vaso Alba')).toBeNull())
   })
 })

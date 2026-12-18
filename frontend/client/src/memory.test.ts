@@ -11,7 +11,7 @@ describe('the in-memory Morgan', () => {
     const stop = client.subscribe(heard)
 
     const { value: board, change } = await morgan.createBoard('  ', 'taskboard')
-    expect(board.title).toBe('Sem título')
+    expect(board.title).toBe('Untitled')
     expect(board.columns.map((column) => column.name)).toEqual(['Maybe', 'Doing', 'Done'])
     expect(change.author).toEqual({ kind: 'person' })
 

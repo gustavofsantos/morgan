@@ -24,7 +24,7 @@ export interface Row {
   marks: [number, number][]
   /** Where the result lives, such as "em Plano". */
   detail: string | null
-  /** The kind at the right of the row, such as "nota". */
+  /** The kind at the right of the row, such as "note". */
   label: string | null
   /** The command's shortcut. */
   keys?: string
@@ -87,23 +87,23 @@ export function marks(text: string, found: string[]): [number, number][] {
 const command = (title: string, action: Action, keys?: string): Row =>
   ({ key: `cmd:${title}`, icon: 'command', title, marks: [], detail: null, label: null, keys, action })
 
-const addNote = command('Nova nota neste quadro', { kind: 'addNote' })
-const settings = command('Configurações', { kind: 'settings' }, '⌘,')
+const addNote = command('New note on this board', { kind: 'addNote' })
+const settings = command('Settings', { kind: 'settings' }, '⌘,')
 
 /** The commands, as the place allows: a note only on a whiteboard. */
 function commands(here: Here): Row[] {
   return [
-    command('Novo quadro whiteboard', { kind: 'create', layout: 'whiteboard' }),
-    command('Novo quadro taskboard', { kind: 'create', layout: 'taskboard' }),
+    command('New whiteboard', { kind: 'create', layout: 'whiteboard' }),
+    command('New kanban', { kind: 'create', layout: 'taskboard' }),
     ...(here.board?.layout === 'whiteboard' ? [addNote] : []),
-    ...(here.board == null ? [] : [command('Ir para o Início', { kind: 'home' })]),
+    ...(here.board == null ? [] : [command('Go to Home', { kind: 'home' })]),
     settings,
   ]
 }
 
 /** The three commands offered before anything is typed. */
 const first = (here: Here): Row[] =>
-  [command('Novo quadro', { kind: 'newBoard' }), ...(here.board?.layout === 'whiteboard' ? [addNote] : []), settings]
+  [command('New board', { kind: 'newBoard' }), ...(here.board?.layout === 'whiteboard' ? [addNote] : []), settings]
 
 const boardRow = (board: Board, query: string[], detail: string): Row => ({
   key: `board:${board.id}`, icon: board.layout, title: board.title, marks: marks(board.title, query),
@@ -129,7 +129,7 @@ export function noteTitle(note: Pick<Note, 'text'>, query: string[] = []): strin
 function place(hit: NoteHit, boards: Board[], here: Here): string | null {
   const column = boards.find((board) => board.id === hit.note.boardId)?.columns.find((known) => known.id === hit.note.column)
   if (hit.note.boardId === here.board?.id) return column?.name ?? null
-  return column == null ? `em ${hit.boardTitle}` : `em ${hit.boardTitle} · ${column.name}`
+  return column == null ? `in ${hit.boardTitle}` : `in ${hit.boardTitle} · ${column.name}`
 }
 
 const noteRow = (hit: NoteHit, query: string[], { boards, here }: { boards: Board[]; here: Here }): Row => {
@@ -137,7 +137,7 @@ const noteRow = (hit: NoteHit, query: string[], { boards, here }: { boards: Boar
   const card = hit.note.column != null
   return {
     key: `note:${hit.note.id}`, icon: card ? 'card' : 'note', title, marks: marks(title, query),
-    detail: place(hit, boards, here), label: card ? 'cartão' : 'nota',
+    detail: place(hit, boards, here), label: card ? 'card' : 'note',
     action: { kind: 'note', board: hit.note.boardId, note: hit.note.id },
   }
 }
@@ -153,11 +153,11 @@ const recentRow = (recent: RecentNote, boards: Board[]): Row =>
 /** With nothing typed: what was touched last (boards, notes and cards) and three commands. */
 function empty({ boards, here, recents }: Place): Found {
   const rows = [
-    ...boards.map((board) => ({ at: touched(board), row: boardRow(board, [], 'Quadro') })),
+    ...boards.map((board) => ({ at: touched(board), row: boardRow(board, [], 'Board') })),
     ...recents.map((recent) => ({ at: recent.touchedAt, row: recentRow(recent, boards) })),
   ].toSorted((a, b) => b.at - a.at).slice(0, RECENT).map(({ row }) => row)
-  const recent = rows.length === 0 ? [] : [{ name: 'Recentes', rows }]
-  return { groups: [...recent, { name: 'Comandos', rows: first(here) }], nothing: null }
+  const recent = rows.length === 0 ? [] : [{ name: 'Recent', rows }]
+  return { groups: [...recent, { name: 'Commands', rows: first(here) }], nothing: null }
 }
 
 /** After ">": only commands. */
@@ -166,7 +166,7 @@ function onlyCommands(query: string, here: Here): Found {
   const rows = commands(here)
     .filter((row) => wanted.every((word) => fold(row.title).includes(word)))
     .map((row) => ({ ...row, marks: marks(row.title, wanted) }))
-  return { groups: rows.length === 0 ? [] : [{ name: 'Comandos', rows }], nothing: rows.length === 0 ? `Nenhum comando para “${query.trim()}”.` : null }
+  return { groups: rows.length === 0 ? [] : [{ name: 'Commands', rows }], nothing: rows.length === 0 ? `No command for “${query.trim()}”.` : null }
 }
 
 /** Search results in groups: this board's notes first, then boards, the other notes and the cards. */
@@ -177,17 +177,17 @@ function results(query: string, found: SearchResults, { boards, here }: Place): 
   const others = hits.filter((row) => !inHere.includes(row))
   const changed = (board: Board) => ago(touched(board))
   const groups = [
-    ...group('Neste quadro', inHere),
-    ...group('Quadros', found.boards.map((board) => boardRow(board, wanted, changed(board)))),
-    ...group('Notas', others.filter((row) => row.icon === 'note')),
-    ...group('Cartões', others.filter((row) => row.icon === 'card')),
+    ...group('On this board', inHere),
+    ...group('Boards', found.boards.map((board) => boardRow(board, wanted, changed(board)))),
+    ...group('Notes', others.filter((row) => row.icon === 'note')),
+    ...group('Cards', others.filter((row) => row.icon === 'card')),
   ]
   if (groups.length > 0) return { groups, nothing: null }
   const text = query.trim()
   const create: Row[] = here.board?.layout === 'whiteboard'
-    ? [{ key: 'write', icon: 'note', title: `Criar uma nota com “${text}”`, marks: [], detail: 'neste quadro', label: '↵', action: { kind: 'write', text } }]
+    ? [{ key: 'write', icon: 'note', title: `Create a note with “${text}”`, marks: [], detail: 'on this board', label: '↵', action: { kind: 'write', text } }]
     : []
-  return { groups: create.length === 0 ? [] : [{ name: '', rows: create }], nothing: `Nada para “${text}”.` }
+  return { groups: create.length === 0 ? [] : [{ name: '', rows: create }], nothing: `Nothing for “${text}”.` }
 }
 
 /**

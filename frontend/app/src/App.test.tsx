@@ -24,7 +24,7 @@ async function start(seed: Partial<Board>[] = []) {
   return client
 }
 
-describe('Início', () => {
+describe('Home', () => {
   it('lists boards, most recent first', async () => {
     await start([{ title: 'Antigo' }, { title: 'Novo' }])
     await waitFor(() => expect(cards()).toEqual(['Novo', 'Antigo']))
@@ -33,52 +33,52 @@ describe('Início', () => {
 
   it('says what to do when there is nothing', async () => {
     await start()
-    expect(await screen.findByText('Nenhum quadro ainda')).toBeTruthy()
+    expect(await screen.findByText('No boards yet')).toBeTruthy()
   })
 
   it('creates a board on choosing its kind and asks for the name', async () => {
     await start()
-    fireEvent.click(screen.getByRole('button', { name: '+ Novo quadro' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByText('Taskboard'))
-    const input = await screen.findByLabelText('Nome do quadro')
+    fireEvent.click(screen.getByRole('button', { name: '+ New board' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByText('Kanban'))
+    const input = await screen.findByLabelText('Board name')
     fireEvent.change(input, { target: { value: 'Tarefas' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     fireEvent.blur(input)
-    expect(await screen.findByRole('button', { name: 'Renomear o quadro' })).toHaveProperty('textContent', 'Tarefas')
-    fireEvent.click(screen.getByRole('button', { name: 'Início' }))
+    expect(await screen.findByRole('button', { name: 'Rename the board' })).toHaveProperty('textContent', 'Tarefas')
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }))
     await waitFor(() => expect(cards()).toEqual(['Tarefas']))
-    expect(screen.getByText(/Taskboard ·/)).toBeTruthy()
+    expect(screen.getByText(/Kanban ·/)).toBeTruthy()
   })
 
   it('closes the chooser with Escape or a click outside', async () => {
     await start()
-    fireEvent.click(screen.getByRole('button', { name: '+ Novo quadro' }))
+    fireEvent.click(screen.getByRole('button', { name: '+ New board' }))
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Novo quadro' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'New board' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('removes a board and brings it back with Desfazer', async () => {
     await start([{ title: 'Plano' }])
     await waitFor(() => expect(cards()).toEqual(['Plano']))
-    fireEvent.click(screen.getByRole('button', { name: 'Remover Plano' }))
-    expect(await screen.findByText('Quadro removido')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Plano' }))
+    expect(await screen.findByText('Board removed')).toBeTruthy()
     expect(cards()).toEqual([])
-    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(cards()).toEqual(['Plano']))
-    expect(screen.queryByText('Quadro removido')).toBeNull()
+    expect(screen.queryByText('Board removed')).toBeNull()
   })
 
   it('takes Desfazer away after 8 seconds', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await start([{ title: 'Plano' }])
     await waitFor(() => expect(cards()).toEqual(['Plano']))
-    fireEvent.click(screen.getByRole('button', { name: 'Remover Plano' }))
-    await screen.findByText('Quadro removido')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Plano' }))
+    await screen.findByText('Board removed')
     act(() => { vi.advanceTimersByTime(TOAST_MS + 10) })
-    expect(screen.queryByText('Quadro removido')).toBeNull()
+    expect(screen.queryByText('Board removed')).toBeNull()
   })
 
   it('shows what an agent does without a reload', async () => {
@@ -90,32 +90,32 @@ describe('Início', () => {
   it('folds the menu away and back', async () => {
     await start([{ title: 'Plano' }])
     expect(screen.getByRole('navigation', { name: 'Menu' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Mostrar ou esconder o menu' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show or hide the menu' }))
     expect(screen.queryByRole('navigation', { name: 'Menu' })).toBeNull()
   })
 })
 
-describe('Quadro', () => {
+describe('Board', () => {
   it('opens from a card, copies its address and goes back', async () => {
     const client = await start([{ title: 'Plano' }])
     await waitFor(() => expect(cards()).toEqual(['Plano']))
     fireEvent.click(screen.getByText('Plano', { selector: '.card-title .grow' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Copiar endereço' }))
-    expect(await screen.findByText('Endereço copiado')).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy address' }))
+    expect(await screen.findByText('Address copied')).toBeTruthy()
     expect(client.copied[0]).toMatch(/^morgan:\/\/board\//)
-    fireEvent.click(screen.getByRole('button', { name: 'Início' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }))
     expect(await screen.findByRole('list')).toBeTruthy()
   })
 
   it('renames, and Escape keeps the old name', async () => {
     await start([{ title: 'Plano' }])
     fireEvent.click(await screen.findByRole('button', { name: 'Plano' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Renomear o quadro' }))
-    const input = screen.getByLabelText('Nome do quadro')
+    fireEvent.click(await screen.findByRole('button', { name: 'Rename the board' }))
+    const input = screen.getByLabelText('Board name')
     fireEvent.change(input, { target: { value: 'Outro' } })
     fireEvent.keyDown(input, { key: 'Escape' })
     fireEvent.blur(input)
-    expect(await screen.findByRole('button', { name: 'Renomear o quadro' })).toHaveProperty('textContent', 'Plano')
+    expect(await screen.findByRole('button', { name: 'Rename the board' })).toHaveProperty('textContent', 'Plano')
   })
 
   it('opens a morgan:// address from the system', async () => {
@@ -123,27 +123,27 @@ describe('Quadro', () => {
     await waitFor(() => expect(cards()).toEqual(['Plano']))
     const [board] = (await client.request({ cmd: 'listBoards' })) as Board[]
     act(() => client.open('morgan://note/whatever'))
-    expect(screen.queryByRole('button', { name: 'Renomear o quadro' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Rename the board' })).toBeNull()
     act(() => client.open(board.address))
-    expect(await screen.findByRole('button', { name: 'Renomear o quadro' })).toHaveProperty('textContent', 'Plano')
+    expect(await screen.findByRole('button', { name: 'Rename the board' })).toHaveProperty('textContent', 'Plano')
   })
 
   it('goes home when its board is removed elsewhere', async () => {
     const client = await start([{ title: 'Plano' }])
     fireEvent.click(await screen.findByRole('button', { name: 'Plano' }))
-    await screen.findByRole('button', { name: 'Renomear o quadro' })
+    await screen.findByRole('button', { name: 'Rename the board' })
     const [board] = (await client.request({ cmd: 'listBoards' })) as Board[]
     await client.asAgent('Claude', { cmd: 'archiveBoard', args: { board: board.id } })
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Renomear o quadro' })).toBeNull())
-    expect(await screen.findByText('Nenhum quadro ainda')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Rename the board' })).toBeNull())
+    expect(await screen.findByText('No boards yet')).toBeTruthy()
   })
 
   it('reloads after a lost connection', async () => {
     const client = await start([{ title: 'Plano' }])
     fireEvent.click(await screen.findByRole('button', { name: 'Plano' }))
-    await screen.findByRole('button', { name: 'Renomear o quadro' })
+    await screen.findByRole('button', { name: 'Rename the board' })
     act(() => client.reconnect())
-    expect(await screen.findByRole('button', { name: 'Renomear o quadro' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Rename the board' })).toBeTruthy()
   })
 })
 
@@ -152,10 +152,10 @@ describe('falhas', () => {
     const client = createMemoryClient()
     client.request = () => Promise.reject(new Error('fora do ar'))
     render(<App client={client} />)
-    expect(await screen.findByText('Não consegui falar com o Morgan')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: '+ Novo quadro' }))
+    expect(await screen.findByText('Could not reach Morgan')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '+ New board' }))
     fireEvent.click(screen.getByText('Whiteboard', { selector: '.kind-name' }))
-    expect(await screen.findByText('Não consegui criar o quadro')).toBeTruthy()
+    expect(await screen.findByText('Could not create the board')).toBeTruthy()
   })
 })
 
@@ -172,18 +172,18 @@ describe('Agentes', () => {
   it('marks what an agent writes, then offers to undo the whole work', async () => {
     const { client, board } = await agentOn('Plano')
     fireEvent.click(await screen.findByRole('button', { name: 'Plano' }))
-    await screen.findByRole('button', { name: 'Renomear o quadro' })
+    await screen.findByRole('button', { name: 'Rename the board' })
     let work = { id: '' }
     act(() => { work = client.startWork('Claude', board.id) })
     await write(client, board, 'Primeira')
     await write(client, board, 'Segunda')
-    await waitFor(() => expect(screen.getAllByText('Agente editando')).toHaveLength(2))
-    expect(screen.getAllByRole('img', { name: 'Um agente está escrevendo' }).length).toBeGreaterThan(0)
+    await waitFor(() => expect(screen.getAllByText('Agent editing')).toHaveLength(2))
+    expect(screen.getAllByRole('img', { name: 'An agent is writing' }).length).toBeGreaterThan(0)
     act(() => client.endWork(work.id))
     const banner = await screen.findByRole('status')
-    expect(banner.textContent).toContain('Claude alterou 2 notas')
-    expect(screen.queryByText('Agente editando')).toBeNull()
-    fireEvent.click(within(banner).getByRole('button', { name: 'Desfazer' }))
+    expect(banner.textContent).toContain('Claude changed 2 notes')
+    expect(screen.queryByText('Agent editing')).toBeNull()
+    fireEvent.click(within(banner).getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(screen.queryByText('Primeira')).toBeNull())
     expect(screen.queryByText('Segunda')).toBeNull()
   })
@@ -191,7 +191,7 @@ describe('Agentes', () => {
   it('shows on Início which boards an agent is writing on', async () => {
     const { client, board } = await agentOn('Plano')
     act(() => { client.startWork('Claude', board.id) })
-    await waitFor(() => expect(within(screen.getByRole('main')).getByRole('img', { name: 'Um agente está escrevendo' })).toBeTruthy())
+    await waitFor(() => expect(within(screen.getByRole('main')).getByRole('img', { name: 'An agent is writing' })).toBeTruthy())
   })
 
   it('knows works that started before the app opened, and forgets the ones that ended while away', async () => {
@@ -199,10 +199,10 @@ describe('Agentes', () => {
     const [board] = (await client.request({ cmd: 'listBoards' })) as Board[]
     const work = client.startWork('Claude', board.id)
     render(<App client={client} />)
-    await waitFor(() => expect(screen.getAllByRole('img', { name: 'Um agente está escrevendo' }).length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getAllByRole('img', { name: 'An agent is writing' }).length).toBeGreaterThan(0))
     client.endWork(work.id)
     act(() => client.reconnect())
-    await waitFor(() => expect(screen.queryByRole('img', { name: 'Um agente está escrevendo' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('img', { name: 'An agent is writing' })).toBeNull())
   })
 
   it('says nothing when a work changed nothing', async () => {
@@ -213,22 +213,22 @@ describe('Agentes', () => {
 
   it('gives the command to connect an agent', async () => {
     const client = await start()
-    fireEvent.click(screen.getByRole('button', { name: 'Conectar um agente' }))
-    const dialog = screen.getByRole('dialog', { name: 'Conectar um agente' })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Copiar o comando do Claude Code' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Connect an agent' }))
+    const dialog = screen.getByRole('dialog', { name: 'Connect an agent' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Copy the Claude Code command' }))
     await waitFor(() => expect(client.copied).toEqual(['claude mcp add morgan -- morgan mcp']))
-    expect((await screen.findByRole('status')).textContent).toContain('Comando copiado')
+    expect((await screen.findByRole('status')).textContent).toContain('Command copied')
     fireEvent.keyDown(dialog, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Conectar um agente' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Connect an agent' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
 
 describe('⌘K', () => {
-  const finder = () => screen.getByRole('dialog', { name: 'Achar ou executar' })
-  const input = () => within(finder()).getByRole('textbox', { name: 'Achar ou executar' })
+  const finder = () => screen.getByRole('dialog', { name: 'Find or run' })
+  const input = () => within(finder()).getByRole('textbox', { name: 'Find or run' })
   const press = (key: string) => fireEvent.keyDown(input(), { key })
   const options = () => within(finder()).queryAllByRole('option').map((option) => option.querySelector('.find-title')?.textContent)
 
@@ -247,10 +247,10 @@ describe('⌘K', () => {
     await seeded()
     fireEvent.keyDown(globalThis.window, { key: 'k', metaKey: true })
     // Notes and boards together, what was touched last first.
-    await waitFor(() => expect(options()).toEqual(['Comparar devoluções', 'Política de devoluções', 'Retro', 'Lançamento', 'Novo quadro', 'Configurações']))
+    await waitFor(() => expect(options()).toEqual(['Comparar devoluções', 'Política de devoluções', 'Retro', 'Lançamento', 'New board', 'Settings']))
     press('Escape')
     expect(screen.queryByRole('dialog')).toBeNull()
-    fireEvent.click(screen.getAllByRole('button', { name: /Achar ou executar/ })[0])
+    fireEvent.click(screen.getAllByRole('button', { name: /Find or run/ })[0])
     expect(screen.getByRole('dialog')).toBeTruthy()
     fireEvent.keyDown(globalThis.window, { key: 'k', ctrlKey: true })
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -262,7 +262,7 @@ describe('⌘K', () => {
     client.request = (command) => (command.cmd === 'recents' ? Promise.reject(new Error('desconhecido')) : request(command))
     fireEvent.keyDown(globalThis.window, { key: 'k', metaKey: true })
     await act(() => Promise.resolve())
-    expect(options()).toEqual(['Retro', 'Lançamento', 'Novo quadro', 'Configurações'])
+    expect(options()).toEqual(['Retro', 'Lançamento', 'New board', 'Settings'])
     fireEvent.change(input(), { target: { value: 'devol' } })
     await waitFor(() => expect(options()).toHaveLength(2))
     press('Escape')
@@ -271,14 +271,14 @@ describe('⌘K', () => {
 
   it('finds a note in another board and takes the camera to it', async () => {
     const { launch } = await seeded()
-    fireEvent.click(screen.getAllByRole('button', { name: 'Achar ou executar' })[0])
+    fireEvent.click(screen.getAllByRole('button', { name: 'Find or run' })[0])
     fireEvent.change(input(), { target: { value: 'devol' } })
     await waitFor(() => expect(options()).toEqual(['Comparar devoluções', 'Política de devoluções · Prazo de 30 dias']))
     expect(within(finder()).getAllByText('devol', { selector: 'mark' })).toHaveLength(2)
     press('ArrowUp')
     expect(within(finder()).getAllByRole('option', { selected: true })[0].textContent).toContain('Política')
     press('Enter')
-    expect(await screen.findByRole('button', { name: 'Renomear o quadro' })).toHaveProperty('textContent', 'Lançamento')
+    expect(await screen.findByRole('button', { name: 'Rename the board' })).toHaveProperty('textContent', 'Lançamento')
     await waitFor(() => expect(document.querySelector('.note.pulse.selected')?.textContent).toContain('Política'))
     expect(globalThis.location.hash).toMatch(new RegExp(`^#/board/${launch.id}/note/`))
   })
@@ -286,37 +286,37 @@ describe('⌘K', () => {
   it('goes back with Voltar to where it was', async () => {
     await seeded()
     fireEvent.click(await screen.findByRole('button', { name: 'Retro' }))
-    await screen.findByRole('button', { name: 'Renomear o quadro' })
-    fireEvent.click(screen.getByRole('button', { name: 'Início' }))
+    await screen.findByRole('button', { name: 'Rename the board' })
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }))
     await screen.findAllByText(/Whiteboard ·/)
     act(() => {
       globalThis.history.back()
     })
-    expect(await screen.findByRole('button', { name: 'Renomear o quadro' })).toHaveProperty('textContent', 'Retro')
+    expect(await screen.findByRole('button', { name: 'Rename the board' })).toHaveProperty('textContent', 'Retro')
     act(() => {
       globalThis.history.back()
     })
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Renomear o quadro' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Rename the board' })).toBeNull())
   })
 
   it('offers a note with the text when nothing matches on a whiteboard', async () => {
     await seeded()
     fireEvent.click(await screen.findByRole('button', { name: 'Retro' }))
-    await screen.findByRole('button', { name: 'Renomear o quadro' })
+    await screen.findByRole('button', { name: 'Rename the board' })
     fireEvent.keyDown(globalThis.window, { key: 'k', metaKey: true })
     fireEvent.change(input(), { target: { value: 'xyzzy' } })
-    expect(await within(finder()).findByText('Nada para “xyzzy”.')).toBeTruthy()
-    fireEvent.click(within(finder()).getByRole('option', { name: /Criar uma nota/ }))
+    expect(await within(finder()).findByText('Nothing for “xyzzy”.')).toBeTruthy()
+    fireEvent.click(within(finder()).getByRole('option', { name: /Create a note/ }))
     expect(await screen.findByText('xyzzy')).toBeTruthy()
   })
 
   it('runs a command after >', async () => {
     await seeded()
     fireEvent.keyDown(globalThis.window, { key: 'k', metaKey: true })
-    fireEvent.change(input(), { target: { value: '>task' } })
-    expect(options()).toEqual(['Novo quadro taskboard'])
+    fireEvent.change(input(), { target: { value: '>kanban' } })
+    expect(options()).toEqual(['New kanban'])
     press('Enter')
-    expect(await screen.findByLabelText('Nome do quadro')).toBeTruthy()
+    expect(await screen.findByLabelText('Board name')).toBeTruthy()
     expect(await screen.findByRole('region', { name: 'Maybe' })).toBeTruthy()
   })
 })

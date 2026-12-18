@@ -13,9 +13,9 @@ export const GROW_DIAGRAM = 560
 export const MERMAID_TYPES = 'flowchart, sequenceDiagram, stateDiagram-v2, classDiagram, erDiagram, gantt, pie, mindmap'
 
 const KINDS: Record<string, string> = {
-  flowchart: 'fluxograma', graph: 'fluxograma', sequenceDiagram: 'sequência', stateDiagram: 'estados',
-  'stateDiagram-v2': 'estados', classDiagram: 'classes', erDiagram: 'entidades', gantt: 'gantt', pie: 'pizza',
-  mindmap: 'mapa mental', journey: 'jornada', timeline: 'linha do tempo', gitGraph: 'git', quadrantChart: 'quadrante',
+  flowchart: 'flowchart', graph: 'flowchart', sequenceDiagram: 'sequence', stateDiagram: 'states',
+  'stateDiagram-v2': 'states', classDiagram: 'classes', erDiagram: 'entities', gantt: 'gantt', pie: 'pie',
+  mindmap: 'mind map', journey: 'journey', timeline: 'timeline', gitGraph: 'git', quadrantChart: 'quadrant',
 }
 
 /** The first word of a diagram's source, past its front matter and comments: its type as Mermaid reads it. */
@@ -29,7 +29,7 @@ export function mermaidType(source: string): string {
   return ''
 }
 
-/** The diagram's type in words, for the chip and the Ampliar header: "fluxograma". */
+/** The diagram's type in words, for the chip and the Ampliar header: "flowchart". */
 export function mermaidKind(source: string): string {
   return KINDS[mermaidType(source)] ?? 'diagrama'
 }
@@ -47,35 +47,35 @@ export interface Failure { message: string; line: number | null; detail: string 
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-/** A Mermaid failure in Portuguese, with the line it found when it says one. */
+/** A Mermaid failure in plain words, with the line it found when it says one. */
 export function mermaidFailure(error: unknown, source: string): Failure {
   const detail = errorText(error)
-  if (detail === 'timeout') return { message: 'O diagrama demorou demais para desenhar (mais de 3 s).', line: null, detail }
+  if (detail === 'timeout') return { message: 'The diagram took too long to draw (over 3 s).', line: null, detail }
   if (/no diagram type detected/i.test(detail) || /unknown diagram/i.test(detail)) {
-    return { message: `Mermaid não conhece o tipo “${mermaidType(source)}”. Tipos que funcionam: ${MERMAID_TYPES}.`, line: 1, detail }
+    return { message: `Mermaid does not know the type “${mermaidType(source)}”. Types that work: ${MERMAID_TYPES}.`, line: 1, detail }
   }
   const found = /line (\d+)/i.exec(detail)?.[1]
   if (found != null) {
     // At the end of the text Mermaid points one line past it: the last line is the one to fix.
     const line = Math.min(Number(found), source.split('\n').length)
-    return { message: `Mermaid não entendeu a linha ${line}.`, line, detail }
+    return { message: `Mermaid did not understand line ${line}.`, line, detail }
   }
-  return { message: 'Mermaid não entendeu este diagrama.', line: null, detail }
+  return { message: 'Mermaid did not understand this diagram.', line: null, detail }
 }
 
 /** The notice for a diagram too long to draw. */
 export function tooLong(source: string): Failure {
-  const size = `${Math.round(source.length / 1000)} mil caracteres`
-  return { message: `Diagrama grande demais para desenhar aqui: ${size}, o limite é 20 mil. A fonte continua na nota.`, line: null, detail: '' }
+  const size = `${Math.round(source.length / 1000)} thousand characters`
+  return { message: `Diagram too large to draw here: ${size}, the limit is 20 thousand. The source stays in the note.`, line: null, detail: '' }
 }
 
-/** A KaTeX failure in Portuguese; the original message stays for the hover. */
+/** A KaTeX failure in plain words; the original message stays for the hover. */
 export function mathFailure(error: unknown): Failure {
   const detail = errorText(error)
-  if (/expected '}'/i.test(detail)) return { message: 'LaTeX: falta fechar uma chave }', line: null, detail }
+  if (/expected '}'/i.test(detail)) return { message: 'LaTeX: a brace } is missing', line: null, detail }
   const command = /Undefined control sequence: (\\\w+)/.exec(detail)?.[1]
-  if (command != null) return { message: `LaTeX: não conheço o comando ${command}`, line: null, detail }
-  return { message: 'LaTeX: não consegui ler esta equação', line: null, detail }
+  if (command != null) return { message: `LaTeX: unknown command ${command}`, line: null, detail }
+  return { message: 'LaTeX: could not read this equation', line: null, detail }
 }
 
 /** A drawn SVG as an image: its address and its natural size, read from the viewBox. */

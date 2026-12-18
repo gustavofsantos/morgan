@@ -92,6 +92,6 @@ export const CardWithAddenda: Story = {
   play: async ({ canvasElement }) => {
     const card = (await within(canvasElement).findByText('Avisar o atendimento sobre as trocas')).closest('.task-wrap') as HTMLElement
     await userEvent.click(card.querySelector('.addenda-sheets') as HTMLElement)
-    await expect(within(card).getByRole('group', { name: 'Adendos' })).toBeVisible()
+    await expect(within(card).getByRole('group', { name: 'Addenda' })).toBeVisible()
   },
 }

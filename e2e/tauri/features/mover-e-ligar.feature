@@ -50,5 +50,5 @@ Funcionalidade: Mover, redimensionar e ligar notas
     Então o zoom mostra "100%"
     Quando eu aperto "⌘="
     Então o zoom mostra "125%"
-    Quando eu clico em "Voltar para 100%"
+    Quando eu clico em "Back to 100%"
     Então o zoom mostra "100%"

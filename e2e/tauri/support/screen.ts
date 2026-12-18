@@ -4,7 +4,7 @@ import { $, $$, browser } from '@wdio/globals'
 
 const quoted = (text: string) => (text.includes("'") ? `"${text}"` : `'${text}'`)
 
-export const home = () => $(`//nav[@aria-label='Menu']//button[normalize-space()='Início']`)
+export const home = () => $(`//nav[@aria-label='Menu']//button[normalize-space()='Home']`)
 
 export const boardOnHome = (title: string) =>
   $(`//button[contains(@class,'card-open')][.//span[normalize-space()=${quoted(title)}]]`)

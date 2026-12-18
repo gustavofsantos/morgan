@@ -47,7 +47,7 @@ fn boards_are_listed_by_last_use_and_titles_are_cleaned() {
         .create_board(&me(), "Redesenho do checkout", Layout::Taskboard)
         .unwrap()
         .value;
-    assert_eq!(first.title, "Sem título");
+    assert_eq!(first.title, "Untitled");
     assert_eq!(second.columns.len(), 3);
     assert_eq!(second.columns[0].name, "Maybe");
 

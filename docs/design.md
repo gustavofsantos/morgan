@@ -5,7 +5,7 @@ what the code needs from it: principles, tokens and the rules of each component.
 code disagree, fix whichever is wrong. `pnpm web` (`make web`) runs the real app in a browser with the
 in-memory client, so it is the living reference.
 
-UI text is Brazilian Portuguese, as in the canvas.
+UI text is English, as in the V3 canvas. The e2e scenarios stay in Portuguese.
 
 ## Principles
 
@@ -36,8 +36,8 @@ UI text is Brazilian Portuguese, as in the canvas.
 | `fg-muted` | `#52525B` | Meta text |
 | `fg-faint` | `#8A8A90` | Placeholders |
 | `accent` | `#2F5BEA` | Selection, focus and resize snap guides |
-| `accent-strong` | `#1E40AF` | Toast actions, the open "Enviar para taskboard" |
-| `warn` | `#9A3412` | "Agente editando" text |
+| `accent-strong` | `#1E40AF` | Toast actions, the open "Send to kanban" |
+| `warn` | `#9A3412` | "Agent editing" text |
 | `warn-dot` | `#C2410C` | Agent working dot |
 | `warn-border` | `#F1C9B5` | Agent editing outline |
 | `danger` | `#B42318` | Errors |
@@ -84,13 +84,13 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 
 ## Screens
 
-- **Início:** the board list, most recent first, with a real thumbnail, "+ Novo quadro" and ⌘K. Removing a
-  board shows "Quadro removido · Desfazer" for 8 s. An orange dot marks a board an agent is writing to.
+- **Home:** the board list, most recent first, with a real thumbnail, "+ New board" and ⌘K. Removing a
+  board shows "Board removed · Undo" for 8 s. An orange dot marks a board an agent is writing to.
 - **Quadro (whiteboard):** full screen wall. Floating: title pill with the
-  menu button and the board's type, "Whiteboard" or "Taskboard" (top left), actions corner (⌘K, zoom,
-  "+ Diagrama", "+ Nota", top right), collapsible side menu with the boards. "Copiar endereço" shows in the title pill on
+  menu button and the board's type, "Whiteboard" or "Kanban" (top left), actions corner (⌘K, zoom,
+  "+ Diagram", "+ Note", top right), collapsible side menu with the boards. "Copy address" shows in the title pill on
   hover or focus.
-- **Nota:** double-click on the empty wall creates one where you clicked; "+ Nota" creates one in the
+- **Note:** double-click on the empty wall creates one where you clicked; "+ Note" creates one in the
   middle of the visible area without covering another. It opens in edit mode with the colour bar above.
   Width 260 px; it grows with its text up to 320 px high (560 px when it holds a diagram), then scrolls. Dragging the corner resizes it,
   and each side snaps to the width or height of a note near the screen (nearest first) or to a new note's
@@ -98,7 +98,7 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   shows what it matched. Holding Alt/Option while dragging resizes freely. Esc, ⌘Enter or clicking outside ends editing, and the text is saved then; an empty note
   disappears. Enter adds a line break. A note with several lines shows its first line in bold and
   6 px between lines; it keeps that height while it is edited, though the text inside the field is evenly
-  spaced. Enter on a selected note edits it; Delete removes it with Desfazer.
+  spaced. Enter on a selected note edits it; Delete removes it with Undo.
 - **Markdown na nota:** the text is stored plain and drawn as Markdown (CommonMark and GFM): bold, italics,
   strikethrough, inline code, lists, checklists (drawn, not clickable), quotes, tables, code blocks in
   `var(--mono)` without syntax colours. Headings read as bold lines and a `#` before the first line changes
@@ -106,11 +106,11 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   same. HTML shows as written. Links: http(s) open in the system browser, shown without the scheme when bare;
   `morgan://` goes to the item in Morgan, and a bare address shows the item's title; other schemes are text.
   A ```mermaid block is a diagram in the note's colours, fitted to the note's width; hovering it shows
-  "Ampliar", a panel over the app with the diagram at full size ("{título}", "Mermaid · {tipo}", the zoom,
-  Fechar), dragging to move, ⌘ + wheel to zoom and Esc to close. A ```math block is a displayed equation
+  "Enlarge", a panel over the app with the diagram at full size ("{title}", "Mermaid · {type}", the zoom,
+  Close), dragging to move, ⌘ + wheel to zoom and Esc to close. A ```math block is a displayed equation
   (KaTeX); there is no math outside the block, and a `$` is just text. Until KaTeX or Mermaid loads, the block
-  shows its source in grey mono, or "Diagrama · {tipo}". A block that fails shows a short message in
-  Portuguese and its source with the line in question marked; the original message is on hover. A diagram
+  shows its source in grey mono, or "Diagram · {type}". A block that fails shows a short message in
+  plain words and its source with the line in question marked; the original message is on hover. A diagram
   over 20,000 characters, or taking over 3 s, shows its source with a notice. Writing shows the source in
   place, with no preview.
 - **Wall gestures:** dragging the empty wall or holding Space pans; the wheel pans and ⌘/pinch zooms
@@ -118,43 +118,43 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   board keeps its camera (local to this computer). The dot grid doubles its pitch when zoomed out so the
   dots stay at least 14 px apart. ⌘Z / ⇧⌘Z undo and redo. ⌘C / ⌘X / ⌘V copy, cut and paste notes as
   plain text (the Markdown source). Only the notes on screen are drawn.
-- **Colour bar:** 20 px above the note: the seven colours, "Adicionar adendo" (Phosphor Stack icon),
-  "Enviar para taskboard" (a 290 px menu of the taskboards and "Novo taskboard") and "Remover".
+- **Colour bar:** 20 px above the note: the seven colours, "Add addendum" (Phosphor Stack icon),
+  "Send to kanban" (a 290 px menu of the taskboards and "New kanban") and "Remove".
 - **Adendos:** dated text added to a note, collapsed by default. Collapsed, up to three sheets peek out
   under the note, one per addendum and three at most however many there are; each deeper sheet is 6 px
   narrower per side and shows 7 px, in the note's colour faded, with a light shadow. They change neither the
   note's height nor its text, and snapping measures only the note's box. Hovering the sheets says
-  "N adendos · último de {autor}, {data}"; a click opens the stack. Open, the sheets become readable strips
+  "N addenda · last by {author}, {when}"; a click opens the stack. Open, the sheets become readable strips
   under the note, in order of arrival with the newest at the bottom; each shows its author (an agent with
-  the `#C2410C` dot, "Você" in grey) and date, and Copiar and Apagar on hover (Apagar has the 8 s Desfazer
+  the `#C2410C` dot, "You" in grey) and date, and Copy and Delete on hover (Delete has the 8 s Undo
   and goes on ⌘Z). Only http:// and https:// become links, shown without the scheme and opened in the
-  system browser; a branch name stays plain text. The foot has "+ Adicionar adendo" and "Recolher"; Esc
-  also closes. "+ Adicionar adendo" and the colour bar's button open a strip for writing with the cursor in
+  system browser; a branch name stays plain text. The foot has "+ Add addendum" and "Collapse"; Esc
+  also closes. "+ Add addendum" and the colour bar's button open a strip for writing with the cursor in
   it: Enter adds, Shift+Enter breaks the line, Esc gives up, an empty strip disappears. When an agent adds
-  one, a toast "{agente} adicionou 1 adendo em {título}" has Desfazer, and the bottom sheet gets an
+  one, a toast "{agent} added 1 addendum to {title}" has Undo, and the bottom sheet gets an
   orange outline until the stack opens; the stack stays closed. Dragging the note carries the stack.
 - **Right-click menu:** a right-click on a note of the whiteboard or a card of the taskboard opens a small
-  menu at the pointer with "Copiar endereço" (its `morgan://note/<id>`, toast "Endereço copiado"); anywhere
+  menu at the pointer with "Copy address" (its `morgan://note/<id>`, toast "Address copied"); anywhere
   else, and in a note being written, the system's own menu shows.
 - **Toast:** a white pill at the bottom, next to the menu when it is open.
-- **Empty whiteboard:** "Clique duas vezes para escrever uma nota." in the middle of the wall, while the board has no note and no diagram.
+- **Empty whiteboard:** "Double-click to write a note." in the middle of the wall, while the board has no note and no diagram.
 - **Diagrama:** a frame of 1.5 px `connector` colour and a white half-transparent fill, drawn under the lines and
-  notes. "+ Diagrama" in the actions corner opens "Novo diagrama", a floating form centred over the wall: the name
-  (empty becomes "Sem título"), the purpose (optional) and one of three templates, Arquitetura, Fluxo or Em branco,
-  each with a line on what it holds. "Criar diagrama" (Enter) makes it, "Cancelar" or Esc closes it. The frame goes
+  notes. "+ Diagram" in the actions corner opens "New diagram", a floating form centred over the wall: the name
+  (empty becomes "Untitled"), the purpose (optional) and one of three templates, Architecture, Flow or Blank,
+  each with a line on what it holds. "Create diagram" (Enter) makes it, "Cancel" or Esc closes it. The frame goes
   at the centre of the view (of the part the open menu leaves, so the menu never hides its title), or else beside
   the nearest frame or note, where its title is on screen; a frame placed out of sight brings the view to it. The header is the grip: dragging it moves the frame with its members, as one
-  change that Desfazer takes back; the frame does not resize by hand. Its title and purpose sit at the top left; its legend at the bottom left lists only the node types in
-  use, with their counts; "Notação" sits at the bottom right and opens the notation panel (floating, 320 px,
-  top right): the diagram's name, its node types (name, colour swatches, members that use each, and "Remover",
-  disabled while in use) with "+ Novo tipo", and its connection types with their arrow. A member is 180 px
+  change that Undo takes back; the frame does not resize by hand. Its title and purpose sit at the top left; its legend at the bottom left lists only the node types in
+  use, with their counts; "Notation" sits at the bottom right and opens the notation panel (floating, 320 px,
+  top right): the diagram's name, its node types (name, colour swatches, members that use each, and "Remove",
+  disabled while in use) with "+ New type", and its connection types with their arrow. A member is 180 px
   wide, grows to three lines and then ends with an ellipsis; it shows its type's name in capitals and a 6 px
   stripe of the type's colour; its text shows inline marks only, and a ```mermaid or ```math block in it
-  becomes a chip ("Diagrama · {tipo}", "Equação"). Its own colour, when set, replaces the type's background. Its colour bar shows
-  the type, the colours, "Conectar a…" and "Tirar do diagrama". "Conectar a…" lists the members of the diagram
+  becomes a chip ("Diagram · {type}", "Equation"). Its own colour, when set, replaces the type's background. Its colour bar shows
+  the type, the colours, "Connect to…" and "Take out of the diagram". "Connect to…" lists the members of the diagram
   and then its connection types, from the keyboard (arrows, Enter, Esc). Delete on a member asks first, in a
-  floating panel: "Excluir este membro e as conexões dele?" with Cancelar and Excluir (Enter excludes, Esc
-  cancels); then the member and its connections go, with "Membro excluído · Desfazer" for 8 s. A typed connection is solid, with its
+  floating panel: "Delete this member and its connections?" with Cancelar and Excluir (Enter excludes, Esc
+  cancels); then the member and its connections go, with "Member deleted · Undo" for 8 s. A typed connection is solid, with its
   arrow and its verb (and label) at the middle. The blue ring means selection only; no connection is dashed. The panels that ask (a type, a target, a connection
   type) open beside their point, below it, or above it when the point is low on the wall, so they stay on screen.
 - **Linha:** straight, 1.5 px, `connector` colour, drawn from one of the four handles of a selected note to
@@ -178,13 +178,13 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   Ampliar included; a click on it, or Enter, shows its source in place,
   then a bar with "Delete card"; Esc or clicking outside closes it. Cards show the same
   addenda sheets, with room under the card for them; an open stack sits in the column and pushes the cards
-  below, and "Recolher" gives the room back. Dragging a card (with the pointer, not the browser's drag and
+  below, and "Collapse" gives the room back. Dragging a card (with the pointer, not the browser's drag and
   drop, which the app's WebView keeps for files) starts after 4 px, so a click still opens it: the card
   follows the pointer, tilted, above the other columns; the column under it gets an accent outline and a
   3 px accent line shows where it lands, before or after the card under the pointer by its half; over no card
   (a gap, the place the card left, below the last one) it lands before the first card whose middle is lower. Letting go
   outside a column, where it already was, or pressing Esc leaves it in place and writes nothing. Dragging a
-  card to another column carries its addenda and collapses the stack. The open card shows its addenda open under the text, without "Recolher".
+  card to another column carries its addenda and collapses the stack. The open card shows its addenda open under the text, without "Collapse".
 - **⌘K:** a 640 px translucent panel. When empty: the four boards, notes and cards touched last
   (a board when opened, a note or card when you write it; an agent's writing does not count) and three commands (Novo quadro, Nova nota
   neste quadro, Configurações); `>` lists every command. Otherwise groups Neste quadro, Quadros, Notas and

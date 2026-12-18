@@ -3,7 +3,7 @@ import type { Toast as Notice } from '../machine'
 interface Props { toast: Notice | null; onUndo: () => void; onOpen: (board: string) => void }
 
 /** Desfazer; Reverter mesmo assim once items were edited since the work the notice is about. */
-const undoLabel = (toast: Notice): string => (toast.confirm === true ? 'Reverter mesmo assim' : 'Desfazer')
+const undoLabel = (toast: Notice): string => (toast.confirm === true ? 'Revert anyway' : 'Undo')
 
 export function Toast({ toast, onUndo, onOpen }: Props) {
   if (toast == null) return null

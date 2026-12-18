@@ -34,7 +34,7 @@ export function App({ client }: { client: MorganClient }) {
       <Grain />
       {onBoard ? null : (
         <div className="float pill brand">
-          <button type="button" className="icon-button" aria-label="Mostrar ou esconder o menu" onClick={() => send({ type: 'toggleSidebar' })}>
+          <button type="button" className="icon-button" aria-label="Show or hide the menu" onClick={() => send({ type: 'toggleSidebar' })}>
             <SidebarIcon />
           </button>
           Morgan
@@ -42,8 +42,8 @@ export function App({ client }: { client: MorganClient }) {
       )}
       {ownActions ? null : (
         <div className="float pill actions">
-          <button type="button" className="icon-button" aria-label="Achar ou executar" title="Achar ou executar (⌘K)" onClick={() => send({ type: 'find' })}><SearchIcon /></button>
-          <button type="button" className="primary" onClick={() => send({ type: 'newBoard' })}>+ Novo quadro</button>
+          <button type="button" className="icon-button" aria-label="Find or run" title="Find or run (⌘K)" onClick={() => send({ type: 'find' })}><SearchIcon /></button>
+          <button type="button" className="primary" onClick={() => send({ type: 'newBoard' })}>+ New board</button>
         </div>
       )}
       {sidebar ? (
@@ -56,7 +56,7 @@ export function App({ client }: { client: MorganClient }) {
           agentNotes={editingNotes(tracking)} busy={boardId != null && busy.has(boardId)}
           onToggleSidebar={() => send({ type: 'toggleSidebar' })} onEditTitle={() => send({ type: 'editTitle' })}
           onRename={(title) => send({ type: 'rename', title })} onCopyAddress={() => send({ type: 'copyAddress' })}
-          onCopyNote={(text) => send({ type: 'copyText', text, done: 'Endereço copiado' })}
+          onCopyNote={(text) => send({ type: 'copyText', text, done: 'Address copied' })}
           onFind={() => send({ type: 'find' })} onOpenBoard={(id) => send({ type: 'open', id })}
           onSendNote={(note, board) => send({ type: 'sendNote', note, board })} />
       ) : (

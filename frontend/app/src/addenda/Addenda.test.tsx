@@ -15,7 +15,7 @@ interface Seeded { client: MemoryClient; board: Board; note: Note }
 
 /** A board with one note "Política de devoluções" and these addenda on it, written by the person. */
 async function seed(layout: Board['layout'], texts: string[]): Promise<Seeded> {
-  const client = createMemoryClient([{ title: 'Quadro', layout }])
+  const client = createMemoryClient([{ title: 'Board', layout }])
   const [board] = (await client.request({ cmd: 'listBoards' })) as Board[]
   const init = { text: 'Política de devoluções', color: 'yellow', x: 0, y: 0, w: 260, h: 64 } as const
   const { value: note } = (await client.request({ cmd: 'createNote', args: { board: board.id, note: init } })) as Written<Note>
@@ -26,7 +26,7 @@ async function seed(layout: Board['layout'], texts: string[]): Promise<Seeded> {
 async function open(layout: Board['layout'], texts: string[] = []): Promise<Seeded> {
   const seeded = await seed(layout, texts)
   render(<App client={seeded.client} />)
-  fireEvent.click(await screen.findByText('Quadro', { selector: '.card-title .grow' }))
+  fireEvent.click(await screen.findByText('Board', { selector: '.card-title .grow' }))
   await screen.findByText('Política de devoluções')
   return seeded
 }
@@ -36,7 +36,7 @@ async function addenda({ client, note }: Seeded) {
 }
 
 const sheets = () => document.querySelectorAll('.addenda-sheets .addenda-sheet')
-const stack = () => screen.getByRole('group', { name: 'Adendos' })
+const stack = () => screen.getByRole('group', { name: 'Addenda' })
 const SEVEN = ['um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete']
 
 describe('Adendos no whiteboard', () => {
@@ -49,12 +49,12 @@ describe('Adendos no whiteboard', () => {
     await open('whiteboard', SEVEN)
     expect(sheets()).toHaveLength(3)
     const button = document.querySelector('.addenda-sheets') as HTMLElement
-    expect(button.title).toMatch(/^7 adendos · último de você, /)
+    expect(button.title).toMatch(/^7 addenda · last by you, /)
     fireEvent.click(button)
     expect(within(stack()).getAllByRole('listitem')).toHaveLength(7)
     expect(within(stack()).getAllByRole('listitem').at(-1)?.textContent).toContain('sete')
-    fireEvent.click(screen.getByRole('button', { name: 'Recolher' }))
-    expect(screen.queryByRole('group', { name: 'Adendos' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
+    expect(screen.queryByRole('group', { name: 'Addenda' })).toBeNull()
     expect(sheets()).toHaveLength(3)
   })
 
@@ -62,7 +62,7 @@ describe('Adendos no whiteboard', () => {
     await open('whiteboard', ['um'])
     fireEvent.click(document.querySelector('.addenda-sheets') as HTMLElement)
     fireEvent.keyDown(stack(), { key: 'Escape' })
-    expect(screen.queryByRole('group', { name: 'Adendos' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Addenda' })).toBeNull()
   })
 
   it('adds an addendum from the colour bar without touching the note', async () => {
@@ -70,8 +70,8 @@ describe('Adendos no whiteboard', () => {
     const element = screen.getByText('Política de devoluções').closest('.note') as HTMLElement
     fireEvent.pointerDown(element, { clientX: 10, clientY: 10, button: 0 })
     fireEvent.pointerUp(element, { clientX: 10, clientY: 10 })
-    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar adendo' }))
-    const field = screen.getByLabelText('Texto do adendo')
+    fireEvent.click(await screen.findByRole('button', { name: 'Add addendum' }))
+    const field = screen.getByLabelText('Addendum text')
     fireEvent.change(field, { target: { value: '  Branch feat/politica  ' } })
     fireEvent.keyDown(field, { key: 'Enter' })
     await waitFor(async () => expect((await addenda(seeded)).map((one) => one.text)).toEqual(['Branch feat/politica']))
@@ -85,15 +85,15 @@ describe('Adendos no whiteboard', () => {
   it('breaks the line with Shift+Enter, and drops an empty strip with Esc', async () => {
     const seeded = await open('whiteboard', ['um'])
     fireEvent.click(document.querySelector('.addenda-sheets') as HTMLElement)
-    fireEvent.click(screen.getByRole('button', { name: '+ Adicionar adendo' }))
-    const field = screen.getByLabelText('Texto do adendo')
+    fireEvent.click(screen.getByRole('button', { name: '+ Add addendum' }))
+    const field = screen.getByLabelText('Addendum text')
     fireEvent.keyDown(field, { key: 'Enter', shiftKey: true })
     fireEvent.keyDown(field, { key: 'Escape' })
-    expect(screen.queryByLabelText('Texto do adendo')).toBeNull()
+    expect(screen.queryByLabelText('Addendum text')).toBeNull()
     expect(stack()).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: '+ Adicionar adendo' }))
-    fireEvent.keyDown(screen.getByLabelText('Texto do adendo'), { key: 'Enter' })
-    expect(screen.queryByLabelText('Texto do adendo')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '+ Add addendum' }))
+    fireEvent.keyDown(screen.getByLabelText('Addendum text'), { key: 'Enter' })
+    expect(screen.queryByLabelText('Addendum text')).toBeNull()
     expect(await addenda(seeded)).toHaveLength(1)
   })
 
@@ -101,18 +101,18 @@ describe('Adendos no whiteboard', () => {
     const seeded = await open('whiteboard', ['um', 'dois'])
     fireEvent.click(document.querySelector('.addenda-sheets') as HTMLElement)
     const [first] = within(stack()).getAllByRole('listitem')
-    fireEvent.click(within(first).getByRole('button', { name: 'Apagar' }))
-    expect(await screen.findByText('Adendo apagado')).toBeTruthy()
+    fireEvent.click(within(first).getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText('Addendum deleted')).toBeTruthy()
     await waitFor(async () => expect((await addenda(seeded)).map((one) => one.text)).toEqual(['dois']))
-    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(async () => expect((await addenda(seeded)).map((one) => one.text)).toEqual(['um', 'dois']))
   })
 
   it('copies an addendum', async () => {
     const seeded = await open('whiteboard', ['Combinado com a Ana'])
     fireEvent.click(document.querySelector('.addenda-sheets') as HTMLElement)
-    fireEvent.click(within(stack()).getByRole('button', { name: 'Copiar' }))
-    expect(await screen.findByText('Adendo copiado')).toBeTruthy()
+    fireEvent.click(within(stack()).getByRole('button', { name: 'Copy' }))
+    expect(await screen.findByText('Addendum copied')).toBeTruthy()
     expect(seeded.client.copied.at(-1)).toBe('Combinado com a Ana')
   })
 
@@ -129,11 +129,11 @@ describe('Adendos no whiteboard', () => {
   it('outlines the bottom sheet when an agent adds one, until the stack opens', async () => {
     const seeded = await open('whiteboard', ['um'])
     await seeded.client.asAgent('Claude Code', { cmd: 'addAddendum', args: { note: seeded.note.id, text: 'PR aberto' } })
-    expect(await screen.findByText('Claude Code adicionou 1 adendo em Política de devoluções')).toBeTruthy()
+    expect(await screen.findByText('Claude Code added 1 addendum to Política de devoluções')).toBeTruthy()
     await waitFor(() => expect(document.querySelector('.addenda-sheet.fresh')).not.toBeNull())
     fireEvent.click(document.querySelector('.addenda-sheets') as HTMLElement)
     expect(within(stack()).getByText('Claude Code')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Recolher' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
     expect(document.querySelector('.addenda-sheet.fresh')).toBeNull()
   })
 })
@@ -144,7 +144,7 @@ describe('Adendos no taskboard', () => {
     expect(sheets()).toHaveLength(2)
     fireEvent.click(document.querySelector('.addenda-sheets') as HTMLElement)
     expect(stack().closest('.task-wrap')).not.toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Recolher' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
     expect(sheets()).toHaveLength(2)
   })
 
@@ -152,8 +152,8 @@ describe('Adendos no taskboard', () => {
     await open('taskboard', ['um'])
     fireEvent.click(screen.getByText('Política de devoluções').closest('button') as HTMLElement)
     const sheet = await screen.findByRole('dialog')
-    const group = within(sheet).getByRole('group', { name: 'Adendos' })
+    const group = within(sheet).getByRole('group', { name: 'Addenda' })
     expect(within(group).getByText('um')).toBeTruthy()
-    expect(within(group).queryByRole('button', { name: 'Recolher' })).toBeNull()
+    expect(within(group).queryByRole('button', { name: 'Collapse' })).toBeNull()
   })
 })

@@ -34,7 +34,7 @@ describe('Kanban columns', () => {
 
   it('colours a column and folds it into a strip', async () => {
     const { client, tasks } = await open((c, board) => card(c, { board: board.id, text: 'Ligar', column: 'doing' }))
-    await pick('Doing', 'Azul')
+    await pick('Doing', 'Blue')
     await waitFor(async () => expect((await columnsOf(client, tasks.id))[1].color).toBe('blue'))
     expect(column('Doing').getAttribute('data-color')).toBe('blue')
     await pick('Doing', 'Collapse')
@@ -89,7 +89,7 @@ describe('Kanban columns', () => {
     await pick('Doing', 'Delete column')
     expect(await screen.findByText('Column deleted')).toBeTruthy()
     await waitFor(() => expect(regions()).toEqual(['Maybe', 'Done']))
-    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(regions()).toEqual(['Maybe', 'Doing', 'Done']))
     expect((await columnsOf(client, tasks.id))).toHaveLength(3)
   })
@@ -110,7 +110,7 @@ describe('Kanban columns', () => {
     expect(regions()).toEqual(['Maybe', 'Done'])
     const moved = (await content(client, tasks.id)).notes.find((note) => note.text === 'Revisar')
     expect(moved?.column).toBe('maybe')
-    fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(titles('Doing')).toEqual(['Revisar']))
     expect(titles('Maybe')).toEqual(['Ideia'])
   })

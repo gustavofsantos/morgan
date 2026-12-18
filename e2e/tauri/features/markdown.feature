@@ -25,8 +25,8 @@ Funcionalidade: Markdown, diagramas Mermaid e equações nas notas
     E a nota "Fluxo de devoluções e trocas" desenha uma equação
     E eu tiro o print "markdown"
     Quando eu passo o mouse em "Fluxo de devoluções e trocas"
-    E eu clico em "Ampliar"
-    Então a janela "Diagrama ampliado: Fluxo de devoluções e trocas" está aberta
+    E eu clico em "Enlarge"
+    Então a janela "Enlarged diagram: Fluxo de devoluções e trocas" está aberta
     E eu tiro o print "diagrama ampliado"
     Quando eu aperto "Esc"
-    Então a janela "Diagrama ampliado: Fluxo de devoluções e trocas" está fechada
+    Então a janela "Enlarged diagram: Fluxo de devoluções e trocas" está fechada

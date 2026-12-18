@@ -39,7 +39,7 @@ export function doubleInFrame(ctx: Ctx, at: Point): Change | null {
   return { ...done, selected: null, gesture: null, choosing: { kind: 'create', diagram: frame.id, at: world, index: 0 } }
 }
 
-/** A loose note let go inside a frame asks which type it takes: "Deixar fora" keeps it loose. */
+/** A loose note let go inside a frame asks which type it takes: "Leave out" keeps it loose. */
 export function askEnter(ctx: Ctx, id: string): Choosing | null {
   const note = ctx.notes[id]
   if (note == null || note.diagram != null) return null
@@ -62,7 +62,7 @@ export function choose(ctx: Ctx, nodeType: string): Change {
   return { ...memberDraft(ctx, choosing.at, { diagram: choosing.diagram, nodeType }), choosing: null }
 }
 
-/** Escape and the chooser's "Deixar fora": the open panel closes and nothing changes. */
+/** Escape and the chooser's "Leave out": the open panel closes and nothing changes. */
 export function escape(ctx: Ctx): Change {
   if (ctx.creating != null) return cancelForm(ctx)
   if (ctx.confirm != null) return { confirm: null }
@@ -79,7 +79,7 @@ function selectedMember(ctx: Ctx): Note | null {
   return note != null && note.diagram != null ? note : null
 }
 
-/** "Tirar do diagrama": the member becomes a loose note where it stands; nothing is erased. */
+/** "Take out of the diagram": the member becomes a loose note where it stands; nothing is erased. */
 export function leave(ctx: Ctx): Change {
   const note = selectedMember(ctx)
   return note == null ? {} : { confirm: null, ...enqueue(ctx, { op: 'leave', note: note.id }) }
@@ -92,11 +92,11 @@ export function askRemove(ctx: Ctx): Change | null {
   return { confirm: note.id, choosing: null, connect: null }
 }
 
-/** "Excluir" in the question: the member goes with its connections, and Desfazer takes them back for 8 s. */
+/** "Delete" in the question: the member goes with its connections, and Desfazer takes them back for 8 s. */
 export function confirmRemove(ctx: Ctx): Change {
   const note = ctx.confirm == null ? undefined : ctx.notes[ctx.confirm]
   if (note == null) return { confirm: null }
-  return { confirm: null, ...archive(ctx, note.address, 'Membro excluído') }
+  return { confirm: null, ...archive(ctx, note.address, 'Member deleted') }
 }
 
 /** Starts connecting the selected member, from the keyboard or its bar. */
@@ -106,7 +106,7 @@ export function connectStart(ctx: Ctx): Change {
   return { confirm: null, connect: { diagram: note.diagram, from: note.id, to: null, index: 0 }, choosing: null }
 }
 
-/** Enter: "Excluir" when a member's removal is asked; confirms the option the arrows point at in an open panel; on a member it starts a connection. */
+/** Enter: "Delete" when a member's removal is asked; confirms the option the arrows point at in an open panel; on a member it starts a connection. */
 export function enter(ctx: Ctx): Change {
   if (ctx.confirm != null) return confirmRemove(ctx)
   if (ctx.connect != null) {

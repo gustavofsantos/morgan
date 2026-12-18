@@ -12,7 +12,7 @@ interface Props {
   canRemove: boolean
   onColor: (color: NoteColor) => void
   onRemove: () => void
-  /** Where "Enviar para taskboard" can take the note; null is a new taskboard. */
+  /** Where "Send to kanban" can take the note; null is a new taskboard. */
   taskboards: Board[]
   onSend: (board: string | null) => void
   /** A member of a diagram: its type's name, and what its own buttons do. */
@@ -28,17 +28,17 @@ const BAR_WIDTH = { plain: 680, member: 1000 }
 /** Keeps the note's text field focused while a swatch is clicked. */
 const keepFocus = (event: React.MouseEvent) => event.preventDefault()
 
-/** "Enviar para taskboard": the taskboards, then a new one. The note moves; it is not copied. */
+/** "Send to kanban": the taskboards, then a new one. The note moves; it is not copied. */
 function SendMenu({ taskboards, onSend }: Pick<Props, 'taskboards' | 'onSend'>) {
   return (
     <details className="send-menu">
-      <summary onMouseDown={keepFocus}><TaskboardIcon />Enviar para taskboard<CaretDownIcon /></summary>
-      <div className="float send-list" role="menu" aria-label="Enviar para taskboard">
+      <summary onMouseDown={keepFocus}><TaskboardIcon />Send to kanban<CaretDownIcon /></summary>
+      <div className="float send-list" role="menu" aria-label="Send to kanban">
         {taskboards.map((board) => (
           <button key={board.id} type="button" role="menuitem" onMouseDown={keepFocus} onClick={() => onSend(board.id)}><TaskboardIcon />{board.title}</button>
         ))}
         {taskboards.length === 0 ? null : <div className="send-divider" />}
-        <button type="button" role="menuitem" className="send-new" onMouseDown={keepFocus} onClick={() => onSend(null)}><PlusIcon />Novo taskboard</button>
+        <button type="button" role="menuitem" className="send-new" onMouseDown={keepFocus} onClick={() => onSend(null)}><PlusIcon />New kanban</button>
       </div>
     </details>
   )
@@ -51,7 +51,7 @@ export function ColorBar(props: Props) {
   const left = Math.min(Math.max(16, at.x * camera.zoom + camera.x), Math.max(16, viewport.w - width - 16))
   const top = at.y * camera.zoom + camera.y
   return (
-    <div className="float color-bar" role="toolbar" aria-label="Cor da nota" style={{ left, top }}>
+    <div className="float color-bar" role="toolbar" aria-label="Note color" style={{ left, top }}>
       {member == null ? null : <span className="member-chip">{member.name}</span>}
       {NOTE_COLORS.map((color) => (
         <button key={color.id} type="button" className={color.id === current ? 'swatch on' : 'swatch'}
@@ -61,18 +61,18 @@ export function ColorBar(props: Props) {
       {member == null ? null : (
         <>
           <span className="bar-divider" />
-          <button type="button" className="bar-connect" onMouseDown={keepFocus} onClick={member.onConnect}>Conectar a…</button>
-          <button type="button" className="bar-leave" onMouseDown={keepFocus} onClick={member.onLeave}>Tirar do diagrama</button>
+          <button type="button" className="bar-connect" onMouseDown={keepFocus} onClick={member.onConnect}>Connect to…</button>
+          <button type="button" className="bar-leave" onMouseDown={keepFocus} onClick={member.onLeave}>Take out of the diagram</button>
         </>
       )}
       {canRemove ? (
         <>
           <span className="bar-divider" />
           {props.onAddendum == null ? null : (
-            <button type="button" className="bar-addendum" onMouseDown={keepFocus} onClick={props.onAddendum}><StackIcon />Adicionar adendo</button>
+            <button type="button" className="bar-addendum" onMouseDown={keepFocus} onClick={props.onAddendum}><StackIcon />Add addendum</button>
           )}
           <SendMenu taskboards={props.taskboards} onSend={props.onSend} />
-          <button type="button" className="bar-remove" onMouseDown={keepFocus} onClick={onRemove}>Remover</button>
+          <button type="button" className="bar-remove" onMouseDown={keepFocus} onClick={onRemove}>Remove</button>
         </>
       ) : null}
     </div>

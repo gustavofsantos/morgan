@@ -15,7 +15,7 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** ⌘K, the zoom (click resets to 100%), "+ Diagrama" and "+ Nota", top right. */
+/** ⌘K, the zoom (click resets to 100%), "+ Diagram" and "+ Note", top right. */
 export const Normal: Story = {}
 
 /** Zoomed all the way out. */

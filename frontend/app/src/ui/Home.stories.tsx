@@ -6,7 +6,7 @@ import { staged } from '../stories/Stage'
 import { Home } from './Home'
 
 interface Args {
-  /** The boards have arrived (before that, Início shows nothing rather than "Nenhum quadro ainda"). */
+  /** The boards have arrived (before that, Início shows nothing rather than "No boards yet"). */
   loaded: boolean
   /** The menu is closed, so the grid starts at the left. */
   wide: boolean

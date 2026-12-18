@@ -11,7 +11,7 @@ Funcionalidade: Adendos
     Quando um agente adicionou à nota "Fluxo de devoluções e trocas" os adendos:
       | adendo                                 |
       | PR aberto: https://example.com/pull/42 |
-    Então aparece o aviso "cenários adicionou 1 adendo em Fluxo de devoluções e trocas"
+    Então aparece o aviso "cenários added 1 addendum to Fluxo de devoluções e trocas"
     E "Fluxo de devoluções e trocas" mostra 1 folha por trás
     E eu tiro o print "adendos recolhidos na nota"
 
@@ -58,7 +58,7 @@ Funcionalidade: Adendos
       | Planilha de trocas     |
     Quando eu abro os adendos de "Fluxo de devoluções e trocas"
     E eu apago o adendo "Planilha de trocas"
-    Então aparece o aviso "Adendo apagado"
+    Então aparece o aviso "Addendum deleted"
     E os adendos não mostram "Planilha de trocas"
     E o Morgan guarda os adendos de "Fluxo de devoluções e trocas": "Branch feat/devolucoes"
     Quando eu desfaço pelo aviso

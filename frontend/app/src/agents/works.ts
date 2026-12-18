@@ -31,7 +31,7 @@ export function ended(tracking: Tracking, id: string): Tracking {
   return rest
 }
 
-/** Notes an agent wrote in a work still open: they show "Agente editando". */
+/** Notes an agent wrote in a work still open: they show "Agent editing". */
 export const editingNotes = (tracking: Tracking): ReadonlySet<string> =>
   new Set(Object.values(tracking).flatMap((tracked) => tracked.notes))
 
@@ -39,12 +39,12 @@ export const editingNotes = (tracking: Tracking): ReadonlySet<string> =>
 export const busyBoards = (tracking: Tracking): ReadonlySet<string> =>
   new Set(Object.values(tracking).map((tracked) => tracked.work.board))
 
-/** "Claude Code alterou 3 notas", or null when the work changed nothing. */
+/** "Claude Code changed 3 notes", or null when the work changed nothing. */
 export function summary(tracked: Tracked): string | null {
   if (tracked.changes.length === 0) return null
   const { author } = tracked.work
-  const name = author.kind === 'agent' ? author.name : 'Um agente'
+  const name = author.kind === 'agent' ? author.name : 'An agent'
   const count = tracked.notes.length
-  if (count === 0) return `${name} alterou o quadro`
-  return `${name} alterou ${count} ${count === 1 ? 'nota' : 'notas'}`
+  if (count === 0) return `${name} changed the board`
+  return `${name} changed ${count} ${count === 1 ? 'note' : 'notes'}`
 }

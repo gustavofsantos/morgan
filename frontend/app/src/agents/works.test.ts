@@ -22,16 +22,16 @@ describe('agents works', () => {
     expect(wrote(tracking, event('c3', 'other', ['n3']))).toBe(tracking)
     expect([...editingNotes(tracking)]).toEqual(['n1', 'n2'])
     expect([...busyBoards(tracking)]).toEqual(['b'])
-    expect(summary(tracking.w)).toBe('Cursor alterou 2 notas')
+    expect(summary(tracking.w)).toBe('Cursor changed 2 notes')
     expect(ended(tracking, 'w')).toEqual({})
   })
 
   it('words the banner by what changed', () => {
     const base = { work: work('w'), notes: [], changes: [] }
     expect(summary(base)).toBeNull()
-    expect(summary({ ...base, changes: ['c'] })).toBe('Cursor alterou o quadro')
-    expect(summary({ ...base, changes: ['c'], notes: ['n'] })).toBe('Cursor alterou 1 nota')
-    expect(summary({ ...base, work: { ...work('w'), author: { kind: 'person' } }, changes: ['c'] })).toBe('Um agente alterou o quadro')
+    expect(summary({ ...base, changes: ['c'] })).toBe('Cursor changed the board')
+    expect(summary({ ...base, changes: ['c'], notes: ['n'] })).toBe('Cursor changed 1 note')
+    expect(summary({ ...base, work: { ...work('w'), author: { kind: 'person' } }, changes: ['c'] })).toBe('An agent changed the board')
   })
 
   it('keeps what it knew of works still open', () => {

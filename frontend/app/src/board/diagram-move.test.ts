@@ -93,7 +93,7 @@ describe('dragging a frame by its header', () => {
   it('a board refresh during the drag keeps the frame where the hand has it', () => {
     const dragging = step(context(), { type: 'pressFrame', id: 'd1', at: { x: 300, y: 300 } }, { type: 'move', at: { x: 420, y: 330 } })
     const content: BoardContent = {
-      board: { id: 'b', address: 'morgan://board/b', title: 'Quadro', layout: 'whiteboard', columns: [], createdAt: 0, openedAt: null, archivedAt: null },
+      board: { id: 'b', address: 'morgan://board/b', title: 'Board', layout: 'whiteboard', columns: [], createdAt: 0, openedAt: null, archivedAt: null },
       notes: [member('a', 40, 40), member('b', 300, 140)], lines: [], diagrams: [frame],
     }
     const refreshed = { ...dragging, ...withContent(dragging, content) }
@@ -104,7 +104,7 @@ describe('dragging a frame by its header', () => {
   it('an unsaved move stays on the wall until the daemon has it', () => {
     const released = step(context(), { type: 'pressFrame', id: 'd1', at: { x: 300, y: 300 } }, { type: 'move', at: { x: 420, y: 330 } }, { type: 'release', at: { x: 420, y: 330 } })
     const content: BoardContent = {
-      board: { id: 'b', address: 'morgan://board/b', title: 'Quadro', layout: 'whiteboard', columns: [], createdAt: 0, openedAt: null, archivedAt: null },
+      board: { id: 'b', address: 'morgan://board/b', title: 'Board', layout: 'whiteboard', columns: [], createdAt: 0, openedAt: null, archivedAt: null },
       notes: [member('a', 40, 40)], lines: [], diagrams: [frame],
     }
     const refreshed = { ...released, ...withContent(released, content) }

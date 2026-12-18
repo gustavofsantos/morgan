@@ -94,7 +94,7 @@ export const finderMachine = setup({
           target: 'idle',
           actions: { type: 'show', params: ({ context, event }) => find(context.query, event.output, context) },
         },
-        onError: { target: 'idle', actions: { type: 'show', params: { groups: [], nothing: 'Não consegui buscar.' } } },
+        onError: { target: 'idle', actions: { type: 'show', params: { groups: [], nothing: 'Could not search.' } } },
       },
     },
   },

@@ -33,16 +33,16 @@ interface Props {
 
 function Title({ title, naming, onEditTitle, onRename }: { title: string } & Pick<Props, 'naming' | 'onEditTitle' | 'onRename'>) {
   if (!naming) {
-    return <button type="button" className="title-text" aria-label="Renomear o quadro" onClick={onEditTitle}>{title}</button>
+    return <button type="button" className="title-text" aria-label="Rename the board" onClick={onEditTitle}>{title}</button>
   }
-  const isNew = title === 'Sem título'
+  const isNew = title === 'Untitled'
   return (
     <input
       className="title-input"
-      aria-label="Nome do quadro"
+      aria-label="Board name"
       autoFocus
       defaultValue={isNew ? '' : title}
-      placeholder="Sem título"
+      placeholder="Untitled"
       onFocus={(event) => event.currentTarget.select()}
       onBlur={(event) => onRename(event.currentTarget.value)}
       onKeyDown={(event) => {
@@ -78,13 +78,13 @@ export function BoardScreen(props: Props) {
     <main>
       <Surface {...props} content={content} />
       <div className="float pill title-pill">
-        <button type="button" className="icon-button" aria-label="Mostrar ou esconder o menu" onClick={onToggleSidebar}>
+        <button type="button" className="icon-button" aria-label="Show or hide the menu" onClick={onToggleSidebar}>
           <SidebarIcon />
         </button>
         <Title key={`${board.id}${String(naming)}`} title={board.title} naming={naming} onEditTitle={onEditTitle} onRename={onRename} />
-        <span className="layout-tag">{board.layout === 'taskboard' ? 'Taskboard' : 'Whiteboard'}</span>
+        <span className="layout-tag">{board.layout === 'taskboard' ? 'Kanban' : 'Whiteboard'}</span>
         {busy ? <BusyDot /> : null}
-        <button type="button" className="icon-button copy-address" aria-label="Copiar endereço" title="Copiar endereço" onClick={onCopyAddress}>
+        <button type="button" className="icon-button copy-address" aria-label="Copy address" title="Copy address" onClick={onCopyAddress}>
           <LinkIcon />
         </button>
       </div>

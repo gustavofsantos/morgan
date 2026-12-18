@@ -38,7 +38,7 @@ When('eu passo o mouse em {string}', async (title: string) => {
 })
 
 Then('o quadro novo pede um nome', async () => {
-  const field = $('input[aria-label="Nome do quadro"]')
+  const field = $('input[aria-label="Board name"]')
   await field.waitForDisplayed()
   await browser.waitUntil(() => field.isFocused(), { timeoutMsg: 'o nome do quadro não está pronto para escrever' })
 })
@@ -81,7 +81,7 @@ Then('a coluna {string} se chama {string}', async (old: string, name: string) =>
 })
 
 Then('a busca mostra {string}', async (text: string) => {
-  const results = $('[role="listbox"][aria-label="Resultados"]')
+  const results = $('[role="listbox"][aria-label="Results"]')
   await browser.waitUntil(async () => (await results.getText()).includes(text), { timeoutMsg: `a busca não mostra "${text}"` })
 })
 
@@ -91,7 +91,7 @@ Then('a área de transferência tem {string}', async (text: string) => {
 
 When('eu apago o arquivo exportado', async () => {
   const text = await toast().$('span').getText()
-  const path = text.replace(/^Quadros exportados para /, '').trim()
+  const path = text.replace(/^Boards exported to /, '').trim()
   made.push(path)
   if (!existsSync(path)) throw new Error(`nenhum arquivo em ${path}`)
 })
@@ -138,7 +138,7 @@ Then('a nota {string} desenha uma equação', async (title: string) => {
 })
 
 Then('o quadro mostra o diagrama {string}', async (title: string) => {
-  await $(`section.frame[aria-label="Diagrama ${title}"]`).waitForDisplayed({ timeoutMsg: `nenhum diagrama "${title}" no quadro` })
+  await $(`section.frame[aria-label="Diagram ${title}"]`).waitForDisplayed({ timeoutMsg: `nenhum diagrama "${title}" no quadro` })
   const { diagrams } = await read(boardAddress())
   expect(diagrams.map((each) => each.title)).toContain(title)
 })
@@ -146,7 +146,7 @@ Then('o quadro mostra o diagrama {string}', async (title: string) => {
 Then('o título do diagrama {string} fica fora do menu', async (title: string) => {
   const { menu, heading } = await browser.execute((name: string) => {
     const edges = (element: Element | null) => element?.getBoundingClientRect().toJSON() as DOMRect | undefined
-    const frame = document.querySelector(`section.frame[aria-label="Diagrama ${name}"]`)
+    const frame = document.querySelector(`section.frame[aria-label="Diagram ${name}"]`)
     return { menu: edges(document.querySelector('nav.sidebar')), heading: edges(frame?.querySelector('h2') ?? null) }
   }, title)
   if (menu == null || heading == null) throw new Error(`o menu ou o título do diagrama "${title}" não está na tela`)

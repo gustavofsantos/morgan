@@ -16,7 +16,7 @@ interface Props {
 }
 
 /** The orange dot of a board an agent is writing on. */
-export const BusyDot = () => <span className="busy-dot" role="img" aria-label="Um agente está escrevendo" />
+export const BusyDot = () => <span className="busy-dot" role="img" aria-label="An agent is writing" />
 
 export function BoardIcon({ board }: { board: Pick<Board, 'layout'> }) {
   return board.layout === 'taskboard' ? <TaskboardIcon /> : <WhiteboardIcon />
@@ -25,9 +25,9 @@ export function BoardIcon({ board }: { board: Pick<Board, 'layout'> }) {
 export function Sidebar({ boards, current, busy, onHome, onOpen, onNew, onConnect, onSettings, onFind }: Props) {
   return (
     <nav className="float sidebar" aria-label="Menu">
-      <button type="button" className="row find" onClick={onFind}><SearchIcon /><span className="grow">Achar ou executar</span><span className="keys">⌘K</span></button>
-      <button type="button" className={current == null ? 'row on' : 'row'} onClick={onHome}><HomeIcon />Início</button>
-      <div className="label">Quadros</div>
+      <button type="button" className="row find" onClick={onFind}><SearchIcon /><span className="grow">Find or run</span><span className="keys">⌘K</span></button>
+      <button type="button" className={current == null ? 'row on' : 'row'} onClick={onHome}><HomeIcon />Home</button>
+      <div className="label">Boards</div>
       {boards.map((board) => (
         <button key={board.id} type="button" className={board.id === current ? 'row on' : 'row'} onClick={() => onOpen(board.id)}>
           <BoardIcon board={board} />
@@ -35,10 +35,10 @@ export function Sidebar({ boards, current, busy, onHome, onOpen, onNew, onConnec
           {busy.has(board.id) ? <BusyDot /> : null}
         </button>
       ))}
-      <button type="button" className="row quiet" onClick={onNew}><PlusIcon />Novo quadro</button>
+      <button type="button" className="row quiet" onClick={onNew}><PlusIcon />New board</button>
       <div className="divider" />
-      <button type="button" className="row quiet" onClick={onConnect}><LinkIcon />Conectar um agente</button>
-      <button type="button" className="row" onClick={onSettings}><SettingsIcon /><span className="grow">Configurações</span><span className="keys">⌘,</span></button>
+      <button type="button" className="row quiet" onClick={onConnect}><LinkIcon />Connect an agent</button>
+      <button type="button" className="row" onClick={onSettings}><SettingsIcon /><span className="grow">Settings</span><span className="keys">⌘,</span></button>
     </nav>
   )
 }

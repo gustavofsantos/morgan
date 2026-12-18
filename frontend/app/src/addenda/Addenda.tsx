@@ -24,7 +24,7 @@ function Sheets({ note, actor, fresh }: Props & { fresh: boolean }) {
   const count = sheetCount(note.addenda)
   const ids = note.addenda.map((addendum) => addendum.id)
   return (
-    <button type="button" className="addenda-sheets" title={sheetsTitle(note.addenda)} aria-label={`Abrir ${sheetsTitle(note.addenda)}`}
+    <button type="button" className="addenda-sheets" title={sheetsTitle(note.addenda)} aria-label={`Open ${sheetsTitle(note.addenda)}`}
       style={{ height: count * 7, ['--sheet' as string]: fillOf(note.color) }}
       onClick={() => actor.send({ type: 'openStack', note: note.id, ids })}>
       {Array.from({ length: count }, (_, depth) => (
@@ -60,8 +60,8 @@ function Strip({ addendum, actor, fresh }: { addendum: Addendum; actor: AddendaA
         <span className={agent ? 'addendum-author agent' : 'addendum-author'}>{agent ? <i aria-hidden="true" /> : null}{authorName(addendum.author)}</span>
         <span className="addendum-date">{ago(addendum.createdAt)}</span>
         <span className="grow" />
-        <button type="button" className="addendum-action" onClick={() => actor.send({ type: 'copy', text: addendum.text })}>Copiar</button>
-        <button type="button" className="addendum-action danger" onClick={() => actor.send({ type: 'remove', addendum: addendum.id })}>Apagar</button>
+        <button type="button" className="addendum-action" onClick={() => actor.send({ type: 'copy', text: addendum.text })}>Copy</button>
+        <button type="button" className="addendum-action danger" onClick={() => actor.send({ type: 'remove', addendum: addendum.id })}>Delete</button>
       </div>
       <Text text={addendum.text} actor={actor} />
     </li>
@@ -72,7 +72,7 @@ function Strip({ addendum, actor, fresh }: { addendum: Addendum; actor: AddendaA
 function Writer({ text, actor }: { text: string; actor: AddendaActor }) {
   return (
     <li className="addendum writing">
-      <textarea aria-label="Texto do adendo" placeholder="Escreva o adendo…" autoFocus rows={1} value={text} maxLength={2000}
+      <textarea aria-label="Addendum text" placeholder="Write the addendum…" autoFocus rows={1} value={text} maxLength={2000}
         onChange={(event) => actor.send({ type: 'type', text: event.currentTarget.value })}
         onBlur={() => actor.send({ type: 'submit' })}
         onKeyDown={(event) => {
@@ -98,7 +98,7 @@ function focusOnOpen(element: HTMLDivElement | null) {
 function Stack({ note, actor, fixed, fresh, writing }: Props & { fresh: ReadonlySet<string>; writing: string | null }) {
   const close = () => actor.send({ type: 'closeStack' })
   return (
-    <div className="addenda-stack" role="group" aria-label="Adendos" tabIndex={-1} style={{ ['--sheet' as string]: fillOf(note.color) }}
+    <div className="addenda-stack" role="group" aria-label="Addenda" tabIndex={-1} style={{ ['--sheet' as string]: fillOf(note.color) }}
       ref={fixed === true ? undefined : focusOnOpen}
       onKeyDown={(event) => { if (event.key === 'Escape' && fixed !== true) close() }}>
       <ol>
@@ -106,9 +106,9 @@ function Stack({ note, actor, fixed, fresh, writing }: Props & { fresh: Readonly
         {writing == null ? null : <Writer text={writing} actor={actor} />}
       </ol>
       <div className="addenda-foot">
-        {writing == null ? <button type="button" className="addenda-add" onClick={() => actor.send({ type: 'startAdd', note: note.id })}>+ Adicionar adendo</button> : null}
+        {writing == null ? <button type="button" className="addenda-add" onClick={() => actor.send({ type: 'startAdd', note: note.id })}>+ Add addendum</button> : null}
         <span className="grow" />
-        {fixed === true ? null : <button type="button" className="addenda-close" onClick={close}>Recolher</button>}
+        {fixed === true ? null : <button type="button" className="addenda-close" onClick={close}>Collapse</button>}
       </div>
     </div>
   )

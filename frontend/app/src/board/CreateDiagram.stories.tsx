@@ -19,7 +19,7 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** "+ Diagrama" as it opens: no name, the first template chosen. */
+/** "+ Diagram" as it opens: no name, the first template chosen. */
 export const Vazio: Story = {}
 
 /** A name, a purpose and the Fluxo template chosen. */
@@ -27,7 +27,7 @@ export const Preenchido: Story = {
   args: { form: { title: 'Fluxo de cadastro', purpose: 'Como um cadastro vira conta ativa', template: 'fluxo' } },
 }
 
-/** The Em branco template: the diagram starts with no types. */
+/** The Blank template: the diagram starts with no types. */
 export const EmBranco: Story = {
   args: { form: { title: 'Desenho livre', purpose: '', template: 'vazio' } },
 }

@@ -84,8 +84,8 @@ export const ComNotas: Story = { name: 'Com notas' }
 /** Nothing yet: how to start. */
 export const Vazio: Story = { args: { empty: true } }
 
-/** "Agente editando" on the note an agent is writing. */
-export const AgenteEditando: Story = { name: 'Agente editando', args: { agent: true } }
+/** "Agent editing" on the note an agent is writing. */
+export const AgenteEditando: Story = { name: 'Agent editing', args: { agent: true } }
 
 /** Zoomed out: the dots double their pitch so they stay 14 px apart. */
 export const Afastado: Story = { args: { zoom: 0.5 } }
@@ -95,27 +95,27 @@ export const NotaSelecionada: Story = {
   name: 'Nota selecionada',
   play: async ({ canvasElement }) => {
     await userEvent.click(await within(canvasElement).findByText('Confirmar estoque das bermudas'))
-    await within(canvasElement).findByRole('toolbar', { name: 'Cor da nota' })
+    await within(canvasElement).findByRole('toolbar', { name: 'Note color' })
   },
 }
 
-/** Delete on a member asks first: "Excluir este membro e as conexões dele?", with Cancelar and Excluir. */
+/** Delete on a member asks first: "Delete this member and its connections?", with Cancelar and Excluir. */
 export const ExcluirMembro: Story = {
-  name: 'Excluir membro',
+  name: 'Delete member',
   args: { board: 'returns' },
   play: async ({ canvasElement }) => {
     await userEvent.click(await within(canvasElement).findByText('Pedido de troca recebido'))
     await userEvent.keyboard('{Delete}')
-    await within(canvasElement).findByRole('dialog', { name: 'Excluir membro' })
+    await within(canvasElement).findByRole('dialog', { name: 'Delete member' })
   },
 }
 
-/** "+ Nota" opens a new note for writing in the middle of the view. */
+/** "+ Note" opens a new note for writing in the middle of the view. */
 export const NovaNota: Story = {
   name: 'Nova nota',
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: '+ Nota' }))
-    await within(canvasElement).findByLabelText('Texto da nota')
+    await userEvent.click(within(canvasElement).getByRole('button', { name: '+ Note' }))
+    await within(canvasElement).findByLabelText('Note text')
   },
 }
 
@@ -147,18 +147,18 @@ export const PilhaAberta: Story = {
   play: async ({ canvasElement }) => {
     const note = (await within(canvasElement).findByText(/Política de devoluções/)).closest('.note') as HTMLElement
     await userEvent.click(note.querySelector('.addenda-sheets') as HTMLElement)
-    const stack = await within(canvasElement).findByRole('group', { name: 'Adendos' })
+    const stack = await within(canvasElement).findByRole('group', { name: 'Addenda' })
     await expect(within(stack).getByRole('link')).toBeVisible()
   },
 }
 
-/** "Adicionar adendo" on the colour bar opens a strip for writing, with the cursor in it. */
+/** "Add addendum" on the colour bar opens a strip for writing, with the cursor in it. */
 export const AdicionarAdendo: Story = {
-  name: 'Adicionar adendo',
+  name: 'Add addendum',
   play: async ({ canvasElement }) => {
     await userEvent.click(await within(canvasElement).findByText('Confirmar estoque das bermudas'))
-    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Adicionar adendo' }))
-    await expect(await within(canvasElement).findByLabelText('Texto do adendo')).toHaveFocus()
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Add addendum' }))
+    await expect(await within(canvasElement).findByLabelText('Addendum text')).toHaveFocus()
   },
 }
 

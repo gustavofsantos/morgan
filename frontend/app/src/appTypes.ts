@@ -29,7 +29,7 @@ export interface AppContext {
   sidebar: boolean
   /** A new board's title starts in edit mode. */
   naming: boolean
-  /** The "Conectar um agente" panel is open. */
+  /** The "Connect an agent" panel is open. */
   connecting: boolean
   /** A note to take the camera to when the board opens, chosen in ⌘K. */
   focus: string | null

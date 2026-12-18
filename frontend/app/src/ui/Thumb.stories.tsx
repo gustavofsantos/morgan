@@ -7,7 +7,7 @@ interface Args { board: 'summer' | 'returns' | 'tasks'; empty: boolean }
 
 const meta = {
   title: 'Peças/Miniatura',
-  parameters: { docs: { description: { component: "Início's picture of a board: a whiteboard's notes where they are, or a taskboard's columns." } } },
+  parameters: { docs: { description: { component: "Home's picture of a board: a whiteboard's notes where they are, or a taskboard's columns." } } },
   args: { board: 'summer', empty: false },
   argTypes: { board: { control: 'inline-radio', options: ['summer', 'returns', 'tasks'] } },
   render: ({ board, empty }, context) => {

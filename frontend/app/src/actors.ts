@@ -53,7 +53,7 @@ export interface UndoInput { morgan: Morgan; changes: string[]; revert?: boolean
 
 /** The notice that asks again, when items were edited since an agent's work. */
 export const askAgain = (toast: Toast | null) => ({
-  type: 'toast' as const, text: 'Algumas notas foram editadas depois. Reverter mesmo assim?', changes: toast?.changes ?? [], revert: true, confirm: true,
+  type: 'toast' as const, text: 'Some notes were edited since. Revert anyway?', changes: toast?.changes ?? [], revert: true, confirm: true,
 })
 
 /**

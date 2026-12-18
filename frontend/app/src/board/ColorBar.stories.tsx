@@ -9,7 +9,7 @@ import { ColorBar } from './ColorBar'
 
 interface Args {
   current: NoteColor
-  /** A stored note, not being written: "Enviar para taskboard" and "Remover" show. */
+  /** A stored note, not being written: "Send to kanban" and "Remove" show. */
   canRemove: boolean
   /** There are taskboards to send to. */
   taskboards: boolean
@@ -40,29 +40,29 @@ export const NotaSelecionada: Story = { name: 'Nota selecionada' }
 /** Over a note being written: only the colours. */
 export const NotaNova: Story = { name: 'Nota nova', args: { canRemove: false } }
 
-/** "Enviar para taskboard" open: the taskboards, then a new one. */
+/** "Send to kanban" open: the taskboards, then a new one. */
 export const EnviarAberto: Story = {
-  name: 'Enviar para taskboard',
+  name: 'Send to kanban',
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByText('Enviar para taskboard'))
+    await userEvent.click(within(canvasElement).getByText('Send to kanban'))
     await expect(within(canvasElement).getByRole('menuitem', { name: 'Tarefas da liquidação' })).toBeVisible()
   },
 }
 
-/** No taskboard yet: only "Novo taskboard". */
+/** No taskboard yet: only "New kanban". */
 export const SemTaskboards: Story = {
   name: 'Sem taskboards',
   args: { taskboards: false },
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByText('Enviar para taskboard'))
+    await userEvent.click(within(canvasElement).getByText('Send to kanban'))
   },
 }
 
-/** "Adicionar adendo" asks for a strip under the selected note. */
+/** "Add addendum" asks for a strip under the selected note. */
 export const AdicionarAdendo: Story = {
-  name: 'Adicionar adendo',
+  name: 'Add addendum',
   play: async ({ canvasElement, args }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Adicionar adendo' }))
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Add addendum' }))
     await expect(args.onAddendum).toHaveBeenCalled()
   },
 }

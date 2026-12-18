@@ -18,9 +18,9 @@ const shownEdges = (view: View) => ({ left: view.covered ?? 0, right: view.viewp
 
 /** The templates a new diagram copies the notation of. The ids are the client's (`notationFrom`). */
 export const TEMPLATES = [
-  { id: 'arquitetura', name: 'Arquitetura', text: 'Pessoas, serviços, bancos, filas e sistemas externos' },
-  { id: 'fluxo', name: 'Fluxo', text: 'Etapas, decisões e o fim do processo' },
-  { id: 'vazio', name: 'Em branco', text: 'Nenhum tipo: você nomeia cada um' },
+  { id: 'arquitetura', name: 'Architecture', text: 'People, services, databases, queues and external systems' },
+  { id: 'fluxo', name: 'Flow', text: 'Steps, decisions and the end of the process' },
+  { id: 'vazio', name: 'Blank', text: 'No types: you name each one' },
 ] as const
 
 /** The size of a new frame: the client gives every new diagram this size (`FRAME_W` × `FRAME_H`). */
@@ -81,7 +81,7 @@ function takenBoxes(ctx: Ctx): Box[] {
   return [...frames, ...Object.values(ctx.notes).map((note) => noteBox(note, ctx.heights))]
 }
 
-/** "+ Diagrama": opens the form, and closes the panels that were open on the wall. */
+/** "+ Diagram": opens the form, and closes the panels that were open on the wall. */
 export function startDiagram(ctx: Ctx): Change {
   return {
     ...finishDraft(ctx),
@@ -115,7 +115,7 @@ function centredOn(view: View, at: Point, size: Size): Camera {
 }
 
 /**
- * "Criar diagrama": the frame is placed in the view and its creation is queued; the form closes. A frame
+ * "Create diagram": the frame is placed in the view and its creation is queued; the form closes. A frame
  * placed partly out of sight brings the view to it, so the person sees what they made. `covered` is the
  * part of the view the open menu hides.
  */

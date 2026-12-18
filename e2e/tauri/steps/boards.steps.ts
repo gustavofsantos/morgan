@@ -15,7 +15,7 @@ async function create(title: string, layout: 'taskboard' | 'whiteboard') {
   return board
 }
 
-/** Adds the notes of a table: `nota`, and optionally `largura`, `altura`, `x`, `y` and `cor`. */
+/** Adds the notes of a table: `note`, and optionally `largura`, `altura`, `x`, `y` and `cor`. */
 /** A number from a table cell; an empty cell or a missing column is none. */
 const numberIn = (cell: string | undefined) => (cell == null || cell.trim() === '' ? undefined : Number(cell))
 

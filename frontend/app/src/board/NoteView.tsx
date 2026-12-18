@@ -73,8 +73,8 @@ function Editor({ text, note, onType, onFinish }: EditorProps) {
       <div className="note-sizer" aria-hidden="true"><Markdown text={note.text} color={note.color} /></div>
       <div className="note-sizer" aria-hidden="true"><Source text={text === '' ? ' ' : text} /></div>
       <textarea
-        aria-label="Texto da nota"
-        placeholder="Escreva…"
+        aria-label="Note text"
+        placeholder="Write…"
         autoFocus
         value={text}
         onFocus={(event) => event.currentTarget.setSelectionRange(text.length, text.length)}
@@ -94,15 +94,15 @@ function Handles({ id }: { id: string }) {
   return (
     <>
       {['top', 'right', 'bottom', 'left'].map((side) => (
-        <span key={side} className={`note-handle ${side}`} data-handle={id} title="Puxe para ligar a outra nota" />
+        <span key={side} className={`note-handle ${side}`} data-handle={id} title="Drag to link to another note" />
       ))}
     </>
   )
 }
 
-const Resize = ({ id }: { id: string }) => <span className="note-resize" data-resize={id} title="Redimensionar"><ResizeIcon /></span>
+const Resize = ({ id }: { id: string }) => <span className="note-resize" data-resize={id} title="Resize"><ResizeIcon /></span>
 
-const AgentBadge = () => <span className="agent-badge"><i aria-hidden="true" />Agente editando</span>
+const AgentBadge = () => <span className="agent-badge"><i aria-hidden="true" />Agent editing</span>
 
 /** A member's type: its stripe at the left edge and its name above the text. */
 function MemberMarks({ member }: { member: MemberView }) {

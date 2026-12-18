@@ -36,7 +36,7 @@ export const renameInput = ({ context, event }: Args) => ({
 /** Copies what was asked, or the address of the board on screen. */
 export const copyInput = ({ context, event }: Args) => (event.type === 'copyText'
   ? { morgan: context.morgan, text: event.text, done: event.done }
-  : { morgan: context.morgan, text: context.current?.board.address ?? '', done: 'Endereço copiado' })
+  : { morgan: context.morgan, text: context.current?.board.address ?? '', done: 'Address copied' })
 
 export interface SendInput { morgan: Morgan; note: string; board: string | null; from: string; title: string }
 
@@ -50,8 +50,8 @@ export const sendInput = ({ context, event }: Args): SendInput => {
 /** What a sent note leads to: its taskboard opens, with Desfazer and the way back; a new taskboard asks for its name. */
 export function arrive(sent: { board: string; from: string; title: string | null; changes: string[] }): AppEvent[] {
   const toast: AppEvent = {
-    type: 'toast', text: `Nota movida para ${sent.title ?? 'um taskboard novo'}`, changes: sent.changes,
-    open: { board: sent.from, label: 'Ver no whiteboard' },
+    type: 'toast', text: `Note moved to ${sent.title ?? 'a new kanban'}`, changes: sent.changes,
+    open: { board: sent.from, label: 'See on the whiteboard' },
   }
   return [{ type: 'open', id: sent.board }, toast, ...(sent.title == null ? [{ type: 'editTitle' } as const] : [])]
 }

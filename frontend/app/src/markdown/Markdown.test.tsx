@@ -93,17 +93,17 @@ describe('Markdown', () => {
   it('draws an equation once KaTeX loads, and says what is wrong with a bad one', async () => {
     shown(<Markdown text={'Margem\n```math\nm = \\frac{p - c}{p}\n```\n```math\n\\nada\n```'} color="yellow" />)
     expect(await screen.findByRole('math')).toBeTruthy()
-    expect(screen.getByText('LaTeX: não conheço o comando \\nada')).toBeTruthy()
+    expect(screen.getByText('LaTeX: unknown command \\nada')).toBeTruthy()
   })
 
-  it('draws a diagram, opens it in Ampliar and closes it with Esc', async () => {
+  it('draws a diagram, opens it in Enlarge and closes it with Esc', async () => {
     shown(<Markdown text={'Fluxo de troca\n```mermaid\nflowchart LR\n  a --> b\n```'} color="blue" />)
-    expect(screen.getByText('Diagrama · fluxograma')).toBeTruthy()
-    const img = await screen.findByAltText('Diagrama: fluxograma')
+    expect(screen.getByText('Diagram · flowchart')).toBeTruthy()
+    const img = await screen.findByAltText('Diagram: flowchart')
     expect(img.getAttribute('src')).toBe(svg)
-    fireEvent.click(screen.getByRole('button', { name: 'Ampliar' }))
-    const dialog = screen.getByRole('dialog', { name: 'Diagrama ampliado: Fluxo de troca' })
-    expect(dialog.textContent).toContain('Mermaid · fluxograma')
+    fireEvent.click(screen.getByRole('button', { name: 'Enlarge' }))
+    const dialog = screen.getByRole('dialog', { name: 'Enlarged diagram: Fluxo de troca' })
+    expect(dialog.textContent).toContain('Mermaid · flowchart')
     const body = dialog.querySelector('.md-zoom-body') as HTMLElement
     // happy-dom's wheel events carry no modifier keys: set ⌘ by hand.
     const wheel = createEvent.wheel(body, { deltaY: -100 })
@@ -118,14 +118,14 @@ describe('Markdown', () => {
     fireEvent.pointerMove(body, { clientX: 1, clientY: 1 })
     fireEvent.keyDown(dialog, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Ampliar' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enlarge' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('shows a diagram that fails as its source, with the line marked', async () => {
     shown(<Markdown text={'Fluxo\n```mermaid\nflowchart LR\n  ruim\n```'} color="yellow" />)
-    expect(await screen.findByText('Mermaid não entendeu a linha 2.')).toBeTruthy()
+    expect(await screen.findByText('Mermaid did not understand line 2.')).toBeTruthy()
     expect(document.querySelector('.md-error-line.marked')?.textContent).toContain('ruim')
   })
 
@@ -141,7 +141,7 @@ describe('Inline', () => {
     const text = '**prazo** e `código`\n- [ ] item\n- outro\n\n| a |\n|---|\n| 1 |\n\n```mermaid\nsequenceDiagram\n```\n```math\nx\n```\n---\n[link](https://loja.com)'
     const { container } = render(<Inline text={text} />)
     expect(container.querySelector('strong')?.textContent).toBe('prazo')
-    expect([...container.querySelectorAll('.md-chip')].map((chip) => chip.textContent)).toEqual(['Tabela', 'Diagrama · sequência', 'Equação'])
+    expect([...container.querySelectorAll('.md-chip')].map((chip) => chip.textContent)).toEqual(['Table', 'Diagram · sequence', 'Equation'])
     expect(container.textContent).toContain('☐ item')
     expect(container.textContent).toContain('• outro')
     expect(container.querySelector('a')).toBeNull()

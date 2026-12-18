@@ -95,7 +95,7 @@ export const appMachine = setup({
             src: 'listBoards',
             input: ({ context }) => ({ morgan: context.morgan }),
             onDone: { target: 'ready', actions: assign(({ event }) => ({ ...shelf(event.output), loaded: true })) },
-            onError: { target: 'ready', actions: notify('Não consegui falar com o Morgan') },
+            onError: { target: 'ready', actions: notify('Could not reach Morgan') },
           },
         },
         ready: { on: { refresh: 'loading' } },
@@ -174,7 +174,7 @@ export const appMachine = setup({
               target: 'idle',
               actions: [raise(({ event }) => ({ type: 'open', id: event.output.value.id })), raise({ type: 'editTitle' })],
             },
-            onError: { target: 'idle', actions: notify('Não consegui criar o quadro') },
+            onError: { target: 'idle', actions: notify('Could not create the board') },
           },
         },
         removing: {
@@ -186,9 +186,9 @@ export const appMachine = setup({
             input: ({ context, event }) => ({ morgan: context.morgan, id: event.type === 'remove' ? event.id : '' }),
             onDone: {
               target: 'idle',
-              actions: raise(({ event }) => ({ type: 'toast', text: 'Quadro removido', changes: [event.output.change.id] })),
+              actions: raise(({ event }) => ({ type: 'toast', text: 'Board removed', changes: [event.output.change.id] })),
             },
-            onError: { target: 'idle', actions: [notify('Não consegui remover o quadro'), raise({ type: 'refresh' })] },
+            onError: { target: 'idle', actions: [notify('Could not remove the board'), raise({ type: 'refresh' })] },
           },
         },
         renaming: {
@@ -196,7 +196,7 @@ export const appMachine = setup({
             src: 'renameBoard',
             input: renameInput,
             onDone: 'idle',
-            onError: { target: 'idle', actions: notify('Não consegui renomear o quadro') },
+            onError: { target: 'idle', actions: notify('Could not rename the board') },
           },
         },
         undoing: {
@@ -213,7 +213,7 @@ export const appMachine = setup({
             src: 'copyText',
             input: copyInput,
             onDone: { target: 'idle', actions: raise(({ event }) => ({ type: 'toast' as const, text: event.output })) },
-            onError: { target: 'idle', actions: notify('Não consegui copiar') },
+            onError: { target: 'idle', actions: notify('Could not copy') },
           },
         },
       },

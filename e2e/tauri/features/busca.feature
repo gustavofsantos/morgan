@@ -9,7 +9,7 @@ Funcionalidade: Achar ou executar (⌘K)
     E o taskboard "Fluxo de devoluções e trocas"
     E que eu abri o quadro "Fluxo de devoluções e trocas"
     Quando eu aperto "⌘K"
-    Então a janela "Achar ou executar" está aberta
+    Então a janela "Find or run" está aberta
     Quando eu escrevo "política"
     Então a busca mostra "Política de devoluções"
     E eu tiro o print "busca"
@@ -19,7 +19,7 @@ Funcionalidade: Achar ou executar (⌘K)
 
   Cenário: Executar um comando
     Quando eu aperto "⌘K"
-    E eu escrevo ">configura"
-    Então a busca mostra "Configurações"
+    E eu escrevo ">sett"
+    Então a busca mostra "Settings"
     Quando eu aperto "Enter"
-    Então a janela "Configurações" está aberta
+    Então a janela "Settings" está aberta

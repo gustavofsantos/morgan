@@ -12,9 +12,9 @@ const plugins = [remarkGfm, remarkNote]
 
 /** What a block shows when there is no room to draw it: its kind, in a chip. */
 export function chipOf(lang: string, source: string): string {
-  if (lang === 'mermaid') return `Diagrama · ${mermaidKind(source)}`
-  if (lang === 'math') return 'Equação'
-  return 'Código'
+  if (lang === 'mermaid') return `Diagram · ${mermaidKind(source)}`
+  if (lang === 'math') return 'Equation'
+  return 'Code'
 }
 
 const line = ({ children }: { children?: ReactNode }) => <span className="md-line">{children}</span>
@@ -34,7 +34,7 @@ const components: Components = {
   img: ({ alt }) => <>{alt}</>,
   hr: () => null,
   section: () => null,
-  table: () => <span className="md-chip">Tabela</span>,
+  table: () => <span className="md-chip">Table</span>,
   pre: ({ node }) => {
     const { lang, source } = fenceOf(node)
     return <span className="md-chip">{chipOf(lang, source)}</span>

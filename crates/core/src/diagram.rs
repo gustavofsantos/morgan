@@ -353,7 +353,7 @@ fn clean_title(title: &str) -> Result<String, CoreError> {
         )));
     }
     Ok(if title.is_empty() {
-        "Sem título".to_owned()
+        "Untitled".to_owned()
     } else {
         title.to_owned()
     })

@@ -40,8 +40,8 @@ type Story = StoryObj<typeof meta>
 
 const typing = (text: string, ready: (list: HTMLElement) => Promise<void>): Story['play'] => async ({ canvasElement }) => {
   const canvas = within(canvasElement)
-  await userEvent.type(canvas.getByRole('textbox', { name: 'Achar ou executar' }), text)
-  const list = canvas.getByRole('listbox', { name: 'Resultados' })
+  await userEvent.type(canvas.getByRole('textbox', { name: 'Find or run' }), text)
+  const list = canvas.getByRole('listbox', { name: 'Results' })
   await waitFor(() => ready(list))
 }
 
@@ -58,7 +58,7 @@ export const Buscando: Story = {
 
 /** ">" shows only commands. */
 export const Comandos: Story = {
-  play: typing('>', async (list) => { await expect(within(list).getByRole('group', { name: 'Comandos' })).toBeVisible() }),
+  play: typing('>', async (list) => { await expect(within(list).getByRole('group', { name: 'Commands' })).toBeVisible() }),
 }
 
 /** Nothing matched: it says so and offers to create. */

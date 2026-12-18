@@ -14,5 +14,5 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** "+ Novo quadro": choosing the kind creates the board at once; its name comes next. */
+/** "+ New board": choosing the kind creates the board at once; its name comes next. */
 export const Escolher: Story = {}

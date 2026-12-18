@@ -44,11 +44,11 @@ export function Finder({ actor }: { actor: FinderActor }) {
   const starts = shown.groups.map((_, at) => shown.groups.slice(0, at).reduce((sum, group) => sum + group.rows.length, 0))
   return (
     <>
-      <button type="button" className="scrim faint" aria-label="Fechar" onClick={() => actor.send({ type: 'close' })} />
-      <div role="dialog" aria-label="Achar ou executar" className="float finder">
+      <button type="button" className="scrim faint" aria-label="Close" onClick={() => actor.send({ type: 'close' })} />
+      <div role="dialog" aria-label="Find or run" className="float finder">
         <div className="find-input">
           <SearchIcon />
-          <input aria-label="Achar ou executar" placeholder="Achar ou executar…" autoFocus value={query}
+          <input aria-label="Find or run" placeholder="Find or run…" autoFocus value={query}
             onChange={(event) => actor.send({ type: 'type', text: event.currentTarget.value })}
             onKeyDown={(event) => {
               const next = KEYS[event.key]
@@ -58,10 +58,10 @@ export function Finder({ actor }: { actor: FinderActor }) {
             }} />
           <span className="keys">Esc</span>
         </div>
-        <div role="listbox" aria-label="Resultados" className="find-list">
+        <div role="listbox" aria-label="Results" className="find-list">
           {shown.nothing == null ? null : <p className="find-nothing">{shown.nothing}</p>}
           {shown.groups.map((group, number) => (
-            <div key={group.name || 'acoes'} role="group" aria-label={group.name || 'Ações'}>
+            <div key={group.name || 'acoes'} role="group" aria-label={group.name || 'Actions'}>
               {group.name === '' ? null : <div className="label">{group.name}</div>}
               {group.rows.map((row, place) => (
                 <RowView key={row.key} row={row} on={starts[number] + place === cursor}

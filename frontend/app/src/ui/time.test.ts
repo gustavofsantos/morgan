@@ -6,8 +6,8 @@ describe('ago', () => {
   const now = Date.UTC(2026, 11, 12, 12)
   const min = 60_000
   it.each([
-    [0, 'agora'], [12 * min, 'há 12 min'], [3 * 60 * min, 'há 3 h'], [30 * 60 * min, 'ontem'],
-    [4 * 1440 * min, 'há 4 dias'], [8 * 1440 * min, 'há 1 semana'], [15 * 1440 * min, 'há 2 semanas'],
+    [0, 'just now'], [12 * min, '12 min ago'], [3 * 60 * min, '3 h ago'], [30 * 60 * min, 'yesterday'],
+    [4 * 1440 * min, '4 days ago'], [8 * 1440 * min, '1 week ago'], [15 * 1440 * min, '2 weeks ago'],
   ])('%i ms ago is %s', (gap, text) => {
     expect(ago(now - gap, now)).toBe(text)
   })

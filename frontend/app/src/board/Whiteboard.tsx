@@ -41,7 +41,7 @@ function barFor(ctx: WhiteboardContext) {
 const NONE: ReadonlySet<string> = new Set()
 const NO_BOARDS: Board[] = []
 
-/** `agentNotes`: notes an agent is writing now, marked "Agente editando". */
+/** `agentNotes`: notes an agent is writing now, marked "Agent editing". */
 interface Props {
   actor: WhiteboardActor
   agentNotes?: ReadonlySet<string>
@@ -98,7 +98,7 @@ export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_B
           }} />
       )}
       <DiagramPanels ctx={ctx} send={send} />
-      {empty ? <p className="board-hint">Clique duas vezes para escrever uma nota.</p> : null}
+      {empty ? <p className="board-hint">Double-click to write a note.</p> : null}
       <BoardActions zoom={camera.zoom} onZoomReset={() => actor.send({ type: 'zoomReset' })} onAddNote={() => actor.send({ type: 'addNote' })}
         onAddDiagram={() => actor.send({ type: 'startDiagram' })} onFind={onFind} />
       {menu}

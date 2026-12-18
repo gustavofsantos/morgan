@@ -63,7 +63,7 @@ export const settingsMachine = setup({
         export: 'exporting',
         copyPath: {
           guard: ({ context }) => context.settings?.database != null,
-          actions: sendParent(({ context }) => ({ type: 'copyText', text: context.settings?.database ?? '', done: 'Caminho copiado' })),
+          actions: sendParent(({ context }) => ({ type: 'copyText', text: context.settings?.database ?? '', done: 'Path copied' })),
         },
       },
     },
@@ -71,8 +71,8 @@ export const settingsMachine = setup({
       invoke: {
         src: 'exportBoards',
         input: ({ context }) => ({ morgan: context.morgan }),
-        onDone: { target: 'ready', actions: sendParent(({ event }) => ({ type: 'toast', text: `Quadros exportados para ${event.output}` })) },
-        onError: { target: 'ready', actions: { type: 'tell', params: { type: 'toast', text: 'Não consegui exportar os quadros' } } },
+        onDone: { target: 'ready', actions: sendParent(({ event }) => ({ type: 'toast', text: `Boards exported to ${event.output}` })) },
+        onError: { target: 'ready', actions: { type: 'tell', params: { type: 'toast', text: 'Could not export the boards' } } },
       },
     },
   },

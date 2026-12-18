@@ -19,7 +19,7 @@ async function start(seed: Partial<Board>[] = [], client: MemoryClient = createM
   return { client, boards }
 }
 
-const panel = () => screen.getByRole('dialog', { name: 'Configurações' })
+const panel = () => screen.getByRole('dialog', { name: 'Settings' })
 
 /** Answers `settings` as a daemon with a file would. */
 function withFile(client: MemoryClient, database: string) {
@@ -29,27 +29,27 @@ function withFile(client: MemoryClient, database: string) {
   return client
 }
 
-describe('Configurações', () => {
+describe('Settings', () => {
   it('opens with ⌘, and closes with Escape or a click outside', async () => {
     await start()
     fireEvent.keyDown(globalThis.window, { key: ',', metaKey: true })
-    expect(await within(panel()).findByText('Nenhum agente escreveu nos seus quadros ainda.')).toBeTruthy()
-    expect(within(panel()).getByText(/ficam só na memória/)).toBeTruthy()
+    expect(await within(panel()).findByText('No agent has written on your boards yet.')).toBeTruthy()
+    expect(within(panel()).getByText(/live only in memory/)).toBeTruthy()
     fireEvent.keyDown(panel(), { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Configurações/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Settings/ }))
     expect(panel()).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Fechar as configurações' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close settings' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('opens from ⌘K', async () => {
     await start()
     fireEvent.keyDown(globalThis.window, { key: 'k', metaKey: true })
-    const box = screen.getByRole('textbox', { name: 'Achar ou executar' })
-    fireEvent.change(box, { target: { value: '>config' } })
+    const box = screen.getByRole('textbox', { name: 'Find or run' })
+    fireEvent.change(box, { target: { value: '>sett' } })
     fireEvent.keyDown(box, { key: 'Enter' })
-    expect(await screen.findByRole('dialog', { name: 'Configurações' })).toBeTruthy()
+    expect(await screen.findByRole('dialog', { name: 'Settings' })).toBeTruthy()
   })
 
   it('lists the agents that wrote, with how much and when', async () => {
@@ -59,21 +59,21 @@ describe('Configurações', () => {
       await client.asAgent('Claude', { cmd: 'createNote', args: { board: boards[0].id, note: { text, x: 0, y: 0 } } })
     }
     fireEvent.keyDown(globalThis.window, { key: ',', ctrlKey: true })
-    const agents = await within(panel()).findByRole('region', { name: 'Agentes conectados' })
+    const agents = await within(panel()).findByRole('region', { name: 'Connected agents' })
     expect(within(agents).getByText('Claude')).toBeTruthy()
-    expect(within(agents).getByText('2 mudanças · agora')).toBeTruthy()
-    fireEvent.click(within(agents).getByRole('button', { name: 'Conectar um agente' }))
-    expect(screen.getByRole('dialog', { name: 'Conectar um agente' })).toBeTruthy()
-    expect(screen.queryByRole('dialog', { name: 'Configurações' })).toBeNull()
+    expect(within(agents).getByText('2 changes · just now')).toBeTruthy()
+    fireEvent.click(within(agents).getByRole('button', { name: 'Connect an agent' }))
+    expect(screen.getByRole('dialog', { name: 'Connect an agent' })).toBeTruthy()
+    expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull()
   })
 
   it('exports every board to a file and says where it went', async () => {
     const { client, boards } = await start([{ title: 'Plano' }, { title: 'Tarefas', layout: 'taskboard' }])
     await client.request({ cmd: 'createNote', args: { board: boards[0].id, note: { text: 'Ideia', x: 0, y: 0 } } })
     fireEvent.keyDown(globalThis.window, { key: ',', metaKey: true })
-    fireEvent.click(await within(panel()).findByRole('button', { name: 'Exportar' }))
+    fireEvent.click(await within(panel()).findByRole('button', { name: 'Export' }))
     const notice = await screen.findByRole('status')
-    await waitFor(() => expect(notice.textContent).toMatch(/^Quadros exportados para ~\/Downloads\/morgan-export-\d{4}-\d\d-\d\d\.json/))
+    await waitFor(() => expect(notice.textContent).toMatch(/^Boards exported to ~\/Downloads\/morgan-export-\d{4}-\d\d-\d\d\.json/))
     const [saved] = client.saved
     const data = JSON.parse(saved.text) as Export
     expect(data.format).toBe('morgan')
@@ -86,7 +86,7 @@ describe('Configurações', () => {
     client.saveFile = () => new Promise(() => undefined)
     await start([], client)
     fireEvent.keyDown(globalThis.window, { key: ',', metaKey: true })
-    const button = await within(panel()).findByRole('button', { name: 'Exportar' })
+    const button = await within(panel()).findByRole('button', { name: 'Export' })
     button.focus()
     fireEvent.click(button)
     const busy = await within(panel()).findByRole('button', { name: 'Exportando…' })
@@ -94,7 +94,7 @@ describe('Configurações', () => {
     expect((busy as HTMLButtonElement).disabled).toBe(false)
     expect(document.activeElement).toBe(busy)
     fireEvent.keyDown(busy, { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configurações' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull())
   })
 
   it('says when the export could not be saved', async () => {
@@ -102,8 +102,8 @@ describe('Configurações', () => {
     client.saveFile = () => Promise.reject(new Error('disco cheio'))
     await start([], client)
     fireEvent.keyDown(globalThis.window, { key: ',', metaKey: true })
-    fireEvent.click(await within(panel()).findByRole('button', { name: 'Exportar' }))
-    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Não consegui exportar os quadros'))
+    fireEvent.click(await within(panel()).findByRole('button', { name: 'Export' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Could not export the boards'))
   })
 
   it('shows the database file and copies its path', async () => {
@@ -111,9 +111,9 @@ describe('Configurações', () => {
     await start([], client)
     fireEvent.keyDown(globalThis.window, { key: ',', metaKey: true })
     expect(await within(panel()).findByText('/Users/gu/.morgan/morgan.db')).toBeTruthy()
-    fireEvent.click(within(panel()).getByRole('button', { name: 'Copiar o caminho do arquivo' }))
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Copy the file path' }))
     await waitFor(() => expect(client.copied).toEqual(['/Users/gu/.morgan/morgan.db']))
-    expect((await screen.findByRole('status')).textContent).toContain('Caminho copiado')
+    expect((await screen.findByRole('status')).textContent).toContain('Path copied')
   })
 
   it('says when it cannot read the settings', async () => {
@@ -123,7 +123,7 @@ describe('Configurações', () => {
       (command.cmd === 'settings' ? Promise.reject(new Error('fora do ar')) : original(command))
     await start([], client)
     fireEvent.keyDown(globalThis.window, { key: ',', metaKey: true })
-    expect(await within(panel()).findByText('Não consegui ler as configurações do Morgan.')).toBeTruthy()
+    expect(await within(panel()).findByText('Could not read Morgan’s settings.')).toBeTruthy()
   })
 
   it('names the export by the day', () => {
@@ -142,8 +142,8 @@ describe('Miniaturas do Início', () => {
     render(<App client={client} />)
     const card = (title: string) => screen.getAllByRole('listitem').find((item) => item.textContent?.includes(title))!
     await waitFor(() => expect(card('Plano').querySelectorAll('.thumb rect')).toHaveLength(2))
-    expect(card('Plano').textContent).toContain('2 notas')
+    expect(card('Plano').textContent).toContain('2 notes')
     expect(card('Tarefas').querySelectorAll('.thumb rect')).toHaveLength(1)
-    expect(card('Tarefas').textContent).toContain('1 cartão')
+    expect(card('Tarefas').textContent).toContain('1 card')
   })
 })

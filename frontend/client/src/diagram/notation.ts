@@ -73,11 +73,11 @@ export function notationFrom(template: string): Notation {
   }
 }
 
-/** A diagram's title: trimmed; empty becomes "Sem título". */
+/** A diagram's title: trimmed; empty becomes "Untitled". */
 export function diagramTitle(title: string): string {
   const trimmed = title.trim()
   if ([...trimmed].length > TITLE_MAX) throw new MorganError('invalid', `O título passa de ${TITLE_MAX} caracteres`)
-  return trimmed === '' ? 'Sem título' : trimmed
+  return trimmed === '' ? 'Untitled' : trimmed
 }
 
 /** A diagram's purpose: trimmed, at most 300 characters. */

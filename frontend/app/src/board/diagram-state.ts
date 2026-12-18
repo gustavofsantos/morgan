@@ -70,7 +70,7 @@ export function mostUsedType(diagram: Diagram, notes: Record<string, Note>): Nod
 /** The first line of a member's text, cut for a list. */
 export function titleOf(note: Note): string {
   const first = plainTitle(note.text)
-  return first.length > 40 ? `${first.slice(0, 39)}…` : first || 'Sem texto'
+  return first.length > 40 ? `${first.slice(0, 39)}…` : first || 'No text'
 }
 
 /** The other members a connection can join a member to, top to bottom and left to right. */

@@ -23,19 +23,19 @@ interface FramesProps {
 function Frame({ diagram, notes, onNotation }: { diagram: Diagram } & Omit<FramesProps, 'diagrams'>) {
   const legend = legendOf(diagram, notes)
   return (
-    <section className="frame" aria-label={`Diagrama ${diagram.title}`} data-frame={diagram.id}
+    <section className="frame" aria-label={`Diagram ${diagram.title}`} data-frame={diagram.id}
       style={{ left: diagram.x, top: diagram.y, width: diagram.w, height: diagram.h }}>
-      <header className="frame-head" data-frame-move={diagram.id} title="Arraste para mover o diagrama">
+      <header className="frame-head" data-frame-move={diagram.id} title="Drag to move the diagram">
         <h2>{diagram.title}</h2>
         {diagram.purpose === '' ? null : <p>{diagram.purpose}</p>}
       </header>
       <footer className="frame-foot">
-        <ul className="legend" aria-label="Legenda">
+        <ul className="legend" aria-label="Legend">
           {legend.map((item) => (
             <li key={item.id}><i style={{ background: fillOf(item.color) }} aria-hidden="true" />{item.name} <span>{item.count}</span></li>
           ))}
         </ul>
-        <button type="button" className="frame-notation" onClick={() => onNotation(diagram.id)}>Notação</button>
+        <button type="button" className="frame-notation" onClick={() => onNotation(diagram.id)}>Notation</button>
       </footer>
     </section>
   )
@@ -69,39 +69,39 @@ function Chooser({ ctx, send }: Props) {
   if (at == null) return null
   return (
     <ChoicePanel
-      title={enter ? `Entrar em ${frame.title} como` : 'Tipo do novo membro'}
-      hint="Setas e Enter"
-      empty="Ainda não há tipos. Crie um no painel Notação."
+      title={enter ? `Join ${frame.title} as` : 'Type of the new member'}
+      hint="Arrows and Enter"
+      empty="No types yet. Create one in the Notation panel."
       options={frame.notation.nodeTypes.map((type, index) => ({ id: type.id, label: type.name, on: index === choosing.index }))}
       at={at}
       camera={ctx.camera}
       viewport={ctx.viewport}
-      cancel={enter ? 'Deixar fora' : 'Cancelar'}
+      cancel={enter ? 'Leave out' : 'Cancel'}
       onPick={(id) => send({ type: 'pick', id })}
       onCancel={() => send({ type: 'escape' })}
     />
   )
 }
 
-/** "Conectar a…": first the target member, then the connection type. */
+/** "Connect to…": first the target member, then the connection type. */
 function Connecting({ ctx, send }: Props) {
   const { connect } = ctx
   const from = connect == null ? undefined : ctx.notes[connect.from]
   if (connect == null || from == null) return null
   const target = connect.to == null ? undefined : ctx.notes[connect.to]
-  const title = target == null ? 'Conectar a…' : `Conectar ${titleOf(from)} a ${titleOf(target)} como…`
+  const title = target == null ? 'Connect to…' : `Connect ${titleOf(from)} to ${titleOf(target)} as…`
   const options = optionsOf(ctx).map((option, index) => ({ ...option, on: index === connect.index }))
-  const empty = connect.to == null ? 'Não há outro membro neste diagrama.' : 'Este diagrama não tem tipos de conexão.'
+  const empty = connect.to == null ? 'There is no other member in this diagram.' : 'This diagram has no connection types.'
   return (
     <ChoicePanel
       title={title}
-      hint="Setas e Enter"
+      hint="Arrows and Enter"
       empty={empty}
       options={options}
       at={beside(from)}
       camera={ctx.camera}
       viewport={ctx.viewport}
-      cancel="Cancelar"
+      cancel="Cancel"
       onPick={(id) => send({ type: 'pick', id })}
       onCancel={() => send({ type: 'escape' })}
     />
@@ -121,18 +121,18 @@ function questionAt(at: Point, camera: Camera, viewport: Size) {
   }
 }
 
-/** Rule 7: "Excluir" removes the member and its connections; Cancelar, Esc or a press on the wall keeps it. */
+/** Rule 7: "Delete" removes the member and its connections; Cancelar, Esc or a press on the wall keeps it. */
 function Removing({ ctx, send }: Props) {
   const note = ctx.confirm == null ? undefined : ctx.notes[ctx.confirm]
   if (note == null) return null
   return (
-    <div className="float choice-panel" role="dialog" aria-label="Excluir membro" style={questionAt(beside(note), ctx.camera, ctx.viewport)}>
-      <p className="choice-title">Excluir este membro e as conexões dele?</p>
+    <div className="float choice-panel" role="dialog" aria-label="Delete member" style={questionAt(beside(note), ctx.camera, ctx.viewport)}>
+      <p className="choice-title">Delete this member and its connections?</p>
       <div className="choice-foot">
-        <span>Enter exclui · Esc cancela</span>
+        <span>Enter deletes · Esc cancels</span>
         <div className="choice-buttons">
-          <button type="button" className="choice-cancel" onClick={() => send({ type: 'escape' })}>Cancelar</button>
-          <button type="button" className="choice-danger" onClick={() => send({ type: 'confirmRemove' })}>Excluir</button>
+          <button type="button" className="choice-cancel" onClick={() => send({ type: 'escape' })}>Cancel</button>
+          <button type="button" className="choice-danger" onClick={() => send({ type: 'confirmRemove' })}>Delete</button>
         </div>
       </div>
     </div>

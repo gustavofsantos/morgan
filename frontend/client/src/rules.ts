@@ -5,7 +5,7 @@ import { MorganError } from './client'
 /** The same rules the Rust core applies, for the in-memory client. */
 export function cleanTitle(title: string): string {
   const trimmed = title.trim()
-  return trimmed === '' ? 'Sem título' : trimmed
+  return trimmed === '' ? 'Untitled' : trimmed
 }
 
 export function boardColumns(layout: Layout): Column[] {

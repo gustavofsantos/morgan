@@ -11,11 +11,11 @@ afterEach(() => {
   globalThis.history.replaceState(null, '', '/')
 })
 
-describe('Taskboard', () => {
+describe('Kanban', () => {
   it('shows Maybe, Doing and Done, and writes a card with a title and a description', async () => {
     const { client, tasks } = await open()
     expect(screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))).toEqual(['Maybe', 'Doing', 'Done'])
-    expect(screen.getByText('Taskboard', { selector: '.layout-tag' })).toBeTruthy()
+    expect(screen.getByText('Kanban', { selector: '.layout-tag' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Card' }))
     const title = within(column('Maybe')).getByRole('textbox', { name: 'New card' })
     fireEvent.change(title, { target: { value: 'Comprar café' } })
@@ -100,7 +100,7 @@ describe('Taskboard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete card' }))
     expect(await screen.findByText('Card deleted')).toBeTruthy()
     expect(titles('Maybe')).toEqual([])
-    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(titles('Maybe')).toEqual(['Comprar selos']))
   })
 
@@ -253,10 +253,10 @@ describe('Taskboard', () => {
     const { client, tasks } = await open(async (c, board) => card(c, { board: board.id, text: 'Pagar a gráfica' }))
     const face = (await screen.findByText('Pagar a gráfica')).closest('button')!
     fireEvent.contextMenu(face, { clientX: 40, clientY: 40 })
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Copiar endereço' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy address' }))
     const [note] = (await content(client, tasks.id)).notes
     await waitFor(() => expect(client.copied).toEqual([note.address]))
-    expect(await screen.findByText('Endereço copiado')).toBeTruthy()
+    expect(await screen.findByText('Address copied')).toBeTruthy()
     // Away from the cards the system's own menu shows.
     expect(fireEvent.contextMenu(column('Maybe'))).toBe(true)
   })
@@ -264,7 +264,7 @@ describe('Taskboard', () => {
   it('opens the card that ⌘K found', async () => {
     await open((c, board) => card(c, { board: board.id, text: 'Pagar a gráfica' }))
     fireEvent.click(screen.getByRole('button', { name: 'Find or run' }))
-    const finder = screen.getByRole('dialog', { name: 'Achar ou executar' })
+    const finder = screen.getByRole('dialog', { name: 'Find or run' })
     fireEvent.change(within(finder).getByRole('textbox'), { target: { value: 'gráfica' } })
     await waitFor(() => expect(within(finder).getAllByRole('option')[0].textContent).toContain('Pagar'))
     fireEvent.keyDown(within(finder).getByRole('textbox'), { key: 'Enter' })
@@ -280,7 +280,7 @@ describe('Taskboard', () => {
     })
     fireEvent.click(await screen.findByText('Testar o tema escuro'))
     fireEvent.click(screen.getByRole('button', { name: 'Came from Ideias' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Renomear o quadro' }).textContent).toBe('Ideias'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Rename the board' }).textContent).toBe('Ideias'))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
@@ -294,14 +294,14 @@ describe('Menu of a note on the whiteboard', () => {
     fireEvent.click(await screen.findByText('Ideias', { selector: '.card-title .grow' }))
     const note = (await screen.findByText('Política de devoluções')).closest('.note') as HTMLElement
     fireEvent.contextMenu(note, { clientX: 30, clientY: 30 })
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Copiar endereço' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy address' }))
     const [made] = (await content(client, ideas.id)).notes
     await waitFor(() => expect(client.copied).toEqual([made.address]))
     expect(fireEvent.contextMenu(note.closest('.board')!)).toBe(true)
   })
 })
 
-describe('Enviar para taskboard', () => {
+describe('Send to kanban', () => {
   /** Opens the whiteboard Ideias with one note selected. */
   async function selected() {
     const client = createMemoryClient([{ title: 'Tarefas', layout: 'taskboard' }, { title: 'Ideias' }])
@@ -312,17 +312,17 @@ describe('Enviar para taskboard', () => {
     const note = (await screen.findByText('Testar o tema escuro')).closest('.note') as HTMLElement
     fireEvent.pointerDown(note, { clientX: 10, clientY: 10, button: 0 })
     fireEvent.pointerUp(note, { clientX: 10, clientY: 10 })
-    fireEvent.click(screen.getByText('Enviar para taskboard'))
+    fireEvent.click(screen.getByText('Send to kanban'))
     return { client, ideas }
   }
 
   it('moves the note to Maybe of the chosen taskboard and opens it there', async () => {
     const { client, ideas } = await selected()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Tarefas' }))
-    expect(await screen.findByText('Nota movida para Tarefas')).toBeTruthy()
+    expect(await screen.findByText('Note moved to Tarefas')).toBeTruthy()
     await waitFor(() => expect(titles('Maybe')).toEqual(['Testar o tema escuro']))
     expect((await content(client, ideas.id)).notes).toEqual([])
-    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(titles('Maybe')).toEqual([]))
     expect((await content(client, ideas.id)).notes).toHaveLength(1)
   })
@@ -330,18 +330,18 @@ describe('Enviar para taskboard', () => {
   it('goes back with Ver no whiteboard', async () => {
     await selected()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Tarefas' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Ver no whiteboard' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Renomear o quadro' }).textContent).toBe('Ideias'))
+    fireEvent.click(await screen.findByRole('button', { name: 'See on the whiteboard' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Rename the board' }).textContent).toBe('Ideias'))
   })
 
   it('makes a new taskboard when asked', async () => {
     const { client } = await selected()
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Novo taskboard' }))
-    expect(await screen.findByText('Nota movida para um taskboard novo')).toBeTruthy()
-    expect(await screen.findByLabelText('Nome do quadro')).toBeTruthy()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'New kanban' }))
+    expect(await screen.findByText('Note moved to a new kanban')).toBeTruthy()
+    expect(await screen.findByLabelText('Board name')).toBeTruthy()
     await waitFor(() => expect(titles('Maybe')).toEqual(['Testar o tema escuro']))
     expect((await boards(client)).filter((board) => board.layout === 'taskboard')).toHaveLength(2)
-    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(async () => expect((await boards(client)).filter((board) => board.layout === 'taskboard')).toHaveLength(1))
   })
 })

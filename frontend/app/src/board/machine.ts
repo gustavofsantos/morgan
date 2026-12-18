@@ -165,7 +165,7 @@ export const whiteboardMachine = setup({
             onError: {
               target: 'idle',
               actions: [
-                sendParent({ type: 'toast', text: 'Não consegui salvar a mudança' }),
+                sendParent({ type: 'toast', text: 'Could not save the change' }),
                 sendParent({ type: 'reloadBoard' }),
                 assign(({ context }) => failed(context)),
               ],

@@ -21,18 +21,18 @@ describe('the text of an addendum', () => {
   })
 
   it('names the author and sums the sheets up', () => {
-    expect(authorName({ kind: 'person' })).toBe('Você')
+    expect(authorName({ kind: 'person' })).toBe('You')
     expect(authorName({ kind: 'agent', name: 'Gemini' })).toBe('Gemini')
-    expect(sheetsTitle([])).toBe('0 adendos')
-    expect(sheetsTitle([addendum('a')], 0)).toBe('1 adendo · último de você, agora')
-    expect(sheetsTitle([addendum('a'), addendum('b', { kind: 'agent', name: 'Claude Code' })], 0)).toMatch(/^2 adendos · último de Claude Code, /)
+    expect(sheetsTitle([])).toBe('0 addenda')
+    expect(sheetsTitle([addendum('a')], 0)).toBe('1 addendum · last by you, just now')
+    expect(sheetsTitle([addendum('a'), addendum('b', { kind: 'agent', name: 'Claude Code' })], 0)).toMatch(/^2 addenda · last by Claude Code, /)
     expect(sheetCount(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((text) => addendum(text)))).toBe(3)
     expect(sheetCount([addendum('a')])).toBe(1)
   })
 
   it('tells which agent added how many, on which note', () => {
-    expect(addedNotice('Claude Code', 1, 'Política de devoluções\nPrazo de 30 dias')).toBe('Claude Code adicionou 1 adendo em Política de devoluções')
-    expect(addedNotice('Gemini', 2, '')).toBe('Gemini adicionou 2 adendos em uma nota sem título')
+    expect(addedNotice('Claude Code', 1, 'Política de devoluções\nPrazo de 30 dias')).toBe('Claude Code added 1 addendum to Política de devoluções')
+    expect(addedNotice('Gemini', 2, '')).toBe('Gemini added 2 addenda to an untitled note')
   })
 })
 

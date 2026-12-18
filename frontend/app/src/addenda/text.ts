@@ -25,16 +25,16 @@ export function segments(text: string): Segment[] {
   return parts
 }
 
-/** "Você", or the agent's name as its MCP connection gave it. */
-export const authorName = (author: Author) => (author.kind === 'person' ? 'Você' : author.name)
+/** "You", or the agent's name as its MCP connection gave it. */
+export const authorName = (author: Author) => (author.kind === 'person' ? 'You' : author.name)
 
-/** The sheets' hover: "3 adendos · último de Claude Code, há 2 h". */
+/** The sheets' hover: "3 addenda · last by Claude Code, 2 h ago". */
 export function sheetsTitle(addenda: Addendum[], now?: number): string {
   const last = addenda.at(-1)
-  const count = addenda.length === 1 ? '1 adendo' : `${addenda.length} adendos`
+  const count = addenda.length === 1 ? '1 addendum' : `${addenda.length} addenda`
   if (last == null) return count
-  const who = last.author.kind === 'person' ? 'você' : last.author.name
-  return `${count} · último de ${who}, ${ago(last.createdAt, now)}`
+  const who = last.author.kind === 'person' ? 'you' : last.author.name
+  return `${count} · last by ${who}, ${ago(last.createdAt, now)}`
 }
 
 /** How many sheets a collapsed note shows: one per addendum, three at most. */
@@ -44,6 +44,6 @@ export const sheetCount = (addenda: Addendum[]) => Math.min(addenda.length, SHEE
 /** The notice when an agent added addenda to a note. */
 export function addedNotice(agent: string, count: number, noteText: string): string {
   const title = plainTitle(noteText)
-  const what = count === 1 ? '1 adendo' : `${count} adendos`
-  return `${agent} adicionou ${what} em ${title === '' ? 'uma nota sem título' : title}`
+  const what = count === 1 ? '1 addendum' : `${count} addenda`
+  return `${agent} added ${what} to ${title === '' ? 'an untitled note' : title}`
 }

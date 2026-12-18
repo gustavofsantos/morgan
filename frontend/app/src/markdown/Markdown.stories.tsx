@@ -93,7 +93,7 @@ export const Diagrama: Story = { args: { which: 'diagram', color: 'blue' } }
 export const Sequencia: Story = { name: 'Sequência', args: { which: 'sequence', color: 'green' } }
 
 /** An equation in a ```math block, then text. */
-export const Equacao: Story = { name: 'Equação', args: { which: 'math', color: 'pink' } }
+export const Equacao: Story = { name: 'Equation', args: { which: 'math', color: 'pink' } }
 
 /** A diagram with a mistake: the message, then the source with the line marked. */
 export const DiagramaComErro: Story = { name: 'Diagrama com erro', args: { which: 'badDiagram' } }

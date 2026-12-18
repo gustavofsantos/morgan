@@ -23,7 +23,7 @@ export function Panels({ picking, connecting, settings, send }: Props) {
       )}
       {connecting ? (
         <Connect onClose={() => send({ type: 'closeConnect' })}
-          onCopy={(text) => send({ type: 'copyText', text, done: 'Comando copiado' })} />
+          onCopy={(text) => send({ type: 'copyText', text, done: 'Command copied' })} />
       ) : null}
     </>
   )
