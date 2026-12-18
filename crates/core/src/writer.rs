@@ -29,6 +29,8 @@ pub(crate) struct Writer<'a> {
     /// For each diagram, the notes and lines of it that this change wrote.
     items: BTreeMap<String, BTreeSet<String>>,
     addenda: BTreeSet<String>,
+    /// The agents whose mailbox or settings this change wrote.
+    mailboxes: BTreeSet<String>,
     /// The notes an agent's token comes to hold with this change.
     claims: BTreeSet<String>,
     last_seq: i64,
@@ -64,6 +66,7 @@ impl<'a> Writer<'a> {
             diagrams: BTreeSet::new(),
             items: BTreeMap::new(),
             addenda: BTreeSet::new(),
+            mailboxes: BTreeSet::new(),
             claims: BTreeSet::new(),
             last_seq: 0,
         }
@@ -171,7 +174,15 @@ impl<'a> Writer<'a> {
             at: self.at,
         };
         self.last_seq = self.tx.append_op(&self.ws, &op)?;
-        self.boards.insert(record.board.to_owned());
+        match record.kind {
+            RecordKind::Agent | RecordKind::Thread | RecordKind::Message => {
+                self.mailboxes.insert(record.board.to_owned());
+                return Ok(());
+            }
+            _ => {
+                self.boards.insert(record.board.to_owned());
+            }
+        }
         match record.kind {
             RecordKind::Note => {
                 self.notes.insert(record.id.to_owned());
@@ -182,7 +193,7 @@ impl<'a> Writer<'a> {
             RecordKind::Addendum => {
                 self.addenda.insert(record.id.to_owned());
             }
-            RecordKind::Board | RecordKind::Diagram => {}
+            _ => {}
         }
         Ok(())
     }
@@ -228,6 +239,7 @@ impl<'a> Writer<'a> {
             notes: self.notes.into_iter().collect(),
             lines: self.lines.into_iter().collect(),
             addenda: self.addenda.into_iter().collect(),
+            mailboxes: self.mailboxes.into_iter().collect(),
         });
         Ok((self.change, event))
     }

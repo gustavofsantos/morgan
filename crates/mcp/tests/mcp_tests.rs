@@ -126,7 +126,9 @@ async fn an_agent_creates_lists_and_reads_boards_under_its_name() {
             "note_move",
             "note_send",
             "note_add_addendum",
-            "note_remove_addendum"
+            "note_remove_addendum",
+            "mailboxes_list",
+            "mailbox_send"
         ]
     );
 
@@ -725,4 +727,55 @@ async fn agents_add_addenda_and_remove_only_their_own() {
         )
         .await;
     assert_eq!(wrong["isError"], true);
+}
+
+#[tokio::test]
+async fn an_agent_writes_to_a_mailbox_and_reads_the_thread() {
+    let core = core();
+    core.lock()
+        .unwrap()
+        .create_agent(
+            &Ctx::person(),
+            morgan_protocol::AgentInit {
+                name: "Agent A".into(),
+                mailbox: "billing-api".into(),
+                instructions: Some("secret instructions".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let mut peer = connect(core.clone(), Some("Claude Code")).await;
+    let sent = peer
+        .tool(
+            "mailbox_send",
+            json!({"mailbox": "#billing-api", "subject": "Deploy", "body": "Is the refund fix out?"}),
+        )
+        .await;
+    assert_eq!(sent["isError"], false);
+    let thread = body(&sent)["value"]["threadId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let again = peer
+        .tool(
+            "mailbox_send",
+            json!({"mailbox": "billing-api", "thread": format!("morgan://thread/{thread}"), "body": "And the invoice?"}),
+        )
+        .await;
+    assert_eq!(body(&again)["value"]["author"]["name"], "Claude Code");
+    let listed = body(&peer.tool("mailboxes_list", json!({})).await);
+    assert_eq!(listed["mailboxes"][0]["mailbox"], "#billing-api");
+    assert!(!listed.to_string().contains("secret instructions"));
+    assert_eq!(listed["threads"][0]["count"], 2);
+    let read = peer
+        .tool("read", json!({"uri": format!("morgan://thread/{thread}")}))
+        .await;
+    assert_eq!(body(&read)["messages"][1]["body"], "And the invoice?");
+    let missing = peer
+        .tool(
+            "mailbox_send",
+            json!({"mailbox": "#nope", "subject": "x", "body": "y"}),
+        )
+        .await;
+    assert_eq!(missing["isError"], true);
 }

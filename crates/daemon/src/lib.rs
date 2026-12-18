@@ -2,6 +2,7 @@
 //! connections on a unix socket until nobody has been connected for a while.
 
 mod connection;
+mod runner;
 mod version;
 
 use std::io;
@@ -16,7 +17,7 @@ use morgan_protocol::paths::RuntimePaths;
 use morgan_protocol::{Event, ServerMessage, Work};
 use morgan_store_sqlite::SqliteStore;
 use tokio::net::UnixListener;
-use tokio::sync::{Notify, broadcast, watch};
+use tokio::sync::{Notify, broadcast, mpsc, watch};
 
 pub use version::is_newer;
 
@@ -50,16 +51,31 @@ pub enum Exit {
     Outdated,
 }
 
-/// Sends events and works to every connected app.
-struct BroadcastSink(broadcast::Sender<ServerMessage>);
+/// Sends events and works to every connected app, and wakes the agents.
+struct BroadcastSink {
+    events: broadcast::Sender<ServerMessage>,
+    wakes: mpsc::UnboundedSender<runner::Wake>,
+    pending: runner::Pending,
+}
 
 impl EventSink for BroadcastSink {
     fn emit(&self, event: Event) {
-        let _ = self.0.send(ServerMessage::Event { event });
+        let _ = self.events.send(ServerMessage::Event { event });
     }
 
     fn work(&self, work: Work) {
-        let _ = self.0.send(ServerMessage::Work { work });
+        let _ = self.events.send(ServerMessage::Work { work });
+    }
+
+    fn wake(&self, agent: &str, thread: &str) {
+        self.pending.fetch_add(1, Ordering::SeqCst);
+        if self
+            .wakes
+            .send((agent.to_owned(), thread.to_owned()))
+            .is_err()
+        {
+            self.pending.fetch_sub(1, Ordering::SeqCst);
+        }
     }
 }
 
@@ -68,6 +84,8 @@ pub(crate) struct Shared {
     pub core: SharedCore,
     pub events: broadcast::Sender<ServerMessage>,
     pub clients: AtomicUsize,
+    /// Agent runs queued or going on.
+    pub pending: runner::Pending,
     pub next_connection: AtomicU64,
     pub last_seen: Mutex<Instant>,
     pub outdated: Notify,
@@ -111,12 +129,20 @@ pub async fn run(options: Options) -> io::Result<Exit> {
     let (events, _) = broadcast::channel(1024);
     let (stop, stopped) = watch::channel(false);
     let _stop = StopOnDrop(stop);
-    let core = Core::new(Box::new(store), Box::new(BroadcastSink(events.clone())))
+    let (wakes, woken) = mpsc::unbounded_channel();
+    let pending = runner::Pending::default();
+    let sink = BroadcastSink {
+        events: events.clone(),
+        wakes,
+        pending: pending.clone(),
+    };
+    let core = Core::new(Box::new(store), Box::new(sink))
         .with_location(paths.database().display().to_string());
     let shared = Arc::new(Shared {
         core: Arc::new(Mutex::new(core)),
         events,
         clients: AtomicUsize::new(0),
+        pending,
         next_connection: AtomicU64::new(1),
         last_seen: Mutex::new(Instant::now()),
         outdated: Notify::new(),
@@ -131,6 +157,7 @@ pub async fn run(options: Options) -> io::Result<Exit> {
         morgan_protocol::VERSION,
         paths.socket().display()
     );
+    tokio::spawn(runner::run(woken, shared.clone()));
     let exit = serve(listener, shared, options.idle).await;
     let _ = std::fs::remove_file(paths.socket());
     drop(lock);
@@ -173,7 +200,8 @@ async fn serve(listener: UnixListener, shared: Arc<Shared>, idle: Duration) -> i
                     core.expire_tokens();
                 }
                 let quiet = shared.last_seen.lock().map(|last| last.elapsed()).unwrap_or_default();
-                if shared.clients.load(Ordering::SeqCst) == 0 && quiet >= idle {
+                let busy = shared.clients.load(Ordering::SeqCst) + shared.pending.load(Ordering::SeqCst);
+                if busy == 0 && quiet >= idle {
                     return Ok(Exit::Idle);
                 }
             }

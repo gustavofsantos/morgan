@@ -4,6 +4,7 @@
 //! or SQLite.
 
 mod addenda;
+mod agents;
 mod apply;
 mod boards;
 mod cards;
@@ -15,6 +16,7 @@ mod error;
 mod execute;
 mod frame;
 mod items;
+mod mail;
 mod member;
 mod notes;
 mod order;
@@ -22,6 +24,7 @@ mod recents;
 mod refusal;
 mod revert;
 mod rights;
+mod runs;
 mod search;
 mod settings;
 mod store;
@@ -30,12 +33,15 @@ mod tokens;
 mod view;
 mod writer;
 
+pub use agents::{DEFAULT_COMMAND, DEFAULT_INSTRUCTIONS, DEFAULT_TEMPLATE};
 pub use ctx::Ctx;
 pub use diagram::NewDiagram;
 pub use edge::EdgeInit;
 pub use error::CoreError;
+pub use mail::Post;
 pub use order::between;
 pub use refusal::Refusal;
+pub use runs::{Reply, RunInput, parse_reply};
 pub use store::{Op, RecordKind, RecordRef, Store, StoreError, Tx};
 pub use tokens::TOKEN_TTL;
 pub use view::DIAGRAM_FORMAT;
@@ -47,6 +53,8 @@ pub trait EventSink: Send {
     fn emit(&self, event: Event);
     /// An agent's work started or ended.
     fn work(&self, _work: Work) {}
+    /// A message reached an agent's mailbox: the agent should run for `thread`.
+    fn wake(&self, _agent: &str, _thread: &str) {}
 }
 
 /// A sink for callers that do not listen.
@@ -63,6 +71,8 @@ pub struct Core {
     clock: fn() -> Millis,
     leases: tokens::Leases,
     location: Option<String>,
+    /// The agents' runs going on, by workspace.
+    runs: Vec<(String, Work)>,
 }
 
 impl Core {
@@ -73,6 +83,7 @@ impl Core {
             clock: now,
             leases: tokens::Leases::default(),
             location: None,
+            runs: Vec::new(),
         }
     }
 

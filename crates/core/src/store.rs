@@ -10,6 +10,9 @@ pub enum RecordKind {
     Line,
     Diagram,
     Addendum,
+    Agent,
+    Thread,
+    Message,
 }
 
 impl RecordKind {
@@ -20,6 +23,9 @@ impl RecordKind {
             Self::Line => "line",
             Self::Diagram => "diagram",
             Self::Addendum => "addendum",
+            Self::Agent => "agent",
+            Self::Thread => "thread",
+            Self::Message => "message",
         }
     }
 
@@ -30,6 +36,9 @@ impl RecordKind {
             "line" => Some(Self::Line),
             "diagram" => Some(Self::Diagram),
             "addendum" => Some(Self::Addendum),
+            "agent" => Some(Self::Agent),
+            "thread" => Some(Self::Thread),
+            "message" => Some(Self::Message),
             _ => None,
         }
     }

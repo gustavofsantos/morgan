@@ -4,6 +4,7 @@
 mod addenda;
 mod cards;
 mod diagrams;
+mod mail;
 mod place;
 mod resources;
 mod tokens;

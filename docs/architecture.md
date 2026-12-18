@@ -97,7 +97,13 @@ to the daemon over a unix socket with the same commands and events the cloud wil
 - **On demand:** a client tries the socket and, when nobody answers, spawns `morgan daemon` and waits.
   A single-instance lock (`flock` on `daemon.lock` beside the socket) keeps one running; the OS frees
   the lock when the daemon dies, and a free lock means a stale socket that can be removed.
-- **Idle shutdown:** with no client connected for a few minutes, the daemon exits.
+- **Idle shutdown:** with no client connected and no agent run queued for a few minutes, the daemon exits.
+- **Agent runs:** a message to a mailbox wakes its agent. The daemon keeps one queue per mailbox and
+  runs one call at a time: the core builds the command line (`start_run`), the daemon spawns it in the
+  agent's first repository with stdin closed and a 30-minute limit (`MORGAN_RUN_TIMEOUT_SECS`), and the
+  core posts the `result` of the printed JSON as the agent's message and keeps its `session_id`
+  (`finish_run`). A failed run posts what went wrong in the thread. While it runs, the agent shows as a
+  work on its mailbox.
 - **Folder:** `~/.morgan/` on macOS, `$XDG_RUNTIME_DIR/morgan/` on Linux (`~/.morgan/` as fallback),
   mode 0700. `MORGAN_HOME` overrides it. The database lives in the platform data folder
   (`MORGAN_DATA_DIR` overrides it).

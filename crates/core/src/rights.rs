@@ -21,6 +21,8 @@ pub(crate) enum Right {
     Diagram(Grant),
     /// An agent without a token: only a new board.
     NewBoardOnly,
+    /// Anyone writing to a mailbox: threads and messages, nothing else.
+    Mail,
 }
 
 /// An agent's token, as it stands when a change starts.
@@ -70,6 +72,10 @@ impl Right {
             Self::Diagram(_) => Err(CoreError::invalid(
                 "um lote de diagrama não escreve quadros",
             )),
+            Self::Mail if matches!(record.kind, RecordKind::Thread | RecordKind::Message) => Ok(()),
+            Self::Mail => Err(CoreError::invalid(
+                "uma mensagem só escreve threads e mensagens",
+            )),
             Self::NewBoardOnly if creates && record.kind == RecordKind::Board => Ok(()),
             Self::NewBoardOnly => Err(CoreError::invalid(format!(
                 "escrever num quadro pede um token de escrita: {ASK} e passe o token"
@@ -95,6 +101,9 @@ impl Grant {
                 .try_for_each(|note| self.note_free(note)),
             // An addendum needs only the board: it does not hold its note.
             RecordKind::Addendum => Ok(()),
+            RecordKind::Agent | RecordKind::Thread | RecordKind::Message => Err(
+                CoreError::invalid("um token de quadro não escreve em mailboxes"),
+            ),
         }
     }
 
@@ -124,7 +133,7 @@ pub(crate) fn held(record: RecordRef<'_>, value: &Value) -> Vec<String> {
     match record.kind {
         RecordKind::Note => vec![record.id.to_owned()],
         RecordKind::Line => ends(value).into_iter().map(str::to_owned).collect(),
-        RecordKind::Board | RecordKind::Diagram | RecordKind::Addendum => Vec::new(),
+        _ => Vec::new(),
     }
 }
 

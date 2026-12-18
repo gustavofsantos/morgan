@@ -185,6 +185,11 @@ impl Core {
                 ));
             }
             Kind::Change => return Err(CoreError::invalid("Uma mudança não se arquiva")),
+            Kind::Agent | Kind::Thread | Kind::Message => {
+                return Err(CoreError::invalid(
+                    "Um agente sai com remove_agent; threads e mensagens ficam",
+                ));
+            }
         };
         let at = self.now();
         let right = self.right(ctx, at)?;

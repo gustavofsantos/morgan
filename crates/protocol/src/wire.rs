@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::diagram::double_option;
 use crate::diagram::{Arrow, DiagramOp, DiagramPatch, EdgePatch, MemberInit, NotationChange};
 use crate::items::{Board, BoardContent, Change, Layout, Millis, Note, NoteColor, Priority, Work};
+use crate::mail::{AgentInit, AgentPatch};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -255,6 +256,41 @@ pub enum Command {
     Settings,
     /// → `Export`: every board that is not archived, with its notes and lines, to keep as a file.
     Export,
+    /// → `Vec<Agent>`: the live agents, by name.
+    ListAgents,
+    /// → `Written<Agent>`.
+    CreateAgent { agent: AgentInit },
+    /// → `Written<Agent>`.
+    UpdateAgent { agent: String, patch: AgentPatch },
+    /// → `Written<Agent>`: archives an agent; its threads stay readable. Undo brings it back.
+    RemoveAgent { agent: String },
+    /// → `Vec<ThreadSummary>`: the threads of `agent`'s mailbox, or of every mailbox when absent,
+    /// latest message first.
+    ListThreads {
+        #[serde(default)]
+        agent: Option<String>,
+    },
+    /// → `ThreadContent`.
+    OpenThread { thread: String },
+    /// → `Written<Message>`: a message to `agent`'s mailbox (its id or its name), in `thread` or in a
+    /// new thread called `subject`. Unless the agent wrote it, it starts a run of the agent.
+    PostMessage {
+        agent: String,
+        #[serde(default)]
+        thread: Option<String>,
+        #[serde(default)]
+        subject: Option<String>,
+        body: String,
+    },
+    /// → `Written<Thread>`: a new thread in `agent`'s mailbox that carries `thread` along, with the
+    /// person's note as its first message. It starts a run of the agent.
+    ForwardThread {
+        thread: String,
+        agent: String,
+        note: String,
+    },
+    /// → `Written<Thread>`: marks a thread done, or open again.
+    ResolveThread { thread: String, resolved: bool },
 }
 
 /// A write token, given to an agent for one board. It passes `token` on every write. The token holds
@@ -402,6 +438,9 @@ pub struct Event {
     /// The ids of the addenda the change wrote, so the app can mark the ones an agent added.
     #[serde(default)]
     pub addenda: Vec<String>,
+    /// The agents whose mailbox or settings the change wrote.
+    #[serde(default)]
+    pub mailboxes: Vec<String>,
 }
 
 /// A line from the daemon on an `app` connection.

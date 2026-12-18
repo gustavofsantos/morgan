@@ -20,4 +20,8 @@ lines: Array<string>,
 /**
  * The ids of the addenda the change wrote, so the app can mark the ones an agent added.
  */
-addenda: Array<string>, };
+addenda: Array<string>, 
+/**
+ * The agents whose mailbox or settings the change wrote.
+ */
+mailboxes: Array<string>, };

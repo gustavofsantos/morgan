@@ -13,6 +13,9 @@ pub enum Kind {
     Addendum,
     Change,
     Diagram,
+    Agent,
+    Thread,
+    Message,
 }
 
 impl Kind {
@@ -24,6 +27,9 @@ impl Kind {
             Kind::Addendum => "addendum",
             Kind::Change => "change",
             Kind::Diagram => "diagram",
+            Kind::Agent => "agent",
+            Kind::Thread => "thread",
+            Kind::Message => "message",
         }
     }
 
@@ -35,6 +41,9 @@ impl Kind {
             "addendum" => Some(Kind::Addendum),
             "change" => Some(Kind::Change),
             "diagram" => Some(Kind::Diagram),
+            "agent" => Some(Kind::Agent),
+            "thread" => Some(Kind::Thread),
+            "message" => Some(Kind::Message),
             _ => None,
         }
     }
@@ -91,6 +100,18 @@ impl Address {
 
     pub fn diagram(id: &str) -> String {
         Self::new(Kind::Diagram, id).to_string()
+    }
+
+    pub fn agent(id: &str) -> String {
+        Self::new(Kind::Agent, id).to_string()
+    }
+
+    pub fn thread(id: &str) -> String {
+        Self::new(Kind::Thread, id).to_string()
+    }
+
+    pub fn message(id: &str) -> String {
+        Self::new(Kind::Message, id).to_string()
     }
 }
 

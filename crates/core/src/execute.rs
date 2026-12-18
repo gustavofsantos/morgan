@@ -57,6 +57,41 @@ impl Core {
             Command::Recents => json(self.recents(ctx)),
             Command::Settings => json(self.settings(ctx)),
             Command::Export => json(self.export(ctx)),
+            other => self.execute_more(ctx, other),
+        }
+    }
+
+    /// The mailbox commands, then the diagram ones.
+    fn execute_more(&mut self, ctx: &Ctx, command: Command) -> Result<Value, CoreError> {
+        match command {
+            Command::ListAgents => json(self.list_agents(ctx)),
+            Command::CreateAgent { agent } => json(self.create_agent(ctx, agent)),
+            Command::UpdateAgent { agent, patch } => json(self.update_agent(ctx, &agent, patch)),
+            Command::RemoveAgent { agent } => json(self.remove_agent(ctx, &agent)),
+            Command::ListThreads { agent } => json(self.list_threads(ctx, agent.as_deref())),
+            Command::OpenThread { thread } => json(self.open_thread(ctx, &thread)),
+            Command::PostMessage {
+                agent,
+                thread,
+                subject,
+                body,
+            } => json(self.post_message(
+                ctx,
+                crate::Post {
+                    agent,
+                    thread,
+                    subject,
+                    body,
+                },
+            )),
+            Command::ForwardThread {
+                thread,
+                agent,
+                note,
+            } => json(self.forward_thread(ctx, &thread, &agent, &note)),
+            Command::ResolveThread { thread, resolved } => {
+                json(self.resolve_thread(ctx, &thread, resolved))
+            }
             other => self.execute_diagram(ctx, other),
         }
     }

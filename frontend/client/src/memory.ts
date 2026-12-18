@@ -11,6 +11,7 @@ import {
 import {
   archive, content, createLine, createNote, readItem, updateNote,
 } from './notes'
+import { mailboxHandlers } from './mailbox'
 import { boardColumns, cleanTitle } from './rules'
 import { recents } from './recents'
 import { search } from './search'
@@ -38,6 +39,8 @@ export interface MemoryClient extends MorganClient {
   saved: { name: string; text: string }[]
   /** Links the app opened in the browser. */
   visited: string[]
+  /** The runs the daemon would start: an agent and a thread, for each message it did not write. */
+  woken: { agent: string; thread: string }[]
 }
 
 export function createMemoryClient(boards: Partial<Board>[] = []): MemoryClient {
@@ -53,6 +56,7 @@ class Memory implements MemoryClient {
   copied: string[] = []
   saved: { name: string; text: string }[] = []
   visited: string[] = []
+  woken: { agent: string; thread: string }[] = []
 
   constructor(seed: Partial<Board>[]) {
     this.store = new Store((event) => this.emit({ kind: 'event', event }), (author) => this.works.of(author))
@@ -178,6 +182,7 @@ class Memory implements MemoryClient {
     updateEdge: (author, args) => updateEdge(this.store, author, args),
     diagramApply: (author, args) => diagramApply(this.store, author, args),
     changeConflicts: (_author, args) => this.store.conflicts(args.changes),
+    ...mailboxHandlers(() => this.store, (agent, thread) => this.woken.push({ agent, thread })),
     export: () => ({
       format: 'morgan', version: 3, exportedAt: this.store.now(),
       boards: this.list().map((board) => content(this.store, board)),

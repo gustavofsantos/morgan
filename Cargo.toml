@@ -34,13 +34,14 @@ morgan-mcp = { path = "crates/mcp" }
 morgan-daemon = { path = "crates/daemon" }
 morgan-client = { path = "crates/client" }
 anyhow = "1"
+minijinja = { version = "2", default-features = false, features = ["builtins", "debug", "serde"] }
 rmcp = { version = "3.11.0", features = ["server"] }
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"
 thiserror = "2"
-tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "io-std", "sync", "time", "macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "io-std", "sync", "time", "macros", "process"] }
 ts-rs = "11"
 uuid = { version = "1", features = ["v7"] }
 

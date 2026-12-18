@@ -60,6 +60,7 @@ fn replies_and_events_are_tagged() {
             notes: vec!["n".into()],
             lines: vec!["l".into()],
             addenda: vec!["a".into()],
+            mailboxes: vec!["m".into()],
         },
     };
     let text = serde_json::to_string(&event).unwrap();

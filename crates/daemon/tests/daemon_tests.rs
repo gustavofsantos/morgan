@@ -223,3 +223,92 @@ fn options_read_the_idle_time() {
     let options = Options::new(RuntimePaths::new("/tmp/x"));
     assert!(options.idle >= Duration::from_secs(1));
 }
+
+/// A stand-in for `claude -p`: notes its arguments, takes its time, and answers in its JSON.
+fn fake_agent(dir: &Path) -> String {
+    let script = dir.join("fake-claude");
+    let body = format!(
+        "#!/bin/sh\necho \"$@\" | tr '\\n' ' ' >> {calls}\necho >> {calls}\nsleep 0.4\necho '{{\"result\":\"On it.\",\"session_id\":\"s-42\"}}'\n",
+        calls = dir.join("calls.txt").display()
+    );
+    std::fs::write(&script, body).unwrap();
+    std::fs::set_permissions(&script, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    script.display().to_string()
+}
+
+async fn wait_for_messages(app: &mut Client, id: &mut u64, count: u64) -> Value {
+    for _ in 0..100 {
+        *id += 1;
+        app.send(json!({"id": *id, "cmd": "listThreads", "args": {}}))
+            .await;
+        let threads = app.reply(*id).await;
+        if threads["ok"][0]["count"] == json!(count) {
+            return threads["ok"][0].clone();
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("the agent never answered");
+}
+
+#[tokio::test]
+async fn a_message_runs_the_agent_once_and_resumes_its_session() {
+    let dir = tempfile::tempdir().unwrap();
+    let options = options(dir.path(), 300);
+    let socket = options.paths.socket();
+    let daemon = tokio::spawn(run(options.clone()));
+    let (mut app, _) = Client::connect(&socket, app_hello()).await;
+    let agent = json!({"name": "Agent A", "mailbox": "billing-api", "command": fake_agent(dir.path()), "repositories": [dir.path()]});
+    app.send(json!({"id": 1, "cmd": "createAgent", "args": {"agent": agent}}))
+        .await;
+    let agent = app.reply(1).await["ok"]["value"]["id"].clone();
+    app.send(json!({"id": 2, "cmd": "postMessage", "args": {"agent": "billing-api", "subject": "Refunds", "body": "Check the refund"}}))
+        .await;
+    let thread = app.reply(2).await["ok"]["value"]["threadId"].clone();
+    let mut id = 2;
+    let summary = wait_for_messages(&mut app, &mut id, 2).await;
+    assert_eq!(summary["last"]["body"], "On it.");
+    assert_eq!(summary["last"]["author"]["name"], "Agent A");
+    assert_eq!(summary["needsYou"], true);
+
+    app.send(json!({"id": 50, "cmd": "postMessage", "args": {"agent": agent, "thread": thread, "body": "And the invoice"}}))
+        .await;
+    app.reply(50).await;
+    // The daemon stays up while the agent runs, though nobody is connected.
+    drop(app);
+    assert_eq!(daemon.await.unwrap().unwrap(), Exit::Idle);
+    let calls = std::fs::read_to_string(dir.path().join("calls.txt")).unwrap();
+    let calls: Vec<&str> = calls.lines().collect();
+    assert_eq!(calls.len(), 2);
+    assert!(calls[0].contains("--append-system-prompt"), "{}", calls[0]);
+    assert!(calls[1].contains("--resume s-42"), "{}", calls[1]);
+    assert!(calls[1].contains("And the invoice") && !calls[1].contains("Check the refund"));
+
+    let daemon = tokio::spawn(run(options.clone()));
+    let (mut app, _) = Client::connect(&socket, app_hello()).await;
+    let mut id = 0;
+    wait_for_messages(&mut app, &mut id, 4).await;
+    drop(app);
+    daemon.await.unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn a_command_that_does_not_start_answers_in_the_thread() {
+    let dir = tempfile::tempdir().unwrap();
+    let options = options(dir.path(), 300);
+    let socket = options.paths.socket();
+    let daemon = tokio::spawn(run(options.clone()));
+    let (mut app, _) = Client::connect(&socket, app_hello()).await;
+    let agent = json!({"name": "Agent A", "mailbox": "ops", "command": "/nowhere/claude"});
+    app.send(json!({"id": 1, "cmd": "createAgent", "args": {"agent": agent}}))
+        .await;
+    app.reply(1).await;
+    app.send(json!({"id": 2, "cmd": "postMessage", "args": {"agent": "#ops", "subject": "Deploy", "body": "Go"}}))
+        .await;
+    app.reply(2).await;
+    let mut id = 2;
+    let summary = wait_for_messages(&mut app, &mut id, 2).await;
+    let body = summary["last"]["body"].as_str().unwrap();
+    assert!(body.contains("could not start `/nowhere/claude`"), "{body}");
+    drop(app);
+    daemon.await.unwrap().unwrap();
+}

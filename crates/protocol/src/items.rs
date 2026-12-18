@@ -254,4 +254,7 @@ pub enum Item {
     Addendum(Addendum),
     Change(Change),
     Diagram(Diagram),
+    Agent(crate::mail::Agent),
+    Thread(crate::mail::ThreadContent),
+    Message(crate::mail::Message),
 }

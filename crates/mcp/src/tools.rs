@@ -50,8 +50,8 @@ fn reading() -> Vec<Tool> {
         read_only(Tool::new(
             "read",
             "Lê um item pelo endereço morgan://<tipo>/<id>: um quadro (com notas e linhas), \
-             uma nota (com seus adendos, do mais antigo para o mais novo), uma linha, um adendo ou \
-             uma mudança.",
+             uma nota (com seus adendos, do mais antigo para o mais novo), uma linha, um adendo, \
+             uma mudança, um agente ou uma thread de mailbox (com suas mensagens).",
             schema(json!({
                 "type": "object",
                 "properties": {"uri": {"type": "string", "description": "morgan://board/<id>, morgan://note/<id>, morgan://addendum/<id>, …"}},
@@ -89,6 +89,7 @@ fn writing() -> Vec<Tool> {
     tools.extend(board_writing());
     tools.extend(crate::cards::tools());
     tools.extend(crate::addenda::tools());
+    tools.extend(crate::mail::tools());
     tools
 }
 
@@ -227,6 +228,9 @@ pub fn call(
         return Ok(core.execute(ctx, command?)?);
     }
     if let Some(result) = crate::diagrams::call(core, ctx, name, arguments) {
+        return result;
+    }
+    if let Some(result) = crate::mail::call(core, ctx, name, arguments) {
         return result;
     }
     let command = match name {

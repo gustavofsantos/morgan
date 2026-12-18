@@ -3,6 +3,8 @@ import type {
   Layout, Line, MemberInit, Note, NoteInit, NotePatch, NotationChange, RecentNote, Revert, SearchResults, Settings, Work, Written,
 } from '@morgan/protocol'
 
+import { Mailboxes } from './mailboxes'
+
 /** What the app hears without asking. */
 export type Signal =
   | { kind: 'event'; event: Event }
@@ -45,9 +47,12 @@ export class MorganError extends Error {
 /** Typed commands over a {@link MorganClient}. */
 export class Morgan {
   readonly client: MorganClient
+  /** Agents, their mailboxes and threads. */
+  readonly mail: Mailboxes
 
   constructor(client: MorganClient) {
     this.client = client
+    this.mail = new Mailboxes(async (command) => this.run(command))
   }
 
   private async run<T>(command: Command): Promise<T> {

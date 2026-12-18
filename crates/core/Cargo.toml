@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 morgan-protocol = { workspace = true }
+minijinja = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

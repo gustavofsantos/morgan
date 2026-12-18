@@ -191,6 +191,7 @@ impl Core {
             .iter()
             .filter(|lease| lease.workspace == ctx.workspace)
             .map(|lease| lease.work(None))
+            .chain(self.run_works(ctx))
             .collect();
         works.sort_by(|a, b| (a.started_at, &a.id).cmp(&(b.started_at, &b.id)));
         works

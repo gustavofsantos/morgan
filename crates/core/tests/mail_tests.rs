@@ -1,0 +1,291 @@
+mod support;
+
+use morgan_core::{Core, CoreError, Ctx, Post};
+use morgan_protocol::{Agent, AgentInit, AgentPatch, Author, Command, Layout};
+use support::{claude, core, me};
+
+fn agent(core: &mut Core, name: &str, mailbox: &str) -> Agent {
+    core.create_agent(
+        &me(),
+        AgentInit {
+            name: name.into(),
+            mailbox: mailbox.into(),
+            repositories: vec!["/src/billing".into(), "/src/shared".into()],
+            ..Default::default()
+        },
+    )
+    .unwrap()
+    .value
+}
+
+fn post(core: &mut Core, ctx: &Ctx, to: &str, thread: Option<&str>, body: &str) -> String {
+    core.post_message(
+        ctx,
+        Post {
+            agent: to.into(),
+            thread: thread.map(str::to_owned),
+            subject: Some("Refund flow".into()),
+            body: body.into(),
+        },
+    )
+    .unwrap()
+    .value
+    .thread_id
+}
+
+#[test]
+fn agents_have_unique_mailboxes_and_only_the_person_manages_them() {
+    let (mut core, events) = core();
+    let first = agent(&mut core, "Agent A", "#billing-api");
+    assert_eq!(first.mailbox, "billing-api");
+    assert_eq!(first.command, "claude");
+    assert!(first.address.starts_with("morgan://agent/"));
+    assert_eq!(events.take()[0].mailboxes, std::slice::from_ref(&first.id));
+    let taken = core.create_agent(
+        &me(),
+        AgentInit {
+            name: "Other".into(),
+            mailbox: "billing-api".into(),
+            ..Default::default()
+        },
+    );
+    assert!(matches!(taken, Err(CoreError::Invalid(_))));
+    let bad = core.create_agent(
+        &me(),
+        AgentInit {
+            name: "Other".into(),
+            mailbox: "no spaces".into(),
+            ..Default::default()
+        },
+    );
+    assert!(matches!(bad, Err(CoreError::Invalid(_))));
+    let denied = core.create_agent(
+        &claude(),
+        AgentInit {
+            name: "Other".into(),
+            mailbox: "other".into(),
+            ..Default::default()
+        },
+    );
+    assert!(denied.is_err());
+    let patch = AgentPatch {
+        name: Some("Agent B".into()),
+        model: Some(Some("claude-sonnet-5-5".into())),
+        ..Default::default()
+    };
+    let changed = core.update_agent(&me(), &first.id, patch).unwrap().value;
+    assert_eq!(changed.name, "Agent B");
+    assert_eq!(changed.model.as_deref(), Some("claude-sonnet-5-5"));
+    core.remove_agent(&me(), &first.id).unwrap();
+    assert!(core.list_agents(&me()).unwrap().is_empty());
+    agent(&mut core, "Again", "billing-api");
+}
+
+#[test]
+fn a_message_from_the_person_wakes_the_agent_and_needs_no_one() {
+    let (mut core, events) = core();
+    let a = agent(&mut core, "Agent A", "billing-api");
+    let thread = post(
+        &mut core,
+        &me(),
+        "#billing-api",
+        None,
+        "Can you check the refund?",
+    );
+    assert_eq!(events.wakes(), [(a.id.clone(), thread.clone())]);
+    let list = core.list_threads(&me(), None).unwrap();
+    assert_eq!(list[0].mailbox, "billing-api");
+    assert!(!list[0].needs_you);
+    let as_agent = Ctx::agent("Agent A", "conn-9");
+    post(&mut core, &as_agent, &a.id, Some(&thread), "Done.");
+    assert!(
+        events.wakes().is_empty(),
+        "the agent's own message wakes no one"
+    );
+    let list = core.list_threads(&me(), Some("billing-api")).unwrap();
+    assert!(list[0].needs_you);
+    assert_eq!(list[0].count, 2);
+    core.resolve_thread(&me(), &thread, true).unwrap();
+    assert!(!core.list_threads(&me(), None).unwrap()[0].needs_you);
+    post(&mut core, &me(), &a.id, Some(&thread), "One more thing");
+    let opened = core.open_thread(&me(), &thread).unwrap();
+    assert!(opened.thread.resolved_at.is_none());
+    assert_eq!(opened.messages.len(), 3);
+}
+
+#[test]
+fn a_new_thread_needs_a_subject_and_a_body() {
+    let (mut core, _) = core();
+    agent(&mut core, "Agent A", "billing-api");
+    let empty = core.post_message(
+        &me(),
+        Post {
+            agent: "billing-api".into(),
+            body: "Hi".into(),
+            ..Default::default()
+        },
+    );
+    assert!(matches!(empty, Err(CoreError::Invalid(_))));
+    let no_body = core.post_message(
+        &me(),
+        Post {
+            agent: "billing-api".into(),
+            subject: Some("Hi".into()),
+            body: "  ".into(),
+            ..Default::default()
+        },
+    );
+    assert!(matches!(no_body, Err(CoreError::Invalid(_))));
+}
+
+#[test]
+fn mailbox_items_are_read_by_address_and_not_archived() {
+    let (mut core, _) = core();
+    let a = agent(&mut core, "Agent A", "billing-api");
+    let thread = post(&mut core, &me(), "billing-api", None, "Hello");
+    let read = core
+        .execute(
+            &claude(),
+            Command::Read {
+                uri: format!("morgan://thread/{thread}"),
+            },
+        )
+        .unwrap();
+    assert_eq!(read["thread"]["subject"], "Refund flow");
+    let item = core
+        .execute(
+            &me(),
+            Command::Read {
+                uri: a.address.clone(),
+            },
+        )
+        .unwrap();
+    assert_eq!(item["mailbox"], "billing-api");
+    assert!(
+        core.execute(&me(), Command::Archive { uri: a.address })
+            .is_err()
+    );
+    let board = core
+        .create_board(&me(), "Loja", Layout::Whiteboard)
+        .unwrap()
+        .value;
+    let holding = support::holding(&mut core, &claude(), &board.id);
+    assert!(
+        core.resolve_thread(&holding, &thread, true).is_ok(),
+        "any client writes to a mailbox"
+    );
+}
+
+#[test]
+fn a_forward_carries_the_thread_and_the_note() {
+    let (mut core, events) = core();
+    agent(&mut core, "Agent A", "billing-api");
+    let b = agent(&mut core, "Agent B", "payments");
+    let source = post(&mut core, &me(), "billing-api", None, "The refund fails");
+    events.wakes();
+    let forwarded = core
+        .forward_thread(
+            &me(),
+            &source,
+            "payments",
+            "Can you look at the gateway side?",
+        )
+        .unwrap()
+        .value;
+    assert_eq!(forwarded.forwarded_from.as_deref(), Some(source.as_str()));
+    assert_eq!(events.wakes(), [(b.id.clone(), forwarded.id.clone())]);
+    let opened = core.open_thread(&me(), &forwarded.id).unwrap();
+    assert_eq!(
+        opened.forwarded.unwrap().messages[0].body,
+        "The refund fails"
+    );
+    let run = core
+        .start_run(&me(), &b.id, &forwarded.id)
+        .unwrap()
+        .unwrap();
+    let prompt = &run.argv[2];
+    assert!(prompt.contains("Forwarded from #billing-api"), "{prompt}");
+    assert!(
+        prompt.contains("Forwarding note: Can you look at the gateway side?"),
+        "{prompt}"
+    );
+}
+
+#[test]
+fn a_run_starts_a_session_with_the_instructions() {
+    let (mut core, events) = core();
+    let a = agent(&mut core, "Agent A", "billing-api");
+    let thread = post(&mut core, &me(), "billing-api", None, "Check the refund");
+    let run = core.start_run(&me(), &a.id, &thread).unwrap().unwrap();
+    assert_eq!(run.argv[..2], ["claude", "-p"]);
+    assert!(run.argv[2].contains("Subject: Refund flow"));
+    assert!(run.argv[2].contains("From the person:\nCheck the refund"));
+    assert!(run.argv.contains(&"--append-system-prompt".to_owned()));
+    assert!(
+        run.argv
+            .windows(2)
+            .any(|w| w == ["--add-dir", "/src/shared"])
+    );
+    assert_eq!(run.dir.as_deref(), Some("/src/billing"));
+    let works = events.works();
+    assert_eq!(works[0].board, a.id);
+    assert!(works[0].ended_at.is_none());
+}
+
+#[test]
+fn a_run_resumes_the_session_and_posts_the_answer() {
+    let (mut core, events) = core();
+    let a = agent(&mut core, "Agent A", "billing-api");
+    let thread = post(&mut core, &me(), "billing-api", None, "Check the refund");
+    let run = core.start_run(&me(), &a.id, &thread).unwrap().unwrap();
+    post(&mut core, &me(), &a.id, Some(&thread), "Also the invoice");
+    let reply = morgan_core::parse_reply(true, r#"{"result":"Fixed","session_id":"s-1"}"#, "");
+    let written = core.finish_run(&me(), &run, reply).unwrap().value;
+    assert_eq!(
+        written.author,
+        Author::Agent {
+            name: "Agent A".into()
+        }
+    );
+    assert!(events.works().last().unwrap().ended_at.is_some());
+    assert_eq!(
+        core.list_agents(&me()).unwrap()[0].session.as_deref(),
+        Some("s-1")
+    );
+    let next = core.start_run(&me(), &a.id, &thread).unwrap().unwrap();
+    assert!(next.argv.windows(2).any(|w| w == ["--resume", "s-1"]));
+    assert!(next.argv[2].contains("Also the invoice"));
+    assert!(!next.argv[2].contains("Check the refund"));
+    let reply = morgan_core::parse_reply(true, r#"{"result":"Done too"}"#, "");
+    core.finish_run(&me(), &next, reply).unwrap();
+    assert!(core.start_run(&me(), &a.id, &thread).unwrap().is_none());
+}
+
+#[test]
+fn a_failed_run_says_why_in_the_thread() {
+    let failed = morgan_core::parse_reply(false, "", "error: not logged in");
+    assert!(failed.text.starts_with("The run failed:"));
+    assert!(failed.text.contains("not logged in"));
+    let garbage = morgan_core::parse_reply(true, "not json", "");
+    assert!(garbage.text.contains("not json"));
+    assert!(garbage.session.is_none());
+    let empty = morgan_core::parse_reply(false, "", "");
+    assert!(empty.text.contains("no output"));
+}
+
+#[test]
+fn a_bad_template_is_refused_when_saved() {
+    let (mut core, _) = core();
+    let a = agent(&mut core, "Agent A", "billing-api");
+    let patch = AgentPatch {
+        template: Some("{{ subject ".into()),
+        session: Some(None),
+        ..Default::default()
+    };
+    assert!(matches!(
+        core.update_agent(&me(), &a.id, patch),
+        Err(CoreError::Invalid(_))
+    ));
+    let thread = post(&mut core, &me(), "billing-api", None, "Hi");
+    assert!(core.start_run(&me(), "gone", &thread).unwrap().is_none());
+}

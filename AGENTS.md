@@ -1,19 +1,26 @@
 # Morgan Instructions
 
 Morgan is a local app of **boards** (quadros) with **notes** (notas) and **lines**, for one person
-thinking, that any AI agent can read and change over MCP. Morgan has no agent of its own: Claude Code,
-Cursor, ChatGPT, Gemini or any MCP client is the agent. Hold to these when you change anything:
+thinking, that any AI agent can read and change over MCP: Claude Code, Cursor, ChatGPT, Gemini or any
+MCP client. Hold to these when you change anything:
 
 - **One store, one owner:** the `morgan daemon` process owns the SQLite file. The app and `morgan mcp`
   are its clients over a local socket. No second writer, no agent-only data path.
 - **Addresses:** every item an agent can reach has an address, `morgan://<kind>/<id>` (`board`, `note`,
-  `line`, `addendum`, `change`). Tools take and return addresses.
+  `line`, `addendum`, `change`, `agent`, `thread`, `message`). Tools take and return addresses.
 - **Addenda:** an addendum (adendo) is dated text added to a note after it was written, without changing
   the note. It is its own record, not a note. An agent removes only the addenda it added itself; anyone
   else's is refused with `not_author`.
+- **Mailboxes, one run per message:** an agent Morgan runs has a mailbox (`#name`). Each message that
+  the agent did not write wakes it: the daemon runs its command once (`claude -p … --resume <session>`,
+  or `--append-system-prompt` with its instructions when it has no session yet) and posts what it
+  printed as the agent's reply. One run at a time per mailbox, in the order messages came. No process
+  stays up between messages, nothing reads a stream on stdin. Tests never run the real `claude`: they
+  set the agent's command to a fake script.
 - **Transparent and reversible:** every write is a **change** (mudança) with an author (you, or the
   MCP client's name). The app shows what an agent changed, and Undo or Revert takes it back.
-- **Local-only:** data never leaves the computer. No network calls from the app or the daemon.
+- **Local-only:** data never leaves the computer through Morgan. No network calls from the app or the
+  daemon. The one program Morgan starts is a mailbox agent's command, which the person sets up.
 - **Core knows nothing of its shell:** `crates/core` never imports Tauri, sockets or SQLite;
   `frontend/app` never imports Tauri. A shell (Tauri app, CLI) picks and wires the pieces.
 
@@ -34,7 +41,8 @@ tag `morgan-v1`) and are gone:
   `$…$` or `$$…$$` math outside a ```math block, no HTML, no syntax colours, no clickable checkboxes.
 - Tags, the Knowledge library, pinning, archive views, sorting or filtering boards.
 - Comments, conflict cards, Automerge or any CRDT.
-- An agent inside Morgan: chat, sessions, model or API key settings, the floating conversation, terminals.
+- A chat or a long-lived agent inside Morgan: the floating conversation, a process that waits for
+  events, API key settings, terminals. Mailboxes above are the whole of it.
 - Shapes, free text, todo lists, groups, custom components, connector routing.
   A line is straight, 1.5 px, with no label. The one exception is a typed connection inside a diagram,
   which has an arrow, a verb and an optional label; a diagram's frame exists only around its members.

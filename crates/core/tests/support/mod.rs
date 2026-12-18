@@ -7,7 +7,11 @@ use morgan_protocol::{Event, Work};
 use morgan_store_sqlite::SqliteStore;
 
 #[derive(Clone, Default)]
-pub struct Events(pub Arc<Mutex<Vec<Event>>>, pub Arc<Mutex<Vec<Work>>>);
+pub struct Events(
+    pub Arc<Mutex<Vec<Event>>>,
+    pub Arc<Mutex<Vec<Work>>>,
+    pub Arc<Mutex<Vec<(String, String)>>>,
+);
 
 impl EventSink for Events {
     fn emit(&self, event: Event) {
@@ -16,6 +20,13 @@ impl EventSink for Events {
 
     fn work(&self, work: Work) {
         self.1.lock().unwrap().push(work);
+    }
+
+    fn wake(&self, agent: &str, thread: &str) {
+        self.2
+            .lock()
+            .unwrap()
+            .push((agent.to_owned(), thread.to_owned()));
     }
 }
 
@@ -26,6 +37,10 @@ impl Events {
 
     pub fn works(&self) -> Vec<Work> {
         std::mem::take(&mut self.1.lock().unwrap())
+    }
+
+    pub fn wakes(&self) -> Vec<(String, String)> {
+        std::mem::take(&mut self.2.lock().unwrap())
     }
 }
 
