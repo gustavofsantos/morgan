@@ -34,7 +34,7 @@ One SQLite file per workspace, created by one initial migration. Locally there i
 - **Agent** (agente): an agent Morgan runs, and its mailbox. `name` (1 to 80 characters), `mailbox`
   (the `#name` without `#`: lowercase letters, digits and hyphens, at most 40, unique among live agents),
   `repositories` (folders; it runs in the first, the others go as `--add-dir`), `model` (optional),
-  `instructions` and `template` (minijinja; `name`, `mailbox`, `repos`, `subject`, `messages`, `note`),
+  `instructions` and `template` (minijinja; `name`, `mailbox`, `repos`, `project`, `subject`, `messages`, `note`),
   `command` (`claude` unless changed), `session` (the one the next run resumes; none starts a new one),
   `created_at`, `archived_at`. Its `board_id` is its own id. Only the person creates, changes or removes one.
 - **Thread** (thread): `agent_id`, `subject` (1 to 200), `forwarded_from` (the thread it carries along),
@@ -43,18 +43,23 @@ One SQLite file per workspace, created by one initial migration. Locally there i
 - **Message** (mensagem): `thread_id`, `agent_id`, `author`, `body` (1 to 20,000 characters, drawn as
   Markdown), `created_at`. A thread needs the person when it is open and its last message is not theirs.
   Events name the agents whose mailbox changed in `mailboxes`, never in `boards`.
+- **Project** (projeto): `name` (1 to 80), `description`, and links: `repositories` (folders), `agents`
+  (ids) and `items` (board addresses), each kept once, in order. Nothing lives inside a project, and anything
+  can be linked to several. Only the person creates, changes or archives one (Undo brings it back); an agent
+  reads it by address. `board_id` is the project; events name it in `projects`. A run's templates get
+  `project`: the names of the projects linking the agent.
 - **Change** (mudança): `id`, `author_kind` (`person` or `agent`), `author` (the MCP client's name),
   `connection`, `started_at`. Groups the ops that Undo or Revert takes back at once. Writes from one MCP
   connection a few seconds apart join one change.
 
 Ids are UUIDv7. Every item has an address `morgan://<kind>/<id>` with kind `board`, `note`, `line`,
-`diagram`, `addendum`, `change`, `agent`, `thread` or `message`. The address names the item, not where it is: a note keeps its address when it moves.
+`diagram`, `addendum`, `change`, `agent`, `thread`, `message` or `project`. The address names the item, not where it is: a note keeps its address when it moves.
 
 ## Tables
 
 | Table | Columns | Notes |
 | --- | --- | --- |
-| `records` | `workspace`, `kind`, `id`, `board_id`, `data` (JSON), `created`, `diagram_id` (generated from `data`) | Current state of every board, note, line, diagram, addendum, agent, thread and message (`kind`); a projection of `ops`. Schema version 3 adds `diagram_id` and its index |
+| `records` | `workspace`, `kind`, `id`, `board_id`, `data` (JSON), `created`, `diagram_id` (generated from `data`) | Current state of every board, note, line, diagram, addendum, agent, thread, message and project (`kind`); a projection of `ops`. Schema version 3 adds `diagram_id` and its index |
 | `ops` | `seq`, `change_id`, `workspace`, `kind`, `id`, `board_id`, `field`, `prev` (JSON), `value` (JSON), `at` | Append-only log; `field` empty means the record was created |
 | `changes` | `id`, `workspace`, `author` (JSON), `connection`, `started_at`, `reverts` | |
 | `recents` | `workspace`, `id`, `opened_at` | Boards by last opened; ⌘K recents later |

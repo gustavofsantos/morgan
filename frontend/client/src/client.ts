@@ -4,6 +4,7 @@ import type {
 } from '@morgan/protocol'
 
 import { Mailboxes } from './mailboxes'
+import { Projects } from './projects'
 
 /** What the app hears without asking. */
 export type Signal =
@@ -49,10 +50,13 @@ export class Morgan {
   readonly client: MorganClient
   /** Agents, their mailboxes and threads. */
   readonly mail: Mailboxes
+  /** Projects and what is linked to them. */
+  readonly projects: Projects
 
   constructor(client: MorganClient) {
     this.client = client
     this.mail = new Mailboxes(async (command) => this.run(command))
+    this.projects = new Projects(async (command) => this.run(command))
   }
 
   private async run<T>(command: Command): Promise<T> {

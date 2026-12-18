@@ -11,7 +11,7 @@ import {
 import {
   archive, content, createLine, createNote, readItem, updateNote,
 } from './notes'
-import { mailboxHandlers } from './mailbox'
+import { ownHandlers } from './own'
 import { boardColumns, cleanTitle } from './rules'
 import { recents } from './recents'
 import { search } from './search'
@@ -182,7 +182,7 @@ class Memory implements MemoryClient {
     updateEdge: (author, args) => updateEdge(this.store, author, args),
     diagramApply: (author, args) => diagramApply(this.store, author, args),
     changeConflicts: (_author, args) => this.store.conflicts(args.changes),
-    ...mailboxHandlers(() => this.store, (agent, thread) => this.woken.push({ agent, thread })),
+    ...ownHandlers(() => this.store, (agent, thread) => this.woken.push({ agent, thread })),
     export: () => ({
       format: 'morgan', version: 3, exportedAt: this.store.now(),
       boards: this.list().map((board) => content(this.store, board)),

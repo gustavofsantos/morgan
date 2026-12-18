@@ -60,7 +60,9 @@ struct BroadcastSink {
 
 impl EventSink for BroadcastSink {
     fn emit(&self, event: Event) {
-        let _ = self.events.send(ServerMessage::Event { event });
+        let _ = self.events.send(ServerMessage::Event {
+            event: Box::new(event),
+        });
     }
 
     fn work(&self, work: Work) {

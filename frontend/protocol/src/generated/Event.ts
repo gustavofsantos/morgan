@@ -24,4 +24,8 @@ addenda: Array<string>,
 /**
  * The agents whose mailbox or settings the change wrote.
  */
-mailboxes: Array<string>, };
+mailboxes: Array<string>, 
+/**
+ * The projects the change wrote.
+ */
+projects: Array<string>, };

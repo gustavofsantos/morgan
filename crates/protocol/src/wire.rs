@@ -10,6 +10,7 @@ use crate::diagram::double_option;
 use crate::diagram::{Arrow, DiagramOp, DiagramPatch, EdgePatch, MemberInit, NotationChange};
 use crate::items::{Board, BoardContent, Change, Layout, Millis, Note, NoteColor, Priority, Work};
 use crate::mail::{AgentInit, AgentPatch};
+use crate::project::{ProjectInit, ProjectPatch};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -291,6 +292,17 @@ pub enum Command {
     },
     /// → `Written<Thread>`: marks a thread done, or open again.
     ResolveThread { thread: String, resolved: bool },
+    /// → `Vec<Project>`: the live projects, by name.
+    ListProjects,
+    /// → `Written<Project>`.
+    CreateProject { project: ProjectInit },
+    /// → `Written<Project>`: renames it, or changes what is linked to it.
+    UpdateProject {
+        project: String,
+        patch: ProjectPatch,
+    },
+    /// → `Written<Project>`: archives a project; what was linked to it stays. Undo brings it back.
+    ArchiveProject { project: String },
 }
 
 /// A write token, given to an agent for one board. It passes `token` on every write. The token holds
@@ -441,6 +453,9 @@ pub struct Event {
     /// The agents whose mailbox or settings the change wrote.
     #[serde(default)]
     pub mailboxes: Vec<String>,
+    /// The projects the change wrote.
+    #[serde(default)]
+    pub projects: Vec<String>,
 }
 
 /// A line from the daemon on an `app` connection.
@@ -453,7 +468,7 @@ pub enum ServerMessage {
         outcome: Outcome,
     },
     Event {
-        event: Event,
+        event: Box<Event>,
     },
     /// An agent's work started or ended.
     Work {

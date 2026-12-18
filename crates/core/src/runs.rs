@@ -46,6 +46,7 @@ impl Core {
             return Ok(None);
         };
         let found = content(tx.as_ref(), ws, thread_id, 2)?;
+        let project = projects_of(tx.as_ref(), ws, &agent.id)?;
         drop(tx);
         let unread = unread(&agent, &found.thread, &found.messages);
         let Some(last) = unread.last().map(|m| m.id.clone()) else {
@@ -72,6 +73,7 @@ impl Core {
             subject: &found.thread.subject,
             messages: lines.join("\n\n"),
             note: note.unwrap_or_default(),
+            project,
         };
         let input = RunInput {
             agent: agent.id.clone(),
@@ -189,8 +191,20 @@ fn said(message: &Message) -> String {
 struct Vars<'a> {
     agent: &'a Agent,
     subject: &'a str,
+    /// The projects the agent is linked to, by name.
+    project: String,
     messages: String,
     note: String,
+}
+
+/// The names of the projects `agent` is linked to, as one line.
+fn projects_of(tx: &dyn crate::Tx, ws: &str, agent: &str) -> Result<String, CoreError> {
+    let names: Vec<String> = crate::projects::live_projects(tx, ws)?
+        .into_iter()
+        .filter(|project| project.agents.iter().any(|id| id == agent))
+        .map(|project| project.name)
+        .collect();
+    Ok(names.join(", "))
 }
 
 /// Refuses instructions or a template that do not render.
@@ -200,6 +214,7 @@ pub(crate) fn check(agent: &Agent) -> Result<(), CoreError> {
         subject: "",
         messages: String::new(),
         note: String::new(),
+        project: String::new(),
     };
     render(&agent.instructions, &vars)?;
     render(&agent.template, &vars).map(drop)
@@ -214,6 +229,7 @@ fn render(template: &str, vars: &Vars<'_>) -> Result<String, CoreError> {
         subject => vars.subject,
         messages => vars.messages,
         note => vars.note,
+        project => vars.project,
     };
     env.render_str(template, context).map_err(|error| {
         CoreError::invalid(format!(

@@ -190,6 +190,9 @@ impl Core {
                     "Um agente sai com remove_agent; threads e mensagens ficam",
                 ));
             }
+            Kind::Project => {
+                return Err(CoreError::invalid("Um projeto sai com archive_project"));
+            }
         };
         let at = self.now();
         let right = self.right(ctx, at)?;

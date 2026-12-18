@@ -171,7 +171,7 @@ async fn read_loop(
                     let _ = waiting.send(outcome);
                 }
             }
-            Ok(ServerMessage::Event { event }) => listener(ClientEvent::Event(Box::new(event))),
+            Ok(ServerMessage::Event { event }) => listener(ClientEvent::Event(event)),
             Ok(ServerMessage::Work { work }) => listener(ClientEvent::Work(work)),
             Err(_) => {}
         }

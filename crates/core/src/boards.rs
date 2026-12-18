@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use morgan_protocol::{
     Addendum, Address, Board, BoardContent, Column, Diagram, Item, Kind, Layout, Line, Note,
-    Written,
+    Project, Written,
 };
 
 use crate::items::{self, live_board, live_diagrams, live_lines, live_notes, stored_board};
@@ -143,6 +143,10 @@ impl Core {
             Kind::Agent | Kind::Thread | Kind::Message => {
                 crate::mail::read(tx.as_ref(), ws, &address)?.ok_or_else(missing)?
             }
+            Kind::Project => Item::Project(
+                items::get::<Project>(tx.as_ref(), ws, RecordKind::Project, &address.id)?
+                    .ok_or_else(missing)?,
+            ),
         };
         Ok(item)
     }

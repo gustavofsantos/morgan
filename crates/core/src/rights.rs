@@ -104,6 +104,9 @@ impl Grant {
             RecordKind::Agent | RecordKind::Thread | RecordKind::Message => Err(
                 CoreError::invalid("um token de quadro não escreve em mailboxes"),
             ),
+            RecordKind::Project => Err(CoreError::invalid(
+                "um token de quadro não escreve em projetos",
+            )),
         }
     }
 

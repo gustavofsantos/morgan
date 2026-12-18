@@ -11,6 +11,7 @@ pub enum RecordKind {
     Diagram,
     Addendum,
     Agent,
+    Project,
     Thread,
     Message,
 }
@@ -24,6 +25,7 @@ impl RecordKind {
             Self::Diagram => "diagram",
             Self::Addendum => "addendum",
             Self::Agent => "agent",
+            Self::Project => "project",
             Self::Thread => "thread",
             Self::Message => "message",
         }
@@ -37,6 +39,7 @@ impl RecordKind {
             "diagram" => Some(Self::Diagram),
             "addendum" => Some(Self::Addendum),
             "agent" => Some(Self::Agent),
+            "project" => Some(Self::Project),
             "thread" => Some(Self::Thread),
             "message" => Some(Self::Message),
             _ => None,

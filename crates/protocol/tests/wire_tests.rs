@@ -43,7 +43,7 @@ fn replies_and_events_are_tagged() {
         json!({"type": "reply", "id": 2, "error": {"code": "not_found", "message": "no"}})
     );
     let event = ServerMessage::Event {
-        event: Event {
+        event: Box::new(Event {
             seq: 3,
             change: Change {
                 id: "c".into(),
@@ -61,7 +61,8 @@ fn replies_and_events_are_tagged() {
             lines: vec!["l".into()],
             addenda: vec!["a".into()],
             mailboxes: vec!["m".into()],
-        },
+            projects: vec!["p".into()],
+        }),
     };
     let text = serde_json::to_string(&event).unwrap();
     assert!(text.contains(r#""type":"event""#));

@@ -2,10 +2,12 @@ import type { AgentSeen, Author, Change, Event, Note, Revert } from '@morgan/pro
 
 import { MorganError } from './client'
 
-export type Kind = 'board' | 'note' | 'line' | 'diagram' | 'addendum' | 'agent' | 'thread' | 'message'
+export type Kind = 'board' | 'note' | 'line' | 'diagram' | 'addendum' | 'agent' | 'thread' | 'message' | 'project'
 
 /** Agents, threads and messages: their `board` is the agent, and events name it among `mailboxes`. */
 const MAIL = new Set<Kind>(['agent', 'thread', 'message'])
+/** Projects: their `board` is the project, and events name it among `projects`. */
+const OWN = new Set<Kind>([...MAIL, 'project'])
 
 /** Fields the core writes itself: a diagram's revision and the revision of each item. Undo skips them. */
 export function isBookkeeping(op: { kind: Kind; field: string }): boolean {
@@ -117,11 +119,11 @@ export class Store {
     const change: Change = { id, address: `morgan://change/${id}`, author, connection, startedAt: this.now(), reverts, work: this.workOf(author) }
     if (ops.length === 0) return change
     this.changes.set(id, { change, ops })
-    const onBoards = ops.filter((op) => !MAIL.has(op.kind))
+    const onBoards = ops.filter((op) => !OWN.has(op.kind))
     const boards = [...new Set([...onBoards.map((op) => op.board), ...touched])]
     const mailboxes = [...new Set(ops.filter((op) => MAIL.has(op.kind)).map((op) => op.board))]
     const of = (kind: Kind) => [...new Set(ops.filter((op) => op.kind === kind).map((op) => op.id))]
-    this.emit({ seq: this.seq, change, boards, notes: of('note'), lines: of('line'), addenda: of('addendum'), mailboxes })
+    this.emit({ seq: this.seq, change, boards, notes: of('note'), lines: of('line'), addenda: of('addendum'), mailboxes, projects: of('project') })
     return change
   }
 

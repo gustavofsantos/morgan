@@ -20,6 +20,7 @@ mod mail;
 mod member;
 mod notes;
 mod order;
+mod projects;
 mod recents;
 mod refusal;
 mod revert;

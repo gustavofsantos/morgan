@@ -31,6 +31,8 @@ pub(crate) struct Writer<'a> {
     addenda: BTreeSet<String>,
     /// The agents whose mailbox or settings this change wrote.
     mailboxes: BTreeSet<String>,
+    /// The projects this change wrote.
+    projects: BTreeSet<String>,
     /// The notes an agent's token comes to hold with this change.
     claims: BTreeSet<String>,
     last_seq: i64,
@@ -67,6 +69,7 @@ impl<'a> Writer<'a> {
             items: BTreeMap::new(),
             addenda: BTreeSet::new(),
             mailboxes: BTreeSet::new(),
+            projects: BTreeSet::new(),
             claims: BTreeSet::new(),
             last_seq: 0,
         }
@@ -179,6 +182,10 @@ impl<'a> Writer<'a> {
                 self.mailboxes.insert(record.board.to_owned());
                 return Ok(());
             }
+            RecordKind::Project => {
+                self.projects.insert(record.board.to_owned());
+                return Ok(());
+            }
             _ => {
                 self.boards.insert(record.board.to_owned());
             }
@@ -240,6 +247,7 @@ impl<'a> Writer<'a> {
             lines: self.lines.into_iter().collect(),
             addenda: self.addenda.into_iter().collect(),
             mailboxes: self.mailboxes.into_iter().collect(),
+            projects: self.projects.into_iter().collect(),
         });
         Ok((self.change, event))
     }

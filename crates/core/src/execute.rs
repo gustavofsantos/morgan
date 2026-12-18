@@ -92,6 +92,12 @@ impl Core {
             Command::ResolveThread { thread, resolved } => {
                 json(self.resolve_thread(ctx, &thread, resolved))
             }
+            Command::ListProjects => json(self.list_projects(ctx)),
+            Command::CreateProject { project } => json(self.create_project(ctx, project)),
+            Command::UpdateProject { project, patch } => {
+                json(self.update_project(ctx, &project, patch))
+            }
+            Command::ArchiveProject { project } => json(self.archive_project(ctx, &project)),
             other => self.execute_diagram(ctx, other),
         }
     }

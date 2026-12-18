@@ -257,4 +257,5 @@ pub enum Item {
     Agent(crate::mail::Agent),
     Thread(crate::mail::ThreadContent),
     Message(crate::mail::Message),
+    Project(crate::project::Project),
 }

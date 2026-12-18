@@ -7,7 +7,7 @@ const work = (id: string, endedAt: number | null = null): Work =>
   ({ id, board: 'b', author: { kind: 'agent', name: 'Cursor' }, startedAt: 1, endedAt })
 
 const event = (change: string, workId: string | null, notes: string[]): Event => ({
-  seq: 1, boards: ['b'], notes, lines: [], addenda: [], mailboxes: [],
+  seq: 1, boards: ['b'], notes, lines: [], addenda: [], mailboxes: [], projects: [],
   change: { id: change, address: '', author: { kind: 'agent', name: 'Cursor' }, connection: null, startedAt: 1, reverts: null, work: workId },
 })
 
