@@ -2,7 +2,7 @@ import type { Change } from './content'
 import { enqueue, patchNote, topZ, visibleNotes } from './content'
 import { dragFrame } from './diagram-move'
 import { finishDraft, startDraft } from './edit'
-import { MIN_NOTE, noteAt, toWorld, zoomAt } from './geometry'
+import { fitAll, MIN_NOTE, noteAt, noteBox, toWorld, zoomAt } from './geometry'
 import { SNAP_PX, snapSize, snapTargets, UNSNAPPED } from './snap'
 import type { Gesture, Point, WhiteboardContext, WhiteboardEvent } from './types'
 
@@ -134,4 +134,9 @@ export function zoomBy(ctx: Ctx, by: number): Change {
 
 export function zoomReset(ctx: Ctx): Change {
   return zoomBy(ctx, 1 / ctx.camera.zoom)
+}
+
+/** Zooms out (never past 100% in) until every note is on screen. */
+export function zoomFit(ctx: Ctx): Change {
+  return { camera: fitAll(Object.values(ctx.notes).map((note) => noteBox(note, ctx.heights)), ctx.viewport) }
 }

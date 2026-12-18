@@ -117,6 +117,7 @@ export const whiteboardMachine = setup({
         wheel: { actions: ['reduce', 'saveCamera'] },
         zoom: { actions: ['reduce', 'saveCamera'] },
         zoomReset: { actions: ['reduce', 'saveCamera'] },
+        fit: { actions: ['reduce', 'saveCamera'] },
         enter: { actions: 'reduce' },
         choose: { actions: 'reduce' },
         leave: { actions: 'reduce' },

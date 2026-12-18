@@ -133,6 +133,7 @@ export type WhiteboardEvent =
   | { type: 'redo' }
   | { type: 'zoom'; by: number }
   | { type: 'zoomReset' }
+  | { type: 'fit' }
   | { type: 'space'; down: boolean }
   | { type: 'flush' }
   | { type: 'choose'; nodeType: string }

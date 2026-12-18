@@ -40,3 +40,7 @@ export const kindOf = (board: Board) => (board.layout === 'taskboard' ? 'Kanban'
 
 /** Lines joined with " · ", leaving out the empty ones. */
 export const dotted = (...parts: (string | null)[]) => parts.filter((part) => part != null && part !== '').join(' · ')
+
+/** The names of the live projects that link an item, for its tags. */
+export const projectsOf = (projects: readonly Project[], address: string) =>
+  projects.filter((project) => project.archivedAt == null && project.items.includes(address)).map((project) => project.name)

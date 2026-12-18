@@ -52,12 +52,14 @@ interface Props {
   addenda?: AddendaActor
   /** Copies a note's address, from the menu a right-click opens on it. */
   onCopy?: (address: string) => void
+  /** The menu is hidden. */
+  wide?: boolean
 }
 
 /** A wall with no note, no diagram and no note being written: it shows how to start. */
 const isEmpty = (ctx: WhiteboardContext) => Object.keys(ctx.notes).length === 0 && ctx.diagrams.length === 0 && ctx.draft == null
 
-export function Whiteboard({ actor, agentNotes = NONE, taskboards = NO_BOARDS, onSend, addenda, onCopy }: Props) {
+export function Whiteboard({ actor, agentNotes = NONE, taskboards = NO_BOARDS, onSend, addenda, onCopy, wide }: Props) {
   const { onContextMenu, menu } = useNoteMenu(onCopy)
   const ctx = useSelector(actor, (state) => state.context)
   const { measure, viewport, onType, onFinish } = useHandlers(actor)
@@ -98,8 +100,7 @@ export function Whiteboard({ actor, agentNotes = NONE, taskboards = NO_BOARDS, o
       )}
       <DiagramPanels ctx={ctx} send={send} />
       {empty ? <p className="board-hint">Double-click to write a note.</p> : null}
-      <BoardActions zoom={camera.zoom} onZoomReset={() => actor.send({ type: 'zoomReset' })} onAddNote={() => actor.send({ type: 'addNote' })}
-        onAddDiagram={() => actor.send({ type: 'startDiagram' })} />
+      <BoardActions zoom={camera.zoom} send={send} wide={wide} />
       {menu}
     </div>
   )

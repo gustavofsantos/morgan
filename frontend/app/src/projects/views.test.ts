@@ -1,7 +1,7 @@
 import type { Agent, Board, Project } from '@morgan/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { alsoIn, dotted, folderName, kindOf, linked, opened, summary } from './views'
+import { alsoIn, dotted, folderName, kindOf, linked, opened, projectsOf, summary } from './views'
 
 const project = (id: string, name: string, links: Partial<Project> = {}): Project => ({
   id, address: `morgan://project/${id}`, name, description: '', repositories: [], agents: [], items: [], createdAt: 0, archivedAt: null, ...links,
@@ -39,5 +39,13 @@ describe('project views', () => {
     expect(opened(board('w', 'whiteboard'), now)).toBe('Not opened yet')
     expect(opened(board('w', 'whiteboard', now - 3 * 86_400_000), now)).toBe('Opened 3 days ago')
     expect(dotted('a', null, '', 'b')).toBe('a · b')
+  })
+
+  it('tags an item with the live projects that link it', () => {
+    const projects = [
+      project('b', 'Billing', { items: ['morgan://board/w'] }), project('c', 'Checkout'),
+      project('o', 'Old', { items: ['morgan://board/w'], archivedAt: 1 }), project('p', 'Platform', { items: ['morgan://board/w'] }),
+    ]
+    expect(projectsOf(projects, 'morgan://board/w')).toEqual(['Billing', 'Platform'])
   })
 })

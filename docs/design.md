@@ -93,8 +93,8 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 - **Home:** the board list, most recent first, with a real thumbnail, "New board" in the top bar and ⌘K. Removing a
   board shows "Board removed · Undo" for 8 s. An orange dot marks a board an agent is writing to.
 - **Quadro (whiteboard):** full screen wall under the menu and the top bar. The bar holds the title (click to
-  rename), the "Whiteboard" or "Kanban" tag, "Copy address", "Connect an agent" (whiteboard only) and the
-  board's own actions: zoom, "+ Diagram" and "+ Note" on a whiteboard; "Important only" and "Card" on a kanban.
+  rename), the "Whiteboard" or "Kanban" tag, a blue tag for each project that links the board, "Copy address", "Connect an agent" (whiteboard only) and the
+  board's own actions: "+ Diagram" and "+ Note" on a whiteboard; "Important only" and "Card" on a kanban.
 - **Note:** double-click on the empty wall creates one where you clicked; "+ Note" creates one in the
   middle of the visible area without covering another. It opens in edit mode with the colour bar above.
   Width 260 px; it grows with its text up to 320 px high (560 px when it holds a diagram), then scrolls. Dragging the corner resizes it,
@@ -119,7 +119,8 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   over 20,000 characters, or taking over 3 s, shows its source with a notice. Writing shows the source in
   place, with no preview.
 - **Wall gestures:** dragging the empty wall or holding Space pans; the wheel pans and ⌘/pinch zooms
-  around the pointer, 25% to 200%. ⌘= / ⌘- / ⌘0 zoom and reset; the zoom pill resets to 100%. Each
+  around the pointer, 25% to 200%. ⌘= / ⌘- / ⌘0 zoom and reset. A floating control at the wall's bottom left has Zoom out, the level
+  (a click resets to 100%), Zoom in and Fit (every note on screen, at 100% or less). Each
   board keeps its camera (local to this computer). The dot grid doubles its pitch when zoomed out so the
   dots stay at least 14 px apart. ⌘Z / ⇧⌘Z undo and redo. ⌘C / ⌘X / ⌘V copy, cut and paste notes as
   plain text (the Markdown source). Only the notes on screen are drawn.

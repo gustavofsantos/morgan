@@ -1,7 +1,8 @@
 import { Given, Then, When } from '@wdio/cucumber-framework'
-import { $, browser, expect } from '@wdio/globals'
+import { $, $$, browser, expect } from '@wdio/globals'
 
 import { button } from '../support/screen.ts'
+import { settles } from '../support/settles.ts'
 
 /** Projects: what a project links, by the sections of the open project. */
 
@@ -58,4 +59,12 @@ Then('a seção {string} não mostra {string}', async (name: string, text: strin
 
 Then('a lista de projetos mostra {string}', async (name: string) => {
   await expect($(`//section[contains(@class,'project-list')]//button[./b[normalize-space()=${quoted(name)}]]`)).toBeDisplayed()
+})
+
+Then('a barra do quadro mostra o projeto {string}', async (name: string) => {
+  await settles(async () => {
+    const names: string[] = []
+    for (const tag of await $$('header.topbar .project-tag')) names.push(String(await tag.getProperty('textContent')))
+    return names.join(', ')
+  }, name)
 })

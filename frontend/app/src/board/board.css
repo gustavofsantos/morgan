@@ -72,11 +72,18 @@
 }
 .bar-remove:hover { background: #fef3f2; }
 
-.zoom {
-  border: 0; background: transparent; font-family: var(--mono); font-size: 11px; color: var(--fg-muted);
-  height: 30px; min-width: 44px; padding: 0 6px; border-radius: 8px; cursor: pointer;
+.zoom-control {
+  position: absolute; left: calc(var(--menu-width) + 24px); bottom: 24px; z-index: 3; display: flex; align-items: center; gap: 4px; padding: 4px 6px;
+  background: #fff; border-radius: 999px; box-shadow: 0 4px 24px rgba(24, 24, 27, 0.07), 0 0 0 1px rgba(24, 24, 27, 0.05);
 }
-.zoom:hover { background: var(--surface-active); }
+.zoom-control.wide { left: 24px; }
+.zoom-control button {
+  border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center;
+  height: 28px; padding: 0 10px; border-radius: 999px; color: var(--fg); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer;
+}
+.zoom-control button:hover { background: var(--surface-active); }
+.zoom-control .zoom { font-family: var(--mono); font-size: 12px; font-weight: 400; width: 48px; padding: 0; }
+.zoom-divider { width: 1px; height: 16px; background: #e7e7e2; margin: 0 2px; }
 
 .board-hint {
   position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0;

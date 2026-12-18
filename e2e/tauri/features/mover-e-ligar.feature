@@ -42,7 +42,7 @@ Funcionalidade: Mover, redimensionar e ligar notas
     Então o quadro mostra 0 linhas
     E o Morgan não guarda nenhuma linha
 
-  Cenário: Aproximar e voltar para 100%
+  Cenário: Aproximar, afastar, voltar para 100% e ajustar
     Dado o whiteboard "Lançamento da liquidação de verão" com as notas:
       | nota                   |
       | Política de devoluções |
@@ -51,4 +51,10 @@ Funcionalidade: Mover, redimensionar e ligar notas
     Quando eu aperto "⌘="
     Então o zoom mostra "125%"
     Quando eu clico em "Back to 100%"
+    Então o zoom mostra "100%"
+    Quando eu clico em "Zoom out"
+    Então o zoom mostra "80%"
+    Quando eu clico em "Zoom in"
+    Então o zoom mostra "100%"
+    Quando eu clico em "Fit"
     Então o zoom mostra "100%"

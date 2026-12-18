@@ -49,7 +49,7 @@ export function App({ client }: { client: MorganClient }) {
         <ListScreen screen={onMail ? 'mail' : 'projects'} mail={mailActor} projects={state.children.projects} busy={busy} sidebar={sidebar} send={send} />
       ) : null}
       {onBoard ? (
-        <BoardScreen content={current} whiteboard={whiteboard} taskboard={taskboard} addenda={state.children.addenda} boards={boards} sidebar={sidebar} naming={naming}
+        <BoardScreen content={current} whiteboard={whiteboard} taskboard={taskboard} addenda={state.children.addenda} projects={state.children.projects} boards={boards} sidebar={sidebar} naming={naming}
           agentNotes={editingNotes(tracking)} busy={boardId != null && busy.has(boardId)}
           onToggleSidebar={() => send({ type: 'toggleSidebar' })} onEditTitle={() => send({ type: 'editTitle' })}
           onRename={(title) => send({ type: 'rename', title })} onCopyAddress={() => send({ type: 'copyAddress' })}

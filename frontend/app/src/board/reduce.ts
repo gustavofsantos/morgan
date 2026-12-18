@@ -2,7 +2,7 @@ import type { Change } from './content'
 import { enqueue, withContent } from './content'
 import { addNote, color, copy, editNote, editSelected, finishDraft, paste, removeSelected, type } from './edit'
 import {
-  doubleEmpty, move, pressEmpty, pressHandle, pressNote, pressResize, wheel, zoomBy, zoomReset,
+  doubleEmpty, move, pressEmpty, pressHandle, pressNote, pressResize, wheel, zoomBy, zoomFit, zoomReset,
 } from './pointer'
 import { arrive } from './focus'
 import { cancelForm, createFrame, editForm, startDiagram } from './diagram-create'
@@ -19,7 +19,7 @@ type Table = { [K in WhiteboardEvent['type']]?: (ctx: Ctx, event: Extract<Whiteb
 
 /** While the form for a new diagram is open, the board takes only what the form and the view need. */
 const WHILE_CREATING: ReadonlySet<WhiteboardEvent['type']> = new Set([
-  'content', 'resized', 'measured', 'remember', 'move', 'release', 'wheel', 'space', 'zoom', 'zoomReset',
+  'content', 'resized', 'measured', 'remember', 'move', 'release', 'wheel', 'space', 'zoom', 'zoomReset', 'fit',
   'editDiagramForm', 'createDiagram', 'cancelDiagram', 'escape',
 ])
 
@@ -47,6 +47,7 @@ const table: Table = {
   wheel,
   zoom: (ctx, event) => zoomBy(ctx, event.by),
   zoomReset,
+  fit: zoomFit,
   space: (_, event) => ({ space: event.down }),
   type: (ctx, event) => type(ctx, event.text),
   color: (ctx, event) => color(ctx, event.color),

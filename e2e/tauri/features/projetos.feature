@@ -25,6 +25,8 @@ Funcionalidade: Projetos
     E eu clico em "Link"
     Então a seção "LINKED ITEMS · 1" mostra "Fluxo de faturas"
     E eu tiro o print "projeto"
+    Quando eu clico em "Fluxo de faturas"
+    Então a barra do quadro mostra o projeto "Cobrança"
 
   Cenário: Um repositório em dois projetos
     Dado o projeto "Plataforma" com o repositório "/code/compartilhado"

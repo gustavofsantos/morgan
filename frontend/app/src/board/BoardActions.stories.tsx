@@ -8,18 +8,11 @@ const meta = {
   title: 'Whiteboard/Ações',
   component: BoardActions,
   decorators: [staged(120)],
-  args: { zoom: 1, onZoomReset: fn(), onAddNote: fn(), onAddDiagram: fn() },
-  argTypes: { zoom: { control: { type: 'range', min: 0.25, max: 2, step: 0.05 } } },
+  args: { zoom: 1, send: fn() },
 } satisfies Meta<typeof BoardActions>
 
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** ⌘K, the zoom (click resets to 100%), "+ Diagram" and "+ Note", top right. */
+/** The zoom bottom left; "+ Diagram" and "+ Note" top right. */
 export const Normal: Story = {}
-
-/** Zoomed all the way out. */
-export const Afastado: Story = { args: { zoom: 0.25 } }
-
-/** Zoomed all the way in. */
-export const Aproximado: Story = { args: { zoom: 2 } }

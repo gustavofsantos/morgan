@@ -37,3 +37,5 @@ button.project-card-main { cursor: pointer; }
 .project-form input { font-size: 18px; font-weight: 600; }
 .project-form-buttons { display: flex; gap: 8px; }
 .sidebar .row.gap { margin-top: 14px; }
+
+.tg.project-tag { background: #e4eefb; color: #1e40af; }

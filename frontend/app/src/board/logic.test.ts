@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { patchNote, withContent } from './content'
 import { coveredByMenu, pressAt, scrollsNote, wheelDelta } from './dom'
-import { edgePoint, fit, freeSpot, noteAt, zoomAt, drawnHeight } from './geometry'
+import { edgePoint, fit, fitAll, freeSpot, noteAt, zoomAt, drawnHeight } from './geometry'
 import { keyDown, keyUp } from './keys'
 import { createMeasurer } from './measure'
 import { reduce } from './reduce'
@@ -58,6 +58,19 @@ describe('geometry', () => {
     expect(noteAt(notes, {}, { x: 10, y: 10 })?.id).toBe('b')
     expect(fit([], { w: 1000, h: 800 })).toEqual({ x: 500, y: 400, zoom: 1 })
     expect(fit([note('a', { x: 100, y: 100 })], { w: 1000, h: 800 })).toEqual({ x: 270, y: 268, zoom: 1 })
+  })
+
+  it('fits every note on screen, never past 100% and never under 25%', () => {
+    const viewport = { w: 1000, h: 800 }
+    expect(fitAll([], viewport)).toEqual({ x: 500, y: 400, zoom: 1 })
+    expect(fitAll([{ x: 0, y: 0, w: 200, h: 100 }], viewport)).toEqual({ x: 400, y: 350, zoom: 1 })
+    expect(fitAll([{ x: 0, y: 0, w: 200, h: 100 }, { x: 1480, y: 0, w: 200, h: 100 }], viewport)).toEqual({ x: 80, y: 375, zoom: 0.5 })
+    expect(fitAll([{ x: 0, y: 0, w: 100, h: 100 }, { x: 0, y: 99_900, w: 100, h: 100 }], viewport).zoom).toBe(0.25)
+  })
+
+  it('fits the notes on a Fit, and keeps the camera', () => {
+    const ctx = context({ notes: { a: note('a', { x: 0, y: 0, w: 1680, h: 64 }) }, viewport: { w: 1000, h: 800 } })
+    expect(reduce(ctx, { type: 'fit' }).camera?.zoom).toBe(0.5)
   })
 })
 

@@ -4,6 +4,8 @@ import { useState } from 'react'
 import type { AddendaActor } from '../addenda/machine'
 import type { WhiteboardActor } from '../board/Whiteboard'
 import { Whiteboard } from '../board/Whiteboard'
+import type { ProjectsActor } from '../projects/machine'
+import { ProjectTags } from '../projects/ProjectTags'
 import type { TaskboardActor } from '../tasks/Taskboard'
 import { Taskboard } from '../tasks/Taskboard'
 import { LinkIcon } from './icons'
@@ -15,6 +17,8 @@ interface Props {
   whiteboard: WhiteboardActor | undefined
   taskboard: TaskboardActor | undefined
   addenda?: AddendaActor
+  /** The projects, for the tags of those that link this board. */
+  projects?: ProjectsActor
   boards: Board[]
   /** The menu is open (the taskboard's columns start after it). */
   sidebar: boolean
@@ -64,7 +68,7 @@ function Surface(props: Props & { content: BoardContent }) {
   if (content.board.layout === 'whiteboard') {
     if (whiteboard == null) return null
     const taskboards = props.boards.filter((board) => board.layout === 'taskboard')
-    return <Whiteboard actor={whiteboard} agentNotes={agentNotes} taskboards={taskboards} onSend={props.onSendNote} addenda={addenda} onCopy={props.onCopyNote} />
+    return <Whiteboard actor={whiteboard} agentNotes={agentNotes} taskboards={taskboards} onSend={props.onSendNote} addenda={addenda} onCopy={props.onCopyNote} wide={!props.sidebar} />
   }
   if (taskboard == null) return null
   return (
@@ -93,6 +97,7 @@ export function BoardScreen(props: Props) {
       <TopBar sidebar={sidebar} onShowSidebar={onToggleSidebar} onFind={onFind} right={right}>
         <Title key={`${board.id}${String(naming)}`} title={board.title} naming={naming} onEditTitle={onEditTitle} onRename={onRename} />
         <span className="tg">{board.layout === 'taskboard' ? 'Kanban' : 'Whiteboard'}</span>
+        {props.projects == null ? null : <ProjectTags actor={props.projects} address={board.address} />}
         {busy ? <BusyDot /> : null}
       </TopBar>
     </main>

@@ -10,6 +10,7 @@ export const GROW_MAX = 320
 export const NEW_NOTE = { w: 260, h: 64 }
 export const MIN_NOTE = { w: 120, h: 40 }
 export const GAP = 32
+const FIT_MARGIN = 80
 
 export interface Box { x: number; y: number; w: number; h: number }
 
@@ -103,6 +104,18 @@ export function fit(notes: Note[], viewport: Size): Camera {
   const right = Math.max(...notes.map((note) => note.x + note.w))
   const bottom = Math.max(...notes.map((note) => note.y + note.h))
   return { x: viewport.w / 2 - (left + right) / 2, y: viewport.h / 2 - (top + bottom) / 2, zoom: 1 }
+}
+
+/** A camera that shows every box, at 100% or less, with a margin around them. */
+export function fitAll(boxes: Box[], viewport: Size): Camera {
+  if (boxes.length === 0) return { x: viewport.w / 2, y: viewport.h / 2, zoom: 1 }
+  const left = Math.min(...boxes.map((box) => box.x))
+  const top = Math.min(...boxes.map((box) => box.y))
+  const right = Math.max(...boxes.map((box) => box.x + box.w))
+  const bottom = Math.max(...boxes.map((box) => box.y + box.h))
+  const room = { w: Math.max(1, viewport.w - FIT_MARGIN * 2), h: Math.max(1, viewport.h - FIT_MARGIN * 2) }
+  const zoom = Math.max(MIN_ZOOM, Math.min(1, room.w / (right - left), room.h / (bottom - top)))
+  return { x: viewport.w / 2 - ((left + right) / 2) * zoom, y: viewport.h / 2 - ((top + bottom) / 2) * zoom, zoom }
 }
 
 /** Where the straight segment from a box's middle toward `toward` leaves the box. */

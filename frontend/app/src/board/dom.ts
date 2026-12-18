@@ -8,7 +8,7 @@ export function isTyping(target: EventTarget | null): boolean {
 
 /** Controls that handle their own presses: buttons, text fields, the colour bar, a note being written, a stack of addenda. */
 export function ownsPointer(target: Element): boolean {
-  return target.closest('button, textarea, input, a, .color-bar, .addenda-stack, [data-draft]') != null
+  return target.closest('button, textarea, input, a, .color-bar, .zoom-control, .addenda-stack, [data-draft]') != null
 }
 
 const idOf = (target: Element, attribute: string) => target.closest(`[${attribute}]`)?.getAttribute(attribute) ?? null
