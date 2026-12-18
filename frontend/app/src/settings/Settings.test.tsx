@@ -89,7 +89,7 @@ describe('Settings', () => {
     const button = await within(panel()).findByRole('button', { name: 'Export' })
     button.focus()
     fireEvent.click(button)
-    const busy = await within(panel()).findByRole('button', { name: 'Exportando…' })
+    const busy = await within(panel()).findByRole('button', { name: 'Exporting…' })
     expect(busy.getAttribute('aria-disabled')).toBe('true')
     expect((busy as HTMLButtonElement).disabled).toBe(false)
     expect(document.activeElement).toBe(busy)

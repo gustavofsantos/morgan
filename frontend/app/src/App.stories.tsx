@@ -55,12 +55,12 @@ export const Taskboard: Story = {
   play: async ({ canvasElement }) => { await within(canvasElement).findByText('Definir datas da liquidação') },
 }
 
-/** "+ New board": choosing the kind creates the board. */
+/** "New board": choosing the kind creates the board. */
 export const NovoQuadro: Story = {
   name: 'New board',
   play: async ({ canvasElement }) => {
     await ready(canvasElement)
-    await userEvent.click(within(canvasElement).getByRole('button', { name: '+ New board' }))
+    await userEvent.click(within(canvasElement).getAllByRole('button', { name: 'New board' })[0])
     await within(canvasElement).findByRole('dialog', { name: 'New board' })
   },
 }

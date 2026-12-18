@@ -94,7 +94,7 @@ function focusOnOpen(element: HTMLDivElement | null) {
   if (element != null && !element.contains(document.activeElement)) element.focus({ preventScroll: true })
 }
 
-/** The open stack: the addenda in order of arrival, the newest at the bottom, then + Adicionar adendo. */
+/** The open stack: the addenda in order of arrival, the newest at the bottom, then + Add addendum. */
 function Stack({ note, actor, fixed, fresh, writing }: Props & { fresh: ReadonlySet<string>; writing: string | null }) {
   const close = () => actor.send({ type: 'closeStack' })
   return (

@@ -1,12 +1,14 @@
 import type { Board, BoardContent } from '@morgan/protocol'
+import { useState } from 'react'
 
 import type { AddendaActor } from '../addenda/machine'
 import type { WhiteboardActor } from '../board/Whiteboard'
 import { Whiteboard } from '../board/Whiteboard'
 import type { TaskboardActor } from '../tasks/Taskboard'
 import { Taskboard } from '../tasks/Taskboard'
-import { LinkIcon, SidebarIcon } from './icons'
+import { LinkIcon } from './icons'
 import { BusyDot } from './Sidebar'
+import { ActionsSlot, TopBar } from './TopBar'
 
 interface Props {
   content: BoardContent | null
@@ -24,6 +26,7 @@ interface Props {
   onEditTitle: () => void
   onRename: (title: string) => void
   onCopyAddress: () => void
+  onConnect: () => void
   /** Copies the address of a note or card, from its right-click menu. */
   onCopyNote: (address: string) => void
   onFind: () => void
@@ -57,37 +60,41 @@ function Title({ title, naming, onEditTitle, onRename }: { title: string } & Pic
 }
 
 function Surface(props: Props & { content: BoardContent }) {
-  const { content, whiteboard, taskboard, agentNotes, onFind, addenda } = props
+  const { content, whiteboard, taskboard, agentNotes, addenda } = props
   if (content.board.layout === 'whiteboard') {
     if (whiteboard == null) return null
     const taskboards = props.boards.filter((board) => board.layout === 'taskboard')
-    return <Whiteboard actor={whiteboard} agentNotes={agentNotes} onFind={onFind} taskboards={taskboards} onSend={props.onSendNote} addenda={addenda} onCopy={props.onCopyNote} />
+    return <Whiteboard actor={whiteboard} agentNotes={agentNotes} taskboards={taskboards} onSend={props.onSendNote} addenda={addenda} onCopy={props.onCopyNote} />
   }
   if (taskboard == null) return null
   return (
     <Taskboard actor={taskboard} boards={props.boards} sidebar={props.sidebar} agentNotes={agentNotes}
-      onFind={onFind} onOpenBoard={props.onOpenBoard} addenda={addenda} onCopy={props.onCopyNote} />
+      onOpenBoard={props.onOpenBoard} addenda={addenda} onCopy={props.onCopyNote} />
   )
 }
 
 export function BoardScreen(props: Props) {
-  const { content, naming, busy, onToggleSidebar, onEditTitle, onRename, onCopyAddress } = props
+  const { content, naming, busy, sidebar, onToggleSidebar, onEditTitle, onRename, onCopyAddress, onConnect, onFind } = props
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
   if (content == null) return null
   const { board } = content
+  const right = (
+    <>
+      <button type="button" className="btn" onClick={onCopyAddress}><LinkIcon />Copy address</button>
+      {board.layout === 'whiteboard' ? <button type="button" className="btn" onClick={onConnect}>Connect an agent</button> : null}
+      <div className="top-actions" ref={setSlot} />
+    </>
+  )
   return (
     <main>
-      <Surface {...props} content={content} />
-      <div className="float pill title-pill">
-        <button type="button" className="icon-button" aria-label="Show or hide the menu" onClick={onToggleSidebar}>
-          <SidebarIcon />
-        </button>
+      <ActionsSlot value={slot}>
+        <Surface {...props} content={content} />
+      </ActionsSlot>
+      <TopBar sidebar={sidebar} onShowSidebar={onToggleSidebar} onFind={onFind} right={right}>
         <Title key={`${board.id}${String(naming)}`} title={board.title} naming={naming} onEditTitle={onEditTitle} onRename={onRename} />
-        <span className="layout-tag">{board.layout === 'taskboard' ? 'Kanban' : 'Whiteboard'}</span>
+        <span className="tg">{board.layout === 'taskboard' ? 'Kanban' : 'Whiteboard'}</span>
         {busy ? <BusyDot /> : null}
-        <button type="button" className="icon-button copy-address" aria-label="Copy address" title="Copy address" onClick={onCopyAddress}>
-          <LinkIcon />
-        </button>
-      </div>
+      </TopBar>
     </main>
   )
 }

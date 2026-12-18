@@ -22,7 +22,7 @@ function TaskboardAlone({ morgan, content, ...props }: Alone) {
     return child
   })
   const [addenda] = useState(() => childOf(addendaMachine, { morgan }, action('app')))
-  return <Taskboard {...props} actor={actor} addenda={addenda} onFind={fn()} onOpenBoard={fn()} />
+  return <Taskboard {...props} actor={actor} addenda={addenda} onOpenBoard={fn()} />
 }
 
 interface Args {

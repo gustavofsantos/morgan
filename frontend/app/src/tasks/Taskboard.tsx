@@ -4,7 +4,8 @@ import { useCallback } from 'react'
 import type { ActorRefFrom } from 'xstate'
 
 import type { AddendaActor } from '../addenda/machine'
-import { FilterIcon, PlusIcon, SearchIcon } from '../ui/icons'
+import { FilterIcon, PlusIcon } from '../ui/icons'
+import { BarActions } from '../ui/TopBar'
 import { useNoteMenu } from '../ui/NoteMenu'
 import { CardSheet } from './CardSheet'
 import { lanes, shown } from './cards'
@@ -25,7 +26,6 @@ interface Props {
   /** The menu is open, so the columns start after it. */
   sidebar: boolean
   agentNotes?: ReadonlySet<string>
-  onFind?: () => void
   onOpenBoard: (board: string) => void
   /** The stacks of addenda under the cards. */
   addenda?: AddendaActor
@@ -59,14 +59,14 @@ function AddColumn({ adding, send }: { adding: boolean; send: (event: TaskboardE
   return <button type="button" className="add-column" onClick={() => send({ type: 'addingColumn' })}><PlusIcon />Add column</button>
 }
 
-function Actions({ ctx, onFind, send }: { ctx: TaskboardContext; onFind?: () => void; send: (event: TaskboardEvent) => void }) {
+/** The kanban's buttons in the top bar: the Important only filter and + Card. */
+function Actions({ ctx, send }: { ctx: TaskboardContext; send: (event: TaskboardEvent) => void }) {
   return (
-    <div className="float pill actions">
-      <button type="button" className="icon-button" aria-label="Find or run" title="Find or run (⌘K)" onClick={onFind}><SearchIcon /></button>
+    <BarActions>
       <button type="button" className={ctx.importantOnly ? 'chip on' : 'chip'} aria-pressed={ctx.importantOnly}
         onClick={() => send({ type: 'toggleImportant' })}><FilterIcon />Important only</button>
       <button type="button" className="primary" title="New card (C)" onClick={() => send({ type: 'compose' })}><PlusIcon />Card</button>
-    </div>
+    </BarActions>
   )
 }
 
@@ -76,7 +76,7 @@ const editingOf = (ctx: TaskboardContext, column: string) => {
 }
 
 /** The kanban: its columns side by side, each with its cards; a card is a note in a column. */
-export function Taskboard({ actor, boards, sidebar, agentNotes = NONE, onFind, onOpenBoard, addenda, onCopy }: Props) {
+export function Taskboard({ actor, boards, sidebar, agentNotes = NONE, onOpenBoard, addenda, onCopy }: Props) {
   const { onContextMenu, menu } = useNoteMenu(onCopy)
   const ctx = useSelector(actor, (state) => state.context)
   const keys = useCallback(() => listen(actor.send), [actor])
@@ -95,7 +95,7 @@ export function Taskboard({ actor, boards, sidebar, agentNotes = NONE, onFind, o
         ))}
         {ctx.board == null ? null : <AddColumn adding={ctx.adding} send={actor.send} />}
       </div>
-      <Actions ctx={ctx} onFind={onFind} send={actor.send} />
+      <Actions ctx={ctx} send={actor.send} />
       {open != null && ctx.board != null ? (
         <CardSheet key={open.id} card={open} board={ctx.board} origin={origin} send={actor.send}
           onOrigin={onOpenBoard} onCopy={onCopy} addenda={addenda} />

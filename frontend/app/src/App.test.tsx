@@ -38,7 +38,7 @@ describe('Home', () => {
 
   it('creates a board on choosing its kind and asks for the name', async () => {
     await start()
-    fireEvent.click(screen.getByRole('button', { name: '+ New board' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'New board' })[0])
     fireEvent.click(within(screen.getByRole('dialog')).getByText('Kanban'))
     const input = await screen.findByLabelText('Board name')
     fireEvent.change(input, { target: { value: 'Tarefas' } })
@@ -52,10 +52,10 @@ describe('Home', () => {
 
   it('closes the chooser with Escape or a click outside', async () => {
     await start()
-    fireEvent.click(screen.getByRole('button', { name: '+ New board' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'New board' })[0])
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'New board' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'New board' })[0])
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
@@ -153,7 +153,7 @@ describe('falhas', () => {
     client.request = () => Promise.reject(new Error('fora do ar'))
     render(<App client={client} />)
     expect(await screen.findByText('Could not reach Morgan')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: '+ New board' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'New board' })[0])
     fireEvent.click(screen.getByText('Whiteboard', { selector: '.kind-name' }))
     expect(await screen.findByText('Could not create the board')).toBeTruthy()
   })

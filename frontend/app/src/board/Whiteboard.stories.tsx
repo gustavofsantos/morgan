@@ -39,7 +39,7 @@ function WhiteboardAlone({ morgan, content, taskboards, agentNotes, events, stac
     for (const event of events) child.send(event)
     return child
   })
-  return <Whiteboard actor={actor} addenda={addenda} agentNotes={agentNotes} taskboards={taskboards} onFind={fn()} onSend={fn()} />
+  return <Whiteboard actor={actor} addenda={addenda} agentNotes={agentNotes} taskboards={taskboards} onSend={fn()} />
 }
 
 interface Args {

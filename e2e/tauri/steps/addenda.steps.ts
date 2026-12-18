@@ -29,7 +29,7 @@ When('eu abro os adendos de {string}', async (title: string) => {
 })
 
 When('eu adiciono o adendo {string}', async (text: string) => {
-  await stack().$('button=+ Adicionar adendo').click()
+  await stack().$('button=+ Add addendum').click()
   const field = $('textarea[aria-label="Addendum text"]')
   await field.waitForDisplayed()
   await field.addValue(text)
@@ -39,11 +39,11 @@ When('eu adiciono o adendo {string}', async (text: string) => {
 When('eu apago o adendo {string}', async (text: string) => {
   const target = strip(text)
   await target.moveTo()
-  await target.$('button=Apagar').click()
+  await target.$('button=Delete').click()
 })
 
 When('eu recolho os adendos', async () => {
-  await stack().$('button=Recolher').click()
+  await stack().$('button=Collapse').click()
   await stack().waitForExist({ reverse: true })
 })
 

@@ -53,7 +53,7 @@ Then('aparece o aviso que começa com {string}', async (text: string) => {
 })
 
 When('eu desfaço pelo aviso', async () => {
-  const undo = toast().$('button=Desfazer')
+  const undo = toast().$('button=Undo')
   await undo.waitForClickable()
   await undo.click()
 })

@@ -70,7 +70,7 @@ export function Finder({ actor }: { actor: FinderActor }) {
             </div>
           ))}
         </div>
-        <div className="find-keys"><span><b>↑↓</b> navegar</span><span><b>↵</b> abrir</span><span><span className="keys">Esc</span> fechar</span></div>
+        <div className="find-keys"><span><b>↑↓</b> move</span><span><b>↵</b> open</span><span><span className="keys">Esc</span> close</span></div>
       </div>
     </>
   )

@@ -3,8 +3,8 @@
 .taskboard {
   position: fixed; inset: 0; overflow: auto; background-color: #fafaf8;
 }
-.columns { display: flex; align-items: flex-start; gap: 12px; padding: 100px 48px 48px 312px; min-width: max-content; }
-.taskboard.wide .columns { padding-left: 48px; }
+.columns { display: flex; align-items: flex-start; gap: 12px; padding: 83px 48px 48px calc(var(--menu-width) + 24px); min-width: max-content; }
+.taskboard.wide .columns { padding-left: 24px; }
 
 .column {
   width: 240px; box-sizing: border-box; border-radius: 12px; padding: 6px 8px 10px; background: #f4f4f1;

@@ -61,11 +61,11 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 - **Shadows:** floating elements `0 4px 24px rgba(24,24,27,.07), 0 0 0 1px rgba(24,24,27,.04)`;
   notes `0 2px 8px rgba(24,24,27,.10)`; selected note `0 0 0 2px accent, 0 6px 18px rgba(24,24,27,.14)`.
 - **Acrylic:** floating pills and taskboard columns are white at 80% with a backdrop blur.
-- **Type:** Manrope (400, 500, 600) for the interface and JetBrains Mono for zoom, key caps and code, both
+- **Type:** Inter (400, 500, 600) for the interface and JetBrains Mono for zoom, key caps and code, both
   bundled. Note text 13 px / 1.5, its first line 14 px at 600; code in a note 12 px `var(--mono)`. Styles use only `var(--sans)` and `var(--mono)`;
   `--font-text` and `--font-mono` on `<html>` override them, which is what a font choice in Configurações sets.
   On Linux the app window asks WebKitGTK for slight hinting when the desktop says medium or full: stronger
-  hinting snaps Manrope's glyphs to whole pixels, which crowds the letters and widens titles.
+  hinting snaps Inter's glyphs to whole pixels, which crowds the letters and widens titles.
 - **Icons:** [Phosphor](https://phosphoricons.com), regular weight, 16 px (12 px for carets and the resize
   grip), `currentColor`, one component each in `frontend/app/src/ui/icons.tsx`. Never draw one by hand: copy
   the path from the Phosphor set.
@@ -84,12 +84,15 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 
 ## Screens
 
-- **Home:** the board list, most recent first, with a real thumbnail, "+ New board" and ⌘K. Removing a
+- **Layout (V3):** a fixed side menu on the left (256 px, `#F4F4F1`): "Morgan" with ⌘K and the menu toggle,
+  Home, the boards under "Whiteboards" and "Kanbans", then "New board", "Connect an agent" and Settings. A white
+  bar runs across the top of every screen: the title, the kind of board as a tag, and the screen's actions on
+  the right. With the menu hidden the bar starts at the window's edge and shows the toggle and ⌘K itself.
+- **Home:** the board list, most recent first, with a real thumbnail, "New board" in the top bar and ⌘K. Removing a
   board shows "Board removed · Undo" for 8 s. An orange dot marks a board an agent is writing to.
-- **Quadro (whiteboard):** full screen wall. Floating: title pill with the
-  menu button and the board's type, "Whiteboard" or "Kanban" (top left), actions corner (⌘K, zoom,
-  "+ Diagram", "+ Note", top right), collapsible side menu with the boards. "Copy address" shows in the title pill on
-  hover or focus.
+- **Quadro (whiteboard):** full screen wall under the menu and the top bar. The bar holds the title (click to
+  rename), the "Whiteboard" or "Kanban" tag, "Copy address", "Connect an agent" (whiteboard only) and the
+  board's own actions: zoom, "+ Diagram" and "+ Note" on a whiteboard; "Important only" and "Card" on a kanban.
 - **Note:** double-click on the empty wall creates one where you clicked; "+ Note" creates one in the
   middle of the visible area without covering another. It opens in edit mode with the colour bar above.
   Width 260 px; it grows with its text up to 320 px high (560 px when it holds a diagram), then scrolls. Dragging the corner resizes it,

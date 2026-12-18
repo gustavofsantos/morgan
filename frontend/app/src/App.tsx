@@ -13,8 +13,7 @@ import type { SettingsActor } from './settings/machine'
 import type { TaskboardActor } from './tasks/Taskboard'
 import { BoardScreen } from './ui/BoardScreen'
 import { Grain } from './ui/Grain'
-import { Home } from './ui/Home'
-import { SidebarIcon, SearchIcon } from './ui/icons'
+import { Home, HomeScreen } from './ui/Home'
 import { Panels } from './ui/Panels'
 import { Sidebar } from './ui/Sidebar'
 import { Toast } from './ui/Toast'
@@ -27,41 +26,30 @@ export function App({ client }: { client: MorganClient }) {
   const onBoard = state.matches({ screen: 'board' })
   const whiteboard = state.children.whiteboard as WhiteboardActor | undefined
   const taskboard = state.children.taskboard as TaskboardActor | undefined
-  const ownActions = onBoard && current != null
   return (
     <MarkdownContext value={state.children.markdown as MarkdownActor}>
     <div className="wall">
       <Grain />
-      {onBoard ? null : (
-        <div className="float pill brand">
-          <button type="button" className="icon-button" aria-label="Show or hide the menu" onClick={() => send({ type: 'toggleSidebar' })}>
-            <SidebarIcon />
-          </button>
-          Morgan
-        </div>
-      )}
-      {ownActions ? null : (
-        <div className="float pill actions">
-          <button type="button" className="icon-button" aria-label="Find or run" title="Find or run (⌘K)" onClick={() => send({ type: 'find' })}><SearchIcon /></button>
-          <button type="button" className="primary" onClick={() => send({ type: 'newBoard' })}>+ New board</button>
-        </div>
-      )}
       {sidebar ? (
         <Sidebar boards={boards} current={boardId} busy={busy} onHome={() => send({ type: 'home' })}
           onOpen={(id) => send({ type: 'open', id })} onNew={() => send({ type: 'newBoard' })}
-          onConnect={() => send({ type: 'connectAgent' })} onSettings={() => send({ type: 'openSettings' })} onFind={() => send({ type: 'find' })} />
+          onConnect={() => send({ type: 'connectAgent' })} onSettings={() => send({ type: 'openSettings' })} onFind={() => send({ type: 'find' })} onHide={() => send({ type: 'toggleSidebar' })} />
       ) : null}
       {onBoard ? (
         <BoardScreen content={current} whiteboard={whiteboard} taskboard={taskboard} addenda={state.children.addenda} boards={boards} sidebar={sidebar} naming={naming}
           agentNotes={editingNotes(tracking)} busy={boardId != null && busy.has(boardId)}
           onToggleSidebar={() => send({ type: 'toggleSidebar' })} onEditTitle={() => send({ type: 'editTitle' })}
           onRename={(title) => send({ type: 'rename', title })} onCopyAddress={() => send({ type: 'copyAddress' })}
+          onConnect={() => send({ type: 'connectAgent' })}
           onCopyNote={(text) => send({ type: 'copyText', text, done: 'Address copied' })}
           onFind={() => send({ type: 'find' })} onOpenBoard={(id) => send({ type: 'open', id })}
           onSendNote={(note, board) => send({ type: 'sendNote', note, board })} />
       ) : (
+        <HomeScreen sidebar={sidebar} onShowSidebar={() => send({ type: 'toggleSidebar' })}
+          onFind={() => send({ type: 'find' })} onNew={() => send({ type: 'newBoard' })}>
         <Home boards={boards} thumbs={thumbs} loaded={loaded} wide={!sidebar} busy={busy}
           onOpen={(id) => send({ type: 'open', id })} onRemove={(id) => send({ type: 'remove', id })} />
+        </HomeScreen>
       )}
       {state.matches({ finder: 'open' }) ? <Finder actor={state.children.finder as FinderActor} /> : null}
       <Panels picking={picking} connecting={connecting} send={send}

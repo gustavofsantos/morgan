@@ -45,7 +45,6 @@ const NO_BOARDS: Board[] = []
 interface Props {
   actor: WhiteboardActor
   agentNotes?: ReadonlySet<string>
-  onFind?: () => void
   taskboards?: Board[]
   /** Sends the selected note to a taskboard (null: a new one). */
   onSend?: (note: string, board: string | null) => void
@@ -58,7 +57,7 @@ interface Props {
 /** A wall with no note, no diagram and no note being written: it shows how to start. */
 const isEmpty = (ctx: WhiteboardContext) => Object.keys(ctx.notes).length === 0 && ctx.diagrams.length === 0 && ctx.draft == null
 
-export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_BOARDS, onSend, addenda, onCopy }: Props) {
+export function Whiteboard({ actor, agentNotes = NONE, taskboards = NO_BOARDS, onSend, addenda, onCopy }: Props) {
   const { onContextMenu, menu } = useNoteMenu(onCopy)
   const ctx = useSelector(actor, (state) => state.context)
   const { measure, viewport, onType, onFinish } = useHandlers(actor)
@@ -100,7 +99,7 @@ export function Whiteboard({ actor, agentNotes = NONE, onFind, taskboards = NO_B
       <DiagramPanels ctx={ctx} send={send} />
       {empty ? <p className="board-hint">Double-click to write a note.</p> : null}
       <BoardActions zoom={camera.zoom} onZoomReset={() => actor.send({ type: 'zoomReset' })} onAddNote={() => actor.send({ type: 'addNote' })}
-        onAddDiagram={() => actor.send({ type: 'startDiagram' })} onFind={onFind} />
+        onAddDiagram={() => actor.send({ type: 'startDiagram' })} />
       {menu}
     </div>
   )

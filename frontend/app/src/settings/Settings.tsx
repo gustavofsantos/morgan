@@ -35,7 +35,7 @@ function Data({ actor, database }: { actor: SettingsActor; database: string | nu
         <p>A JSON file with every board, note and line as they are now, without the history.</p>
         {/* aria-disabled, not disabled: a disabled button drops the focus to the page, and Esc stops closing. */}
         <button type="button" autoFocus aria-disabled={exporting} onClick={() => actor.send({ type: 'export' })}>
-          {exporting ? 'Exportando…' : 'Export'}
+          {exporting ? 'Exporting…' : 'Export'}
         </button>
       </div>
     </section>

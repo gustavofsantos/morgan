@@ -15,7 +15,7 @@ describe('Kanban', () => {
   it('shows Maybe, Doing and Done, and writes a card with a title and a description', async () => {
     const { client, tasks } = await open()
     expect(screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))).toEqual(['Maybe', 'Doing', 'Done'])
-    expect(screen.getByText('Kanban', { selector: '.layout-tag' })).toBeTruthy()
+    expect(screen.getByText('Kanban', { selector: '.tg' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Card' }))
     const title = within(column('Maybe')).getByRole('textbox', { name: 'New card' })
     fireEvent.change(title, { target: { value: 'Comprar café' } })

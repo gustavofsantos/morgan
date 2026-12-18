@@ -8,7 +8,7 @@ const meta = {
   title: 'Whiteboard/Ações',
   component: BoardActions,
   decorators: [staged(120)],
-  args: { zoom: 1, onZoomReset: fn(), onAddNote: fn(), onAddDiagram: fn(), onFind: fn() },
+  args: { zoom: 1, onZoomReset: fn(), onAddNote: fn(), onAddDiagram: fn() },
   argTypes: { zoom: { control: { type: 'range', min: 0.25, max: 2, step: 0.05 } } },
 } satisfies Meta<typeof BoardActions>
 
