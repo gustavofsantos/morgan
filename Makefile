@@ -4,21 +4,33 @@
 # Kept to what the GNU make 3.81 that ships with macOS understands (no .ONESHELL).
 
 .DEFAULT_GOAL := help
-.PHONY: help setup protocol check version coverage-rust web storybook sidecar app app-build app-install app-test-build app-test
+.PHONY: help setup deps protocol check version coverage-rust web storybook sidecar app app-build app-install app-test-build app-test
 
 PROFILE ?= release
 TRIPLE = $$(rustc -vV | sed -n 's/^host: //p')
+
+# Stamped when the frontend dependencies were installed: the tasks that need them install again when the
+# lockfile or a package.json is newer, so a `git pull` that adds a dependency needs no `pnpm install` by hand.
+DEPS := node_modules/.morgan-deps
+MANIFESTS := pnpm-lock.yaml pnpm-workspace.yaml package.json $(wildcard frontend/*/package.json) shells/tauri/package.json e2e/tauri/package.json
 
 help: ## List the tasks
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z][a-z-]*:.*## / { printf "  %-14s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
 setup: ## Install the frontend dependencies and the git hooks
 	pnpm install
+	@touch $(DEPS)
+
+deps: $(DEPS) ## Install the frontend dependencies if the lockfile or a package.json changed
+
+$(DEPS): $(MANIFESTS)
+	pnpm install
+	@touch $@
 
 protocol: ## Regenerate the TypeScript types from crates/protocol (ts-rs)
 	TS_RS_EXPORT_DIR=$(CURDIR)/frontend/protocol/src/generated cargo test -p morgan-protocol --features ts --quiet
 
-check: ## Everything CI checks: format, lints, types, tests and coverage
+check: $(DEPS) ## Everything CI checks: format, lints, types, tests and coverage
 	cargo fmt --all --check
 	cargo clippy --workspace --all-targets --locked -- -D warnings
 	cargo test --locked
@@ -38,10 +50,10 @@ version: ## Set the version in Cargo.toml, every package.json and Cargo.lock: ma
 coverage-rust: ## Rust line coverage (needs cargo-llvm-cov), 80% minimum
 	cargo llvm-cov --locked --ignore-filename-regex '/tests/' --fail-under-lines 80
 
-web: ## The interface in a browser, with an in-memory Morgan (no daemon)
+web: $(DEPS) ## The interface in a browser, with an in-memory Morgan (no daemon)
 	pnpm web
 
-storybook: ## Storybook: every component and screen over the sample shop, at http://localhost:6006
+storybook: $(DEPS) ## Storybook: every component and screen over the sample shop, at http://localhost:6006
 	pnpm storybook
 
 sidecar: ## Build `morgan` and put it where Tauri bundles it (PROFILE=release or debug)
@@ -52,14 +64,14 @@ sidecar: ## Build `morgan` and put it where Tauri bundles it (PROFILE=release or
 	fi
 	cp "target/$(PROFILE)/morgan" "shells/tauri/binaries/morgan-$(TRIPLE)"
 
-app: ## Run Morgan.app in development, with its own data in .morgan-dev
+app: $(DEPS) ## Run Morgan.app in development, with its own data in .morgan-dev
 	$(MAKE) sidecar PROFILE=debug
 	MORGAN_HOME=$(CURDIR)/.morgan-dev MORGAN_BIN=$(CURDIR)/target/debug/morgan pnpm dev
 
-app-build: sidecar ## Build the installers for this computer (macOS: .app and .dmg; Linux: .deb and .rpm)
+app-build: $(DEPS) sidecar ## Build the installers for this computer (macOS: .app and .dmg; Linux: .deb and .rpm)
 	pnpm --filter @morgan/shell-tauri tauri build
 
-app-install: sidecar ## Build Morgan and install it on this computer
+app-install: $(DEPS) sidecar ## Build Morgan and install it on this computer
 	@set -e; \
 	if [ "$$(uname)" = Darwin ]; then \
 	  pnpm --filter @morgan/shell-tauri tauri build --bundles app; \
@@ -76,7 +88,7 @@ app-install: sidecar ## Build Morgan and install it on this computer
 	  echo "Para instalar: sudo $$cmd ./$$package"; \
 	fi
 
-app-test-build: ## Build the app the scenarios run against: debug, with its frontend inside, no installers
+app-test-build: $(DEPS) ## Build the app the scenarios run against: debug, with its frontend inside, no installers
 	$(MAKE) sidecar PROFILE=debug
 	pnpm --filter @morgan/shell-tauri tauri build --debug --no-bundle
 
