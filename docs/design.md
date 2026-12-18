@@ -86,7 +86,7 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 
 - **Layout (V3):** a fixed side menu on the left (256 px, `#F4F4F1`): "Morgan" with ⌘K and the menu toggle,
   Home, Inbox (with the count of threads that need you), the agents under "Agents" (+ adds one; an orange dot
-  marks a mailbox with a thread that needs you, a blue one an agent running now), the boards under
+  marks a mailbox with a thread that needs you, a blue one an agent running now), Projects, the boards under
   "Whiteboards" and "Kanbans", then "New board", "Connect an agent" and Settings. A white
   bar runs across the top of every screen: the title, the kind of board as a tag, and the screen's actions on
   the right. With the menu hidden the bar starts at the window's edge and shows the toggle and ⌘K itself.
@@ -210,7 +210,13 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   session" (the next message starts a fresh `claude` session), Name, Mailbox (the # is added for you),
   Repositories (one folder a line; it runs in the first), Model (empty uses the command's default),
   Instructions (sent once, when the session starts), Message template (Minijinja: subject, messages, note,
-  mailbox, repos), Advanced (the command) and "Remove agent" with the 8 s Undo.
+  mailbox, repos, project), Advanced (the command) and "Remove agent" with the 8 s Undo.
+- **Projects (5.1):** the 392 px list (name, "3 repos · 2 agents · 5 linked items") and "New project" in the bar;
+  on the right the name and description, Rename and "Archive project" (8 s Undo), then three sections of cards
+  with Unlink: REPOSITORIES (a folder by its path, named by its last part), AGENTS AND CHANNELS (opens the
+  mailbox) and LINKED ITEMS (whiteboards and kanbans, opens the board). Each card says "also in X" when another
+  project links it too. "Link …" opens an inline box: a folder path, or a pick from what is not linked yet.
+  Nothing lives inside a project, so archiving one touches nothing it links. No Documents.
 - **Configurações (⌘,):** Dados (where the file is, export) and Agentes conectados.
 - **Conectar um agente:** the ready command for each MCP client, such as
   `claude mcp add morgan -- morgan mcp`.

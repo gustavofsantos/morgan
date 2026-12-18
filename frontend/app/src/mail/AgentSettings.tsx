@@ -76,7 +76,7 @@ export function AgentSettings({ agent, running, onAct, onClose }: Props) {
       <Field label="Instructions" caption="Sent once, when the agent's session starts.">
         <textarea name="instructions" aria-label="Instructions" className="mono" rows={4} defaultValue={value.instructions} />
       </Field>
-      <Field label="Message template" caption="Written to the agent for each new message. Minijinja: {{ subject }}, {{ messages }}, {{ note }}, {{ mailbox }}, {{ repos }}.">
+      <Field label="Message template" caption="Written to the agent for each new message. Minijinja: {{ subject }}, {{ messages }}, {{ note }}, {{ mailbox }}, {{ repos }}, {{ project }}.">
         <textarea name="template" aria-label="Message template" className="mono" rows={5} defaultValue={value.template} />
       </Field>
       <details className="agent-advanced">

@@ -3,7 +3,7 @@ import type { Agent, Board } from '@morgan/protocol'
 import type { MailEvent } from '../mail/machine'
 import type { View } from '../mail/views'
 import { INBOX, mailboxOf } from '../mail/views'
-import { HashIcon, HomeIcon, InboxIcon, LinkIcon, PlusIcon, SearchIcon, SettingsIcon, SidebarIcon, TaskboardIcon, WhiteboardIcon } from './icons'
+import { FolderIcon, HashIcon, HomeIcon, InboxIcon, LinkIcon, PlusIcon, SearchIcon, SettingsIcon, SidebarIcon, TaskboardIcon, WhiteboardIcon } from './icons'
 
 /** What the menu shows of the mailboxes: the agents, how many threads need you, and which mailboxes have one. */
 export interface MailMenu { agents: Agent[]; needs: number; needing: ReadonlySet<string> }
@@ -24,6 +24,9 @@ interface Props {
   /** The mail view on screen, if the mail screen is. */
   at?: View | null
   onMail?: (event: MailEvent) => void
+  /** Projects is on screen. */
+  projectsOn?: boolean
+  onProjects?: () => void
 }
 
 /** The orange dot of a board an agent is writing on. */
@@ -75,11 +78,25 @@ function Agents({ mail, at, busy, onMail }: AgentsProps) {
   )
 }
 
+type TopProps = { home: boolean; inbox: boolean; needs: number; onHome: () => void; onMail: (event: MailEvent) => void }
+
+/** Home, and Inbox with how many threads need you. */
+function Top({ home, inbox, needs, onHome, onMail }: TopProps) {
+  return (
+    <>
+      <button type="button" className={home ? 'row on' : 'row'} onClick={onHome}><HomeIcon />Home</button>
+      <button type="button" className={inbox ? 'row on' : 'row'} onClick={() => onMail({ type: 'show', view: INBOX })}>
+        <InboxIcon /><span className="grow">Inbox</span>{needs > 0 ? <span className="count" aria-label={`${needs} need you`}>{needs}</span> : null}
+      </button>
+    </>
+  )
+}
+
 const ignore = () => {}
 const NO_MAIL: MailMenu = { agents: [], needs: 0, needing: new Set() }
 
 /** The side menu (design V3): Morgan and ⌘K on top, Home, Inbox, the agents and boards, and New, Connect and Settings below. */
-export function Sidebar({ boards, current, busy, onHome, onOpen, onNew, onConnect, onSettings, onFind, onHide, mail = NO_MAIL, at = null, onMail = ignore }: Props) {
+export function Sidebar({ boards, current, busy, onHome, onOpen, onNew, onConnect, onSettings, onFind, onHide, mail = NO_MAIL, at = null, onMail = ignore, projectsOn = false, onProjects = ignore }: Props) {
   const of = (layout: Board['layout']) => boards.filter((board) => board.layout === layout)
   return (
     <nav className="sidebar" aria-label="Menu">
@@ -90,12 +107,10 @@ export function Sidebar({ boards, current, busy, onHome, onOpen, onNew, onConnec
           <button type="button" className="icon-button" aria-label="Show or hide the menu" onClick={onHide}><SidebarIcon /></button>
         )}
       </div>
-      <button type="button" className={current == null && at == null ? 'row on' : 'row'} onClick={onHome}><HomeIcon />Home</button>
-      <button type="button" className={at?.kind === 'inbox' ? 'row on' : 'row'} onClick={() => onMail({ type: 'show', view: INBOX })}>
-        <InboxIcon /><span className="grow">Inbox</span>{mail.needs > 0 ? <span className="count" aria-label={`${mail.needs} need you`}>{mail.needs}</span> : null}
-      </button>
+      <Top home={current == null && at == null && !projectsOn} inbox={at?.kind === 'inbox'} needs={mail.needs} onHome={onHome} onMail={onMail} />
       <div className="sections">
         <Agents mail={mail} at={at} busy={busy} onMail={onMail} />
+        <button type="button" className={projectsOn ? 'row on gap' : 'row gap'} onClick={onProjects}><FolderIcon />Projects</button>
         <Boards name="Whiteboards" boards={of('whiteboard')} current={current} busy={busy} onOpen={onOpen} />
         <Boards name="Kanbans" boards={of('taskboard')} current={current} busy={busy} onOpen={onOpen} />
       </div>

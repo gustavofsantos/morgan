@@ -15,7 +15,7 @@ export { TOAST_MS }
 
 const notify = (text: string) => ({ type: 'notify', params: { text } }) as const
 
-/** Home and the mail screen open a board, or a board's address. */
+/** Home, the mail screen and Projects open a board, or a board's address. */
 const toBoard = { open: { target: 'board', actions: 'show' }, openAddress: { guard: 'isBoardAddress', target: 'board', actions: 'showAddress' } } as const
 
 export const appMachine = setup({
@@ -38,6 +38,8 @@ export const appMachine = setup({
     }),
     keepToast: assign(({ event }) => (event.type === 'toast' ? { toast: { ...event, changes: event.changes ?? [] } } : {})),
     notify: raise((_, params: { text: string }) => ({ type: 'toast' as const, text: params.text })),
+    toMail: sendTo('mail', ({ event }) => (event.type === 'mail' ? event.event : { type: 'heard' as const })),
+    toProjects: sendTo('projects', ({ event }) => (event.type === 'projects' ? event.event : { type: 'heard' as const })),
   },
   actors: { listen, listBoards, openBoard, createBoard, archiveBoard, renameBoard, sendNote, undoChange, copyText, ...children, followHistory, hotkeys, mailKeys },
   guards: {
@@ -68,6 +70,7 @@ export const appMachine = setup({
     { id: 'addenda', src: 'addenda', input: ({ context }) => ({ morgan: context.morgan }) },
     { id: 'markdown', src: 'markdown', input: ({ context }) => ({ morgan: context.morgan }) },
     { id: 'mail', src: 'mail', input: ({ context }) => ({ morgan: context.morgan }) },
+    { id: 'projects', src: 'projects', input: ({ context }) => ({ morgan: context.morgan }) },
     { src: 'followHistory' },
     { src: 'hotkeys' },
   ],
@@ -106,13 +109,14 @@ export const appMachine = setup({
     },
     screen: {
       initial: 'home',
-      on: { home: '.home', mail: { target: '.mail', actions: sendTo('mail', ({ event }) => event.event) } },
+      on: { home: '.home', mail: { target: '.mail', actions: 'toMail' }, projects: { target: '.projects', actions: 'toProjects' } },
       states: {
         home: { entry: ['leaveBoard', 'remember'], on: toBoard },
         mail: {
           entry: ['leaveBoard', 'remember'], invoke: { src: 'mailKeys' },
           on: { ...toBoard, mailKey: { actions: sendTo('mail', ({ event }) => ({ type: 'key' as const, key: event.key })) } },
         },
+        projects: { entry: ['leaveBoard', 'remember'], on: toBoard },
         board: {
           initial: 'loading',
           entry: 'remember',
@@ -195,14 +199,7 @@ export const appMachine = setup({
             onError: { target: 'idle', actions: [notify('Could not remove the board'), raise({ type: 'refresh' })] },
           },
         },
-        renaming: {
-          invoke: {
-            src: 'renameBoard',
-            input: renameInput,
-            onDone: 'idle',
-            onError: { target: 'idle', actions: notify('Could not rename the board') },
-          },
-        },
+        renaming: { invoke: { src: 'renameBoard', input: renameInput, onDone: 'idle', onError: { target: 'idle', actions: notify('Could not rename the board') } } },
         undoing: {
           invoke: {
             src: 'undoChange',

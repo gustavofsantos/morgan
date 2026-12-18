@@ -4,6 +4,7 @@ import { whiteboardMachine } from './board/machine'
 import { finderMachine } from './finder/machine'
 import { mailMachine } from './mail/machine'
 import { markdownMachine } from './markdown/machine'
+import { projectsMachine } from './projects/machine'
 import { settingsMachine } from './settings/machine'
 import { taskboardMachine } from './tasks/machine'
 
@@ -17,4 +18,5 @@ export const children = {
   finder: finderMachine,
   markdown: markdownMachine,
   mail: mailMachine,
+  projects: projectsMachine,
 }

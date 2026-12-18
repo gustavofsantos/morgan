@@ -1,6 +1,8 @@
 import type { MailContext } from './machine'
 import { needing, needsCount } from './views'
 
+export { mailboxOf } from './views'
+
 export { MailScreen } from './MailScreen'
 export type { MailActor } from './machine'
 

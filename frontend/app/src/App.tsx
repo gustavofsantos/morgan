@@ -6,8 +6,8 @@ import { busyBoards, editingNotes } from './agents/works'
 import type { WhiteboardActor } from './board/Whiteboard'
 import { Finder } from './finder/Finder'
 import type { FinderActor } from './finder/machine'
-import type { MailActor } from './mail'
-import { MailScreen, menuOf } from './mail'
+import type { MailActor } from './Lists'
+import { ListScreen, menuOf } from './Lists'
 import { appMachine } from './machine'
 import { MarkdownContext } from './markdown/context'
 import type { MarkdownActor } from './markdown/machine'
@@ -27,6 +27,8 @@ export function App({ client }: { client: MorganClient }) {
   const busy = busyBoards(tracking)
   const onBoard = state.matches({ screen: 'board' })
   const onMail = state.matches({ screen: 'mail' })
+  const onProjects = state.matches({ screen: 'projects' })
+  const listing = onMail || onProjects
   const mailActor = state.children.mail as MailActor
   const mailbox = useSelector(mailActor, (mail) => mail.context)
   const mail = menuOf(mailbox)
@@ -40,10 +42,11 @@ export function App({ client }: { client: MorganClient }) {
         <Sidebar boards={boards} current={boardId} busy={busy} onHome={() => send({ type: 'home' })}
           onOpen={(id) => send({ type: 'open', id })} onNew={() => send({ type: 'newBoard' })}
           onConnect={() => send({ type: 'connectAgent' })} onSettings={() => send({ type: 'openSettings' })} onFind={() => send({ type: 'find' })} onHide={() => send({ type: 'toggleSidebar' })}
-          mail={mail} at={onMail ? mailbox.view : null} onMail={(event) => send({ type: 'mail', event })} />
+          mail={mail} at={onMail ? mailbox.view : null} onMail={(event) => send({ type: 'mail', event })}
+          projectsOn={onProjects} onProjects={() => send({ type: 'projects', event: { type: 'show' } })} />
       ) : null}
-      {onMail ? (
-        <MailScreen actor={mailActor} busy={busy} sidebar={sidebar} onShowSidebar={() => send({ type: 'toggleSidebar' })} onFind={() => send({ type: 'find' })} />
+      {listing ? (
+        <ListScreen screen={onMail ? 'mail' : 'projects'} mail={mailActor} projects={state.children.projects} busy={busy} sidebar={sidebar} send={send} />
       ) : null}
       {onBoard ? (
         <BoardScreen content={current} whiteboard={whiteboard} taskboard={taskboard} addenda={state.children.addenda} boards={boards} sidebar={sidebar} naming={naming}
@@ -55,7 +58,7 @@ export function App({ client }: { client: MorganClient }) {
           onFind={() => send({ type: 'find' })} onOpenBoard={(id) => send({ type: 'open', id })}
           onSendNote={(note, board) => send({ type: 'sendNote', note, board })} />
       ) : null}
-      {onBoard || onMail ? null : (
+      {onBoard || listing ? null : (
         <HomeScreen sidebar={sidebar} onShowSidebar={() => send({ type: 'toggleSidebar' })}
           onFind={() => send({ type: 'find' })} onNew={() => send({ type: 'newBoard' })}>
         <Home boards={boards} thumbs={thumbs} loaded={loaded} wide={!sidebar} busy={busy}

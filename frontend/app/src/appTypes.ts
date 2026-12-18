@@ -5,6 +5,7 @@ import type { Heard } from './actors'
 import type { Remember } from './addenda/machine'
 import type { FinderOut } from './finder/machine'
 import type { MailEvent } from './mail/machine'
+import type { ProjectsEvent } from './projects/machine'
 
 /** How long a notice, and its Undo, stays on screen. */
 export const TOAST_MS = 8000
@@ -65,4 +66,6 @@ export type AppEvent =
   /** Goes to Inbox and the mailboxes, and tells them what to show. */
   | { type: 'mail'; event: MailEvent }
   | { type: 'mailKey'; key: string }
+  /** Goes to Projects, and tells it what to show. */
+  | { type: 'projects'; event: ProjectsEvent }
   | Remember
