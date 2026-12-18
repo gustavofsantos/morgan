@@ -4,6 +4,7 @@ import type { Board, BoardContent, Layout, Note } from '@morgan/protocol'
 import type { Heard } from './actors'
 import type { Remember } from './addenda/machine'
 import type { FinderOut } from './finder/machine'
+import type { MailEvent } from './mail/machine'
 
 /** How long a notice, and its Undo, stays on screen. */
 export const TOAST_MS = 8000
@@ -61,4 +62,7 @@ export type AppEvent =
   | { type: 'reloadBoard' }
   | { type: 'toast'; text: string; changes?: string[]; open?: Toast['open']; revert?: boolean; confirm?: boolean }
   | { type: 'sendNote'; note: string; board: string | null }
+  /** Goes to Inbox and the mailboxes, and tells them what to show. */
+  | { type: 'mail'; event: MailEvent }
+  | { type: 'mailKey'; key: string }
   | Remember

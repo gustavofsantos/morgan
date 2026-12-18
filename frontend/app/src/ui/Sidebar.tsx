@@ -1,6 +1,12 @@
-import type { Board } from '@morgan/protocol'
+import type { Agent, Board } from '@morgan/protocol'
 
-import { HomeIcon, LinkIcon, PlusIcon, SearchIcon, SettingsIcon, SidebarIcon, TaskboardIcon, WhiteboardIcon } from './icons'
+import type { MailEvent } from '../mail/machine'
+import type { View } from '../mail/views'
+import { INBOX, mailboxOf } from '../mail/views'
+import { HashIcon, HomeIcon, InboxIcon, LinkIcon, PlusIcon, SearchIcon, SettingsIcon, SidebarIcon, TaskboardIcon, WhiteboardIcon } from './icons'
+
+/** What the menu shows of the mailboxes: the agents, how many threads need you, and which mailboxes have one. */
+export interface MailMenu { agents: Agent[]; needs: number; needing: ReadonlySet<string> }
 
 interface Props {
   boards: Board[]
@@ -14,10 +20,14 @@ interface Props {
   onSettings: () => void
   onFind: () => void
   onHide?: () => void
+  mail?: MailMenu
+  /** The mail view on screen, if the mail screen is. */
+  at?: View | null
+  onMail?: (event: MailEvent) => void
 }
 
 /** The orange dot of a board an agent is writing on. */
-export const BusyDot = () => <span className="busy-dot" role="img" aria-label="An agent is writing" />
+export const BusyDot = ({ label = 'An agent is writing' }: { label?: string }) => <span className="busy-dot" role="img" aria-label={label} />
 
 export function BoardIcon({ board }: { board: Pick<Board, 'layout'> }) {
   return board.layout === 'taskboard' ? <TaskboardIcon /> : <WhiteboardIcon />
@@ -42,8 +52,34 @@ function Boards({ name, boards, current, busy, onOpen }: Section) {
   )
 }
 
-/** The side menu (design V3): Morgan and ⌘K on top, Home, the boards by kind, and New, Connect and Settings below. */
-export function Sidebar({ boards, current, busy, onHome, onOpen, onNew, onConnect, onSettings, onFind, onHide }: Props) {
+type AgentsProps = { mail: MailMenu; at: View | null; busy: ReadonlySet<string>; onMail: (event: MailEvent) => void }
+
+/** The agents under their label, each opening its mailbox; + adds one. */
+function Agents({ mail, at, busy, onMail }: AgentsProps) {
+  return (
+    <>
+      <div className="label label-row">
+        <span className="grow">Agents</span>
+        <button type="button" className="icon-button tiny" aria-label="New agent" title="New agent" onClick={() => onMail({ type: 'edit', agent: null })}><PlusIcon /></button>
+      </div>
+      {mail.agents.map((agent) => (
+        <button key={agent.id} type="button" className={at?.kind === 'agent' && at.agent === agent.id ? 'row on' : 'row'}
+          onClick={() => onMail({ type: 'show', view: mailboxOf(agent.id) })}>
+          <HashIcon />
+          <span className="grow">{agent.mailbox}</span>
+          {busy.has(agent.id) ? <span className="idle-dot running" role="img" aria-label="Running" /> : null}
+          {mail.needing.has(agent.id) ? <BusyDot label="Needs you" /> : null}
+        </button>
+      ))}
+    </>
+  )
+}
+
+const ignore = () => {}
+const NO_MAIL: MailMenu = { agents: [], needs: 0, needing: new Set() }
+
+/** The side menu (design V3): Morgan and ⌘K on top, Home, Inbox, the agents and boards, and New, Connect and Settings below. */
+export function Sidebar({ boards, current, busy, onHome, onOpen, onNew, onConnect, onSettings, onFind, onHide, mail = NO_MAIL, at = null, onMail = ignore }: Props) {
   const of = (layout: Board['layout']) => boards.filter((board) => board.layout === layout)
   return (
     <nav className="sidebar" aria-label="Menu">
@@ -54,8 +90,12 @@ export function Sidebar({ boards, current, busy, onHome, onOpen, onNew, onConnec
           <button type="button" className="icon-button" aria-label="Show or hide the menu" onClick={onHide}><SidebarIcon /></button>
         )}
       </div>
-      <button type="button" className={current == null ? 'row on' : 'row'} onClick={onHome}><HomeIcon />Home</button>
+      <button type="button" className={current == null && at == null ? 'row on' : 'row'} onClick={onHome}><HomeIcon />Home</button>
+      <button type="button" className={at?.kind === 'inbox' ? 'row on' : 'row'} onClick={() => onMail({ type: 'show', view: INBOX })}>
+        <InboxIcon /><span className="grow">Inbox</span>{mail.needs > 0 ? <span className="count" aria-label={`${mail.needs} need you`}>{mail.needs}</span> : null}
+      </button>
       <div className="sections">
+        <Agents mail={mail} at={at} busy={busy} onMail={onMail} />
         <Boards name="Whiteboards" boards={of('whiteboard')} current={current} busy={busy} onOpen={onOpen} />
         <Boards name="Kanbans" boards={of('taskboard')} current={current} busy={busy} onOpen={onOpen} />
       </div>

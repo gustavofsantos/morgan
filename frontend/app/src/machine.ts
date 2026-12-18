@@ -2,20 +2,21 @@ import type { MorganClient } from '@morgan/client'
 import { Morgan } from '@morgan/client'
 import { assign, enqueueActions, raise, sendTo, setup } from 'xstate'
 
-import {
-  archiveBoard, askAgain, boardId, copyText, createBoard, listBoards, listen, message, openBoard, renameBoard, sendNote, undoChange,
-} from './actors'
+import { archiveBoard, askAgain, boardId, copyText, createBoard, listBoards, listen, message, openBoard, renameBoard, sendNote, undoChange } from './actors'
 import type { AppContext, AppEvent } from './appTypes'
 import { children } from './children'
 import { TOAST_MS } from './appTypes'
 import { request } from './finder/rows'
-import { followHistory, hotkeys, remember } from './navigation'
+import { followHistory, hotkeys, mailKeys, remember } from './navigation'
 import { arrive, copyInput, shelf, createInput, renameInput, sendInput, taskboardInput, whiteboardInput } from './inputs'
 
 export type { AppContext, AppEvent, Toast } from './appTypes'
-export { TOAST_MS } from './appTypes'
+export { TOAST_MS }
 
 const notify = (text: string) => ({ type: 'notify', params: { text } }) as const
+
+/** Home and the mail screen open a board, or a board's address. */
+const toBoard = { open: { target: 'board', actions: 'show' }, openAddress: { guard: 'isBoardAddress', target: 'board', actions: 'showAddress' } } as const
 
 export const appMachine = setup({
   types: {
@@ -26,6 +27,7 @@ export const appMachine = setup({
   actions: {
     show: assign(({ event }) => (event.type === 'open' ? { boardId: event.id, naming: false, focus: event.note ?? null } : {})),
     showAddress: assign(({ event }) => (event.type === 'openAddress' ? { boardId: boardId(event.uri), naming: false, focus: null } : {})),
+    leaveBoard: assign({ boardId: null, current: null, naming: false, focus: null }),
     remember: ({ context }) => remember({ board: context.boardId, note: context.focus }),
     /** Does what the row chosen in ⌘K says. */
     follow: enqueueActions(({ event, enqueue }) => {
@@ -37,7 +39,7 @@ export const appMachine = setup({
     keepToast: assign(({ event }) => (event.type === 'toast' ? { toast: { ...event, changes: event.changes ?? [] } } : {})),
     notify: raise((_, params: { text: string }) => ({ type: 'toast' as const, text: params.text })),
   },
-  actors: { listen, listBoards, openBoard, createBoard, archiveBoard, renameBoard, sendNote, undoChange, copyText, ...children, followHistory, hotkeys },
+  actors: { listen, listBoards, openBoard, createBoard, archiveBoard, renameBoard, sendNote, undoChange, copyText, ...children, followHistory, hotkeys, mailKeys },
   guards: {
     showsChangedBoard: ({ context, event }) =>
       event.type === 'changed' && context.boardId != null && event.boards.includes(context.boardId),
@@ -65,6 +67,7 @@ export const appMachine = setup({
     { id: 'agents', src: 'agents', input: ({ context }) => ({ morgan: context.morgan }) },
     { id: 'addenda', src: 'addenda', input: ({ context }) => ({ morgan: context.morgan }) },
     { id: 'markdown', src: 'markdown', input: ({ context }) => ({ morgan: context.morgan }) },
+    { id: 'mail', src: 'mail', input: ({ context }) => ({ morgan: context.morgan }) },
     { src: 'followHistory' },
     { src: 'hotkeys' },
   ],
@@ -103,11 +106,12 @@ export const appMachine = setup({
     },
     screen: {
       initial: 'home',
-      on: { home: '.home' },
+      on: { home: '.home', mail: { target: '.mail', actions: sendTo('mail', ({ event }) => event.event) } },
       states: {
-        home: {
-          entry: [assign({ boardId: null, current: null, naming: false, focus: null }), 'remember'],
-          on: { open: { target: 'board', actions: 'show' }, openAddress: { guard: 'isBoardAddress', target: 'board', actions: 'showAddress' } },
+        home: { entry: ['leaveBoard', 'remember'], on: toBoard },
+        mail: {
+          entry: ['leaveBoard', 'remember'], invoke: { src: 'mailKeys' },
+          on: { ...toBoard, mailKey: { actions: sendTo('mail', ({ event }) => ({ type: 'key' as const, key: event.key })) } },
         },
         board: {
           initial: 'loading',

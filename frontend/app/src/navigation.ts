@@ -46,3 +46,17 @@ export const hotkeys = fromCallback<{ type: 'noop' }, undefined, { type: 'find' 
   globalThis.addEventListener('keydown', onKey)
   return () => globalThis.removeEventListener('keydown', onKey)
 })
+
+/** F forwards and R resolves the thread on screen, unless the person is typing. */
+export const mailKeys = fromCallback<{ type: 'noop' }, undefined, { type: 'mailKey'; key: string }>(({ sendBack }) => {
+  const onKey = (event: KeyboardEvent) => {
+    const target = event.target as HTMLElement | null
+    if (event.metaKey || event.ctrlKey || event.altKey || target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]') != null) return
+    const key = event.key.toLowerCase()
+    if (key !== 'f' && key !== 'r') return
+    event.preventDefault()
+    sendBack({ type: 'mailKey', key })
+  }
+  globalThis.addEventListener('keydown', onKey)
+  return () => globalThis.removeEventListener('keydown', onKey)
+})

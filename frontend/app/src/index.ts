@@ -6,6 +6,7 @@ import './board/board.css'
 import './tasks/taskboard.css'
 import './addenda/addenda.css'
 import './markdown/markdown.css'
+import './mail/mail.css'
 
 export { App } from './App'
 export { appMachine, TOAST_MS } from './machine'

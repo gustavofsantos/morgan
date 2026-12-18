@@ -85,7 +85,9 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 ## Screens
 
 - **Layout (V3):** a fixed side menu on the left (256 px, `#F4F4F1`): "Morgan" with ⌘K and the menu toggle,
-  Home, the boards under "Whiteboards" and "Kanbans", then "New board", "Connect an agent" and Settings. A white
+  Home, Inbox (with the count of threads that need you), the agents under "Agents" (+ adds one; an orange dot
+  marks a mailbox with a thread that needs you, a blue one an agent running now), the boards under
+  "Whiteboards" and "Kanbans", then "New board", "Connect an agent" and Settings. A white
   bar runs across the top of every screen: the title, the kind of board as a tag, and the screen's actions on
   the right. With the menu hidden the bar starts at the window's edge and shows the toggle and ⌘K itself.
 - **Home:** the board list, most recent first, with a real thumbnail, "New board" in the top bar and ⌘K. Removing a
@@ -194,6 +196,21 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   Cartões, three results each. A row shows where the result lives and its kind at the right; a note whose
   match is further down shows that line. The search reads the Markdown source; a row shows the words
   without marks and without the source of diagrams and equations.
+- **Inbox and mailboxes (V3, lean):** under the top bar, a 392 px white list pane and the thread on the right.
+  Inbox has the tabs "Needs you" (with its count) and "All", which groups by Today, Yesterday and the date; a
+  mailbox ("#name" in the bar, "{agent} · idle" or "running", "New thread" and the settings gear) has "Open"
+  and "All". A row shows only who wrote last (with "· #mailbox" in Inbox), the time, the subject and a one-line
+  preview; an orange dot marks one that needs you, the open one is `#F4F4F1`. A thread needs you while it is open
+  and the last message is not yours. The thread: Forward (F) and Mark as resolved / Reopen (R) on top, the
+  subject at 22 px with its mailbox tag, a folded "Forwarded from #x" when it carries another thread, the
+  messages (32 px letter avatar, who, "#mailbox · to you", the time, the body as Markdown) and the reply box
+  (⌘↵ sends). Forward opens inline in place of the reply box: "Forward to" another mailbox, a note, "The
+  thread and its messages go along.", Send and Discard (Esc). No archive, snooze or links list.
+- **Agent settings (4.2):** in the thread pane: Cancel and Save (Create for a new agent), the status with "New
+  session" (the next message starts a fresh `claude` session), Name, Mailbox (the # is added for you),
+  Repositories (one folder a line; it runs in the first), Model (empty uses the command's default),
+  Instructions (sent once, when the session starts), Message template (Minijinja: subject, messages, note,
+  mailbox, repos), Advanced (the command) and "Remove agent" with the 8 s Undo.
 - **Configurações (⌘,):** Dados (where the file is, export) and Agentes conectados.
 - **Conectar um agente:** the ready command for each MCP client, such as
   `claude mcp add morgan -- morgan mcp`.

@@ -6,6 +6,8 @@ import { busyBoards, editingNotes } from './agents/works'
 import type { WhiteboardActor } from './board/Whiteboard'
 import { Finder } from './finder/Finder'
 import type { FinderActor } from './finder/machine'
+import type { MailActor } from './mail'
+import { MailScreen, menuOf } from './mail'
 import { appMachine } from './machine'
 import { MarkdownContext } from './markdown/context'
 import type { MarkdownActor } from './markdown/machine'
@@ -24,6 +26,10 @@ export function App({ client }: { client: MorganClient }) {
   const tracking = useSelector(state.children.agents as AgentsActor, (agents) => agents.context.tracking)
   const busy = busyBoards(tracking)
   const onBoard = state.matches({ screen: 'board' })
+  const onMail = state.matches({ screen: 'mail' })
+  const mailActor = state.children.mail as MailActor
+  const mailbox = useSelector(mailActor, (mail) => mail.context)
+  const mail = menuOf(mailbox)
   const whiteboard = state.children.whiteboard as WhiteboardActor | undefined
   const taskboard = state.children.taskboard as TaskboardActor | undefined
   return (
@@ -33,7 +39,11 @@ export function App({ client }: { client: MorganClient }) {
       {sidebar ? (
         <Sidebar boards={boards} current={boardId} busy={busy} onHome={() => send({ type: 'home' })}
           onOpen={(id) => send({ type: 'open', id })} onNew={() => send({ type: 'newBoard' })}
-          onConnect={() => send({ type: 'connectAgent' })} onSettings={() => send({ type: 'openSettings' })} onFind={() => send({ type: 'find' })} onHide={() => send({ type: 'toggleSidebar' })} />
+          onConnect={() => send({ type: 'connectAgent' })} onSettings={() => send({ type: 'openSettings' })} onFind={() => send({ type: 'find' })} onHide={() => send({ type: 'toggleSidebar' })}
+          mail={mail} at={onMail ? mailbox.view : null} onMail={(event) => send({ type: 'mail', event })} />
+      ) : null}
+      {onMail ? (
+        <MailScreen actor={mailActor} busy={busy} sidebar={sidebar} onShowSidebar={() => send({ type: 'toggleSidebar' })} onFind={() => send({ type: 'find' })} />
       ) : null}
       {onBoard ? (
         <BoardScreen content={current} whiteboard={whiteboard} taskboard={taskboard} addenda={state.children.addenda} boards={boards} sidebar={sidebar} naming={naming}
@@ -44,7 +54,8 @@ export function App({ client }: { client: MorganClient }) {
           onCopyNote={(text) => send({ type: 'copyText', text, done: 'Address copied' })}
           onFind={() => send({ type: 'find' })} onOpenBoard={(id) => send({ type: 'open', id })}
           onSendNote={(note, board) => send({ type: 'sendNote', note, board })} />
-      ) : (
+      ) : null}
+      {onBoard || onMail ? null : (
         <HomeScreen sidebar={sidebar} onShowSidebar={() => send({ type: 'toggleSidebar' })}
           onFind={() => send({ type: 'find' })} onNew={() => send({ type: 'newBoard' })}>
         <Home boards={boards} thumbs={thumbs} loaded={loaded} wide={!sidebar} busy={busy}
