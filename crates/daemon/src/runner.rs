@@ -3,7 +3,8 @@
 //! messages came; mailboxes run side by side. No process waits between calls.
 
 use std::collections::HashMap;
-use std::process::Stdio;
+use std::os::unix::process::ExitStatusExt;
+use std::process::{ExitStatus, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -11,7 +12,7 @@ use std::time::Duration;
 use morgan_core::{Ctx, Reply, RunInput, parse_reply};
 use tokio::sync::mpsc;
 
-use crate::Shared;
+use crate::{Shared, shell_path};
 
 /// A message for `agent` in `thread`.
 pub(crate) type Wake = (String, String);
@@ -65,9 +66,12 @@ async fn call(input: &RunInput) -> Reply {
     let Some((program, args)) = input.argv.split_first() else {
         return failed("the agent has no command");
     };
-    let mut command = tokio::process::Command::new(program);
+    let path = shell_path::search_path().await;
+    let found = shell_path::find(program, path);
+    let mut command = tokio::process::Command::new(found.as_deref().unwrap_or(program.as_ref()));
     command
         .args(args)
+        .env("PATH", path)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -77,17 +81,29 @@ async fn call(input: &RunInput) -> Reply {
     }
     match tokio::time::timeout(timeout(), command.output()).await {
         Ok(Ok(output)) => parse_reply(
-            output.status.success(),
+            ended(output.status).as_deref(),
             &String::from_utf8_lossy(&output.stdout),
             &String::from_utf8_lossy(&output.stderr),
         ),
-        Ok(Err(error)) => failed(&format!("could not start `{program}`: {error}")),
+        Ok(Err(error)) => failed(&shell_path::start_error(program, &error)),
         Err(_) => failed("the run took too long and was stopped"),
     }
 }
 
+/// How a command that didn't end well ended: its exit code, or the signal that stopped it.
+fn ended(status: ExitStatus) -> Option<String> {
+    if status.success() {
+        return None;
+    }
+    Some(match (status.code(), status.signal()) {
+        (Some(code), _) => format!("exit code {code}"),
+        (None, Some(signal)) => format!("stopped by signal {signal}"),
+        (None, None) => "it ended badly".to_owned(),
+    })
+}
+
 fn failed(why: &str) -> Reply {
-    parse_reply(false, "", why)
+    parse_reply(Some(""), "", why)
 }
 
 /// How long one run may take: `MORGAN_RUN_TIMEOUT_SECS`, 30 minutes by default.

@@ -264,9 +264,10 @@ fn argv(agent: &Agent, vars: &Vars<'_>) -> Result<Vec<String>, CoreError> {
     Ok(argv)
 }
 
-/// Reads what `claude -p --output-format json` printed. A run that failed, or printed something
-/// else, answers with what went wrong, so the person sees it in the thread.
-pub fn parse_reply(succeeded: bool, stdout: &str, stderr: &str) -> Reply {
+/// Reads what `claude -p --output-format json` printed. `failed` is `None` when the command ended
+/// well, or how it ended otherwise ("exit code 1"; empty when it never ran). A run that failed, or
+/// printed something else, answers with what went wrong, so the person sees it in the thread.
+pub fn parse_reply(failed: Option<&str>, stdout: &str, stderr: &str) -> Reply {
     let parsed: Option<Value> = serde_json::from_str(stdout.trim()).ok();
     let text = parsed
         .as_ref()
@@ -278,22 +279,29 @@ pub fn parse_reply(succeeded: bool, stdout: &str, stderr: &str) -> Reply {
         .and_then(Value::as_str)
         .map(str::to_owned);
     match text {
-        Some(text) if succeeded => Reply {
+        Some(text) if failed.is_none() => Reply {
             text: text.to_owned(),
             session,
         },
         _ => Reply {
-            text: failure(stdout, stderr),
+            text: failure(failed.unwrap_or(""), stdout, stderr),
             session,
         },
     }
 }
 
-fn failure(stdout: &str, stderr: &str) -> String {
-    let said = [stderr.trim(), stdout.trim()]
+fn failure(how: &str, stdout: &str, stderr: &str) -> String {
+    let head = if how.is_empty() {
+        "The run failed".to_owned()
+    } else {
+        format!("The run failed ({how})")
+    };
+    let Some(said) = [stderr.trim(), stdout.trim()]
         .into_iter()
         .find(|text| !text.is_empty())
-        .unwrap_or("no output");
+    else {
+        return format!("{head} and printed nothing.");
+    };
     let tail: String = said
         .chars()
         .rev()
@@ -302,5 +310,5 @@ fn failure(stdout: &str, stderr: &str) -> String {
         .into_iter()
         .rev()
         .collect();
-    format!("The run failed:\n\n```\n{tail}\n```")
+    format!("{head}:\n\n```\n{tail}\n```")
 }

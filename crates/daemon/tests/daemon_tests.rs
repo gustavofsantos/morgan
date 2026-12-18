@@ -309,6 +309,29 @@ async fn a_command_that_does_not_start_answers_in_the_thread() {
     let summary = wait_for_messages(&mut app, &mut id, 2).await;
     let body = summary["last"]["body"].as_str().unwrap();
     assert!(body.contains("could not start `/nowhere/claude`"), "{body}");
+    assert!(body.contains("Advanced"), "{body}");
+    drop(app);
+    daemon.await.unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn a_command_that_fails_silently_says_how_it_ended() {
+    let dir = tempfile::tempdir().unwrap();
+    let options = options(dir.path(), 300);
+    let socket = options.paths.socket();
+    let daemon = tokio::spawn(run(options.clone()));
+    let (mut app, _) = Client::connect(&socket, app_hello()).await;
+    let agent = json!({"name": "Agent A", "mailbox": "ops", "command": "false"});
+    app.send(json!({"id": 1, "cmd": "createAgent", "args": {"agent": agent}}))
+        .await;
+    app.reply(1).await;
+    app.send(json!({"id": 2, "cmd": "postMessage", "args": {"agent": "#ops", "subject": "Deploy", "body": "Go"}}))
+        .await;
+    app.reply(2).await;
+    let mut id = 2;
+    let summary = wait_for_messages(&mut app, &mut id, 2).await;
+    let body = summary["last"]["body"].as_str().unwrap();
+    assert_eq!(body, "The run failed (exit code 1) and printed nothing.");
     drop(app);
     daemon.await.unwrap().unwrap();
 }

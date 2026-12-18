@@ -239,7 +239,7 @@ fn a_run_resumes_the_session_and_posts_the_answer() {
     let thread = post(&mut core, &me(), "billing-api", None, "Check the refund");
     let run = core.start_run(&me(), &a.id, &thread).unwrap().unwrap();
     post(&mut core, &me(), &a.id, Some(&thread), "Also the invoice");
-    let reply = morgan_core::parse_reply(true, r#"{"result":"Fixed","session_id":"s-1"}"#, "");
+    let reply = morgan_core::parse_reply(None, r#"{"result":"Fixed","session_id":"s-1"}"#, "");
     let written = core.finish_run(&me(), &run, reply).unwrap().value;
     assert_eq!(
         written.author,
@@ -256,21 +256,26 @@ fn a_run_resumes_the_session_and_posts_the_answer() {
     assert!(next.argv.windows(2).any(|w| w == ["--resume", "s-1"]));
     assert!(next.argv[2].contains("Also the invoice"));
     assert!(!next.argv[2].contains("Check the refund"));
-    let reply = morgan_core::parse_reply(true, r#"{"result":"Done too"}"#, "");
+    let reply = morgan_core::parse_reply(None, r#"{"result":"Done too"}"#, "");
     core.finish_run(&me(), &next, reply).unwrap();
     assert!(core.start_run(&me(), &a.id, &thread).unwrap().is_none());
 }
 
 #[test]
 fn a_failed_run_says_why_in_the_thread() {
-    let failed = morgan_core::parse_reply(false, "", "error: not logged in");
-    assert!(failed.text.starts_with("The run failed:"));
+    let failed = morgan_core::parse_reply(Some("exit code 1"), "", "error: not logged in");
+    assert!(failed.text.starts_with("The run failed (exit code 1):"));
     assert!(failed.text.contains("not logged in"));
-    let garbage = morgan_core::parse_reply(true, "not json", "");
+    let unstarted = morgan_core::parse_reply(Some(""), "", "could not start `claude`");
+    assert!(unstarted.text.starts_with("The run failed:"));
+    let garbage = morgan_core::parse_reply(None, "not json", "");
     assert!(garbage.text.contains("not json"));
     assert!(garbage.session.is_none());
-    let empty = morgan_core::parse_reply(false, "", "");
-    assert!(empty.text.contains("no output"));
+    let empty = morgan_core::parse_reply(Some("exit code 1"), "", "");
+    assert_eq!(
+        empty.text,
+        "The run failed (exit code 1) and printed nothing."
+    );
 }
 
 #[test]
