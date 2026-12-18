@@ -54,7 +54,7 @@ export function MermaidBlock({ source, color, title }: { source: string; color: 
   return (
     <figure className="md-diagram">
       <img src={picture.src} alt={`Diagram: ${kind}`} width={picture.width} height={picture.height} draggable={false} />
-      <button type="button" className="md-zoom-open" onClick={() => setZoomed(true)}>Enlarge</button>
+      <button type="button" className="md-zoom-open" onClick={() => setZoomed(true)}>Expand</button>
       {zoomed ? <Zoom picture={picture} heading={{ title: title === '' ? 'Diagram' : title, kind }} onClose={() => setZoomed(false)} /> : null}
     </figure>
   )

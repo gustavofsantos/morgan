@@ -39,7 +39,7 @@
 .md-diagram:hover .md-zoom-open, .md-zoom-open:focus-visible { opacity: 1; }
 
 .md-error { margin: 8px 0 0; padding: 8px 10px; border-radius: 6px; background: rgba(180, 35, 24, .07); }
-.md-error-message { margin: 0 0 4px; min-height: 0; color: var(--danger); font-size: 12px; font-weight: 600; }
+.md-error-message { margin: 0 0 4px; min-height: 0; color: #9A3412; font-size: 12px; }
 .md-error-source { margin: 0; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .md-error-line.marked { background: rgba(180, 35, 24, .14); text-decoration: underline wavy var(--danger); }
 

@@ -58,9 +58,9 @@ export function mermaidFailure(error: unknown, source: string): Failure {
   if (found != null) {
     // At the end of the text Mermaid points one line past it: the last line is the one to fix.
     const line = Math.min(Number(found), source.split('\n').length)
-    return { message: `Mermaid did not understand line ${line}.`, line, detail }
+    return { message: `Diagram has an error on line ${line}. Showing the source.`, line, detail }
   }
-  return { message: 'Mermaid did not understand this diagram.', line: null, detail }
+  return { message: 'Diagram has an error. Showing the source.', line: null, detail }
 }
 
 /** The notice for a diagram too long to draw. */

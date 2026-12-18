@@ -111,7 +111,7 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   same. HTML shows as written. Links: http(s) open in the system browser, shown without the scheme when bare;
   `morgan://` goes to the item in Morgan, and a bare address shows the item's title; other schemes are text.
   A ```mermaid block is a diagram in the note's colours, fitted to the note's width; hovering it shows
-  "Enlarge", a panel over the app with the diagram at full size ("{title}", "Mermaid · {type}", the zoom,
+  "Expand", a panel over the app with the diagram at full size ("{title}", "Mermaid · {type}", the zoom,
   Close), dragging to move, ⌘ + wheel to zoom and Esc to close. A ```math block is a displayed equation
   (KaTeX); there is no math outside the block, and a `$` is just text. Until KaTeX or Mermaid loads, the block
   shows its source in grey mono, or "Diagram · {type}". A block that fails shows a short message in

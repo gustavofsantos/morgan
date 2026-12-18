@@ -35,7 +35,7 @@ export function Zoom({ picture, heading, onClose }: Props) {
   return createPortal(
     <div className="md-zoom-layer" role="presentation" onPointerDown={keep} onClick={keep} onDoubleClick={keep} onKeyDown={onKeyDown} onWheel={onWheel}>
       <button type="button" className="scrim md-zoom-scrim" aria-label="Close the diagram" onClick={onClose} />
-      <div className="md-zoom" role="dialog" aria-label={`Enlarged diagram: ${heading.title}`}>
+      <div className="md-zoom" role="dialog" aria-label={`Expanded diagram: ${heading.title}`}>
         <header className="md-zoom-head">
           <b>{heading.title}</b>
           <span>Mermaid · {heading.kind}</span>

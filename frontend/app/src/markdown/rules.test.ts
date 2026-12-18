@@ -30,9 +30,9 @@ describe('rules', () => {
     const unknown = mermaidFailure(new Error('No diagram type detected matching given configuration for text: foo'), 'flowchat LR')
     expect(unknown.message).toContain('“flowchat”')
     expect(unknown.line).toBe(1)
-    expect(mermaidFailure(new Error('Parse error on line 3:\n...'), 'a\nb\nc')).toMatchObject({ message: 'Mermaid did not understand line 3.', line: 3 })
+    expect(mermaidFailure(new Error('Parse error on line 3:\n...'), 'a\nb\nc')).toMatchObject({ message: 'Diagram has an error on line 3. Showing the source.', line: 3 })
     expect(mermaidFailure(new Error('Parse error on line 3:\n...'), 'flowchart LR\n  pedido --> ')).toMatchObject({ line: 2 })
-    expect(mermaidFailure('strange', 'x')).toEqual({ message: 'Mermaid did not understand this diagram.', line: null, detail: 'strange' })
+    expect(mermaidFailure('strange', 'x')).toEqual({ message: 'Diagram has an error. Showing the source.', line: null, detail: 'strange' })
     expect(tooLong('x'.repeat(25_000)).message).toContain('25 thousand characters')
   })
 
