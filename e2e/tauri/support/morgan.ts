@@ -10,7 +10,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 export interface Addendum { address: string; text: string; author: { kind: 'agent' | 'person'; name?: string } }
 export interface Card {
   address: string; id: string; text: string; column: string | null; order: string | null
-  color: string; x: number; y: number; w: number; h: number; addenda: Addendum[]
+  color: string; priority?: string; x: number; y: number; w: number; h: number; addenda: Addendum[]
 }
 export interface Column { id: string; name: string }
 export interface Board { address: string; id: string; title: string; layout: 'whiteboard' | 'taskboard'; columns: Column[] }

@@ -1,6 +1,6 @@
 # language: pt
 Funcionalidade: Enviar uma nota para um taskboard
-  Da barra de cor, eu mando uma nota do whiteboard para a coluna Talvez de um taskboard.
+  Da barra de cor, eu mando uma nota do whiteboard para a coluna Maybe de um taskboard.
 
   Cenário: Enviar uma nota para um taskboard que existe
     Dado o taskboard "Fluxo de devoluções e trocas"

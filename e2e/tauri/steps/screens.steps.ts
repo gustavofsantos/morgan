@@ -63,7 +63,7 @@ When('eu abro o cartão {string}', async (title: string) => {
   const target = card(title).$('button.task')
   await target.waitForClickable()
   await target.click()
-  await dialog('Cartão').waitForDisplayed()
+  await dialog('Card').waitForDisplayed()
 })
 
 Then('a coluna {string} não mostra {string}', async (name: string, title: string) => {

@@ -67,8 +67,8 @@ Funcionalidade: Adendos
   Cenário: Adendos num cartão do taskboard
     Dado o taskboard "Lançamento da liquidação de verão" com os cartões:
       | coluna    | cartão                       |
-      | Talvez    | Fluxo de devoluções e trocas |
-      | Talvez    | Política de devoluções       |
+      | Maybe    | Fluxo de devoluções e trocas |
+      | Maybe    | Política de devoluções       |
     E que eu abri o quadro "Lançamento da liquidação de verão"
     Quando um agente adicionou à nota "Fluxo de devoluções e trocas" os adendos:
       | adendo                 |

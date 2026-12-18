@@ -22,7 +22,8 @@ export async function item(title: string) {
   return (await onTaskboard.isExisting()) ? onTaskboard : note(title)
 }
 
-export const menuItem = (name: string) => $(`//*[@role='menuitem'][normalize-space()=${quoted(name)}]`)
+export const menuItem = (name: string) =>
+  $(`//*[@role='menuitem'][normalize-space()=${quoted(name)} or starts-with(normalize-space(), ${quoted(name)})]`)
 
 /** The titles of the cards a column shows, top first. */
 export async function titlesIn(name: string): Promise<string[]> {

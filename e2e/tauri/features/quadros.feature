@@ -22,9 +22,9 @@ Funcionalidade: Quadros no Início
     E eu aperto "Enter"
     Então o título do quadro é "Fluxo de devoluções e trocas"
     E o Morgan guarda o taskboard "Fluxo de devoluções e trocas"
-    E a tela mostra "Talvez"
-    E a tela mostra "Fazendo"
-    E a tela mostra "Feito"
+    E a tela mostra "Maybe"
+    E a tela mostra "Doing"
+    E a tela mostra "Done"
 
   Cenário: Remover um quadro e desfazer
     Dado o whiteboard "Lançamento da liquidação de verão" com as notas:
@@ -32,7 +32,7 @@ Funcionalidade: Quadros no Início
       | Política de devoluções |
     E o taskboard "Fluxo de devoluções e trocas" com os cartões:
       | coluna | cartão            |
-      | Talvez | Etiqueta de troca |
+      | Maybe  | Etiqueta de troca |
     Quando eu clico em "Início"
     Então o Início mostra o quadro "Lançamento da liquidação de verão"
     E o Início mostra o quadro "Fluxo de devoluções e trocas"

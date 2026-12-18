@@ -6,7 +6,7 @@ Funcionalidade: Copiar o endereço de uma nota
   Cenário: Copiar o endereço de um cartão do taskboard
     Dado o taskboard "Fluxo de devoluções e trocas" com os cartões:
       | coluna | cartão                 |
-      | Talvez | Política de devoluções |
+      | Maybe  | Política de devoluções |
     E que eu abri o quadro "Fluxo de devoluções e trocas"
     Quando eu clico com o botão direito em "Política de devoluções"
     E escolho "Copiar endereço"
