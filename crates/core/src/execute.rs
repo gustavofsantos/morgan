@@ -30,11 +30,22 @@ impl Core {
                 index,
             } => json(self.move_note(ctx, &note, &column, index)),
             Command::SendNote { note, board } => json(self.send_note(ctx, &note, &board)),
-            Command::RenameColumn {
+            Command::AddColumn { board, name, index } => {
+                json(self.add_column(ctx, &board, &name, index))
+            }
+            Command::UpdateColumn {
                 board,
                 column,
-                name,
-            } => json(self.rename_column(ctx, &board, &column, &name)),
+                patch,
+            } => json(self.update_column(ctx, &board, &column, patch)),
+            Command::MoveColumn {
+                board,
+                column,
+                index,
+            } => json(self.move_column(ctx, &board, &column, index)),
+            Command::RemoveColumn { board, column, to } => {
+                json(self.remove_column(ctx, &board, &column, to.as_deref()))
+            }
             Command::Archive { uri } => json(self.archive(ctx, &uri)),
             Command::AddAddendum { note, text } => json(self.add_addendum(ctx, &note, &text)),
             Command::RemoveAddendum { addendum } => json(self.remove_addendum(ctx, &addendum)),

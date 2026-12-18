@@ -8,12 +8,22 @@ use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 use serde_json::Value;
 
 const SCHEMA: &str = include_str!("schema.sql");
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 4;
 /// What brings a database of each older version to the next.
-const MIGRATIONS: [&str; 2] = [
+const MIGRATIONS: [&str; 3] = [
     "ALTER TABLE changes ADD COLUMN work TEXT;",
     "ALTER TABLE records ADD COLUMN diagram_id TEXT GENERATED ALWAYS AS (json_extract(data, '$.diagram')) VIRTUAL;
      CREATE INDEX records_by_diagram ON records (workspace, kind, diagram_id, created);",
+    // Kanban cards count their lifetime: every note gets when it was written and, on a kanban,
+    // when it came into its column, read from the op log.
+    "UPDATE records SET data = json_set(data, '$.createdAt', (SELECT MIN(at) FROM ops
+         WHERE ops.workspace = records.workspace AND ops.kind = 'note' AND ops.item_id = records.id))
+     WHERE kind = 'note' AND json_extract(data, '$.createdAt') IS NULL;
+     UPDATE records SET data = json_set(data, '$.columnAt', COALESCE((SELECT MAX(at) FROM ops
+         WHERE ops.workspace = records.workspace AND ops.kind = 'note' AND ops.item_id = records.id
+           AND ops.field IN ('column', 'boardId')), json_extract(data, '$.createdAt')))
+     WHERE kind = 'note' AND json_extract(data, '$.column') IS NOT NULL
+       AND json_extract(data, '$.columnAt') IS NULL;",
 ];
 
 pub struct SqliteStore {

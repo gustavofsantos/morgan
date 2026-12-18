@@ -1,5 +1,5 @@
 import type {
-  Addendum, Applied, Arrow, Board, BoardContent, Command, DiagramOp, DiagramPatch, Diagram, EdgePatch, ErrorCode, Event, Export, Item,
+  Addendum, Applied, Arrow, Board, BoardContent, ColumnPatch, Command, DiagramOp, DiagramPatch, Diagram, EdgePatch, ErrorCode, Event, Export, Item,
   Layout, Line, MemberInit, Note, NoteInit, NotePatch, NotationChange, RecentNote, Revert, SearchResults, Settings, Work, Written,
 } from '@morgan/protocol'
 
@@ -99,13 +99,27 @@ export class Morgan {
     return this.run({ cmd: 'moveNote', args: { note, column, index } })
   }
 
-  /** Takes a note off its whiteboard to the top of the taskboard's first column. */
+  /** Takes a note off its whiteboard to the top of the kanban's `maybe` column. */
   sendNote(note: string, board: string): Promise<Written<Note>> {
     return this.run({ cmd: 'sendNote', args: { note, board } })
   }
 
-  renameColumn(board: string, column: string, name: string): Promise<Written<Board>> {
-    return this.run({ cmd: 'renameColumn', args: { board, column, name } })
+  /** A new column at `index` among the columns (the end when absent). */
+  addColumn(board: string, name: string, index: number | null = null): Promise<Written<Board>> {
+    return this.run({ cmd: 'addColumn', args: { board, name, index } })
+  }
+
+  updateColumn(board: string, column: string, patch: ColumnPatch): Promise<Written<Board>> {
+    return this.run({ cmd: 'updateColumn', args: { board, column, patch } })
+  }
+
+  moveColumn(board: string, column: string, index: number): Promise<Written<Board>> {
+    return this.run({ cmd: 'moveColumn', args: { board, column, index } })
+  }
+
+  /** Removes a column; its cards go to the bottom of `to` (`maybe` when absent), in one change. */
+  removeColumn(board: string, column: string, to: string | null = null): Promise<Written<Board>> {
+    return this.run({ cmd: 'removeColumn', args: { board, column, to } })
   }
 
   /** Adds a dated addendum to a note; the note's text stays. */

@@ -25,12 +25,14 @@ export function createNote(store: Store, author: Author, args: { board: string; 
   const top = notes.reduce((max, note) => Math.max(max, note.z), 0)
   const place = placeNew(board, notes, init.column)
   const id = crypto.randomUUID()
+  const at = store.now()
   const note: StoredNote = {
     id, address: `morgan://note/${id}`, boardId: args.board, text: checkText(init.text),
     color: init.color ?? defaultColor(author), author,
     x: checkPosition(init.x), y: checkPosition(init.y),
     w: checkSize(init.w ?? NOTE_WIDTH), h: checkSize(init.h ?? NOTE_HEIGHT), z: top + 1,
     ...place, originBoardId: null, diagram: null, nodeType: null, ownColor: null, archivedAt: null,
+    priority: init.priority ?? 'normal', createdAt: at, columnAt: place.column == null ? null : at,
   }
   const tx = store.begin(author)
   tx.create({ kind: 'note', id, board: args.board }, note)
@@ -49,6 +51,7 @@ export function updateNote(store: Store, author: Author, args: { note: string; p
 
 /** Only a member has a type and its own colour; a member's type is one its diagram has. */
 function checkMemberPatch(store: Store, old: StoredNote, patch: NotePatch): void {
+  if (patch.priority != null && old.column == null) throw new MorganError('invalid', 'Só um cartão de kanban tem prioridade')
   const diagram = old.diagram
   if (diagram == null) {
     if (patch.nodeType != null || patch.ownColor !== undefined) throw new MorganError('invalid', 'Só um membro tem tipo e cor própria')
@@ -68,6 +71,7 @@ function notePatchFields(patch: NotePatch): Partial<StoredNote> {
     h: patch.h == null ? undefined : checkSize(patch.h),
     nodeType: patch.nodeType ?? undefined,
     ownColor: patch.ownColor,
+    priority: patch.priority ?? undefined,
   }
 }
 

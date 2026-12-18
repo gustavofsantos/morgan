@@ -7,6 +7,7 @@ mod addenda;
 mod apply;
 mod boards;
 mod cards;
+mod columns;
 mod ctx;
 mod diagram;
 mod edge;

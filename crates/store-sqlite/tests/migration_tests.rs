@@ -37,7 +37,7 @@ fn a_schema_1_database_is_brought_up_to_date() {
     let version: i64 = connection
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 3);
+    assert_eq!(version, 4);
     let diagram_column: i64 = connection
         .query_row(
             "SELECT count(*) FROM pragma_table_xinfo('records') WHERE name = 'diagram_id'",
@@ -48,5 +48,48 @@ fn a_schema_1_database_is_brought_up_to_date() {
     assert_eq!(
         diagram_column, 1,
         "schema 3 indexes members by their diagram"
+    );
+}
+
+/// A card written by schema 3: no createdAt or columnAt in its record, only in its ops.
+const CARD_3: &str = r#"
+INSERT INTO changes VALUES ('w', 'c1', '{"kind":"person"}', NULL, 1000, NULL, NULL);
+INSERT INTO ops (workspace, change_id, kind, item_id, board_id, field, prev, value, at) VALUES
+  ('w', 'c1', 'note', 'n1', 'b1', '', 'null', '{}', 1000),
+  ('w', 'c1', 'note', 'n1', 'b1', 'column', '"maybe"', '"doing"', 5000),
+  ('w', 'c1', 'note', 'n2', 'b2', '', 'null', '{}', 2000);
+INSERT INTO records (workspace, kind, id, board_id, data, created) VALUES
+  ('w', 'note', 'n1', 'b1', '{"id":"n1","column":"doing"}', 1),
+  ('w', 'note', 'n2', 'b2', '{"id":"n2","column":null}', 3);
+PRAGMA user_version = 3;"#;
+
+#[test]
+fn schema_4_dates_the_cards_of_older_databases() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("morgan.db");
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    connection
+        .execute_batch(include_str!("../src/schema.sql"))
+        .unwrap();
+    connection.execute_batch(CARD_3).unwrap();
+    drop(connection);
+
+    SqliteStore::open(&path).unwrap();
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    let dates = |id: &str| -> (Option<i64>, Option<i64>) {
+        connection
+            .query_row(
+                "SELECT json_extract(data, '$.createdAt'), json_extract(data, '$.columnAt')
+                 FROM records WHERE id = ?1",
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap()
+    };
+    assert_eq!(dates("n1"), (Some(1000), Some(5000)));
+    assert_eq!(
+        dates("n2"),
+        (Some(2000), None),
+        "a whiteboard note has no column"
     );
 }

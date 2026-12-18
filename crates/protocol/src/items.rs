@@ -16,12 +16,54 @@ pub enum Layout {
     Taskboard,
 }
 
-/// A taskboard column: a fixed id and a name the person can change.
+/// A kanban column: a fixed id and a name the person can change. The columns `maybe` and `done`
+/// are on every kanban: they can be renamed, recolored and moved, never removed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Column {
     pub id: String,
     pub name: String,
+    /// A tint behind the column; none by default.
+    #[serde(default)]
+    pub color: Option<NoteColor>,
+    /// Folded to a narrow strip; it still takes cards.
+    #[serde(default)]
+    pub collapsed: bool,
+    /// How many cards the column should hold; a hint, never enforced.
+    #[serde(default)]
+    pub limit: Option<u32>,
+}
+
+impl Column {
+    pub const MAYBE: &str = "maybe";
+    pub const DONE: &str = "done";
+
+    /// A column with no color, open and with no limit.
+    pub fn new(id: impl Into<String>, name: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            color: None,
+            collapsed: false,
+            limit: None,
+        }
+    }
+
+    /// Whether every kanban keeps this column.
+    pub fn is_required(&self) -> bool {
+        self.id == Self::MAYBE || self.id == Self::DONE
+    }
+}
+
+/// How much a card matters. Normal shows nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "lowercase")]
+pub enum Priority {
+    Low,
+    #[default]
+    Normal,
+    Important,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -108,6 +150,18 @@ pub struct Note {
     /// A member's own colour; it replaces its type's colour behind the text.
     #[serde(default)]
     pub own_color: Option<NoteColor>,
+    /// A card's priority; notes on a whiteboard keep the default.
+    #[serde(default)]
+    pub priority: Priority,
+    /// When the note was written.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub created_at: Option<Millis>,
+    /// When a card came into its column. A card's lifetime counts from `created_at` and stops when
+    /// it comes into `done`.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub column_at: Option<Millis>,
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub archived_at: Option<Millis>,
     /// The note's live addenda, oldest first. Filled on read; never stored in the note.

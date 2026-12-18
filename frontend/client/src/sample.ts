@@ -94,6 +94,7 @@ async function returnsFlow(client: MemoryClient, returns: Board): Promise<void> 
 
 /** Cards go to the top of their column, so each column's list is written bottom first. */
 async function fillTasks(client: MemoryClient, tasks: Board): Promise<void> {
+  await run(client, { cmd: 'addColumn', args: { board: tasks.id, name: 'Later', index: null } })
   for (const [column, texts] of Object.entries(CARDS)) {
     for (const text of texts.toReversed()) await note(client, tasks.id, { text, x: 0, y: 0, column })
   }

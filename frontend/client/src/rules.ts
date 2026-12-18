@@ -10,12 +10,8 @@ export function cleanTitle(title: string): string {
 
 export function boardColumns(layout: Layout): Column[] {
   if (layout === 'whiteboard') return []
-  return [
-    { id: 'maybe', name: 'Talvez' },
-    { id: 'doing', name: 'Fazendo' },
-    { id: 'done', name: 'Feito' },
-    { id: 'later', name: 'Depois' },
-  ]
+  return [['maybe', 'Maybe'], ['doing', 'Doing'], ['done', 'Done']]
+    .map(([id, name]) => ({ id, name, color: null, collapsed: false, limit: null }))
 }
 
 export const NOTE_WIDTH = 260

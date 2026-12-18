@@ -12,7 +12,7 @@ describe('the in-memory Morgan', () => {
 
     const { value: board, change } = await morgan.createBoard('  ', 'taskboard')
     expect(board.title).toBe('Sem título')
-    expect(board.columns.map((column) => column.name)).toEqual(['Talvez', 'Fazendo', 'Feito', 'Depois'])
+    expect(board.columns.map((column) => column.name)).toEqual(['Maybe', 'Doing', 'Done'])
     expect(change.author).toEqual({ kind: 'person' })
 
     await morgan.renameBoard(board.id, 'Redesenho do checkout')

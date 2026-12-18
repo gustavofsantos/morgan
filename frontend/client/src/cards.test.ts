@@ -70,13 +70,20 @@ describe('taskboards in the in-memory Morgan', () => {
     await expect(morgan.sendNote(note.id, ideas.id)).rejects.toBeInstanceOf(MorganError)
   })
 
-  it('renames columns', async () => {
-    const { morgan, tasks } = await boards()
-    const renamed = await morgan.renameColumn(tasks.id, 'later', ' Não agora ')
-    expect(renamed.value.columns[3].name).toBe('Não agora')
-    await expect(morgan.renameColumn(tasks.id, 'later', ' ')).rejects.toBeInstanceOf(MorganError)
-    await expect(morgan.renameColumn(tasks.id, 'nope', 'X')).rejects.toBeInstanceOf(MorganError)
-    await morgan.undo(renamed.change.id)
-    expect((await morgan.openBoard(tasks.id)).board.columns[3].name).toBe('Depois')
+  it('keeps a priority and when a card came into its column', async () => {
+    const { morgan, ideas, tasks } = await boards()
+    const card = (await morgan.createNote(tasks.id, { text: 'A', x: 0, y: 0, priority: 'important' })).value
+    expect(card).toMatchObject({ column: 'maybe', priority: 'important' })
+    expect(card.columnAt).toBe(card.createdAt)
+    const within = await morgan.moveNote(card.id, 'maybe', 0)
+    expect(within.value.columnAt).toBe(card.columnAt)
+    const moved = await morgan.moveNote(card.id, 'done')
+    expect(moved.value.columnAt).toBeGreaterThan(card.columnAt ?? 0)
+    expect((await morgan.updateNote(card.id, { priority: 'low' })).value.priority).toBe('low')
+    const loose = (await morgan.createNote(ideas.id, { text: 'B', x: 0, y: 0 })).value
+    expect([loose.priority, loose.columnAt]).toEqual(['normal', null])
+    await expect(morgan.updateNote(loose.id, { priority: 'low' })).rejects.toBeInstanceOf(MorganError)
+    const sent = await morgan.sendNote(loose.id, tasks.id)
+    expect(sent.value.columnAt).toBeGreaterThan(loose.createdAt ?? 0)
   })
 })

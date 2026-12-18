@@ -1,13 +1,11 @@
-//! Taskboards: cards in columns, moving them, sending a note from a whiteboard, and naming columns.
+//! Kanbans: cards in columns, moving them, and sending a note from a whiteboard.
 
-use morgan_protocol::{Addendum, Board, Layout, Note, Written};
+use morgan_protocol::{Addendum, Board, Column, Layout, Note, Written};
 
-use crate::items::{live_board, live_lines, live_note, live_notes, stored_board, to_value};
+use crate::items::{live_board, live_lines, live_note, live_notes, to_value};
 use crate::order::between;
 use crate::writer::{Writer, finish};
 use crate::{Core, CoreError, Ctx, RecordKind, RecordRef};
-
-const NAME_MAX: usize = 40;
 
 /// Where a new note goes: nowhere special on a whiteboard, the top of a column on a taskboard.
 pub(crate) fn place_new(
@@ -28,11 +26,15 @@ pub(crate) fn place_new(
     }
 }
 
-/// The column's id, checked; the first column when absent.
-fn column_of(board: &Board, column: Option<&str>) -> Result<String, CoreError> {
+/// The column's id, checked; `maybe` when absent (the first column on a board without one).
+pub(crate) fn column_of(board: &Board, column: Option<&str>) -> Result<String, CoreError> {
     let found = match column {
         Some(id) => board.columns.iter().find(|known| known.id == id),
-        None => board.columns.first(),
+        None => board
+            .columns
+            .iter()
+            .find(|known| known.id == Column::MAYBE)
+            .or_else(|| board.columns.first()),
     };
     found.map(|known| known.id.clone()).ok_or_else(|| {
         CoreError::invalid(format!(
@@ -43,7 +45,7 @@ fn column_of(board: &Board, column: Option<&str>) -> Result<String, CoreError> {
 }
 
 /// An order key for position `index` among the cards of `column`, leaving `moving` out.
-fn slot(notes: &[Note], column: &str, moving: Option<&str>, index: usize) -> String {
+pub(crate) fn slot(notes: &[Note], column: &str, moving: Option<&str>, index: usize) -> String {
     let mut keys: Vec<&str> = notes
         .iter()
         .filter(|note| note.column.as_deref() == Some(column) && Some(note.id.as_str()) != moving)
@@ -77,9 +79,15 @@ impl Core {
         let column = column_of(&board, Some(column))?;
         let notes = live_notes(writer.tx.as_ref(), &ws, &board.id)?;
         let index = index.unwrap_or(0) as usize;
+        let column_at = if old.column.as_deref() == Some(column.as_str()) {
+            old.column_at
+        } else {
+            Some(at)
+        };
         let new = Note {
             order: Some(slot(&notes, &column, Some(id), index)),
             column: Some(column),
+            column_at,
             ..old.clone()
         };
         writer.update(note_ref(&new), &to_value(&old), &to_value(&new))?;
@@ -87,7 +95,7 @@ impl Core {
         Ok(Written { value: new, change })
     }
 
-    /// Takes a note off its whiteboard and puts it at the top of the taskboard's first column, in
+    /// Takes a note off its whiteboard and puts it at the top of the kanban's `maybe` column, in
     /// one change. Its lines are archived, since a card has none.
     pub fn send_note(&mut self, ctx: &Ctx, id: &str, to: &str) -> Result<Written<Note>, CoreError> {
         let at = self.now();
@@ -122,6 +130,7 @@ impl Core {
             column,
             order,
             origin_board_id: Some(from.id.clone()),
+            column_at: Some(at),
             z: top + 1.0,
             ..old.clone()
         };
@@ -142,43 +151,9 @@ impl Core {
         let change = finish(self.events.as_ref(), &mut self.leases, writer)?;
         Ok(Written { value: new, change })
     }
-
-    pub fn rename_column(
-        &mut self,
-        ctx: &Ctx,
-        id: &str,
-        column: &str,
-        name: &str,
-    ) -> Result<Written<Board>, CoreError> {
-        let name = name.trim();
-        if name.is_empty() || name.chars().count() > NAME_MAX {
-            return Err(CoreError::invalid(format!(
-                "O nome de uma coluna tem de 1 a {NAME_MAX} caracteres"
-            )));
-        }
-        let at = self.now();
-        let right = self.right(ctx, at)?;
-        let mut writer = Writer::new(self.store.begin()?, ctx, right, at, None);
-        let old = live_board(writer.tx.as_ref(), &ctx.workspace, id)?;
-        let column = column_of(&old, Some(column))?;
-        let mut new = old.clone();
-        for known in &mut new.columns {
-            if known.id == column {
-                known.name = name.to_owned();
-            }
-        }
-        let record = RecordRef {
-            kind: RecordKind::Board,
-            id,
-            board: id,
-        };
-        writer.update(record, &stored_board(&old), &stored_board(&new))?;
-        let change = finish(self.events.as_ref(), &mut self.leases, writer)?;
-        Ok(Written { value: new, change })
-    }
 }
 
-fn note_ref(note: &Note) -> RecordRef<'_> {
+pub(crate) fn note_ref(note: &Note) -> RecordRef<'_> {
     RecordRef {
         kind: RecordKind::Note,
         id: &note.id,

@@ -74,6 +74,7 @@ export function addMember(
     color: defaultColor(author), author, x: place.x, y: place.y, w: MEMBER_W, h: MEMBER_H, z: top + 1,
     column: null, order: null, originBoardId: null,
     diagram: frame.id, nodeType: init.nodeType, ownColor: init.ownColor ?? null, archivedAt: null,
+    priority: 'normal', createdAt: w.store.now(), columnAt: null,
   }
   w.tx.create({ kind: 'note', id, board: frame.boardId }, note)
   return note

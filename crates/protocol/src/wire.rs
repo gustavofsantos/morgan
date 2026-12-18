@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::diagram::double_option;
 use crate::diagram::{Arrow, DiagramOp, DiagramPatch, EdgePatch, MemberInit, NotationChange};
-use crate::items::{Board, BoardContent, Change, Layout, Millis, Note, NoteColor, Work};
+use crate::items::{Board, BoardContent, Change, Layout, Millis, Note, NoteColor, Priority, Work};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -51,8 +51,10 @@ pub struct NoteInit {
     pub y: f64,
     pub w: Option<f64>,
     pub h: Option<f64>,
-    /// On a taskboard, the column's id; the first column when absent. A new card goes to the top.
+    /// On a kanban, the column's id; `maybe` when absent. A new card goes to the top.
     pub column: Option<String>,
+    /// A card's priority; normal when absent.
+    pub priority: Option<Priority>,
 }
 
 /// The fields of a note to change; absent fields stay.
@@ -77,6 +79,30 @@ pub struct NotePatch {
     )]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub own_color: Option<Option<NoteColor>>,
+    pub priority: Option<Priority>,
+}
+
+/// The fields of a kanban column to change; absent fields stay.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, optional_fields))]
+#[serde(rename_all = "camelCase", default)]
+pub struct ColumnPatch {
+    pub name: Option<String>,
+    /// Absent keeps the tint, `null` clears it.
+    #[serde(
+        deserialize_with = "double_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub color: Option<Option<NoteColor>>,
+    pub collapsed: Option<bool>,
+    /// Absent keeps the limit, `null` clears it.
+    #[serde(
+        deserialize_with = "double_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub limit: Option<Option<u32>>,
 }
 
 /// What the app asks of the daemon. Every write returns a [`Written`].
@@ -114,14 +140,35 @@ pub enum Command {
         #[serde(default)]
         index: Option<u32>,
     },
-    /// → `Written<Note>`: takes a note off its whiteboard and puts it at the top of the taskboard
-    /// `board`'s first column, in one change. Its lines are archived; Undo brings all back.
+    /// → `Written<Note>`: takes a note off its whiteboard and puts it at the top of the kanban
+    /// `board`'s `maybe` column, in one change. Its lines are archived; Undo brings all back.
     SendNote { note: String, board: String },
+    /// → `Written<Board>`: a new column named `name`, at `index` (the end when absent).
+    AddColumn {
+        board: String,
+        name: String,
+        #[serde(default)]
+        index: Option<u32>,
+    },
     /// → `Written<Board>`.
-    RenameColumn {
+    UpdateColumn {
         board: String,
         column: String,
-        name: String,
+        patch: ColumnPatch,
+    },
+    /// → `Written<Board>`: puts a column at `index` among the board's columns.
+    MoveColumn {
+        board: String,
+        column: String,
+        index: u32,
+    },
+    /// → `Written<Board>`: removes a column, in one change with its cards, which go to the bottom of
+    /// `to` (`maybe` when absent). `maybe` and `done` cannot be removed.
+    RemoveColumn {
+        board: String,
+        column: String,
+        #[serde(default)]
+        to: Option<String>,
     },
     /// → `Written<Item>`: archives a board, a note, a line or a diagram. Archiving a diagram takes its
     /// members out as loose notes and its typed connections out as common lines; nothing is deleted.

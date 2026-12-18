@@ -191,16 +191,12 @@ fn default_columns(layout: Layout) -> Vec<Column> {
     match layout {
         Layout::Whiteboard => Vec::new(),
         Layout::Taskboard => [
-            ("maybe", "Talvez"),
-            ("doing", "Fazendo"),
-            ("done", "Feito"),
-            ("later", "Depois"),
+            (Column::MAYBE, "Maybe"),
+            ("doing", "Doing"),
+            (Column::DONE, "Done"),
         ]
         .into_iter()
-        .map(|(id, name)| Column {
-            id: id.into(),
-            name: name.into(),
-        })
+        .map(|(id, name)| Column::new(id, name))
         .collect(),
     }
 }

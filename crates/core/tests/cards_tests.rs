@@ -1,7 +1,9 @@
 mod support;
 
 use morgan_core::{Core, CoreError};
-use morgan_protocol::{Command, Layout, Note, NoteInit, NotePatch};
+use std::sync::atomic::{AtomicI64, Ordering};
+
+use morgan_protocol::{Command, Layout, Note, NoteInit, NotePatch, Priority};
 use support::{claude, core, gemini, holding, me};
 
 fn board(core: &mut Core, layout: Layout) -> String {
@@ -211,23 +213,78 @@ fn an_agent_sends_with_the_whiteboards_token_unless_another_holds_the_note() {
 }
 
 #[test]
-fn columns_can_be_renamed() {
-    let (mut core, _) = core();
+fn cards_keep_a_priority_and_when_they_came_into_their_column() {
+    let (core, _) = core();
+    let mut core = core.with_clock(clock);
     let tasks = board(&mut core, Layout::Taskboard);
-    let renamed = core
-        .rename_column(&me(), &tasks, "later", "  Não agora ")
+    tick(1_000);
+    let created = core
+        .create_note(
+            &me(),
+            &tasks,
+            NoteInit {
+                text: "Newsletter".into(),
+                priority: Some(Priority::Important),
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .value;
+    assert_eq!(created.priority, Priority::Important);
+    assert_eq!(
+        (created.created_at, created.column_at),
+        (Some(1_000), Some(1_000))
+    );
+    tick(2_000);
+    let within = core
+        .move_note(&me(), &created.id, "maybe", Some(0))
         .unwrap();
-    assert_eq!(renamed.value.columns[3].name, "Não agora");
-    let board = core.open_board(&me(), &tasks).unwrap().board;
-    assert_eq!(board.columns[3].name, "Não agora");
-    for (column, name) in [("later", " "), ("nope", "X")] {
-        assert!(matches!(
-            core.rename_column(&me(), &tasks, column, name),
-            Err(CoreError::Invalid(_))
-        ));
-    }
-    let undone = core.undo(&me(), &renamed.change.id).unwrap();
-    assert_eq!(undone.value.boards, std::slice::from_ref(&tasks));
-    let board = core.open_board(&me(), &tasks).unwrap().board;
-    assert_eq!(board.columns[3].name, "Depois");
+    assert_eq!(
+        within.value.column_at,
+        Some(1_000),
+        "the same column keeps its time"
+    );
+    let moved = core.move_note(&me(), &created.id, "done", None).unwrap();
+    assert_eq!(
+        (moved.value.created_at, moved.value.column_at),
+        (Some(1_000), Some(2_000))
+    );
+    let patch = NotePatch {
+        priority: Some(Priority::Low),
+        ..NotePatch::default()
+    };
+    let low = core.update_note(&me(), &created.id, patch.clone()).unwrap();
+    assert_eq!(low.value.priority, Priority::Low);
+    core.undo(&me(), &moved.change.id).unwrap();
+    let back = core.open_board(&me(), &tasks).unwrap().notes.remove(0);
+    assert_eq!(
+        (back.column.as_deref(), back.column_at),
+        (Some("maybe"), Some(1_000))
+    );
+    let ideas = board(&mut core, Layout::Whiteboard);
+    let loose = core
+        .create_note(&me(), &ideas, NoteInit::default())
+        .unwrap()
+        .value;
+    assert_eq!((loose.created_at, loose.column_at), (Some(2_000), None));
+    assert!(matches!(
+        core.update_note(&me(), &loose.id, patch),
+        Err(CoreError::Invalid(_))
+    ));
+    tick(3_000);
+    let sent = core.send_note(&me(), &loose.id, &tasks).unwrap().value;
+    assert_eq!(
+        (sent.created_at, sent.column_at),
+        (Some(2_000), Some(3_000))
+    );
+}
+
+static NOW: AtomicI64 = AtomicI64::new(0);
+
+fn clock() -> i64 {
+    NOW.load(Ordering::SeqCst)
+}
+
+fn tick(at: i64) {
+    NOW.store(at, Ordering::SeqCst);
 }

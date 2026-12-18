@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use morgan_core::{Core, CoreError, Ctx};
-use morgan_protocol::{Address, Command, Kind, Layout, NoteColor, NoteInit, NotePatch};
+use morgan_protocol::{Address, Command, Kind, Layout, NoteColor, NoteInit, NotePatch, Priority};
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
 use serde_json::{Value, json};
 
@@ -33,6 +33,7 @@ pub(crate) fn destructive(tool: Tool) -> Tool {
     tool.with_annotations(ToolAnnotations::new().destructive(true))
 }
 
+const PRIORITIES: [&str; 3] = ["low", "normal", "important"];
 const COLORS: [&str; 7] = [
     "yellow", "orange", "pink", "purple", "blue", "green", "graphite",
 ];
@@ -109,8 +110,9 @@ fn board_writing() -> Vec<Tool> {
             "note_create",
             "Cria uma nota num quadro. O texto é Markdown, com blocos ```mermaid e ```math; a \
              primeira linha funciona como título. Sem x e y, a nota vai para baixo das outras. A nota aparece em azul até a \
-             pessoa editar. Num taskboard, a nota é um cartão: vai para o topo da coluna column \
-             (a primeira, se faltar) e x e y não contam.",
+             pessoa editar. Num taskboard (kanban), a nota é um cartão: vai para o topo da coluna \
+             column (maybe, se faltar), com a prioridade priority (normal, se faltar), e x e y não \
+             contam.",
             schema(json!({
                 "type": "object",
                 "properties": {
@@ -120,15 +122,16 @@ fn board_writing() -> Vec<Tool> {
                     "color": {"type": "string", "enum": COLORS},
                     "x": {"type": "number"},
                     "y": {"type": "number"},
-                    "column": {"type": "string", "description": "num taskboard, o id da coluna"}
+                    "column": {"type": "string", "description": "num taskboard, o id da coluna"},
+                    "priority": {"type": "string", "enum": PRIORITIES, "description": "num taskboard"}
                 },
                 "required": ["token", "board", "text"]
             })),
         ),
         Tool::new(
             "note_update",
-            "Muda uma nota: texto, cor, posição ou tamanho. O que não for passado fica como está. \
-             Não mexe nos adendos.",
+            "Muda uma nota: texto, cor, posição, tamanho ou, num cartão de taskboard, a \
+             prioridade. O que não for passado fica como está. Não mexe nos adendos.",
             schema(json!({
                 "type": "object",
                 "properties": {
@@ -139,7 +142,8 @@ fn board_writing() -> Vec<Tool> {
                     "x": {"type": "number"},
                     "y": {"type": "number"},
                     "w": {"type": "number"},
-                    "h": {"type": "number"}
+                    "h": {"type": "number"},
+                    "priority": {"type": "string", "enum": PRIORITIES}
                 },
                 "required": ["token", "note"]
             })),
@@ -282,6 +286,7 @@ fn note_create(core: &mut Core, ctx: &Ctx, arguments: &JsonObject) -> Result<Com
                 .get("column")
                 .and_then(Value::as_str)
                 .map(str::to_owned),
+            priority: priority(arguments)?,
         },
     })
 }
@@ -312,6 +317,7 @@ fn patch(arguments: &JsonObject) -> Result<NotePatch, ToolError> {
         w: number(arguments, "w"),
         h: number(arguments, "h"),
         z: None,
+        priority: priority(arguments)?,
         ..NotePatch::default()
     })
 }
@@ -322,6 +328,16 @@ fn color(arguments: &JsonObject) -> Result<Option<NoteColor>, ToolError> {
         .map(|value| {
             serde_json::from_value(value.clone())
                 .map_err(|_| ToolError::Failed(format!("cor inválida: {value}")))
+        })
+        .transpose()
+}
+
+fn priority(arguments: &JsonObject) -> Result<Option<Priority>, ToolError> {
+    arguments
+        .get("priority")
+        .map(|value| {
+            serde_json::from_value(value.clone())
+                .map_err(|_| ToolError::Failed(format!("prioridade inválida: {value}")))
         })
         .transpose()
 }

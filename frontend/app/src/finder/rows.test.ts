@@ -8,7 +8,7 @@ const board = (id: string, title: string, layout: Board['layout'] = 'whiteboard'
 
 const note = (id: string, boardId: string, text: string): Note => ({
   id, address: `morgan://note/${id}`, boardId, text, color: 'yellow', author: { kind: 'person' }, x: 0, y: 0, w: 260, h: 64,
-  z: 1, column: null, order: null, originBoardId: null, diagram: null, nodeType: null, ownColor: null, archivedAt: null, addenda: [],
+  z: 1, column: null, order: null, originBoardId: null, diagram: null, nodeType: null, ownColor: null, priority: 'normal', createdAt: null, columnAt: null, archivedAt: null, addenda: [],
 })
 
 const plano = board('p', 'Plano')
@@ -29,7 +29,7 @@ describe('⌘K rows', () => {
 
   it('shows the matched line of a note, and cards with their column', () => {
     expect(noteTitle({ text: 'Ideias\nMedir\nComparar devoluções' }, words('devol'))).toBe('Ideias · Comparar devoluções')
-    const tasks = { ...board('t', 'Tarefas', 'taskboard'), columns: [{ id: 'doing', name: 'Fazendo' }] }
+    const tasks = { ...board('t', 'Tarefas', 'taskboard'), columns: [{ id: 'doing', name: 'Fazendo', color: null, collapsed: false, limit: null }] }
     const found: SearchResults = { boards: [], notes: [{ note: { ...note('1', 't', 'Revisar'), column: 'doing' }, boardTitle: 'Tarefas' }] }
     const away = find('rev', found, { boards: [tasks], here: { board: null }, recents: [] })
     expect(titles(away)).toEqual([['Cartões', ['Revisar']]])

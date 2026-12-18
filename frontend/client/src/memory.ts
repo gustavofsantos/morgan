@@ -1,7 +1,8 @@
 import type { Author, Board, Command, Item, Work } from '@morgan/protocol'
 
 import { addAddendum, removeAddendum } from './addenda'
-import { moveNote, renameColumn, sendNote } from './cards'
+import { moveNote, sendNote } from './cards'
+import { addColumn, moveColumn, removeColumn, updateColumn } from './columns'
 import type { MorganClient, Signal } from './client'
 import { MorganError } from './client'
 import {
@@ -153,7 +154,10 @@ class Memory implements MemoryClient {
     createLine: (author, args) => createLine(this.store, author, args),
     moveNote: (author, args) => moveNote(this.store, author, args),
     sendNote: (author, args) => sendNote(this.store, author, args),
-    renameColumn: (author, args) => renameColumn(this.store, author, args),
+    addColumn: (author, args) => addColumn(this.store, author, args),
+    updateColumn: (author, args) => updateColumn(this.store, author, args),
+    moveColumn: (author, args) => moveColumn(this.store, author, args),
+    removeColumn: (author, args) => removeColumn(this.store, author, args),
     archive: (author, args) => this.archive(author, args.uri),
     addAddendum: (author, args) => addAddendum(this.store, author, args),
     removeAddendum: (author, args) => removeAddendum(this.store, author, args),

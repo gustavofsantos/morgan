@@ -146,7 +146,7 @@ async fn an_agent_creates_lists_and_reads_boards_under_its_name() {
     assert_eq!(listed[0]["title"], "Redesenho do checkout");
     let read = body(&peer.tool("read", json!({"uri": address})).await);
     assert_eq!(read["kind"], "board");
-    assert_eq!(read["board"]["columns"].as_array().unwrap().len(), 4);
+    assert_eq!(read["board"]["columns"].as_array().unwrap().len(), 3);
 
     let boards = core.lock().unwrap().list_boards(&Ctx::person()).unwrap();
     assert_eq!(boards.len(), 1);
@@ -451,10 +451,26 @@ async fn an_agent_sends_notes_to_a_taskboard_and_moves_cards() {
 
     let new = note(
         &mut peer,
-        json!({"token": on_tasks, "board": tasks, "text": "Newsletter", "column": "later"}),
+        json!({"token": on_tasks, "board": tasks, "text": "Newsletter", "column": "doing", "priority": "important"}),
     )
     .await;
-    assert_eq!(new["value"]["column"], "later");
+    assert_eq!(new["value"]["column"], "doing");
+    assert_eq!(new["value"]["priority"], "important");
+    let uri = new["value"]["address"].as_str().unwrap();
+    let low = peer
+        .tool(
+            "note_update",
+            json!({"token": on_tasks, "note": uri, "priority": "low"}),
+        )
+        .await;
+    assert_eq!(body(&low)["value"]["priority"], "low");
+    let bad = peer
+        .tool(
+            "note_update",
+            json!({"token": on_tasks, "note": uri, "priority": "urgent"}),
+        )
+        .await;
+    assert!(said(&bad).contains("prioridade"));
 }
 
 #[tokio::test]

@@ -18,7 +18,7 @@ async function run(input: { morgan: Morgan; boardId: string; write: CardWrite })
     case 'update': return (await morgan.updateNote(write.id, write.patch)).change.id
     case 'move': return (await morgan.moveNote(write.id, write.column, write.index)).change.id
     case 'archive': return (await morgan.archive(`morgan://note/${write.id}`)).change.id
-    case 'rename': return (await morgan.renameColumn(boardId, write.column, write.name)).change.id
+    case 'rename': return (await morgan.updateColumn(boardId, write.column, { name: write.name })).change.id
   }
 }
 

@@ -9,7 +9,6 @@ type StoredBoard = Board & Stored
 
 const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyz'
 const BASE = DIGITS.length
-const NAME_MAX = 40
 
 const digit = (key: string, at: number) => Math.max(DIGITS.indexOf(key[at] ?? '0'), 0)
 
@@ -28,8 +27,11 @@ export function between(low: string | null, high: string | null): string {
   }
 }
 
-function columnOf(board: Board, column: string | null | undefined): string {
-  const found = column == null ? board.columns[0] : board.columns.find((known: Column) => known.id === column)
+/** The column's id, checked; `maybe` when absent (the first column on a board without one). */
+export function columnOf(board: Board, column: string | null | undefined): string {
+  const found = column == null
+    ? board.columns.find((known: Column) => known.id === 'maybe') ?? board.columns[0]
+    : board.columns.find((known: Column) => known.id === column)
   if (found == null) throw new MorganError('invalid', `O quadro não tem a coluna ${column ?? ''}`)
   return found.id
 }
@@ -61,12 +63,13 @@ export function moveNote(store: Store, author: Author, args: { note: string; col
   if (board.layout !== 'taskboard') throw new MorganError('invalid', 'Só os cartões de um taskboard mudam de coluna')
   const column = columnOf(board, args.column)
   const order = slot(liveNotes(store, board.id), { column, moving: old.id, index: args.index ?? 0 })
+  const columnAt = old.column === column ? old.columnAt : store.now()
   const tx = store.begin(author)
-  const value = tx.update<StoredNote>({ kind: 'note', id: old.id, board: board.id }, { column, order })
+  const value = tx.update<StoredNote>({ kind: 'note', id: old.id, board: board.id }, { column, order, columnAt })
   return { value: { ...value, addenda: [] } as Note, change: tx.commit() }
 }
 
-/** Takes a note off its whiteboard to the top of the taskboard's first column, in one change. */
+/** Takes a note off its whiteboard to the top of the kanban's `maybe` column, in one change. */
 export function sendNote(store: Store, author: Author, args: { note: string; board: string }) {
   const old = store.live('note', args.note, 'A nota') as StoredNote
   const from = store.live('board', old.boardId, 'O quadro') as StoredBoard
@@ -81,22 +84,9 @@ export function sendNote(store: Store, author: Author, args: { note: string; boa
   const notes = liveNotes(store, board.id)
   const top = notes.reduce((max, note) => Math.max(max, note.z), 0)
   const value = tx.update<StoredNote>({ kind: 'note', id: old.id, board: board.id }, {
-    boardId: board.id, ...placeNew(board, notes, null), originBoardId: from.id, z: top + 1,
+    boardId: board.id, ...placeNew(board, notes, null), originBoardId: from.id, z: top + 1, columnAt: store.now(),
   })
   moveAddenda(store, tx, { note: old.id, to: board.id })
   tx.touch(from.id)
   return { value: { ...value, addenda: [] } as Note, change: tx.commit() }
-}
-
-export function renameColumn(store: Store, author: Author, args: { board: string; column: string; name: string }) {
-  const name = args.name.trim()
-  if (name === '' || [...name].length > NAME_MAX) {
-    throw new MorganError('invalid', `O nome de uma coluna tem de 1 a ${NAME_MAX} caracteres`)
-  }
-  const board = store.live('board', args.board, 'O quadro') as StoredBoard
-  const column = columnOf(board, args.column)
-  const columns = board.columns.map((known) => (known.id === column ? { ...known, name } : known))
-  const tx = store.begin(author)
-  const value = tx.update<StoredBoard>({ kind: 'board', id: board.id, board: board.id }, { columns })
-  return { value: value as Board, change: tx.commit() }
 }

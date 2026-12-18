@@ -48,8 +48,8 @@ fn boards_are_listed_by_last_use_and_titles_are_cleaned() {
         .unwrap()
         .value;
     assert_eq!(first.title, "Sem título");
-    assert_eq!(second.columns.len(), 4);
-    assert_eq!(second.columns[0].name, "Talvez");
+    assert_eq!(second.columns.len(), 3);
+    assert_eq!(second.columns[0].name, "Maybe");
 
     let ids = |core: &mut morgan_core::Core| -> Vec<String> {
         core.list_boards(&me())
