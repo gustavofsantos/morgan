@@ -29,6 +29,8 @@ pub struct Reply {
     pub text: String,
     /// The session to resume next time; `None` keeps the one the agent had.
     pub session: Option<String>,
+    /// The run failed: the agent hasn't read the thread's messages, so the next run carries them again.
+    pub failed: bool,
 }
 
 impl Core {
@@ -55,7 +57,7 @@ impl Core {
         let forwarded = found
             .forwarded
             .as_deref()
-            .filter(|_| unread.len() == found.messages.len());
+            .filter(|_| found.thread.seen.is_none());
         let mut lines: Vec<String> = Vec::new();
         if let Some(from) = forwarded {
             lines.push(format!(
@@ -87,7 +89,8 @@ impl Core {
     }
 
     /// Posts the run's answer in the thread as the agent's message, keeps its session, and ends the
-    /// run's work.
+    /// run's work. Only a run that worked moves what the agent has read: after a failed one, the next
+    /// run carries the same messages again, with any that came since.
     pub fn finish_run(
         &mut self,
         ctx: &Ctx,
@@ -112,7 +115,9 @@ impl Core {
             seen: Some(input.seen.clone()),
             ..old.clone()
         };
-        writer.update(thread_ref(&found), &to_value(&old), &to_value(&found))?;
+        if !reply.failed {
+            writer.update(thread_ref(&found), &to_value(&old), &to_value(&found))?;
+        }
         if let Some(session) = reply.session.filter(|s| agent.session.as_ref() != Some(s)) {
             let new = Agent {
                 session: Some(session),
@@ -122,7 +127,8 @@ impl Core {
         }
         let body = crate::mail::clean_body(&reply.text)
             .unwrap_or_else(|_| "(The agent answered with nothing.)".to_owned());
-        let message = write_message(&mut writer, &as_agent, &found, body)?;
+        let now = if reply.failed { &old } else { &found };
+        let message = write_message(&mut writer, &as_agent, now, body)?;
         let change = finish(self.events.as_ref(), &mut self.leases, writer)?;
         Ok(Written {
             value: message,
@@ -282,10 +288,12 @@ pub fn parse_reply(failed: Option<&str>, stdout: &str, stderr: &str) -> Reply {
         Some(text) if failed.is_none() => Reply {
             text: text.to_owned(),
             session,
+            failed: false,
         },
         _ => Reply {
             text: failure(failed.unwrap_or(""), stdout, stderr),
-            session,
+            session: None,
+            failed: true,
         },
     }
 }

@@ -279,6 +279,30 @@ fn a_failed_run_says_why_in_the_thread() {
 }
 
 #[test]
+fn a_failed_run_leaves_the_messages_for_the_next_one() {
+    let (mut core, _) = core();
+    let a = agent(&mut core, "Agent A", "billing-api");
+    let thread = post(&mut core, &me(), "billing-api", None, "Check the refund");
+    let first = core.start_run(&me(), &a.id, &thread).unwrap().unwrap();
+    let failed = morgan_core::parse_reply(Some("exit code 1"), "", "not logged in");
+    core.finish_run(&me(), &first, failed).unwrap();
+    post(&mut core, &me(), &a.id, Some(&thread), "Try again");
+    let second = core.start_run(&me(), &a.id, &thread).unwrap().unwrap();
+    assert!(second.argv[2].contains("Check the refund"));
+    assert!(second.argv[2].contains("Try again"));
+    assert!(!second.argv[2].contains("not logged in"));
+    assert!(
+        second
+            .argv
+            .iter()
+            .any(|arg| arg == "--append-system-prompt")
+    );
+    let worked = morgan_core::parse_reply(None, r#"{"result":"Done","session_id":"s-1"}"#, "");
+    core.finish_run(&me(), &second, worked).unwrap();
+    assert!(core.start_run(&me(), &a.id, &thread).unwrap().is_none());
+}
+
+#[test]
 fn a_bad_template_is_refused_when_saved() {
     let (mut core, _) = core();
     let a = agent(&mut core, "Agent A", "billing-api");
