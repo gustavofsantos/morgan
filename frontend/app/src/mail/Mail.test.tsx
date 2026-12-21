@@ -1,3 +1,4 @@
+import type { Agent } from '@morgan/protocol'
 import type { MemoryClient } from '@morgan/client'
 import { createMemoryClient } from '@morgan/client'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -106,5 +107,24 @@ describe('mailboxes', () => {
     expect(menu().queryByRole('button', { name: /billing-api/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(await menu().findByRole('button', { name: /billing-api/ })).toBeTruthy()
+  })
+
+  it('starts a command from a preset and keeps where the output is read', async () => {
+    const client = await start()
+    fireEvent.click(screen.getByRole('button', { name: 'Agent settings' }))
+    const form = await screen.findByRole('form', { name: 'Agent A settings' })
+    expect(within(form).getByRole('button', { name: 'Claude Code' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(within(form).getByRole('button', { name: 'opencode' }))
+    expect(within(form).getByLabelText<HTMLTextAreaElement>('Command').value).toMatch(/^opencode run "\$MORGAN_PROMPT_FULL"/)
+    expect(within(form).getByLabelText('Output')).toHaveProperty('value', 'lines')
+    fireEvent.change(within(form).getByLabelText('Answer at'), { target: { value: 'text' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
+    await screen.findByText(/Agent A · idle/)
+    const [agent] = await client.request({ cmd: 'listAgents' }) as Agent[]
+    expect(agent?.command).toMatch(/^opencode run/)
+    expect(agent?.output).toEqual({ format: 'lines', answer: 'text', session: 'sessionID', failed: 'error' })
+    fireEvent.click(screen.getByRole('button', { name: 'Agent settings' }))
+    const again = await screen.findByRole('form', { name: 'Agent A settings' })
+    expect(within(again).getByRole('button', { name: 'opencode' }).getAttribute('aria-pressed')).toBe('false')
   })
 })

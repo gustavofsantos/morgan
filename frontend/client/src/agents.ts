@@ -1,4 +1,4 @@
-import type { Agent, AgentInit, AgentPatch, Author } from '@morgan/protocol'
+import type { Agent, AgentInit, AgentOutput, AgentPatch, Author } from '@morgan/protocol'
 
 import { MorganError } from './client'
 import type { Store, Stored } from './store'
@@ -8,7 +8,14 @@ export type StoredAgent = Agent & Stored
 const NAME_MAX = 80
 const MAILBOX_MAX = 40
 
-export const DEFAULT_COMMAND = 'claude'
+/** Claude Code, resuming the agent's session or starting one with its instructions. The template only
+ * chooses flags; the values reach the command as $MORGAN_* variables in the person's login shell. */
+export const DEFAULT_COMMAND = 'claude -p "$MORGAN_PROMPT" --output-format json\n'
+  + '{% if model %}--model "$MORGAN_MODEL"{% endif %}\n'
+  + '{% if session %}--resume "$MORGAN_SESSION"{% else %}--append-system-prompt "$MORGAN_INSTRUCTIONS"{% endif %}\n'
+  + '{% for n in more_repos %}--add-dir "$MORGAN_REPO_{{ n }}" {% endfor %}'
+/** What `claude -p --output-format json` prints. */
+export const DEFAULT_OUTPUT: AgentOutput = { format: 'json', answer: 'result', session: 'session_id', failed: 'is_error' }
 export const DEFAULT_INSTRUCTIONS =
   'You are {{ name }}, the agent of the mailbox #{{ mailbox }} in Morgan. Each turn brings the new messages of one thread. '
   + 'Answer in plain text or Markdown: your answer is posted in that thread as your reply.'
@@ -76,7 +83,7 @@ export function createAgent(store: Store, author: Author, args: { agent: AgentIn
     repositories: (init.repositories ?? []).flatMap((repo: string) => nonEmpty(repo) ?? []),
     model: nonEmpty(init.model), instructions: init.instructions ?? DEFAULT_INSTRUCTIONS,
     template: init.template ?? DEFAULT_TEMPLATE, command: nonEmpty(init.command) ?? DEFAULT_COMMAND,
-    session: null, createdAt: store.now(), archivedAt: null,
+    output: init.output ?? DEFAULT_OUTPUT, session: null, createdAt: store.now(), archivedAt: null,
   }
   uniqueMailbox(store, agent)
   const tx = store.begin(author)
@@ -93,6 +100,7 @@ function patched(old: Agent, patch: AgentPatch): Partial<Agent> {
     instructions: patch.instructions ?? undefined,
     template: patch.template ?? undefined,
     command: patch.command == null ? undefined : nonEmpty(patch.command) ?? DEFAULT_COMMAND,
+    output: patch.output ?? undefined,
     session: patch.session === undefined ? old.session : nonEmpty(patch.session),
   }
 }

@@ -152,7 +152,9 @@ fn an_agent_run_knows_its_projects() {
         .thread_id;
     let run = core.start_run(&me(), &agent.id, &thread).unwrap().unwrap();
     assert!(
-        run.argv
-            .contains(&"You work on Billing, Platform.".to_owned())
+        run.env
+            .iter()
+            .any(|(name, value)| name == "MORGAN_INSTRUCTIONS"
+                && value == "You work on Billing, Platform.")
     );
 }

@@ -90,6 +90,13 @@
 .agent-hash { display: flex; align-items: center; gap: 6px; }
 .agent-hash input { flex: 1; }
 .agent-advanced summary { font-size: 13px; color: var(--fg-muted); cursor: pointer; margin-bottom: 12px; }
+.agent-advanced[open] { display: flex; flex-direction: column; gap: 14px; }
+.agent-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.agent-presets .btn[aria-pressed="true"] { border-color: var(--fg); }
+.agent-presets .mail-cap:last-child { flex-basis: 100%; }
+.agent-input select { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13.5px; background: var(--surface); width: max-content; }
+.agent-vars { display: flex; flex-wrap: wrap; gap: 4px; }
+.agent-vars code { font-family: var(--mono); font-size: 11.5px; padding: 1px 6px; border-radius: 6px; background: var(--hover); }
 
 /* The menu's Inbox and agents */
 .label-row { display: flex; align-items: center; padding-right: 4px; padding-top: 8px; padding-bottom: 0; }

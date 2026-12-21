@@ -37,7 +37,7 @@ fn a_schema_1_database_is_brought_up_to_date() {
     let version: i64 = connection
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 5);
+    assert_eq!(version, 6);
     let diagram_column: i64 = connection
         .query_row(
             "SELECT count(*) FROM pragma_table_xinfo('records') WHERE name = 'diagram_id'",
@@ -195,5 +195,47 @@ fn leftovers_are_gone(path: &std::path::Path) {
     assert!(
         archived.is_some(),
         "a card's addenda went into its description"
+    );
+}
+
+/// Two agents of schema 5: one with the default command, one set by hand to a path.
+const AGENTS_5: &str = r##"
+INSERT INTO records (workspace, kind, id, board_id, data, created) VALUES
+  ('main', 'agent', 'a1', 'a1', '{"id":"a1","address":"morgan://agent/a1","name":"Triage agent","mailbox":"sup-triage","repositories":[],"model":null,"instructions":"","template":"","command":"claude","session":null,"createdAt":1,"archivedAt":null}', 1),
+  ('main', 'agent', 'a2', 'a2', '{"id":"a2","address":"morgan://agent/a2","name":"Worker","mailbox":"sup-worker","repositories":[],"model":null,"instructions":"","template":"","command":"agent -p \"$MORGAN_PROMPT\"","session":null,"createdAt":1,"archivedAt":null}', 2);
+PRAGMA user_version = 5;"##;
+
+#[test]
+fn schema_6_turns_old_commands_into_templates_that_run_as_before() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("morgan.db");
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    connection
+        .execute_batch(include_str!("../src/schema.sql"))
+        .unwrap();
+    connection.execute_batch(AGENTS_5).unwrap();
+    drop(connection);
+
+    SqliteStore::open(&path).unwrap();
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    let command = |id: &str| -> String {
+        connection
+            .query_row(
+                "SELECT json_extract(data, '$.command') FROM records WHERE id = ?1",
+                [id],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    assert_eq!(
+        command("a1"),
+        "claude -p \"$MORGAN_PROMPT\" --output-format json {% if model %}--model \"$MORGAN_MODEL\"{% endif %} \
+         {% if session %}--resume \"$MORGAN_SESSION\"{% else %}--append-system-prompt \"$MORGAN_INSTRUCTIONS\"{% endif %} \
+         {% for n in more_repos %}--add-dir \"$MORGAN_REPO_{{ n }}\" {% endfor %}"
+    );
+    assert_eq!(
+        command("a2"),
+        "agent -p \"$MORGAN_PROMPT\"",
+        "a template stays as it is"
     );
 }

@@ -56,7 +56,11 @@ One SQLite file per workspace, created by one initial migration. Locally there i
   (the `#name` without `#`: lowercase letters, digits and hyphens, at most 40, unique among live agents),
   `repositories` (folders; it runs in the first, the others go as `--add-dir`), `model` (optional),
   `instructions` and `template` (minijinja; `name`, `mailbox`, `repos`, `project`, `subject`, `messages`, `note`),
-  `command` (`claude` unless changed), `session` (the one the next run resumes; none starts a new one),
+  `command` (the command line a run hands to the login shell, a minijinja template: `{% if session %}`,
+  `{% if model %}` and `{% for n in more_repos %}` choose flags; values come from `$MORGAN_*` variables;
+  Claude Code unless changed), `output` (`format` `json`, `lines` or `text`, and the dotted paths of the
+  `answer`, the `session` and a `failed` flag; Claude Code's `result`, `session_id`, `is_error` unless
+  changed), `session` (the one the next run resumes; none starts a new one),
   `created_at`, `archived_at`. Its `board_id` is its own id. Only the person creates, changes or removes one.
 - **Thread** (thread): `agent_id`, `subject` (1 to 200), `forwarded_from` (the thread it carries along),
   `created_at`, `resolved_at` (none while open; a new message opens it again), `seen` (the last message a
@@ -84,7 +88,7 @@ Ids are UUIDv7. Every item has an address `morgan://<kind>/<id>` with kind `boar
 
 | Table | Columns | Notes |
 | --- | --- | --- |
-| `records` | `workspace`, `kind`, `id`, `board_id`, `data` (JSON), `created`, `diagram_id` (generated from `data`) | Current state of every board, note, task, line, diagram, addendum, agent, thread, message and project (`kind`); a projection of `ops`. Schema version 3 adds `diagram_id` and its index; version 5 turns the cards of taskboards into tasks and their columns into statuses |
+| `records` | `workspace`, `kind`, `id`, `board_id`, `data` (JSON), `created`, `diagram_id` (generated from `data`) | Current state of every board, note, task, line, diagram, addendum, agent, thread, message and project (`kind`); a projection of `ops`. Schema version 3 adds `diagram_id` and its index; version 5 turns the cards of taskboards into tasks and their columns into statuses; version 6 turns agents' commands into templates |
 | `ops` | `seq`, `change_id`, `workspace`, `kind`, `id`, `board_id`, `field`, `prev` (JSON), `value` (JSON), `at` | Append-only log; `field` empty means the record was created |
 | `changes` | `id`, `workspace`, `author` (JSON), `connection`, `started_at`, `reverts` | |
 | `recents` | `workspace`, `id`, `opened_at` | Boards by last opened; ⌘K recents later |

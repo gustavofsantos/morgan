@@ -2,8 +2,7 @@
 //! core builds the call and records the answer; the daemon spawns the process between the two. A run
 //! shows in the app as a work on the agent's mailbox while it lasts.
 
-use morgan_protocol::{Agent, Author, Message, Thread, Work, Written};
-use serde_json::Value;
+use morgan_protocol::{Agent, AgentOutput, Author, Message, Thread, Work, Written};
 
 use crate::agents::{agent_ref, live_agent};
 use crate::items::to_value;
@@ -12,13 +11,19 @@ use crate::rights::Right;
 use crate::writer::{Writer, finish};
 use crate::{Core, CoreError, Ctx};
 
-/// What the daemon runs: the program and its arguments, in the agent's first repository.
+/// What the daemon runs: a command line for the person's login shell, the `MORGAN_*` variables it
+/// reads its values from, in the agent's first repository.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RunInput {
     pub agent: String,
     pub thread: String,
-    pub argv: Vec<String>,
+    /// The agent's command with its template rendered and its lines joined.
+    pub command: String,
+    /// `MORGAN_PROMPT`, `MORGAN_SESSION`, … The daemon adds `MORGAN_PROMPT_FILE`.
+    pub env: Vec<(String, String)>,
     pub dir: Option<String>,
+    /// How to read what the command prints.
+    pub output: AgentOutput,
     /// The last message the run carries.
     pub seen: String,
 }
@@ -77,11 +82,19 @@ impl Core {
             note: note.unwrap_or_default(),
             project,
         };
+        let call = crate::run_command::Call {
+            agent: &agent,
+            thread: &found.thread,
+            prompt: render(&agent.template, &vars)?,
+            instructions: render(&agent.instructions, &vars)?,
+        };
         let input = RunInput {
             agent: agent.id.clone(),
             thread: found.thread.id.clone(),
-            argv: argv(&agent, &vars)?,
+            command: call.command()?,
+            env: call.env(),
             dir: agent.repositories.first().cloned(),
+            output: agent.output.clone(),
             seen: last,
         };
         self.begin_work(ctx, &agent, &found.thread.id);
@@ -236,7 +249,8 @@ pub(crate) fn check(agent: &Agent) -> Result<(), CoreError> {
         project: String::new(),
     };
     render(&agent.instructions, &vars)?;
-    render(&agent.template, &vars).map(drop)
+    render(&agent.template, &vars)?;
+    crate::run_command::check(agent)
 }
 
 fn render(template: &str, vars: &Vars<'_>) -> Result<String, CoreError> {
@@ -255,81 +269,4 @@ fn render(template: &str, vars: &Vars<'_>) -> Result<String, CoreError> {
             "O modelo ou as instruções do agente têm um erro: {error}"
         ))
     })
-}
-
-/// `claude -p <prompt> --output-format json`, resuming the agent's session, or starting one with its
-/// instructions.
-fn argv(agent: &Agent, vars: &Vars<'_>) -> Result<Vec<String>, CoreError> {
-    let mut argv: Vec<String> = agent
-        .command
-        .split_whitespace()
-        .map(str::to_owned)
-        .collect();
-    argv.extend(["-p".into(), render(&agent.template, vars)?]);
-    argv.extend(["--output-format".into(), "json".into()]);
-    match &agent.session {
-        Some(session) => argv.extend(["--resume".into(), session.clone()]),
-        None => argv.extend([
-            "--append-system-prompt".into(),
-            render(&agent.instructions, vars)?,
-        ]),
-    }
-    if let Some(model) = &agent.model {
-        argv.extend(["--model".into(), model.clone()]);
-    }
-    for repo in agent.repositories.iter().skip(1) {
-        argv.extend(["--add-dir".into(), repo.clone()]);
-    }
-    Ok(argv)
-}
-
-/// Reads what `claude -p --output-format json` printed. `failed` is `None` when the command ended
-/// well, or how it ended otherwise ("exit code 1"; empty when it never ran). A run that failed, or
-/// printed something else, answers with what went wrong, so the person sees it in the thread.
-pub fn parse_reply(failed: Option<&str>, stdout: &str, stderr: &str) -> Reply {
-    let parsed: Option<Value> = serde_json::from_str(stdout.trim()).ok();
-    let text = parsed
-        .as_ref()
-        .and_then(|value| value.get("result"))
-        .and_then(Value::as_str);
-    let session = parsed
-        .as_ref()
-        .and_then(|value| value.get("session_id"))
-        .and_then(Value::as_str)
-        .map(str::to_owned);
-    match text {
-        Some(text) if failed.is_none() => Reply {
-            text: text.to_owned(),
-            session,
-            failed: false,
-        },
-        _ => Reply {
-            text: failure(failed.unwrap_or(""), stdout, stderr),
-            session: None,
-            failed: true,
-        },
-    }
-}
-
-fn failure(how: &str, stdout: &str, stderr: &str) -> String {
-    let head = if how.is_empty() {
-        "The run failed".to_owned()
-    } else {
-        format!("The run failed ({how})")
-    };
-    let Some(said) = [stderr.trim(), stdout.trim()]
-        .into_iter()
-        .find(|text| !text.is_empty())
-    else {
-        return format!("{head} and printed nothing.");
-    };
-    let tail: String = said
-        .chars()
-        .rev()
-        .take(1_500)
-        .collect::<Vec<_>>()
-        .into_iter()
-        .rev()
-        .collect();
-    format!("{head}:\n\n```\n{tail}\n```")
 }

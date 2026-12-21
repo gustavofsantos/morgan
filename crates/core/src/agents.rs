@@ -7,8 +7,12 @@ use crate::items::{all, get, to_value};
 use crate::writer::{Writer, finish};
 use crate::{Core, CoreError, Ctx, RecordKind, RecordRef, Tx};
 
-/// The program an agent runs unless its settings say otherwise.
-pub const DEFAULT_COMMAND: &str = "claude";
+/// The command an agent runs unless its settings say otherwise: Claude Code, resuming the agent's
+/// session or starting one with its instructions.
+pub const DEFAULT_COMMAND: &str = "claude -p \"$MORGAN_PROMPT\" --output-format json
+{% if model %}--model \"$MORGAN_MODEL\"{% endif %}
+{% if session %}--resume \"$MORGAN_SESSION\"{% else %}--append-system-prompt \"$MORGAN_INSTRUCTIONS\"{% endif %}
+{% for n in more_repos %}--add-dir \"$MORGAN_REPO_{{ n }}\" {% endfor %}";
 
 /// What the agent is told once, when its session starts.
 pub const DEFAULT_INSTRUCTIONS: &str = "You are {{ name }}, the agent of the mailbox #{{ mailbox }} in Morgan. \
@@ -60,6 +64,7 @@ impl Core {
                 .command
                 .and_then(non_empty)
                 .unwrap_or_else(|| DEFAULT_COMMAND.to_owned()),
+            output: init.output.unwrap_or_default(),
             session: None,
             created_at: at,
             archived_at: None,
@@ -141,6 +146,9 @@ fn patched(mut agent: Agent, patch: AgentPatch) -> Result<Agent, CoreError> {
     }
     if let Some(command) = patch.command {
         agent.command = non_empty(command).unwrap_or_else(|| DEFAULT_COMMAND.to_owned());
+    }
+    if let Some(output) = patch.output {
+        agent.output = output;
     }
     if let Some(session) = patch.session {
         agent.session = session.and_then(non_empty);

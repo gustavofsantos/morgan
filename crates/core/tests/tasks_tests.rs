@@ -228,7 +228,12 @@ fn giving_a_task_to_an_agent_sends_it_to_its_mailbox() {
 
     let run = core.start_run(&me(), &a.id, &thread).unwrap().unwrap();
     assert_eq!(reread(&mut core, &t.id).run, Some(RunState::Working));
-    let reply = morgan_core::parse_reply(None, r#"{"result":"Two codes are missing"}"#, "");
+    let reply = morgan_core::parse_reply(
+        &Default::default(),
+        None,
+        r#"{"result":"Two codes are missing"}"#,
+        "",
+    );
     core.finish_run(&me(), &run, reply).unwrap();
     assert_eq!(reread(&mut core, &t.id).run, Some(RunState::NeedsYou));
 
@@ -258,7 +263,12 @@ fn giving_a_task_to_an_agent_sends_it_to_its_mailbox() {
 
     // A failed run shows until the next one reads the thread again.
     let run = core.start_run(&me(), &a.id, &thread).unwrap().unwrap();
-    let failed = morgan_core::parse_reply(Some("exit code 1"), "", "not logged in");
+    let failed = morgan_core::parse_reply(
+        &Default::default(),
+        Some("exit code 1"),
+        "",
+        "not logged in",
+    );
     core.finish_run(&me(), &run, failed).unwrap();
     assert_eq!(reread(&mut core, &t.id).run, Some(RunState::Failed));
 
@@ -271,7 +281,12 @@ fn giving_a_task_to_an_agent_sends_it_to_its_mailbox() {
     core.add_status(&me(), &tasks, review).unwrap();
     core.move_task(&me(), &t.id, "in-review", None).unwrap();
     let run = core.start_run(&me(), &a.id, &thread).unwrap().unwrap();
-    let worked = morgan_core::parse_reply(None, r#"{"result":"Done, please check"}"#, "");
+    let worked = morgan_core::parse_reply(
+        &Default::default(),
+        None,
+        r#"{"result":"Done, please check"}"#,
+        "",
+    );
     core.finish_run(&me(), &run, worked).unwrap();
     assert_eq!(reread(&mut core, &t.id).run, Some(RunState::Review));
     core.move_task(&me(), &t.id, "done", None).unwrap();

@@ -1,7 +1,7 @@
 mod support;
 
 use morgan_core::{Core, CoreError, Ctx, Post};
-use morgan_protocol::{Agent, AgentInit, AgentPatch, Author, Command, Layout};
+use morgan_protocol::{Agent, AgentInit, AgentOutput, AgentPatch, Author, Command, Layout};
 use support::{claude, core, me};
 
 fn agent(core: &mut Core, name: &str, mailbox: &str) -> Agent {
@@ -16,6 +16,19 @@ fn agent(core: &mut Core, name: &str, mailbox: &str) -> Agent {
     )
     .unwrap()
     .value
+}
+
+/// A variable a run's command reads.
+fn var<'a>(run: &'a morgan_core::RunInput, name: &str) -> &'a str {
+    run.env
+        .iter()
+        .find(|(found, _)| found == name)
+        .map_or_else(|| panic!("no {name}"), |(_, value)| value.as_str())
+}
+
+/// Reads what Claude Code printed.
+fn parse(failed: Option<&str>, stdout: &str, stderr: &str) -> morgan_core::Reply {
+    morgan_core::parse_reply(&AgentOutput::default(), failed, stdout, stderr)
 }
 
 fn post(core: &mut Core, ctx: &Ctx, to: &str, thread: Option<&str>, body: &str) -> String {
@@ -39,7 +52,8 @@ fn agents_have_unique_mailboxes_and_only_the_person_manages_them() {
     let (mut core, events) = core();
     let first = agent(&mut core, "Agent A", "#billing-api");
     assert_eq!(first.mailbox, "billing-api");
-    assert_eq!(first.command, "claude");
+    assert_eq!(first.command, morgan_core::DEFAULT_COMMAND);
+    assert_eq!(first.output, AgentOutput::default());
     assert!(first.address.starts_with("morgan://agent/"));
     assert_eq!(events.take()[0].mailboxes, std::slice::from_ref(&first.id));
     let taken = core.create_agent(
@@ -204,7 +218,7 @@ fn a_forward_carries_the_thread_and_the_note() {
         .start_run(&me(), &b.id, &forwarded.id)
         .unwrap()
         .unwrap();
-    let prompt = &run.argv[2];
+    let prompt = var(&run, "MORGAN_PROMPT");
     assert!(prompt.contains("Forwarded from #billing-api"), "{prompt}");
     assert!(
         prompt.contains("Forwarding note: Can you look at the gateway side?"),
@@ -218,14 +232,23 @@ fn a_run_starts_a_session_with_the_instructions() {
     let a = agent(&mut core, "Agent A", "billing-api");
     let thread = post(&mut core, &me(), "billing-api", None, "Check the refund");
     let run = core.start_run(&me(), &a.id, &thread).unwrap().unwrap();
-    assert_eq!(run.argv[..2], ["claude", "-p"]);
-    assert!(run.argv[2].contains("Subject: Refund flow"));
-    assert!(run.argv[2].contains("From the person:\nCheck the refund"));
-    assert!(run.argv.contains(&"--append-system-prompt".to_owned()));
-    assert!(
-        run.argv
-            .windows(2)
-            .any(|w| w == ["--add-dir", "/src/shared"])
+    assert_eq!(
+        run.command,
+        "claude -p \"$MORGAN_PROMPT\" --output-format json --append-system-prompt \
+         \"$MORGAN_INSTRUCTIONS\" --add-dir \"$MORGAN_REPO_2\""
+    );
+    let prompt = var(&run, "MORGAN_PROMPT");
+    assert!(prompt.contains("Subject: Refund flow"));
+    assert!(prompt.contains("From the person:\nCheck the refund"));
+    assert!(var(&run, "MORGAN_INSTRUCTIONS").contains("#billing-api"));
+    assert!(var(&run, "MORGAN_PROMPT_FULL").starts_with(var(&run, "MORGAN_INSTRUCTIONS")));
+    assert_eq!(var(&run, "MORGAN_SESSION"), "");
+    assert_eq!(var(&run, "MORGAN_REPO_2"), "/src/shared");
+    assert_eq!(var(&run, "MORGAN_REPOS"), "/src/billing:/src/shared");
+    assert_eq!(var(&run, "MORGAN_MAILBOX"), "billing-api");
+    assert_eq!(
+        var(&run, "MORGAN_THREAD"),
+        format!("morgan://thread/{thread}")
     );
     assert_eq!(run.dir.as_deref(), Some("/src/billing"));
     let works = events.works();
@@ -240,7 +263,7 @@ fn a_run_resumes_the_session_and_posts_the_answer() {
     let thread = post(&mut core, &me(), "billing-api", None, "Check the refund");
     let run = core.start_run(&me(), &a.id, &thread).unwrap().unwrap();
     post(&mut core, &me(), &a.id, Some(&thread), "Also the invoice");
-    let reply = morgan_core::parse_reply(None, r#"{"result":"Fixed","session_id":"s-1"}"#, "");
+    let reply = parse(None, r#"{"result":"Fixed","session_id":"s-1"}"#, "");
     let written = core.finish_run(&me(), &run, reply).unwrap().value;
     assert_eq!(
         written.author,
@@ -254,25 +277,37 @@ fn a_run_resumes_the_session_and_posts_the_answer() {
         Some("s-1")
     );
     let next = core.start_run(&me(), &a.id, &thread).unwrap().unwrap();
-    assert!(next.argv.windows(2).any(|w| w == ["--resume", "s-1"]));
-    assert!(next.argv[2].contains("Also the invoice"));
-    assert!(!next.argv[2].contains("Check the refund"));
-    let reply = morgan_core::parse_reply(None, r#"{"result":"Done too"}"#, "");
+    assert!(next.command.contains("--resume \"$MORGAN_SESSION\""));
+    assert!(!next.command.contains("--append-system-prompt"));
+    assert_eq!(var(&next, "MORGAN_SESSION"), "s-1");
+    assert_eq!(
+        var(&next, "MORGAN_PROMPT_FULL"),
+        var(&next, "MORGAN_PROMPT")
+    );
+    assert!(var(&next, "MORGAN_PROMPT").contains("Also the invoice"));
+    assert!(!var(&next, "MORGAN_PROMPT").contains("Check the refund"));
+    let reply = parse(None, r#"{"result":"Done too"}"#, "");
     core.finish_run(&me(), &next, reply).unwrap();
     assert!(core.start_run(&me(), &a.id, &thread).unwrap().is_none());
 }
 
 #[test]
 fn a_failed_run_says_why_in_the_thread() {
-    let failed = morgan_core::parse_reply(Some("exit code 1"), "", "error: not logged in");
+    let failed = parse(Some("exit code 1"), "", "error: not logged in");
     assert!(failed.text.starts_with("The run failed (exit code 1):"));
     assert!(failed.text.contains("not logged in"));
-    let unstarted = morgan_core::parse_reply(Some(""), "", "could not start `claude`");
+    let unstarted = parse(Some(""), "", "could not start `claude`");
     assert!(unstarted.text.starts_with("The run failed:"));
-    let garbage = morgan_core::parse_reply(None, "not json", "");
+    let garbage = parse(None, "not json", "");
     assert!(garbage.text.contains("not json"));
     assert!(garbage.session.is_none());
-    let empty = morgan_core::parse_reply(Some("exit code 1"), "", "");
+    let said_failed = parse(
+        None,
+        r#"{"result":"Credit balance too low","is_error":true}"#,
+        "",
+    );
+    assert!(said_failed.failed);
+    let empty = parse(Some("exit code 1"), "", "");
     assert_eq!(
         empty.text,
         "The run failed (exit code 1) and printed nothing."
@@ -285,20 +320,16 @@ fn a_failed_run_leaves_the_messages_for_the_next_one() {
     let a = agent(&mut core, "Agent A", "billing-api");
     let thread = post(&mut core, &me(), "billing-api", None, "Check the refund");
     let first = core.start_run(&me(), &a.id, &thread).unwrap().unwrap();
-    let failed = morgan_core::parse_reply(Some("exit code 1"), "", "not logged in");
+    let failed = parse(Some("exit code 1"), "", "not logged in");
     core.finish_run(&me(), &first, failed).unwrap();
     post(&mut core, &me(), &a.id, Some(&thread), "Try again");
     let second = core.start_run(&me(), &a.id, &thread).unwrap().unwrap();
-    assert!(second.argv[2].contains("Check the refund"));
-    assert!(second.argv[2].contains("Try again"));
-    assert!(!second.argv[2].contains("not logged in"));
-    assert!(
-        second
-            .argv
-            .iter()
-            .any(|arg| arg == "--append-system-prompt")
-    );
-    let worked = morgan_core::parse_reply(None, r#"{"result":"Done","session_id":"s-1"}"#, "");
+    let prompt = var(&second, "MORGAN_PROMPT");
+    assert!(prompt.contains("Check the refund"));
+    assert!(prompt.contains("Try again"));
+    assert!(!prompt.contains("not logged in"));
+    assert!(second.command.contains("--append-system-prompt"));
+    let worked = parse(None, r#"{"result":"Done","session_id":"s-1"}"#, "");
     core.finish_run(&me(), &second, worked).unwrap();
     assert!(core.start_run(&me(), &a.id, &thread).unwrap().is_none());
 }

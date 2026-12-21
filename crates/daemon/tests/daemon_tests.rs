@@ -241,16 +241,20 @@ fn options_read_the_idle_time() {
     assert!(options.idle >= Duration::from_secs(1));
 }
 
-/// A stand-in for `claude -p`: notes its arguments, takes its time, and answers in its JSON.
+/// A stand-in for `claude -p`: notes its arguments and the prompt file, takes its time, and answers
+/// in its JSON. The command is a template, as the agent's settings keep it.
 fn fake_agent(dir: &Path) -> String {
     let script = dir.join("fake-claude");
     let body = format!(
-        "#!/bin/sh\necho \"$@\" | tr '\\n' ' ' >> {calls}\necho >> {calls}\nsleep 0.4\necho '{{\"result\":\"On it.\",\"session_id\":\"s-42\"}}'\n",
+        "#!/bin/sh\necho \"$@\" | tr '\\n' ' ' >> {calls}\ncat \"$MORGAN_PROMPT_FILE\" | tr '\\n' ' ' >> {calls}\necho \" key=$MORGAN_KEY\" >> {calls}\nsleep 0.4\necho '{{\"result\":\"On it.\",\"session_id\":\"s-42\"}}'\n",
         calls = dir.join("calls.txt").display()
     );
     std::fs::write(&script, body).unwrap();
     std::fs::set_permissions(&script, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-    script.display().to_string()
+    format!(
+        "{} -p \"$MORGAN_PROMPT\"\n{{% if session %}}--resume \"$MORGAN_SESSION\"{{% else %}}--append-system-prompt \"$MORGAN_INSTRUCTIONS\"{{% endif %}}",
+        script.display()
+    )
 }
 
 async fn wait_for_messages(app: &mut Client, id: &mut u64, count: u64) -> Value {
@@ -325,8 +329,10 @@ async fn a_command_that_does_not_start_answers_in_the_thread() {
     let mut id = 2;
     let summary = wait_for_messages(&mut app, &mut id, 2).await;
     let body = summary["last"]["body"].as_str().unwrap();
-    assert!(body.contains("could not start `/nowhere/claude`"), "{body}");
+    assert!(body.starts_with("The run failed (exit code 127)"), "{body}");
+    assert!(body.contains("/nowhere/claude"), "{body}");
     assert!(body.contains("Advanced"), "{body}");
+    assert!(!body.contains("job control"), "{body}");
     drop(app);
     daemon.await.unwrap().unwrap();
 }

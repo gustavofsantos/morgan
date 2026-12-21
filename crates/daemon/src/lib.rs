@@ -3,7 +3,7 @@
 
 mod connection;
 mod runner;
-mod shell_path;
+mod shell;
 mod version;
 
 use std::io;

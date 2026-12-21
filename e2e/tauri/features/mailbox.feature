@@ -1,6 +1,7 @@
 # language: pt
 Funcionalidade: Mailbox e agentes
-  Cada agente tem uma caixa. Uma mensagem para a caixa roda o agente uma vez (claude -p);
+  Cada agente tem uma caixa. Uma mensagem para a caixa roda o comando do agente uma vez (claude -p,
+  ou outra CLI), no shell de login da pessoa;
   a resposta volta na conversa, e a próxima mensagem continua a mesma sessão.
   Nos cenários, o comando do agente é um script que responde sempre a mesma coisa.
 
@@ -8,7 +9,7 @@ Funcionalidade: Mailbox e agentes
     Quando eu clico em "New agent"
     E eu preencho "Name" com "Faturamento"
     E eu preencho "Mailbox" com "faturamento-1"
-    E eu clico em "Advanced: the command"
+    E eu clico em "Advanced: process command and session"
     E eu uso como comando um agente que responde "Pronto."
     E eu tiro o print "novo agente"
     E eu clico em "Create"

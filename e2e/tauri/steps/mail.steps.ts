@@ -27,7 +27,7 @@ async function makeAgent(name: string, mailbox: string, reply: string) {
   await click('New agent')
   await fill('Name', name)
   await fill('Mailbox', mailbox)
-  await click('Advanced: the command')
+  await click('Advanced: process command and session')
   await fill('Command', fakeAgent(mailbox, reply))
   await click('Create')
   await $(`//nav[@aria-label='Menu']//button[normalize-space()=${JSON.stringify(mailbox)}]`).waitForDisplayed()

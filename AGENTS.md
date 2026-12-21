@@ -20,11 +20,15 @@ MCP client. Hold to these when you change anything:
   without changing the note. It is its own record, not a note. An agent removes only the addenda it added itself; anyone
   else's is refused with `not_author`.
 - **Mailboxes, one run per message:** an agent Morgan runs has a mailbox (`#name`). Each message that
-  the agent did not write wakes it: the daemon runs its command once (`claude -p … --resume <session>`,
-  or `--append-system-prompt` with its instructions when it has no session yet) and posts what it
-  printed as the agent's reply. One run at a time per mailbox, in the order messages came. No process
-  stays up between messages, nothing reads a stream on stdin. Tests never run the real `claude`: they
-  set the agent's command to a fake script.
+  the agent did not write wakes it: the daemon runs its command once in the person's login shell
+  (`$SHELL -l -i -c`, pipes, no terminal) and posts what it printed as the agent's reply. The command is
+  any CLI the person sets (Claude Code, Cursor CLI, opencode…), a template whose `{% if session %}` and
+  `{% if model %}` only choose flags; every value (the message, the session, the instructions) reaches it
+  as a `$MORGAN_*` variable, never as command text. One run at a time per mailbox, in the order messages
+  came. No process stays up between messages, nothing reads a stream on stdin. Tests never run the real
+  `claude`: they set the agent's command to a fake script.
+- **Programs write as MCP clients:** `morgan send`, `morgan threads` and the other commands for programs
+  call the MCP tools over the socket under `--from`'s name; a CLI command never gets a path of its own.
 - **Transparent and reversible:** every write is a **change** (mudança) with an author (you, or the
   MCP client's name). The app shows what an agent changed, and Undo or Revert takes it back.
 - **Local-only:** data never leaves the computer through Morgan. No network calls from the app or the

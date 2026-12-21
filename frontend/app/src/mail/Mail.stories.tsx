@@ -65,3 +65,16 @@ export const AgentSettings: Story = {
     await expect(await canvas.findByRole('form', { name: 'Agent A settings' })).toBeVisible()
   },
 }
+
+/** The agent's process (9.5): a command for any CLI, from a preset, run in the login shell. */
+export const AgentCommand: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: /billing-api/ }))
+    await userEvent.click(await canvas.findByRole('button', { name: 'Agent settings' }))
+    await userEvent.click(await canvas.findByText('Advanced: process command and session'))
+    await userEvent.click(await canvas.findByRole('button', { name: 'Cursor CLI' }))
+    const command = await canvas.findByRole<HTMLTextAreaElement>('textbox', { name: 'Command' })
+    await expect(command.value.startsWith('agent -p')).toBe(true)
+  },
+}

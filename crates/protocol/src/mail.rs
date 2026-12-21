@@ -26,14 +26,58 @@ pub struct Agent {
     /// What the agent reads for each new message, a template with `subject`, `messages`, `note`,
     /// `mailbox` and `repos`.
     pub template: String,
-    /// The program to run and its first arguments, `claude` unless changed.
+    /// The command line a run hands to the person's login shell (`$SHELL -l -i -c`): a template whose
+    /// `{% if session %}`, `{% if model %}` and `{% for n in more_repos %}` only choose which flags
+    /// appear. Values never go into its text: the shell expands them from `$MORGAN_*` variables.
     pub command: String,
+    /// How to read what the command printed.
+    #[serde(default)]
+    pub output: AgentOutput,
     /// The session the next run resumes; `None` starts a new one.
     pub session: Option<String>,
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub created_at: Millis,
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub archived_at: Option<Millis>,
+}
+
+/// How a run's output is read: the format, and where the answer, the session and a failure are.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct AgentOutput {
+    pub format: OutputFormat,
+    /// The dotted path of the answer in the JSON (`result`, `part.text`); unused for text.
+    pub answer: String,
+    /// The dotted path of the session id to resume; empty when the command keeps none.
+    pub session: String,
+    /// The dotted path of a value that, when true, means the run failed; empty for none.
+    pub failed: String,
+}
+
+impl Default for AgentOutput {
+    /// What `claude -p --output-format json` prints.
+    fn default() -> Self {
+        Self {
+            format: OutputFormat::Json,
+            answer: "result".into(),
+            session: "session_id".into(),
+            failed: "is_error".into(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "lowercase")]
+pub enum OutputFormat {
+    /// One JSON object.
+    #[default]
+    Json,
+    /// One JSON object a line; the last line that has the answer counts.
+    Lines,
+    /// Plain text: all of it is the answer.
+    Text,
 }
 
 /// A new agent's fields. Missing ones get defaults.
@@ -49,6 +93,7 @@ pub struct AgentInit {
     pub instructions: Option<String>,
     pub template: Option<String>,
     pub command: Option<String>,
+    pub output: Option<AgentOutput>,
 }
 
 /// The fields of an agent to change; absent fields stay.
@@ -69,6 +114,7 @@ pub struct AgentPatch {
     pub instructions: Option<String>,
     pub template: Option<String>,
     pub command: Option<String>,
+    pub output: Option<AgentOutput>,
     /// Absent keeps the session, `null` forgets it: the next run starts a new one.
     #[serde(
         deserialize_with = "double_option",

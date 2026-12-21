@@ -8,9 +8,9 @@ use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 use serde_json::Value;
 
 const SCHEMA: &str = include_str!("schema.sql");
-const SCHEMA_VERSION: i64 = 5;
+const SCHEMA_VERSION: i64 = 6;
 /// What brings a database of each older version to the next.
-const MIGRATIONS: [&str; 4] = [
+const MIGRATIONS: [&str; 5] = [
     "ALTER TABLE changes ADD COLUMN work TEXT;",
     "ALTER TABLE records ADD COLUMN diagram_id TEXT GENERATED ALWAYS AS (json_extract(data, '$.diagram')) VIRTUAL;
      CREATE INDEX records_by_diagram ON records (workspace, kind, diagram_id, created);",
@@ -112,6 +112,14 @@ const MIGRATIONS: [&str; 4] = [
        WHERE kind = 'board' AND json_extract(data, '$.layout') = 'whiteboard';
      DROP TABLE cards;
      DROP TABLE card_text;",
+    // An agent's command becomes a template for the person's login shell, its values in $MORGAN_*
+    // variables: a command saved as a program and its first arguments gets the flags Morgan used to
+    // add itself, so it runs as before.
+    r#"UPDATE records SET data = json_set(data, '$.command', trim(json_extract(data, '$.command'))
+         || ' -p "$MORGAN_PROMPT" --output-format json {% if model %}--model "$MORGAN_MODEL"{% endif %} '
+         || '{% if session %}--resume "$MORGAN_SESSION"{% else %}--append-system-prompt "$MORGAN_INSTRUCTIONS"{% endif %} '
+         || '{% for n in more_repos %}--add-dir "$MORGAN_REPO_{{ n }}" {% endfor %}')
+       WHERE kind = 'agent' AND instr(json_extract(data, '$.command'), '$MORGAN_') = 0;"#,
 ];
 
 pub struct SqliteStore {

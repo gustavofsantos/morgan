@@ -1,5 +1,5 @@
 //! Runs the agents: every message for a mailbox wakes its agent, which answers with one call of its
-//! command (`claude -p --resume <session>`). Each mailbox runs one call at a time, in the order the
+//! command (`claude -p --resume <session>`, or any CLI the person set), in their login shell. Each mailbox runs one call at a time, in the order the
 //! messages came; mailboxes run side by side. No process waits between calls.
 
 use std::collections::HashMap;
@@ -10,9 +10,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use morgan_core::{Ctx, Reply, RunInput, parse_reply};
+use morgan_protocol::AgentOutput;
 use tokio::sync::mpsc;
 
-use crate::{Shared, shell_path};
+use crate::{Shared, shell};
 
 /// A message for `agent` in `thread`.
 pub(crate) type Wake = (String, String);
@@ -63,15 +64,21 @@ async fn answer(agent: &str, thread: &str, shared: &Shared) {
 }
 
 async fn call(input: &RunInput) -> Reply {
-    let Some((program, args)) = input.argv.split_first() else {
-        return failed("the agent has no command");
+    // The message can be long: a file keeps it for commands that read one.
+    let prompt = match prompt_file(input) {
+        Ok(file) => file,
+        Err(error) => {
+            return failed(
+                &input.output,
+                &format!("could not write the prompt: {error}"),
+            );
+        }
     };
-    let path = shell_path::search_path().await;
-    let found = shell_path::find(program, path);
-    let mut command = tokio::process::Command::new(found.as_deref().unwrap_or(program.as_ref()));
+    let shell = shell::login_shell();
+    let mut command = shell::command(&shell, &input.command);
     command
-        .args(args)
-        .env("PATH", path)
+        .envs(input.env.iter().map(|(name, value)| (name, value)))
+        .env("MORGAN_PROMPT_FILE", prompt.path())
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -80,14 +87,35 @@ async fn call(input: &RunInput) -> Reply {
         command.current_dir(dir);
     }
     match tokio::time::timeout(timeout(), command.output()).await {
-        Ok(Ok(output)) => parse_reply(
-            ended(output.status).as_deref(),
-            &String::from_utf8_lossy(&output.stdout),
-            &String::from_utf8_lossy(&output.stderr),
-        ),
-        Ok(Err(error)) => failed(&shell_path::start_error(program, &error)),
-        Err(_) => failed("the run took too long and was stopped"),
+        Ok(Ok(output)) => {
+            let mut stderr = shell::quiet(&String::from_utf8_lossy(&output.stderr));
+            if let Some(hint) = shell::not_found_hint(output.status.code()) {
+                stderr = format!("{stderr}\n{hint}");
+            }
+            parse_reply(
+                &input.output,
+                ended(output.status).as_deref(),
+                &String::from_utf8_lossy(&output.stdout),
+                &stderr,
+            )
+        }
+        Ok(Err(error)) => failed(&input.output, &shell::start_error(&shell, &error)),
+        Err(_) => failed(&input.output, "the run took too long and was stopped"),
     }
+}
+
+fn prompt_file(input: &RunInput) -> std::io::Result<tempfile::NamedTempFile> {
+    let prompt = input
+        .env
+        .iter()
+        .find(|(name, _)| name == "MORGAN_PROMPT")
+        .map_or("", |(_, value)| value.as_str());
+    let mut file = tempfile::Builder::new()
+        .prefix("morgan-prompt-")
+        .suffix(".md")
+        .tempfile()?;
+    std::io::Write::write_all(&mut file, prompt.as_bytes())?;
+    Ok(file)
 }
 
 /// How a command that didn't end well ended: its exit code, or the signal that stopped it.
@@ -102,8 +130,8 @@ fn ended(status: ExitStatus) -> Option<String> {
     })
 }
 
-fn failed(why: &str) -> Reply {
-    parse_reply(Some(""), "", why)
+fn failed(output: &AgentOutput, why: &str) -> Reply {
+    parse_reply(output, Some(""), "", why)
 }
 
 /// How long one run may take: `MORGAN_RUN_TIMEOUT_SECS`, 30 minutes by default.
