@@ -7,8 +7,6 @@ mod addenda;
 mod agents;
 mod apply;
 mod boards;
-mod cards;
-mod columns;
 mod ctx;
 mod diagram;
 mod edge;
@@ -28,7 +26,10 @@ mod rights;
 mod runs;
 mod search;
 mod settings;
+mod statuses;
 mod store;
+mod task_runs;
+mod tasks;
 mod template;
 mod tokens;
 mod view;
@@ -43,6 +44,7 @@ pub use mail::Post;
 pub use order::between;
 pub use refusal::Refusal;
 pub use runs::{Reply, RunInput, parse_reply};
+pub use statuses::NewStatus;
 pub use store::{Op, RecordKind, RecordRef, Store, StoreError, Tx};
 pub use tokens::TOKEN_TTL;
 pub use view::DIAGRAM_FORMAT;
@@ -74,6 +76,8 @@ pub struct Core {
     location: Option<String>,
     /// The agents' runs going on, by workspace.
     runs: Vec<(String, Work)>,
+    /// The thread each run reads, by the run's work id.
+    running: Vec<(String, String)>,
 }
 
 impl Core {
@@ -85,6 +89,7 @@ impl Core {
             leases: tokens::Leases::default(),
             location: None,
             runs: Vec::new(),
+            running: Vec::new(),
         }
     }
 

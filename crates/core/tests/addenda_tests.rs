@@ -174,21 +174,21 @@ fn archive_refuses_an_addendum() {
 }
 
 #[test]
-fn a_sent_note_takes_its_addenda_and_one_undo_brings_all_back() {
+fn a_task_made_from_a_note_leaves_the_note_and_its_addenda_where_they_are() {
     let (mut core, _) = core();
     let wall = board(&mut core, Layout::Whiteboard);
     let tasks = board(&mut core, Layout::Taskboard);
-    let id = note(&mut core, &wall, "Nota");
+    let id = note(&mut core, &wall, "Nota\nmais");
     core.add_addendum(&me(), &id, "um").unwrap();
-    core.add_addendum(&me(), &id, "dois").unwrap();
-    let sent = core.send_note(&me(), &id, &tasks).unwrap();
-    let card = &core.open_board(&me(), &tasks).unwrap().notes[0];
-    assert_eq!(texts(card), ["um", "dois"]);
-    assert!(card.addenda.iter().all(|a: &Addendum| a.board_id == tasks));
-    core.undo(&me(), &sent.change.id).unwrap();
+    let task = core.task_from_note(&me(), &id, &tasks).unwrap().value;
+    assert_eq!(
+        (task.title.as_str(), task.description.as_str()),
+        ("Nota", "mais")
+    );
+    assert_eq!(task.from_note.as_deref(), Some(id.as_str()));
     let back = &core.open_board(&me(), &wall).unwrap().notes[0];
-    assert_eq!(texts(back), ["um", "dois"]);
-    assert!(back.addenda.iter().all(|a| a.board_id == wall));
+    assert_eq!(texts(back), ["um"]);
+    assert!(back.addenda.iter().all(|a: &Addendum| a.board_id == wall));
 }
 
 #[test]

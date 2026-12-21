@@ -3,8 +3,8 @@
 use std::collections::{HashMap, HashSet};
 
 use morgan_protocol::{
-    Addendum, Address, Board, BoardContent, Column, Diagram, Item, Kind, Layout, Line, Note,
-    Project, Written,
+    Addendum, Address, Board, BoardContent, Diagram, Item, Kind, Layout, Line, Note, Project, Task,
+    Written,
 };
 
 use crate::items::{self, live_board, live_diagrams, live_lines, live_notes, stored_board};
@@ -39,12 +39,20 @@ impl Core {
         let title = clean_title(title)?;
         let at = self.now();
         let id = crate::new_id();
+        let prefix = match layout {
+            Layout::Whiteboard => String::new(),
+            Layout::Taskboard => crate::statuses::prefix_from(&title),
+        };
         let board = Board {
             address: Address::board(&id),
             id: id.clone(),
             title,
             layout,
-            columns: default_columns(layout),
+            statuses: match layout {
+                Layout::Whiteboard => Vec::new(),
+                Layout::Taskboard => crate::statuses::default_statuses(),
+            },
+            prefix,
             created_at: at,
             opened_at: None,
             archived_at: None,
@@ -100,8 +108,9 @@ impl Core {
         let mut tx = self.store.begin()?;
         live_board(tx.as_ref(), &ctx.workspace, id)?;
         tx.set_opened(&ctx.workspace, id, at)?;
-        let content = board_content(tx.as_ref(), &ctx.workspace, id)?;
+        let mut content = board_content(tx.as_ref(), &ctx.workspace, id)?;
         tx.commit()?;
+        self.fill_tasks(ctx, &content.board, &mut content.tasks)?;
         Ok(content)
     }
 
@@ -119,7 +128,21 @@ impl Core {
             Kind::Board => {
                 items::get::<Board>(tx.as_ref(), ws, RecordKind::Board, &address.id)?
                     .ok_or_else(missing)?;
-                Item::Board(board_content(tx.as_ref(), ws, &address.id)?)
+                let mut content = board_content(tx.as_ref(), ws, &address.id)?;
+                drop(tx);
+                self.fill_tasks(ctx, &content.board, &mut content.tasks)?;
+                return Ok(Item::Board(content));
+            }
+            Kind::Task => {
+                let task = items::get::<Task>(tx.as_ref(), ws, RecordKind::Task, &address.id)?
+                    .ok_or_else(missing)?;
+                let board =
+                    items::get::<Board>(tx.as_ref(), ws, RecordKind::Board, &task.board_id)?
+                        .ok_or_else(missing)?;
+                drop(tx);
+                let mut tasks = vec![task];
+                self.fill_tasks(ctx, &board, &mut tasks)?;
+                return Ok(Item::Task(tasks.remove(0)));
             }
             Kind::Note => {
                 let mut note = items::get::<Note>(tx.as_ref(), ws, RecordKind::Note, &address.id)?
@@ -172,11 +195,24 @@ pub(crate) fn board_content(
         .filter(|line| live.contains(line.from.as_str()) && live.contains(line.to.as_str()))
         .collect();
     let diagrams = live_diagrams(tx, ws, id)?;
+    let mut tasks = items::live_tasks(tx, ws, id)?;
+    let rank = |status: &str| {
+        board
+            .statuses
+            .iter()
+            .position(|known| known.id == status)
+            .unwrap_or(usize::MAX)
+    };
+    tasks.sort_by(|a, b| (rank(&a.status), &a.order).cmp(&(rank(&b.status), &b.order)));
+    for task in &mut tasks {
+        task.key = crate::task_runs::key_of(&board, task);
+    }
     Ok(BoardContent {
         board,
         notes,
         lines,
         diagrams,
+        tasks,
     })
 }
 
@@ -192,18 +228,4 @@ fn clean_title(title: &str) -> Result<String, CoreError> {
     } else {
         title.to_owned()
     })
-}
-
-fn default_columns(layout: Layout) -> Vec<Column> {
-    match layout {
-        Layout::Whiteboard => Vec::new(),
-        Layout::Taskboard => [
-            (Column::MAYBE, "Maybe"),
-            ("doing", "Doing"),
-            (Column::DONE, "Done"),
-        ]
-        .into_iter()
-        .map(|(id, name)| Column::new(id, name))
-        .collect(),
-    }
 }

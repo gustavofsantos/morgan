@@ -2,9 +2,8 @@
 import type { Addendum } from "./Addendum";
 import type { Author } from "./Author";
 import type { NoteColor } from "./NoteColor";
-import type { Priority } from "./Priority";
 
-export type Note = { id: string, address: string, boardId: string, text: string, color: NoteColor, author: Author, x: number, y: number, w: number, h: number, z: number, column: string | null, order: string | null, originBoardId: string | null, 
+export type Note = { id: string, address: string, boardId: string, text: string, color: NoteColor, author: Author, x: number, y: number, w: number, h: number, z: number, 
 /**
  * The diagram this note is a member of. A note belongs to one diagram at most.
  */
@@ -18,18 +17,9 @@ nodeType: string | null,
  */
 ownColor: NoteColor | null, 
 /**
- * A card's priority; notes on a whiteboard keep the default.
- */
-priority: Priority, 
-/**
  * When the note was written.
  */
-createdAt: number | null, 
-/**
- * When a card came into its column. A card's lifetime counts from `created_at` and stops when
- * it comes into `done`.
- */
-columnAt: number | null, archivedAt: number | null, 
+createdAt: number | null, archivedAt: number | null, 
 /**
  * The note's live addenda, oldest first. Filled on read; never stored in the note.
  */

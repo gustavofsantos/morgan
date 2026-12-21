@@ -18,7 +18,7 @@ pub use project::*;
 pub use wire::*;
 
 /// Bumped whenever a command, a reply or an event changes shape.
-pub const PROTOCOL_VERSION: u32 = 9;
+pub const PROTOCOL_VERSION: u32 = 10;
 
 /// The version of this build of Morgan, shared by the app, the daemon and `morgan mcp`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

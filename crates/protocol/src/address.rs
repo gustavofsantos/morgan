@@ -9,6 +9,7 @@ use std::str::FromStr;
 pub enum Kind {
     Board,
     Note,
+    Task,
     Line,
     Addendum,
     Change,
@@ -24,6 +25,7 @@ impl Kind {
         match self {
             Kind::Board => "board",
             Kind::Note => "note",
+            Kind::Task => "task",
             Kind::Line => "line",
             Kind::Addendum => "addendum",
             Kind::Change => "change",
@@ -39,6 +41,7 @@ impl Kind {
         match text {
             "board" => Some(Kind::Board),
             "note" => Some(Kind::Note),
+            "task" => Some(Kind::Task),
             "line" => Some(Kind::Line),
             "addendum" => Some(Kind::Addendum),
             "change" => Some(Kind::Change),
@@ -87,6 +90,10 @@ impl Address {
 
     pub fn note(id: &str) -> String {
         Self::new(Kind::Note, id).to_string()
+    }
+
+    pub fn task(id: &str) -> String {
+        Self::new(Kind::Task, id).to_string()
     }
 
     pub fn line(id: &str) -> String {

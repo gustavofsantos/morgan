@@ -1,6 +1,6 @@
 //! Reading and writing records as protocol types.
 
-use morgan_protocol::{Board, Diagram, Line, Note};
+use morgan_protocol::{Board, Diagram, Line, Note, Task};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -61,6 +61,26 @@ pub(crate) fn live_notes(tx: &dyn Tx, ws: &str, board: &str) -> Result<Vec<Note>
     Ok(notes
         .into_iter()
         .filter(|note| note.archived_at.is_none())
+        .collect())
+}
+
+pub(crate) fn live_task(tx: &dyn Tx, ws: &str, id: &str) -> Result<Task, CoreError> {
+    get::<Task>(tx, ws, RecordKind::Task, id)?
+        .filter(|task| task.archived_at.is_none())
+        .ok_or_else(|| CoreError::not_found(format!("A tarefa {id}")))
+}
+
+/// A board's tasks, archived ones included, oldest first.
+pub(crate) fn every_task(tx: &dyn Tx, ws: &str, board: &str) -> Result<Vec<Task>, CoreError> {
+    all(tx, ws, RecordKind::Task, Some(board))
+}
+
+/// A board's live tasks, oldest first.
+pub(crate) fn live_tasks(tx: &dyn Tx, ws: &str, board: &str) -> Result<Vec<Task>, CoreError> {
+    let tasks = every_task(tx, ws, board)?;
+    Ok(tasks
+        .into_iter()
+        .filter(|task| task.archived_at.is_none())
         .collect())
 }
 

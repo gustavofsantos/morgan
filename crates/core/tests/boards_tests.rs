@@ -17,7 +17,8 @@ fn a_new_board_is_listed_and_readable_by_address() {
     let board = created.value;
     assert_eq!(board.title, "Lançamento da liquidação de verão");
     assert_eq!(board.address, format!("morgan://board/{}", board.id));
-    assert!(board.columns.is_empty());
+    assert!(board.statuses.is_empty());
+    assert!(board.prefix.is_empty());
     assert_eq!(created.change.author, Author::Person);
 
     let listed = core.list_boards(&me()).unwrap();
@@ -48,8 +49,12 @@ fn boards_are_listed_by_last_use_and_titles_are_cleaned() {
         .unwrap()
         .value;
     assert_eq!(first.title, "Untitled");
-    assert_eq!(second.columns.len(), 3);
-    assert_eq!(second.columns[0].name, "Maybe");
+    let names: Vec<&str> = second.statuses.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(
+        names,
+        ["Backlog", "Todo", "In Progress", "Done", "Canceled"]
+    );
+    assert_eq!(second.prefix, "RED");
 
     let ids = |core: &mut morgan_core::Core| -> Vec<String> {
         core.list_boards(&me())

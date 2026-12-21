@@ -8,9 +8,10 @@ import type { Line } from "./Line";
 import type { Message } from "./Message";
 import type { Note } from "./Note";
 import type { Project } from "./Project";
+import type { Task } from "./Task";
 import type { ThreadContent } from "./ThreadContent";
 
 /**
  * Any item, as `read(uri)` returns it.
  */
-export type Item = { "kind": "board" } & BoardContent | { "kind": "note" } & Note | { "kind": "line" } & Line | { "kind": "addendum" } & Addendum | { "kind": "change" } & Change | { "kind": "diagram" } & Diagram | { "kind": "agent" } & Agent | { "kind": "thread" } & ThreadContent | { "kind": "message" } & Message | { "kind": "project" } & Project;
+export type Item = { "kind": "board" } & BoardContent | { "kind": "note" } & Note | { "kind": "task" } & Task | { "kind": "line" } & Line | { "kind": "addendum" } & Addendum | { "kind": "change" } & Change | { "kind": "diagram" } & Diagram | { "kind": "agent" } & Agent | { "kind": "thread" } & ThreadContent | { "kind": "message" } & Message | { "kind": "project" } & Project;

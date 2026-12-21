@@ -24,28 +24,58 @@ impl Core {
             Command::CreateLine { board, from, to } => {
                 json(self.create_line(ctx, &board, &from, &to))
             }
-            Command::MoveNote {
-                note,
-                column,
+            Command::CreateTask { board, task } => json(self.create_task(ctx, &board, task)),
+            Command::UpdateTask { task, patch } => json(self.update_task(ctx, &task, patch)),
+            Command::MoveTask {
+                task,
+                status,
                 index,
-            } => json(self.move_note(ctx, &note, &column, index)),
-            Command::SendNote { note, board } => json(self.send_note(ctx, &note, &board)),
-            Command::AddColumn { board, name, index } => {
-                json(self.add_column(ctx, &board, &name, index))
+            } => json(self.move_task(ctx, &task, &status, index)),
+            Command::CreateTaskFromNote { note, board } => {
+                json(self.task_from_note(ctx, &note, &board))
             }
-            Command::UpdateColumn {
+            other => self.execute_statuses(ctx, other),
+        }
+    }
+
+    /// A taskboard's statuses and prefix, then the rest.
+    fn execute_statuses(&mut self, ctx: &Ctx, command: Command) -> Result<Value, CoreError> {
+        match command {
+            Command::AddStatus {
                 board,
-                column,
-                patch,
-            } => json(self.update_column(ctx, &board, &column, patch)),
-            Command::MoveColumn {
-                board,
-                column,
+                name,
+                category,
                 index,
-            } => json(self.move_column(ctx, &board, &column, index)),
-            Command::RemoveColumn { board, column, to } => {
-                json(self.remove_column(ctx, &board, &column, to.as_deref()))
+            } => json(self.add_status(
+                ctx,
+                &board,
+                crate::NewStatus {
+                    name: &name,
+                    category,
+                    index,
+                },
+            )),
+            Command::RenameStatus {
+                board,
+                status,
+                name,
+            } => json(self.rename_status(ctx, &board, &status, &name)),
+            Command::MoveStatus {
+                board,
+                status,
+                index,
+            } => json(self.move_status(ctx, &board, &status, index)),
+            Command::RemoveStatus { board, status, to } => {
+                json(self.remove_status(ctx, &board, &status, to.as_deref()))
             }
+            Command::SetPrefix { board, prefix } => json(self.set_prefix(ctx, &board, &prefix)),
+            other => self.execute_rest(ctx, other),
+        }
+    }
+
+    /// Archiving, undo, reading lists.
+    fn execute_rest(&mut self, ctx: &Ctx, command: Command) -> Result<Value, CoreError> {
+        match command {
             Command::Archive { uri } => json(self.archive(ctx, &uri)),
             Command::AddAddendum { note, text } => json(self.add_addendum(ctx, &note, &text)),
             Command::RemoveAddendum { addendum } => json(self.remove_addendum(ctx, &addendum)),

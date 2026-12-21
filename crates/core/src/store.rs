@@ -7,6 +7,7 @@ use serde_json::Value;
 pub enum RecordKind {
     Board,
     Note,
+    Task,
     Line,
     Diagram,
     Addendum,
@@ -21,6 +22,7 @@ impl RecordKind {
         match self {
             Self::Board => "board",
             Self::Note => "note",
+            Self::Task => "task",
             Self::Line => "line",
             Self::Diagram => "diagram",
             Self::Addendum => "addendum",
@@ -35,6 +37,7 @@ impl RecordKind {
         match text {
             "board" => Some(Self::Board),
             "note" => Some(Self::Note),
+            "task" => Some(Self::Task),
             "line" => Some(Self::Line),
             "diagram" => Some(Self::Diagram),
             "addendum" => Some(Self::Addendum),

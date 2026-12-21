@@ -8,7 +8,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::diagram::double_option;
 use crate::diagram::{Arrow, DiagramOp, DiagramPatch, EdgePatch, MemberInit, NotationChange};
-use crate::items::{Board, BoardContent, Change, Layout, Millis, Note, NoteColor, Priority, Work};
+use crate::items::{
+    Assignee, Board, BoardContent, Change, Layout, Millis, Note, NoteColor, Priority,
+    StatusCategory, Task, Work,
+};
 use crate::mail::{AgentInit, AgentPatch};
 use crate::project::{ProjectInit, ProjectPatch};
 
@@ -53,10 +56,6 @@ pub struct NoteInit {
     pub y: f64,
     pub w: Option<f64>,
     pub h: Option<f64>,
-    /// On a kanban, the column's id; `maybe` when absent. A new card goes to the top.
-    pub column: Option<String>,
-    /// A card's priority; normal when absent.
-    pub priority: Option<Priority>,
 }
 
 /// The fields of a note to change; absent fields stay.
@@ -81,30 +80,38 @@ pub struct NotePatch {
     )]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub own_color: Option<Option<NoteColor>>,
-    pub priority: Option<Priority>,
 }
 
-/// The fields of a kanban column to change; absent fields stay.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// A new task's fields. Missing ones get defaults: the board's first backlog status, no priority,
+/// nobody.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, optional_fields))]
 #[serde(rename_all = "camelCase", default)]
-pub struct ColumnPatch {
-    pub name: Option<String>,
-    /// Absent keeps the tint, `null` clears it.
+pub struct TaskInit {
+    pub title: String,
+    pub description: Option<String>,
+    /// The id of its status.
+    pub status: Option<String>,
+    pub priority: Option<Priority>,
+    pub assignee: Option<Assignee>,
+}
+
+/// The fields of a task to change; absent fields stay.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, optional_fields))]
+#[serde(rename_all = "camelCase", default)]
+pub struct TaskPatch {
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub priority: Option<Priority>,
+    /// Absent keeps it, `null` leaves the task with nobody. Giving the task to an agent sends it to
+    /// the agent's mailbox, which starts a run.
     #[serde(
         deserialize_with = "double_option",
         skip_serializing_if = "Option::is_none"
     )]
     #[cfg_attr(feature = "ts", ts(optional))]
-    pub color: Option<Option<NoteColor>>,
-    pub collapsed: Option<bool>,
-    /// Absent keeps the limit, `null` clears it.
-    #[serde(
-        deserialize_with = "double_option",
-        skip_serializing_if = "Option::is_none"
-    )]
-    #[cfg_attr(feature = "ts", ts(optional))]
-    pub limit: Option<Option<u32>>,
+    pub assignee: Option<Option<Assignee>>,
 }
 
 /// What the app asks of the daemon. Every write returns a [`Written`].
@@ -134,45 +141,53 @@ pub enum Command {
         from: String,
         to: String,
     },
-    /// → `Written<Note>`: moves a card of a taskboard to `column`, at `index` among that
-    /// column's other cards (0 is the top, the default).
-    MoveNote {
-        note: String,
-        column: String,
+    /// → `Written<Task>`: a new task at the top of its status.
+    CreateTask { board: String, task: TaskInit },
+    /// → `Written<Task>`.
+    UpdateTask { task: String, patch: TaskPatch },
+    /// → `Written<Task>`: moves a task to `status`, at `index` among that status's other tasks (0 is
+    /// the top, the default).
+    MoveTask {
+        task: String,
+        status: String,
         #[serde(default)]
         index: Option<u32>,
     },
-    /// → `Written<Note>`: takes a note off its whiteboard and puts it at the top of the kanban
-    /// `board`'s `maybe` column, in one change. Its lines are archived; Undo brings all back.
-    SendNote { note: String, board: String },
-    /// → `Written<Board>`: a new column named `name`, at `index` (the end when absent).
-    AddColumn {
+    /// → `Written<Task>`: a new task on the taskboard `board` from a whiteboard note: its first line
+    /// is the title, the rest the description. The note stays where it is.
+    CreateTaskFromNote { note: String, board: String },
+    /// → `Written<Board>`: a new status of `category` named `name`, at `index` among that
+    /// category's statuses (the end when absent).
+    AddStatus {
         board: String,
         name: String,
+        category: StatusCategory,
         #[serde(default)]
         index: Option<u32>,
     },
-    /// → `Written<Board>`.
-    UpdateColumn {
+    /// → `Written<Board>`: renames a status.
+    RenameStatus {
         board: String,
-        column: String,
-        patch: ColumnPatch,
+        status: String,
+        name: String,
     },
-    /// → `Written<Board>`: puts a column at `index` among the board's columns.
-    MoveColumn {
+    /// → `Written<Board>`: puts a status at `index` among the statuses of its category.
+    MoveStatus {
         board: String,
-        column: String,
+        status: String,
         index: u32,
     },
-    /// → `Written<Board>`: removes a column, in one change with its cards, which go to the bottom of
-    /// `to` (`maybe` when absent). `maybe` and `done` cannot be removed.
-    RemoveColumn {
+    /// → `Written<Board>`: removes a status, in one change with its tasks, which go to the bottom of
+    /// `to` (the first backlog status when absent). A category keeps at least one status.
+    RemoveStatus {
         board: String,
-        column: String,
+        status: String,
         #[serde(default)]
         to: Option<String>,
     },
-    /// → `Written<Item>`: archives a board, a note, a line or a diagram. Archiving a diagram takes its
+    /// → `Written<Board>`: what the keys of a taskboard's tasks start with, 1 to 5 letters or digits.
+    SetPrefix { board: String, prefix: String },
+    /// → `Written<Item>`: archives a board, a note, a task, a line or a diagram. Archiving a diagram takes its
     /// members out as loose notes and its typed connections out as common lines; nothing is deleted.
     /// An addendum goes through `RemoveAddendum`.
     Archive { uri: String },
@@ -365,6 +380,17 @@ pub struct Export {
 pub struct SearchResults {
     pub boards: Vec<Board>,
     pub notes: Vec<NoteHit>,
+    #[serde(default)]
+    pub tasks: Vec<TaskHit>,
+}
+
+/// A task a search found, with the title of its board.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct TaskHit {
+    pub task: Task,
+    pub board_title: String,
 }
 
 /// A note a search found, with the title of its board.
@@ -426,7 +452,7 @@ pub enum ErrorCode {
     Invalid,
     Internal,
     Unavailable,
-    /// Another agent's write token holds the note, or shares the board being changed.
+    /// Another agent's write token holds the note or task, or shares the board being changed.
     Locked,
     /// An agent tried to remove an addendum that someone else added.
     NotAuthor,
@@ -447,6 +473,9 @@ pub struct Event {
     /// The ids of the lines the change wrote.
     #[serde(default)]
     pub lines: Vec<String>,
+    /// The ids of the tasks the change wrote.
+    #[serde(default)]
+    pub tasks: Vec<String>,
     /// The ids of the addenda the change wrote, so the app can mark the ones an agent added.
     #[serde(default)]
     pub addenda: Vec<String>,

@@ -84,7 +84,7 @@ impl Core {
             dir: agent.repositories.first().cloned(),
             seen: last,
         };
-        self.begin_work(ctx, &agent);
+        self.begin_work(ctx, &agent, &found.thread.id);
         Ok(Some(input))
     }
 
@@ -136,7 +136,7 @@ impl Core {
         })
     }
 
-    fn begin_work(&mut self, ctx: &Ctx, agent: &Agent) {
+    fn begin_work(&mut self, ctx: &Ctx, agent: &Agent, thread: &str) {
         let work = Work {
             id: crate::new_id(),
             board: agent.id.clone(),
@@ -147,6 +147,7 @@ impl Core {
             ended_at: None,
         };
         self.runs.push((ctx.workspace.clone(), work.clone()));
+        self.running.push((work.id.clone(), thread.to_owned()));
         self.events.work(work);
     }
 
@@ -156,12 +157,24 @@ impl Core {
             .into_iter()
             .partition(|(_, work)| work.board == agent);
         self.runs = kept;
+        self.running
+            .retain(|(work, _)| !ended.iter().any(|(_, gone)| gone.id == *work));
         for (_, work) in ended {
             self.events.work(Work {
                 ended_at: Some(at),
                 ..work
             });
         }
+    }
+
+    /// The threads the runs going on in `ctx`'s workspace read.
+    pub(crate) fn running_threads(&self, ctx: &Ctx) -> Vec<String> {
+        let works: Vec<String> = self.run_works(ctx).map(|work| work.id).collect();
+        self.running
+            .iter()
+            .filter(|(work, _)| works.contains(work))
+            .map(|(_, thread)| thread.clone())
+            .collect()
     }
 
     /// The runs going on in `ctx`'s workspace, as works.

@@ -2,11 +2,12 @@
 //! `clientInfo.name` becomes the author of the changes it makes.
 
 mod addenda;
-mod cards;
 mod diagrams;
 mod mail;
 mod place;
 mod resources;
+mod task_list;
+mod tasks;
 mod tokens;
 mod tools;
 
@@ -37,7 +38,11 @@ recusada até ele terminar. O texto de uma nota é Markdown: listas, negrito, c�
 ```mermaid e ```math (LaTeX só dentro do bloco ```math). A primeira linha funciona como título. HTML \
 não aparece. Use diagram_* quando as partes precisam ser notas; use ```mermaid quando o desenho é o \
 ponto. Notas são curtas: para guardar numa nota algo que chegou depois, como uma branch ou um PR, use \
-note_add_addendum: o adendo não muda o texto nem segura a nota.";
+note_add_addendum: o adendo não muda o texto nem segura a nota. Um taskboard tem tarefas, não notas: \
+cada tarefa (morgan://task/<id>, mostrada por uma chave como SUM-14) tem título, descrição em \
+Markdown, status, prioridade e quem a tem (a pessoa ou um agente). Liste com task_list, mude com \
+task_update e mova entre status com task_move. Quando a pessoa dá uma tarefa a um agente, ela chega \
+na mailbox dele: mova a tarefa conforme trabalha e responda na thread.";
 
 /// The MCP server of one connection.
 pub struct MorganMcp {

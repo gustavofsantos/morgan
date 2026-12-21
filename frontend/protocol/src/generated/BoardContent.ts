@@ -3,8 +3,13 @@ import type { Board } from "./Board";
 import type { Diagram } from "./Diagram";
 import type { Line } from "./Line";
 import type { Note } from "./Note";
+import type { Task } from "./Task";
 
 /**
- * A board with its live notes and lines.
+ * A board with its live notes and lines, or its tasks.
  */
-export type BoardContent = { board: Board, notes: Array<Note>, lines: Array<Line>, diagrams: Array<Diagram>, };
+export type BoardContent = { board: Board, notes: Array<Note>, lines: Array<Line>, diagrams: Array<Diagram>, 
+/**
+ * A taskboard's live tasks, by status and order.
+ */
+tasks: Array<Task>, };

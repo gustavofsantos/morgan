@@ -1,10 +1,11 @@
-//! Search: every word of the query, in any order, ignoring case and accents.
+//! Search: every word of the query, in any order, ignoring case and accents, in board titles, notes
+//! and tasks (by key, title and description).
 
 use std::collections::HashMap;
 
-use morgan_protocol::{Note, NoteHit, SearchResults};
+use morgan_protocol::{Note, NoteHit, SearchResults, TaskHit};
 
-use crate::items::live_notes;
+use crate::items::{live_notes, live_tasks};
 use crate::{Core, CoreError, Ctx};
 
 const MAX_BOARDS: usize = 20;
@@ -31,7 +32,18 @@ impl Core {
             .map(|board| (board.id.clone(), board.title.clone()))
             .collect();
         let mut notes = Vec::new();
+        let mut tasks = Vec::new();
         for board in &boards {
+            for mut task in live_tasks(tx.as_ref(), ws, &board.id)? {
+                task.key = crate::task_runs::key_of(board, &task);
+                let text = format!("{} {} {}", task.key, task.title, task.description);
+                if tasks.len() < MAX_NOTES && matches(&text, &words) {
+                    tasks.push(TaskHit {
+                        board_title: board.title.clone(),
+                        task,
+                    });
+                }
+            }
             let mut found: Vec<Note> = live_notes(tx.as_ref(), ws, &board.id)?
                 .into_iter()
                 .filter(|note| matches(&note.text, &words))
@@ -49,7 +61,11 @@ impl Core {
         drop(tx);
         boards.retain(|board| matches(&board.title, &words));
         boards.truncate(MAX_BOARDS);
-        Ok(SearchResults { boards, notes })
+        Ok(SearchResults {
+            boards,
+            notes,
+            tasks,
+        })
     }
 }
 

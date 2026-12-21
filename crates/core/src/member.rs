@@ -1,9 +1,7 @@
 //! Members: notes that belong to a diagram. A member has a type of its notation, a fixed width, and a
 //! place relative to its frame. Entering and leaving the frame, and growing the frame, live here.
 
-use morgan_protocol::{
-    Address, Author, Diagram, EdgeKind, Line, MemberInit, Note, Priority, Written,
-};
+use morgan_protocol::{Address, Author, Diagram, EdgeKind, Line, MemberInit, Note, Written};
 
 use crate::frame::{self, FRAME_MIN_H, MEMBER_H, MEMBER_W, Rect};
 use crate::items::{is_member, live_diagram, live_lines, live_members, live_note, to_value};
@@ -130,15 +128,10 @@ pub(crate) fn add_member(
         w: MEMBER_W,
         h: MEMBER_H,
         z: top + 1.0,
-        column: None,
-        order: None,
-        origin_board_id: None,
         diagram: Some(frame.id.clone()),
         node_type: Some(init.node_type.clone()),
         own_color: init.own_color,
-        priority: Priority::Normal,
         created_at: Some(writer.at),
-        column_at: None,
         archived_at: None,
     };
     writer.create(

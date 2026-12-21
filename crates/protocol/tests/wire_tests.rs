@@ -59,6 +59,7 @@ fn replies_and_events_are_tagged() {
             boards: vec!["b".into()],
             notes: vec!["n".into()],
             lines: vec!["l".into()],
+            tasks: vec!["t".into()],
             addenda: vec!["a".into()],
             mailboxes: vec!["m".into()],
             projects: vec!["p".into()],

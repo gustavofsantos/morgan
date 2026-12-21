@@ -1,5 +1,5 @@
 //! What a writer may write. The person writes anything. An agent with a token writes on the token's
-//! board: any note no other agent's token holds, any line between such notes, and the board itself
+//! board: any note or task no other agent's token holds, any line between such notes, and the board itself
 //! only while no other agent holds a token on it, and any addendum on the board. An agent without a token only creates boards.
 
 use std::collections::HashMap;
@@ -30,7 +30,7 @@ pub(crate) enum Right {
 pub(crate) struct Grant {
     /// The work the change belongs to.
     pub work: String,
-    /// The token's board, and the taskboard a note is sent to.
+    /// The token's board.
     pub boards: Vec<String>,
     /// Notes other agents' tokens hold, with the holder's name.
     pub taken: HashMap<String, String>,
@@ -44,17 +44,6 @@ impl Right {
         match self {
             Self::Token(grant) => Some(grant.work.clone()),
             _ => None,
-        }
-    }
-
-    /// Lets an agent writing with a token also write to `board`, the taskboard it sends a note to.
-    pub fn widen(self, board: &str) -> Self {
-        match self {
-            Self::Token(mut grant) => {
-                grant.boards.push(board.to_owned());
-                Self::Token(grant)
-            }
-            other => other,
         }
     }
 
@@ -95,10 +84,10 @@ impl Grant {
         match record.kind {
             RecordKind::Board => self.board_free(record.id),
             RecordKind::Diagram => Ok(()),
-            RecordKind::Note => self.note_free(record.id),
+            RecordKind::Note | RecordKind::Task => self.item_free(record.kind, record.id),
             RecordKind::Line => ends(value)
                 .into_iter()
-                .try_for_each(|note| self.note_free(note)),
+                .try_for_each(|note| self.item_free(RecordKind::Note, note)),
             // An addendum needs only the board: it does not hold its note.
             RecordKind::Addendum => Ok(()),
             RecordKind::Agent | RecordKind::Thread | RecordKind::Message => Err(
@@ -120,12 +109,13 @@ impl Grant {
         }
     }
 
-    fn note_free(&self, note: &str) -> Result<(), CoreError> {
-        match self.taken.get(note) {
+    fn item_free(&self, kind: RecordKind, id: &str) -> Result<(), CoreError> {
+        match self.taken.get(id) {
             None => Ok(()),
             Some(holder) => Err(CoreError::Locked(format!(
-                "{holder} está escrevendo na nota morgan://note/{note}; escolha outra nota ou tente \
-                 de novo quando terminar"
+                "{holder} está escrevendo em morgan://{kind}/{id}; escolha outro item ou tente \
+                 de novo quando terminar",
+                kind = kind.as_str()
             ))),
         }
     }
@@ -134,7 +124,7 @@ impl Grant {
 /// The notes a write holds: the note itself, or the two ends of a line.
 pub(crate) fn held(record: RecordRef<'_>, value: &Value) -> Vec<String> {
     match record.kind {
-        RecordKind::Note => vec![record.id.to_owned()],
+        RecordKind::Note | RecordKind::Task => vec![record.id.to_owned()],
         RecordKind::Line => ends(value).into_iter().map(str::to_owned).collect(),
         _ => Vec::new(),
     }

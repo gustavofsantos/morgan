@@ -18,6 +18,10 @@ notes: Array<string>,
  */
 lines: Array<string>, 
 /**
+ * The ids of the tasks the change wrote.
+ */
+tasks: Array<string>, 
+/**
  * The ids of the addenda the change wrote, so the app can mark the ones an agent added.
  */
 addenda: Array<string>, 

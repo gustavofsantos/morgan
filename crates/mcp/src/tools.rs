@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use morgan_core::{Core, CoreError, Ctx};
-use morgan_protocol::{Address, Command, Kind, Layout, NoteColor, NoteInit, NotePatch, Priority};
+use morgan_protocol::{Address, Command, Kind, Layout, NoteColor, NoteInit, NotePatch};
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
 use serde_json::{Value, json};
 
@@ -33,7 +33,6 @@ pub(crate) fn destructive(tool: Tool) -> Tool {
     tool.with_annotations(ToolAnnotations::new().destructive(true))
 }
 
-const PRIORITIES: [&str; 3] = ["low", "normal", "important"];
 const COLORS: [&str; 7] = [
     "yellow", "orange", "pink", "purple", "blue", "green", "white",
 ];
@@ -49,12 +48,14 @@ fn reading() -> Vec<Tool> {
     vec![
         read_only(Tool::new(
             "read",
-            "Lê um item pelo endereço morgan://<tipo>/<id>: um quadro (com notas e linhas), \
-             uma nota (com seus adendos, do mais antigo para o mais novo), uma linha, um adendo, \
-             uma mudança, um agente ou uma thread de mailbox (com suas mensagens).",
+            "Lê um item pelo endereço morgan://<tipo>/<id>: um quadro (um whiteboard com notas e \
+             linhas, ou um taskboard com seus status e tarefas), uma nota (com seus adendos, do mais \
+             antigo para o mais novo), uma tarefa (com sua chave, como SUM-14, e onde o agente \
+             dela está), uma linha, um adendo, uma mudança, um agente ou uma thread de mailbox (com \
+             suas mensagens).",
             schema(json!({
                 "type": "object",
-                "properties": {"uri": {"type": "string", "description": "morgan://board/<id>, morgan://note/<id>, morgan://addendum/<id>, …"}},
+                "properties": {"uri": {"type": "string", "description": "morgan://board/<id>, morgan://note/<id>, morgan://task/<id>, …"}},
                 "required": ["uri"]
             })),
         )),
@@ -65,7 +66,7 @@ fn reading() -> Vec<Tool> {
         )),
         read_only(Tool::new(
             "search",
-            "Busca quadros pelo título e notas pelo texto. Acha o que tem todas as palavras, sem \
+            "Busca quadros pelo título, notas pelo texto e tarefas pela chave, título e descrição. Acha o que tem todas as palavras, sem \
              ligar para maiúsculas e acentos. Com board, as notas desse quadro vêm primeiro.",
             schema(json!({
                 "type": "object",
@@ -87,7 +88,7 @@ pub(crate) fn token_schema() -> Value {
 fn writing() -> Vec<Tool> {
     let mut tools = crate::tokens::tools();
     tools.extend(board_writing());
-    tools.extend(crate::cards::tools());
+    tools.extend(crate::tasks::tools());
     tools.extend(crate::addenda::tools());
     tools.extend(crate::mail::tools());
     tools
@@ -97,7 +98,8 @@ fn board_writing() -> Vec<Tool> {
     vec![
         Tool::new(
             "boards_create",
-            "Cria um quadro. layout é whiteboard (notas livres, o padrão) ou taskboard (colunas).",
+            "Cria um quadro. layout é whiteboard (notas livres, o padrão) ou taskboard (tarefas em \
+             status, como no Linear).",
             schema(json!({
                 "type": "object",
                 "properties": {
@@ -111,9 +113,7 @@ fn board_writing() -> Vec<Tool> {
             "note_create",
             "Cria uma nota num quadro. O texto é Markdown, com blocos ```mermaid e ```math; a \
              primeira linha funciona como título. Sem x e y, a nota vai para baixo das outras. A nota aparece em azul até a \
-             pessoa editar. Num taskboard (kanban), a nota é um cartão: vai para o topo da coluna \
-             column (maybe, se faltar), com a prioridade priority (normal, se faltar), e x e y não \
-             contam.",
+             pessoa editar. Notas ficam só em whiteboards; num taskboard, use task_create.",
             schema(json!({
                 "type": "object",
                 "properties": {
@@ -122,17 +122,14 @@ fn board_writing() -> Vec<Tool> {
                     "text": {"type": "string"},
                     "color": {"type": "string", "enum": COLORS},
                     "x": {"type": "number"},
-                    "y": {"type": "number"},
-                    "column": {"type": "string", "description": "num taskboard, o id da coluna"},
-                    "priority": {"type": "string", "enum": PRIORITIES, "description": "num taskboard"}
+                    "y": {"type": "number"}
                 },
                 "required": ["token", "board", "text"]
             })),
         ),
         Tool::new(
             "note_update",
-            "Muda uma nota: texto, cor, posição, tamanho ou, num cartão de taskboard, a \
-             prioridade. O que não for passado fica como está. Não mexe nos adendos.",
+            "Muda uma nota: texto, cor, posição ou tamanho. O que não for passado fica como está. Não mexe nos adendos.",
             schema(json!({
                 "type": "object",
                 "properties": {
@@ -143,8 +140,7 @@ fn board_writing() -> Vec<Tool> {
                     "x": {"type": "number"},
                     "y": {"type": "number"},
                     "w": {"type": "number"},
-                    "h": {"type": "number"},
-                    "priority": {"type": "string", "enum": PRIORITIES}
+                    "h": {"type": "number"}
                 },
                 "required": ["token", "note"]
             })),
@@ -164,7 +160,7 @@ fn board_writing() -> Vec<Tool> {
         ),
         destructive(Tool::new(
             "archive",
-            "Remove um quadro, uma nota ou uma linha. A pessoa pode desfazer no app. Para um \
+            "Remove um quadro, uma nota, uma tarefa ou uma linha. A pessoa pode desfazer no app. Para um \
              adendo, use note_remove_addendum.",
             schema(json!({
                 "type": "object",
@@ -222,9 +218,10 @@ pub fn call(
             .and_then(Value::as_str)
             .map(str::to_owned),
     );
-    if let Some(command) =
-        crate::cards::command(name, arguments).or_else(|| crate::addenda::command(name, arguments))
-    {
+    if let Some(result) = crate::tasks::call(core, ctx, name, arguments) {
+        return result;
+    }
+    if let Some(command) = crate::addenda::command(name, arguments) {
         return Ok(core.execute(ctx, command?)?);
     }
     if let Some(result) = crate::diagrams::call(core, ctx, name, arguments) {
@@ -286,11 +283,6 @@ fn note_create(core: &mut Core, ctx: &Ctx, arguments: &JsonObject) -> Result<Com
             y,
             w: None,
             h: None,
-            column: arguments
-                .get("column")
-                .and_then(Value::as_str)
-                .map(str::to_owned),
-            priority: priority(arguments)?,
         },
     })
 }
@@ -321,7 +313,6 @@ fn patch(arguments: &JsonObject) -> Result<NotePatch, ToolError> {
         w: number(arguments, "w"),
         h: number(arguments, "h"),
         z: None,
-        priority: priority(arguments)?,
         ..NotePatch::default()
     })
 }
@@ -332,16 +323,6 @@ fn color(arguments: &JsonObject) -> Result<Option<NoteColor>, ToolError> {
         .map(|value| {
             serde_json::from_value(value.clone())
                 .map_err(|_| ToolError::Failed(format!("cor inválida: {value}")))
-        })
-        .transpose()
-}
-
-fn priority(arguments: &JsonObject) -> Result<Option<Priority>, ToolError> {
-    arguments
-        .get("priority")
-        .map(|value| {
-            serde_json::from_value(value.clone())
-                .map_err(|_| ToolError::Failed(format!("prioridade inválida: {value}")))
         })
         .transpose()
 }

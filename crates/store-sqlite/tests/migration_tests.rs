@@ -37,7 +37,7 @@ fn a_schema_1_database_is_brought_up_to_date() {
     let version: i64 = connection
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 4);
+    assert_eq!(version, 5);
     let diagram_column: i64 = connection
         .query_row(
             "SELECT count(*) FROM pragma_table_xinfo('records') WHERE name = 'diagram_id'",
@@ -91,5 +91,109 @@ fn schema_4_dates_the_cards_of_older_databases() {
         dates("n2"),
         (Some(2000), None),
         "a whiteboard note has no column"
+    );
+}
+
+/// A taskboard of schema 4: cards were notes in columns, with an addendum; and a whiteboard note.
+const CARDS_4: &str = r##"
+INSERT INTO records (workspace, kind, id, board_id, data, created) VALUES
+  ('main', 'board', 'b1', 'b1', '{"id":"b1","address":"morgan://board/b1","title":"Summer sale","layout":"taskboard","columns":[{"id":"maybe","name":"Maybe"},{"id":"done","name":"Shipped"},{"id":"doing","name":"Doing","color":"blue"}],"createdAt":1,"openedAt":null,"archivedAt":null}', 1),
+  ('main', 'board', 'b2', 'b2', '{"id":"b2","address":"morgan://board/b2","title":"Ideias","layout":"whiteboard","columns":[],"createdAt":1,"openedAt":null,"archivedAt":null}', 1),
+  ('main', 'note', 'n1', 'b1', '{"id":"n1","address":"morgan://note/n1","boardId":"b1","text":"# Newsletter\nAugust issue","color":"yellow","author":{"kind":"person"},"x":0,"y":0,"w":260,"h":64,"z":1,"column":"maybe","order":"a1","originBoardId":null,"priority":"important","createdAt":100,"columnAt":100,"archivedAt":null}', 2),
+  ('main', 'note', 'n2', 'b1', '{"id":"n2","address":"morgan://note/n2","boardId":"b1","text":"Price list","color":"blue","author":{"kind":"agent","name":"Claude Code"},"x":0,"y":0,"w":260,"h":64,"z":2,"column":"done","order":"a0","originBoardId":"b2","priority":"low","createdAt":200,"columnAt":5000,"archivedAt":null}', 3),
+  ('main', 'note', 'w1', 'b2', '{"id":"w1","address":"morgan://note/w1","boardId":"b2","text":"Loose","color":"yellow","author":{"kind":"person"},"x":0,"y":0,"w":260,"h":64,"z":1,"column":null,"order":null,"originBoardId":null,"priority":"normal","createdAt":300,"columnAt":null,"archivedAt":null}', 4),
+  ('main', 'addendum', 'a1', 'b1', '{"id":"a1","address":"morgan://addendum/a1","noteId":"n1","boardId":"b1","text":"PR #12","author":{"kind":"person"},"createdAt":150,"archivedAt":null}', 5);
+PRAGMA user_version = 4;"##;
+
+#[test]
+fn schema_5_turns_cards_into_tasks_and_columns_into_statuses() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("morgan.db");
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    connection
+        .execute_batch(include_str!("../src/schema.sql"))
+        .unwrap();
+    connection.execute_batch(CARDS_4).unwrap();
+    drop(connection);
+
+    let store = SqliteStore::open(&path).unwrap();
+    let mut core = Core::new(Box::new(store), Box::new(NoEvents));
+    let content = core.open_board(&Ctx::person(), "b1").unwrap();
+    let statuses: Vec<(&str, &str)> = content
+        .board
+        .statuses
+        .iter()
+        .map(|s| (s.id.as_str(), s.name.as_str()))
+        .collect();
+    assert_eq!(
+        statuses,
+        [
+            ("maybe", "Backlog"),
+            ("todo", "Todo"),
+            ("doing", "Doing"),
+            ("done", "Shipped"),
+            ("canceled", "Canceled")
+        ]
+    );
+    assert!(content.notes.is_empty(), "cards left the notes");
+    let tasks: Vec<_> = content
+        .tasks
+        .iter()
+        .map(|t| {
+            (
+                t.key.as_str(),
+                t.title.as_str(),
+                t.status.as_str(),
+                t.priority,
+            )
+        })
+        .collect();
+    use morgan_protocol::Priority;
+    assert_eq!(
+        tasks,
+        [
+            ("SUM-1", "Newsletter", "maybe", Priority::High),
+            ("SUM-2", "Price list", "done", Priority::Low)
+        ]
+    );
+    assert_eq!(
+        content.tasks[0].description,
+        "August issue\n\nAddenda:\n- PR #12"
+    );
+    assert_eq!(content.tasks[1].closed_at, Some(5000));
+    assert_eq!(content.tasks[1].status_at, 5000);
+    assert_eq!(
+        content.tasks[1].author,
+        morgan_protocol::Author::Agent {
+            name: "Claude Code".into()
+        }
+    );
+    let wall = core.open_board(&Ctx::person(), "b2").unwrap();
+    assert_eq!(wall.notes.len(), 1);
+    assert!(wall.board.statuses.is_empty());
+    leftovers_are_gone(&path);
+}
+
+/// What schema 5 leaves behind: no card fields on notes, and the cards' addenda archived.
+fn leftovers_are_gone(path: &std::path::Path) {
+    let connection = rusqlite::Connection::open(path).unwrap();
+    let leftovers: i64 = connection
+        .query_row(
+            "SELECT count(*) FROM records WHERE kind = 'note' AND json_extract(data, '$.priority') IS NOT NULL",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(leftovers, 0, "notes lose the card fields");
+    let archived: Option<i64> = connection
+        .query_row(
+            "SELECT json_extract(data, '$.archivedAt') FROM records WHERE id = 'a1'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(
+        archived.is_some(),
+        "a card's addenda went into its description"
     );
 }

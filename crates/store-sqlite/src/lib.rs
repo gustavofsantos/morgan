@@ -8,9 +8,9 @@ use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 use serde_json::Value;
 
 const SCHEMA: &str = include_str!("schema.sql");
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 /// What brings a database of each older version to the next.
-const MIGRATIONS: [&str; 3] = [
+const MIGRATIONS: [&str; 4] = [
     "ALTER TABLE changes ADD COLUMN work TEXT;",
     "ALTER TABLE records ADD COLUMN diagram_id TEXT GENERATED ALWAYS AS (json_extract(data, '$.diagram')) VIRTUAL;
      CREATE INDEX records_by_diagram ON records (workspace, kind, diagram_id, created);",
@@ -24,6 +24,94 @@ const MIGRATIONS: [&str; 3] = [
            AND ops.field IN ('column', 'boardId')), json_extract(data, '$.createdAt')))
      WHERE kind = 'note' AND json_extract(data, '$.column') IS NOT NULL
        AND json_extract(data, '$.columnAt') IS NULL;",
+    // Taskboards have tasks, not notes: every card becomes a task with the same id (its first line
+    // the title, the rest and its live addenda the description), and the columns become statuses
+    // with a category (maybe → backlog, done → completed, the others → started), plus a Todo and a
+    // Canceled. Cards leave the notes; their addenda are archived; whiteboard notes lose the card fields.
+    "CREATE TEMP TABLE cards AS
+       SELECT n.workspace AS workspace, n.id AS id, n.board_id AS board_id, n.created AS created,
+              n.data AS data, trim(COALESCE(json_extract(n.data, '$.text'), '')) AS t
+       FROM records n JOIN records b
+         ON b.workspace = n.workspace AND b.kind = 'board' AND b.id = n.board_id
+       WHERE n.kind = 'note' AND json_extract(b.data, '$.layout') = 'taskboard';
+     CREATE TEMP TABLE card_text AS
+       SELECT workspace, id,
+              trim(ltrim(CASE WHEN instr(t, char(10)) > 0 THEN substr(t, 1, instr(t, char(10)) - 1)
+                              ELSE t END, '# ')) AS title,
+              CASE WHEN instr(t, char(10)) > 0 THEN trim(substr(t, instr(t, char(10)) + 1)) ELSE '' END
+                AS rest,
+              (SELECT group_concat('- ' || json_extract(a.data, '$.text'), char(10)) FROM records a
+                WHERE a.workspace = cards.workspace AND a.kind = 'addendum'
+                  AND json_extract(a.data, '$.noteId') = cards.id
+                  AND json_extract(a.data, '$.archivedAt') IS NULL) AS addenda
+       FROM cards;
+     INSERT INTO records (workspace, kind, id, board_id, data, created)
+       SELECT c.workspace, 'task', c.id, c.board_id, json_object(
+           'id', c.id,
+           'address', 'morgan://task/' || c.id,
+           'boardId', c.board_id,
+           'number', ROW_NUMBER() OVER (PARTITION BY c.workspace, c.board_id ORDER BY c.created, c.id),
+           'title', CASE WHEN x.title = '' THEN 'Untitled' ELSE x.title END,
+           'description', x.rest || CASE WHEN x.addenda IS NULL THEN ''
+               ELSE CASE WHEN x.rest = '' THEN '' ELSE char(10) || char(10) END
+                    || 'Addenda:' || char(10) || x.addenda END,
+           'status', COALESCE(json_extract(c.data, '$.column'), 'maybe'),
+           'priority', CASE json_extract(c.data, '$.priority')
+               WHEN 'important' THEN 'high' WHEN 'low' THEN 'low' ELSE 'none' END,
+           'assignee', NULL,
+           'threadId', NULL,
+           'order', COALESCE(json_extract(c.data, '$.order'), 'a0'),
+           'author', json(COALESCE(json_extract(c.data, '$.author'), '{\"kind\":\"person\"}')),
+           'createdAt', COALESCE(json_extract(c.data, '$.createdAt'), c.created),
+           'statusAt', COALESCE(json_extract(c.data, '$.columnAt'), json_extract(c.data, '$.createdAt'),
+               c.created),
+           'closedAt', CASE WHEN json_extract(c.data, '$.column') = 'done'
+               THEN COALESCE(json_extract(c.data, '$.columnAt'), c.created) END,
+           'archivedAt', json_extract(c.data, '$.archivedAt'),
+           'fromNote', NULL), c.created
+       FROM cards c JOIN card_text x ON x.workspace = c.workspace AND x.id = c.id;
+     UPDATE records SET data = json_set(data, '$.archivedAt',
+         CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER))
+       WHERE kind = 'addendum' AND json_extract(data, '$.archivedAt') IS NULL
+         AND EXISTS (SELECT 1 FROM cards c WHERE c.workspace = records.workspace
+                     AND c.id = json_extract(records.data, '$.noteId'));
+     DELETE FROM records WHERE kind = 'note'
+       AND EXISTS (SELECT 1 FROM cards c WHERE c.workspace = records.workspace AND c.id = records.id);
+     UPDATE records SET data = json_remove(data, '$.column', '$.order', '$.originBoardId',
+         '$.priority', '$.columnAt')
+       WHERE kind = 'note' AND EXISTS (SELECT 1 FROM records b WHERE b.workspace = records.workspace
+         AND b.kind = 'board' AND b.id = records.board_id
+         AND json_extract(b.data, '$.layout') = 'whiteboard');
+     UPDATE records SET data = json_remove(json_set(data, '$.statuses', json((
+         SELECT json_group_array(json(s)) FROM (
+           SELECT s FROM (
+             SELECT json_object('id', json_extract(c.value, '$.id'),
+                 'name', CASE WHEN json_extract(c.value, '$.id') = 'maybe'
+                              AND json_extract(c.value, '$.name') = 'Maybe' THEN 'Backlog'
+                         ELSE json_extract(c.value, '$.name') END,
+                 'category', CASE json_extract(c.value, '$.id') WHEN 'maybe' THEN 'backlog'
+                             WHEN 'done' THEN 'completed' ELSE 'started' END) AS s,
+               CASE json_extract(c.value, '$.id') WHEN 'maybe' THEN 0 WHEN 'done' THEN 3 ELSE 2 END AS r,
+               c.key AS k
+             FROM json_each(records.data, '$.columns') c
+             UNION ALL
+             SELECT json_object('id', CASE WHEN EXISTS (SELECT 1 FROM json_each(records.data, '$.columns') o
+                     WHERE json_extract(o.value, '$.id') = 'todo') THEN 'todo-1' ELSE 'todo' END,
+                 'name', 'Todo', 'category', 'unstarted'), 1, 0
+             UNION ALL
+             SELECT json_object('id', 'in-progress', 'name', 'In Progress', 'category', 'started'), 2, 0
+             WHERE NOT EXISTS (SELECT 1 FROM json_each(records.data, '$.columns') o
+                 WHERE json_extract(o.value, '$.id') NOT IN ('maybe', 'done'))
+             UNION ALL
+             SELECT json_object('id', CASE WHEN EXISTS (SELECT 1 FROM json_each(records.data, '$.columns') o
+                     WHERE json_extract(o.value, '$.id') = 'canceled') THEN 'canceled-1' ELSE 'canceled' END,
+                 'name', 'Canceled', 'category', 'canceled'), 4, 0)
+           ORDER BY r, k)))), '$.columns')
+       WHERE kind = 'board' AND json_extract(data, '$.layout') = 'taskboard';
+     UPDATE records SET data = json_remove(data, '$.columns')
+       WHERE kind = 'board' AND json_extract(data, '$.layout') = 'whiteboard';
+     DROP TABLE cards;
+     DROP TABLE card_text;",
 ];
 
 pub struct SqliteStore {

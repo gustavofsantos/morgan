@@ -24,6 +24,7 @@ pub(crate) struct Writer<'a> {
     boards: BTreeSet<String>,
     notes: BTreeSet<String>,
     lines: BTreeSet<String>,
+    tasks: BTreeSet<String>,
     /// The diagrams whose content this change touched; each gets a new revision on commit.
     diagrams: BTreeSet<String>,
     /// For each diagram, the notes and lines of it that this change wrote.
@@ -65,6 +66,7 @@ impl<'a> Writer<'a> {
             boards: BTreeSet::new(),
             notes: BTreeSet::new(),
             lines: BTreeSet::new(),
+            tasks: BTreeSet::new(),
             diagrams: BTreeSet::new(),
             items: BTreeMap::new(),
             addenda: BTreeSet::new(),
@@ -197,6 +199,9 @@ impl<'a> Writer<'a> {
             RecordKind::Line => {
                 self.lines.insert(record.id.to_owned());
             }
+            RecordKind::Task => {
+                self.tasks.insert(record.id.to_owned());
+            }
             RecordKind::Addendum => {
                 self.addenda.insert(record.id.to_owned());
             }
@@ -245,6 +250,7 @@ impl<'a> Writer<'a> {
             boards: self.boards.into_iter().collect(),
             notes: self.notes.into_iter().collect(),
             lines: self.lines.into_iter().collect(),
+            tasks: self.tasks.into_iter().collect(),
             addenda: self.addenda.into_iter().collect(),
             mailboxes: self.mailboxes.into_iter().collect(),
             projects: self.projects.into_iter().collect(),
@@ -253,13 +259,19 @@ impl<'a> Writer<'a> {
     }
 }
 
-/// A record as stored: a note's addenda live in their own records and are filled on read.
+/// A record as stored: a note's addenda live in their own records, and a task's key and run are
+/// read from its board and its thread; all are filled on read.
 fn stored(record: RecordRef<'_>, value: &Value) -> Value {
     let mut value = value.clone();
-    if record.kind == RecordKind::Note
-        && let Some(fields) = value.as_object_mut()
-    {
-        fields.remove("addenda");
+    let filled: &[&str] = match record.kind {
+        RecordKind::Note => &["addenda"],
+        RecordKind::Task => &["key", "run"],
+        _ => &[],
+    };
+    if let Some(fields) = value.as_object_mut() {
+        for field in filled {
+            fields.remove(*field);
+        }
     }
     value
 }

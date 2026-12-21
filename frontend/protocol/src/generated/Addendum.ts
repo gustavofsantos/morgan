@@ -7,6 +7,6 @@ import type { Author } from "./Author";
  */
 export type Addendum = { id: string, address: string, noteId: string, 
 /**
- * The board of its note; it follows the note when the note is sent to a taskboard.
+ * The board of its note.
  */
 boardId: string, text: string, author: Author, createdAt: number, archivedAt: number | null, };

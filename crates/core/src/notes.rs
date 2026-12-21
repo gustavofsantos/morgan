@@ -30,8 +30,11 @@ impl Core {
         let found = live_board(writer.tx.as_ref(), &ctx.workspace, board)?;
         let notes = live_notes(writer.tx.as_ref(), &ctx.workspace, board)?;
         let top = notes.iter().map(|note| note.z).fold(0.0, f64::max);
-        let (column, order) = crate::cards::place_new(&found, &notes, init.column.as_deref())?;
-        let column_at = column.as_ref().map(|_| at);
+        if found.layout != morgan_protocol::Layout::Whiteboard {
+            return Err(CoreError::invalid(
+                "Um taskboard tem tarefas, não notas: use create_task",
+            ));
+        }
         let id = crate::new_id();
         let note = Note {
             address: Address::note(&id),
@@ -45,15 +48,10 @@ impl Core {
             w: size(init.w.unwrap_or(NOTE_WIDTH))?,
             h: size(init.h.unwrap_or(NOTE_HEIGHT))?,
             z: top + 1.0,
-            column,
-            order,
-            origin_board_id: None,
             diagram: None,
             node_type: None,
             own_color: None,
-            priority: init.priority.unwrap_or_default(),
             created_at: Some(at),
-            column_at,
             archived_at: None,
             addenda: Vec::new(),
         };
@@ -83,9 +81,6 @@ impl Core {
         let mut writer = Writer::new(self.store.begin()?, ctx, right, at, None);
         let old = live_note(writer.tx.as_ref(), &ctx.workspace, id)?;
         let member_fields = patch.node_type.is_some() || patch.own_color.is_some();
-        if patch.priority.is_some() && old.column.is_none() {
-            return Err(CoreError::invalid("Só um cartão de kanban tem prioridade"));
-        }
         let new = patched(old.clone(), patch)?;
         if let Some(diagram) = &new.diagram {
             let frame = live_diagram(writer.tx.as_ref(), &ctx.workspace, diagram)?;
@@ -164,7 +159,7 @@ impl Core {
         })
     }
 
-    /// Archives a board, a note or a line. Its address still answers; Undo restores it.
+    /// Archives a board, a note, a task or a line. Its address still answers; Undo restores it.
     pub fn archive(&mut self, ctx: &Ctx, uri: &str) -> Result<Written<Item>, CoreError> {
         let address: Address = uri
             .parse()
@@ -177,6 +172,7 @@ impl Core {
         let kind = match address.kind {
             Kind::Board => RecordKind::Board,
             Kind::Note => RecordKind::Note,
+            Kind::Task => RecordKind::Task,
             Kind::Line => RecordKind::Line,
             Kind::Diagram => RecordKind::Diagram,
             Kind::Addendum => {
@@ -244,9 +240,6 @@ fn patched(mut note: Note, patch: NotePatch) -> Result<Note, CoreError> {
     }
     if let Some(own_color) = patch.own_color {
         note.own_color = own_color;
-    }
-    if let Some(priority) = patch.priority {
-        note.priority = priority;
     }
     note.x = patch.x.map(finite).transpose()?.unwrap_or(note.x);
     note.y = patch.y.map(finite).transpose()?.unwrap_or(note.y);

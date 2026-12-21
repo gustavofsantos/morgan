@@ -123,8 +123,11 @@ async fn an_agent_creates_lists_and_reads_boards_under_its_name() {
             "note_update",
             "line_create",
             "archive",
-            "note_move",
-            "note_send",
+            "task_list",
+            "task_create",
+            "task_update",
+            "task_move",
+            "task_from_note",
             "note_add_addendum",
             "note_remove_addendum",
             "mailboxes_list",
@@ -148,7 +151,8 @@ async fn an_agent_creates_lists_and_reads_boards_under_its_name() {
     assert_eq!(listed[0]["title"], "Redesenho do checkout");
     let read = body(&peer.tool("read", json!({"uri": address})).await);
     assert_eq!(read["kind"], "board");
-    assert_eq!(read["board"]["columns"].as_array().unwrap().len(), 3);
+    assert_eq!(read["board"]["statuses"].as_array().unwrap().len(), 5);
+    assert_eq!(read["tasks"], json!([]));
 
     let boards = core.lock().unwrap().list_boards(&Ctx::person()).unwrap();
     assert_eq!(boards.len(), 1);
@@ -416,63 +420,123 @@ async fn boards_are_resources() {
 }
 
 #[tokio::test]
-async fn an_agent_sends_notes_to_a_taskboard_and_moves_cards() {
+async fn an_agent_makes_a_task_from_a_note_and_moves_it() {
     let core = core();
     let mut peer = connect(core.clone(), Some("Claude Code")).await;
-    let board = |kind: &str| json!({"title": "Liquidação", "layout": kind});
-    let ideas = body(&peer.tool("boards_create", board("whiteboard")).await);
-    let ideas = ideas["value"]["address"].as_str().unwrap().to_owned();
-    let tasks = body(&peer.tool("boards_create", board("taskboard")).await);
-    let tasks = tasks["value"]["address"].as_str().unwrap().to_owned();
-
+    let (ideas, tasks) = boards(&mut peer).await;
     let on_ideas = token(&mut peer, &ideas).await;
     let created = note(
         &mut peer,
-        json!({"token": on_ideas, "board": ideas, "text": "Testar frete grátis"}),
+        json!({"token": on_ideas, "board": ideas, "text": "Testar frete grátis\nacima de R$ 300"}),
     )
     .await;
-    let uri = created["value"]["address"].as_str().unwrap().to_owned();
-    let sent = peer
+    let note_uri = created["value"]["address"].as_str().unwrap().to_owned();
+    let on_tasks = token(&mut peer, &tasks).await;
+    let made = peer
         .tool(
-            "note_send",
-            json!({"token": on_ideas, "note": uri, "board": tasks}),
+            "task_from_note",
+            json!({"token": on_tasks, "note": note_uri, "board": tasks}),
         )
         .await;
-    assert_eq!(sent["isError"], false, "{}", said(&sent));
-    assert_eq!(body(&sent)["value"]["column"], "maybe");
+    assert_eq!(made["isError"], false, "{}", said(&made));
+    let made = body(&made)["value"].clone();
+    assert_eq!(made["key"], "SUM-1");
+    assert_eq!(made["status"], "backlog");
+    assert_eq!(made["description"], "acima de R$ 300");
+    let uri = made["address"].as_str().unwrap().to_owned();
 
-    let on_tasks = token(&mut peer, &tasks).await;
-    let card = |column: &str, position: Value| json!({"token": on_tasks, "note": uri, "column": column, "position": position});
-    let moved = body(&peer.tool("note_move", card("done", json!(0))).await);
-    assert_eq!(moved["value"]["column"], "done");
-    let top = body(&peer.tool("note_move", card("doing", Value::Null)).await);
-    assert_eq!(top["value"]["column"], "doing");
-    let bad = peer.tool("note_move", card("doing", json!(-1))).await;
+    let step = |status: &str, position: Value| json!({"token": on_tasks, "task": uri, "status": status, "position": position});
+    let moved = body(&peer.tool("task_move", step("done", json!(0))).await);
+    assert_eq!(moved["value"]["status"], "done");
+    assert!(moved["value"]["closedAt"].is_number());
+    let back = body(
+        &peer
+            .tool("task_move", step("in-progress", Value::Null))
+            .await,
+    );
+    assert!(back["value"]["closedAt"].is_null());
+    let bad = peer.tool("task_move", step("in-progress", json!(-1))).await;
     assert_eq!(bad["isError"], true);
     assert!(said(&bad).contains("posição"));
+    let started = body(
+        &peer
+            .tool("task_list", json!({"board": tasks, "category": "started"}))
+            .await,
+    );
+    assert_eq!(started["tasks"][0]["key"], "SUM-1");
+    assert_eq!(started["tasks"][0]["statusName"], "In Progress");
+}
 
-    let new = note(
-        &mut peer,
-        json!({"token": on_tasks, "board": tasks, "text": "Newsletter", "column": "doing", "priority": "important"}),
-    )
-    .await;
-    assert_eq!(new["value"]["column"], "doing");
-    assert_eq!(new["value"]["priority"], "important");
-    let uri = new["value"]["address"].as_str().unwrap();
-    let low = peer
+/// A whiteboard and a taskboard, by address.
+async fn boards(peer: &mut Peer) -> (String, String) {
+    let board = |kind: &str| json!({"title": "Summer sale", "layout": kind});
+    let ideas = body(&peer.tool("boards_create", board("whiteboard")).await);
+    let tasks = body(&peer.tool("boards_create", board("taskboard")).await);
+    let address = |made: &Value| made["value"]["address"].as_str().unwrap().to_owned();
+    (address(&ideas), address(&tasks))
+}
+
+#[tokio::test]
+async fn an_agent_gives_a_task_to_another_agent_and_lists_by_assignee() {
+    let core = core();
+    let agent = core
+        .lock()
+        .unwrap()
+        .create_agent(
+            &Ctx::person(),
+            morgan_protocol::AgentInit {
+                name: "Billing".into(),
+                mailbox: "billing-api".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .value;
+    let mut peer = connect(core.clone(), Some("Claude Code")).await;
+    let (_, tasks) = boards(&mut peer).await;
+    let on_tasks = token(&mut peer, &tasks).await;
+    let new = body(
+        &peer
+            .tool(
+                "task_create",
+                json!({"token": on_tasks, "board": tasks, "title": "Newsletter", "status": "todo", "priority": "urgent"}),
+            )
+            .await,
+    );
+    assert_eq!(new["value"]["key"], "SUM-1");
+    assert_eq!(new["value"]["priority"], "urgent");
+    let new_uri = new["value"]["address"].as_str().unwrap();
+    let given = peer
         .tool(
-            "note_update",
-            json!({"token": on_tasks, "note": uri, "priority": "low"}),
+            "task_update",
+            json!({"token": on_tasks, "task": new_uri, "priority": "low", "assignee": "#billing-api"}),
         )
         .await;
-    assert_eq!(body(&low)["value"]["priority"], "low");
+    assert_eq!(given["isError"], false, "{}", said(&given));
+    let given = body(&given)["value"].clone();
+    assert_eq!(given["priority"], "low");
+    assert_eq!(given["assignee"], json!({"kind": "agent", "id": agent.id}));
+    assert_eq!(given["run"], "queued");
     let bad = peer
         .tool(
-            "note_update",
-            json!({"token": on_tasks, "note": uri, "priority": "urgent"}),
+            "task_update",
+            json!({"token": on_tasks, "task": new_uri, "priority": "important"}),
         )
         .await;
     assert!(said(&bad).contains("prioridade"));
+
+    let listed = body(
+        &peer
+            .tool("task_list", json!({"assignee": "billing-api"}))
+            .await,
+    );
+    assert_eq!(listed["tasks"][0]["key"], "SUM-1");
+    let none = body(&peer.tool("task_list", json!({"assignee": "none"})).await);
+    assert_eq!(none["tasks"], json!([]));
+    let unknown = peer
+        .tool("task_list", json!({"assignee": "nobody-here"}))
+        .await;
+    assert_eq!(unknown["isError"], true);
 }
 
 #[tokio::test]

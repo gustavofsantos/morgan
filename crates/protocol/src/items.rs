@@ -16,54 +16,146 @@ pub enum Layout {
     Taskboard,
 }
 
-/// A kanban column: a fixed id and a name the person can change. The columns `maybe` and `done`
-/// are on every kanban: they can be renamed, recolored and moved, never removed.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// What a status means, whatever it is called: the five kinds every taskboard has, in this order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
-pub struct Column {
-    pub id: String,
-    pub name: String,
-    /// A tint behind the column; none by default.
-    #[serde(default)]
-    pub color: Option<NoteColor>,
-    /// Folded to a narrow strip; it still takes cards.
-    #[serde(default)]
-    pub collapsed: bool,
-    /// How many cards the column should hold; a hint, never enforced.
-    #[serde(default)]
-    pub limit: Option<u32>,
+#[serde(rename_all = "lowercase")]
+pub enum StatusCategory {
+    /// Not planned yet; new tasks land here.
+    Backlog,
+    /// Planned, not started.
+    Unstarted,
+    /// Being worked on; time in status counts here.
+    Started,
+    /// Done: the task is closed.
+    Completed,
+    /// Dropped: hidden from the board unless shown.
+    Canceled,
 }
 
-impl Column {
-    pub const MAYBE: &str = "maybe";
-    pub const DONE: &str = "done";
+impl StatusCategory {
+    pub const ALL: [StatusCategory; 5] = [
+        Self::Backlog,
+        Self::Unstarted,
+        Self::Started,
+        Self::Completed,
+        Self::Canceled,
+    ];
 
-    /// A column with no color, open and with no limit.
-    pub fn new(id: impl Into<String>, name: impl Into<String>) -> Self {
+    /// Whether a task in this category is closed: its agent stops and its time in status stops.
+    pub fn is_closed(self) -> bool {
+        matches!(self, Self::Completed | Self::Canceled)
+    }
+}
+
+/// A taskboard status, one column of the board: a fixed id, a name the person can change and the
+/// category that says what it means. A taskboard has at least one status of each category, and
+/// exactly one canceled.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Status {
+    pub id: String,
+    pub name: String,
+    pub category: StatusCategory,
+}
+
+impl Status {
+    pub fn new(id: impl Into<String>, name: impl Into<String>, category: StatusCategory) -> Self {
         Self {
             id: id.into(),
             name: name.into(),
-            color: None,
-            collapsed: false,
-            limit: None,
+            category,
         }
-    }
-
-    /// Whether every kanban keeps this column.
-    pub fn is_required(&self) -> bool {
-        self.id == Self::MAYBE || self.id == Self::DONE
     }
 }
 
-/// How much a card matters. Normal shows nothing.
+/// How much a task matters, as in Linear. No priority shows as three dots.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "lowercase")]
 pub enum Priority {
-    Low,
     #[default]
-    Normal,
-    Important,
+    None,
+    Urgent,
+    High,
+    Medium,
+    Low,
+}
+
+/// Who has a task: the person, or an agent of a mailbox, by the agent's id.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Assignee {
+    Person,
+    Agent { id: String },
+}
+
+/// Where an agent stands on a task it was given, read from the task's mailbox thread.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum RunState {
+    /// The task is in the agent's mailbox, waiting for its run.
+    Queued,
+    /// The agent is running on it now.
+    Working,
+    /// The agent answered and the next word is the person's.
+    NeedsYou,
+    /// The agent answered with the task in the last started status, such as In Review.
+    Review,
+    /// The last run failed; the next message carries the same words again.
+    Failed,
+}
+
+/// A task on a taskboard: its own record, not a note. `key` (like SUM-14) and `run` are filled on
+/// read and never stored.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct Task {
+    pub id: String,
+    pub address: String,
+    pub board_id: String,
+    /// Its number on the board, from 1; never reused.
+    pub number: u32,
+    /// The board's prefix and the number, like SUM-14.
+    #[serde(default)]
+    pub key: String,
+    pub title: String,
+    /// Markdown.
+    #[serde(default)]
+    pub description: String,
+    /// The id of its status.
+    pub status: String,
+    #[serde(default)]
+    pub priority: Priority,
+    #[serde(default)]
+    pub assignee: Option<Assignee>,
+    /// The mailbox thread of its agent, once an agent was given the task.
+    #[serde(default)]
+    pub thread_id: Option<String>,
+    /// Its place among the tasks of its status (a fractional index).
+    pub order: String,
+    pub author: Author,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub created_at: Millis,
+    /// When it came into its status.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub status_at: Millis,
+    /// When it was closed (completed or canceled); `None` while open.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub closed_at: Option<Millis>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub archived_at: Option<Millis>,
+    /// The whiteboard note it was made from, if any.
+    #[serde(default)]
+    pub from_note: Option<String>,
+    /// Where its agent stands; `None` without an agent or once closed.
+    #[serde(default)]
+    pub run: Option<RunState>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -74,7 +166,12 @@ pub struct Board {
     pub address: String,
     pub title: String,
     pub layout: Layout,
-    pub columns: Vec<Column>,
+    /// A taskboard's statuses, by category and then in the person's order; empty on a whiteboard.
+    #[serde(default)]
+    pub statuses: Vec<Status>,
+    /// What a task's key starts with (SUM in SUM-14); empty on a whiteboard.
+    #[serde(default)]
+    pub prefix: String,
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub created_at: Millis,
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
@@ -140,9 +237,6 @@ pub struct Note {
     pub w: f64,
     pub h: f64,
     pub z: f64,
-    pub column: Option<String>,
-    pub order: Option<String>,
-    pub origin_board_id: Option<String>,
     /// The diagram this note is a member of. A note belongs to one diagram at most.
     #[serde(default)]
     pub diagram: Option<String>,
@@ -152,18 +246,10 @@ pub struct Note {
     /// A member's own colour; it replaces its type's colour behind the text.
     #[serde(default)]
     pub own_color: Option<NoteColor>,
-    /// A card's priority; notes on a whiteboard keep the default.
-    #[serde(default)]
-    pub priority: Priority,
     /// When the note was written.
     #[serde(default)]
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub created_at: Option<Millis>,
-    /// When a card came into its column. A card's lifetime counts from `created_at` and stops when
-    /// it comes into `done`.
-    #[serde(default)]
-    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
-    pub column_at: Option<Millis>,
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub archived_at: Option<Millis>,
     /// The note's live addenda, oldest first. Filled on read; never stored in the note.
@@ -180,7 +266,7 @@ pub struct Addendum {
     pub id: String,
     pub address: String,
     pub note_id: String,
-    /// The board of its note; it follows the note when the note is sent to a taskboard.
+    /// The board of its note.
     pub board_id: String,
     pub text: String,
     pub author: Author,
@@ -234,7 +320,7 @@ pub struct Change {
     pub work: Option<String>,
 }
 
-/// A board with its live notes and lines.
+/// A board with its live notes and lines, or its tasks.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct BoardContent {
@@ -243,6 +329,9 @@ pub struct BoardContent {
     pub lines: Vec<Line>,
     #[serde(default)]
     pub diagrams: Vec<Diagram>,
+    /// A taskboard's live tasks, by status and order.
+    #[serde(default)]
+    pub tasks: Vec<Task>,
 }
 
 /// Any item, as `read(uri)` returns it.
@@ -252,6 +341,7 @@ pub struct BoardContent {
 pub enum Item {
     Board(BoardContent),
     Note(Note),
+    Task(Task),
     Line(Line),
     Addendum(Addendum),
     Change(Change),
