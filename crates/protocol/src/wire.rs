@@ -14,6 +14,7 @@ use crate::items::{
 };
 use crate::mail::{AgentInit, AgentPatch};
 use crate::project::{ProjectInit, ProjectPatch};
+use crate::request::RequestState;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -313,6 +314,39 @@ pub enum Command {
     },
     /// → `Written<Thread>`: marks a thread done, or open again.
     ResolveThread { thread: String, resolved: bool },
+    /// → `Written<ApprovalRequest>`: parks the exact payload of a write outside Morgan in `thread`,
+    /// for the person to approve. `ttl`, in milliseconds, defaults to 24 hours.
+    ParkRequest {
+        thread: String,
+        kind: String,
+        target: String,
+        #[serde(default)]
+        summary: Option<String>,
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        payload: serde_json::Value,
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+        ttl: Option<Millis>,
+    },
+    /// → `Written<ApprovalRequest>`: the person approves the request whose payload has `hash`, or
+    /// rejects it, with an optional note that goes to the thread.
+    DecideRequest {
+        request: String,
+        approve: bool,
+        hash: String,
+        #[serde(default)]
+        note: Option<String>,
+    },
+    /// → `Vec<ApprovalRequest>`: the requests, oldest first, of one `state`, of a `kind` (`jira.*`
+    /// ends in a wildcard) or of one `thread`.
+    ListRequests {
+        #[serde(default)]
+        state: Option<RequestState>,
+        #[serde(default)]
+        kind: Option<String>,
+        #[serde(default)]
+        thread: Option<String>,
+    },
     /// → `Vec<Project>`: the live projects, by name.
     ListProjects,
     /// → `Written<Project>`.

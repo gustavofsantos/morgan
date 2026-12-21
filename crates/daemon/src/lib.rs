@@ -2,6 +2,7 @@
 //! connections on a unix socket until nobody has been connected for a while.
 
 mod connection;
+mod gates;
 mod runner;
 mod shell;
 mod version;
@@ -94,6 +95,8 @@ pub(crate) struct Shared {
     pub outdated: Notify,
     /// Turns true when the daemon stops, so every connection ends with it.
     pub stopped: watch::Receiver<bool>,
+    /// The Claude Code approval gate, for the `MORGAN_GATE_CLAUDE` of every run.
+    pub gate_claude: std::path::PathBuf,
 }
 
 /// Ends every connection when `run` ends, however it ends.
@@ -141,6 +144,9 @@ pub async fn run(options: Options) -> io::Result<Exit> {
     };
     let core = Core::new(Box::new(store), Box::new(sink))
         .with_location(paths.database().display().to_string());
+    let morgan = std::env::current_exe().unwrap_or_else(|_| "morgan".into());
+    let gate_claude =
+        gates::install(&paths.data, &morgan).unwrap_or_else(|_| gates::claude_gate(&paths.data));
     let shared = Arc::new(Shared {
         core: Arc::new(Mutex::new(core)),
         events,
@@ -150,6 +156,7 @@ pub async fn run(options: Options) -> io::Result<Exit> {
         last_seen: Mutex::new(Instant::now()),
         outdated: Notify::new(),
         stopped,
+        gate_claude,
     });
     // The lock is ours, so a socket file left behind is stale.
     let _ = std::fs::remove_file(paths.socket());
@@ -201,6 +208,9 @@ async fn serve(listener: UnixListener, shared: Arc<Shared>, idle: Duration) -> i
             _ = ticker.tick() => {
                 if let Ok(mut core) = shared.core.lock() {
                     core.expire_tokens();
+                    if let Err(error) = core.expire_requests(&morgan_core::Ctx::person()) {
+                        eprintln!("os pedidos vencidos não expiraram: {error}");
+                    }
                 }
                 let quiet = shared.last_seen.lock().map(|last| last.elapsed()).unwrap_or_default();
                 let busy = shared.clients.load(Ordering::SeqCst) + shared.pending.load(Ordering::SeqCst);

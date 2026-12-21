@@ -2,10 +2,10 @@ import type { AgentSeen, Author, Change, Event, Note, Revert } from '@morgan/pro
 
 import { MorganError } from './client'
 
-export type Kind = 'board' | 'note' | 'task' | 'line' | 'diagram' | 'addendum' | 'comment' | 'agent' | 'thread' | 'message' | 'project'
+export type Kind = 'board' | 'note' | 'task' | 'line' | 'diagram' | 'addendum' | 'comment' | 'agent' | 'thread' | 'message' | 'request' | 'project'
 
-/** Agents, threads and messages: their `board` is the agent, and events name it among `mailboxes`. */
-const MAIL = new Set<Kind>(['agent', 'thread', 'message'])
+/** Agents, threads, messages and requests: their `board` is the agent, and events name it among `mailboxes`. */
+const MAIL = new Set<Kind>(['agent', 'thread', 'message', 'request'])
 /** Projects: their `board` is the project, and events name it among `projects`. */
 const OWN = new Set<Kind>([...MAIL, 'project'])
 

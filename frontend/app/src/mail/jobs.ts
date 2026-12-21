@@ -13,6 +13,7 @@ export type Job =
   | { do: 'save'; draft: Draft }
   | { do: 'remove'; agent: string }
   | { do: 'newSession'; agent: string }
+  | { do: 'decide'; request: string; approve: boolean; hash: string; note: string | null }
 
 export interface Where { agent: string | null; thread: string | null }
 
@@ -38,6 +39,7 @@ export async function perform(morgan: Morgan, where: Where, job: Job): Promise<L
     case 'save': return { agent: (await saveAgent(morgan, job.draft)).value.id }
     case 'remove': return { agent: null, thread: null, changes: [(await mail.removeAgent(job.agent)).change.id] }
     case 'newSession': await mail.updateAgent(job.agent, { session: null }); return {}
+    case 'decide': await mail.decide({ request: job.request, approve: job.approve, hash: job.hash, note: job.note }); return {}
   }
 }
 
@@ -46,5 +48,6 @@ export function doneText(job: Job, agentName: (id: string) => string): string | 
   if (job.do === 'forward') return `Forwarded to #${agentName(job.agent)}`
   if (job.do === 'remove') return 'Agent removed'
   if (job.do === 'newSession') return 'The next message starts a new session'
+  if (job.do === 'decide') return job.approve ? 'Approved: the runner executes it next' : 'Rejected: the agent hears why'
   return null
 }

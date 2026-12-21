@@ -196,8 +196,11 @@ pub struct ThreadSummary {
     pub mailbox: String,
     pub last: Message,
     pub count: u32,
-    /// Open, and the last word is not the person's.
+    /// Open, and the last word is not the person's, or a request waits for the person.
     pub needs_you: bool,
+    /// Approval requests of the thread waiting for the person.
+    #[serde(default)]
+    pub parked: u32,
 }
 
 /// A thread with its messages, oldest first, and the thread it was forwarded from.
@@ -211,4 +214,7 @@ pub struct ThreadContent {
     /// The thread it was forwarded from, with its own messages.
     #[cfg_attr(feature = "ts", ts(type = "ThreadContent | null"))]
     pub forwarded: Option<Box<ThreadContent>>,
+    /// The thread's approval requests, oldest first.
+    #[serde(default)]
+    pub requests: Vec<crate::request::ApprovalRequest>,
 }

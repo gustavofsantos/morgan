@@ -1,4 +1,4 @@
-import type { Agent } from '@morgan/protocol'
+import type { Agent, ThreadSummary } from '@morgan/protocol'
 import type { MemoryClient } from '@morgan/client'
 import { createMemoryClient } from '@morgan/client'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -126,5 +126,36 @@ describe('mailboxes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Agent settings' }))
     const again = await screen.findByRole('form', { name: 'Agent A settings' })
     expect(within(again).getByRole('button', { name: 'opencode' }).getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('shows a parked request in its thread and the person approves or rejects it', async () => {
+    const client = await start()
+    const [agent] = await client.request({ cmd: 'listAgents' }) as Agent[]
+    fireEvent.click(screen.getByRole('button', { name: 'New thread' }))
+    fireEvent.change(await screen.findByLabelText('Subject'), { target: { value: 'SUP-123 · Boleto gerado em dobro' } })
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Cliente pagou duas vezes.' } })
+    fireEvent.keyDown(screen.getByLabelText('Message'), { key: 'Enter', metaKey: true })
+    const main = await screen.findByRole('main', { name: 'SUP-123 · Boleto gerado em dobro' })
+    const [thread] = await client.request({ cmd: 'listThreads', args: { agent: null } }) as ThreadSummary[]
+    const park = (kind: string) => client.asAgent(agent?.name ?? '', {
+      cmd: 'parkRequest',
+      args: { thread: thread?.thread.id ?? '', kind, target: 'jira:SUP-123', summary: 'Pedir o segundo boleto', payload: { body: 'Pode enviar o número do segundo boleto?' }, ttl: null },
+    })
+    await act(async () => { await park('jira.comment') })
+    const card = await within(main).findByRole('region', { name: 'Request · jira.comment on jira:SUP-123' })
+    expect(within(card).getByText('Pode enviar o número do segundo boleto?')).toBeTruthy()
+    expect(within(card).getByText(/^Parked · expires in/)).toBeTruthy()
+    fireEvent.click(within(card).getByRole('button', { name: 'Approve' }))
+    expect(await screen.findByText('Approved: the runner executes it next')).toBeTruthy()
+    expect(await within(card).findByText(/^Approved/)).toBeTruthy()
+
+    await act(async () => { await park('jira.transition') })
+    const second = await within(main).findByRole('region', { name: 'Request · jira.transition on jira:SUP-123' })
+    fireEvent.click(within(second).getByRole('button', { name: 'Reject…' }))
+    fireEvent.click(within(second).getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(within(second).getByRole('button', { name: 'Reject…' }))
+    fireEvent.change(within(second).getByLabelText('Why not'), { target: { value: 'Não mude o status ainda' } })
+    fireEvent.click(within(second).getByRole('button', { name: 'Reject' }))
+    expect(await within(main).findByText(/Não mude o status ainda/, { selector: 'p' })).toBeTruthy()
   })
 })

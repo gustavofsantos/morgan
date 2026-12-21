@@ -24,6 +24,26 @@ async function seeded(): Promise<MemoryClient> {
   return client
 }
 
+/** The support factory's triage mailbox, with a Jira comment parked for the person's approval. */
+async function factory(): Promise<MemoryClient> {
+  const client = createMemoryClient()
+  const { mail } = new Morgan(client)
+  const { value: triage } = await mail.createAgent({ name: 'Triage agent', mailbox: 'sup-triage' })
+  const { value: ticket } = await mail.startThread(triage.id, 'SUP-123 · Boleto gerado em dobro', 'Cliente diz que pagou um boleto e recebeu outro igual no dia seguinte. Contrato 88412.')
+  await client.asAgent('Triage agent', {
+    cmd: 'parkRequest',
+    args: {
+      thread: ticket.threadId, kind: 'jira.comment', target: 'jira:SUP-123', summary: 'Pedir o número do segundo boleto', ttl: null,
+      payload: { body: 'Olá! Identificamos uma cobrança em duplicidade no contrato 88412. Pode nos enviar o número do segundo boleto?' },
+    },
+  })
+  await client.asAgent('Triage agent', {
+    cmd: 'postMessage',
+    args: { agent: triage.id, thread: ticket.threadId, subject: null, body: 'O job de cobrança rodou duas vezes às 03:00. Quero pedir o ID do segundo boleto ao cliente.' },
+  })
+  return client
+}
+
 const meta = {
   title: 'Telas/Mailbox',
   // The whole app on the in-memory Morgan, opened on Inbox.
@@ -76,5 +96,16 @@ export const AgentCommand: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'Cursor CLI' }))
     const command = await canvas.findByRole<HTMLTextAreaElement>('textbox', { name: 'Command' })
     await expect(command.value.startsWith('agent -p')).toBe(true)
+  },
+}
+
+/** An approval request in its thread (9.4): the exact comment, its hash, Reject and Approve. */
+export const ApprovalRequest: Story = {
+  loaders: [async () => ({ client: await factory() })],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: /Inbox/ }))
+    await userEvent.click(await canvas.findByText('SUP-123 · Boleto gerado em dobro', { selector: '.mail-subject' }))
+    await expect(await canvas.findByRole('region', { name: 'Request · jira.comment on jira:SUP-123' })).toBeVisible()
   },
 }

@@ -42,6 +42,7 @@ impl Call<'_> {
             ("MORGAN_THREAD", self.thread.address.clone()),
             ("MORGAN_KEY", self.thread.key.clone().unwrap_or_default()),
             ("MORGAN_MAILBOX", agent.mailbox.clone()),
+            ("MORGAN_AGENT", agent.name.clone()),
             ("MORGAN_REPOS", agent.repositories.join(":")),
         ];
         let repos = agent.repositories.iter().enumerate();

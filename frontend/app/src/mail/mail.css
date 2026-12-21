@@ -109,3 +109,22 @@
 .mail-earlier summary::-webkit-details-marker, .agent-advanced summary::-webkit-details-marker { display: none; }
 .mail-earlier summary svg, .agent-advanced summary svg { width: 12px; height: 12px; transition: transform 120ms; }
 .mail-earlier[open] summary svg, .agent-advanced[open] summary svg { transform: rotate(90deg); }
+
+/* Keys outside Morgan and approval requests (design 9.4) */
+.mail-key { font-family: var(--mono); font-size: 11.5px; color: var(--fg-muted); margin-right: 6px; }
+.mail-approve { font-size: 11px; font-weight: 600; color: #9a3412; background: #fde9dc; border-radius: 999px; padding: 1px 7px; margin-right: 6px; }
+.request-card { margin-left: 44px; max-width: 640px; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+.request-card.parked { border-color: #f5b48a; background: #fffaf6; }
+.request-card header { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+.request-card header .grow { flex: 1; min-width: 0; }
+.request-state { font-size: 12px; color: var(--fg-muted); white-space: nowrap; }
+.request-card.parked .request-state { color: #9a3412; }
+.request-summary { margin: 0; font-size: 13px; color: var(--fg-body); }
+.request-text { font-size: 14px; line-height: 1.6; padding: 8px 12px; border-radius: 8px; background: var(--surface); border: 1px solid #f0f0ec; user-select: text; -webkit-user-select: text; }
+.request-json summary { font-size: 12px; color: var(--fg-muted); cursor: pointer; }
+.request-json pre { margin: 6px 0 0; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; user-select: text; -webkit-user-select: text; }
+.request-foot { display: flex; align-items: center; gap: 6px; }
+.request-foot .grow { flex: 1; min-width: 0; font-size: 11.5px; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.request-reject { display: flex; flex-direction: column; gap: 6px; }
+.request-reject textarea { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; resize: vertical; }
+.request-actions { display: flex; justify-content: flex-end; gap: 6px; }

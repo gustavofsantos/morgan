@@ -23,8 +23,13 @@ Para programas (as mesmas ferramentas do MCP; --json responde numa linha de JSON
   morgan mailboxes
   morgan threads <mailbox> [--needs-you] [--key <chave>]
   morgan thread <endereço> | --key <chave> --mailbox <mailbox>
+  morgan request park --thread <endereço> --kind <tipo> --target <alvo> [--summary <texto>]
+                      (--payload <json> | --payload-file <arquivo|->) [--ttl 24h]
+  morgan request list [--state approved] [--kind 'jira.*'] [--thread <endereço>]
+  morgan request claim <pedido> [--runner <nome>] [--lease 5m]
+  morgan request done <pedido> --result <texto>  |  morgan request fail <pedido> --error <texto>
 
-Saída: 0 feito, 2 uso errado, 3 não existe, 4 o Morgan não respondeu.
+Saída: 0 feito, 2 uso errado, 3 não existe, 4 o Morgan não respondeu, 5 hash diferente do aprovado.
 ";
 
 fn main() -> ExitCode {
@@ -66,12 +71,20 @@ fn for_programs(name: &str) -> ExitCode {
                 return morgan_cli::output::failed_for(&failure, raw.iter().any(|a| a == "--json"));
             }
         };
-        let stdin = if raw.iter().any(|a| a == "-" || a == "--body-file=-") {
+        let reads_stdin = raw
+            .iter()
+            .any(|a| a == "-" || a.ends_with("-file=-") || a == "--hook");
+        let stdin = if reads_stdin {
             read_stdin()
         } else {
             String::new()
         };
-        let mut env = morgan_cli::Env { daemon, stdin };
+        let vars = std::env::vars().collect();
+        let mut env = morgan_cli::Env {
+            daemon,
+            stdin,
+            vars,
+        };
         morgan_cli::run(name, &raw, &mut env).await
     });
     print!("{}", printed.stdout);

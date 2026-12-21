@@ -39,3 +39,22 @@ export function runsOf(mailbox: string): string[] {
     return []
   }
 }
+
+/**
+ * An agent whose run parks a Jira comment for the person's approval with `morgan request park`, the way
+ * the Claude Code gate's hook does, then answers. The run reaches the app's daemon through MORGAN_HOME.
+ */
+export function parkingAgent(mailbox: string, comment: string): string {
+  const script = join(folder, `${mailbox}.sh`)
+  const payload = JSON.stringify({ body: comment }).replaceAll("'", "'\\''")
+  const answer = JSON.stringify({ result: 'Estacionei o comentário para você aprovar.', session_id: `sessao-${mailbox}` })
+  const lines = [
+    '#!/bin/sh',
+    `'${process.env.MORGAN_BIN ?? 'morgan'}' request park --thread "$MORGAN_THREAD" --kind jira.comment --target jira:SUP-123 `
+      + `--summary 'Pedir o número do segundo boleto' --payload '${payload}' --from "$MORGAN_AGENT" >> '${logOf(mailbox)}' 2>&1`,
+    `printf '%s\\n' '${answer.replaceAll("'", "'\\''")}'`,
+  ]
+  writeFileSync(script, `${lines.join('\n')}\n`)
+  chmodSync(script, 0o755)
+  return `${script}`
+}

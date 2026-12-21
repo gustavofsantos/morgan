@@ -72,6 +72,15 @@ One SQLite file per workspace, created by one initial migration. Locally there i
   Markdown), `created_at`, `once` (optional: the id its writer gave it; sending again with the same `once`
   in the mailbox posts nothing and answers `duplicate`). A thread needs the person when it is open and its last message is not theirs.
   Events name the agents whose mailbox changed in `mailboxes`, never in `boards`.
+- **Approval request** (pedido): `thread_id`, `agent_id`, `kind` (what it does, like `jira.comment`),
+  `target` (what it acts on, like `jira:SUP-123`), `summary`, `payload` (the exact JSON a runner executes),
+  `hash` (`sha256:` of the payload's canonical JSON: keys sorted, no spaces), `state` (`parked`, `approved`,
+  `rejected`, `expired`, `claimed`, `executed`, `failed`), `author` (who parked it), `created_at`,
+  `expires_at` (24 hours unless set; a parked request past it expires), `decided_at`, `claim` (`runner` and
+  `until`: no other runner claims it before), `outcome` (the runner's result or error, or the person's note
+  when rejecting), `ended_at`. Only the person approves or rejects, naming the hash they saw. A rejection,
+  an expiry and the runner's result each write a message in the thread, which wakes the agent; approving
+  wakes nobody. `board_id` is the agent; a thread needs the person while one of its requests is parked.
 - **Project** (projeto): `name` (1 to 80), `description`, and links: `repositories` (folders), `agents`
   (ids) and `items` (board addresses), each kept once, in order. Nothing lives inside a project, and anything
   can be linked to several. Only the person creates, changes or archives one (Undo brings it back); an agent

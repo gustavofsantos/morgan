@@ -180,7 +180,7 @@ impl<'a> Writer<'a> {
         };
         self.last_seq = self.tx.append_op(&self.ws, &op)?;
         match record.kind {
-            RecordKind::Agent | RecordKind::Thread | RecordKind::Message => {
+            RecordKind::Agent | RecordKind::Thread | RecordKind::Message | RecordKind::Request => {
                 self.mailboxes.insert(record.board.to_owned());
                 return Ok(());
             }

@@ -6,6 +6,7 @@ mod diagram;
 mod items;
 mod mail;
 mod project;
+mod request;
 mod wire;
 
 pub mod paths;
@@ -15,6 +16,7 @@ pub use diagram::*;
 pub use items::*;
 pub use mail::*;
 pub use project::*;
+pub use request::*;
 pub use wire::*;
 
 /// Bumped whenever a command, a reply or an event changes shape.

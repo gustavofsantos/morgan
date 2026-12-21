@@ -55,7 +55,7 @@ async fn answer(agent: &str, thread: &str, shared: &Shared) {
         Ok(None) => return,
         Err(error) => return eprintln!("o agente {agent} não rodou: {error}"),
     };
-    let reply = call(&input).await;
+    let reply = call(&input, &shared.gate_claude).await;
     if let Ok(mut core) = shared.core.lock()
         && let Err(error) = core.finish_run(&ctx, &input, reply)
     {
@@ -63,7 +63,7 @@ async fn answer(agent: &str, thread: &str, shared: &Shared) {
     }
 }
 
-async fn call(input: &RunInput) -> Reply {
+async fn call(input: &RunInput, gate: &std::path::Path) -> Reply {
     // The message can be long: a file keeps it for commands that read one.
     let prompt = match prompt_file(input) {
         Ok(file) => file,
@@ -79,6 +79,7 @@ async fn call(input: &RunInput) -> Reply {
     command
         .envs(input.env.iter().map(|(name, value)| (name, value)))
         .env("MORGAN_PROMPT_FILE", prompt.path())
+        .env("MORGAN_GATE_CLAUDE", gate)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

@@ -1,5 +1,5 @@
 import type {
-  Agent, AgentInit, AgentPatch, Command, Message, Thread, ThreadContent, ThreadSummary, Written,
+  Agent, AgentInit, AgentPatch, ApprovalRequest, Command, Message, Thread, ThreadContent, ThreadSummary, Written,
 } from '@morgan/protocol'
 
 type Run = <T>(command: Command) => Promise<T>
@@ -49,5 +49,10 @@ export class Mailboxes {
 
   resolve(thread: string, resolved: boolean): Promise<Written<Thread>> {
     return this.run({ cmd: 'resolveThread', args: { thread, resolved } })
+  }
+
+  /** The person approves the request whose payload they saw (`hash`), or rejects it with a note. */
+  decide(decision: { request: string; approve: boolean; hash: string; note: string | null }): Promise<Written<ApprovalRequest>> {
+    return this.run({ cmd: 'decideRequest', args: decision })
   }
 }

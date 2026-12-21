@@ -61,9 +61,16 @@ impl Right {
             Self::Diagram(_) => Err(CoreError::invalid(
                 "um lote de diagrama não escreve quadros",
             )),
-            Self::Mail if matches!(record.kind, RecordKind::Thread | RecordKind::Message) => Ok(()),
+            Self::Mail
+                if matches!(
+                    record.kind,
+                    RecordKind::Thread | RecordKind::Message | RecordKind::Request
+                ) =>
+            {
+                Ok(())
+            }
             Self::Mail => Err(CoreError::invalid(
-                "uma mensagem só escreve threads e mensagens",
+                "uma mensagem só escreve threads, mensagens e pedidos",
             )),
             Self::NewBoardOnly if creates && record.kind == RecordKind::Board => Ok(()),
             Self::NewBoardOnly => Err(CoreError::invalid(format!(
@@ -92,9 +99,11 @@ impl Grant {
             RecordKind::Addendum => Ok(()),
             // A comment needs only the board: it does not hold its task.
             RecordKind::Comment => Ok(()),
-            RecordKind::Agent | RecordKind::Thread | RecordKind::Message => Err(
-                CoreError::invalid("um token de quadro não escreve em mailboxes"),
-            ),
+            RecordKind::Agent | RecordKind::Thread | RecordKind::Message | RecordKind::Request => {
+                Err(CoreError::invalid(
+                    "um token de quadro não escreve em mailboxes",
+                ))
+            }
             RecordKind::Project => Err(CoreError::invalid(
                 "um token de quadro não escreve em projetos",
             )),

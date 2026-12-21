@@ -19,6 +19,7 @@ pub enum Kind {
     Project,
     Thread,
     Message,
+    Request,
 }
 
 impl Kind {
@@ -36,6 +37,7 @@ impl Kind {
             Kind::Project => "project",
             Kind::Thread => "thread",
             Kind::Message => "message",
+            Kind::Request => "request",
         }
     }
 
@@ -53,6 +55,7 @@ impl Kind {
             "project" => Some(Kind::Project),
             "thread" => Some(Kind::Thread),
             "message" => Some(Kind::Message),
+            "request" => Some(Kind::Request),
             _ => None,
         }
     }
@@ -133,6 +136,10 @@ impl Address {
 
     pub fn message(id: &str) -> String {
         Self::new(Kind::Message, id).to_string()
+    }
+
+    pub fn request(id: &str) -> String {
+        Self::new(Kind::Request, id).to_string()
     }
 }
 

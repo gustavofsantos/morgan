@@ -11,6 +11,10 @@ export type ThreadSummary = { thread: Thread,
  */
 mailbox: string, last: Message, count: number, 
 /**
- * Open, and the last word is not the person's.
+ * Open, and the last word is not the person's, or a request waits for the person.
  */
-needsYou: boolean, };
+needsYou: boolean, 
+/**
+ * Approval requests of the thread waiting for the person.
+ */
+parked: number, };

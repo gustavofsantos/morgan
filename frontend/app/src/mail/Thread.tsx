@@ -4,6 +4,8 @@ import { Markdown } from '../markdown/Markdown'
 import { CaretRightIcon, ForwardIcon, ReopenIcon, ResolveIcon } from '../ui/icons'
 import { Composer, Forward } from './Composer'
 import type { Job } from './jobs'
+import { RequestCard } from './RequestCard'
+import { timeline } from './request-view'
 import { sender, stamp } from './views'
 
 interface Props {
@@ -41,7 +43,7 @@ function Earlier({ content }: { content: ThreadContent }) {
 
 /** The thread on the right: Forward and Resolve on top, the messages, then the reply box or the forward box. */
 export function Thread({ content, agents, forwarding, onForwarding, onAct }: Props) {
-  const { thread, mailbox, messages, forwarded } = content
+  const { thread, mailbox, messages, forwarded, requests } = content
   const resolved = thread.resolvedAt != null
   const agent = agents.find((one) => one.id === thread.agentId)
   return (
@@ -55,9 +57,15 @@ export function Thread({ content, agents, forwarding, onForwarding, onAct }: Pro
       </div>
       <div className="mail-thread">
         <h1>{thread.subject}</h1>
-        <div className="mail-tags"><span className="tg">#{mailbox}</span>{resolved ? <span className="tg">Resolved</span> : null}</div>
+        <div className="mail-tags">
+          <span className="tg">#{mailbox}</span>
+          {thread.key == null ? null : <span className="tg mono" title="Key outside Morgan">{thread.key}</span>}
+          {resolved ? <span className="tg">Resolved</span> : null}
+        </div>
         {forwarded == null ? null : <Earlier content={forwarded} />}
-        {messages.map((message) => <Bubble key={message.id} message={message} mailbox={mailbox} />)}
+        {timeline(messages, requests).map((entry) => (entry.kind === 'message'
+          ? <Bubble key={entry.message.id} message={entry.message} mailbox={mailbox} />
+          : <RequestCard key={entry.request.id} request={entry.request} onAct={onAct} />))}
         {forwarding
           ? <Forward agents={agents.filter((one) => one.id !== thread.agentId)} onCancel={() => onForwarding(false)}
             onSend={(to, note) => onAct({ do: 'forward', agent: to, note })} />

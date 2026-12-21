@@ -1,7 +1,8 @@
 //! What a command prints and its exit code: one line of JSON with `--json`, words otherwise.
 //!
 //! Exit codes: 0 done (also a `--once` already sent), 2 wrong use, 3 a mailbox, thread or request
-//! that doesn't exist, 4 the daemon didn't answer, 1 anything else.
+//! that doesn't exist, 4 the daemon didn't answer, 5 a claimed request whose payload lost its hash,
+//! 1 anything else.
 
 use serde_json::{Value, json};
 
@@ -68,6 +69,7 @@ pub fn failed_for(failure: &Failure, json: bool) -> Printed {
 pub(crate) fn failed(failure: &Failure, json: bool) -> Printed {
     let code = match failure.code.as_str() {
         "usage" | "invalid" => 2,
+        "hash_mismatch" => 5,
         "not_found" => 3,
         "unavailable" => 4,
         _ => 1,
@@ -87,5 +89,20 @@ pub(crate) fn failed(failure: &Failure, json: bool) -> Printed {
         code,
         stdout,
         stderr,
+    }
+}
+
+/// A hook answers its agent in the agent's own JSON (nothing lets the call through) and never fails,
+/// so a broken hook can't stop the agent's run by itself.
+pub(crate) fn hook(answer: Result<Value, Failure>) -> Printed {
+    let value = answer.unwrap_or_else(|failure| json!({"error": failure.message}));
+    let stdout = match value.as_object() {
+        Some(fields) if fields.is_empty() => String::new(),
+        _ => format!("{value}\n"),
+    };
+    Printed {
+        code: 0,
+        stdout,
+        stderr: String::new(),
     }
 }

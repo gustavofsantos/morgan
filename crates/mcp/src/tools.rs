@@ -105,6 +105,7 @@ fn writing() -> Vec<Tool> {
     tools.extend(crate::addenda::tools());
     tools.extend(crate::comments::tools());
     tools.extend(crate::mail::tools());
+    tools.extend(crate::requests::tools());
     tools
 }
 
@@ -245,6 +246,9 @@ pub fn call(
         return result;
     }
     if let Some(result) = crate::mail::call(core, ctx, name, arguments) {
+        return result;
+    }
+    if let Some(result) = crate::requests::call(core, ctx, name, arguments) {
         return result;
     }
     let command = match name {

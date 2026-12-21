@@ -8,7 +8,7 @@ MCP client. Hold to these when you change anything:
 - **One store, one owner:** the `morgan daemon` process owns the SQLite file. The app and `morgan mcp`
   are its clients over a local socket. No second writer, no agent-only data path.
 - **Addresses:** every item an agent can reach has an address, `morgan://<kind>/<id>` (`board`, `note`,
-  `task`, `comment`, `line`, `addendum`, `change`, `agent`, `thread`, `message`). Tools take and return addresses.
+  `task`, `comment`, `line`, `addendum`, `change`, `agent`, `thread`, `message`, `request`). Tools take and return addresses.
 - **Taskboards are Linear's, not a whiteboard:** a task is its own record (not a note) with a key
   (`LOJ-14`), a status in one of Linear's five categories (backlog, unstarted, started, completed,
   canceled), a priority (none, urgent, high, medium, low) and an assignee (you or an agent). Giving a task
@@ -27,6 +27,11 @@ MCP client. Hold to these when you change anything:
   as a `$MORGAN_*` variable, never as command text. One run at a time per mailbox, in the order messages
   came. No process stays up between messages, nothing reads a stream on stdin. Tests never run the real
   `claude`: they set the agent's command to a fake script.
+- **Approval requests, never executed by Morgan:** an agent that wants to write outside Morgan parks the
+  exact payload (`request_park`, or the Claude Code gate's hook); only the person approves or rejects it,
+  for that payload's hash; a runner outside Morgan claims what was approved (a lease), executes it with
+  its own credential and records how it went. Rejection, expiry and the result are messages in the
+  thread, which wake the agent. Morgan keeps the record and never calls anything outside.
 - **Programs write as MCP clients:** `morgan send`, `morgan threads` and the other commands for programs
   call the MCP tools over the socket under `--from`'s name; a CLI command never gets a path of its own.
 - **Transparent and reversible:** every write is a **change** (mudança) with an author (you, or the

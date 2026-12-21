@@ -135,7 +135,12 @@ async fn an_agent_creates_lists_and_reads_boards_under_its_name() {
             "task_comment_remove",
             "mailboxes_list",
             "mailbox_threads",
-            "mailbox_send"
+            "mailbox_send",
+            "request_park",
+            "request_list",
+            "request_claim",
+            "request_done",
+            "request_fail"
         ]
     );
 
@@ -957,4 +962,103 @@ async fn a_program_sends_by_key_once_and_lists_what_needs_the_person() {
             .await,
     );
     assert_eq!(waiting.as_array().unwrap().len(), 2);
+}
+
+/// `#sup-triage` with the thread of SUP-123, the triage agent and the runner connected.
+async fn factory() -> (SharedCore, Peer, Peer, Value) {
+    let core = core();
+    core.lock()
+        .unwrap()
+        .create_agent(
+            &Ctx::person(),
+            morgan_protocol::AgentInit {
+                name: "Triage agent".into(),
+                mailbox: "sup-triage".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let agent = connect(core.clone(), Some("Triage agent")).await;
+    let runner = connect_as(core.clone(), Some("support-factory"), "conn-runner").await;
+    let ticket = json!({"mailbox": "sup-triage", "key": "jira:SUP-123", "subject": "SUP-123", "body": "Pagou duas vezes."});
+    let mut runner = runner;
+    let thread = body(&runner.tool("mailbox_send", ticket).await)["thread"].clone();
+    (core, agent, runner, thread)
+}
+
+#[tokio::test]
+async fn an_agent_parks_a_write_and_a_runner_executes_what_the_person_approved() {
+    let (core, mut agent, mut runner, thread) = factory().await;
+    let parked = body(
+        &agent
+            .tool(
+                "request_park",
+                json!({"thread": thread, "kind": "jira.comment", "target": "jira:SUP-123",
+                       "payload": {"body": "Pode enviar o segundo boleto?"}, "ttl_seconds": 3600}),
+            )
+            .await,
+    );
+    assert_eq!(parked["state"], "parked");
+    let address = parked["address"].as_str().unwrap().to_owned();
+    let early = runner
+        .tool(
+            "request_claim",
+            json!({"request": address, "runner": "factory"}),
+        )
+        .await;
+    assert_eq!(
+        early["isError"], true,
+        "nothing runs before the person approves"
+    );
+    let hash = parked["hash"].as_str().unwrap().to_owned();
+    core.lock()
+        .unwrap()
+        .decide_request(
+            &Ctx::person(),
+            &address,
+            morgan_core::Decision {
+                approve: true,
+                hash: hash.clone(),
+                note: None,
+            },
+        )
+        .unwrap();
+    let approved = body(
+        &runner
+            .tool(
+                "request_list",
+                json!({"state": "approved", "kind": "jira.*"}),
+            )
+            .await,
+    );
+    assert_eq!(approved[0]["address"], address.as_str());
+    let claimed = body(
+        &runner
+            .tool(
+                "request_claim",
+                json!({"request": address, "runner": "factory", "lease_seconds": 300}),
+            )
+            .await,
+    );
+    assert_eq!(claimed["payload"]["body"], "Pode enviar o segundo boleto?");
+    let done = body(
+        &runner
+            .tool(
+                "request_done",
+                json!({"request": address, "runner": "factory", "result": "comment 10023"}),
+            )
+            .await,
+    );
+    assert_eq!(done["state"], "executed");
+    let read = body(&agent.tool("read", json!({"uri": address})).await);
+    assert_eq!(read["state"], "executed");
+    let unknown = runner.tool("request_list", json!({"state": "maybe"})).await;
+    assert_eq!(unknown["isError"], true);
+    let failed = runner
+        .tool(
+            "request_fail",
+            json!({"request": address, "runner": "factory", "error": "late"}),
+        )
+        .await;
+    assert_eq!(failed["isError"], true);
 }

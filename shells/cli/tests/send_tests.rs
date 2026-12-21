@@ -1,74 +1,14 @@
 //! `morgan send` and the reading commands, end to end through the real binary: the runner of a
 //! support factory posts tickets to `#sup-triage` by key, and a repeated tick posts nothing.
 
-use std::io::{BufRead, BufReader, Write};
-use std::os::unix::net::UnixStream;
 use std::path::Path;
-use std::process::{Command, Output, Stdio};
-use std::time::Duration;
+use std::process::Command;
 
 use serde_json::{Value, json};
 
-const MORGAN: &str = env!("CARGO_BIN_EXE_morgan");
+mod support;
 
-fn morgan(home: &Path, args: &[&str], stdin: Option<&str>) -> Output {
-    let mut child = Command::new(MORGAN)
-        .args(args)
-        .env("MORGAN_HOME", home)
-        .env("MORGAN_IDLE_SECS", "3")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let mut input = child.stdin.take().unwrap();
-    if let Some(text) = stdin {
-        input.write_all(text.as_bytes()).unwrap();
-    }
-    drop(input);
-    child.wait_with_output().unwrap()
-}
-
-fn line(output: &Output) -> Value {
-    serde_json::from_str(String::from_utf8_lossy(&output.stdout).trim()).unwrap()
-}
-
-/// Creates an agent the way the app does: only the person creates agents.
-fn create_agent(home: &Path, mailbox: &str) {
-    let mut stream = None;
-    for _ in 0..100 {
-        if let Ok(found) = UnixStream::connect(home.join("morgan.sock")) {
-            stream = Some(found);
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    let mut stream = stream.expect("the daemon never listened");
-    let mut read = BufReader::new(stream.try_clone().unwrap());
-    let hello = json!({"protocol": morgan_protocol::PROTOCOL_VERSION, "version": morgan_protocol::BUILD, "client": "app"});
-    writeln!(stream, "{hello}").unwrap();
-    let mut answer = String::new();
-    read.read_line(&mut answer).unwrap();
-    let agent = json!({"name": "Triage agent", "mailbox": mailbox, "command": "/bin/false"});
-    writeln!(
-        stream,
-        "{}",
-        json!({"id": 1, "cmd": "createAgent", "args": {"agent": agent}})
-    )
-    .unwrap();
-    loop {
-        answer.clear();
-        read.read_line(&mut answer).unwrap();
-        let message: Value = serde_json::from_str(&answer).unwrap();
-        if message["type"] == "reply" {
-            assert!(
-                message["outcome"]["ok"].is_object() || message.get("ok").is_some(),
-                "{message}"
-            );
-            return;
-        }
-    }
-}
+use support::{create_agent, line, morgan};
 
 const TICKET: [&str; 11] = [
     "send",
@@ -230,7 +170,7 @@ fn wrong_use_missing_mailboxes_and_a_silent_daemon_have_their_own_exit_codes() {
     );
     assert!(String::from_utf8_lossy(&far.stderr).contains("No mailbox #billing."));
 
-    let unset = Command::new(MORGAN)
+    let unset = Command::new(support::MORGAN)
         .args(["mailboxes", "--json"])
         .env_remove("HOME")
         .env_remove("MORGAN_HOME")

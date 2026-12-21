@@ -186,9 +186,9 @@ impl Core {
                 ));
             }
             Kind::Change => return Err(CoreError::invalid("Uma mudança não se arquiva")),
-            Kind::Agent | Kind::Thread | Kind::Message => {
+            Kind::Agent | Kind::Thread | Kind::Message | Kind::Request => {
                 return Err(CoreError::invalid(
-                    "Um agente sai com remove_agent; threads e mensagens ficam",
+                    "Um agente sai com remove_agent; threads, mensagens e pedidos ficam",
                 ));
             }
             Kind::Project => {

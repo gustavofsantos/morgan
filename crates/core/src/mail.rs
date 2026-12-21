@@ -57,7 +57,8 @@ impl Core {
         {
             for thread in threads_of(tx.as_ref(), ws, &agent.id)? {
                 let messages = messages_of(tx.as_ref(), ws, &agent.id, &thread.id)?;
-                if let Some(summary) = summary(thread, agent, messages) {
+                let parked = crate::requests::parked_in(tx.as_ref(), ws, &agent.id, &thread.id)?;
+                if let Some(summary) = summary(thread, agent, messages, parked) {
                     found.push(summary);
                 }
             }
@@ -189,16 +190,22 @@ pub(crate) fn is_agent(author: &Author, agent: &Agent) -> bool {
     matches!(author, Author::Agent { name } if *name == agent.name)
 }
 
-fn summary(thread: Thread, agent: &Agent, messages: Vec<Message>) -> Option<ThreadSummary> {
+fn summary(
+    thread: Thread,
+    agent: &Agent,
+    messages: Vec<Message>,
+    parked: u32,
+) -> Option<ThreadSummary> {
     let count = u32::try_from(messages.len()).unwrap_or(u32::MAX);
     let last = messages.into_iter().last()?;
-    let needs_you = thread.resolved_at.is_none() && last.author != Author::Person;
+    let needs_you = parked > 0 || (thread.resolved_at.is_none() && last.author != Author::Person);
     Some(ThreadSummary {
         thread,
         mailbox: agent.mailbox.clone(),
         last,
         count,
         needs_you,
+        parked,
     })
 }
 
@@ -217,6 +224,7 @@ pub(crate) fn content(
     };
     Ok(ThreadContent {
         messages: messages_of(tx, ws, &agent.id, &thread.id)?,
+        requests: crate::requests::of_thread(tx, ws, &agent.id, &thread.id)?,
         mailbox: agent.mailbox,
         thread,
         forwarded,
@@ -232,6 +240,7 @@ pub(crate) fn read(tx: &dyn Tx, ws: &str, address: &Address) -> Result<Option<It
             Some(_) => Some(Item::Thread(content(tx, ws, id, 2)?)),
             None => None,
         },
+        Kind::Request => crate::requests::get_request(tx, ws, id)?.map(Item::Request),
         _ => get::<Message>(tx, ws, RecordKind::Message, id)?.map(Item::Message),
     })
 }

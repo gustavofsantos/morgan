@@ -134,6 +134,57 @@ impl Core {
                 json(self.update_project(ctx, &project, patch))
             }
             Command::ArchiveProject { project } => json(self.archive_project(ctx, &project)),
+            other => self.execute_requests(ctx, other),
+        }
+    }
+
+    /// The approval request commands, then the diagram ones.
+    fn execute_requests(&mut self, ctx: &Ctx, command: Command) -> Result<Value, CoreError> {
+        match command {
+            Command::ParkRequest {
+                thread,
+                kind,
+                target,
+                summary,
+                payload,
+                ttl,
+            } => json(self.park_request(
+                ctx,
+                crate::Park {
+                    thread,
+                    kind,
+                    target,
+                    summary,
+                    payload,
+                    ttl,
+                },
+            )),
+            Command::DecideRequest {
+                request,
+                approve,
+                hash,
+                note,
+            } => json(self.decide_request(
+                ctx,
+                &request,
+                crate::Decision {
+                    approve,
+                    hash,
+                    note,
+                },
+            )),
+            Command::ListRequests {
+                state,
+                kind,
+                thread,
+            } => json(self.list_requests(
+                ctx,
+                &crate::RequestFilter {
+                    state,
+                    kind,
+                    thread,
+                },
+            )),
             other => self.execute_diagram(ctx, other),
         }
     }

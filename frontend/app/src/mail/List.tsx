@@ -40,7 +40,11 @@ function Row({ one, inbox, open, onPick }: { one: ThreadSummary; inbox: boolean;
         <span className="keys">{stamp(one.last.createdAt)}</span>
       </span>
       <span className="mail-subject">{one.thread.subject}</span>
-      <span className="mail-preview">{preview(one.last.body)}</span>
+      <span className="mail-preview">
+        {one.parked > 0 ? <span className="mail-approve">Approve{one.parked > 1 ? ` · ${one.parked}` : ''}</span> : null}
+        {one.thread.key == null ? null : <span className="mail-key">{one.thread.key}</span>}
+        {preview(one.last.body)}
+      </span>
     </button>
   )
 }

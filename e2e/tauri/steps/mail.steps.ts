@@ -1,7 +1,8 @@
 import { Given, Then, When } from '@wdio/cucumber-framework'
 import { $, browser, expect } from '@wdio/globals'
 
-import { fakeAgent, runsOf } from '../support/agent.ts'
+import { fakeAgent, parkingAgent, runsOf } from '../support/agent.ts'
+import { call } from '../support/morgan.ts'
 import { chord } from '../support/keys.ts'
 import { button } from '../support/screen.ts'
 import { settles } from '../support/settles.ts'
@@ -23,15 +24,19 @@ async function click(name: string) {
 }
 
 /** Agents only come from the person, so the scenarios make them through the screen. */
-async function makeAgent(name: string, mailbox: string, reply: string) {
+async function agentWith(name: string, mailbox: string, command: string) {
   await click('New agent')
   await fill('Name', name)
   await fill('Mailbox', mailbox)
   await click('Advanced: process command and session')
-  await fill('Command', fakeAgent(mailbox, reply))
+  await fill('Command', command)
   await click('Create')
   await $(`//nav[@aria-label='Menu']//button[normalize-space()=${JSON.stringify(mailbox)}]`).waitForDisplayed()
 }
+
+const makeAgent = (name: string, mailbox: string, reply: string) => agentWith(name, mailbox, fakeAgent(mailbox, reply))
+
+interface Request { kind: string; state: string; payload: { body?: string } }
 
 async function shows(subject: string, text: string) {
   await thread(subject).waitForDisplayed()
@@ -47,6 +52,10 @@ When('eu uso como comando um agente que responde {string}', async (reply: string
 })
 
 Given('o agente {string} na caixa {string}, que responde {string}', makeAgent)
+
+Given('o agente {string} na caixa {string}, que estaciona o comentário {string}', async (name: string, mailbox: string, comment: string) => {
+  await agentWith(name, mailbox, parkingAgent(mailbox, comment))
+})
 
 Given('a conversa {string} com a caixa {string}, que começa com {string}', async (subject: string, mailbox: string, body: string) => {
   await click(mailbox)
@@ -100,4 +109,15 @@ Then('o agente da caixa {string} rodou {int} vezes, a segunda continuando a sess
   expect(first).not.toContain('--resume')
   expect(second).toContain(`--resume sessao-${mailbox}`)
   expect(second).toContain('Pode seguir.')
+})
+
+Then('a conversa {string} mostra o pedido {string}', async (subject: string, what: string) => {
+  const card = thread(subject).$(`section.request-card[aria-label=${JSON.stringify(`Request · ${what}`)}]`)
+  await card.waitForDisplayed({ timeout: 15_000, timeoutMsg: `a conversa "${subject}" não mostrou o pedido "${what}"` })
+})
+
+Then('o Morgan guarda o pedido {string} como {string}, com o comentário {string}', async (kind: string, state: string, comment: string) => {
+  const found = async () => (await call<Request[]>('request_list', { kind }))[0]
+  await settles(async () => (await found())?.state, state, 15_000)
+  expect((await found())?.payload.body).toBe(comment)
 })

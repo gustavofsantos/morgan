@@ -42,3 +42,16 @@ Funcionalidade: Mailbox e agentes
     Então a conversa "Estorno do pedido 7" mostra "Estorno feito."
     E a conversa mostra que veio de "#faturamento-3"
     E eu tiro o print "conversa encaminhada"
+
+  Cenário: O agente estaciona um comentário no Jira e eu aprovo o texto exato
+    Dado o agente "Triagem" na caixa "sup-triage-4", que estaciona o comentário "Pode enviar o número do segundo boleto?"
+    Quando eu clico em "New thread"
+    E eu preencho "Subject" com "SUP-123 · Boleto gerado em dobro"
+    E eu preencho "Message" com "Cliente pagou duas vezes."
+    E eu aperto "⌘Enter"
+    Então a conversa "SUP-123 · Boleto gerado em dobro" mostra o pedido "jira.comment on jira:SUP-123"
+    E a conversa "SUP-123 · Boleto gerado em dobro" mostra "Pode enviar o número do segundo boleto?"
+    E eu tiro o print "pedido de aprovação"
+    Quando eu clico em "Approve"
+    Então o Morgan guarda o pedido "jira.comment" como "approved", com o comentário "Pode enviar o número do segundo boleto?"
+

@@ -378,4 +378,5 @@ pub enum Item {
     Thread(crate::mail::ThreadContent),
     Message(crate::mail::Message),
     Project(crate::project::Project),
+    Request(crate::request::ApprovalRequest),
 }

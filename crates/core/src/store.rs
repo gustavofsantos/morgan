@@ -16,6 +16,7 @@ pub enum RecordKind {
     Project,
     Thread,
     Message,
+    Request,
 }
 
 impl RecordKind {
@@ -32,6 +33,7 @@ impl RecordKind {
             Self::Project => "project",
             Self::Thread => "thread",
             Self::Message => "message",
+            Self::Request => "request",
         }
     }
 
@@ -48,6 +50,7 @@ impl RecordKind {
             "project" => Some(Self::Project),
             "thread" => Some(Self::Thread),
             "message" => Some(Self::Message),
+            "request" => Some(Self::Request),
             _ => None,
         }
     }

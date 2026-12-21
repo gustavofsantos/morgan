@@ -167,7 +167,7 @@ impl Core {
                 items::get::<Diagram>(tx.as_ref(), ws, RecordKind::Diagram, &address.id)?
                     .ok_or_else(missing)?,
             ),
-            Kind::Agent | Kind::Thread | Kind::Message => {
+            Kind::Agent | Kind::Thread | Kind::Message | Kind::Request => {
                 crate::mail::read(tx.as_ref(), ws, &address)?.ok_or_else(missing)?
             }
             Kind::Project => Item::Project(

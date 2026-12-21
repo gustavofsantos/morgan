@@ -6,6 +6,7 @@ mod comments;
 mod diagrams;
 mod mail;
 mod place;
+mod requests;
 mod resources;
 mod task_list;
 mod tasks;
@@ -44,7 +45,9 @@ cada tarefa (morgan://task/<id>, mostrada por uma chave como SUM-14) tem título
 Markdown, status, prioridade e quem a tem (a pessoa ou um agente). Liste com task_list, mude com \
 task_update e mova entre status com task_move. Comente numa tarefa com task_comment: os comentários \
 aparecem na página dela e não acordam ninguém. Quando a pessoa dá uma tarefa a um agente, ela chega \
-na mailbox dele: mova a tarefa conforme trabalha e responda na thread.";
+na mailbox dele: mova a tarefa conforme trabalha e responda na thread. Para escrever fora do Morgan \
+(um comentário num ticket), não escreva: estacione o payload exato com request_park; a pessoa aprova e \
+um runner executa, e o resultado chega como mensagem na thread.";
 
 /// The MCP server of one connection.
 pub struct MorganMcp {

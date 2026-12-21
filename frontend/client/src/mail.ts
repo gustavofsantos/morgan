@@ -1,6 +1,7 @@
 import type { Agent, Author, Message, Thread, ThreadContent, ThreadSummary } from '@morgan/protocol'
 
 import { findAgent, liveAgents } from './agents'
+import { requestsOf } from './request-list'
 import { MorganError } from './client'
 import type { Store, Stored, Tx } from './store'
 
@@ -47,8 +48,9 @@ export function listThreads(store: Store, args: { agent: string | null } | undef
       const messages = messagesOf(store, thread.id)
       const last = messages.at(-1)
       if (last == null) return []
-      const needsYou = thread.resolvedAt == null && last.author.kind !== 'person'
-      return [{ thread, mailbox: agent.mailbox, last, count: messages.length, needsYou }]
+      const parked = requestsOf(store, thread.id).filter((request) => request.state === 'parked').length
+      const needsYou = parked > 0 || (thread.resolvedAt == null && last.author.kind !== 'person')
+      return [{ thread, mailbox: agent.mailbox, last, count: messages.length, needsYou, parked }]
     }))
     .toSorted((a, b) => b.last.createdAt - a.last.createdAt)
 }
@@ -59,7 +61,7 @@ export function openThread(store: Store, args: { thread: string }, depth = 2): T
   const forwarded = thread.forwardedFrom != null && depth > 0
     ? openThread(store, { thread: thread.forwardedFrom }, depth - 1)
     : null
-  return { thread, mailbox: agent?.mailbox ?? '', messages: messagesOf(store, thread.id), forwarded }
+  return { thread, mailbox: agent?.mailbox ?? '', messages: messagesOf(store, thread.id), forwarded, requests: requestsOf(store, thread.id) }
 }
 
 /** Who writes to a mailbox, and what the daemon would do with it. */

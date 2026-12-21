@@ -246,7 +246,7 @@ fn options_read_the_idle_time() {
 fn fake_agent(dir: &Path) -> String {
     let script = dir.join("fake-claude");
     let body = format!(
-        "#!/bin/sh\necho \"$@\" | tr '\\n' ' ' >> {calls}\ncat \"$MORGAN_PROMPT_FILE\" | tr '\\n' ' ' >> {calls}\necho \" key=$MORGAN_KEY\" >> {calls}\nsleep 0.4\necho '{{\"result\":\"On it.\",\"session_id\":\"s-42\"}}'\n",
+        "#!/bin/sh\necho \"$@\" | tr '\\n' ' ' >> {calls}\ncat \"$MORGAN_PROMPT_FILE\" | tr '\\n' ' ' >> {calls}\necho \" key=$MORGAN_KEY gate=$MORGAN_GATE_CLAUDE\" >> {calls}\nsleep 0.4\necho '{{\"result\":\"On it.\",\"session_id\":\"s-42\"}}'\n",
         calls = dir.join("calls.txt").display()
     );
     std::fs::write(&script, body).unwrap();
@@ -297,7 +297,13 @@ async fn a_message_runs_the_agent_once_and_resumes_its_session() {
     // The daemon stays up while the agent runs, though nobody is connected.
     drop(app);
     assert_eq!(daemon.await.unwrap().unwrap(), Exit::Idle);
+    let gate = std::fs::read_to_string(dir.path().join("gates/claude.json")).unwrap();
+    assert!(gate.contains("request park --hook claude"), "{gate}");
     let calls = std::fs::read_to_string(dir.path().join("calls.txt")).unwrap();
+    assert!(
+        calls.contains("gate=") && calls.contains("gates/claude.json"),
+        "{calls}"
+    );
     let calls: Vec<&str> = calls.lines().collect();
     assert_eq!(calls.len(), 2);
     assert!(calls[0].contains("--append-system-prompt"), "{}", calls[0]);

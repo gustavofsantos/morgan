@@ -9,7 +9,7 @@ const HOUR = 3_600_000
 function summary(id: string, agent: string, at: number, needsYou: boolean, resolved = false): ThreadSummary {
   const thread = { id, address: '', agentId: agent, subject: id, forwardedFrom: null, createdAt: at, resolvedAt: resolved ? at : null, seen: null }
   const last = { id: `m-${id}`, address: '', threadId: id, agentId: agent, author: { kind: 'person' as const }, body: 'b', createdAt: at }
-  return { thread, mailbox: agent, last, count: 1, needsYou }
+  return { thread, mailbox: agent, last, count: 1, needsYou, parked: 0 }
 }
 
 const threads = [

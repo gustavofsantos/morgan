@@ -113,6 +113,12 @@ to the daemon over a unix socket with the same commands and events the cloud wil
   (`MORGAN_RUN_TIMEOUT_SECS`), and the core reads the answer and the session where the agent's `output`
   says and posts the answer as the agent's message (`finish_run`). A failed run posts what went wrong in the thread. While it runs, the agent shows as a
   work on its mailbox.
+- **Approval gate:** at start the daemon writes `gates/claude.json` in the data folder if it is not there
+  (never over the person's edits): Claude Code settings with a `PreToolUse` hook that runs
+  `morgan request park --hook claude` for MCP tools whose name starts with a writing verb. A run gets its
+  path in `MORGAN_GATE_CLAUDE` and its agent's name in `MORGAN_AGENT`; an agent opts in with
+  `--settings "$MORGAN_GATE_CLAUDE"`. The hook parks the call in the run's thread and denies it; outside a
+  Morgan run it lets the call through. Every tick, parked requests past their time expire.
 - **Folder:** `~/.morgan/` on macOS, `$XDG_RUNTIME_DIR/morgan/` on Linux (`~/.morgan/` as fallback),
   mode 0700. `MORGAN_HOME` overrides it. The database lives in the platform data folder
   (`MORGAN_DATA_DIR` overrides it).
