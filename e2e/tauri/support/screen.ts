@@ -26,9 +26,10 @@ export async function item(title: string) {
 export const menuItem = (name: string) =>
   $(`//*[@role='menuitem'][normalize-space()=${quoted(name)} or starts-with(normalize-space(), ${quoted(name)})]`)
 
-/** The titles of the tasks a status column shows, top first. */
+/** The titles of the tasks a status column shows, top first. WebKit's driver reads a clamped title as empty, so ask the page. */
 export async function titlesIn(name: string): Promise<string[]> {
-  return $$(`section[data-column][aria-label=${JSON.stringify(name)}] .task-wrap > button.task .task-title`).map((title) => title.getText())
+  const selector = `section[data-column][aria-label=${JSON.stringify(name)}] .task-wrap > button.task .task-title`
+  return browser.execute((query) => [...document.querySelectorAll(query)].map((title) => title.textContent?.trim() ?? ''), selector)
 }
 
 /** The page of the open task. */

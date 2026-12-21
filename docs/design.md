@@ -174,8 +174,8 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 - **Kanban (taskboard):** as Linear's board (canvas V3, section 8). The statuses are the columns, in the
   order of their categories (Backlog, Unstarted, Started, Completed, Canceled); Canceled shows only while it
   holds tasks. A new kanban has Backlog, Todo, In Progress, Done and Canceled. Columns are 300 px, flat on
-  the page, with the status's mark (dashed, empty, half, done, crossed out), its name, the count and a +
-  that shows on hover. A task is a compact white card, 8 px radius: its key (`LOJ-14`) and who has it (a
+  the page, with the status's mark (dashed, empty, half, done, crossed out), its name, the count and a faint +
+  that darkens on hover. A task is a compact white card, 8 px radius: its key (`LOJ-14`) and who has it (a
   round avatar for you, a rounded square for an agent, a dashed ring for nobody), the title in two lines
   at most, then its priority (bars, or a warning for Urgent; none for No priority) and, with an agent,
   where its run stands: Queued, Working (spinning), Needs you (orange), Ready for review (green) or Run

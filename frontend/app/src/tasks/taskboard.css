@@ -13,8 +13,8 @@
 .icon-button.small { width: 26px; height: 26px; border-radius: 6px; }
 .icon-button.small .icon { width: 14px; height: 14px; }
 .icon-button:disabled { opacity: .35; cursor: default; }
-.column-head .icon-button { opacity: 0; }
-.column:hover .column-head .icon-button, .column-head .icon-button:focus-visible { opacity: 1; }
+.column-head .icon-button { color: var(--fg-faint); }
+.column:hover .column-head .icon-button, .column-head .icon-button:focus-visible { color: var(--fg); }
 
 /* The marks: status by category, priority bars, who has it, where its agent stands. */
 .status-mark, .priority-mark { display: inline-flex; flex: none; }
