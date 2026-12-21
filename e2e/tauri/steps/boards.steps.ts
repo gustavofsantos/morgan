@@ -91,6 +91,10 @@ After(async (world) => {
   await shotAfter(world.pickle.name, world.result?.status === 'FAILED')
   if (scenario.token != null) await call('token_release', { token: scenario.token }).catch(() => undefined)
   await browser.keys('Escape')
+  // A menu or the statuses left open cover the side menu: a press on their dimmed backdrop closes them.
+  await browser.execute(() => {
+    for (const scrim of document.querySelectorAll('.picker-scrim')) scrim.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+  })
   await home().click()
   // The run has a Morgan of its own: every scenario leaves it with no board, whoever made them.
   for (const { address } of await boards()) {
