@@ -179,6 +179,9 @@ describe('Taskboard', () => {
     expect(await screen.findByRole('button', { name: 'LOJ-1 Revisar' })).toBeTruthy()
     fireEvent.click(within(settings()).getByRole('button', { name: 'Delete In Review' }))
     await waitFor(async () => expect((await content(client, tasks.id)).board.statuses).toHaveLength(5))
+    // Esc closes the statuses wherever the focus is.
+    press('Escape')
+    expect(screen.queryByRole('dialog', { name: 'Statuses' })).toBeNull()
   })
 
   it('deletes a task from its page, with Undo', async () => {

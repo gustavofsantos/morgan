@@ -53,12 +53,19 @@ function chord(event: KeyboardEvent, ctx: TaskboardContext): TaskboardEvent | nu
 /** Something on top of the board takes the keys itself. */
 const covered = (ctx: TaskboardContext) => ctx.picking != null || ctx.settings || ctx.composing != null
 
+/** Esc closes a menu or the statuses even when the focus is elsewhere (on the notice's Undo, say). */
+function uncover(ctx: TaskboardContext, event: KeyboardEvent): TaskboardEvent | null {
+  if (event.key !== 'Escape' || typing(event.target)) return null
+  if (ctx.picking != null) return { type: 'closePicker' }
+  return ctx.settings ? { type: 'settings', open: false } : null
+}
+
 /** The board's keys, heard on the window while it shows. Returns the cleanup, for a ref callback. */
 export function listen(read: () => TaskboardContext, send: (event: TaskboardEvent) => void): () => void {
   const onKey = (event: KeyboardEvent) => {
     const ctx = read()
-    if (typing(event.target) || covered(ctx) || event.altKey) return
-    const found = chord(event, ctx)
+    if (event.altKey || (typing(event.target) && !covered(ctx))) return
+    const found = covered(ctx) ? uncover(ctx, event) : chord(event, ctx)
     if (found == null) return
     event.preventDefault()
     send(found)
