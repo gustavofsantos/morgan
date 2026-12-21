@@ -48,6 +48,10 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   background-image: radial-gradient(var(--dot) 1px, transparent 1.3px);
   background-size: 28px 28px;
 }
+/* Where a taskboard draws its task page and menus: over the top bar (2) and the menu (3), under the
+   panels' scrim (6), ⌘K and the panels (7) and the toast (9). */
+.layers { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+.layers > * { pointer-events: auto; }
 .grain { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: .55; mix-blend-mode: multiply; }
 
 .float { position: fixed; z-index: 2; background: var(--surface); box-shadow: var(--float); }

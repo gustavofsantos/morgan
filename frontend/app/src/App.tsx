@@ -16,7 +16,7 @@ import type { TaskboardActor } from './tasks/Taskboard'
 import { BoardScreen } from './ui/BoardScreen'
 import { Grain } from './ui/Grain'
 import { Home, HomeScreen } from './ui/Home'
-import { Panels } from './ui/Panels'
+import { Layer, Panels } from './ui/Panels'
 import { Sidebar } from './ui/Sidebar'
 import { Toast } from './ui/Toast'
 
@@ -65,6 +65,7 @@ export function App({ client }: { client: MorganClient }) {
           onOpen={(id) => send({ type: 'open', id })} onRemove={(id) => send({ type: 'remove', id })} />
         </HomeScreen>
       )}
+      <Layer />
       {state.matches({ finder: 'open' }) ? <Finder actor={state.children.finder as FinderActor} /> : null}
       <Panels picking={picking} connecting={connecting} send={send}
         settings={state.matches({ settings: 'open' }) ? state.children.settings as SettingsActor : null} />

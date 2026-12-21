@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom'
 
+import { LAYER } from '../ui/layer'
 import { Display } from './Display'
 import { shown } from './logic'
 import { Picker } from './Picker'
@@ -24,8 +25,9 @@ function Assigning({ ctx, send }: { ctx: TaskboardContext; send: Send }) {
 }
 
 /**
- * What opens over the board goes on the page itself, not in the board: the board is a fixed layer, so the
- * top bar and the menu would draw over anything inside it, whatever its z-index.
+ * What opens over the board goes in the wall's layer for it, not in the board: the board is a fixed layer,
+ * so the top bar and the menu would draw over anything inside it, whatever its z-index. Outside an app (a
+ * story), on the page itself.
  */
 export function Overlays({ ctx, send, sidebar, onCopy }: { ctx: TaskboardContext; send: Send; sidebar: boolean; onCopy?: (address: string) => void }) {
   const board = ctx.board
@@ -46,6 +48,6 @@ export function Overlays({ ctx, send, sidebar, onCopy }: { ctx: TaskboardContext
       {ctx.display ? <Display ctx={ctx} send={send} /> : null}
       <Assigning ctx={ctx} send={send} />
     </>,
-    document.body,
+    document.getElementById(LAYER) ?? document.body,
   )
 }
