@@ -9,8 +9,8 @@ import type { WhiteboardContext } from './types'
 function note(id: string, fields: Partial<Note> = {}): Note {
   return {
     id, address: `morgan://note/${id}`, boardId: 'b', text: 'Política de devoluções', color: 'yellow',
-    author: { kind: 'person' }, x: 0, y: 0, w: 260, h: 64, z: 1, column: null, order: null, originBoardId: null,
-    diagram: null, nodeType: null, ownColor: null, priority: 'normal', createdAt: null, columnAt: null, archivedAt: null, addenda: [], ...fields,
+    author: { kind: 'person' }, x: 0, y: 0, w: 260, h: 64, z: 1, 
+    diagram: null, nodeType: null, ownColor: null, createdAt: null, archivedAt: null, addenda: [], ...fields,
   }
 }
 

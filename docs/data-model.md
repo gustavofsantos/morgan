@@ -6,12 +6,29 @@ One SQLite file per workspace, created by one initial migration. Locally there i
 ## Entities
 
 - **Board** (quadro): `id`, `title`, `layout` (`whiteboard` or `taskboard`, fixed at creation),
-  `columns` (taskboard only, in order: `id`, `name`, `color` (optional), `collapsed`, `limit` (optional, 1 to 999); `maybe` and `done` are always there, at most 20 columns), `created_at`, `opened_at`, `archived_at`.
+  `statuses` and `prefix` (taskboard only), `created_at`, `opened_at`, `archived_at`. A status is `id`,
+  `name` and `category`, one of Linear's five: `backlog`, `unstarted`, `started`, `completed`, `canceled`.
+  Statuses stay grouped by category in that order; every category keeps one status at least and
+  `canceled` has exactly one; at most 20. A new taskboard has Backlog, Todo, In Progress, Done and
+  Canceled. `prefix` (1 to 5 letters or digits, upper case) starts the keys of its tasks; a new
+  taskboard takes the first three of its title.
 - **Note** (nota): `text` (plain text, drawn as Markdown by the app), `color` (one of 7), `author` (`person`
   or the agent's name), `x`, `y`, `w`, `h`, `z` (`h` is the least height: a note grows with its text up to
-  320 px, 560 px when it holds a ```mermaid block, then scrolls; new notes are 260 × 64); on a taskboard also `column`, `order` (fractional index),
-  `priority` (`low`, `normal` or `important`), `created_at`, `column_at` (when it entered its column) and
-  `origin_board_id`. `archived_at`.
+  320 px, 560 px when it holds a ```mermaid block, then scrolls; new notes are 260 × 64), `created_at`,
+  `archived_at`. Notes live on whiteboards only.
+- **Task** (tarefa): a taskboard's item, as Linear's issue. `board_id`, `number` (the board's highest,
+  archived ones included, plus one; `key` is `prefix-number`, filled on read), `title` (one line, 1 to
+  200), `description` (Markdown), `status` (a status id of its board), `priority` (`none`, `urgent`,
+  `high`, `medium` or `low`), `assignee` (none, `person`, or `agent` with its id), `thread_id` (the
+  thread of its agent), `order` (fractional index inside its status), `author`, `created_at`, `status_at`
+  (when it entered its status), `closed_at` (when it entered a completed or canceled status), `from_note`
+  (the whiteboard note it was made from), `archived_at`. `run` is filled on read from the agent's thread:
+  `queued` (the last message is not the agent's), `working` (a run is reading the thread), `failed` (the
+  agent answered without reading the messages before: its run failed), `review` (it answered and the task
+  is in the last started status of a board with two or more), `needsYou` (it answered); none when the
+  task has no agent, is closed, or its thread is resolved. Giving a task to an agent opens a thread
+  (subject `key title`) with a brief that names the task's address, and wakes the agent; the same agent
+  again sends nothing; another agent gets a new thread. An agent's own answer in its thread moves `seen`.
 - **Diagram** (diagrama): a frame on a board: `id`, `board_id`, `title`, `purpose`, `x`, `y`, `w`, `h` (at
   least 320 × 200; it grows when a member enters or nears its edge with a 40 px margin, and never shrinks by
   itself), `revision` (bumped by every change to the diagram or its members), `changed` (per item, the revision
@@ -25,7 +42,7 @@ One SQLite file per workspace, created by one initial migration. Locally there i
   position or lines. A note is read with `addenda`, its live addenda oldest first; that list is filled on
   every read (`read`, `openBoard`, previews, export) and never stored in the note's record. An archived
   note hides its addenda and restoring it brings them back; archiving the note writes nothing on them.
-  Sending a note to a taskboard rewrites each live addendum's `board_id` in the same change.
+  A task made from a note leaves the note, and its addenda, where they are.
 - **Line** (linha): `from` and `to` (note ids on the same board), `archived_at`. Straight, no label, unless
   it is a typed connection: `edge` (`common`, `typed` or `annotation`, set when the line is made), `diagram`,
   `edge_type`, `arrow` (`fim`, `dois_lados` or `nenhuma`), `label`. A line between a member and a loose note is
@@ -52,24 +69,25 @@ One SQLite file per workspace, created by one initial migration. Locally there i
   `connection`, `started_at`. Groups the ops that Undo or Revert takes back at once. Writes from one MCP
   connection a few seconds apart join one change.
 
-Ids are UUIDv7. Every item has an address `morgan://<kind>/<id>` with kind `board`, `note`, `line`,
+Ids are UUIDv7. Every item has an address `morgan://<kind>/<id>` with kind `board`, `note`, `task`, `line`,
 `diagram`, `addendum`, `change`, `agent`, `thread`, `message` or `project`. The address names the item, not where it is: a note keeps its address when it moves.
 
 ## Tables
 
 | Table | Columns | Notes |
 | --- | --- | --- |
-| `records` | `workspace`, `kind`, `id`, `board_id`, `data` (JSON), `created`, `diagram_id` (generated from `data`) | Current state of every board, note, line, diagram, addendum, agent, thread, message and project (`kind`); a projection of `ops`. Schema version 3 adds `diagram_id` and its index |
+| `records` | `workspace`, `kind`, `id`, `board_id`, `data` (JSON), `created`, `diagram_id` (generated from `data`) | Current state of every board, note, task, line, diagram, addendum, agent, thread, message and project (`kind`); a projection of `ops`. Schema version 3 adds `diagram_id` and its index; version 5 turns the cards of taskboards into tasks and their columns into statuses |
 | `ops` | `seq`, `change_id`, `workspace`, `kind`, `id`, `board_id`, `field`, `prev` (JSON), `value` (JSON), `at` | Append-only log; `field` empty means the record was created |
 | `changes` | `id`, `workspace`, `author` (JSON), `connection`, `started_at`, `reverts` | |
 | `recents` | `workspace`, `id`, `opened_at` | Boards by last opened; ⌘K recents later |
 | `settings` | `key`, `value` | Data folder, connected agents. No API keys, no model |
 
-Search (FTS5 over board titles and note text) arrives with ⌘K and is rebuildable from `records`.
+Search (FTS5 over board titles and note text) arrives with ⌘K and is rebuildable from `records`. Search also
+matches tasks by key, title and description.
 
 ## Op log
 
-Boards, notes, lines and addenda are records. Each addendum being its own record gives it its own
+Boards, notes, tasks, lines and addenda are records. Each addendum being its own record gives it its own
 creation, archiving and Undo: adding a second addendum never blocks undoing the first. Every write appends one op per field it changes, with the value it
 replaced (`prev`), and updates the record in `records` in the same transaction. Boards go through the
 log too, so removing a board has the same Undo as everything else. Writing `archivedAt` archives;
@@ -90,5 +108,5 @@ The revert is itself a change.
 - Adding or removing an addendum is one change. The person removes any addendum; an agent removes only one
   whose author is that agent (`not_author` otherwise). `archive` refuses an addendum's address and points
   to `note_remove_addendum`, so the authorship rule lives in one place.
-- Addenda are not searched: search and ⌘K read board titles and note text only.
+- Addenda are not searched: search and ⌘K read board titles, note text and tasks only.
 - The export file (version 3) carries each note's `addenda`.

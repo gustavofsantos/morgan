@@ -1,6 +1,6 @@
 # language: pt
 Funcionalidade: Adendos
-  Um agente registra o que fez, como um link ou um branch, em adendos debaixo da nota ou do cartão.
+  Um agente registra o que fez, como um link ou um branch, em adendos debaixo da nota.
   Recolhidos, eles aparecem como até três folhas por trás; abertos, mostram cada adendo inteiro.
 
   Cenário: Um agente adiciona adendos a uma nota
@@ -63,21 +63,3 @@ Funcionalidade: Adendos
     E o Morgan guarda os adendos de "Fluxo de devoluções e trocas": "Branch feat/devolucoes"
     Quando eu desfaço pelo aviso
     Então o Morgan guarda os adendos de "Fluxo de devoluções e trocas": "Branch feat/devolucoes, Planilha de trocas"
-
-  Cenário: Adendos num cartão do taskboard
-    Dado o taskboard "Lançamento da liquidação de verão" com os cartões:
-      | coluna    | cartão                       |
-      | Maybe    | Fluxo de devoluções e trocas |
-      | Maybe    | Política de devoluções       |
-    E que eu abri o quadro "Lançamento da liquidação de verão"
-    Quando um agente adicionou à nota "Fluxo de devoluções e trocas" os adendos:
-      | adendo                 |
-      | Branch feat/devolucoes |
-      | Planilha de trocas     |
-      | Jurídico aprovou       |
-    Então "Fluxo de devoluções e trocas" mostra 3 folhas por trás
-    E as folhas ficam debaixo de "Fluxo de devoluções e trocas", cada uma mais estreita
-    E eu tiro o print "adendos recolhidos no cartão"
-    Quando eu abro os adendos de "Fluxo de devoluções e trocas"
-    Então os adendos mostram "Jurídico aprovou"
-    E eu tiro o print "adendos abertos no cartão"

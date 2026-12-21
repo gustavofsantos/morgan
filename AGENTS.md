@@ -1,15 +1,22 @@
 # Morgan Instructions
 
-Morgan is a local app of **boards** (quadros) with **notes** (notas) and **lines**, for one person
-thinking, that any AI agent can read and change over MCP: Claude Code, Cursor, ChatGPT, Gemini or any
+Morgan is a local app of **boards** (quadros): whiteboards with **notes** (notas) and **lines**, and
+taskboards with **tasks** (tarefas), for one person thinking and working with AI agents, that any agent
+can read and change over MCP: Claude Code, Cursor, ChatGPT, Gemini or any
 MCP client. Hold to these when you change anything:
 
 - **One store, one owner:** the `morgan daemon` process owns the SQLite file. The app and `morgan mcp`
   are its clients over a local socket. No second writer, no agent-only data path.
 - **Addresses:** every item an agent can reach has an address, `morgan://<kind>/<id>` (`board`, `note`,
-  `line`, `addendum`, `change`, `agent`, `thread`, `message`). Tools take and return addresses.
-- **Addenda:** an addendum (adendo) is dated text added to a note after it was written, without changing
-  the note. It is its own record, not a note. An agent removes only the addenda it added itself; anyone
+  `task`, `line`, `addendum`, `change`, `agent`, `thread`, `message`). Tools take and return addresses.
+- **Taskboards are Linear's, not a whiteboard:** a task is its own record (not a note) with a key
+  (`LOJ-14`), a status in one of Linear's five categories (backlog, unstarted, started, completed,
+  canceled), a priority (none, urgent, high, medium, low) and an assignee (you or an agent). Giving a task
+  to an agent posts it to the agent's mailbox in one thread per task, after the app's 8 s Undo; the task
+  shows where the agent's run stands, read from that thread. A taskboard has no notes, colours, addenda
+  or lines.
+- **Addenda:** an addendum (adendo) is dated text added to a whiteboard note after it was written,
+  without changing the note. It is its own record, not a note. An agent removes only the addenda it added itself; anyone
   else's is refused with `not_author`.
 - **Mailboxes, one run per message:** an agent Morgan runs has a mailbox (`#name`). Each message that
   the agent did not write wakes it: the daemon runs its command once (`claude -p … --resume <session>`,
@@ -49,8 +56,11 @@ tag `morgan-v1`) and are gone:
 - Diagrams: export, versions, real-time collaboration, diagrams on a taskboard, automatic layout ("Organizar").
 - A toolbar. Double-click creates a note; dragging from a note's edge draws a line; Space pans.
 - A trash screen. Removing has an 8 s Undo, nothing more.
-- Moving a note between whiteboards other than cut and paste. The only cross-board move is
-  "Enviar para taskboard".
+- Moving a note between whiteboards other than cut and paste. A note never moves to a taskboard:
+  "Create task" makes a task of it and the note stays.
+- On a taskboard: labels, sub-tasks, relations between tasks, cycles, estimates, due dates, comments
+  of their own (the agent's thread is the conversation), "My tasks", multiple selection, column colours,
+  limits or folding.
 - Sync between local and cloud. Cloud (web shell, server, accounts) is a later, separate product.
 
 ## Development

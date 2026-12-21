@@ -22,17 +22,17 @@ Funcionalidade: Quadros no Início
     E eu aperto "Enter"
     Então o título do quadro é "Fluxo de devoluções e trocas"
     E o Morgan guarda o taskboard "Fluxo de devoluções e trocas"
-    E a tela mostra "Maybe"
-    E a tela mostra "Doing"
+    E a tela mostra "Backlog"
+    E a tela mostra "In Progress"
     E a tela mostra "Done"
 
   Cenário: Remover um quadro e desfazer
     Dado o whiteboard "Lançamento da liquidação de verão" com as notas:
       | nota                   |
       | Política de devoluções |
-    E o taskboard "Fluxo de devoluções e trocas" com os cartões:
-      | coluna | cartão            |
-      | Maybe  | Etiqueta de troca |
+    E o taskboard "Fluxo de devoluções e trocas" com as tarefas:
+      | status  | tarefa            |
+      | Backlog | Etiqueta de troca |
     Quando eu clico em "Home"
     Então o Início mostra o quadro "Lançamento da liquidação de verão"
     E o Início mostra o quadro "Fluxo de devoluções e trocas"

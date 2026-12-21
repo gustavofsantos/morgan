@@ -26,7 +26,7 @@ const frame: Diagram = {
 function member(id: string, x: number, y: number, nodeType = 't1', fields: Partial<Note> = {}): Note {
   return {
     id, address: `morgan://note/${id}`, boardId: 'b', text: `Passo ${id}`, color: 'yellow', author: { kind: 'person' },
-    x, y, w: 180, h: 76, z: 1, column: null, order: null, originBoardId: null, diagram: 'd1', nodeType, ownColor: null, priority: 'normal', createdAt: null, columnAt: null,
+    x, y, w: 180, h: 76, z: 1, diagram: 'd1', nodeType, ownColor: null, createdAt: null,
     archivedAt: null, addenda: [], ...fields,
   }
 }

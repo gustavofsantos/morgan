@@ -12,7 +12,7 @@ interface Props {
   canRemove: boolean
   onColor: (color: NoteColor) => void
   onRemove: () => void
-  /** Where "Send to kanban" can take the note; null is a new taskboard. */
+  /** Where "Create task" can make a task of the note; null is a new taskboard. */
   taskboards: Board[]
   onSend: (board: string | null) => void
   /** A member of a diagram: its type's name, and what its own buttons do. */
@@ -30,12 +30,12 @@ const BAR_WIDTH = { plain: 760, member: 1000 }
 /** Keeps the note's text field focused while a swatch is clicked. */
 const keepFocus = (event: React.MouseEvent) => event.preventDefault()
 
-/** "Send to kanban": the taskboards, then a new one. The note moves; it is not copied. */
+/** "Create task": the taskboards, then a new one. The note stays; the task takes its first line as the title and the rest as the description. */
 function SendMenu({ taskboards, onSend }: Pick<Props, 'taskboards' | 'onSend'>) {
   return (
     <details className="send-menu">
-      <summary onMouseDown={keepFocus}><TaskboardIcon />Send to kanban<CaretDownIcon /></summary>
-      <div className="float send-list" role="menu" aria-label="Send to kanban">
+      <summary onMouseDown={keepFocus}><TaskboardIcon />Create task<CaretDownIcon /></summary>
+      <div className="float send-list" role="menu" aria-label="Create task in">
         {taskboards.map((board) => (
           <button key={board.id} type="button" role="menuitem" onMouseDown={keepFocus} onClick={() => onSend(board.id)}><TaskboardIcon />{board.title}</button>
         ))}
@@ -46,7 +46,7 @@ function SendMenu({ taskboards, onSend }: Pick<Props, 'taskboards' | 'onSend'>) 
   )
 }
 
-/** The white pill above the selected note: seven colours, Add addendum, Copy address, Send to kanban and Delete. A member shows its type and its own buttons. */
+/** The white pill above the selected note: seven colours, Add addendum, Copy address, Create task and Delete. A member shows its type and its own buttons. */
 export function ColorBar(props: Props) {
   const { at, camera, current, canRemove, onColor, onRemove, member, viewport } = props
   const width = member == null ? BAR_WIDTH.plain : BAR_WIDTH.member

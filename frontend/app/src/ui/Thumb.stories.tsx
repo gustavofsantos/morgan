@@ -7,7 +7,7 @@ interface Args { board: 'summer' | 'returns' | 'tasks'; empty: boolean }
 
 const meta = {
   title: 'Peças/Miniatura',
-  parameters: { docs: { description: { component: "Home's picture of a board: a whiteboard's notes where they are, or a taskboard's columns." } } },
+  parameters: { docs: { description: { component: "Home's picture of a board: a whiteboard's notes where they are, or a taskboard's statuses with their first tasks." } } },
   args: { board: 'summer', empty: false },
   argTypes: { board: { control: 'inline-radio', options: ['summer', 'returns', 'tasks'] } },
   render: ({ board, empty }, context) => {
@@ -15,7 +15,7 @@ const meta = {
     const content = shop[board]
     return (
       <div style={{ width: 280, padding: 24 }}>
-        <div className="card"><Thumb board={content.board} notes={empty ? [] : content.notes} /></div>
+        <div className="card"><Thumb board={content.board} items={empty ? { notes: [], tasks: [] } : content} /></div>
       </div>
     )
   },
@@ -30,7 +30,7 @@ export const Whiteboard: Story = {}
 /** A small whiteboard: the notes fill the picture. */
 export const WhiteboardPequeno: Story = { name: 'Whiteboard pequeno', args: { board: 'returns' } }
 
-/** A taskboard: its columns with their first cards. */
+/** A taskboard: its statuses with their first tasks. */
 export const Taskboard: Story = { args: { board: 'tasks' } }
 
 /** A board with nothing on it. */

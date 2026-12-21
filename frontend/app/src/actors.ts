@@ -40,13 +40,13 @@ export const archiveBoard = fromPromise(({ input }: { input: { morgan: Morgan; i
 export const renameBoard = fromPromise(({ input }: { input: { morgan: Morgan; id: string; title: string } }) =>
   input.morgan.renameBoard(input.id, input.title))
 
-/** Sends a note to a taskboard, making the taskboard first when none was chosen; all of it is one Desfazer. */
+/** Makes a task of a note on a taskboard, making the taskboard first when none was chosen; the note stays. */
 export const sendNote = fromPromise(async ({ input }: { input: SendInput }) => {
   const made = input.board == null ? await input.morgan.createBoard('', 'taskboard') : null
   const board = input.board ?? made?.value.id ?? ''
-  const sent = await input.morgan.sendNote(input.note, board)
-  const changes = [...(made == null ? [] : [made.change.id]), sent.change.id]
-  return { board, from: input.from, title: made == null ? input.title : null, changes }
+  const task = await input.morgan.taskFromNote(input.note, board)
+  const changes = [...(made == null ? [] : [made.change.id]), task.change.id]
+  return { board, from: input.from, title: made == null ? input.title : null, changes, task: task.value.id, key: task.value.key }
 })
 
 export interface UndoInput { morgan: Morgan; changes: string[]; revert?: boolean; confirm?: boolean }

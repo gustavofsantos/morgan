@@ -69,7 +69,7 @@ describe('Settings', () => {
 
   it('exports every board to a file and says where it went', async () => {
     const { client, boards } = await start([{ title: 'Plano' }, { title: 'Tarefas', layout: 'taskboard' }])
-    await client.request({ cmd: 'createNote', args: { board: boards[0].id, note: { text: 'Ideia', x: 0, y: 0 } } })
+    await client.request({ cmd: 'createNote', args: { board: boards.find((board) => board.title === 'Plano')!.id, note: { text: 'Ideia', x: 0, y: 0 } } })
     fireEvent.keyDown(globalThis.window, { key: ',', metaKey: true })
     fireEvent.click(await within(panel()).findByRole('button', { name: 'Export' }))
     const notice = await screen.findByRole('status')
@@ -132,18 +132,18 @@ describe('Settings', () => {
 })
 
 describe('Miniaturas do Início', () => {
-  it('draws the notes of a whiteboard and the cards of a taskboard', async () => {
+  it('draws the notes of a whiteboard and the tasks of a taskboard', async () => {
     const client = createMemoryClient([{ title: 'Plano' }, { title: 'Tarefas', layout: 'taskboard' }])
     const boards = (await client.request({ cmd: 'listBoards' })) as Board[]
     const plano = boards.find((board) => board.title === 'Plano')!
     const tarefas = boards.find((board) => board.title === 'Tarefas')!
     for (const x of [0, 300]) await client.request({ cmd: 'createNote', args: { board: plano.id, note: { text: 'n', x, y: 0 } } })
-    await client.request({ cmd: 'createNote', args: { board: tarefas.id, note: { text: 'c', x: 0, y: 0 } } })
+    await client.request({ cmd: 'createTask', args: { board: tarefas.id, task: { title: 'c' } } })
     render(<App client={client} />)
     const card = (title: string) => screen.getAllByRole('listitem').find((item) => item.textContent?.includes(title))!
     await waitFor(() => expect(card('Plano').querySelectorAll('.thumb rect')).toHaveLength(2))
     expect(card('Plano').textContent).toContain('2 notes')
     expect(card('Tarefas').querySelectorAll('.thumb rect')).toHaveLength(1)
-    expect(card('Tarefas').textContent).toContain('1 card')
+    expect(card('Tarefas').textContent).toContain('1 task')
   })
 })

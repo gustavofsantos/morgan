@@ -9,14 +9,14 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 export interface Addendum { address: string; text: string; author: { kind: 'agent' | 'person'; name?: string } }
 export interface Card {
-  address: string; id: string; text: string; column: string | null; order: string | null
-  color: string; priority?: string; x: number; y: number; w: number; h: number; addenda: Addendum[]
+  address: string; id: string; text: string; color: string; x: number; y: number; w: number; h: number; addenda: Addendum[]
 }
-export interface Column { id: string; name: string }
-export interface Board { address: string; id: string; title: string; layout: 'whiteboard' | 'taskboard'; columns: Column[] }
+export interface Status { id: string; name: string; category: string }
+export interface Board { address: string; id: string; title: string; layout: 'whiteboard' | 'taskboard'; statuses: Status[]; prefix: string }
+export interface Task { address: string; id: string; key: string; title: string; status: string; order: string; priority: string }
 export interface Line { address: string; from: string; to: string }
 export interface Diagram { address: string; title: string }
-export interface Content { board: Board; notes: Card[]; lines: Line[]; diagrams: Diagram[] }
+export interface Content { board: Board; notes: Card[]; lines: Line[]; diagrams: Diagram[]; tasks: Task[] }
 
 let client: Promise<Client> | null = null
 
@@ -51,15 +51,24 @@ export const read = (address: string) => call<Content>('read', { uri: address })
 /** The first line of a note's text, which is how the app shows it and how scenarios name it. */
 export const titleOf = (card: Pick<Card, 'text'>) => card.text.split('\n')[0] ?? ''
 
-/** The cards of a taskboard column, top first, by title. */
-export async function columnOf(board: string, name: string): Promise<string[]> {
-  const { board: { columns }, notes } = await read(board)
-  const column = columns.find((each) => each.name === name)
-  if (column == null) throw new Error(`o quadro não tem a coluna "${name}"`)
-  return notes
-    .filter((note) => note.column === column.id)
-    .toSorted((a, b) => ((a.order ?? '') < (b.order ?? '') ? -1 : 1))
-    .map(titleOf)
+/** The id of a taskboard's status by its name. */
+export function statusId(board: Board, name: string): string {
+  const status = board.statuses.find((each) => each.name === name)
+  if (status == null) throw new Error(`o quadro não tem o status "${name}"`)
+  return status.id
+}
+
+/** The tasks of a taskboard status, top first, by title. */
+export async function statusOf(board: string, name: string): Promise<string[]> {
+  const { board: found, tasks } = await read(board)
+  const id = statusId(found, name)
+  return tasks.filter((task) => task.status === id).toSorted((a, b) => (a.order < b.order ? -1 : 1)).map((task) => task.title)
+}
+
+/** A task of a board by its title, or undefined. */
+export async function taskOf(board: string, title: string): Promise<Task | undefined> {
+  const { tasks } = await read(board)
+  return tasks.find((task) => task.title === title)
 }
 
 /** A note of a board by its title (first line), or undefined. */

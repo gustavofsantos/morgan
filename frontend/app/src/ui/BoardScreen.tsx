@@ -71,10 +71,7 @@ function Surface(props: Props & { content: BoardContent }) {
     return <Whiteboard actor={whiteboard} agentNotes={agentNotes} taskboards={taskboards} onSend={props.onSendNote} addenda={addenda} onCopy={props.onCopyNote} wide={!props.sidebar} />
   }
   if (taskboard == null) return null
-  return (
-    <Taskboard actor={taskboard} boards={props.boards} sidebar={props.sidebar} agentNotes={agentNotes}
-      onOpenBoard={props.onOpenBoard} addenda={addenda} onCopy={props.onCopyNote} />
-  )
+  return <Taskboard actor={taskboard} sidebar={props.sidebar} onCopy={props.onCopyNote} />
 }
 
 export function BoardScreen(props: Props) {

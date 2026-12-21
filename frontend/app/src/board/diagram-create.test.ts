@@ -15,7 +15,7 @@ const frame = (id: string, x: number, y: number): Diagram => ({
 
 const note = (id: string, x: number, y: number): Note => ({
   id, address: `morgan://note/${id}`, boardId: 'b', text: id, color: 'yellow', author: { kind: 'person' },
-  x, y, w: 260, h: 64, z: 1, column: null, order: null, originBoardId: null, diagram: null, nodeType: null, ownColor: null, priority: 'normal', createdAt: null, columnAt: null,
+  x, y, w: 260, h: 64, z: 1, diagram: null, nodeType: null, ownColor: null, createdAt: null,
   archivedAt: null, addenda: [],
 })
 

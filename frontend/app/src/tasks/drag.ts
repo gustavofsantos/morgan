@@ -109,7 +109,7 @@ export function useCardDrag(id: string, send: (event: TaskboardEvent) => void, o
         dragged.current = false
         return
       }
-      send({ type: 'openCard', id })
+      send({ type: 'openTask', id })
     },
   }
 }

@@ -47,11 +47,11 @@ export const sendInput = ({ context, event }: Args): SendInput => {
   return { morgan: context.morgan, note: to.note, board: to.board, from: context.boardId ?? '', title }
 }
 
-/** What a sent note leads to: its taskboard opens, with Desfazer and the way back; a new taskboard asks for its name. */
-export function arrive(sent: { board: string; from: string; title: string | null; changes: string[] }): AppEvent[] {
+/** What a task made from a note leads to: its taskboard opens, with Undo and the way back; a new taskboard asks for its name. */
+export function arrive(sent: { board: string; from: string; title: string | null; changes: string[]; key: string }): AppEvent[] {
   const toast: AppEvent = {
-    type: 'toast', text: `Note moved to ${sent.title ?? 'a new kanban'}`, changes: sent.changes,
-    open: { board: sent.from, label: 'See on the whiteboard' },
+    type: 'toast', text: `${sent.key} created in ${sent.title ?? 'a new kanban'}`, changes: sent.changes,
+    open: { board: sent.from, label: 'Back to the whiteboard' },
   }
   return [{ type: 'open', id: sent.board }, toast, ...(sent.title == null ? [{ type: 'editTitle' } as const] : [])]
 }
@@ -59,5 +59,5 @@ export function arrive(sent: { board: string; from: string; title: string | null
 /** Início's boards and, by board, the notes its thumbnail draws. */
 export const shelf = (contents: BoardContent[]) => ({
   boards: contents.map((content) => content.board),
-  thumbs: Object.fromEntries(contents.map((content) => [content.board.id, content.notes])),
+  thumbs: Object.fromEntries(contents.map((content) => [content.board.id, { notes: content.notes, tasks: content.tasks }])),
 })

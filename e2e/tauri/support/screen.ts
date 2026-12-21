@@ -11,12 +11,13 @@ export const boardOnHome = (title: string) =>
 
 export const column = (name: string) => $(`section[data-column][aria-label=${JSON.stringify(name)}]`)
 
+/** A task on the taskboard, by its title. */
 export const card = (title: string) =>
-  $(`//div[contains(@class,'task-wrap')][./button[contains(@class,'task')]/b[normalize-space()=${quoted(title)}]]`)
+  $(`//div[contains(@class,'task-wrap')][./button[contains(@class,'task')]//b[contains(@class,'task-title')][normalize-space()=${quoted(title)}]]`)
 
 export const note = (title: string) => $(`//*[@data-note][contains(normalize-space(.), ${quoted(title)})]`)
 
-/** A card on the taskboard, or else a note on the whiteboard, by its title. */
+/** A task on the taskboard, or else a note on the whiteboard, by its title. */
 export async function item(title: string) {
   const onTaskboard = card(title)
   return (await onTaskboard.isExisting()) ? onTaskboard : note(title)
@@ -25,10 +26,13 @@ export async function item(title: string) {
 export const menuItem = (name: string) =>
   $(`//*[@role='menuitem'][normalize-space()=${quoted(name)} or starts-with(normalize-space(), ${quoted(name)})]`)
 
-/** The titles of the cards a column shows, top first. */
+/** The titles of the tasks a status column shows, top first. */
 export async function titlesIn(name: string): Promise<string[]> {
-  return $$(`section[data-column][aria-label=${JSON.stringify(name)}] .task-wrap > button.task > b`).map((title) => title.getText())
+  return $$(`section[data-column][aria-label=${JSON.stringify(name)}] .task-wrap > button.task .task-title`).map((title) => title.getText())
 }
+
+/** The page of the open task. */
+export const taskPage = () => $('.task-page')
 
 /** A button by what it says, its accessible name or its title, among those on screen. */
 export async function button(name: string) {

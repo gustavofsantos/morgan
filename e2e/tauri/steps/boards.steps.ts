@@ -1,7 +1,7 @@
 import { After, AfterAll, Before, Given, type DataTable } from '@wdio/cucumber-framework'
 import { browser } from '@wdio/globals'
 
-import { boards, call, disconnect, withToken, type Board, type Card } from '../support/morgan.ts'
+import { boards, call, disconnect, statusId, withToken, type Board, type Card, type Task } from '../support/morgan.ts'
 import { reset, scenario } from '../support/scenario.ts'
 import { boardOnHome, home } from '../support/screen.ts'
 import { shotAfter } from '../support/shots.ts'
@@ -35,16 +35,17 @@ async function addNotes(board: string, rows: Record<string, string>[]) {
   })
 }
 
-Given('o taskboard {string} com os cartões:', async (title: string, table: DataTable) => {
+/** Adds the tasks of a table: `status`, `tarefa` and optionally `prioridade` (none, urgent, high, medium, low). */
+Given('o taskboard {string} com as tarefas:', async (title: string, table: DataTable) => {
   const board = await create(title, 'taskboard')
   const rows = table.hashes()
-  // A new card goes to the top of its column, so the last row is written first.
+  // A new task goes to the top of its status, so the last row is written first.
   await withToken(board.address, async (token) => {
     for (const row of rows.toReversed()) {
-      const column = board.columns.find((each) => each.name === row.coluna)
-      if (column == null) throw new Error(`o taskboard não tem a coluna "${row.coluna}"`)
-      const made = await call<Card>('note_create', { token, board: board.address, text: row.cartão, column: column.id })
-      scenario.notes.set(row.cartão ?? '', made.address)
+      const status = statusId(board, row.status ?? '')
+      const priority = row.prioridade == null || row.prioridade === '' ? {} : { priority: row.prioridade }
+      const made = await call<Task>('task_create', { token, board: board.address, title: row.tarefa, status, ...priority })
+      scenario.notes.set(row.tarefa ?? '', made.address)
     }
   })
 })

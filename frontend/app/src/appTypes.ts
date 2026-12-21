@@ -1,9 +1,10 @@
 import type { Morgan } from '@morgan/client'
-import type { Board, BoardContent, Layout, Note } from '@morgan/protocol'
+import type { Board, BoardContent, Layout } from '@morgan/protocol'
 
 import type { Heard } from './actors'
 import type { Remember } from './addenda/machine'
 import type { FinderOut } from './finder/machine'
+import type { Thumbs } from './ui/Thumb'
 import type { MailEvent } from './mail/machine'
 import type { ProjectsEvent } from './projects/machine'
 
@@ -21,7 +22,7 @@ export interface AppContext {
   morgan: Morgan
   boards: Board[]
   /** Each board's live notes, by board id, for the thumbnails of Início. */
-  thumbs: Record<string, Note[]>
+  thumbs: Record<string, Thumbs>
   loaded: boolean
   /** The board on screen, by id; its content arrives in `current`. */
   boardId: string | null

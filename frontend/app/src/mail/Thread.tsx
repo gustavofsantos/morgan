@@ -14,7 +14,7 @@ interface Props {
   onAct: (job: Job) => void
 }
 
-function Bubble({ message, mailbox }: { message: Message; mailbox: string }) {
+export function Bubble({ message, mailbox }: { message: Message; mailbox: string }) {
   const who = sender(message.author)
   return (
     <article className="mail-message" aria-label={`${who}, ${stamp(message.createdAt)}`}>

@@ -73,7 +73,7 @@ function create(ctx: Ctx, fields: Pick<Note, 'text' | 'color' | 'x' | 'y' | 'w' 
   const member = enters == null ? {} : { diagram: enters.diagram, nodeType: enters.nodeType }
   const note: Note = {
     ...fields, id: tmp, address: `morgan://note/${tmp}`, boardId: ctx.boardId, author: { kind: 'person' },
-    z: topZ(ctx) + 1, column: null, order: null, originBoardId: null, diagram: null, nodeType: null, ownColor: null, priority: 'normal', createdAt: null, columnAt: null,
+    z: topZ(ctx) + 1, diagram: null, nodeType: null, ownColor: null, createdAt: null,
     archivedAt: null, addenda: [], ...member,
   }
   const writes: Write[] = [{ op: 'create', tmp, note: fields }]

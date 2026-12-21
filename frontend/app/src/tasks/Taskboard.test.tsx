@@ -1,287 +1,239 @@
 import { createMemoryClient } from '@morgan/client'
-import type { Note } from '@morgan/protocol'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../App'
-import { boards, card, column, content, open, titles } from './kit'
+import { agent, boards, column, content, open, press, task, titles } from './kit'
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   globalThis.history.replaceState(null, '', '/')
 })
 
-describe('Kanban', () => {
-  it('shows Maybe, Doing and Done, and writes a card with a title and a description', async () => {
+const page = () => screen.getByRole('dialog', { name: /^[A-Z]+-\d+ / })
+const regions = () => screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))
+
+describe('Taskboard', () => {
+  it('shows the statuses as columns and writes a task with C, with its key', async () => {
     const { client, tasks } = await open()
-    expect(screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))).toEqual(['Maybe', 'Doing', 'Done'])
-    expect(screen.getByText('Kanban', { selector: '.tg' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Card' }))
-    const title = within(column('Maybe')).getByRole('textbox', { name: 'New card' })
+    expect(regions()).toEqual(['Backlog', 'Todo', 'In Progress', 'Done'])
+    press('c')
+    const title = within(column('Backlog')).getByRole('textbox', { name: 'Task title' })
+    // A letter while writing is a letter.
+    fireEvent.keyDown(title, { key: 'c' })
+    expect(screen.getAllByRole('textbox', { name: 'Task title' })).toHaveLength(1)
     fireEvent.change(title, { target: { value: 'Comprar café' } })
-    fireEvent.change(within(column('Maybe')).getByRole('textbox', { name: 'Description' }), { target: { value: 'moído fino' } })
-    fireEvent.keyDown(title, { key: 'Enter' })
-    await waitFor(() => expect(titles('Maybe')).toEqual(['Comprar café']))
-    // Enter adds the card and closes the composer; the card says it has a description, and its age.
-    expect(screen.queryByRole('textbox', { name: 'New card' })).toBeNull()
-    expect(screen.getByTitle('Has a description')).toBeTruthy()
-    expect(screen.getByTitle('Lifetime').textContent).toBe('0d')
-    const [note] = (await content(client, tasks.id)).notes
-    expect(note).toMatchObject({ text: 'Comprar café\nmoído fino', column: 'maybe', priority: 'normal' })
+    fireEvent.change(within(column('Backlog')).getByRole('textbox', { name: 'Description' }), { target: { value: 'moído fino' } })
+    fireEvent.keyDown(title, { key: 'Enter', shiftKey: true })
+    await waitFor(() => expect(titles('Backlog')).toEqual(['Comprar café']))
+    expect(title).toHaveProperty('placeholder', 'Next task…')
+    fireEvent.keyDown(title, { key: 'Escape' })
+    expect(screen.queryByRole('textbox', { name: 'Task title' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'TAR-1 Comprar café' })).toBeTruthy()
+    const [made] = (await content(client, tasks.id)).tasks
+    expect(made).toMatchObject({ title: 'Comprar café', description: 'moído fino', status: 'backlog', priority: 'none' })
   })
 
-  it('adds and opens the next with Shift+Enter, in the priority chosen, and Esc gives up', async () => {
-    const { client, tasks } = await open()
-    fireEvent.click(screen.getByRole('button', { name: 'Add card to Done' }))
-    const composer = within(column('Done')).getByRole('textbox', { name: 'New card' })
-    fireEvent.click(within(column('Done')).getByRole('button', { name: 'Important' }))
-    fireEvent.change(composer, { target: { value: 'Publicar' } })
-    fireEvent.keyDown(composer, { key: 'Enter', shiftKey: true })
-    await waitFor(() => expect(titles('Done')).toEqual(['Publicar']))
-    expect(composer).toHaveProperty('placeholder', 'Next card…')
-    expect(composer).toHaveProperty('value', '')
-    fireEvent.change(composer, { target: { value: 'Rascunho' } })
-    fireEvent.keyDown(composer, { key: 'Escape' })
-    expect(screen.queryByRole('textbox', { name: 'New card' })).toBeNull()
-    expect(titles('Done')).toEqual(['Publicar'])
-    expect(within(column('Done')).getByText('Important')).toBeTruthy()
-    expect((await content(client, tasks.id)).notes[0].priority).toBe('important')
-  })
-
-  it('opens a new card in Maybe with C, but not while writing', async () => {
+  it('writes in a column from its + and saves what was written on leaving', async () => {
     await open()
-    fireEvent.keyDown(document.body, { key: 'c' })
-    const composer = within(column('Maybe')).getByRole('textbox', { name: 'New card' })
-    fireEvent.keyDown(composer, { key: 'c' })
-    expect(screen.getAllByRole('textbox', { name: 'New card' })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'New task in Done' }))
+    const title = within(column('Done')).getByRole('textbox', { name: 'Task title' })
+    fireEvent.change(title, { target: { value: 'Publicar' } })
+    fireEvent.blur(title)
+    await waitFor(() => expect(titles('Done')).toEqual(['Publicar']))
   })
 
-  it('opens a card, edits it, sets its priority and moves it to another column', async () => {
-    const { client, tasks } = await open((c, board) => card(c, { board: board.id, text: 'Revisar contrato' }))
-    fireEvent.click(await screen.findByText('Revisar contrato'))
-    const sheet = screen.getByRole('dialog', { name: 'Card' })
-    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Description' }), { target: { value: 'cláusula 4' } })
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Important' }))
-    fireEvent.click(within(sheet).getByRole('combobox', { name: 'Column' }))
-    const fazendo = await screen.findByRole('option', { name: 'Doing' })
-    fireEvent.pointerDown(fazendo)
-    fireEvent.click(fazendo)
-    fireEvent.click(screen.getByRole('button', { name: 'Close the card' }))
-    await waitFor(() => expect(titles('Doing')).toEqual(['Revisar contrato']))
-    await waitFor(async () => {
-      const [note] = (await content(client, tasks.id)).notes
-      expect(note).toMatchObject({ text: 'Revisar contrato\ncláusula 4', priority: 'important', column: 'doing' })
-    })
-  })
-
-  it('Esc closes the column menu and keeps the card open', async () => {
-    await open((c, board) => card(c, { board: board.id, text: 'Ligar para a gráfica' }))
-    fireEvent.click(await screen.findByText('Ligar para a gráfica'))
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Card' })).getByRole('combobox', { name: 'Column' }))
-    fireEvent.keyDown(await screen.findByRole('listbox'), { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
-    expect(screen.getByRole('dialog', { name: 'Card' })).toBeTruthy()
-  })
-
-  it('closes a card with Esc, or a click outside, without writing when nothing changed', async () => {
-    const { sent } = await open((c, board) => card(c, { board: board.id, text: 'Ligar para a gráfica' }))
-    fireEvent.click(await screen.findByText('Ligar para a gráfica'))
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
-    expect(screen.queryByRole('dialog')).toBeNull()
-    fireEvent.click(screen.getByText('Ligar para a gráfica'))
-    fireEvent.click(screen.getByRole('button', { name: 'Close the card' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(sent).not.toContain('updateNote')
-  })
-
-  it('removes a card and brings it back with Undo', async () => {
-    await open((c, board) => card(c, { board: board.id, text: 'Comprar selos' }))
-    fireEvent.click(await screen.findByText('Comprar selos'))
-    fireEvent.click(screen.getByRole('button', { name: 'Delete card' }))
-    expect(await screen.findByText('Card deleted')).toBeTruthy()
-    expect(titles('Maybe')).toEqual([])
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-    await waitFor(() => expect(titles('Maybe')).toEqual(['Comprar selos']))
-  })
-
-  it('renames a column with a double-click, and Esc keeps the name', async () => {
-    const { client, tasks } = await open()
-    const name = () => within(column('Maybe')).getByText('Maybe', { selector: '.column-name' })
-    fireEvent.doubleClick(name())
-    const field = screen.getByRole('textbox', { name: 'Column name' })
-    fireEvent.change(field, { target: { value: 'Ideias soltas' } })
-    fireEvent.keyDown(field, { key: 'Escape' })
-    expect(name()).toBeTruthy()
-    fireEvent.doubleClick(name())
-    const again = screen.getByRole('textbox', { name: 'Column name' })
-    fireEvent.change(again, { target: { value: 'Ideias soltas' } })
-    fireEvent.keyDown(again, { key: 'Enter' })
-    expect(await screen.findByRole('region', { name: 'Ideias soltas' })).toBeTruthy()
-    await waitFor(async () => expect((await content(client, tasks.id)).board.columns[0]).toMatchObject({ id: 'maybe', name: 'Ideias soltas' }))
-  })
-
-  /** What lies under the pointer, as the page would say: `element` and what holds it. */
-  function under(element: Element | null) {
-    const chain: Element[] = []
-    for (let at = element; at != null; at = at.parentElement) chain.push(at)
-    Object.defineProperty(document, 'elementsFromPoint', { configurable: true, value: () => chain })
-  }
-
-  /** A card's box on the page, so the pointer can be over its top or bottom half. */
-  function box(text: string, top: number) {
-    const wrap = screen.getByText(text).closest('.task-wrap')!
-    wrap.getBoundingClientRect = () => ({ top, height: 40, bottom: top + 40, left: 0, right: 300, width: 300, x: 0, y: top, toJSON: () => ({}) })
-    return wrap
-  }
-
-  /** Presses a card, moves it to (x, y) over `target`, and lets go. */
-  function drag(text: string, target: Element | null, to: { x: number; y: number }, letGo = true) {
-    const face = screen.getByText(text).closest('button')!
-    fireEvent.pointerDown(face, { clientX: 10, clientY: 10, button: 0, pointerId: 1 })
-    under(target)
-    fireEvent.pointerMove(face, { clientX: to.x, clientY: to.y, pointerId: 1 })
-    if (letGo) {
-      fireEvent.pointerUp(face, { clientX: to.x, clientY: to.y, pointerId: 1 })
-      fireEvent.click(face)
-    }
-    return face
-  }
-
-  it('drags a card to another column, before the card it lands on', async () => {
+  it('moves with J, K, H and L, opens with Enter, edits on the page and closes with Esc', async () => {
     const { client, tasks } = await open(async (c, board) => {
-      await card(c, { board: board.id, text: 'Fechar a edição', column: 'done' })
-      await card(c, { board: board.id, text: 'Escrever o editorial' })
+      await task(c, board.id, { title: 'Segundo', status: 'todo' })
+      await task(c, board.id, { title: 'Primeiro', status: 'todo' })
+      await task(c, board.id, { title: 'Fazendo', status: 'in-progress' })
     })
-    await screen.findByText('Escrever o editorial')
-    const face = drag('Escrever o editorial', box('Fechar a edição', 100), { x: 400, y: 110 }, false)
-    // The card follows the pointer, and a line shows where it lands.
-    expect(face.classList.contains('dragging')).toBe(true)
-    expect(face.closest('.task-wrap')!.getAttribute('style')).toContain('translate(390px, 100px)')
-    expect(screen.getByText('Fechar a edição').closest('.task-wrap')!.classList.contains('mark-before')).toBe(true)
-    expect(column('Done').classList.contains('drop-target')).toBe(true)
-    fireEvent.pointerUp(face, { clientX: 400, clientY: 110, pointerId: 1 })
-    fireEvent.click(face)
-    await waitFor(() => expect(titles('Done')).toEqual(['Escrever o editorial', 'Fechar a edição']))
-    // The click that ends a drag does not open the card.
-    expect(screen.queryByRole('dialog', { name: 'Card' })).toBeNull()
-    await waitFor(async () => expect((await content(client, tasks.id)).notes.find((note) => note.text === 'Escrever o editorial')?.column).toBe('done'))
+    press('j')
+    press('j')
+    press('l')
+    press('h')
+    press('k')
+    press('Enter')
+    expect(within(page()).getByRole('textbox', { name: 'Title' })).toHaveProperty('value', 'Primeiro')
+    const description = within(page()).getByRole('textbox', { name: 'Description' })
+    fireEvent.change(description, { target: { value: 'antes do almoço' } })
+    fireEvent.blur(description)
+    expect(within(page()).getByText(/Lifetime 0 days · 0 days in Todo/)).toBeTruthy()
+    press('Escape')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(async () => expect((await content(client, tasks.id)).tasks.find((one) => one.title === 'Primeiro')?.description).toBe('antes do almoço'))
   })
 
-  it('drops after the card when the pointer is on its lower half, and at the end of an empty column', async () => {
+  it('draws the description as Markdown and shows its source on a click', async () => {
+    const { client, tasks } = await open(async (c, board) => { await task(c, board.id, { title: 'Política', description: 'Prazo **30 dias**' }) })
+    fireEvent.click(await screen.findByRole('button', { name: 'TAR-1 Política' }))
+    expect(within(page()).getByText('30 dias').tagName).toBe('STRONG')
+    fireEvent.click(within(page()).getByRole('button', { name: 'Edit the description' }))
+    const source = within(page()).getByRole('textbox', { name: 'Description' })
+    expect(source).toHaveProperty('value', 'Prazo **30 dias**')
+    fireEvent.change(source, { target: { value: 'Prazo de 7 dias' } })
+    fireEvent.keyDown(source, { key: 'Escape' })
+    await waitFor(async () => expect((await content(client, tasks.id)).tasks[0].description).toBe('Prazo de 7 dias'))
+  })
+
+  it('changes status and priority from the keys, with the menu and its digits', async () => {
+    const { client, tasks } = await open(async (c, board) => { await task(c, board.id, { title: 'Revisar contrato' }) })
+    fireEvent.click(await screen.findByRole('button', { name: 'TAR-1 Revisar contrato' }))
+    press('s')
+    const status = screen.getByRole('dialog', { name: 'Change status' })
+    fireEvent.change(within(status).getByRole('textbox'), { target: { value: 'prog' } })
+    fireEvent.keyDown(within(status).getByRole('textbox'), { key: 'Enter' })
+    press('p')
+    fireEvent.keyDown(within(screen.getByRole('dialog', { name: 'Change priority' })).getByRole('textbox'), { key: '2' })
+    press('Escape')
+    await waitFor(() => expect(titles('In Progress')).toEqual(['Revisar contrato']))
+    expect(within(column('In Progress')).getByTitle('Urgent')).toBeTruthy()
+    await waitFor(async () => expect((await content(client, tasks.id)).tasks[0]).toMatchObject({ status: 'in-progress', priority: 'urgent' }))
+  })
+
+  it('gives a task to an agent only once Undo is gone, and Undo keeps it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { client, tasks } = await open(async (c, board) => {
+      await agent(c, 'Textos', 'textos-loja')
+      await task(c, board.id, { title: 'Página de produto' })
+      await task(c, board.id, { title: 'Vitrine' })
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'TAR-2 Vitrine' }))
+    const assign = () => {
+      press('a')
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'Assign to' })).getByText('Textos · #textos-loja'))
+    }
+    assign()
+    expect(screen.getByRole('status').textContent).toContain('TAR-2 goes to Textos\'s mailbox')
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.queryByRole('status')).toBeNull()
+    press('Escape')
+    press('j')
+    assign()
+    await act(async () => { await vi.advanceTimersByTimeAsync(8000) })
+    await waitFor(() => expect(client.woken).toHaveLength(1))
+    const given = (await content(client, tasks.id)).tasks.find((one) => one.title === 'Página de produto')
+    expect(given?.assignee).toMatchObject({ kind: 'agent' })
+    await waitFor(() => expect(within(column('Backlog')).getByText('Queued')).toBeTruthy())
+    press('i')
+    await waitFor(async () => expect((await content(client, tasks.id)).tasks.find((one) => one.id === given?.id)?.assignee).toEqual({ kind: 'person' }))
+  })
+
+  it('shows the agent\'s thread on the task\'s page, and the answer goes back to the agent', async () => {
+    const { client } = await open(async (c, board) => {
+      const textos = await agent(c, 'Textos', 'textos-loja')
+      await task(c, board.id, { title: 'Página de produto', assignee: { kind: 'agent', id: textos.id } })
+    })
+    const card = await screen.findByRole('button', { name: 'TAR-1 Página de produto' })
+    expect(within(card).getByText('Queued')).toBeTruthy()
+    fireEvent.click(card)
+    const thread = await within(page()).findByRole('region', { name: 'Textos\'s thread' })
+    expect(within(thread).getByText(/You have a task on the taskboard/)).toBeTruthy()
+    fireEvent.change(within(thread).getByRole('textbox', { name: 'Reply' }), { target: { value: 'Use o tom da loja' } })
+    fireEvent.click(within(thread).getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(within(page()).getByText('Use o tom da loja')).toBeTruthy())
+    expect(client.woken).toHaveLength(2)
+  })
+
+  it('shows a list with ⌘B, grouped by priority from Display, and filters with F', async () => {
     await open(async (c, board) => {
-      await card(c, { board: board.id, text: 'Fechar a edição', column: 'done' })
-      await card(c, { board: board.id, text: 'Revisar a capa', column: 'done' })
-      await card(c, { board: board.id, text: 'Escrever o editorial' })
+      await task(c, board.id, { title: 'Alta', priority: 'high' })
+      await task(c, board.id, { title: 'Baixa', priority: 'low' })
     })
-    await screen.findByText('Escrever o editorial')
-    // A new card goes on top: Done shows Revisar a capa, then Fechar a edição.
-    await waitFor(() => expect(titles('Done')).toEqual(['Revisar a capa', 'Fechar a edição']))
-    drag('Escrever o editorial', box('Revisar a capa', 100), { x: 400, y: 130 })
-    await waitFor(() => expect(titles('Done')).toEqual(['Revisar a capa', 'Escrever o editorial', 'Fechar a edição']))
-    drag('Revisar a capa', column('Doing'), { x: 700, y: 300 })
-    await waitFor(() => expect(titles('Doing')).toEqual(['Revisar a capa']))
+    press('b', { metaKey: true })
+    expect(regions()).toEqual(['Backlog', 'Todo', 'In Progress', 'Done'])
+    expect(screen.getByRole('button', { name: 'TAR-2 Baixa' }).classList.contains('row')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Display' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Display' })).getByRole('combobox', { name: 'Grouping' }))
+    const priority = await screen.findByRole('option', { name: 'Priority' })
+    fireEvent.pointerDown(priority)
+    fireEvent.click(priority)
+    await waitFor(() => expect(regions()).toEqual(['High', 'Low']))
+    press('f')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Filter' }), { target: { value: 'bai' } })
+    expect(regions()).toEqual(['Low'])
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Filter' }), { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'Show as board' }))
+    expect(regions()).toHaveLength(4)
   })
 
-  it('reorders inside a column, and letting go where it was writes nothing', async () => {
-    const { sent } = await open(async (c, board) => {
-      await card(c, { board: board.id, text: 'Um' })
-      await card(c, { board: board.id, text: 'Dois' })
-    })
-    // A new card goes on top.
-    await waitFor(() => expect(titles('Maybe')).toEqual(['Dois', 'Um']))
-    drag('Dois', box('Um', 100), { x: 20, y: 130 })
-    await waitFor(() => expect(titles('Maybe')).toEqual(['Um', 'Dois']))
-    const moves = sent.filter((cmd) => cmd === 'moveNote').length
-    drag('Dois', box('Um', 100), { x: 20, y: 130 })
-    drag('Dois', box('Dois', 140), { x: 20, y: 150 })
-    expect(sent.filter((cmd) => cmd === 'moveNote')).toHaveLength(moves)
-    expect(titles('Maybe')).toEqual(['Um', 'Dois'])
+  it('adds, renames and removes statuses, and changes the key prefix', async () => {
+    const { client, tasks } = await open(async (c, board) => { await task(c, board.id, { title: 'Revisar', status: 'todo' }) })
+    const settings = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Display' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Statuses and key prefix…' }))
+      return screen.getByRole('dialog', { name: 'Statuses' })
+    }
+    fireEvent.click(within(settings()).getByRole('button', { name: 'Add a status to Started' }))
+    const name = await screen.findByRole('textbox', { name: 'Name of New status' })
+    fireEvent.change(name, { target: { value: 'In Review' } })
+    fireEvent.blur(name)
+    fireEvent.click(await screen.findByRole('button', { name: 'Move In Review up' }))
+    const prefix = screen.getByRole('textbox', { name: 'Key prefix' })
+    fireEvent.change(prefix, { target: { value: 'loj' } })
+    fireEvent.blur(prefix)
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Statuses' })).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(regions()).toEqual(['Backlog', 'Todo', 'In Review', 'In Progress', 'Done']))
+    expect(await screen.findByRole('button', { name: 'LOJ-1 Revisar' })).toBeTruthy()
+    fireEvent.click(within(settings()).getByRole('button', { name: 'Delete In Review' }))
+    await waitFor(async () => expect((await content(client, tasks.id)).board.statuses).toHaveLength(5))
   })
 
-  it('writes nothing when the top card is let go in the place it left, over no card', async () => {
-    const { sent } = await open(async (c, board) => {
-      await card(c, { board: board.id, text: 'Um' })
-      await card(c, { board: board.id, text: 'Dois' })
-    })
-    await waitFor(() => expect(titles('Maybe')).toEqual(['Dois', 'Um']))
-    box('Um', 140)
-    // The pointer is back where Dois was: only the column is under it, and Um's middle is lower.
-    drag('Dois', column('Maybe'), { x: 20, y: 110 })
-    expect(titles('Maybe')).toEqual(['Dois', 'Um'])
-    expect(sent).not.toContain('moveNote')
+  it('deletes a task from its page, with Undo', async () => {
+    const { client, tasks } = await open(async (c, board) => { await task(c, board.id, { title: 'Apagar' }) })
+    fireEvent.click(await screen.findByRole('button', { name: 'TAR-1 Apagar' }))
+    fireEvent.click(within(page()).getByRole('button', { name: 'Delete task' }))
+    await waitFor(async () => expect((await content(client, tasks.id)).tasks).toHaveLength(0))
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    await waitFor(async () => expect((await content(client, tasks.id)).tasks).toHaveLength(1))
   })
 
-  it('drops between two cards when it is let go in the gap between them', async () => {
-    await open(async (c, board) => {
-      await card(c, { board: board.id, text: 'Fechar a edição', column: 'done' })
-      await card(c, { board: board.id, text: 'Revisar a capa', column: 'done' })
-      await card(c, { board: board.id, text: 'Escrever o editorial' })
-    })
-    await waitFor(() => expect(titles('Done')).toEqual(['Revisar a capa', 'Fechar a edição']))
-    box('Revisar a capa', 100)
-    box('Fechar a edição', 160)
-    drag('Escrever o editorial', column('Done'), { x: 400, y: 150 })
-    await waitFor(() => expect(titles('Done')).toEqual(['Revisar a capa', 'Escrever o editorial', 'Fechar a edição']))
-  })
-
-  it('leaves the card where it was when it is let go outside the columns, or with Esc', async () => {
-    const { sent } = await open(async (c, board) => card(c, { board: board.id, text: 'Escrever o editorial' }))
-    await screen.findByText('Escrever o editorial')
-    drag('Escrever o editorial', document.body, { x: 20, y: 600 })
-    const face = drag('Escrever o editorial', column('Done'), { x: 400, y: 300 }, false)
-    fireEvent.keyDown(face, { key: 'Escape' })
-    expect(face.classList.contains('dragging')).toBe(false)
-    fireEvent.pointerUp(face, { clientX: 400, clientY: 300, pointerId: 1 })
-    const cancelled = drag('Escrever o editorial', column('Done'), { x: 400, y: 300 }, false)
-    fireEvent.pointerCancel(cancelled, { pointerId: 1 })
-    expect(cancelled.classList.contains('dragging')).toBe(false)
-    expect(titles('Maybe')).toEqual(['Escrever o editorial'])
-    expect(sent).not.toContain('moveNote')
-  })
-
-  it('opens a card that was pressed without moving, and a small wobble is still a click', async () => {
-    await open(async (c, board) => card(c, { board: board.id, text: 'Pagar a gráfica' }))
-    const face = (await screen.findByText('Pagar a gráfica')).closest('button')!
-    fireEvent.pointerDown(face, { clientX: 10, clientY: 10, button: 0, pointerId: 1 })
-    fireEvent.pointerMove(face, { clientX: 12, clientY: 11, pointerId: 1 })
-    fireEvent.pointerUp(face, { clientX: 12, clientY: 11, pointerId: 1 })
-    fireEvent.click(face)
-    expect(await screen.findByRole('dialog', { name: 'Card' })).toBeTruthy()
-  })
-
-  it('copies a card\'s address from the menu of a right-click', async () => {
-    const { client, tasks } = await open(async (c, board) => card(c, { board: board.id, text: 'Pagar a gráfica' }))
-    const face = (await screen.findByText('Pagar a gráfica')).closest('button')!
-    fireEvent.contextMenu(face, { clientX: 40, clientY: 40 })
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy address' }))
-    const [note] = (await content(client, tasks.id)).notes
-    await waitFor(() => expect(client.copied).toEqual([note.address]))
-    expect(await screen.findByText('Address copied')).toBeTruthy()
-    // Away from the cards the system's own menu shows.
-    expect(fireEvent.contextMenu(column('Maybe'))).toBe(true)
-  })
-
-  it('opens the card that ⌘K found', async () => {
-    await open((c, board) => card(c, { board: board.id, text: 'Pagar a gráfica' }))
+  it('opens the task that ⌘K found', async () => {
+    await open(async (c, board) => { await task(c, board.id, { title: 'Pagar a gráfica' }) })
     fireEvent.click(screen.getByRole('button', { name: 'Find or run' }))
     const finder = screen.getByRole('dialog', { name: 'Find or run' })
     fireEvent.change(within(finder).getByRole('textbox'), { target: { value: 'gráfica' } })
-    await waitFor(() => expect(within(finder).getAllByRole('option')[0].textContent).toContain('Pagar'))
+    await waitFor(() => expect(within(finder).getAllByRole('option')[0].textContent).toContain('TAR-1 Pagar'))
     fireEvent.keyDown(within(finder).getByRole('textbox'), { key: 'Enter' })
-    const sheet = await screen.findByRole('dialog', { name: 'Card' })
-    expect(within(sheet).getByRole('textbox', { name: 'Card title' })).toHaveProperty('value', 'Pagar a gráfica')
+    expect(within(await screen.findByRole('dialog', { name: 'TAR-1 Pagar a gráfica' })).getByRole('textbox', { name: 'Title' })).toHaveProperty('value', 'Pagar a gráfica')
+  })
+})
+
+describe('Create task from a whiteboard note', () => {
+  /** Opens the whiteboard Ideias with one note selected and its Create task menu open. */
+  async function selected() {
+    const client = createMemoryClient([{ title: 'Tarefas', layout: 'taskboard' }, { title: 'Ideias' }])
+    const ideas = (await boards(client)).find((board) => board.title === 'Ideias')!
+    await client.request({ cmd: 'createNote', args: { board: ideas.id, note: { text: 'Testar o tema escuro\nno Linux', x: 0, y: 0 } } })
+    render(<App client={client} />)
+    fireEvent.click(await screen.findByText('Ideias', { selector: '.card-title .grow' }))
+    const note = (await screen.findByText('Testar o tema escuro')).closest('.note') as HTMLElement
+    fireEvent.pointerDown(note, { clientX: 10, clientY: 10, button: 0 })
+    fireEvent.pointerUp(note, { clientX: 10, clientY: 10 })
+    fireEvent.click(screen.getByText('Create task'))
+    return { client, ideas }
+  }
+
+  it('makes a task of the note on the chosen taskboard; the note stays', async () => {
+    const { client, ideas } = await selected()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Tarefas' }))
+    expect(await screen.findByText('TAR-1 created in Tarefas')).toBeTruthy()
+    await waitFor(() => expect(titles('Backlog')).toEqual(['Testar o tema escuro']))
+    expect((await content(client, ideas.id)).notes).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the whiteboard' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Rename the board' }).textContent).toBe('Ideias'))
   })
 
-  it('links a card sent from a whiteboard back to it', async () => {
-    await open(async (c, board) => {
-      const ideas = (await boards(c)).find((known) => known.title === 'Ideias')!
-      const made = (await c.request({ cmd: 'createNote', args: { board: ideas.id, note: { text: 'Testar o tema escuro', x: 0, y: 0 } } })) as { value: Note }
-      await c.request({ cmd: 'sendNote', args: { note: made.value.id, board: board.id } })
-    })
-    fireEvent.click(await screen.findByText('Testar o tema escuro'))
-    fireEvent.click(screen.getByRole('button', { name: 'Came from Ideias' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Rename the board' }).textContent).toBe('Ideias'))
-    expect(screen.queryByRole('dialog')).toBeNull()
+  it('makes a new taskboard when asked, all of it one Undo', async () => {
+    const { client } = await selected()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'New kanban' }))
+    expect(await screen.findByText('UNT-1 created in a new kanban')).toBeTruthy()
+    expect(await screen.findByLabelText('Board name')).toBeTruthy()
+    expect((await boards(client)).filter((board) => board.layout === 'taskboard')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(async () => expect((await boards(client)).filter((board) => board.layout === 'taskboard')).toHaveLength(1))
   })
 })
 
@@ -298,69 +250,5 @@ describe('Menu of a note on the whiteboard', () => {
     const [made] = (await content(client, ideas.id)).notes
     await waitFor(() => expect(client.copied).toEqual([made.address]))
     expect(fireEvent.contextMenu(note.closest('.board')!)).toBe(true)
-  })
-})
-
-describe('Send to kanban', () => {
-  /** Opens the whiteboard Ideias with one note selected. */
-  async function selected() {
-    const client = createMemoryClient([{ title: 'Tarefas', layout: 'taskboard' }, { title: 'Ideias' }])
-    const ideas = (await boards(client)).find((board) => board.title === 'Ideias')!
-    await client.request({ cmd: 'createNote', args: { board: ideas.id, note: { text: 'Testar o tema escuro', x: 0, y: 0 } } })
-    render(<App client={client} />)
-    fireEvent.click(await screen.findByText('Ideias', { selector: '.card-title .grow' }))
-    const note = (await screen.findByText('Testar o tema escuro')).closest('.note') as HTMLElement
-    fireEvent.pointerDown(note, { clientX: 10, clientY: 10, button: 0 })
-    fireEvent.pointerUp(note, { clientX: 10, clientY: 10 })
-    fireEvent.click(screen.getByText('Send to kanban'))
-    return { client, ideas }
-  }
-
-  it('moves the note to Maybe of the chosen taskboard and opens it there', async () => {
-    const { client, ideas } = await selected()
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Tarefas' }))
-    expect(await screen.findByText('Note moved to Tarefas')).toBeTruthy()
-    await waitFor(() => expect(titles('Maybe')).toEqual(['Testar o tema escuro']))
-    expect((await content(client, ideas.id)).notes).toEqual([])
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-    await waitFor(() => expect(titles('Maybe')).toEqual([]))
-    expect((await content(client, ideas.id)).notes).toHaveLength(1)
-  })
-
-  it('goes back with Ver no whiteboard', async () => {
-    await selected()
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Tarefas' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'See on the whiteboard' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Rename the board' }).textContent).toBe('Ideias'))
-  })
-
-  it('makes a new taskboard when asked', async () => {
-    const { client } = await selected()
-    fireEvent.click(screen.getByRole('menuitem', { name: 'New kanban' }))
-    expect(await screen.findByText('Note moved to a new kanban')).toBeTruthy()
-    expect(await screen.findByLabelText('Board name')).toBeTruthy()
-    await waitFor(() => expect(titles('Maybe')).toEqual(['Testar o tema escuro']))
-    expect((await boards(client)).filter((board) => board.layout === 'taskboard')).toHaveLength(2)
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-    await waitFor(async () => expect((await boards(client)).filter((board) => board.layout === 'taskboard')).toHaveLength(1))
-  })
-})
-
-describe('Open card', () => {
-  const field = (name: string) => screen.getByRole<HTMLTextAreaElement>('textbox', { name })
-
-  it('edits the title apart from the rest, and leaves an untouched text as it was', async () => {
-    const { client, tasks, sent } = await open((memory, board) => card(memory, { board: board.id, text: 'Comprar café\n', column: 'maybe' }))
-    const openCard = () => fireEvent.click(within(column('Maybe')).getByText('Comprar café'))
-    openCard()
-    fireEvent.keyDown(field('Description'), { key: 'Escape' })
-    expect(sent).not.toContain('updateNote')
-    openCard()
-    expect(field('Card title').value).toBe('Comprar café')
-    fireEvent.keyDown(field('Card title'), { key: 'Enter' })
-    expect(document.activeElement).toBe(field('Description'))
-    fireEvent.change(field('Description'), { target: { value: 'moído fino' } })
-    fireEvent.keyDown(field('Description'), { key: 'Escape' })
-    await waitFor(async () => expect((await content(client, tasks.id)).notes[0].text).toBe('Comprar café\nmoído fino'))
   })
 })

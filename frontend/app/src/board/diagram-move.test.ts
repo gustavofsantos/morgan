@@ -20,7 +20,7 @@ const frame: Diagram = {
 function member(id: string, x: number, y: number): Note {
   return {
     id, address: `morgan://note/${id}`, boardId: 'b', text: `Passo ${id}`, color: 'yellow', author: { kind: 'person' },
-    x, y, w: 180, h: 76, z: 1, column: null, order: null, originBoardId: null, diagram: 'd1', nodeType: 't1', ownColor: null, priority: 'normal', createdAt: null, columnAt: null,
+    x, y, w: 180, h: 76, z: 1, diagram: 'd1', nodeType: 't1', ownColor: null, createdAt: null,
     archivedAt: null, addenda: [],
   }
 }
@@ -93,8 +93,8 @@ describe('dragging a frame by its header', () => {
   it('a board refresh during the drag keeps the frame where the hand has it', () => {
     const dragging = step(context(), { type: 'pressFrame', id: 'd1', at: { x: 300, y: 300 } }, { type: 'move', at: { x: 420, y: 330 } })
     const content: BoardContent = {
-      board: { id: 'b', address: 'morgan://board/b', title: 'Board', layout: 'whiteboard', columns: [], createdAt: 0, openedAt: null, archivedAt: null },
-      notes: [member('a', 40, 40), member('b', 300, 140)], lines: [], diagrams: [frame],
+      board: { id: 'b', address: 'morgan://board/b', title: 'Board', layout: 'whiteboard', statuses: [], prefix: '', createdAt: 0, openedAt: null, archivedAt: null },
+      notes: [member('a', 40, 40), member('b', 300, 140)], lines: [], diagrams: [frame], tasks: [],
     }
     const refreshed = { ...dragging, ...withContent(dragging, content) }
     expect(refreshed.diagrams[0]).toMatchObject({ x: 220, y: 130 })
@@ -104,8 +104,8 @@ describe('dragging a frame by its header', () => {
   it('an unsaved move stays on the wall until the daemon has it', () => {
     const released = step(context(), { type: 'pressFrame', id: 'd1', at: { x: 300, y: 300 } }, { type: 'move', at: { x: 420, y: 330 } }, { type: 'release', at: { x: 420, y: 330 } })
     const content: BoardContent = {
-      board: { id: 'b', address: 'morgan://board/b', title: 'Board', layout: 'whiteboard', columns: [], createdAt: 0, openedAt: null, archivedAt: null },
-      notes: [member('a', 40, 40)], lines: [], diagrams: [frame],
+      board: { id: 'b', address: 'morgan://board/b', title: 'Board', layout: 'whiteboard', statuses: [], prefix: '', createdAt: 0, openedAt: null, archivedAt: null },
+      notes: [member('a', 40, 40)], lines: [], diagrams: [frame], tasks: [],
     }
     const refreshed = { ...released, ...withContent(released, content) }
     expect(refreshed.diagrams[0]).toMatchObject({ x: 220, y: 130 })

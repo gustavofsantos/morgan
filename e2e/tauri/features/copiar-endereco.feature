@@ -1,15 +1,14 @@
 # language: pt
-Funcionalidade: Copiar o endereço de uma nota
-  Para passar uma nota a um agente, eu clico nela com o botão direito e copio
-  o endereço morgan:// dela.
+Funcionalidade: Copiar o endereço de uma nota ou tarefa
+  Para passar uma nota ou uma tarefa a um agente, eu copio o endereço morgan:// dela.
 
-  Cenário: Copiar o endereço de um cartão do taskboard
-    Dado o taskboard "Fluxo de devoluções e trocas" com os cartões:
-      | coluna | cartão                 |
-      | Maybe  | Política de devoluções |
+  Cenário: Copiar o endereço de uma tarefa do taskboard
+    Dado o taskboard "Fluxo de devoluções e trocas" com as tarefas:
+      | status  | tarefa                 |
+      | Backlog | Política de devoluções |
     E que eu abri o quadro "Fluxo de devoluções e trocas"
-    Quando eu clico com o botão direito em "Política de devoluções"
-    E escolho "Copy address"
+    Quando eu abro a tarefa "Política de devoluções"
+    E eu clico em "Copy task address"
     Então a área de transferência tem o endereço de "Política de devoluções"
 
   Cenário: Copiar o endereço de uma nota do whiteboard

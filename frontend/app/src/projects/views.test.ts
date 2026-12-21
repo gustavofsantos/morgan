@@ -7,7 +7,7 @@ const project = (id: string, name: string, links: Partial<Project> = {}): Projec
   id, address: `morgan://project/${id}`, name, description: '', repositories: [], agents: [], items: [], createdAt: 0, archivedAt: null, ...links,
 })
 const board = (id: string, layout: Board['layout'], openedAt: number | null = null): Board => ({
-  id, address: `morgan://board/${id}`, title: id, layout, columns: [], createdAt: 0, openedAt, archivedAt: null,
+  id, address: `morgan://board/${id}`, title: id, layout, statuses: [], prefix: '', createdAt: 0, openedAt, archivedAt: null,
 })
 
 describe('project views', () => {

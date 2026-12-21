@@ -1,4 +1,4 @@
-import type { Board, Layout, Note, NoteHit, RecentNote, SearchResults } from '@morgan/protocol'
+import type { Board, Layout, Note, NoteHit, RecentNote, SearchResults, TaskHit } from '@morgan/protocol'
 
 import { plainLines, plainTitle } from '../markdown/plain'
 import { ago } from '../ui/time'
@@ -7,6 +7,7 @@ import { ago } from '../ui/time'
 export type Action =
   | { kind: 'board'; id: string }
   | { kind: 'note'; board: string; note: string }
+  | { kind: 'task'; board: string; task: string }
   | { kind: 'create'; layout: Layout }
   | { kind: 'newBoard' }
   | { kind: 'addNote' }
@@ -42,6 +43,7 @@ export function request(action: Action): Request {
   switch (action.kind) {
     case 'board': return { to: 'app', event: { type: 'open', id: action.id } }
     case 'note': return { to: 'app', event: { type: 'open', id: action.board, note: action.note } }
+    case 'task': return { to: 'app', event: { type: 'open', id: action.board, note: action.task } }
     case 'create': return { to: 'app', event: { type: 'create', layout: action.layout } }
     case 'home': return { to: 'app', event: { type: 'home' } }
     case 'newBoard': return { to: 'app', event: { type: 'newBoard' } }
@@ -125,20 +127,23 @@ export function noteTitle(note: Pick<Note, 'text'>, query: string[] = []): strin
   return `${first} · ${piece(hit ?? lines.join(' '))}`
 }
 
-/** Where a note lives: its board, and its column when it is a card. */
-function place(hit: NoteHit, boards: Board[], here: Here): string | null {
-  const column = boards.find((board) => board.id === hit.note.boardId)?.columns.find((known) => known.id === hit.note.column)
-  if (hit.note.boardId === here.board?.id) return column?.name ?? null
-  return column == null ? `in ${hit.boardTitle}` : `in ${hit.boardTitle} · ${column.name}`
+const noteRow = (hit: NoteHit, query: string[], { here }: { boards: Board[]; here: Here }): Row => {
+  const title = noteTitle(hit.note, query)
+  return {
+    key: `note:${hit.note.id}`, icon: 'note', title, marks: marks(title, query),
+    detail: hit.note.boardId === here.board?.id ? null : `in ${hit.boardTitle}`, label: 'note',
+    action: { kind: 'note', board: hit.note.boardId, note: hit.note.id },
+  }
 }
 
-const noteRow = (hit: NoteHit, query: string[], { boards, here }: { boards: Board[]; here: Here }): Row => {
-  const title = noteTitle(hit.note, query)
-  const card = hit.note.column != null
+/** A task reads as its key and title, and says its status, with its board when it is elsewhere. */
+const taskRow = (hit: TaskHit, query: string[], { boards, here }: { boards: Board[]; here: Here }): Row => {
+  const title = `${hit.task.key} ${hit.task.title}`
+  const status = boards.find((board) => board.id === hit.task.boardId)?.statuses.find((known) => known.id === hit.task.status)?.name ?? null
+  const where = hit.task.boardId === here.board?.id ? status : [`in ${hit.boardTitle}`, status].filter(Boolean).join(' · ')
   return {
-    key: `note:${hit.note.id}`, icon: card ? 'card' : 'note', title, marks: marks(title, query),
-    detail: place(hit, boards, here), label: card ? 'card' : 'note',
-    action: { kind: 'note', board: hit.note.boardId, note: hit.note.id },
+    key: `task:${hit.task.id}`, icon: 'card', title, marks: marks(title, query), detail: where, label: 'task',
+    action: { kind: 'task', board: hit.task.boardId, task: hit.task.id },
   }
 }
 
@@ -169,18 +174,20 @@ function onlyCommands(query: string, here: Here): Found {
   return { groups: rows.length === 0 ? [] : [{ name: 'Commands', rows }], nothing: rows.length === 0 ? `No command for “${query.trim()}”.` : null }
 }
 
-/** Search results in groups: this board's notes first, then boards, the other notes and the cards. */
+const boardOf = (action: Action) => (action.kind === 'note' || action.kind === 'task' ? action.board : null)
+
+/** Search results in groups: this board's notes and tasks first, then boards, the other notes and the tasks. */
 function results(query: string, found: SearchResults, { boards, here }: Place): Found {
   const wanted = words(query)
-  const hits = found.notes.map((hit) => noteRow(hit, wanted, { boards, here }))
-  const inHere = hits.filter((row) => row.action.kind === 'note' && row.action.board === here.board?.id)
+  const hits = [...found.notes.map((hit) => noteRow(hit, wanted, { boards, here })), ...found.tasks.map((hit) => taskRow(hit, wanted, { boards, here }))]
+  const inHere = hits.filter((row) => here.board != null && boardOf(row.action) === here.board.id)
   const others = hits.filter((row) => !inHere.includes(row))
   const changed = (board: Board) => ago(touched(board))
   const groups = [
     ...group('On this board', inHere),
     ...group('Boards', found.boards.map((board) => boardRow(board, wanted, changed(board)))),
     ...group('Notes', others.filter((row) => row.icon === 'note')),
-    ...group('Cards', others.filter((row) => row.icon === 'card')),
+    ...group('Tasks', others.filter((row) => row.icon === 'card')),
   ]
   if (groups.length > 0) return { groups, nothing: null }
   const text = query.trim()

@@ -1,14 +1,19 @@
-import type { Board, Note, SearchResults } from '@morgan/protocol'
+import type { Board, Note, SearchResults, Task } from '@morgan/protocol'
 import { describe, expect, it } from 'vitest'
 
 import { find, marks, noteTitle, request, rowsOf, words } from './rows'
 
 const board = (id: string, title: string, layout: Board['layout'] = 'whiteboard'): Board =>
-  ({ id, address: `morgan://board/${id}`, title, layout, columns: [], createdAt: 1, openedAt: null, archivedAt: null })
+  ({ id, address: `morgan://board/${id}`, title, layout, statuses: [], prefix: '', createdAt: 1, openedAt: null, archivedAt: null })
 
 const note = (id: string, boardId: string, text: string): Note => ({
   id, address: `morgan://note/${id}`, boardId, text, color: 'yellow', author: { kind: 'person' }, x: 0, y: 0, w: 260, h: 64,
-  z: 1, column: null, order: null, originBoardId: null, diagram: null, nodeType: null, ownColor: null, priority: 'normal', createdAt: null, columnAt: null, archivedAt: null, addenda: [],
+  z: 1, diagram: null, nodeType: null, ownColor: null, createdAt: null, archivedAt: null, addenda: [],
+})
+
+const task = (id: string, boardId: string, title: string): Task => ({
+  id, address: `morgan://task/${id}`, boardId, number: Number(id), key: `TAR-${id}`, title, description: '', status: 'doing', priority: 'none',
+  assignee: null, threadId: null, order: 'i', author: { kind: 'person' }, createdAt: 0, statusAt: 0, closedAt: null, archivedAt: null, fromNote: null, run: null,
 })
 
 const plano = board('p', 'Plano')
@@ -27,14 +32,15 @@ describe('⌘K rows', () => {
     expect(noteTitle({ text: `Longa\n${'a'.repeat(60)}` })).toBe(`Longa · ${'a'.repeat(48)}…`)
   })
 
-  it('shows the matched line of a note, and cards with their column', () => {
+  it('shows the matched line of a note, and tasks with their key and status', () => {
     expect(noteTitle({ text: 'Ideias\nMedir\nComparar devoluções' }, words('devol'))).toBe('Ideias · Comparar devoluções')
-    const tasks = { ...board('t', 'Tarefas', 'taskboard'), columns: [{ id: 'doing', name: 'Fazendo', color: null, collapsed: false, limit: null }] }
-    const found: SearchResults = { boards: [], notes: [{ note: { ...note('1', 't', 'Revisar'), column: 'doing' }, boardTitle: 'Tarefas' }] }
+    const tasks = { ...board('t', 'Tarefas', 'taskboard'), statuses: [{ id: 'doing', name: 'Fazendo', category: 'started' as const }] }
+    const found: SearchResults = { boards: [], notes: [], tasks: [{ task: task('1', 't', 'Revisar'), boardTitle: 'Tarefas' }] }
     const away = find('rev', found, { boards: [tasks], here: { board: null }, recents: [] })
-    expect(titles(away)).toEqual([['Cards', ['Revisar']]])
-    expect(rowsOf(away!)[0]).toMatchObject({ icon: 'card', label: 'card', detail: 'in Tarefas · Fazendo' })
+    expect(titles(away)).toEqual([['Tasks', ['TAR-1 Revisar']]])
+    expect(rowsOf(away!)[0]).toMatchObject({ icon: 'card', label: 'task', detail: 'in Tarefas · Fazendo', action: { kind: 'task', board: 't', task: '1' } })
     expect(rowsOf(find('rev', found, { boards: [tasks], here: { board: tasks }, recents: [] })!)[0].detail).toBe('Fazendo')
+    expect(request({ kind: 'task', board: 't', task: '1' })).toEqual({ to: 'app', event: { type: 'open', id: 't', note: '1' } })
   })
 
   it('shows what was touched last and three commands when empty', () => {
@@ -71,6 +77,7 @@ describe('⌘K rows', () => {
         { note: note('1', 'p', 'Política aqui'), boardTitle: 'Plano' },
         { note: note('2', 'r', 'Política lá'), boardTitle: 'Retro' },
       ],
+      tasks: [],
     }
     const here = find('pol', found, { boards, here: { board: plano }, recents: [] })
     expect(titles(here)).toEqual([
@@ -83,7 +90,7 @@ describe('⌘K rows', () => {
   })
 
   it('offers a note with the text when nothing matches on a whiteboard', () => {
-    const none = { boards: [], notes: [] }
+    const none = { boards: [], notes: [], tasks: [] }
     const onBoard = find('xyzzy', none, { boards, here: { board: plano }, recents: [] })
     expect(onBoard?.nothing).toBe('Nothing for “xyzzy”.')
     expect(rowsOf(onBoard!).map((row) => row.action)).toEqual([{ kind: 'write', text: 'xyzzy' }])

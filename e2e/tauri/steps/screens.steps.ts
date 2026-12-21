@@ -4,9 +4,9 @@ import { After, Then, When } from '@wdio/cucumber-framework'
 import { $, browser, expect } from '@wdio/globals'
 
 import { clipboard } from '../support/clipboard.ts'
-import { boards, call, columnOf, read, titleOf } from '../support/morgan.ts'
+import { boards, call, read, statusOf, titleOf } from '../support/morgan.ts'
 import { boardAddress, noteAddress, scenario } from '../support/scenario.ts'
-import { boardOnHome, boardTitle, card, column, dialog, note, toast } from '../support/screen.ts'
+import { boardOnHome, boardTitle, card, note, taskPage, toast } from '../support/screen.ts'
 import { settles } from '../support/settles.ts'
 
 // Início, cartões, ⌘K, Configurações, agentes, Markdown and diagramas.
@@ -59,25 +59,19 @@ Then('o Início não mostra o quadro {string}', async (title: string) => {
   await boardOnHome(title).waitForExist({ reverse: true, timeoutMsg: `o Início ainda mostra "${title}"` })
 })
 
-When('eu abro o cartão {string}', async (title: string) => {
+When('eu abro a tarefa {string}', async (title: string) => {
   const target = card(title).$('button.task')
   await target.waitForClickable()
   await target.click()
-  await dialog('Card').waitForDisplayed()
+  await taskPage().waitForDisplayed()
 })
 
 Then('a coluna {string} não mostra {string}', async (name: string, title: string) => {
   await card(title).waitForExist({ reverse: true, timeoutMsg: `a coluna "${name}" ainda mostra "${title}"` })
 })
 
-Then('o Morgan guarda a coluna {string} vazia', async (name: string) => {
-  await settles(() => columnOf(boardAddress(), name), [])
-})
-
-Then('a coluna {string} se chama {string}', async (old: string, name: string) => {
-  await column(name).waitForDisplayed({ timeoutMsg: `nenhuma coluna "${name}" no lugar de "${old}"` })
-  const { board } = await read(boardAddress())
-  expect(board.columns.map((each) => each.name)).toContain(name)
+Then('o Morgan guarda o status {string} vazio', async (name: string) => {
+  await settles(() => statusOf(boardAddress(), name), [])
 })
 
 Then('a busca mostra {string}', async (text: string) => {

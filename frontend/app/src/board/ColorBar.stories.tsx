@@ -9,7 +9,7 @@ import { ColorBar } from './ColorBar'
 
 interface Args {
   current: NoteColor
-  /** A stored note, not being written: "Send to kanban" and "Remove" show. */
+  /** A stored note, not being written: "Create task" and "Remove" show. */
   canRemove: boolean
   /** There are taskboards to send to. */
   taskboards: boolean
@@ -21,7 +21,7 @@ interface Args {
 
 const meta = {
   title: 'Whiteboard/Barra de cores',
-  parameters: { docs: { description: { component: 'The pill above the note being written or selected: the colours, Adicionar adendo, Enviar para taskboard and Remover.' } } },
+  parameters: { docs: { description: { component: 'The pill above the note being written or selected: the colours, Adicionar adendo, Create task and Delete.' } } },
   decorators: [staged(420)],
   args: { current: 'yellow', canRemove: true, taskboards: true, onColor: fn(), onRemove: fn(), onSend: fn(), onAddendum: fn() },
   argTypes: { current: { control: 'select', options: NOTE_COLORS.map((color) => color.id) } },
@@ -40,11 +40,11 @@ export const NotaSelecionada: Story = { name: 'Nota selecionada' }
 /** Over a note being written: only the colours. */
 export const NotaNova: Story = { name: 'Nota nova', args: { canRemove: false } }
 
-/** "Send to kanban" open: the taskboards, then a new one. */
+/** "Create task" open: the taskboards, then a new one. */
 export const EnviarAberto: Story = {
-  name: 'Send to kanban',
+  name: 'Create task',
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByText('Send to kanban'))
+    await userEvent.click(within(canvasElement).getByText('Create task'))
     await expect(within(canvasElement).getByRole('menuitem', { name: 'Tarefas da liquidação' })).toBeVisible()
   },
 }
@@ -54,7 +54,7 @@ export const SemTaskboards: Story = {
   name: 'Sem taskboards',
   args: { taskboards: false },
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByText('Send to kanban'))
+    await userEvent.click(within(canvasElement).getByText('Create task'))
   },
 }
 

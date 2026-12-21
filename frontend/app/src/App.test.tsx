@@ -317,6 +317,6 @@ describe('⌘K', () => {
     expect(options()).toEqual(['New kanban'])
     press('Enter')
     expect(await screen.findByLabelText('Board name')).toBeTruthy()
-    expect(await screen.findByRole('region', { name: 'Maybe' })).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'Backlog' })).toBeTruthy()
   })
 })

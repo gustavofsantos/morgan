@@ -1,109 +1,103 @@
 import { useSelector } from '@xstate/react'
-import type { Board } from '@morgan/protocol'
 import { useCallback } from 'react'
 import type { ActorRefFrom } from 'xstate'
 
-import type { AddendaActor } from '../addenda/machine'
-import { FilterIcon, PlusIcon } from '../ui/icons'
+import { DisplayIcon, FilterIcon, ListIcon, PlusIcon, TaskboardIcon } from '../ui/icons'
 import { BarActions } from '../ui/TopBar'
-import { useNoteMenu } from '../ui/NoteMenu'
-import { CardSheet } from './CardSheet'
-import { lanes, shown } from './cards'
-import { Column } from './Column'
-import { DeleteColumn } from './DeleteColumn'
-import { Field } from './Field'
+import { BoardView } from './BoardView'
+import { Display } from './Display'
+import { listen } from './keys'
+import { ListView } from './ListView'
+import { groups, shown } from './logic'
 import type { taskboardMachine } from './machine'
+import { Picker } from './Picker'
+import { StatusSettings } from './StatusSettings'
+import { TaskPage } from './TaskPage'
 import type { TaskboardContext, TaskboardEvent } from './types'
 
 export type TaskboardActor = ActorRefFrom<typeof taskboardMachine>
 
-const NONE: ReadonlySet<string> = new Set()
+type Send = (event: TaskboardEvent) => void
 
 interface Props {
   actor: TaskboardActor
-  /** All boards, to name the whiteboard a card came from. */
-  boards: Board[]
   /** The menu is open, so the columns start after it. */
   sidebar: boolean
-  agentNotes?: ReadonlySet<string>
-  onOpenBoard: (board: string) => void
-  /** The stacks of addenda under the cards. */
-  addenda?: AddendaActor
-  /** Copies a card's address, from the menu a right-click opens on it or from the open card. */
+  /** Copies a task's address. */
   onCopy?: (address: string) => void
 }
 
-/** Typing somewhere, where a letter is a letter and not a key. */
-const typing = (target: EventTarget | null) => target instanceof Element && target.closest('input, textarea, [contenteditable="true"]') != null
-
-/** C writes a new card in Maybe; heard on the window while the kanban shows. Returns the cleanup for a ref callback. */
-function listen(send: (event: TaskboardEvent) => void): () => void {
-  const onKey = (event: KeyboardEvent) => {
-    if (event.key !== 'c' || event.metaKey || event.ctrlKey || event.altKey || typing(event.target)) return
-    event.preventDefault()
-    send({ type: 'newCardKey' })
-  }
-  globalThis.addEventListener('keydown', onKey)
-  return () => globalThis.removeEventListener('keydown', onKey)
-}
-
-function AddColumn({ adding, send }: { adding: boolean; send: (event: TaskboardEvent) => void }) {
-  if (adding) {
-    return (
-      <div className="add-column">
-        <Field label="New column" value="" onDone={(name) => send({ type: 'addColumn', name })} onCancel={() => send({ type: 'cancelColumn' })} />
-        <span className="capt">↵ add · Esc cancel</span>
-      </div>
-    )
-  }
-  return <button type="button" className="add-column" onClick={() => send({ type: 'addingColumn' })}><PlusIcon />Add column</button>
-}
-
-/** The kanban's buttons in the top bar: the Important only filter and + Card. */
-function Actions({ ctx, send }: { ctx: TaskboardContext; send: (event: TaskboardEvent) => void }) {
+/** The taskboard's controls in the top bar: the filter, Board or List, Display and New task. */
+function Actions({ ctx, send }: { ctx: TaskboardContext; send: Send }) {
   return (
     <BarActions>
-      <button type="button" className={ctx.importantOnly ? 'chip on' : 'chip'} aria-pressed={ctx.importantOnly}
-        onClick={() => send({ type: 'toggleImportant' })}><FilterIcon />Important only</button>
-      <button type="button" className="primary" title="New card (C)" onClick={() => send({ type: 'compose' })}><PlusIcon />Card</button>
+      {ctx.filter == null ? (
+        <button type="button" className="icon-button" aria-label="Filter" title="Filter (F)" onClick={() => send({ type: 'filter', text: '' })}><FilterIcon /></button>
+      ) : (
+        <input className="filter" aria-label="Filter" placeholder="Filter by key or title…" autoFocus value={ctx.filter}
+          onChange={(event) => send({ type: 'filter', text: event.currentTarget.value })}
+          onKeyDown={(event) => { if (event.key === 'Escape') send({ type: 'filter', text: null }) }} />
+      )}
+      <button type="button" className="icon-button" aria-label={ctx.view === 'board' ? 'Show as list' : 'Show as board'} title="Board or list (⌘B)"
+        onClick={() => send({ type: 'toggleView' })}>{ctx.view === 'board' ? <ListIcon /> : <TaskboardIcon />}</button>
+      <button type="button" className={ctx.display ? 'chip on' : 'chip'} aria-expanded={ctx.display} onClick={() => send({ type: 'display', open: !ctx.display })}>
+        <DisplayIcon />Display
+      </button>
+      <button type="button" className="primary" title="New task (C)" onClick={() => send({ type: 'compose' })}><PlusIcon />New task</button>
     </BarActions>
   )
 }
 
-const editingOf = (ctx: TaskboardContext, column: string) => {
-  if (ctx.naming === column) return 'name'
-  return ctx.limiting === column ? 'limit' : null
+/** The notice while a task waits to go to its agent: Undo keeps it here. */
+function Assigning({ ctx, send }: { ctx: TaskboardContext; send: Send }) {
+  const held = ctx.assigning
+  if (held == null) return null
+  const key = ctx.tasks[held.id]?.key ?? 'The task'
+  return (
+    <div className="assign-toast" role="status">
+      <span>{key} goes to {held.name}'s mailbox</span>
+      <button type="button" onClick={() => send({ type: 'undoAssign' })}>Undo</button>
+      <button type="button" onClick={() => send({ type: 'sendAssign' })}>Send now</button>
+    </div>
+  )
 }
 
-/** The kanban: its columns side by side, each with its cards; a card is a note in a column. */
-export function Taskboard({ actor, boards, sidebar, agentNotes = NONE, onOpenBoard, addenda, onCopy }: Props) {
-  const { onContextMenu, menu } = useNoteMenu(onCopy)
-  const ctx = useSelector(actor, (state) => state.context)
-  const keys = useCallback(() => listen(actor.send), [actor])
-  const cards = shown(ctx.notes, ctx.pending)
-  const open = cards.find((card) => card.id === ctx.open)
-  const origin = boards.find((board) => board.id === open?.originBoardId)?.title ?? null
-  const visible = ctx.importantOnly ? cards.filter((card) => card.priority === 'important') : cards
-  const all = lanes(ctx.board, visible)
+function Overlays({ ctx, send, onCopy }: { ctx: TaskboardContext; send: Send; onCopy?: (address: string) => void }) {
+  const board = ctx.board
+  if (board == null) return null
+  const tasks = shown(ctx.tasks, ctx.pending)
+  const open = tasks.find((task) => task.id === ctx.open)
+  const picked = ctx.picking == null ? undefined : tasks.find((task) => task.id === ctx.picking?.id)
   return (
-    <div className={sidebar ? 'taskboard' : 'taskboard wide'} onContextMenu={onContextMenu} ref={keys}>
-      <div className="columns">
-        {all.map((lane, index) => (
-          <Column key={lane.column.id} lane={lane} at={{ index, count: all.length }} editing={editingOf(ctx, lane.column.id)}
-            composer={ctx.composing === lane.column.id ? ctx : null} dragging={ctx.dragging} drag={ctx}
-            agentNotes={agentNotes} send={actor.send} addenda={addenda} />
-        ))}
-        {ctx.board == null ? null : <AddColumn adding={ctx.adding} send={actor.send} />}
-      </div>
+    <>
+      {open == null ? null : (
+        <TaskPage key={open.id} task={open} board={board} agents={ctx.agents} thread={ctx.thread}
+          held={ctx.assigning?.id === open.id} send={send} onCopy={onCopy} />
+      )}
+      {picked == null || ctx.picking == null ? null : (
+        <Picker key={`${ctx.picking.picker}${picked.id}`} kind={ctx.picking.picker} task={picked} board={board} agents={ctx.agents} send={send} />
+      )}
+      {ctx.settings ? <StatusSettings board={board} send={send} /> : null}
+      {ctx.display ? <Display ctx={ctx} send={send} /> : null}
+      <Assigning ctx={ctx} send={send} />
+    </>
+  )
+}
+
+/** The taskboard, as Linear's: the statuses as columns of compact tasks, or the same tasks as a list. */
+export function Taskboard({ actor, sidebar, onCopy }: Props) {
+  const ctx = useSelector(actor, (state) => state.context)
+  const keys = useCallback(() => listen(() => actor.getSnapshot().context, actor.send), [actor])
+  const board = ctx.board
+  const tasks = shown(ctx.tasks, ctx.pending)
+  const arrange = { grouping: ctx.view === 'board' ? 'status' as const : ctx.grouping, ordering: ctx.ordering, agents: ctx.agents, filter: ctx.filter }
+  const all = board == null ? [] : groups(board, tasks, arrange)
+  return (
+    <div className={sidebar ? 'taskboard' : 'taskboard wide'} ref={keys}>
+      {board != null && ctx.view === 'board' ? <BoardView columns={all} agents={ctx.agents} ctx={ctx} send={actor.send} /> : null}
+      {board != null && ctx.view === 'list' ? <ListView groups={all} board={board} agents={ctx.agents} ctx={ctx} send={actor.send} /> : null}
       <Actions ctx={ctx} send={actor.send} />
-      {open != null && ctx.board != null ? (
-        <CardSheet key={open.id} card={open} board={ctx.board} origin={origin} send={actor.send}
-          onOrigin={onOpenBoard} onCopy={onCopy} addenda={addenda} />
-      ) : null}
-      {ctx.removing != null && ctx.board != null ? (
-        <DeleteColumn board={ctx.board} column={ctx.removing} count={cards.filter((card) => card.column === ctx.removing).length} send={actor.send} />
-      ) : null}
-      {menu}
+      <Overlays ctx={ctx} send={actor.send} onCopy={onCopy} />
     </div>
   )
 }

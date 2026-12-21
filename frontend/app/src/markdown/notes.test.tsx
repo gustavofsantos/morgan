@@ -1,7 +1,7 @@
 import { createMemoryClient } from '@morgan/client'
 import type { MemoryClient } from '@morgan/client'
 import type { Board, BoardContent, NoteInit } from '@morgan/protocol'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../App'
@@ -47,50 +47,6 @@ describe('Notas em Markdown', () => {
       expect(content.notes[0].text).toBe(`${flow}\n- [x] feito`)
     })
     expect((await screen.findByRole<HTMLInputElement>('checkbox')).checked).toBe(true)
-  })
-
-  it('shows a closed card by its title and an open card drawn, with its source a click away', async () => {
-    const { client, board } = await seeded([{ title: 'Tarefas', layout: 'taskboard' }], async (one, target) => {
-      await one.request({ cmd: 'createNote', args: { board: target.id, note: { text: flow, x: 0, y: 0 } } })
-    })
-    fireEvent.click(await screen.findByText('Tarefas', { selector: '.card-title .grow' }))
-    const card = (await screen.findByText('Fluxo de troca')).closest<HTMLElement>('.task')!
-    // Closed, a card shows its title; a mark says it has more.
-    expect(within(card).queryByText('Prazo')).toBeNull()
-    expect(within(card).getByTitle('Has a description')).toBeTruthy()
-    fireEvent.click(card)
-    const sheet = screen.getByRole('dialog', { name: 'Card' })
-    expect(await within(sheet).findByAltText('Diagram: flowchart')).toBeTruthy()
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Expand' }))
-    expect(screen.getByRole('dialog', { name: 'Expanded diagram: Fluxo de troca' })).toBeTruthy()
-    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Expanded diagram: Fluxo de troca' }), { key: 'Escape' })
-    expect(screen.getByRole('dialog', { name: 'Card' })).toBeTruthy()
-    fireEvent.keyDown(within(sheet).getByRole('button', { name: 'Edit the description' }), { key: 'Enter' })
-    const body = within(sheet).getByLabelText<HTMLTextAreaElement>('Description')
-    expect(body.value).toBe(flow.slice(flow.indexOf('\n') + 1))
-    fireEvent.change(body, { target: { value: 'Só texto agora' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Close the card' }))
-    await waitFor(async () => {
-      const content = (await client.request({ cmd: 'openBoard', args: { board: board.id } })) as BoardContent
-      expect(content.notes[0].text).toBe('Fluxo de troca\nSó texto agora')
-    })
-  })
-
-  it('keeps a renamed title when the body was only shown', async () => {
-    const { client, board } = await seeded([{ title: 'Tarefas', layout: 'taskboard' }], async (one, target) => {
-      await one.request({ cmd: 'createNote', args: { board: target.id, note: { text: 'Título\ncorpo **forte**', x: 0, y: 0 } } })
-    })
-    fireEvent.click(await screen.findByText('Tarefas', { selector: '.card-title .grow' }))
-    fireEvent.click((await screen.findByText('Título')).closest<HTMLElement>('.task')!)
-    const sheet = screen.getByRole('dialog', { name: 'Card' })
-    fireEvent.click(within(sheet).getByText('forte'))
-    expect(within(sheet).getByLabelText('Description')).toBeTruthy()
-    fireEvent.change(within(sheet).getByLabelText('Card title'), { target: { value: 'Novo título' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Close the card' }))
-    await waitFor(async () => {
-      const content = (await client.request({ cmd: 'openBoard', args: { board: board.id } })) as BoardContent
-      expect(content.notes[0].text).toBe('Novo título\ncorpo **forte**')
-    })
   })
 
   it('shows a member of a diagram with its inline marks and a chip', () => {

@@ -137,23 +137,3 @@ describe('Adendos no whiteboard', () => {
     expect(document.querySelector('.addenda-sheet.fresh')).toBeNull()
   })
 })
-
-describe('Adendos no taskboard', () => {
-  it('shows the sheets under a card, and an open stack sits in the column, pushing the cards below', async () => {
-    await open('taskboard', ['um', 'dois'])
-    expect(sheets()).toHaveLength(2)
-    fireEvent.click(document.querySelector('.addenda-sheets') as HTMLElement)
-    expect(stack().closest('.task-wrap')).not.toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
-    expect(sheets()).toHaveLength(2)
-  })
-
-  it('shows the addenda open, with no Recolher, on the open card', async () => {
-    await open('taskboard', ['um'])
-    fireEvent.click(screen.getByText('Política de devoluções').closest('button') as HTMLElement)
-    const sheet = await screen.findByRole('dialog')
-    const group = within(sheet).getByRole('group', { name: 'Addenda' })
-    expect(within(group).getByText('um')).toBeTruthy()
-    expect(within(group).queryByRole('button', { name: 'Collapse' })).toBeNull()
-  })
-})

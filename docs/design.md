@@ -36,7 +36,7 @@ UI text is English, as in the V3 canvas. The e2e scenarios stay in Portuguese.
 | `fg-muted` | `#52525B` | Meta text |
 | `fg-faint` | `#8A8A90` | Placeholders |
 | `accent` | `#2F5BEA` | Selection, focus and resize snap guides |
-| `accent-strong` | `#1E40AF` | Toast actions, the open "Send to kanban" |
+| `accent-strong` | `#1E40AF` | Toast actions, the open "Create task" |
 | `warn` | `#9A3412` | "Agent editing" text |
 | `warn-dot` | `#C2410C` | Agent working dot |
 | `warn-border` | `#F1C9B5` | Agent editing outline |
@@ -72,15 +72,15 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 
 ## Components
 
-- **Select** (`frontend/app/src/ui/Select.tsx`): one choice from a short list. It serves the column of an open
-  card and the arrow of a connection type. The browser's `<select>` is not used: its menu is the platform's and
+- **Select** (`frontend/app/src/ui/Select.tsx`): one choice from a short list. It serves the taskboard's
+  Display options and the arrow of a connection type. The browser's `<select>` is not used: its menu is the platform's and
   cannot take this look. Built on [Base UI](https://base-ui.com) (`@base-ui/react`, MIT), which is headless, so
   the keyboard and the ARIA come from it and the look from `ui/select.css`.
   - Trigger: 30 px high, 8 px radius, a 1 px `border` and a `surface` fill; the caret is `fg-muted`. Hovered or
-    open, it takes `surface-active`. In a card's bar it is a pill on `surface-active`.
+    open, it takes `surface-active`.
   - Menu: `surface`, 12 px radius, the floating shadow, 6 px padding, drawn in a portal. A row is 32 px high
     and takes `surface-active` when highlighted; the current choice has a check in `accent`.
-  - Esc closes the menu and keeps the card open around it.
+  - Esc closes the menu and keeps what is open around it.
 
 ## Screens
 
@@ -94,7 +94,8 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   board shows "Board removed · Undo" for 8 s. An orange dot marks a board an agent is writing to.
 - **Quadro (whiteboard):** full screen wall under the menu and the top bar. The bar holds the title (click to
   rename), the "Whiteboard" or "Kanban" tag, a blue tag for each project that links the board, "Copy address", "Connect an agent" (whiteboard only) and the
-  board's own actions: "+ Diagram" and "+ Note" on a whiteboard; "Important only" and "Card" on a kanban.
+  board's own actions: "+ Diagram" and "+ Note" on a whiteboard; Filter, Board or List, Display and
+  "New task" on a kanban.
 - **Note:** double-click on the empty wall creates one where you clicked; "+ Note" or the N key creates one in the
   middle of the visible area without covering another. It opens in edit mode with the colour bar above.
   Width 260 px; it grows with its text up to 320 px high (560 px when it holds a diagram), then scrolls. Dragging any of its four corners resizes it (the opposite corner stays put),
@@ -125,7 +126,8 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   dots stay at least 14 px apart. ⌘Z / ⇧⌘Z undo and redo. ⌘C / ⌘X / ⌘V copy, cut and paste notes as
   plain text (the Markdown source). Only the notes on screen are drawn.
 - **Colour bar:** 20 px above the note: the seven colours, "Add addendum" (Phosphor Stack icon),
-  "Send to kanban" (a 290 px menu of the taskboards and "New kanban") and "Remove".
+  "Create task" (a 290 px menu of the taskboards and "New kanban") and "Remove". The task takes the
+  note's first line as its title and the rest as its description; the note stays.
 - **Adendos:** dated text added to a note, collapsed by default. Collapsed, up to three sheets peek out
   under the note, one per addendum and three at most however many there are; each deeper sheet is 6 px
   narrower per side and shows 7 px, in the note's colour faded, with a light shadow. They change neither the
@@ -139,7 +141,7 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   it: Enter adds, Shift+Enter breaks the line, Esc gives up, an empty strip disappears. When an agent adds
   one, a toast "{agent} added 1 addendum to {title}" has Undo, and the bottom sheet gets an
   orange outline until the stack opens; the stack stays closed. Dragging the note carries the stack.
-- **Right-click menu:** a right-click on a note of the whiteboard or a card of the taskboard opens a small
+- **Right-click menu:** a right-click on a note of the whiteboard opens a small
   menu at the pointer with "Copy address" (its `morgan://note/<id>`, toast "Address copied"); anywhere
   else, and in a note being written, the system's own menu shows.
 - **Toast:** a dark pill at the bottom, next to the menu when it is open; with Undo it counts the 8 s down.
@@ -169,35 +171,44 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
 - **Linha:** straight, 1.5 px, `connector` colour, drawn from one of the four handles of a selected note to
   another note. It starts and ends at the notes' edges. Click selects it, Delete removes it. Two notes
   have at most one line.
-- **Kanban (taskboard):** a new kanban has Maybe, Doing and Done. Columns are 240 px, light grey with
-  12 px corners; each has an optional colour (a tint and a swatch), folds to a 44 px vertical strip, and may
-  have a card limit (the count reads "n/limit" and turns red over it). The column menu renames, recolours,
-  folds, sets the limit, moves left or right and deletes; double-clicking the name renames it too. Maybe
-  and Done are on every kanban: they can be renamed, recoloured and moved, never deleted. Deleting a column
-  that has cards asks where they go (Maybe by default) and has the 8 s Undo. "Add column" sits after the last
-  column. A card is white with its title, and under it its priority (Low or Important; Normal shows none),
-  a mark when it says more, and its lifetime in days: its age, frozen when it reaches Done. The pill at the
-  top has ⌘K, the "Important only" filter and "Card" (also the C key), which opens the composer in Maybe.
-  The composer has a title, an optional description and the priority: Enter adds and closes, Shift+Enter
-  adds and opens the next, ⌘Enter in the description adds, Esc cancels. A card sent from a whiteboard lands
-  in Maybe and names its board in the open card. A closed card shows its title only. An open card floats
-  560 px wide: its address with "Copy address", its column and priority, a line with its lifetime, created
-  date and days in its column, then the title in bold and the description below (two fields; Enter in the
-  title goes to the description). The description is drawn like a note on the whiteboard, diagrams and
-  Ampliar included; a click on it, or Enter, shows its source in place,
-  then a bar with "Delete card"; Esc or clicking outside closes it. Cards show the same
-  addenda sheets, with room under the card for them; an open stack sits in the column and pushes the cards
-  below, and "Collapse" gives the room back. Dragging a card (with the pointer, not the browser's drag and
-  drop, which the app's WebView keeps for files) starts after 4 px, so a click still opens it: the card
-  follows the pointer, tilted, above the other columns; the column under it gets an accent outline and a
-  3 px accent line shows where it lands, before or after the card under the pointer by its half; over no card
-  (a gap, the place the card left, below the last one) it lands before the first card whose middle is lower. Letting go
-  outside a column, where it already was, or pressing Esc leaves it in place and writes nothing. Dragging a
-  card to another column carries its addenda and collapses the stack. The open card shows its addenda open under the text, without "Collapse".
-- **⌘K:** a 640 px translucent panel. When empty: the four boards, notes and cards touched last
-  (a board when opened, a note or card when you write it; an agent's writing does not count) and three commands (Novo quadro, Nova nota
-  neste quadro, Configurações); `>` lists every command. Otherwise groups Neste quadro, Quadros, Notas and
-  Cartões, three results each. A row shows where the result lives and its kind at the right; a note whose
+- **Kanban (taskboard):** as Linear's board (canvas V3, section 8). The statuses are the columns, in the
+  order of their categories (Backlog, Unstarted, Started, Completed, Canceled); Canceled shows only while it
+  holds tasks. A new kanban has Backlog, Todo, In Progress, Done and Canceled. Columns are 300 px, flat on
+  the page, with the status's mark (dashed, empty, half, done, crossed out), its name, the count and a +
+  that shows on hover. A task is a compact white card, 8 px radius: its key (`LOJ-14`) and who has it (a
+  round avatar for you, a rounded square for an agent, a dashed ring for nobody), the title in two lines
+  at most, then its priority (bars, or a warning for Urgent; none for No priority) and, with an agent,
+  where its run stands: Queued, Working (spinning), Needs you (orange), Ready for review (green) or Run
+  failed (red). Dragging a task (with the pointer, not the browser's drag and drop, which the app's WebView
+  keeps for files) starts after 4 px, so a click still opens it; a 2 px line shows where it lands, before
+  or after the task under the pointer by its half; letting go outside a column, where it was, or Esc
+  writes nothing. "New task" or C opens the composer at the top of the first backlog status, a column's +
+  in that status: a title and an optional description; Enter creates, Shift+Enter creates and opens the
+  next, Esc cancels, leaving it creates what was written.
+  - **List (⌘B):** the same tasks as 38 px rows (priority, key, status, title, run, created date,
+    assignee) under the heads of their groups. Display (a popover) switches Board and List, groups the
+    list by status, assignee or priority, and orders by manual order, priority or last updated; its last
+    row opens the statuses.
+  - **Keys:** J and K move the cursor down and up, H and L to the next column; Enter or O opens the task,
+    Esc closes it; S, P and A open the status, priority and assignee menus of the task under the cursor
+    (or the open one), I takes it; C writes one, F filters by key or title, ⌘⌫ deletes, ⌘B switches the
+    view. A menu is Linear's: a filter on top, the choices with their digits, ↑↓ and Enter, Esc.
+  - **Task page:** over the board, 1040 px wide: the board and the key on top with "Copy task address",
+    the note it came from, Delete and Close; the title (22 px) and the description, drawn as Markdown like
+    a note (a click shows its source); with an agent, its thread under them (the brief, the answers, a
+    reply box that wakes it). On the right the properties: Status, Priority and Assignee (each opens its
+    menu), the created date and the lifetime: days alive (frozen when the task closes) and days in its
+    status. The lifetime shows only here.
+  - **Agents:** giving a task to an agent holds it for 8 s with "{key} goes to {agent}'s mailbox", Undo
+    and "Send now"; then it goes to the agent's mailbox as a thread of its own. Giving it to you, or to
+    nobody, is at once.
+  - **Statuses:** a dialog by category: rename in place, move up or down inside the category, delete (its
+    tasks go to the next status of the category, 8 s Undo), + adds one to a category (not to Canceled, which
+    has one); every category keeps one status. The key prefix is edited here too.
+- **⌘K:** a 640 px translucent panel. When empty: the four boards and notes touched last
+  (a board when opened, a note when you write it; an agent's writing does not count) and three commands (Novo quadro, Nova nota
+  neste quadro, Configurações); `>` lists every command. Otherwise groups On this board, Boards, Notes and
+  Tasks, three results each; a task reads as its key and title and says its status. A row shows where the result lives and its kind at the right; a note whose
   match is further down shows that line. The search reads the Markdown source; a row shows the words
   without marks and without the source of diagrams and equations.
 - **Inbox and mailboxes (V3, lean):** under the top bar, a 392 px white list pane and the thread on the right.
