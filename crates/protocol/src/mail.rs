@@ -218,3 +218,26 @@ pub struct ThreadContent {
     #[serde(default)]
     pub requests: Vec<crate::request::ApprovalRequest>,
 }
+
+/// What the agent settings' Test button saw: the command run once, in the login shell, with a short
+/// prompt, and the shell's PATH and where it found the program.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct CommandTest {
+    /// An answer was read where the settings say.
+    pub ok: bool,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub millis: Millis,
+    /// The shell the command ran in.
+    pub shell: String,
+    /// How many folders the login shell's PATH has.
+    pub path_entries: u32,
+    /// The command's first word, and where the login shell finds it.
+    pub program: String,
+    pub found: Option<String>,
+    pub answer: Option<String>,
+    pub session: Option<String>,
+    /// What went wrong, as a failed run says it in a thread; empty when it worked.
+    pub failure: String,
+}

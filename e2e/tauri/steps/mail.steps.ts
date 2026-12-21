@@ -121,3 +121,13 @@ Then('o Morgan guarda o pedido {string} como {string}, com o comentário {string
   await settles(async () => (await found())?.state, state, 15_000)
   expect((await found())?.payload.body).toBe(comment)
 })
+
+Then('o teste do comando passa, com a resposta {string}, sem criar nada', async (reply: string) => {
+  const result = $('output.command-result.ok')
+  await result.waitForDisplayed({ timeout: 15_000, timeoutMsg: 'o teste do comando não passou' })
+  await expect(result).toHaveText(expect.stringContaining(`Answer: ${reply}`))
+  const mailbox = await field('Mailbox').getValue()
+  expect(runsOf(mailbox)).toHaveLength(1)
+  expect(runsOf(mailbox)[0]).toContain('Test ok')
+  expect(JSON.stringify(await call<unknown[]>('mailboxes_list', {}))).not.toContain(mailbox)
+})

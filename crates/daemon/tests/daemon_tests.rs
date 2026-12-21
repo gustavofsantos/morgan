@@ -364,3 +364,45 @@ async fn a_command_that_fails_silently_says_how_it_ended() {
     drop(app);
     daemon.await.unwrap().unwrap();
 }
+
+#[tokio::test]
+async fn the_settings_test_runs_the_command_while_other_commands_flow() {
+    let dir = tempfile::tempdir().unwrap();
+    let options = options(dir.path(), 300);
+    let socket = options.paths.socket();
+    let daemon = tokio::spawn(run(options.clone()));
+    let (mut app, _) = Client::connect(&socket, app_hello()).await;
+    let agent = json!({"name": "Agent A", "mailbox": "ops", "command": fake_agent(dir.path())});
+    app.send(json!({"id": 1, "cmd": "testAgent", "args": {"agent": agent}}))
+        .await;
+    // The test takes its time; a command sent after it is answered first.
+    app.send(json!({"id": 2, "cmd": "listThreads", "args": {}}))
+        .await;
+    let first = app.next().await;
+    assert_eq!(first["id"], 2, "{first}");
+    let test = app.reply(1).await["ok"].clone();
+    assert_eq!(test["ok"], true, "{test}");
+    assert_eq!(test["answer"], "On it.");
+    assert_eq!(test["session"], "s-42");
+    assert!(test["program"].as_str().unwrap().ends_with("fake-claude"));
+    assert!(test["found"].as_str().unwrap().ends_with("fake-claude"));
+    assert!(test["pathEntries"].as_u64().unwrap() > 0, "{test}");
+    // Nothing was written: no thread, no agent.
+    app.send(json!({"id": 3, "cmd": "listThreads", "args": {}}))
+        .await;
+    assert_eq!(app.reply(3).await["ok"], json!([]));
+    let calls = std::fs::read_to_string(dir.path().join("calls.txt")).unwrap();
+    assert!(calls.contains("Test ok"), "{calls}");
+
+    app.send(json!({"id": 4, "cmd": "testAgent", "args": {"agent": {"name": "B", "mailbox": "b", "command": "/nowhere/claude"}}}))
+        .await;
+    let test = app.reply(4).await["ok"].clone();
+    assert_eq!(test["ok"], false);
+    assert!(
+        test["failure"].as_str().unwrap().contains("Advanced"),
+        "{test}"
+    );
+    assert_eq!(test["found"], Value::Null);
+    drop(app);
+    daemon.await.unwrap().unwrap();
+}

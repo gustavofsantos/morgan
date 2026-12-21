@@ -1,18 +1,21 @@
 import { DEFAULT_COMMAND, DEFAULT_INSTRUCTIONS, DEFAULT_OUTPUT, DEFAULT_TEMPLATE } from '@morgan/client'
 import type { Agent } from '@morgan/protocol'
-import type { FormEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 import { HashIcon, RestartIcon, TrashIcon } from '../ui/icons'
 import { AgentCommand } from './AgentCommand'
+import type { CommandCheck } from './CommandResult'
+import { draftOf } from './draft'
 import type { Draft, Job } from './jobs'
-import { outputOf } from './presets'
-import { valueOf } from './views'
 
 interface Props {
   /** The agent to change, or null for a new one. */
   agent: Agent | null
   running: boolean
+  /** The command's Test, if one ran since the settings opened. */
+  check: CommandCheck | null
   onAct: (job: Job) => void
+  onTest: (draft: Draft) => void
   onClose: () => void
 }
 
@@ -30,19 +33,6 @@ function Field({ label, caption, children }: { label: string; caption?: string; 
   )
 }
 
-/** The form's fields as an agent's: one repository a line, an empty model the command's default. */
-function draftOf(event: FormEvent<HTMLFormElement>, id: string | null): Draft {
-  const form = new FormData(event.currentTarget)
-  const text = (name: string) => valueOf(form, name)
-  const model = text('model').trim()
-  return {
-    id, name: text('name').trim(), mailbox: text('mailbox').trim(),
-    repositories: text('repositories').split('\n').map((line) => line.trim()).filter((line) => line !== ''),
-    model: model === '' ? null : model, instructions: text('instructions'), template: text('template'), command: text('command').trim(),
-    output: outputOf(text),
-  }
-}
-
 /** The agent's status, and New session, which makes its next run start fresh. */
 function Status({ agent, running, onAct }: { agent: Agent; running: boolean; onAct: (job: Job) => void }) {
   return (
@@ -57,11 +47,11 @@ function Status({ agent, running, onAct }: { agent: Agent; running: boolean; onA
 }
 
 /** An agent's settings (design 4.2), also the form for a new agent. */
-export function AgentSettings({ agent, running, onAct, onClose }: Props) {
+export function AgentSettings({ agent, running, check, onAct, onTest, onClose }: Props) {
   const value = agent ?? NEW
   return (
     <form className="agent-settings" aria-label={agent == null ? 'New agent' : `${agent.name} settings`}
-      onSubmit={(event) => { event.preventDefault(); onAct({ do: 'save', draft: draftOf(event, agent?.id ?? null) }) }}
+      onSubmit={(event) => { event.preventDefault(); onAct({ do: 'save', draft: draftOf(event.currentTarget, agent?.id ?? null) }) }}
       onKeyDown={(event) => { if (event.key === 'Escape') onClose() }}>
       <div className="agent-head">
         <b className="grow">{agent == null ? 'New agent' : agent.name}</b>
@@ -83,7 +73,8 @@ export function AgentSettings({ agent, running, onAct, onClose }: Props) {
       <Field label="Message template" caption="Written to the agent for each new message. Minijinja: {{ subject }}, {{ messages }}, {{ note }}, {{ mailbox }}, {{ repos }}, {{ project }}.">
         <textarea name="template" aria-label="Message template" className="mono" rows={5} defaultValue={value.template} />
       </Field>
-      <AgentCommand command={value.command} output={value.output} />
+      <AgentCommand command={value.command} output={value.output} check={check}
+        onTest={(form) => onTest(draftOf(form, agent?.id ?? null))} />
       {agent == null ? null : (
         <button type="button" className="btn danger" onClick={() => onAct({ do: 'remove', agent: agent.id })}><TrashIcon />Remove agent</button>
       )}

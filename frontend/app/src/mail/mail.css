@@ -97,6 +97,13 @@
 .agent-input select { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13.5px; background: var(--surface); width: max-content; }
 .agent-vars { display: flex; flex-wrap: wrap; gap: 4px; }
 .agent-vars code { font-family: var(--mono); font-size: 11.5px; padding: 1px 6px; border-radius: 6px; background: var(--hover); }
+.agent-test { display: flex; align-items: center; gap: 10px; }
+.command-result { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--fg-body); padding: 10px 12px; border: 1px solid var(--border); border-left-width: 3px; border-radius: 8px; }
+.command-result.ok { border-left-color: var(--accent); }
+.command-result.failed { border-left-color: var(--danger); }
+.command-result.running { color: var(--fg-muted); }
+.command-result code, .command-result pre { font-family: var(--mono); font-size: 12px; }
+.command-result pre { margin: 0; white-space: pre-wrap; word-break: break-word; }
 
 /* The menu's Inbox and agents */
 .label-row { display: flex; align-items: center; padding-right: 4px; padding-top: 8px; padding-bottom: 0; }

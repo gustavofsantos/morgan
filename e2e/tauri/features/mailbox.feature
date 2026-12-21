@@ -16,6 +16,16 @@ Funcionalidade: Mailbox e agentes
     Então o menu mostra a caixa "faturamento-1"
     E a tela mostra "No open threads."
 
+  Cenário: Testar o comando antes de criar o agente
+    Quando eu clico em "New agent"
+    E eu preencho "Name" com "Teste"
+    E eu preencho "Mailbox" com "teste-5"
+    E eu clico em "Advanced: process command and session"
+    E eu uso como comando um agente que responde "Test ok."
+    E eu clico em "Test command"
+    Então o teste do comando passa, com a resposta "Test ok.", sem criar nada
+    E eu tiro o print "teste do comando"
+
   Cenário: Uma conversa nova roda o agente e a resposta pede minha atenção
     Dado o agente "Faturamento" na caixa "faturamento-2", que responde "Achei o pedido 42."
     Quando eu clico em "New thread"

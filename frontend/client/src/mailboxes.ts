@@ -1,5 +1,5 @@
 import type {
-  Agent, AgentInit, AgentPatch, ApprovalRequest, Command, Message, Thread, ThreadContent, ThreadSummary, Written,
+  Agent, AgentInit, AgentPatch, ApprovalRequest, Command, CommandTest, Message, Thread, ThreadContent, ThreadSummary, Written,
 } from '@morgan/protocol'
 
 type Run = <T>(command: Command) => Promise<T>
@@ -18,6 +18,11 @@ export class Mailboxes {
 
   updateAgent(agent: string, patch: AgentPatch): Promise<Written<Agent>> {
     return this.run({ cmd: 'updateAgent', args: { agent, patch } })
+  }
+
+  /** Runs the command of these settings once, in the login shell, with a short prompt; nothing is written. */
+  testAgent(agent: AgentInit): Promise<CommandTest> {
+    return this.run({ cmd: 'testAgent', args: { agent } })
   }
 
   removeAgent(agent: string): Promise<Written<Agent>> {

@@ -1,7 +1,8 @@
 import type { AgentOutput } from '@morgan/protocol'
 import type { MouseEvent, ReactNode } from 'react'
 
-import { CaretRightIcon } from '../ui/icons'
+import { CaretRightIcon, PlayIcon } from '../ui/icons'
+import { type CommandCheck, CommandResult } from './CommandResult'
 import { PRESETS, type Preset, VARIABLES, presetOf } from './presets'
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -46,8 +47,16 @@ function Output({ output }: { output: AgentOutput }) {
   )
 }
 
+interface Props {
+  command: string
+  output: AgentOutput
+  check: CommandCheck | null
+  /** Runs the command as the form now has it. */
+  onTest: (form: HTMLFormElement) => void
+}
+
 /** The agent's process (design 9.5): a command for any CLI, run in the person's login shell. */
-export function AgentCommand({ command, output }: { command: string; output: AgentOutput }) {
+export function AgentCommand({ command, output, check, onTest }: Props) {
   const current = presetOf(command, output)
   return (
     <details className="agent-advanced">
@@ -70,6 +79,14 @@ export function AgentCommand({ command, output }: { command: string; output: Age
         <span className="agent-vars">{VARIABLES.map((name) => <code key={name}>{name}</code>)}</span>
       </Row>
       <Output output={output} />
+      <div className="agent-test">
+        <button type="button" className="btn small" disabled={check?.status === 'running'}
+          onClick={(event) => { if (event.currentTarget.form != null) onTest(event.currentTarget.form) }}>
+          <PlayIcon />{check?.status === 'running' ? 'Testing…' : 'Test command'}
+        </button>
+        <span className="mail-cap">Runs the command once, as the fields are now, with a short prompt. Nothing is saved.</span>
+      </div>
+      <CommandResult check={check} />
     </details>
   )
 }

@@ -125,6 +125,31 @@ impl Core {
     }
 }
 
+/// An agent from settings that may not be saved, with the defaults a new agent gets; nothing checked
+/// but what a run needs.
+pub(crate) fn draft(init: AgentInit) -> Agent {
+    Agent {
+        id: String::new(),
+        address: String::new(),
+        name: non_empty(init.name).unwrap_or_else(|| "Test".to_owned()),
+        mailbox: non_empty(init.mailbox).unwrap_or_else(|| "test".to_owned()),
+        repositories: clean_repositories(init.repositories),
+        model: init.model.and_then(non_empty),
+        instructions: init
+            .instructions
+            .unwrap_or_else(|| DEFAULT_INSTRUCTIONS.to_owned()),
+        template: init.template.unwrap_or_else(|| DEFAULT_TEMPLATE.to_owned()),
+        command: init
+            .command
+            .and_then(non_empty)
+            .unwrap_or_else(|| DEFAULT_COMMAND.to_owned()),
+        output: init.output.unwrap_or_default(),
+        session: None,
+        created_at: 0,
+        archived_at: None,
+    }
+}
+
 fn patched(mut agent: Agent, patch: AgentPatch) -> Result<Agent, CoreError> {
     if let Some(name) = patch.name {
         agent.name = clean_name(&name)?;

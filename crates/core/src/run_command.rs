@@ -11,7 +11,8 @@ use crate::{CoreError, Reply};
 /// One run's values.
 pub(crate) struct Call<'a> {
     pub agent: &'a Agent,
-    pub thread: &'a Thread,
+    /// The thread the run answers; none for the settings' Test.
+    pub thread: Option<&'a Thread>,
     /// The new messages, through the agent's template.
     pub prompt: String,
     /// The agent's instructions, rendered.
@@ -39,8 +40,14 @@ impl Call<'_> {
             ("MORGAN_INSTRUCTIONS", self.instructions.clone()),
             ("MORGAN_SESSION", session),
             ("MORGAN_MODEL", agent.model.clone().unwrap_or_default()),
-            ("MORGAN_THREAD", self.thread.address.clone()),
-            ("MORGAN_KEY", self.thread.key.clone().unwrap_or_default()),
+            (
+                "MORGAN_THREAD",
+                self.thread.map(|t| t.address.clone()).unwrap_or_default(),
+            ),
+            (
+                "MORGAN_KEY",
+                self.thread.and_then(|t| t.key.clone()).unwrap_or_default(),
+            ),
             ("MORGAN_MAILBOX", agent.mailbox.clone()),
             ("MORGAN_AGENT", agent.name.clone()),
             ("MORGAN_REPOS", agent.repositories.join(":")),

@@ -63,7 +63,7 @@ async fn answer(agent: &str, thread: &str, shared: &Shared) {
     }
 }
 
-async fn call(input: &RunInput, gate: &std::path::Path) -> Reply {
+pub(crate) async fn call(input: &RunInput, gate: &std::path::Path) -> Reply {
     // The message can be long: a file keeps it for commands that read one.
     let prompt = match prompt_file(input) {
         Ok(file) => file,

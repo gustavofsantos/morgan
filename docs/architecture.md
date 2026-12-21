@@ -113,6 +113,10 @@ to the daemon over a unix socket with the same commands and events the cloud wil
   (`MORGAN_RUN_TIMEOUT_SECS`), and the core reads the answer and the session where the agent's `output`
   says and posts the answer as the agent's message (`finish_run`). A failed run posts what went wrong in the thread. While it runs, the agent shows as a
   work on its mailbox.
+- **Command test:** `testAgent` (the agent settings' Test button) runs the settings as the form has them
+  once, the same way, with a short fixed prompt and no thread, then asks the same login shell for its
+  `PATH` and where it finds the command's first word. Nothing is written. The daemon answers it on its own
+  task, so the connection keeps serving other commands while the agent thinks.
 - **Approval gate:** at start the daemon writes `gates/claude.json` in the data folder if it is not there
   (never over the person's edits): Claude Code settings with a `PreToolUse` hook that runs
   `morgan request park --hook claude` for MCP tools whose name starts with a writing verb. A run gets its

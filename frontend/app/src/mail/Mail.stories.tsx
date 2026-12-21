@@ -44,6 +44,19 @@ async function factory(): Promise<MemoryClient> {
   return client
 }
 
+/** The seeded mailboxes, with a shell that answers the command's Test as a working `agent` CLI would. */
+async function tested(): Promise<MemoryClient> {
+  const client = await seeded()
+  const request = client.request.bind(client)
+  client.request = (command) => command.cmd === 'testAgent'
+    ? Promise.resolve({
+      ok: true, millis: 2380, shell: '/bin/zsh', pathEntries: 14, program: 'agent', found: '/Users/you/.local/bin/agent',
+      answer: 'Test ok.', session: 'c3f9a1', failure: '',
+    })
+    : request(command)
+  return client
+}
+
 const meta = {
   title: 'Telas/Mailbox',
   // The whole app on the in-memory Morgan, opened on Inbox.
@@ -86,8 +99,9 @@ export const AgentSettings: Story = {
   },
 }
 
-/** The agent's process (9.5): a command for any CLI, from a preset, run in the login shell. */
+/** The agent's process (9.5): a command for any CLI, from a preset, run in the login shell, and its Test. */
 export const AgentCommand: Story = {
+  loaders: [async () => ({ client: await tested() })],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: /billing-api/ }))
@@ -96,6 +110,8 @@ export const AgentCommand: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'Cursor CLI' }))
     const command = await canvas.findByRole<HTMLTextAreaElement>('textbox', { name: 'Command' })
     await expect(command.value.startsWith('agent -p')).toBe(true)
+    await userEvent.click(await canvas.findByRole('button', { name: 'Test command' }))
+    await expect(await canvas.findByText('Test passed in 2.4 s')).toBeVisible()
   },
 }
 

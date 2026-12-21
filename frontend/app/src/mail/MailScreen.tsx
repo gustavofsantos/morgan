@@ -35,7 +35,8 @@ function Pane({ context, actor, busy }: { context: MailContext; actor: MailActor
     return (
       <main className="mail-pane">
         <AgentSettings key={editing} agent={editingAgent} running={editingAgent != null && busy.has(editingAgent.id)}
-          onAct={(job) => actor.send({ type: 'act', job })} onClose={() => actor.send({ type: 'closeEdit' })} />
+          check={context.check} onAct={(job) => actor.send({ type: 'act', job })}
+          onTest={(draft) => actor.send({ type: 'test', draft })} onClose={() => actor.send({ type: 'closeEdit' })} />
       </main>
     )
   }

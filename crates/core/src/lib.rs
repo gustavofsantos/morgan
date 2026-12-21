@@ -48,7 +48,7 @@ pub use order::between;
 pub use refusal::Refusal;
 pub use requests::{DEFAULT_LEASE, DEFAULT_TTL, Decision, Outcome, Park, RequestFilter};
 pub use run_command::parse_reply;
-pub use runs::{Reply, RunInput};
+pub use runs::{Reply, RunInput, TEST_PROMPT};
 pub use statuses::NewStatus;
 pub use store::{Op, RecordKind, RecordRef, Store, StoreError, Tx};
 pub use tokens::TOKEN_TTL;

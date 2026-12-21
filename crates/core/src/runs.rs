@@ -2,7 +2,7 @@
 //! core builds the call and records the answer; the daemon spawns the process between the two. A run
 //! shows in the app as a work on the agent's mailbox while it lasts.
 
-use morgan_protocol::{Agent, AgentOutput, Author, Message, Thread, Work, Written};
+use morgan_protocol::{Agent, AgentInit, AgentOutput, Author, Message, Thread, Work, Written};
 
 use crate::agents::{agent_ref, live_agent};
 use crate::items::to_value;
@@ -84,7 +84,7 @@ impl Core {
         };
         let call = crate::run_command::Call {
             agent: &agent,
-            thread: &found.thread,
+            thread: Some(&found.thread),
             prompt: render(&agent.template, &vars)?,
             instructions: render(&agent.instructions, &vars)?,
         };
@@ -149,6 +149,35 @@ impl Core {
         })
     }
 
+    /// The call for the settings' Test: the command of `init`, saved or not, with a short prompt, no
+    /// session and no thread. Nothing is written.
+    pub fn test_run(&self, init: AgentInit) -> Result<RunInput, CoreError> {
+        let agent = crate::agents::draft(init);
+        check(&agent)?;
+        let vars = Vars {
+            agent: &agent,
+            subject: "Test",
+            messages: String::new(),
+            note: String::new(),
+            project: String::new(),
+        };
+        let call = crate::run_command::Call {
+            agent: &agent,
+            thread: None,
+            prompt: TEST_PROMPT.to_owned(),
+            instructions: render(&agent.instructions, &vars)?,
+        };
+        Ok(RunInput {
+            agent: agent.id.clone(),
+            thread: String::new(),
+            command: call.command()?,
+            env: call.env(),
+            dir: agent.repositories.first().cloned(),
+            output: agent.output.clone(),
+            seen: String::new(),
+        })
+    }
+
     fn begin_work(&mut self, ctx: &Ctx, agent: &Agent, thread: &str) {
         let work = Work {
             id: crate::new_id(),
@@ -199,6 +228,10 @@ impl Core {
             .map(|(_, work)| work.clone())
     }
 }
+
+/// What the settings' Test asks the command.
+pub const TEST_PROMPT: &str =
+    "This is a test from Morgan's agent settings. Reply with exactly: Test ok.";
 
 /// The messages others wrote after the last one the agent read in a run.
 fn unread<'a>(agent: &Agent, thread: &Thread, messages: &'a [Message]) -> Vec<&'a Message> {

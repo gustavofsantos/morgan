@@ -5,6 +5,7 @@ mod connection;
 mod gates;
 mod runner;
 mod shell;
+mod testing;
 mod version;
 
 use std::io;

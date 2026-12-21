@@ -287,6 +287,9 @@ pub enum Command {
     UpdateAgent { agent: String, patch: AgentPatch },
     /// → `Written<Agent>`: archives an agent; its threads stay readable. Undo brings it back.
     RemoveAgent { agent: String },
+    /// → `CommandTest`: runs the command of an agent's settings, saved or not, once, with a short prompt
+    /// and no session. Only the daemon runs it; nothing is written.
+    TestAgent { agent: AgentInit },
     /// → `Vec<ThreadSummary>`: the threads of `agent`'s mailbox, or of every mailbox when absent,
     /// latest message first.
     ListThreads {

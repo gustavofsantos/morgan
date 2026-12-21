@@ -1,4 +1,4 @@
-import type { Agent, ThreadSummary } from '@morgan/protocol'
+import type { Agent, AgentInit, CommandTest, ThreadSummary } from '@morgan/protocol'
 import type { MemoryClient } from '@morgan/client'
 import { createMemoryClient } from '@morgan/client'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -126,6 +126,53 @@ describe('mailboxes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Agent settings' }))
     const again = await screen.findByRole('form', { name: 'Agent A settings' })
     expect(within(again).getByRole('button', { name: 'opencode' }).getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('tests the command as the form has it, beside the rest of the screen', async () => {
+    const client = await start()
+    const asked: AgentInit[] = []
+    let answer: (test: CommandTest) => void = () => undefined
+    const request = client.request.bind(client)
+    client.request = (command) => {
+      if (command.cmd !== 'testAgent') return request(command)
+      asked.push(command.args.agent)
+      return new Promise((resolve) => { answer = resolve })
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Agent settings' }))
+    const form = await screen.findByRole('form', { name: 'Agent A settings' })
+    fireEvent.change(within(form).getByLabelText('Command'), { target: { value: 'agent -p "$MORGAN_PROMPT_FULL"' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Test command' }))
+    expect(await within(form).findByRole('button', { name: 'Testing…' })).toHaveProperty('disabled', true)
+    expect(asked[0]?.command).toBe('agent -p "$MORGAN_PROMPT_FULL"')
+    expect(asked[0]?.mailbox).toBe('billing-api')
+    act(() => answer({
+      ok: true, millis: 1234, shell: '/bin/zsh', pathEntries: 14, program: 'agent', found: '/usr/local/bin/agent',
+      answer: 'Test ok.', session: 'c-7', failure: '',
+    }))
+    const result = await within(form).findByRole('status')
+    expect(result.textContent).toContain('Test passed in 1.2 s')
+    expect(result.textContent).toContain('PATH has 14 folders. agent found at /usr/local/bin/agent.')
+    expect(result.textContent).toContain('Answer: Test ok.')
+    fireEvent.click(within(form).getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Agent settings' }))
+    const again = await screen.findByRole('form', { name: 'Agent A settings' })
+    expect(within(again).queryByRole('status')).toBeNull()
+  })
+
+  it('says why a test cannot run, and what a failed one saw', async () => {
+    const client = await start()
+    fireEvent.click(screen.getByRole('button', { name: 'Agent settings' }))
+    const form = await screen.findByRole('form', { name: 'Agent A settings' })
+    fireEvent.click(within(form).getByRole('button', { name: 'Test command' }))
+    expect((await within(form).findByRole('status')).textContent).toContain('Só o daemon roda o comando de um agente')
+    const request = client.request.bind(client)
+    client.request = (command) => command.cmd === 'testAgent'
+      ? Promise.resolve({ ok: false, millis: 80, shell: '/bin/bash', pathEntries: 3, program: 'claude', found: null, answer: null, session: null, failure: 'The run failed (exit code 127).' })
+      : request(command)
+    fireEvent.click(within(form).getByRole('button', { name: 'Test command' }))
+    await within(form).findByText('Test failed after 0.1 s')
+    expect(within(form).getByRole('status').textContent).toContain('claude was not found in your login shell.')
+    expect(within(form).getByText('The run failed (exit code 127).')).toBeTruthy()
   })
 
   it('shows a parked request in its thread and the person approves or rejects it', async () => {
