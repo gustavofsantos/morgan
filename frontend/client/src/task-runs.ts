@@ -1,5 +1,6 @@
 import type { Agent, Assignee, Board, Message, RunState, Task, Thread } from '@morgan/protocol'
 
+import { commentsOf } from './comments'
 import { cleanBody, isAgent, messagesOf, newThread, writeMessage } from './mail'
 import type { Wake } from './mail'
 import { isClosed, prefixOf } from './statuses'
@@ -89,5 +90,5 @@ function runOf({ store, working }: Reading, board: Board, task: StoredTask): Run
 
 /** A stored task as clients read it: with its key and its agent's state. */
 export function filled(reading: Reading, board: Board, task: StoredTask): Task {
-  return { ...task, key: keyOf(board, task), run: runOf(reading, board, task) }
+  return { ...task, key: keyOf(board, task), run: runOf(reading, board, task), comments: commentsOf(reading.store, task.id) }
 }

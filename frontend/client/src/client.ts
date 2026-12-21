@@ -1,11 +1,15 @@
 import type {
-  Addendum, Applied, Arrow, Board, BoardContent, Command, DiagramOp, DiagramPatch, Diagram, EdgePatch, ErrorCode, Event, Export, Item,
+  Addendum, Applied, Arrow, Board, BoardContent, Command, DiagramOp, DiagramPatch, Diagram, EdgePatch, Event, Export, Item,
   Layout, Line, MemberInit, Note, NoteInit, NotePatch, NotationChange, RecentNote, Revert, SearchResults, Settings, StatusCategory, Task,
   TaskInit, TaskPatch, Work, Written,
 } from '@morgan/protocol'
 
+import { MorganError } from './errors'
 import { Mailboxes } from './mailboxes'
 import { Projects } from './projects'
+import { TaskComments } from './task-comments'
+
+export { MorganError }
 
 /** What the app hears without asking. */
 export type Signal =
@@ -29,23 +33,6 @@ export interface MorganClient {
   openUrl(url: string): Promise<void>
 }
 
-export class MorganError extends Error {
-  readonly code: ErrorCode
-
-  constructor(code: ErrorCode, message: string) {
-    super(message)
-    this.code = code
-  }
-
-  static from(error: unknown): MorganError {
-    if (error instanceof MorganError) return error
-    if (typeof error === 'object' && error != null && 'code' in error && 'message' in error) {
-      return new MorganError(error.code as ErrorCode, String(error.message))
-    }
-    return new MorganError('unavailable', String(error))
-  }
-}
-
 /** Typed commands over a {@link MorganClient}. */
 export class Morgan {
   readonly client: MorganClient
@@ -53,11 +40,14 @@ export class Morgan {
   readonly mail: Mailboxes
   /** Projects and what is linked to them. */
   readonly projects: Projects
+  /** Comments on tasks. */
+  readonly comments: TaskComments
 
   constructor(client: MorganClient) {
     this.client = client
     this.mail = new Mailboxes(async (command) => this.run(command))
     this.projects = new Projects(async (command) => this.run(command))
+    this.comments = new TaskComments(async (command) => this.run(command))
   }
 
   private async run<T>(command: Command): Promise<T> {

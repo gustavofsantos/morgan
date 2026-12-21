@@ -1,5 +1,6 @@
 import type { Assignee, Task } from '@morgan/protocol'
 
+import { COMMENT_HANDLERS } from './comment-handlers'
 import { dropIndex, groups, orderAt, shown, step } from './logic'
 import { SETTING_HANDLERS, queued } from './settings'
 import type { TaskboardContext, TaskboardEvent, TaskWrite } from './types'
@@ -136,6 +137,7 @@ const HANDLERS: Handlers = {
   remove,
   reply,
   ...SETTING_HANDLERS,
+  ...COMMENT_HANDLERS,
   drag: (_ctx, event) => ({ dragging: event.id, over: null, offset: { x: 0, y: 0 } }),
   dragOver: (ctx, event) => (ctx.dragging == null ? {} : { over: event.over, offset: event.offset }),
   drop,

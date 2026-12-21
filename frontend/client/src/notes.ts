@@ -94,6 +94,7 @@ export function createLine(store: Store, author: Author, args: { board: string; 
 
 export function archive(store: Store, author: Author, uri: string) {
   if (uri.startsWith('morgan://addendum/')) throw new MorganError('invalid', 'Um adendo sai com note_remove_addendum, não com archive')
+  if (uri.startsWith('morgan://comment/')) throw new MorganError('invalid', 'Um comentário sai com task_comment_remove, não com archive')
   const match = /^morgan:\/\/(board|note|task|line|diagram)\/([\w-]+)$/.exec(uri)
   if (match == null) throw new MorganError('invalid', `${uri} não é um endereço que se arquiva`)
   const kind = match[1] as Kind
@@ -131,7 +132,7 @@ export function readItem({ store, working }: Reading, kind: string, id: string):
     const record = store.get(kind, id) as StoredNote | undefined
     return record == null ? undefined : { kind, ...withAddenda(store, record) }
   }
-  if (kind === 'line' || kind === 'diagram' || kind === 'addendum') {
+  if (kind === 'line' || kind === 'diagram' || kind === 'addendum' || kind === 'comment') {
     const record = store.get(kind, id)
     return record == null ? undefined : ({ kind, ...record } as unknown as Item)
   }

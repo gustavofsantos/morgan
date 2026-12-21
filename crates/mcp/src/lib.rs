@@ -2,6 +2,7 @@
 //! `clientInfo.name` becomes the author of the changes it makes.
 
 mod addenda;
+mod comments;
 mod diagrams;
 mod mail;
 mod place;
@@ -41,7 +42,8 @@ ponto. Notas são curtas: para guardar numa nota algo que chegou depois, como um
 note_add_addendum: o adendo não muda o texto nem segura a nota. Um taskboard tem tarefas, não notas: \
 cada tarefa (morgan://task/<id>, mostrada por uma chave como SUM-14) tem título, descrição em \
 Markdown, status, prioridade e quem a tem (a pessoa ou um agente). Liste com task_list, mude com \
-task_update e mova entre status com task_move. Quando a pessoa dá uma tarefa a um agente, ela chega \
+task_update e mova entre status com task_move. Comente numa tarefa com task_comment: os comentários \
+aparecem na página dela e não acordam ninguém. Quando a pessoa dá uma tarefa a um agente, ela chega \
 na mailbox dele: mova a tarefa conforme trabalha e responda na thread.";
 
 /// The MCP server of one connection.

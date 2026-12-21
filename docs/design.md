@@ -202,7 +202,10 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
     a note (a click shows its source); with an agent, its thread under them (the brief, the answers, a
     reply box that wakes it). On the right the properties: Status, Priority and Assignee (each opens its
     menu), the created date and the lifetime: days alive (frozen when the task closes) and days in its
-    status. The lifetime shows only here.
+    status. The lifetime shows only here. Under the thread, Comments, as Linear's: oldest first, each with
+    its author's avatar and name, when, "edited" and its Markdown; Edit on the person's own, Delete on any
+    (with Undo); at the end "Leave a comment…", sent with ⌘Enter or Comment. An agent's comment shows with
+    its name when the board changes.
   - **Agents:** giving a task to an agent holds it for 8 s with "{key} goes to {agent}'s mailbox", Undo
     and "Send now"; then it goes to the agent's mailbox as a thread of its own. Giving it to you, or to
     nobody, is at once.

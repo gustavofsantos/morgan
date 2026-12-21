@@ -1,4 +1,4 @@
-import type { Task } from '@morgan/protocol'
+import type { Comment, Task } from '@morgan/protocol'
 import { describe, expect, it } from 'vitest'
 
 import { Morgan, MorganError, createMemoryClient } from './index'
@@ -84,5 +84,23 @@ describe('taskboards in the in-memory Morgan', () => {
     expect((await morgan.openBoard(ideas.id)).notes).toHaveLength(1)
     await expect(morgan.taskFromNote(note.id, ideas.id)).rejects.toBeInstanceOf(MorganError)
     expect(splitText('')).toEqual({ title: 'Untitled', description: '' })
+  })
+
+  it('keeps comments under a task, edited only by their author and removed by the person', async () => {
+    const { client, morgan, tasks } = await boards()
+    const task = (await morgan.createTask(tasks.id, { title: 'Checkout' })).value
+    const mine = (await morgan.comments.add(task.id, '  Look at **this**  ')).value
+    const theirs = (await client.asAgent('Gemini', { cmd: 'addComment', args: { task: task.id, body: 'Found it' } })) as { value: Comment }
+    expect(((await morgan.read(task.address)) as Task).comments.map((comment) => comment.body)).toEqual(['Look at **this**', 'Found it'])
+    expect((await morgan.openBoard(tasks.id)).tasks[0].comments).toHaveLength(2)
+    expect((await morgan.comments.update(mine.id, 'Look again')).value.editedAt).not.toBeNull()
+    await expect(morgan.comments.update(theirs.value.id, 'x')).rejects.toThrow('not_author')
+    await expect(client.asAgent('Claude', { cmd: 'removeComment', args: { comment: mine.id } })).rejects.toThrow('not_author')
+    await expect(morgan.archive(mine.address)).rejects.toThrow('task_comment_remove')
+    await expect(morgan.comments.add(task.id, ' ')).rejects.toBeInstanceOf(MorganError)
+    const removed = await morgan.comments.remove(theirs.value.id)
+    expect((await morgan.read(theirs.value.address) as Comment).archivedAt).not.toBeNull()
+    await morgan.undo(removed.change.id)
+    expect(((await morgan.read(task.address)) as Task).comments).toHaveLength(2)
   })
 })

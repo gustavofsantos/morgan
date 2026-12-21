@@ -7,6 +7,7 @@ mod addenda;
 mod agents;
 mod apply;
 mod boards;
+mod comments;
 mod ctx;
 mod diagram;
 mod edge;

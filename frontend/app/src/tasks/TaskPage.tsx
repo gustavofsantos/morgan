@@ -1,6 +1,7 @@
 import type { Agent, Board, Task, ThreadContent } from '@morgan/protocol'
 
 import { CloseIcon, LinkIcon, NoteIcon, TrashIcon } from '../ui/icons'
+import { Comments } from './Comments'
 import { Description } from './Description'
 import { day, lifeLine } from './life'
 import { agentOf, assigneeName, PRIORITY_NAMES } from './logic'
@@ -87,6 +88,7 @@ export function TaskPage({ task, board, agents, thread, held, send, onCopy, now,
             <Description key={`d${task.description}`} value={task.description}
               onDone={(description) => send({ type: 'edit', id: task.id, patch: { description } })} />
             {agent == null ? null : <TaskAgent task={task} agent={agent} thread={thread} held={held} send={send} />}
+            <Comments key={task.id} comments={task.comments} send={send} />
           </div>
           <Properties task={task} board={board} agents={agents} send={send} now={now} />
         </div>

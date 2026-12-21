@@ -189,7 +189,7 @@ pub enum Command {
     SetPrefix { board: String, prefix: String },
     /// → `Written<Item>`: archives a board, a note, a task, a line or a diagram. Archiving a diagram takes its
     /// members out as loose notes and its typed connections out as common lines; nothing is deleted.
-    /// An addendum goes through `RemoveAddendum`.
+    /// An addendum goes through `RemoveAddendum`, a comment through `RemoveComment`.
     Archive { uri: String },
     /// → `Written<Diagram>`: a frame on a whiteboard, with the notation of `template`
     /// (`arquitetura`, `fluxo` or `vazio`).
@@ -249,6 +249,12 @@ pub enum Command {
     AddAddendum { note: String, text: String },
     /// → `Written<Addendum>`: archives an addendum. Undo of its change brings it back.
     RemoveAddendum { addendum: String },
+    /// → `Written<Comment>`: a comment on a task, in Markdown. It wakes nobody.
+    AddComment { task: String, body: String },
+    /// → `Written<Comment>`: rewrites a comment; only its author does.
+    UpdateComment { comment: String, body: String },
+    /// → `Written<Comment>`: archives a comment; the person removes any, an agent only its own.
+    RemoveComment { comment: String },
     /// → `Written<Revert>`: takes a change back.
     Undo { change: String },
     /// → `Written<Revert>`: takes several changes back, newest first, as one change. The changes

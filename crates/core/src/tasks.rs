@@ -66,6 +66,7 @@ impl Core {
             archived_at: None,
             from_note,
             run: None,
+            comments: Vec::new(),
         };
         task.thread_id = plan_thread(writer.tx.as_ref(), &ws, &task, None)?;
         writer.create(task_ref(&task), &to_value(&task))?;

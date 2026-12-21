@@ -90,6 +90,8 @@ impl Grant {
                 .try_for_each(|note| self.item_free(RecordKind::Note, note)),
             // An addendum needs only the board: it does not hold its note.
             RecordKind::Addendum => Ok(()),
+            // A comment needs only the board: it does not hold its task.
+            RecordKind::Comment => Ok(()),
             RecordKind::Agent | RecordKind::Thread | RecordKind::Message => Err(
                 CoreError::invalid("um token de quadro não escreve em mailboxes"),
             ),

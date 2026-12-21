@@ -13,7 +13,8 @@ export interface Card {
 }
 export interface Status { id: string; name: string; category: string }
 export interface Board { address: string; id: string; title: string; layout: 'whiteboard' | 'taskboard'; statuses: Status[]; prefix: string }
-export interface Task { address: string; id: string; key: string; title: string; status: string; order: string; priority: string }
+export interface Comment { address: string; body: string; author: { kind: 'agent' | 'person'; name?: string } }
+export interface Task { address: string; id: string; key: string; title: string; status: string; order: string; priority: string; comments?: Comment[] }
 export interface Line { address: string; from: string; to: string }
 export interface Diagram { address: string; title: string }
 export interface Content { board: Board; notes: Card[]; lines: Line[]; diagrams: Diagram[]; tasks: Task[] }

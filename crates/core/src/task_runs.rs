@@ -114,9 +114,11 @@ impl Core {
         let running = self.running_threads(ctx);
         let tx = self.store.begin()?;
         let ws = ctx.workspace.as_str();
+        let mut comments = crate::comments::comments_of(tx.as_ref(), ws, &board.id)?;
         for task in tasks.iter_mut() {
             task.key = key_of(board, task);
             task.run = run_of(tx.as_ref(), ws, board, task, &running)?;
+            task.comments = comments.remove(&task.id).unwrap_or_default();
         }
         Ok(())
     }

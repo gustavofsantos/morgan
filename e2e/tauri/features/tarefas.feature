@@ -57,6 +57,31 @@ Funcionalidade: Tarefas no taskboard
     Quando eu clico em "Show or hide the menu"
     Então a página da tarefa fica na área do conteúdo, inteira
 
+  Cenário: Comentar numa tarefa, editar e excluir
+    Quando eu abro a tarefa "Política de devoluções"
+    E eu escrevo o comentário "Ver o prazo de **30 dias**"
+    E eu aperto "⌘Enter"
+    Então a página da tarefa mostra os comentários "Ver o prazo de 30 dias"
+    E o Morgan guarda na tarefa "Política de devoluções" os comentários "Ver o prazo de **30 dias**"
+    Quando eu clico em "Edit comment"
+    E eu aperto "⌘A"
+    E eu escrevo "Prazo confirmado"
+    E eu clico em "Save"
+    Então a página da tarefa mostra os comentários "Prazo confirmado"
+    E a página da tarefa mostra "edited"
+    E eu tiro o print "comentários da tarefa"
+    Quando eu clico em "Delete comment"
+    Então aparece o aviso "Comment deleted"
+    E a página da tarefa não mostra comentários
+    Quando eu desfaço pelo aviso
+    Então o Morgan guarda na tarefa "Política de devoluções" os comentários "Prazo confirmado"
+
+  Cenário: Um agente comenta numa tarefa pelo MCP
+    Quando eu abro a tarefa "Política de devoluções"
+    E um agente comenta "Achei o texto antigo da política" na tarefa "Política de devoluções"
+    Então a página da tarefa mostra os comentários "Achei o texto antigo da política"
+    E o comentário de "cenários" mostra "Achei o texto antigo da política"
+
   Cenário: A lista mostra as mesmas tarefas
     Quando eu aperto "⌘B"
     Então a tela mostra "FLU-1"

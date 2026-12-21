@@ -7,7 +7,7 @@
 .column { width: 300px; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 0 6px 12px; border-radius: 10px; }
 .column-head, .list-head { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 4px; font-size: 13px; }
 .column-head .grow, .list-head .grow, .task-top .grow, .task-row .grow, .task-page-head .grow, .picker-list .grow, .status-category .grow,
-.status-settings-head .grow, .task-agent-head .grow, .composer-bar .grow { flex: 1; }
+.status-settings-head .grow, .task-agent-head .grow, .composer-bar .grow, .comment-head .grow { flex: 1; }
 .column-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .column-count { font-size: 12px; color: var(--fg-faint); }
 .icon-button.small { width: 26px; height: 26px; border-radius: 6px; }
@@ -186,3 +186,16 @@
 }
 .assign-toast button { border: 0; background: transparent; color: #fff; font: inherit; font-weight: 600; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
 .assign-toast button:hover { background: rgba(255, 255, 255, .12); }
+
+/* A task's comments, as Linear's: oldest first, the box to leave one at the end. */
+.comments { margin-top: 20px; padding-top: 16px; border-top: 1px solid #f0f0ec; display: flex; flex-direction: column; gap: 12px; }
+.comments-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--fg); }
+.comment-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.comment { border: 1px solid #ececec; border-radius: 8px; padding: 8px 12px 10px; background: var(--surface); min-width: 0; }
+.comment-head { display: flex; align-items: center; gap: 8px; font-size: 13px; min-height: 28px; }
+.comment-head .icon-button .icon { color: var(--fg-faint); }
+.comment:hover .comment-head .icon-button .icon, .comment-head .icon-button:focus-visible .icon { color: var(--fg-body); }
+.comment-time { font-size: 12px; color: var(--fg-faint); }
+.comment-body { font-size: 13px; line-height: 1.5; color: var(--fg-body); overflow-wrap: anywhere; }
+.comment .composer { margin-top: 6px; box-shadow: 0 0 0 1px #d4d4d0; }
+.comment-writing textarea { min-height: 2.9em; }

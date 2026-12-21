@@ -259,13 +259,13 @@ impl<'a> Writer<'a> {
     }
 }
 
-/// A record as stored: a note's addenda live in their own records, and a task's key and run are
-/// read from its board and its thread; all are filled on read.
+/// A record as stored: a note's addenda and a task's comments live in their own records, and a task's
+/// key and run are read from its board and its thread; all are filled on read.
 fn stored(record: RecordRef<'_>, value: &Value) -> Value {
     let mut value = value.clone();
     let filled: &[&str] = match record.kind {
         RecordKind::Note => &["addenda"],
-        RecordKind::Task => &["key", "run"],
+        RecordKind::Task => &["key", "run", "comments"],
         _ => &[],
     };
     if let Some(fields) = value.as_object_mut() {

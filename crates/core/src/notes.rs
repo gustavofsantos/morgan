@@ -180,6 +180,11 @@ impl Core {
                     "Um adendo sai com note_remove_addendum, não com archive",
                 ));
             }
+            Kind::Comment => {
+                return Err(CoreError::invalid(
+                    "Um comentário sai com task_comment_remove, não com archive",
+                ));
+            }
             Kind::Change => return Err(CoreError::invalid("Uma mudança não se arquiva")),
             Kind::Agent | Kind::Thread | Kind::Message => {
                 return Err(CoreError::invalid(

@@ -3,11 +3,12 @@ import type { BoardContent, ThreadContent } from '@morgan/protocol'
 import { assign, enqueueActions, fromCallback, fromPromise, raise, sendParent, setup } from 'xstate'
 
 import { reduce, settled } from './reduce'
-import type { TaskboardContext, TaskboardEvent, TaskWrite } from './types'
+import type { TaskboardContext, TaskboardEvent } from './types'
+import { run, type Run } from './writes'
 
 const EVENTS: TaskboardEvent['type'][] = [
   'content', 'agents', 'thread', 'compose', 'save', 'cancelCompose', 'openTask', 'closeTask', 'cursor', 'step', 'pick', 'closePicker',
-  'setStatus', 'setPriority', 'setAssignee', 'sendAssign', 'undoAssign', 'edit', 'remove', 'reply', 'toggleView', 'display', 'group',
+  'setStatus', 'setPriority', 'setAssignee', 'sendAssign', 'undoAssign', 'edit', 'remove', 'reply', 'comment', 'editComment', 'removeComment', 'toggleView', 'display', 'group',
   'order', 'filter', 'settings', 'addStatus', 'renameStatus', 'moveStatus', 'removeStatus', 'prefix', 'drag', 'dragOver', 'drop', 'dragEnd',
 ]
 
@@ -15,26 +16,12 @@ const EVENTS: TaskboardEvent['type'][] = [
 export const ASSIGN_DELAY = 8000
 
 /** The writes that say so with Undo. */
-const UNDOABLE: Record<string, string> = { archive: 'Task deleted', removeStatus: 'Status deleted' }
+const UNDOABLE: Record<string, string> = { archive: 'Task deleted', removeStatus: 'Status deleted', removeComment: 'Comment deleted' }
+
+/** The writes whose result shows only once the board is read again: the agent's thread and the comments. */
+const REREAD = new Set(['reply', 'comment', 'editComment', 'removeComment'])
 
 export interface TaskboardInput { morgan: Morgan; boardId: string; focus?: string | null }
-
-type Run = { morgan: Morgan; boardId: string; write: TaskWrite }
-
-async function run({ morgan, boardId, write }: Run): Promise<string> {
-  switch (write.op) {
-    case 'create': return (await morgan.createTask(boardId, { title: write.title, description: write.description, status: write.status, priority: write.priority })).change.id
-    case 'update': return (await morgan.updateTask(write.id, write.patch)).change.id
-    case 'move': return (await morgan.moveTask(write.id, write.status, write.index)).change.id
-    case 'archive': return (await morgan.archive(`morgan://task/${write.id}`)).change.id
-    case 'reply': return (await morgan.mail.reply(write.agent, write.thread, write.body)).change.id
-    case 'addStatus': return (await morgan.addStatus(boardId, { name: write.name, category: write.category })).change.id
-    case 'renameStatus': return (await morgan.renameStatus(boardId, write.status, write.name)).change.id
-    case 'moveStatus': return (await morgan.moveStatus(boardId, write.status, write.index)).change.id
-    case 'removeStatus': return (await morgan.removeStatus(boardId, write.status, write.to)).change.id
-    case 'prefix': return (await morgan.setPrefix(boardId, write.prefix)).change.id
-  }
-}
 
 /** What the agents write lands in their mailboxes, not on the board, and a run starts or ends there too. */
 const mailMoved = (signal: Signal) => signal.kind === 'work' || (signal.kind === 'event' && signal.event.mailboxes.length > 0)
@@ -122,7 +109,7 @@ export const taskboardMachine = setup({
                   const op = context.queue[0]?.op ?? ''
                   const text = UNDOABLE[op]
                   if (text != null) enqueue.sendParent({ type: 'toast', text, changes: [event.output] })
-                  if (op === 'reply') enqueue.raise({ type: 'refresh' })
+                  if (REREAD.has(op)) enqueue.raise({ type: 'refresh' })
                 }),
                 assign(({ context }) => settled(context)),
               ],

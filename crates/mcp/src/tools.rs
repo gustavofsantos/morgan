@@ -90,6 +90,7 @@ fn writing() -> Vec<Tool> {
     tools.extend(board_writing());
     tools.extend(crate::tasks::tools());
     tools.extend(crate::addenda::tools());
+    tools.extend(crate::comments::tools());
     tools.extend(crate::mail::tools());
     tools
 }
@@ -222,6 +223,9 @@ pub fn call(
         return result;
     }
     if let Some(command) = crate::addenda::command(name, arguments) {
+        return Ok(core.execute(ctx, command?)?);
+    }
+    if let Some(command) = crate::comments::command(name, arguments) {
         return Ok(core.execute(ctx, command?)?);
     }
     if let Some(result) = crate::diagrams::call(core, ctx, name, arguments) {

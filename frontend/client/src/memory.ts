@@ -227,7 +227,7 @@ class Memory implements MemoryClient {
   }
 
   private read(uri: string): Item {
-    const match = /^morgan:\/\/(board|note|task|line|diagram|addendum|change)\/([\w-]+)\/?$/.exec(uri)
+    const match = /^morgan:\/\/(board|note|task|comment|line|diagram|addendum|change)\/([\w-]+)\/?$/.exec(uri)
     if (match == null) throw new MorganError('invalid', `${uri} não é um endereço do Morgan`)
     const [, kind, id] = match
     if (kind === 'board') {

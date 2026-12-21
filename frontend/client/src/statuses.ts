@@ -5,7 +5,7 @@ import { between } from './order'
 import type { Store, Stored } from './store'
 
 export type StoredBoard = Board & Stored
-export type StoredTask = Omit<Task, 'key' | 'run'> & Stored
+export type StoredTask = Omit<Task, 'key' | 'run' | 'comments'> & Stored
 
 const NAME_MAX = 40
 const STATUSES_MAX = 20

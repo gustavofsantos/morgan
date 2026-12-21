@@ -8,6 +8,9 @@ export type TaskWrite =
   | { op: 'move'; id: string; status: string; index: number }
   | { op: 'archive'; id: string }
   | { op: 'reply'; agent: string; thread: string; body: string }
+  | { op: 'comment'; task: string; body: string }
+  | { op: 'editComment'; comment: string; body: string }
+  | { op: 'removeComment'; comment: string }
   | { op: 'addStatus'; name: string; category: StatusCategory }
   | { op: 'renameStatus'; status: string; name: string }
   | { op: 'moveStatus'; status: string; index: number }
@@ -88,6 +91,9 @@ export type TaskboardEvent =
   | { type: 'edit'; id: string; patch: { title?: string; description?: string } }
   | { type: 'remove'; id?: string }
   | { type: 'reply'; body: string }
+  | { type: 'comment'; body: string }
+  | { type: 'editComment'; id: string; body: string }
+  | { type: 'removeComment'; id: string }
   | { type: 'toggleView' }
   | { type: 'display'; open: boolean }
   | { type: 'group'; grouping: Grouping }

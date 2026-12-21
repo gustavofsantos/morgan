@@ -79,6 +79,11 @@ impl Core {
             Command::Archive { uri } => json(self.archive(ctx, &uri)),
             Command::AddAddendum { note, text } => json(self.add_addendum(ctx, &note, &text)),
             Command::RemoveAddendum { addendum } => json(self.remove_addendum(ctx, &addendum)),
+            Command::AddComment { task, body } => json(self.add_comment(ctx, &task, &body)),
+            Command::UpdateComment { comment, body } => {
+                json(self.update_comment(ctx, &comment, &body))
+            }
+            Command::RemoveComment { comment } => json(self.remove_comment(ctx, &comment)),
             Command::Undo { change } => json(self.undo(ctx, &change)),
             Command::Revert { changes } => json(self.revert(ctx, &changes)),
             Command::ListWorks => json(Ok::<_, CoreError>(self.works(ctx))),

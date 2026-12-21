@@ -8,13 +8,14 @@ MCP client. Hold to these when you change anything:
 - **One store, one owner:** the `morgan daemon` process owns the SQLite file. The app and `morgan mcp`
   are its clients over a local socket. No second writer, no agent-only data path.
 - **Addresses:** every item an agent can reach has an address, `morgan://<kind>/<id>` (`board`, `note`,
-  `task`, `line`, `addendum`, `change`, `agent`, `thread`, `message`). Tools take and return addresses.
+  `task`, `comment`, `line`, `addendum`, `change`, `agent`, `thread`, `message`). Tools take and return addresses.
 - **Taskboards are Linear's, not a whiteboard:** a task is its own record (not a note) with a key
   (`LOJ-14`), a status in one of Linear's five categories (backlog, unstarted, started, completed,
   canceled), a priority (none, urgent, high, medium, low) and an assignee (you or an agent). Giving a task
   to an agent posts it to the agent's mailbox in one thread per task, after the app's 8 s Undo; the task
-  shows where the agent's run stands, read from that thread. A taskboard has no notes, colours, addenda
-  or lines.
+  shows where the agent's run stands, read from that thread. A task has comments, as Linear's: Markdown,
+  oldest first, by the person or an agent (`task_comment`); only the author edits one, the person deletes any
+  and an agent only its own; a comment wakes nobody. A taskboard has no notes, colours, addenda or lines.
 - **Addenda:** an addendum (adendo) is dated text added to a whiteboard note after it was written,
   without changing the note. It is its own record, not a note. An agent removes only the addenda it added itself; anyone
   else's is refused with `not_author`.
@@ -47,7 +48,7 @@ tag `morgan-v1`) and are gone:
   [docs/design.md](docs/design.md)). Writing shows the source in place: no live preview, no toolbar, no
   `$…$` or `$$…$$` math outside a ```math block, no HTML, no syntax colours, no clickable checkboxes.
 - Tags, the Knowledge library, pinning, archive views, sorting or filtering boards.
-- Comments, conflict cards, Automerge or any CRDT.
+- Comments outside tasks, conflict cards, Automerge or any CRDT.
 - A chat or a long-lived agent inside Morgan: the floating conversation, a process that waits for
   events, API key settings, terminals. Mailboxes above are the whole of it.
 - Shapes, free text, todo lists, groups, custom components, connector routing.
@@ -58,8 +59,8 @@ tag `morgan-v1`) and are gone:
 - A trash screen. Removing has an 8 s Undo, nothing more.
 - Moving a note between whiteboards other than cut and paste. A note never moves to a taskboard:
   "Create task" makes a task of it and the note stays.
-- On a taskboard: labels, sub-tasks, relations between tasks, cycles, estimates, due dates, comments
-  of their own (the agent's thread is the conversation), "My tasks", multiple selection, column colours,
+- On a taskboard: labels, sub-tasks, relations between tasks, cycles, estimates, due dates,
+  comments that wake an agent (the agent's thread is the conversation), "My tasks", multiple selection, column colours,
   limits or folding.
 - Sync between local and cloud. Cloud (web shell, server, accounts) is a later, separate product.
 

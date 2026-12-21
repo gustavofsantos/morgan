@@ -130,6 +130,9 @@ async fn an_agent_creates_lists_and_reads_boards_under_its_name() {
             "task_from_note",
             "note_add_addendum",
             "note_remove_addendum",
+            "task_comment",
+            "task_comment_update",
+            "task_comment_remove",
             "mailboxes_list",
             "mailbox_send"
         ]
@@ -842,4 +845,61 @@ async fn an_agent_writes_to_a_mailbox_and_reads_the_thread() {
         )
         .await;
     assert_eq!(missing["isError"], true);
+}
+
+#[tokio::test]
+async fn agents_comment_on_tasks_and_change_only_their_own_comments() {
+    let core = core();
+    let mut claude = connect(core.clone(), Some("Claude Code")).await;
+    let mut gemini = connect_as(core.clone(), Some("Gemini"), "conn-gemini").await;
+    let (_, tasks) = boards(&mut claude).await;
+    let on_tasks = token(&mut claude, &tasks).await;
+    let made = body(
+        &claude
+            .tool(
+                "task_create",
+                json!({"token": on_tasks, "board": tasks, "title": "Checkout"}),
+            )
+            .await,
+    );
+    let task = made["value"]["address"].as_str().unwrap().to_owned();
+    let said_it = body(
+        &claude
+            .tool(
+                "task_comment",
+                json!({"token": on_tasks, "task": task, "body": "Found the **bug**"}),
+            )
+            .await,
+    );
+    let comment = said_it["value"]["address"].as_str().unwrap().to_owned();
+    assert_eq!(said_it["value"]["author"]["name"], "Claude Code");
+    let edited = body(
+        &claude
+            .tool(
+                "task_comment_update",
+                json!({"token": on_tasks, "comment": comment, "body": "Fixed it"}),
+            )
+            .await,
+    );
+    assert!(edited["value"]["editedAt"].is_number());
+    let read = body(&claude.tool("read", json!({"uri": task})).await);
+    assert_eq!(read["comments"][0]["body"], "Fixed it");
+    claude
+        .tool("token_release", json!({"token": on_tasks}))
+        .await;
+
+    let on_gemini = token(&mut gemini, &tasks).await;
+    let theirs = json!({"token": on_gemini, "comment": comment});
+    let refused = gemini.tool("task_comment_remove", theirs.clone()).await;
+    assert_eq!(refused["isError"], true);
+    assert!(said(&refused).contains("not_author"), "{}", said(&refused));
+    let rewrite = json!({"token": on_gemini, "comment": comment, "body": "mine now"});
+    assert_eq!(
+        gemini.tool("task_comment_update", rewrite).await["isError"],
+        true
+    );
+    let archived = gemini
+        .tool("archive", json!({"token": on_gemini, "uri": comment}))
+        .await;
+    assert!(said(&archived).contains("task_comment_remove"));
 }

@@ -43,6 +43,10 @@ One SQLite file per workspace, created by one initial migration. Locally there i
   every read (`read`, `openBoard`, previews, export) and never stored in the note's record. An archived
   note hides its addenda and restoring it brings them back; archiving the note writes nothing on them.
   A task made from a note leaves the note, and its addenda, where they are.
+- **Comment** (comentário): `task_id`, `board_id` (the task's board), `body` (Markdown, 1 to 20,000
+  characters, trimmed), `author`, `created_at`, `edited_at` (set when its author rewrites it), `archived_at`.
+  A child record of the task, like an addendum is of a note: a task is read with `comments`, its live
+  comments oldest first, filled on every read and never stored in the task's record. Writing one wakes nobody.
 - **Line** (linha): `from` and `to` (note ids on the same board), `archived_at`. Straight, no label, unless
   it is a typed connection: `edge` (`common`, `typed` or `annotation`, set when the line is made), `diagram`,
   `edge_type`, `arrow` (`fim`, `dois_lados` or `nenhuma`), `label`. A line between a member and a loose note is
@@ -69,7 +73,7 @@ One SQLite file per workspace, created by one initial migration. Locally there i
   `connection`, `started_at`. Groups the ops that Undo or Revert takes back at once. Writes from one MCP
   connection a few seconds apart join one change.
 
-Ids are UUIDv7. Every item has an address `morgan://<kind>/<id>` with kind `board`, `note`, `task`, `line`,
+Ids are UUIDv7. Every item has an address `morgan://<kind>/<id>` with kind `board`, `note`, `task`, `comment`, `line`,
 `diagram`, `addendum`, `change`, `agent`, `thread`, `message` or `project`. The address names the item, not where it is: a note keeps its address when it moves.
 
 ## Tables
@@ -87,7 +91,7 @@ matches tasks by key, title and description.
 
 ## Op log
 
-Boards, notes, tasks, lines and addenda are records. Each addendum being its own record gives it its own
+Boards, notes, tasks, lines, addenda and comments are records. Each addendum being its own record gives it its own
 creation, archiving and Undo: adding a second addendum never blocks undoing the first. Every write appends one op per field it changes, with the value it
 replaced (`prev`), and updates the record in `records` in the same transaction. Boards go through the
 log too, so removing a board has the same Undo as everything else. Writing `archivedAt` archives;
@@ -108,5 +112,8 @@ The revert is itself a change.
 - Adding or removing an addendum is one change. The person removes any addendum; an agent removes only one
   whose author is that agent (`not_author` otherwise). `archive` refuses an addendum's address and points
   to `note_remove_addendum`, so the authorship rule lives in one place.
-- Addenda are not searched: search and ⌘K read board titles, note text and tasks only.
+- Adding, rewriting or removing a comment is one change. Only its author rewrites a comment (`not_author`
+  otherwise); the person removes any, an agent only its own. `archive` refuses a comment's address and points
+  to `task_comment_remove`. An agent needs a write token of the task's board to comment.
+- Addenda and comments are not searched: search and ⌘K read board titles, note text and tasks only.
 - The export file (version 3) carries each note's `addenda`.

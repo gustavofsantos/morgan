@@ -3,6 +3,7 @@ import type { Addendum } from "./Addendum";
 import type { Agent } from "./Agent";
 import type { BoardContent } from "./BoardContent";
 import type { Change } from "./Change";
+import type { Comment } from "./Comment";
 import type { Diagram } from "./Diagram";
 import type { Line } from "./Line";
 import type { Message } from "./Message";
@@ -14,4 +15,4 @@ import type { ThreadContent } from "./ThreadContent";
 /**
  * Any item, as `read(uri)` returns it.
  */
-export type Item = { "kind": "board" } & BoardContent | { "kind": "note" } & Note | { "kind": "task" } & Task | { "kind": "line" } & Line | { "kind": "addendum" } & Addendum | { "kind": "change" } & Change | { "kind": "diagram" } & Diagram | { "kind": "agent" } & Agent | { "kind": "thread" } & ThreadContent | { "kind": "message" } & Message | { "kind": "project" } & Project;
+export type Item = { "kind": "board" } & BoardContent | { "kind": "note" } & Note | { "kind": "task" } & Task | { "kind": "line" } & Line | { "kind": "addendum" } & Addendum | { "kind": "comment" } & Comment | { "kind": "change" } & Change | { "kind": "diagram" } & Diagram | { "kind": "agent" } & Agent | { "kind": "thread" } & ThreadContent | { "kind": "message" } & Message | { "kind": "project" } & Project;

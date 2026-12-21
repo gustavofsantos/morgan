@@ -156,6 +156,33 @@ pub struct Task {
     /// Where its agent stands; `None` without an agent or once closed.
     #[serde(default)]
     pub run: Option<RunState>,
+    /// Its live comments, oldest first. Filled on read; never stored in the task.
+    #[serde(default)]
+    pub comments: Vec<Comment>,
+}
+
+/// A comment on a task, by the person or an agent: Markdown, as Linear's. Its own record, so writing
+/// or removing one never touches the task and has its own Undo. Only its author edits it; the person
+/// removes any, an agent only its own.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct Comment {
+    pub id: String,
+    pub address: String,
+    pub task_id: String,
+    /// The board of its task.
+    pub board_id: String,
+    pub body: String,
+    pub author: Author,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub created_at: Millis,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub edited_at: Option<Millis>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub archived_at: Option<Millis>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -344,6 +371,7 @@ pub enum Item {
     Task(Task),
     Line(Line),
     Addendum(Addendum),
+    Comment(Comment),
     Change(Change),
     Diagram(Diagram),
     Agent(crate::mail::Agent),

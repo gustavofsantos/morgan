@@ -13,7 +13,7 @@ const note = (id: string, boardId: string, text: string): Note => ({
 
 const task = (id: string, boardId: string, title: string): Task => ({
   id, address: `morgan://task/${id}`, boardId, number: Number(id), key: `TAR-${id}`, title, description: '', status: 'doing', priority: 'none',
-  assignee: null, threadId: null, order: 'i', author: { kind: 'person' }, createdAt: 0, statusAt: 0, closedAt: null, archivedAt: null, fromNote: null, run: null,
+  assignee: null, threadId: null, order: 'i', author: { kind: 'person' }, createdAt: 0, statusAt: 0, closedAt: null, archivedAt: null, fromNote: null, run: null, comments: [],
 })
 
 const plano = board('p', 'Plano')

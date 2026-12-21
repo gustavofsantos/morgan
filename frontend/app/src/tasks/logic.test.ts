@@ -19,7 +19,7 @@ const board: Board = {
 const task = (id: string, fields: Partial<Task> = {}): Task => ({
   id, address: `morgan://task/${id}`, boardId: 'b', number: 1, key: `LOJ-${id}`, title: id, description: '', status: 'todo', priority: 'none',
   assignee: null, threadId: null, order: 'i', author: { kind: 'person' }, createdAt: 0, statusAt: 0, closedAt: null, archivedAt: null, fromNote: null,
-  run: null, ...fields,
+  run: null, comments: [], ...fields,
 })
 
 const agents = [{ id: 'g', name: 'Gemini' }] as Agent[]

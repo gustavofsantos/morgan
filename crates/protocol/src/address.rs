@@ -12,6 +12,7 @@ pub enum Kind {
     Task,
     Line,
     Addendum,
+    Comment,
     Change,
     Diagram,
     Agent,
@@ -28,6 +29,7 @@ impl Kind {
             Kind::Task => "task",
             Kind::Line => "line",
             Kind::Addendum => "addendum",
+            Kind::Comment => "comment",
             Kind::Change => "change",
             Kind::Diagram => "diagram",
             Kind::Agent => "agent",
@@ -44,6 +46,7 @@ impl Kind {
             "task" => Some(Kind::Task),
             "line" => Some(Kind::Line),
             "addendum" => Some(Kind::Addendum),
+            "comment" => Some(Kind::Comment),
             "change" => Some(Kind::Change),
             "diagram" => Some(Kind::Diagram),
             "agent" => Some(Kind::Agent),
@@ -102,6 +105,10 @@ impl Address {
 
     pub fn addendum(id: &str) -> String {
         Self::new(Kind::Addendum, id).to_string()
+    }
+
+    pub fn comment(id: &str) -> String {
+        Self::new(Kind::Comment, id).to_string()
     }
 
     pub fn change(id: &str) -> String {

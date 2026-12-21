@@ -3,8 +3,8 @@
 use std::collections::{HashMap, HashSet};
 
 use morgan_protocol::{
-    Addendum, Address, Board, BoardContent, Diagram, Item, Kind, Layout, Line, Note, Project, Task,
-    Written,
+    Addendum, Address, Board, BoardContent, Comment, Diagram, Item, Kind, Layout, Line, Note,
+    Project, Task, Written,
 };
 
 use crate::items::{self, live_board, live_diagrams, live_lines, live_notes, stored_board};
@@ -150,6 +150,10 @@ impl Core {
                 note.addenda = crate::addenda::of_note(tx.as_ref(), ws, &note)?;
                 Item::Note(note)
             }
+            Kind::Comment => Item::Comment(
+                items::get::<Comment>(tx.as_ref(), ws, RecordKind::Comment, &address.id)?
+                    .ok_or_else(missing)?,
+            ),
             Kind::Addendum => Item::Addendum(
                 items::get::<Addendum>(tx.as_ref(), ws, RecordKind::Addendum, &address.id)?
                     .ok_or_else(missing)?,

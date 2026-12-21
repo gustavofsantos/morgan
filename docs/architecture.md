@@ -83,6 +83,11 @@ checks only the board, and `held()` is empty for it. The app hears an agent's ad
 stream (`Event.addenda`) and marks it new until the person opens the stack; that mark is app state only
 and is never stored.
 
+**Comments and tokens.** A comment on a task (`task_comment`, `task_comment_update`, `task_comment_remove`)
+follows the addendum's pattern: a write token of the task's board, no hold on the task, `Grant::allows`
+checks only the board. The app sees an agent's comment when the board's change event makes it read the
+board again.
+
 **Opening links.** The app never imports Tauri, so `MorganClient` has `openUrl(url)` for the http(s)
 links in addenda. The Tauri shell implements it with its own `open_url` command (http and https only,
 handed to `open` on macOS or `xdg-open` on Linux); the web dev shell uses `window.open`.
