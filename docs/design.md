@@ -193,7 +193,10 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
     Esc closes it; S, P and A open the status, priority and assignee menus of the task under the cursor
     (or the open one), I takes it; C writes one, F filters by key or title, ⌘⌫ deletes, ⌘B switches the
     view. A menu is Linear's: a filter on top, the choices with their digits, ↑↓ and Enter, Esc.
-  - **Task page:** over the board, 1040 px wide: the board and the key on top with "Copy task address",
+  - **Task page:** in the content area, right of the menu (or from the window's edge when it is hidden)
+    and under the top bar, up to 1040 px wide, with the board dimmed behind it; it and the task menus are
+    drawn on the page itself, not inside the board's layer, so the menu and the top bar never cover them.
+    The board and the key on top with "Copy task address",
     the note it came from, Delete and Close; the title (22 px) and the description, drawn as Markdown like
     a note (a click shows its source); with an agent, its thread under them (the brief, the answers, a
     reply box that wakes it). On the right the properties: Status, Priority and Assignee (each opens its

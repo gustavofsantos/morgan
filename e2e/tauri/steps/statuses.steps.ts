@@ -51,6 +51,31 @@ Then('o Morgan guarda a tarefa {string} no status {string}', async (title: strin
   }, name)
 })
 
+/**
+ * The page sits in the content area, right of the menu (when it shows) and under the top bar, and nothing
+ * draws over it: what the pointer would hit at its corners and its middle belongs to the page.
+ */
+Then('a página da tarefa fica na área do conteúdo, inteira', async () => {
+  const found = await browser.execute(() => {
+    const page = document.querySelector('.task-page')
+    if (page == null) return ['no page']
+    const box = page.getBoundingClientRect()
+    const menu = document.querySelector('.sidebar')?.getBoundingClientRect()
+    const bar = document.querySelector('.topbar')?.getBoundingClientRect()
+    const problems: string[] = []
+    if (menu != null && menu.width > 0 && box.left < menu.right) problems.push(`starts at ${box.left}, under the menu (${menu.right})`)
+    if (bar != null && box.top < bar.bottom) problems.push(`starts at ${box.top}, under the top bar (${bar.bottom})`)
+    if (box.right > window.innerWidth || box.bottom > window.innerHeight) problems.push('goes past the window')
+    const points = [[box.left + 8, box.top + 8], [box.right - 8, box.top + 8], [box.left + 8, box.top + box.height / 2], [box.right - 8, box.bottom - 8]]
+    for (const [x, y] of points) {
+      const hit = document.elementFromPoint(x, y)
+      if (hit == null || !page.contains(hit)) problems.push(`at ${x},${y} the pointer hits ${hit?.className.toString() ?? 'nothing'}`)
+    }
+    return problems
+  })
+  expect(found).toEqual([])
+})
+
 Then('a página da tarefa mostra {string}', async (text: string) => {
   await expect($('.task-page')).toHaveText(expect.stringContaining(text))
 })

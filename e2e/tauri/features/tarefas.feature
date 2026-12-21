@@ -41,12 +41,21 @@ Funcionalidade: Tarefas no taskboard
   Cenário: Abrir uma tarefa, excluir e desfazer
     Quando eu abro a tarefa "Política de devoluções"
     Então a página da tarefa mostra "FLU-1"
+    E a página da tarefa fica na área do conteúdo, inteira
     Quando eu clico em "Delete task"
     Então aparece o aviso "Task deleted"
     E a coluna "Backlog" não mostra "Política de devoluções"
     E o Morgan guarda o status "Backlog" vazio
     Quando eu desfaço pelo aviso
     Então a coluna "Backlog" mostra "Política de devoluções"
+
+  Cenário: A página da tarefa com o menu recolhido
+    Quando eu clico em "Show or hide the menu"
+    E eu abro a tarefa "Política de devoluções"
+    Então a página da tarefa fica na área do conteúdo, inteira
+    E eu tiro o print "tarefa aberta sem o menu"
+    Quando eu clico em "Show or hide the menu"
+    Então a página da tarefa fica na área do conteúdo, inteira
 
   Cenário: A lista mostra as mesmas tarefas
     Quando eu aperto "⌘B"

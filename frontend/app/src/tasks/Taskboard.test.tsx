@@ -144,7 +144,7 @@ describe('Taskboard', () => {
     })
     press('b', { metaKey: true })
     expect(regions()).toEqual(['Backlog', 'Todo', 'In Progress', 'Done'])
-    expect(screen.getByRole('button', { name: 'TAR-2 Baixa' }).classList.contains('row')).toBe(true)
+    expect(screen.getByRole('button', { name: 'TAR-2 Baixa' }).classList.contains('task-row')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Display' }))
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Display' })).getByRole('combobox', { name: 'Grouping' }))
     const priority = await screen.findByRole('option', { name: 'Priority' })

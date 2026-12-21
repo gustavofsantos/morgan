@@ -20,6 +20,8 @@ interface Props {
   send: Send
   onCopy?: (address: string) => void
   now?: number
+  /** The menu is hidden, so the page starts at the window's edge. */
+  wide?: boolean
 }
 
 /** The title, written in place: Enter or leaving it keeps what was written. */
@@ -63,10 +65,10 @@ function Properties({ task, board, agents, send, now }: Omit<Props, 'thread' | '
 }
 
 /** A task's own page, over the board: title and description on the left, its agent's thread under them, properties on the right. */
-export function TaskPage({ task, board, agents, thread, held, send, onCopy, now }: Props) {
+export function TaskPage({ task, board, agents, thread, held, send, onCopy, now, wide = false }: Props) {
   const agent = agentOf(agents, task.assignee)
   return (
-    <div className="task-page-scrim" onPointerDown={(event) => { if (event.target === event.currentTarget) send({ type: 'closeTask' }) }}>
+    <div className={wide ? 'task-page-scrim wide' : 'task-page-scrim'} onPointerDown={(event) => { if (event.target === event.currentTarget) send({ type: 'closeTask' }) }}>
       <article className="task-page" role="dialog" aria-label={`${task.key} ${task.title}`}>
         <header className="task-page-head">
           <span className="crumb">{board.title}</span><span className="crumb-sep">›</span><span className="task-key">{task.key}</span>

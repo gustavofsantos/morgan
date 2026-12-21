@@ -61,8 +61,8 @@ export const WithMenu: Story = { name: 'With menu', args: { sidebar: true } }
 /** The same tasks as a list, grouped by status (⌘B). */
 export const List: Story = {
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Show as list' }))
-    await expect(within(canvasElement).getAllByRole('region').length).toBeGreaterThan(3)
+    await userEvent.click(within(canvasElement.ownerDocument.body).getByRole('button', { name: 'Show as list' }))
+    await expect(within(canvasElement.ownerDocument.body).getAllByRole('region').length).toBeGreaterThan(3)
   },
 }
 
@@ -70,8 +70,8 @@ export const List: Story = {
 export const NewTask: Story = {
   name: 'New task',
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'New task' }))
-    await within(canvasElement).findByLabelText('Task title')
+    await userEvent.click(within(canvasElement.ownerDocument.body).getByRole('button', { name: 'New task' }))
+    await within(canvasElement.ownerDocument.body).findByLabelText('Task title')
   },
 }
 
@@ -79,8 +79,8 @@ export const NewTask: Story = {
 export const TaskPage: Story = {
   name: 'Task page',
   play: async ({ canvasElement }) => {
-    await userEvent.click(await within(canvasElement).findByText('Texto das páginas de produto'))
-    await within(canvasElement).findByRole('region', { name: 'Textos\'s thread' })
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByText('Texto das páginas de produto'))
+    await within(canvasElement.ownerDocument.body).findByRole('region', { name: 'Textos\'s thread' })
   },
 }
 
@@ -88,35 +88,35 @@ export const TaskPage: Story = {
 export const StatusMenu: Story = {
   name: 'Status menu',
   play: async ({ canvasElement }) => {
-    await userEvent.click(await within(canvasElement).findByText('Definir datas da liquidação'))
-    await userEvent.click(within(canvasElement).getByRole('button', { name: /^Status/ }))
-    await within(canvasElement).findByRole('dialog', { name: 'Change status' })
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByText('Definir datas da liquidação'))
+    await userEvent.click(within(canvasElement.ownerDocument.body).getByRole('button', { name: /^Status/ }))
+    await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Change status' })
   },
 }
 
 /** A task given to an agent waits with Undo before it goes to the agent's mailbox. */
 export const Assigning: Story = {
   play: async ({ canvasElement }) => {
-    await userEvent.click(await within(canvasElement).findByText('Definir datas da liquidação'))
-    await userEvent.click(within(canvasElement).getByRole('button', { name: /^Assignee/ }))
-    await userEvent.click(await within(canvasElement).findByText(/^Textos ·/))
-    await within(canvasElement).findByRole('status')
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByText('Definir datas da liquidação'))
+    await userEvent.click(within(canvasElement.ownerDocument.body).getByRole('button', { name: /^Assignee/ }))
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByText(/^Textos ·/))
+    await within(canvasElement.ownerDocument.body).findByRole('status')
   },
 }
 
 /** Display: Board or List, the list's grouping and the ordering. */
 export const Display: Story = {
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Display' }))
-    await within(canvasElement).findByRole('dialog', { name: 'Display' })
+    await userEvent.click(within(canvasElement.ownerDocument.body).getByRole('button', { name: 'Display' }))
+    await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Display' })
   },
 }
 
 /** The statuses by category, and the key prefix. */
 export const Statuses: Story = {
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Display' }))
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Statuses and key prefix…' }))
-    await within(canvasElement).findByRole('dialog', { name: 'Statuses' })
+    await userEvent.click(within(canvasElement.ownerDocument.body).getByRole('button', { name: 'Display' }))
+    await userEvent.click(within(canvasElement.ownerDocument.body).getByRole('button', { name: 'Statuses and key prefix…' }))
+    await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Statuses' })
   },
 }

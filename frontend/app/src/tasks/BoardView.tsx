@@ -28,7 +28,7 @@ function Column({ column, agents, ctx, send }: Omit<Props, 'columns'> & { column
       <header className="column-head">
         {status == null ? null : <StatusMark category={status.category} />}
         <span className="column-name">{column.name}</span>
-        <span className="count">{column.tasks.length}</span>
+        <span className="column-count">{column.tasks.length}</span>
         <span className="grow" />
         <button type="button" className="icon-button small" aria-label={`New task in ${column.name}`} title="New task"
           onClick={() => send({ type: 'compose', status: column.id })}><PlusIcon /></button>

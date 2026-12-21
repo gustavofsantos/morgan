@@ -22,7 +22,7 @@ function Row({ task, board, agents, cursor, send }: { task: Task; board: Board; 
   const status = board.statuses.find((known) => known.id === task.status)
   return (
     <li>
-      <button type="button" className={cursor ? 'row on' : 'row'} aria-label={`${task.key} ${task.title}`}
+      <button type="button" className={cursor ? 'task-row on' : 'task-row'} aria-label={`${task.key} ${task.title}`}
         onPointerDown={() => send({ type: 'cursor', id: task.id })} onClick={() => send({ type: 'openTask', id: task.id })}>
         <PriorityMark priority={task.priority} />
         <span className="task-key">{task.key}</span>
@@ -46,7 +46,7 @@ export function ListView({ groups, board, agents, ctx, send }: Props) {
           <header className="list-head">
             {group.status == null ? null : <StatusMark category={group.status.category} />}
             <span className="column-name">{group.name}</span>
-            <span className="count">{group.tasks.length}</span>
+            <span className="column-count">{group.tasks.length}</span>
             <span className="grow" />
             {group.status == null ? null : (
               <button type="button" className="icon-button small" aria-label={`New task in ${group.name}`}
