@@ -19,4 +19,9 @@ resolvedAt: number | null,
 /**
  * The last message the agent read in a run; what comes after is new to it.
  */
-seen: string | null, };
+seen: string | null, 
+/**
+ * The key of what the thread is about outside Morgan, like `jira:SUP-123`: unique in its
+ * mailbox, so a program that writes again with the same key lands in the same thread.
+ */
+key?: string, };

@@ -39,6 +39,16 @@ Then connect an agent:
 claude mcp add --scope user morgan -- morgan mcp
 ```
 
+A program (a runner that fetches tickets, a CI monitor) writes to a mailbox with the same tools, from
+the shell:
+
+```sh
+morgan send sup-triage --key jira:SUP-123 --once jira:SUP-123@2026-12-21T14:02 \
+  --subject 'SUP-123 · Boleto gerado em dobro' --body-file /tmp/SUP-123.md --json
+```
+
+`morgan --help` lists the commands.
+
 ## Try it from a checkout
 
 Needs Rust (stable), Node 24 with pnpm, and on Linux the Tauri system libraries

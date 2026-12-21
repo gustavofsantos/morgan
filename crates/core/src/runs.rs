@@ -128,7 +128,7 @@ impl Core {
         let body = crate::mail::clean_body(&reply.text)
             .unwrap_or_else(|_| "(The agent answered with nothing.)".to_owned());
         let now = if reply.failed { &old } else { &found };
-        let message = write_message(&mut writer, &as_agent, now, body)?;
+        let message = write_message(&mut writer, &as_agent, now, body, None)?;
         let change = finish(self.events.as_ref(), &mut self.leases, writer)?;
         Ok(Written {
             value: message,

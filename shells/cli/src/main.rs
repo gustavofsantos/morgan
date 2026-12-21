@@ -16,12 +16,22 @@ Uso:
   morgan mcp       servidor MCP no stdio (ex.: claude mcp add morgan -- morgan mcp)
   morgan daemon    o processo dono do banco; os clientes o iniciam sozinhos
   morgan --version
+
+Para programas (as mesmas ferramentas do MCP; --json responde numa linha de JSON):
+  morgan send <mailbox> [--key <chave> | --thread <endereço>] [--subject <texto>]
+              (--body <texto> | --body-file <arquivo|->) [--once <id>] [--from <nome>]
+  morgan mailboxes
+  morgan threads <mailbox> [--needs-you] [--key <chave>]
+  morgan thread <endereço> | --key <chave> --mailbox <mailbox>
+
+Saída: 0 feito, 2 uso errado, 3 não existe, 4 o Morgan não respondeu.
 ";
 
 fn main() -> ExitCode {
     let command = std::env::args().nth(1).unwrap_or_default();
     match command.as_str() {
         "mcp" => runtime(mcp()),
+        name if morgan_cli::COMMANDS.contains(&name) => for_programs(name),
         "daemon" => runtime(daemon()),
         "--version" | "-V" | "version" => {
             println!("morgan {}", morgan_protocol::VERSION);
@@ -36,6 +46,52 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+/// A command for programs: one MCP call, printed as `morgan_cli` says.
+fn for_programs(name: &str) -> ExitCode {
+    let raw: Vec<String> = std::env::args().skip(2).collect();
+    let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    else {
+        eprintln!("morgan: não consegui iniciar");
+        return ExitCode::FAILURE;
+    };
+    let printed = runtime.block_on(async {
+        let daemon = match daemon_client() {
+            Ok(daemon) => daemon,
+            Err(message) => {
+                let failure = morgan_cli::Failure::new("unavailable", message);
+                return morgan_cli::output::failed_for(&failure, raw.iter().any(|a| a == "--json"));
+            }
+        };
+        let stdin = if raw.iter().any(|a| a == "-" || a == "--body-file=-") {
+            read_stdin()
+        } else {
+            String::new()
+        };
+        let mut env = morgan_cli::Env { daemon, stdin };
+        morgan_cli::run(name, &raw, &mut env).await
+    });
+    print!("{}", printed.stdout);
+    eprint!("{}", printed.stderr);
+    ExitCode::from(printed.code)
+}
+
+fn read_stdin() -> String {
+    use std::io::Read;
+    let mut text = String::new();
+    let _ = std::io::stdin().read_to_string(&mut text);
+    text
+}
+
+fn daemon_client() -> Result<Daemon, String> {
+    let program = std::env::current_exe().map_err(|error| error.to_string())?;
+    Ok(Daemon {
+        paths: paths()?,
+        program,
+    })
 }
 
 fn runtime(work: impl Future<Output = Result<(), String>>) -> ExitCode {
@@ -72,11 +128,7 @@ async fn daemon() -> Result<(), String> {
 }
 
 async fn mcp() -> Result<(), String> {
-    let program = std::env::current_exe().map_err(|error| error.to_string())?;
-    let daemon = Daemon {
-        paths: paths()?,
-        program,
-    };
+    let daemon = daemon_client()?;
     let connection = daemon
         .connect(ClientKind::Mcp)
         .await

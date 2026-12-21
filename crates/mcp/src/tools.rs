@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use morgan_core::{Core, CoreError, Ctx};
-use morgan_protocol::{Address, Command, Kind, Layout, NoteColor, NoteInit, NotePatch};
+use morgan_protocol::{Address, Command, ErrorCode, Kind, Layout, NoteColor, NoteInit, NotePatch};
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
 use serde_json::{Value, json};
 
@@ -13,11 +13,24 @@ use crate::place::below_last;
 pub enum ToolError {
     Unknown(String),
     Failed(String),
+    /// What the core refused, with its code, so a program (`morgan send`) can tell a missing
+    /// mailbox from a wrong argument.
+    Core(ErrorCode, String),
+}
+
+impl ToolError {
+    /// The error's code and its message.
+    pub(crate) fn parts(self) -> (ErrorCode, String) {
+        match self {
+            Self::Unknown(what) | Self::Failed(what) => (ErrorCode::Invalid, what),
+            Self::Core(code, what) => (code, what),
+        }
+    }
 }
 
 impl From<CoreError> for ToolError {
     fn from(error: CoreError) -> Self {
-        Self::Failed(error.to_string())
+        Self::Core(error.body().code, error.to_string())
     }
 }
 

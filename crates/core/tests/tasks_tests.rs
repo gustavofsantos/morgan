@@ -250,6 +250,7 @@ fn giving_a_task_to_an_agent_sends_it_to_its_mailbox() {
             thread: Some(thread.clone()),
             subject: None,
             body: "Leave them out".into(),
+            ..morgan_core::Post::default()
         },
     )
     .unwrap();
@@ -465,6 +466,7 @@ fn an_agent_that_answers_through_its_mailbox_has_read_the_task() {
         thread,
         subject: None,
         body: "Which countries?".into(),
+        ..morgan_core::Post::default()
     };
     core.post_message(&morgan_core::Ctx::agent("Billing", "conn-3"), answer)
         .unwrap();

@@ -117,6 +117,7 @@ impl Core {
                     thread,
                     subject,
                     body,
+                    ..crate::Post::default()
                 },
             )),
             Command::ForwardThread {

@@ -98,6 +98,11 @@ pub struct Thread {
     /// The last message the agent read in a run; what comes after is new to it.
     #[serde(default)]
     pub seen: Option<String>,
+    /// The key of what the thread is about outside Morgan, like `jira:SUP-123`: unique in its
+    /// mailbox, so a program that writes again with the same key lands in the same thread.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub key: Option<String>,
 }
 
 /// One message in a thread, in plain text drawn as Markdown.
@@ -113,6 +118,26 @@ pub struct Message {
     pub body: String,
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub created_at: Millis,
+    /// The id its writer gave it so that sending it again posts nothing: unique in its mailbox.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub once: Option<String>,
+}
+
+/// What sending to a mailbox did, for MCP and `morgan send` alike.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sent {
+    /// The mailbox, with its `#`.
+    pub mailbox: String,
+    /// The thread's address.
+    pub thread: String,
+    /// The message's address: the one posted, or the one already there with the same `once`.
+    pub message: String,
+    pub key: Option<String>,
+    /// A new thread was opened for it.
+    pub created: bool,
+    /// A message with the same `once` was already there, so nothing was posted.
+    pub duplicate: bool,
 }
 
 /// A thread as a list shows it.

@@ -12,6 +12,7 @@ SQLite file on the person's disk. A cloud product later swaps the shell, not the
             └─────────────────────────────────┼────────────────┘
                                               │ unix socket, JSON lines
  Claude Code ── stdio ── morgan mcp ──────────┤ (crates/client)
+ a runner ─── morgan send / request (MCP) ────┤
                                               ▼
                               morgan daemon (crates/daemon)
                               ├── crates/mcp   (MCP tools, rmcp)
@@ -29,7 +30,7 @@ SQLite file on the person's disk. A cloud product later swaps the shell, not the
 | `crates/mcp` | core, protocol, rmcp | transport, Tauri |
 | `crates/daemon` | core, store-sqlite, mcp, protocol | Tauri, frontend |
 | `crates/client` | protocol | core, store-sqlite |
-| `shells/cli` (binary `morgan`) | daemon, client | Tauri, frontend |
+| `shells/cli` (binary `morgan`) | daemon, client, protocol | Tauri, frontend, core |
 | `shells/tauri` (Morgan.app) | client, frontend/* | core, store-sqlite |
 | `frontend/protocol` | nothing (types generated from `crates/protocol`) | |
 | `frontend/client` | frontend/protocol | `@tauri-apps/*`, `fetch` |
@@ -97,7 +98,7 @@ handed to `open` on macOS or `xdg-open` on Linux); the web dev shell uses `windo
 One process owns the database: `morgan daemon`. The app and `morgan mcp` never open SQLite; they talk
 to the daemon over a unix socket with the same commands and events the cloud will speak over HTTP.
 
-- **One binary:** `morgan` has the subcommands `daemon` and `mcp`. In Morgan.app it sits next to the
+- **One binary:** `morgan` has the subcommands `daemon` and `mcp`, and commands for programs (below). In Morgan.app it sits next to the
   app executable; the Homebrew formula and the mise plugin link it into the PATH. The app calls it by its own path.
 - **On demand:** a client tries the socket and, when nobody answers, spawns `morgan daemon` and waits.
   A single-instance lock (`flock` on `daemon.lock` beside the socket) keeps one running; the OS frees
@@ -118,6 +119,12 @@ to the daemon over a unix socket with the same commands and events the cloud wil
 - **MCP inside the daemon:** an `mcp` connection carries the MCP protocol itself. `morgan mcp` only
   spawns the daemon if needed and copies bytes between stdio and the socket. The client's
   `clientInfo.name` becomes the author of its changes.
+- **Commands for programs:** `morgan send`, `morgan mailboxes`, `morgan threads` and `morgan thread`
+  (and `morgan request …`) are MCP clients: each opens an `mcp` connection named after `--from` and
+  calls one tool (`mailbox_send`, `mailboxes_list`, `mailbox_threads`, `read`), so a program that uses
+  the CLI and an agent that uses MCP get the same fields, rules and answers. `--json` prints one line;
+  the exit code is 0 (done, also a `--once` already sent), 2 (wrong use), 3 (not found) or 4 (the
+  daemon didn't answer). A tool's error carries its code in `structuredContent.error`.
 - **Deadlines:** every request has a timeout, so a stuck daemon shows "O Morgan não responde".
 
 ## The app

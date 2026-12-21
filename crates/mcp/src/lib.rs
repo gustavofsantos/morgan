@@ -101,11 +101,7 @@ impl MorganMcp {
             .core
             .lock()
             .map_err(|_| ErrorData::internal_error("o Morgan travou", None))?;
-        work(&mut core).map_err(|error| match error {
-            tools::ToolError::Unknown(what) | tools::ToolError::Failed(what) => {
-                ErrorData::invalid_params(what, None)
-            }
-        })
+        work(&mut core).map_err(|error| ErrorData::invalid_params(error.parts().1, None))
     }
 }
 
@@ -185,8 +181,11 @@ impl ServerHandler for MorganMcp {
                     None,
                 ));
             }
-            Err(tools::ToolError::Failed(message)) => {
-                CallToolResult::error(vec![ContentBlock::text(message)])
+            Err(failed) => {
+                let (code, message) = failed.parts();
+                let mut result = CallToolResult::error(vec![ContentBlock::text(message)]);
+                result.structured_content = Some(serde_json::json!({"error": code}));
+                result
             }
         };
         Ok(result.into())

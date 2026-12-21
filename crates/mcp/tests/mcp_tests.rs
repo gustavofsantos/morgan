@@ -134,6 +134,7 @@ async fn an_agent_creates_lists_and_reads_boards_under_its_name() {
             "task_comment_update",
             "task_comment_remove",
             "mailboxes_list",
+            "mailbox_threads",
             "mailbox_send"
         ]
     );
@@ -819,9 +820,12 @@ async fn an_agent_writes_to_a_mailbox_and_reads_the_thread() {
         )
         .await;
     assert_eq!(sent["isError"], false);
-    let thread = body(&sent)["value"]["threadId"]
+    assert_eq!(body(&sent)["mailbox"], "#billing-api");
+    assert_eq!(body(&sent)["created"], true);
+    let thread = body(&sent)["thread"]
         .as_str()
         .unwrap()
+        .trim_start_matches("morgan://thread/")
         .to_owned();
     let again = peer
         .tool(
@@ -829,11 +833,17 @@ async fn an_agent_writes_to_a_mailbox_and_reads_the_thread() {
             json!({"mailbox": "billing-api", "thread": format!("morgan://thread/{thread}"), "body": "And the invoice?"}),
         )
         .await;
-    assert_eq!(body(&again)["value"]["author"]["name"], "Claude Code");
+    assert_eq!(body(&again)["created"], false);
     let listed = body(&peer.tool("mailboxes_list", json!({})).await);
     assert_eq!(listed["mailboxes"][0]["mailbox"], "#billing-api");
     assert!(!listed.to_string().contains("secret instructions"));
-    assert_eq!(listed["threads"][0]["count"], 2);
+    let first_thread = listed["threads"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|summary| summary["thread"]["id"] == thread.as_str())
+        .unwrap();
+    assert_eq!(first_thread["count"], 2);
     let read = peer
         .tool("read", json!({"uri": format!("morgan://thread/{thread}")}))
         .await;
@@ -845,6 +855,7 @@ async fn an_agent_writes_to_a_mailbox_and_reads_the_thread() {
         )
         .await;
     assert_eq!(missing["isError"], true);
+    assert_eq!(missing["structuredContent"]["error"], "not_found");
 }
 
 #[tokio::test]
@@ -902,4 +913,48 @@ async fn agents_comment_on_tasks_and_change_only_their_own_comments() {
         .tool("archive", json!({"token": on_gemini, "uri": comment}))
         .await;
     assert!(said(&archived).contains("task_comment_remove"));
+}
+
+#[tokio::test]
+async fn a_program_sends_by_key_once_and_lists_what_needs_the_person() {
+    let core = core();
+    core.lock()
+        .unwrap()
+        .create_agent(
+            &Ctx::person(),
+            morgan_protocol::AgentInit {
+                name: "Triage agent".into(),
+                mailbox: "billing-api".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let mut peer = connect(core.clone(), Some("support-factory")).await;
+    let plain = json!({"mailbox": "billing-api", "subject": "Deploy", "body": "Is it out?"});
+    peer.tool("mailbox_send", plain).await;
+    let keyed = json!({"mailbox": "billing-api", "key": "ci:run-7", "once": "run-7", "subject": "CI", "body": "Red"});
+    let first = body(&peer.tool("mailbox_send", keyed.clone()).await);
+    let repeat = body(&peer.tool("mailbox_send", keyed).await);
+    assert_eq!(
+        (first["duplicate"].clone(), repeat["duplicate"].clone()),
+        (json!(false), json!(true))
+    );
+    let by_key = body(
+        &peer
+            .tool(
+                "mailbox_threads",
+                json!({"mailbox": "#billing-api", "key": "ci:run-7"}),
+            )
+            .await,
+    );
+    assert_eq!(by_key[0]["thread"]["key"], "ci:run-7");
+    let waiting = body(
+        &peer
+            .tool(
+                "mailbox_threads",
+                json!({"mailbox": "billing-api", "needs_you": true}),
+            )
+            .await,
+    );
+    assert_eq!(waiting.as_array().unwrap().len(), 2);
 }

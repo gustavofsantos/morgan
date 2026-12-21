@@ -144,6 +144,7 @@ fn an_agent_run_knows_its_projects() {
                 thread: None,
                 subject: Some("Refund".into()),
                 body: "Hi".into(),
+                ..morgan_core::Post::default()
             },
         )
         .unwrap()

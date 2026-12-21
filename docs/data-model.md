@@ -60,9 +60,13 @@ One SQLite file per workspace, created by one initial migration. Locally there i
   `created_at`, `archived_at`. Its `board_id` is its own id. Only the person creates, changes or removes one.
 - **Thread** (thread): `agent_id`, `subject` (1 to 200), `forwarded_from` (the thread it carries along),
   `created_at`, `resolved_at` (none while open; a new message opens it again), `seen` (the last message a
-  run carried: what comes after, from anyone but the agent, is new to it). `board_id` is the agent.
+  run carried: what comes after, from anyone but the agent, is new to it), `key` (optional: what the thread
+  is about outside Morgan, like `jira:SUP-123`; unique in its mailbox, so a program that sends with the
+  same key lands in the same thread, and opens it with the key as its subject when it has none). `board_id`
+  is the agent.
 - **Message** (mensagem): `thread_id`, `agent_id`, `author`, `body` (1 to 20,000 characters, drawn as
-  Markdown), `created_at`. A thread needs the person when it is open and its last message is not theirs.
+  Markdown), `created_at`, `once` (optional: the id its writer gave it; sending again with the same `once`
+  in the mailbox posts nothing and answers `duplicate`). A thread needs the person when it is open and its last message is not theirs.
   Events name the agents whose mailbox changed in `mailboxes`, never in `boards`.
 - **Project** (projeto): `name` (1 to 80), `description`, and links: `repositories` (folders), `agents`
   (ids) and `items` (board addresses), each kept once, in order. Nothing lives inside a project, and anything

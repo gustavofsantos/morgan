@@ -26,6 +26,7 @@ fn post(core: &mut Core, ctx: &Ctx, to: &str, thread: Option<&str>, body: &str) 
             thread: thread.map(str::to_owned),
             subject: Some("Refund flow".into()),
             body: body.into(),
+            ..Post::default()
         },
     )
     .unwrap()
@@ -317,4 +318,135 @@ fn a_bad_template_is_refused_when_saved() {
     ));
     let thread = post(&mut core, &me(), "billing-api", None, "Hi");
     assert!(core.start_run(&me(), "gone", &thread).unwrap().is_none());
+}
+
+fn ticket(to: &str, key: &str, once: &str, body: &str) -> Post {
+    Post {
+        agent: to.into(),
+        key: Some(key.into()),
+        once: Some(once.into()),
+        subject: Some("SUP-123 · Boleto gerado em dobro".into()),
+        body: body.into(),
+        ..Post::default()
+    }
+}
+
+#[test]
+fn a_key_keeps_one_thread_per_ticket_and_once_posts_only_once() {
+    let (mut core, _) = core();
+    let triage = agent(&mut core, "Triage agent", "sup-triage");
+    let worker = agent(&mut core, "Worker", "sup-worker");
+    let runner = claude();
+    let first = core
+        .send_mail(
+            &runner,
+            ticket(
+                "sup-triage",
+                "jira:SUP-123",
+                "jira:SUP-123@14:02",
+                "Cliente pagou duas vezes.",
+            ),
+        )
+        .unwrap();
+    assert_eq!(first.mailbox, "#sup-triage");
+    assert_eq!(first.key.as_deref(), Some("jira:SUP-123"));
+    assert!(first.created && !first.duplicate);
+
+    let repeated = core
+        .send_mail(
+            &runner,
+            ticket(
+                "#sup-triage",
+                "jira:SUP-123",
+                "jira:SUP-123@14:02",
+                "Cliente pagou duas vezes.",
+            ),
+        )
+        .unwrap();
+    assert!(repeated.duplicate && !repeated.created);
+    assert_eq!(
+        (repeated.thread.as_str(), repeated.message.as_str()),
+        (first.thread.as_str(), first.message.as_str())
+    );
+
+    let thread_id = first
+        .thread
+        .trim_start_matches("morgan://thread/")
+        .to_owned();
+    core.resolve_thread(&me(), &thread_id, true).unwrap();
+    let updated = core
+        .send_mail(
+            &runner,
+            ticket(
+                &triage.address,
+                "jira:SUP-123",
+                "jira:SUP-123@15:30",
+                "O cliente respondeu.",
+            ),
+        )
+        .unwrap();
+    assert_eq!(updated.thread, first.thread);
+    assert!(!updated.created && !updated.duplicate);
+    let content = core.open_thread(&me(), &thread_id).unwrap();
+    assert_eq!(
+        content.thread.resolved_at, None,
+        "a new message opens the thread again"
+    );
+    assert_eq!(content.messages.len(), 2);
+    assert_eq!(
+        content.messages[1].once.as_deref(),
+        Some("jira:SUP-123@15:30")
+    );
+
+    // The same key in another mailbox is another thread; the same once there is a new message.
+    let elsewhere = core
+        .send_mail(
+            &runner,
+            ticket(
+                &worker.mailbox,
+                "jira:SUP-123",
+                "jira:SUP-123@14:02",
+                "Trabalho.",
+            ),
+        )
+        .unwrap();
+    assert!(elsewhere.created && !elsewhere.duplicate);
+    assert_ne!(elsewhere.thread, first.thread);
+}
+
+#[test]
+fn a_keyed_thread_without_a_subject_takes_its_key_and_bad_keys_are_refused() {
+    let (mut core, _) = core();
+    agent(&mut core, "Triage agent", "sup-triage");
+    let sent = core
+        .send_mail(
+            &claude(),
+            Post {
+                subject: None,
+                ..ticket("sup-triage", "jira:SUP-9", "x", "Oi")
+            },
+        )
+        .unwrap();
+    let id = sent
+        .thread
+        .trim_start_matches("morgan://thread/")
+        .to_owned();
+    assert_eq!(
+        core.open_thread(&me(), &id).unwrap().thread.subject,
+        "jira:SUP-9"
+    );
+    let spaced = core.send_mail(&claude(), ticket("sup-triage", "jira SUP-9", "y", "Oi"));
+    assert!(matches!(spaced, Err(CoreError::Invalid(_))));
+    let blank_once = core.send_mail(&claude(), ticket("sup-triage", "jira:SUP-9", " ", "Oi"));
+    assert!(matches!(blank_once, Err(CoreError::Invalid(_))));
+    let both = core.send_mail(
+        &claude(),
+        Post {
+            thread: Some(id),
+            ..ticket("sup-triage", "jira:SUP-9", "z", "Oi")
+        },
+    );
+    assert!(matches!(both, Err(CoreError::Invalid(_))));
+    let missing = core.send_mail(&claude(), ticket("nope", "jira:SUP-9", "z", "Oi"));
+    assert!(matches!(missing, Err(CoreError::NotFound(_))));
 }

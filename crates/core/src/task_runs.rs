@@ -81,13 +81,20 @@ impl Core {
                     created_at: at,
                     resolved_at: None,
                     seen: None,
+                    key: None,
                 };
                 writer.create(crate::mail::thread_ref(&thread), &to_value(&thread))?;
                 thread
             }
         };
         let body = brief(&board, &task, &key);
-        write_message(&mut writer, ctx, &thread, crate::mail::clean_body(&body)?)?;
+        write_message(
+            &mut writer,
+            ctx,
+            &thread,
+            crate::mail::clean_body(&body)?,
+            None,
+        )?;
         finish(self.events.as_ref(), &mut self.leases, writer)?;
         if !is_agent(&ctx.author, &agent) {
             self.events.wake(&agent.id, &thread.id);
