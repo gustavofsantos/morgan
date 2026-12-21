@@ -1,8 +1,6 @@
 import type { Author, Board, Command, Item, Work } from '@morgan/protocol'
 
 import { addAddendum, removeAddendum } from './addenda'
-import { moveNote, sendNote } from './cards'
-import { addColumn, moveColumn, removeColumn, updateColumn } from './columns'
 import type { MorganClient, Signal } from './client'
 import { MorganError } from './client'
 import {
@@ -12,11 +10,13 @@ import {
   archive, content, createLine, createNote, readItem, updateNote,
 } from './notes'
 import { ownHandlers } from './own'
-import { boardColumns, cleanTitle } from './rules'
+import { cleanTitle } from './rules'
 import { recents } from './recents'
 import { search } from './search'
+import { boardFields } from './statuses'
 import type { Stored } from './store'
 import { Store } from './store'
+import { taskHandlers } from './task-handlers'
 import { Works } from './works'
 
 type StoredBoard = Board & Stored
@@ -71,7 +71,7 @@ class Memory implements MemoryClient {
     const id = crypto.randomUUID()
     return {
       id, address: `morgan://board/${id}`, title: cleanTitle(title), layout,
-      columns: boardColumns(layout), createdAt: this.store.now(), openedAt: null, archivedAt: null,
+      ...boardFields(layout, cleanTitle(title)), createdAt: this.store.now(), openedAt: null, archivedAt: null,
     }
   }
 
@@ -156,12 +156,7 @@ class Memory implements MemoryClient {
     createNote: (author, args) => createNote(this.store, author, args),
     updateNote: (author, args) => updateNote(this.store, author, args),
     createLine: (author, args) => createLine(this.store, author, args),
-    moveNote: (author, args) => moveNote(this.store, author, args),
-    sendNote: (author, args) => sendNote(this.store, author, args),
-    addColumn: (author, args) => addColumn(this.store, author, args),
-    updateColumn: (author, args) => updateColumn(this.store, author, args),
-    moveColumn: (author, args) => moveColumn(this.store, author, args),
-    removeColumn: (author, args) => removeColumn(this.store, author, args),
+    ...taskHandlers(() => this.store, (agent, thread) => this.woken.push({ agent, thread })),
     archive: (author, args) => this.archive(author, args.uri),
     addAddendum: (author, args) => addAddendum(this.store, author, args),
     removeAddendum: (author, args) => removeAddendum(this.store, author, args),
@@ -169,7 +164,7 @@ class Memory implements MemoryClient {
     revert: (author, args) => this.store.revert(author, args.changes),
     search: (_author, args) => search(this.store, this.list(), args),
     listWorks: () => this.works.active(),
-    previews: () => this.list().map((board) => content(this.store, board)),
+    previews: () => this.list().map((board) => content(this.store, board, this.working())),
     recents: () => recents(this.store, this.list()),
     settings: () => ({ database: null, agents: this.store.agents() }),
     createDiagram: (author, args) => createDiagram(this.store, author, args),
@@ -185,8 +180,13 @@ class Memory implements MemoryClient {
     ...ownHandlers(() => this.store, (agent, thread) => this.woken.push({ agent, thread })),
     export: () => ({
       format: 'morgan', version: 3, exportedAt: this.store.now(),
-      boards: this.list().map((board) => content(this.store, board)),
+      boards: this.list().map((board) => content(this.store, board, this.working())),
     }),
+  }
+
+  /** The agents running now: an open work whose board is the agent's id stands for a run of its mailbox. */
+  private working(): Set<string> {
+    return new Set(this.works.active().map((work) => work.board))
   }
 
   private withOpened(board: StoredBoard): Board {
@@ -227,15 +227,15 @@ class Memory implements MemoryClient {
   }
 
   private read(uri: string): Item {
-    const match = /^morgan:\/\/(board|note|line|diagram|addendum|change)\/([\w-]+)\/?$/.exec(uri)
+    const match = /^morgan:\/\/(board|note|task|line|diagram|addendum|change)\/([\w-]+)\/?$/.exec(uri)
     if (match == null) throw new MorganError('invalid', `${uri} não é um endereço do Morgan`)
     const [, kind, id] = match
     if (kind === 'board') {
       const board = this.store.get('board', id) as StoredBoard | undefined
       if (board == null) throw new MorganError('not_found', `${uri} não existe`)
-      return { kind: 'board', ...content(this.store, this.withOpened(board)) }
+      return { kind: 'board', ...content(this.store, this.withOpened(board), this.working()) }
     }
-    const item = readItem(this.store, kind, id)
+    const item = readItem({ store: this.store, working: this.working() }, kind, id)
     if (item == null) throw new MorganError('not_found', `${uri} não existe`)
     return item
   }

@@ -1,4 +1,4 @@
-import type { Board, Command, Diagram, Line, Note, NoteInit, Priority, Written } from '@morgan/protocol'
+import type { Agent, Board, Command, Diagram, Line, Note, NoteInit, Priority, Task, TaskInit, Written } from '@morgan/protocol'
 
 import type { MemoryClient } from './memory'
 import { createMemoryClient } from './memory'
@@ -10,8 +10,10 @@ export interface Sample {
   summer: Board
   /** "Fluxo de devoluções e trocas": a small whiteboard. */
   returns: Board
-  /** "Tarefas da liquidação": a taskboard with cards in every column, one sent from the summer board. */
+  /** "Tarefas da liquidação": a taskboard with tasks in every status, one made from a summer note, three with agents. */
   tasks: Board
+  /** The agents of the sample's mailboxes: "Textos" (#textos-loja) and "Catálogo" (#catalogo). */
+  agents: Agent[]
   /** The summer board's notes, by the first words of their text, with their addenda as written. */
   notes: Record<string, Note>
 }
@@ -33,18 +35,21 @@ const RETURNS: NoteInit[] = [
   { text: 'Etiqueta de postagem por e-mail', color: 'blue', x: 340, y: 0 },
 ]
 
-/** Cards by column, top first. */
-const CARDS: Record<string, string[]> = {
-  maybe: ['Cupom para quem comprou no inverno'],
-  doing: ['Fotos da coleção de praia\nEstúdio na terça, modelos confirmadas.', 'Texto das páginas de produto'],
+/** Tasks by status, top first. */
+const TASKS: Record<string, string[]> = {
+  backlog: ['Cupom para quem comprou no inverno', 'Pesquisa de satisfação', 'Parceria com influenciadoras', 'Liquidação de inverno'],
+  todo: ['Vitrine da loja física'],
+  'in-progress': ['Fotos da coleção de praia\nEstúdio na terça, modelos confirmadas.', 'Texto das páginas de produto\nDescrições curtas, com medidas.'],
+  'in-review': ['E-mail de confirmação do pedido'],
   done: ['Definir datas da liquidação'],
-  later: ['Pesquisa de satisfação', 'Vitrine da loja física', 'Parceria com influenciadoras', 'Liquidação de inverno'],
 }
 
-/** The cards that are not of normal priority. */
+/** The tasks with a priority. */
 const PRIORITY: Record<string, Priority> = {
-  'Texto das páginas de produto': 'important',
-  'Cupom para quem comprou no inverno': 'important',
+  'Cupom para quem comprou no inverno': 'high',
+  'Texto das páginas de produto': 'urgent',
+  'Fotos da coleção de praia': 'high',
+  'Vitrine da loja física': 'medium',
   'Pesquisa de satisfação': 'low',
   'Liquidação de inverno': 'low',
 }
@@ -100,12 +105,41 @@ async function returnsFlow(client: MemoryClient, returns: Board): Promise<void> 
   }
 }
 
-/** Cards go to the top of their column, so each column's list is written bottom first. */
-async function fillTasks(client: MemoryClient, tasks: Board): Promise<void> {
-  await run(client, { cmd: 'addColumn', args: { board: tasks.id, name: 'Later', index: null } })
-  for (const [column, texts] of Object.entries(CARDS)) {
-    for (const text of texts.toReversed()) await note(client, tasks.id, { text, x: 0, y: 0, column, priority: PRIORITY[text] ?? null })
+async function task(client: MemoryClient, board: Board, init: TaskInit): Promise<Task> {
+  return (await run<Written<Task>>(client, { cmd: 'createTask', args: { board: board.id, task: init } })).value
+}
+
+/** Tasks go to the top of their status, so each status's list is written bottom first. */
+async function fillTasks(client: MemoryClient, tasks: Board): Promise<Task[]> {
+  await run(client, { cmd: 'addStatus', args: { board: tasks.id, name: 'In Review', category: 'started', index: null } })
+  const made: Task[] = []
+  for (const [status, texts] of Object.entries(TASKS)) {
+    for (const text of texts.toReversed()) {
+      const [title, description = ''] = text.split('\n')
+      made.push(await task(client, tasks, { title, description, status, priority: PRIORITY[title] }))
+    }
   }
+  return made
+}
+
+/** Two mailboxes, and three tasks given to their agents: one waiting, one asking, one ready for review. */
+async function delegate(client: MemoryClient, made: Task[]): Promise<Agent[]> {
+  const agent = async (name: string, mailbox: string) =>
+    (await run<Written<Agent>>(client, { cmd: 'createAgent', args: { agent: { name, mailbox } } })).value
+  const texts = await agent('Textos', 'textos-loja')
+  const catalog = await agent('Catálogo', 'catalogo')
+  const give = async (title: string, to: Agent) => {
+    const found = made.find((known) => known.title === title)
+    const patch = { assignee: { kind: 'agent', id: to.id } } as const
+    return (await run<Written<Task>>(client, { cmd: 'updateTask', args: { task: found?.id ?? '', patch } })).value
+  }
+  const answer = async (given: Task, to: Agent, body: string) => client.asAgent(to.name, {
+    cmd: 'postMessage', args: { agent: to.id, thread: given.threadId, subject: null, body },
+  })
+  await give('Vitrine da loja física', catalog)
+  await answer(await give('Texto das páginas de produto', texts), texts, 'Escrevi 12 das 20 descrições. As medidas das bermudas não estão na planilha: pode me mandar?')
+  await answer(await give('E-mail de confirmação do pedido', texts), texts, 'O e-mail novo está no branch feat/confirmacao. Pode revisar o texto?')
+  return [texts, catalog]
 }
 
 async function addenda(client: MemoryClient, notes: Record<string, Note>): Promise<void> {
@@ -119,11 +153,11 @@ async function addenda(client: MemoryClient, notes: Record<string, Note>): Promi
   }
 }
 
-/** Builds the sample shop: three boards, notes of every colour, lines, cards and an agent's work. */
+/** Builds the sample shop: three boards, notes of every colour, lines, tasks, two mailboxes and an agent's work. */
 export async function createSample(): Promise<Sample> {
   const client = createMemoryClient()
   const tasks = await board(client, 'Tarefas da liquidação', 'taskboard')
-  await fillTasks(client, tasks)
+  const agents = await delegate(client, await fillTasks(client, tasks))
   const returns = await board(client, 'Fluxo de devoluções e trocas', 'whiteboard')
   for (const init of RETURNS) await note(client, returns.id, init)
   await returnsFlow(client, returns)
@@ -137,7 +171,8 @@ export async function createSample(): Promise<Sample> {
   notes.agent = ((await client.asAgent(SAMPLE_AGENT, agent)) as Written<Note>).value
   const sent = await note(client, summer.id, { text: 'Avisar o atendimento sobre as trocas', color: 'blue', x: 1020, y: 220 })
   await run(client, { cmd: 'addAddendum', args: { note: sent.id, text: 'A Ana prefere receber por e-mail.' } })
-  await run(client, { cmd: 'sendNote', args: { note: sent.id, board: tasks.id } })
+  const made = await run<Written<Task>>(client, { cmd: 'createTaskFromNote', args: { note: sent.id, board: tasks.id } })
+  await run(client, { cmd: 'moveTask', args: { task: made.value.id, status: 'todo', index: 0 } })
   await addenda(client, notes)
-  return { client, summer, returns, tasks, notes }
+  return { client, summer, returns, tasks, agents, notes }
 }

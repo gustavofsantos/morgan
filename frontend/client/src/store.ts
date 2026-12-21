@@ -2,7 +2,7 @@ import type { AgentSeen, Author, Change, Event, Note, Revert } from '@morgan/pro
 
 import { MorganError } from './client'
 
-export type Kind = 'board' | 'note' | 'line' | 'diagram' | 'addendum' | 'agent' | 'thread' | 'message' | 'project'
+export type Kind = 'board' | 'note' | 'task' | 'line' | 'diagram' | 'addendum' | 'agent' | 'thread' | 'message' | 'project'
 
 /** Agents, threads and messages: their `board` is the agent, and events name it among `mailboxes`. */
 const MAIL = new Set<Kind>(['agent', 'thread', 'message'])
@@ -14,7 +14,7 @@ export function isBookkeeping(op: { kind: Kind; field: string }): boolean {
   return op.kind === 'diagram' && (op.field === 'revision' || op.field === 'changed')
 }
 
-/** A stored board, note, line or addendum: what the Rust core keeps in `records`. */
+/** A stored board, note, task, line or addendum: what the Rust core keeps in `records`. */
 export type Stored = { id: string; archivedAt: number | null } & Record<string, unknown>
 
 interface Op { kind: Kind; id: string; board: string; field: string; prev: unknown; value: unknown; seq: number }
@@ -123,7 +123,7 @@ export class Store {
     const boards = [...new Set([...onBoards.map((op) => op.board), ...touched])]
     const mailboxes = [...new Set(ops.filter((op) => MAIL.has(op.kind)).map((op) => op.board))]
     const of = (kind: Kind) => [...new Set(ops.filter((op) => op.kind === kind).map((op) => op.id))]
-    this.emit({ seq: this.seq, change, boards, notes: of('note'), lines: of('line'), addenda: of('addendum'), mailboxes, projects: of('project') })
+    this.emit({ seq: this.seq, change, boards, notes: of('note'), lines: of('line'), tasks: of('task'), addenda: of('addendum'), mailboxes, projects: of('project') })
     return change
   }
 
@@ -185,7 +185,6 @@ export class Store {
       return op.board
     }
     if (this.writtenSince(op)) return null
-    // A note sent to a taskboard goes back to the board its restored `boardId` names.
     const board = op.field === 'boardId' ? String(op.prev) : boardOf(current, op.board)
     tx.update({ ...op, board }, { [op.field]: op.prev })
     tx.touch(op.board)

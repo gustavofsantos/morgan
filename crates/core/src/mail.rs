@@ -73,6 +73,9 @@ impl Core {
                 new_thread(&mut writer, &agent, subject, None)?
             }
         };
+        if is_agent(&ctx.author, &agent) {
+            read_up(&mut writer, &ws, &agent, &thread)?;
+        }
         let message = write_message(&mut writer, ctx, &thread, body)?;
         let change = finish(self.events.as_ref(), &mut self.leases, writer)?;
         self.wake_unless_own(ctx, &agent, &thread.id);
@@ -241,6 +244,28 @@ fn new_thread(
 }
 
 /// Writes a message; a resolved thread opens again.
+/// An agent that answers in its own thread has read it: what it has seen moves to the thread's
+/// last message, so the task shows its answer and not a failed run.
+fn read_up(
+    writer: &mut Writer<'_>,
+    ws: &str,
+    agent: &Agent,
+    thread: &Thread,
+) -> Result<(), CoreError> {
+    let messages = messages_of(writer.tx.as_ref(), ws, &agent.id, &thread.id)?;
+    let Some(last) = messages.last().map(|message| message.id.clone()) else {
+        return Ok(());
+    };
+    if thread.seen.as_ref() == Some(&last) {
+        return Ok(());
+    }
+    let read = Thread {
+        seen: Some(last),
+        ..thread.clone()
+    };
+    writer.update(thread_ref(&read), &to_value(thread), &to_value(&read))
+}
+
 pub(crate) fn write_message(
     writer: &mut Writer<'_>,
     ctx: &Ctx,

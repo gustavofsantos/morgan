@@ -12,7 +12,8 @@ describe('the in-memory Morgan', () => {
 
     const { value: board, change } = await morgan.createBoard('  ', 'taskboard')
     expect(board.title).toBe('Untitled')
-    expect(board.columns.map((column) => column.name)).toEqual(['Maybe', 'Doing', 'Done'])
+    expect(board.statuses.map((status) => status.name)).toEqual(['Backlog', 'Todo', 'In Progress', 'Done', 'Canceled'])
+    expect(board.prefix).toBe('UNT')
     expect(change.author).toEqual({ kind: 'person' })
 
     await morgan.renameBoard(board.id, 'Redesenho do checkout')
@@ -134,7 +135,7 @@ describe('the in-memory Morgan', () => {
     expect(found.notes.map((hit) => hit.boardTitle)).toEqual(['Loja Ação', 'Outro'])
     expect((await morgan.search('frete política')).notes).toHaveLength(1)
     expect((await morgan.search('acao')).boards.map((board) => board.title)).toEqual(['Loja Ação'])
-    expect(await morgan.search('   ')).toEqual({ boards: [], notes: [] })
+    expect(await morgan.search('   ')).toEqual({ boards: [], notes: [], tasks: [] })
   })
 
   it('keeps an agent\'s writes in its work until it gives the token back', async () => {

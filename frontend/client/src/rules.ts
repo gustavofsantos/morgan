@@ -1,4 +1,4 @@
-import type { Author, Column, Layout, NoteColor } from '@morgan/protocol'
+import type { Author, NoteColor } from '@morgan/protocol'
 
 import { MorganError } from './client'
 
@@ -6,12 +6,6 @@ import { MorganError } from './client'
 export function cleanTitle(title: string): string {
   const trimmed = title.trim()
   return trimmed === '' ? 'Untitled' : trimmed
-}
-
-export function boardColumns(layout: Layout): Column[] {
-  if (layout === 'whiteboard') return []
-  return [['maybe', 'Maybe'], ['doing', 'Doing'], ['done', 'Done']]
-    .map(([id, name]) => ({ id, name, color: null, collapsed: false, limit: null }))
 }
 
 export const NOTE_WIDTH = 260

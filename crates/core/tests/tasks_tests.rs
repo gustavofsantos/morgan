@@ -444,3 +444,29 @@ fn tick() -> i64 {
     static NOW: AtomicI64 = AtomicI64::new(1_000);
     NOW.fetch_add(1_000, Ordering::SeqCst)
 }
+
+#[test]
+fn an_agent_that_answers_through_its_mailbox_has_read_the_task() {
+    let (mut core, _events) = core();
+    let tasks = board(&mut core, Layout::Taskboard);
+    let a = agent(&mut core, "Billing", "billing-api");
+    let t = task(&mut core, &tasks, "Refund rules", None);
+    let patch = TaskPatch {
+        assignee: Some(Some(Assignee::Agent { id: a.id.clone() })),
+        ..Default::default()
+    };
+    let thread = core
+        .update_task(&me(), &t.id, patch)
+        .unwrap()
+        .value
+        .thread_id;
+    let answer = morgan_core::Post {
+        agent: a.id.clone(),
+        thread,
+        subject: None,
+        body: "Which countries?".into(),
+    };
+    core.post_message(&morgan_core::Ctx::agent("Billing", "conn-3"), answer)
+        .unwrap();
+    assert_eq!(reread(&mut core, &t.id).run, Some(RunState::NeedsYou));
+}

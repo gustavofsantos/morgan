@@ -1,6 +1,7 @@
 import type {
-  Addendum, Applied, Arrow, Board, BoardContent, ColumnPatch, Command, DiagramOp, DiagramPatch, Diagram, EdgePatch, ErrorCode, Event, Export, Item,
-  Layout, Line, MemberInit, Note, NoteInit, NotePatch, NotationChange, RecentNote, Revert, SearchResults, Settings, Work, Written,
+  Addendum, Applied, Arrow, Board, BoardContent, Command, DiagramOp, DiagramPatch, Diagram, EdgePatch, ErrorCode, Event, Export, Item,
+  Layout, Line, MemberInit, Note, NoteInit, NotePatch, NotationChange, RecentNote, Revert, SearchResults, Settings, StatusCategory, Task,
+  TaskInit, TaskPatch, Work, Written,
 } from '@morgan/protocol'
 
 import { Mailboxes } from './mailboxes'
@@ -103,32 +104,46 @@ export class Morgan {
     return this.run({ cmd: 'createLine', args: { board, from, to } })
   }
 
-  /** Moves a card to `column`, at `index` among its other cards (0 is the top). */
-  moveNote(note: string, column: string, index = 0): Promise<Written<Note>> {
-    return this.run({ cmd: 'moveNote', args: { note, column, index } })
+  /** A new task at the top of its status (the first backlog status when absent). */
+  createTask(board: string, task: TaskInit): Promise<Written<Task>> {
+    return this.run({ cmd: 'createTask', args: { board, task } })
   }
 
-  /** Takes a note off its whiteboard to the top of the kanban's `maybe` column. */
-  sendNote(note: string, board: string): Promise<Written<Note>> {
-    return this.run({ cmd: 'sendNote', args: { note, board } })
+  /** Changes a task; giving it to an agent sends it to the agent's mailbox. */
+  updateTask(task: string, patch: TaskPatch): Promise<Written<Task>> {
+    return this.run({ cmd: 'updateTask', args: { task, patch } })
   }
 
-  /** A new column at `index` among the columns (the end when absent). */
-  addColumn(board: string, name: string, index: number | null = null): Promise<Written<Board>> {
-    return this.run({ cmd: 'addColumn', args: { board, name, index } })
+  /** Moves a task to `status`, at `index` among its other tasks (0 is the top). */
+  moveTask(task: string, status: string, index = 0): Promise<Written<Task>> {
+    return this.run({ cmd: 'moveTask', args: { task, status, index } })
   }
 
-  updateColumn(board: string, column: string, patch: ColumnPatch): Promise<Written<Board>> {
-    return this.run({ cmd: 'updateColumn', args: { board, column, patch } })
+  /** A task on the taskboard `board` from a whiteboard note, which stays where it is. */
+  taskFromNote(note: string, board: string): Promise<Written<Task>> {
+    return this.run({ cmd: 'createTaskFromNote', args: { note, board } })
   }
 
-  moveColumn(board: string, column: string, index: number): Promise<Written<Board>> {
-    return this.run({ cmd: 'moveColumn', args: { board, column, index } })
+  /** A new status of `category`, at `index` among that category's statuses (the end when null). */
+  addStatus(board: string, status: { name: string; category: StatusCategory; index?: number | null }): Promise<Written<Board>> {
+    return this.run({ cmd: 'addStatus', args: { board, name: status.name, category: status.category, index: status.index ?? null } })
   }
 
-  /** Removes a column; its cards go to the bottom of `to` (`maybe` when absent), in one change. */
-  removeColumn(board: string, column: string, to: string | null = null): Promise<Written<Board>> {
-    return this.run({ cmd: 'removeColumn', args: { board, column, to } })
+  renameStatus(board: string, status: string, name: string): Promise<Written<Board>> {
+    return this.run({ cmd: 'renameStatus', args: { board, status, name } })
+  }
+
+  moveStatus(board: string, status: string, index: number): Promise<Written<Board>> {
+    return this.run({ cmd: 'moveStatus', args: { board, status, index } })
+  }
+
+  /** Removes a status; its tasks go to the bottom of `to` (the first backlog status when null). */
+  removeStatus(board: string, status: string, to: string | null = null): Promise<Written<Board>> {
+    return this.run({ cmd: 'removeStatus', args: { board, status, to } })
+  }
+
+  setPrefix(board: string, prefix: string): Promise<Written<Board>> {
+    return this.run({ cmd: 'setPrefix', args: { board, prefix } })
   }
 
   /** Adds a dated addendum to a note; the note's text stays. */
@@ -141,7 +156,7 @@ export class Morgan {
     return this.run({ cmd: 'removeAddendum', args: { addendum } })
   }
 
-  /** Archives a board, a note or a line by address. */
+  /** Archives a board, a note, a task or a line by address. */
   archive(uri: string): Promise<Written<Item>> {
     return this.run({ cmd: 'archive', args: { uri } })
   }
@@ -170,7 +185,7 @@ export class Morgan {
     return this.run({ cmd: 'previews' })
   }
 
-  /** The notes and cards the person wrote last, newest first. */
+  /** The notes the person wrote last, newest first. */
   recents(): Promise<RecentNote[]> {
     return this.run({ cmd: 'recents' })
   }

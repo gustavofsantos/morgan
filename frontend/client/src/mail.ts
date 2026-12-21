@@ -20,13 +20,13 @@ function cleanText(text: string, max: number, message: string): string {
   return trimmed
 }
 
-const cleanBody = (body: string) => cleanText(body, BODY_MAX, `Uma mensagem tem de 1 a ${BODY_MAX} caracteres`)
+export const cleanBody = (body: string) => cleanText(body, BODY_MAX, `Uma mensagem tem de 1 a ${BODY_MAX} caracteres`)
 
-function isAgent(author: Author, agent: Agent): boolean {
+export function isAgent(author: Author, agent: Agent): boolean {
   return author.kind === 'agent' && author.name === agent.name
 }
 
-function messagesOf(store: Store, thread: string): Message[] {
+export function messagesOf(store: Store, thread: string): Message[] {
   return store.all<StoredMessage>('message')
     .filter((message) => message.threadId === thread)
     .toSorted((a, b) => a.createdAt - b.createdAt)
@@ -65,8 +65,8 @@ export function openThread(store: Store, args: { thread: string }, depth = 2): T
 /** Who writes to a mailbox, and what the daemon would do with it. */
 export interface Writing { store: Store; author: Author; wake: Wake }
 
-function newThread(tx: Tx, store: Store, init: { agent: Agent; subject: string; forwardedFrom: string | null }): Thread {
-  const id = crypto.randomUUID()
+export function newThread(tx: Tx, store: Store, init: { agent: Agent; subject: string; forwardedFrom: string | null; id?: string }): Thread {
+  const id = init.id ?? crypto.randomUUID()
   const { agent, subject, forwardedFrom } = init
   const thread: StoredThread = {
     id, address: `morgan://thread/${id}`, agentId: agent.id, subject, forwardedFrom,
@@ -76,7 +76,13 @@ function newThread(tx: Tx, store: Store, init: { agent: Agent; subject: string; 
 }
 
 /** Writes a message; a resolved thread opens again. */
-function writeMessage(tx: Tx, store: Store, written: { author: Author; thread: Thread; body: string }): Message {
+/** An agent that answers in its own thread has read it, so the task shows its answer, not a failed run. */
+function readUp(tx: Tx, store: Store, thread: Thread) {
+  const last = messagesOf(store, thread.id).at(-1)
+  if (last != null && thread.seen !== last.id) tx.update({ kind: 'thread', id: thread.id, board: thread.agentId }, { seen: last.id })
+}
+
+export function writeMessage(tx: Tx, store: Store, written: { author: Author; thread: Thread; body: string }): Message {
   const { author, thread, body } = written
   if (thread.resolvedAt != null) tx.update({ kind: 'thread', id: thread.id, board: thread.agentId }, { resolvedAt: null })
   const id = crypto.randomUUID()
@@ -101,6 +107,7 @@ export function postMessage({ store, author, wake }: Writing, args: PostArgs) {
     thread = threadOf(store, args.thread)
     if (thread.agentId !== agent.id) throw new MorganError('invalid', `A thread ${thread.id} não é da mailbox #${agent.mailbox}`)
   }
+  if (isAgent(author, agent)) readUp(tx, store, thread)
   const value = writeMessage(tx, store, { author, thread, body })
   const change = tx.commit()
   if (!isAgent(author, agent)) wake(agent.id, thread.id)

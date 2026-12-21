@@ -55,15 +55,12 @@ describe('addenda in the in-memory Morgan', () => {
     await expect(morgan.archive(mine.address)).rejects.toBeInstanceOf(MorganError)
   })
 
-  it('hides the addenda of an archived note and sends them with the note', async () => {
+  it('hides the addenda of an archived note, and a task made from the note leaves them', async () => {
     const { client, morgan, board, note } = await shop()
     await morgan.addAddendum(note.id, 'Branch feat/exportar-quadro')
     const tasks = (await morgan.createBoard('Tarefas', 'taskboard')).value
-    const sent = await morgan.sendNote(note.id, tasks.id)
-    let content = await morgan.openBoard(tasks.id)
-    expect(content.notes[0].addenda.map((addendum) => addendum.boardId)).toEqual([tasks.id])
-    await morgan.undo(sent.change.id)
-    content = await morgan.openBoard(board.id)
+    await morgan.taskFromNote(note.id, tasks.id)
+    const content = await morgan.openBoard(board.id)
     expect(content.notes[0].addenda.map((addendum) => addendum.boardId)).toEqual([board.id])
     const archived = await morgan.archive(note.address)
     expect((await morgan.openBoard(board.id)).notes).toEqual([])
