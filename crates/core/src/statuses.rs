@@ -38,13 +38,13 @@ impl Core {
         let name = clean_name(name)?;
         if category == StatusCategory::Canceled {
             return Err(CoreError::invalid(
-                "Um taskboard tem um só status cancelado",
+                "A taskboard has only one canceled status",
             ));
         }
         self.change_board(ctx, id, |board| {
             if board.statuses.len() >= STATUSES_MAX {
                 return Err(CoreError::invalid(format!(
-                    "Um taskboard tem no máximo {STATUSES_MAX} status"
+                    "A taskboard has at most {STATUSES_MAX} statuses"
                 )));
             }
             let status = Status::new(fresh_id(board, &name), name, category);
@@ -107,14 +107,14 @@ impl Core {
             .count();
         if left < 2 {
             return Err(CoreError::invalid(format!(
-                "{} é o único status da sua categoria: dá para renomear, não remover",
+                "{} is the only status in its category: it can be renamed, not removed",
                 removed.name
             )));
         }
         let target = status_of(&old, to)?;
         if target.id == removed.id {
             return Err(CoreError::invalid(
-                "As tarefas vão para outro status, não para o que sai",
+                "Tasks move to another status, not to the one being removed",
             ));
         }
         let tasks = live_tasks(writer.tx.as_ref(), &ctx.workspace, id)?;
@@ -142,7 +142,7 @@ impl Core {
             && prefix.chars().all(|c| c.is_ascii_alphanumeric());
         if !valid {
             return Err(CoreError::invalid(format!(
-                "O prefixo tem de 1 a {PREFIX_MAX} letras ou dígitos"
+                "The prefix has 1 to {PREFIX_MAX} letters or digits"
             )));
         }
         self.change_board(ctx, id, |board| {
@@ -218,9 +218,7 @@ pub(crate) fn status_of<'a>(board: &'a Board, id: Option<&str>) -> Result<&'a St
             .find(|known| known.category == StatusCategory::Backlog)
             .or_else(|| board.statuses.first()),
     };
-    found.ok_or_else(|| {
-        CoreError::invalid(format!("O quadro não tem o status {}", id.unwrap_or("")))
-    })
+    found.ok_or_else(|| CoreError::invalid(format!("The board has no status {}", id.unwrap_or(""))))
 }
 
 /// Where a status of `category` goes in the list: at `index` among that category's statuses.
@@ -260,7 +258,9 @@ fn rehomed(tasks: &[Task], from: &str, to: &Status, at: i64) -> Vec<Task> {
 pub(crate) fn taskboard(writer: &Writer<'_>, ws: &str, id: &str) -> Result<Board, CoreError> {
     let board = live_board(writer.tx.as_ref(), ws, id)?;
     if board.layout != Layout::Taskboard {
-        return Err(CoreError::invalid("Só um taskboard tem status e tarefas"));
+        return Err(CoreError::invalid(
+            "Only a taskboard has statuses and tasks",
+        ));
     }
     Ok(board)
 }
@@ -270,14 +270,14 @@ fn position(board: &Board, status: &str) -> Result<usize, CoreError> {
         .statuses
         .iter()
         .position(|known| known.id == status)
-        .ok_or_else(|| CoreError::invalid(format!("O quadro não tem o status {status}")))
+        .ok_or_else(|| CoreError::invalid(format!("The board has no status {status}")))
 }
 
 fn clean_name(name: &str) -> Result<String, CoreError> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > NAME_MAX {
         return Err(CoreError::invalid(format!(
-            "O nome de um status tem de 1 a {NAME_MAX} caracteres"
+            "A status name has 1 to {NAME_MAX} characters"
         )));
     }
     Ok(name.to_owned())

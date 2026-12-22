@@ -56,42 +56,42 @@ pub fn notation(template: &str) -> Option<Notation> {
 }
 
 const ARCHITECTURE_NODES: [NodeSpec; 5] = [
-    ("pessoa", NoteColor::Yellow, "Quem usa o sistema"),
+    ("person", NoteColor::Yellow, "Who uses the system"),
     (
-        "serviço",
+        "service",
         NoteColor::Blue,
-        "Processo nosso que roda e responde",
+        "A process of ours that runs and answers",
     ),
-    ("banco", NoteColor::Purple, "Onde os dados ficam guardados"),
+    ("database", NoteColor::Purple, "Where the data is kept"),
+    ("queue", NoteColor::Pink, "Messages waiting for a consumer"),
     (
-        "fila",
-        NoteColor::Pink,
-        "Mensagens esperando quem as consuma",
-    ),
-    (
-        "sistema externo",
+        "external system",
         NoteColor::White,
-        "Sistema de outra empresa",
+        "Another company's system",
     ),
 ];
 
 const ARCHITECTURE_EDGES: [EdgeSpec; 6] = [
-    ("usa", Arrow::End, "Pessoa usa uma tela"),
-    ("chama", Arrow::End, "Pede algo e espera resposta"),
-    ("escreve", Arrow::End, "Grava dados"),
-    ("publica", Arrow::End, "Põe mensagem numa fila"),
-    ("consome", Arrow::End, "Lê mensagens de uma fila"),
-    ("lê", Arrow::End, "Busca dados guardados"),
+    ("uses", Arrow::End, "A person uses a screen"),
+    (
+        "calls",
+        Arrow::End,
+        "Asks for something and waits for the answer",
+    ),
+    ("writes", Arrow::End, "Stores data"),
+    ("publishes", Arrow::End, "Puts a message on a queue"),
+    ("consumes", Arrow::End, "Reads messages from a queue"),
+    ("reads", Arrow::End, "Fetches stored data"),
 ];
 
 const FLOW_NODES: [NodeSpec; 3] = [
-    ("etapa", NoteColor::Blue, "Passo do processo"),
-    ("decisão", NoteColor::Orange, "Pergunta com dois caminhos"),
-    ("fim", NoteColor::Green, "Termina o processo"),
+    ("step", NoteColor::Blue, "A step of the process"),
+    ("decision", NoteColor::Orange, "A question with two paths"),
+    ("end", NoteColor::Green, "Ends the process"),
 ];
 
 const FLOW_EDGES: [EdgeSpec; 3] = [
-    ("segue para", Arrow::End, "Passa ao próximo passo"),
-    ("se sim", Arrow::End, "Caminho quando a resposta é sim"),
-    ("se não", Arrow::End, "Caminho quando a resposta é não"),
+    ("goes to", Arrow::End, "Moves to the next step"),
+    ("if yes", Arrow::End, "Path when the answer is yes"),
+    ("if no", Arrow::End, "Path when the answer is no"),
 ];

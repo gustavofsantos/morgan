@@ -185,7 +185,7 @@ pub(crate) fn board_content(
     id: &str,
 ) -> Result<BoardContent, CoreError> {
     let mut board: Board = items::get(tx, ws, RecordKind::Board, id)?
-        .ok_or_else(|| CoreError::not_found(format!("O quadro {id}")))?;
+        .ok_or_else(|| CoreError::not_found(format!("Board {id}")))?;
     board.opened_at = tx
         .opened(ws)?
         .into_iter()
@@ -224,7 +224,7 @@ fn clean_title(title: &str) -> Result<String, CoreError> {
     let title = title.trim();
     if title.chars().count() > TITLE_MAX {
         return Err(CoreError::invalid(format!(
-            "O título passa de {TITLE_MAX} caracteres"
+            "The title is longer than {TITLE_MAX} characters"
         )));
     }
     Ok(if title.is_empty() {

@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::{CoreError, RecordKind, RecordRef};
 
-pub(crate) const ASK: &str = "peça um token do quadro com token_acquire";
+pub(crate) const ASK: &str = "ask for the board's token with token_acquire";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Right {
@@ -58,9 +58,7 @@ impl Right {
             Self::Any => Ok(()),
             Self::Token(grant) => grant.allows(record, value),
             Self::Diagram(grant) if record.kind != RecordKind::Board => grant.allows(record, value),
-            Self::Diagram(_) => Err(CoreError::invalid(
-                "um lote de diagrama não escreve quadros",
-            )),
+            Self::Diagram(_) => Err(CoreError::invalid("a diagram batch does not write boards")),
             Self::Mail
                 if matches!(
                     record.kind,
@@ -70,11 +68,11 @@ impl Right {
                 Ok(())
             }
             Self::Mail => Err(CoreError::invalid(
-                "uma mensagem só escreve threads, mensagens e pedidos",
+                "a message only writes threads, messages and requests",
             )),
             Self::NewBoardOnly if creates && record.kind == RecordKind::Board => Ok(()),
             Self::NewBoardOnly => Err(CoreError::invalid(format!(
-                "escrever num quadro pede um token de escrita: {ASK} e passe o token"
+                "writing on a board needs a write token: {ASK} and pass the token"
             ))),
         }
     }
@@ -84,7 +82,7 @@ impl Grant {
     fn allows(&self, record: RecordRef<'_>, value: &Value) -> Result<(), CoreError> {
         if !self.boards.iter().any(|board| board == record.board) {
             return Err(CoreError::invalid(format!(
-                "este token é do quadro morgan://board/{}; para escrever em outro quadro, {ASK}",
+                "this token is for board morgan://board/{}; to write on another board, {ASK}",
                 self.boards.first().map(String::as_str).unwrap_or_default()
             )));
         }
@@ -101,11 +99,11 @@ impl Grant {
             RecordKind::Comment => Ok(()),
             RecordKind::Agent | RecordKind::Thread | RecordKind::Message | RecordKind::Request => {
                 Err(CoreError::invalid(
-                    "um token de quadro não escreve em mailboxes",
+                    "a board token does not write to mailboxes",
                 ))
             }
             RecordKind::Project => Err(CoreError::invalid(
-                "um token de quadro não escreve em projetos",
+                "a board token does not write to projects",
             )),
         }
     }
@@ -114,8 +112,7 @@ impl Grant {
         match self.shared.get(board) {
             None => Ok(()),
             Some(holder) => Err(CoreError::Locked(format!(
-                "{holder} também está escrevendo neste quadro; o quadro em si muda quando só um \
-                 agente tiver token nele"
+                "{holder} is also writing on this board; the board itself changes when only one agent holds a token on it"
             ))),
         }
     }
@@ -124,8 +121,7 @@ impl Grant {
         match self.taken.get(id) {
             None => Ok(()),
             Some(holder) => Err(CoreError::Locked(format!(
-                "{holder} está escrevendo em morgan://{kind}/{id}; escolha outro item ou tente \
-                 de novo quando terminar",
+                "{holder} is writing on morgan://{kind}/{id}; pick another item or try again when it finishes",
                 kind = kind.as_str()
             ))),
         }

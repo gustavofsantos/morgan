@@ -10,24 +10,20 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             "note_add_addendum",
-            "Acrescenta um adendo datado a uma nota: informação que chegou depois que a nota foi \
-             escrita, como uma branch, um PR ou um resultado. Nunca muda o texto da nota; para isso \
-             use note_update. Texto simples; endereços http(s) viram links. O adendo fica recolhido \
-             até a pessoa abrir e não entra na busca.",
+            "Adds a dated addendum to a note: information that arrived after the note was written, such as a branch, a PR or a result. It never changes the note's text; use note_update for that. Plain text; http(s) addresses become links. The addendum stays collapsed until the person opens it and is not searched.",
             schema(json!({
                 "type": "object",
                 "properties": {
                     "token": token_schema(),
                     "note": {"type": "string", "description": "morgan://note/<id>"},
-                    "text": {"type": "string", "description": "texto simples, até 2000 caracteres"}
+                    "text": {"type": "string", "description": "plain text, up to 2000 characters"}
                 },
                 "required": ["token", "note", "text"]
             })),
         ),
         destructive(Tool::new(
             "note_remove_addendum",
-            "Remove um adendo que você acrescentou. Adendos da pessoa ou de outros agentes são \
-             recusados com not_author. A pessoa pode desfazer no app.",
+            "Removes an addendum you added. Addenda by the person or by other agents are refused with not_author. The person can undo it in the app.",
             schema(json!({
                 "type": "object",
                 "properties": {

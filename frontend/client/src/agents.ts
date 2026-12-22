@@ -36,25 +36,25 @@ export function findAgent(store: Store, key: string): StoredAgent {
   const id = key.replace(/^morgan:\/\/agent\//, '')
   const name = id.replace(/^#+/, '')
   const found = liveAgents(store).find((agent) => agent.id === id || agent.mailbox === name)
-  if (found == null) throw new MorganError('not_found', `A mailbox ${id} não existe`)
+  if (found == null) throw new MorganError('not_found', `Mailbox ${id} does not exist`)
   return found
 }
 
 function personOnly(author: Author): void {
-  if (author.kind !== 'person') throw new MorganError('invalid', 'só a pessoa cria, muda ou remove agentes')
+  if (author.kind !== 'person') throw new MorganError('invalid', 'only the person creates, changes or removes agents')
 }
 
 function cleanName(name: string): string {
   const trimmed = name.trim()
   const count = [...trimmed].length
-  if (count === 0 || count > NAME_MAX) throw new MorganError('invalid', `O nome de um agente tem de 1 a ${NAME_MAX} caracteres`)
+  if (count === 0 || count > NAME_MAX) throw new MorganError('invalid', `An agent's name has 1 to ${NAME_MAX} characters`)
   return trimmed
 }
 
 export function cleanMailbox(name: string): string {
   const trimmed = name.trim().replace(/^#+/, '')
   if (!/^[a-z0-9-]+$/.test(trimmed) || trimmed.length > MAILBOX_MAX) {
-    throw new MorganError('invalid', 'O nome da mailbox usa letras minúsculas, números e hífens')
+    throw new MorganError('invalid', 'A mailbox name uses lowercase letters, numbers and hyphens')
   }
   return trimmed
 }
@@ -66,7 +66,7 @@ function nonEmpty(text: string | null | undefined): string | null {
 
 function uniqueMailbox(store: Store, agent: Agent): void {
   if (liveAgents(store).some((other) => other.id !== agent.id && other.mailbox === agent.mailbox)) {
-    throw new MorganError('invalid', `A mailbox #${agent.mailbox} já existe`)
+    throw new MorganError('invalid', `Mailbox #${agent.mailbox} already exists`)
   }
 }
 

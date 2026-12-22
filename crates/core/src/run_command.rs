@@ -66,7 +66,7 @@ impl Call<'_> {
 pub(crate) fn check(agent: &Agent) -> Result<(), CoreError> {
     let command = render(agent, false)?;
     if command.is_empty() {
-        return Err(CoreError::invalid("O comando do agente está vazio"));
+        return Err(CoreError::invalid("The agent's command is empty"));
     }
     render(agent, true).map(drop)
 }
@@ -81,9 +81,9 @@ fn render(agent: &Agent, session: bool) -> Result<String, CoreError> {
         model => agent.model.is_some(),
         more_repos => more,
     };
-    let rendered = env
-        .render_str(&agent.command, context)
-        .map_err(|error| CoreError::invalid(format!("O comando do agente tem um erro: {error}")))?;
+    let rendered = env.render_str(&agent.command, context).map_err(|error| {
+        CoreError::invalid(format!("The agent's command has an error: {error}"))
+    })?;
     Ok(rendered.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 

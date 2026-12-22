@@ -22,15 +22,15 @@ export function withAddenda(store: Store, note: Omit<Note, 'addenda'>): Note {
 function cleanText(text: string): string {
   const trimmed = text.trim()
   const count = [...trimmed].length
-  if (count === 0 || count > TEXT_MAX) throw new MorganError('invalid', `Um adendo tem de 1 a ${TEXT_MAX} caracteres`)
+  if (count === 0 || count > TEXT_MAX) throw new MorganError('invalid', `An addendum has 1 to ${TEXT_MAX} characters`)
   return trimmed
 }
 
 /** Adds a dated addendum to a live note, by the Rust core's rules. */
 export function addAddendum(store: Store, author: Author, args: { note: string; text: string }) {
   const text = cleanText(args.text)
-  const note = store.live('note', args.note, 'A nota') as Note & Stored
-  store.live('board', note.boardId, 'O quadro')
+  const note = store.live('note', args.note, 'Note') as Note & Stored
+  store.live('board', note.boardId, 'Board')
   const id = crypto.randomUUID()
   const addendum: StoredAddendum = {
     id, address: `morgan://addendum/${id}`, noteId: note.id, boardId: note.boardId, text, author,
@@ -42,15 +42,15 @@ export function addAddendum(store: Store, author: Author, args: { note: string; 
 }
 
 function whose(author: Author): string {
-  return author.kind === 'person' ? 'da pessoa' : `de ${author.name}`
+  return author.kind === 'person' ? "the person's" : `${author.name}'s`
 }
 
 /** Archives an addendum: the person removes any, an agent only the ones it added. */
 export function removeAddendum(store: Store, author: Author, args: { addendum: string }) {
-  const old = store.live('addendum', args.addendum, 'O adendo') as StoredAddendum
+  const old = store.live('addendum', args.addendum, 'Addendum') as StoredAddendum
   const own = old.author.kind === 'agent' && author.kind === 'agent' && old.author.name === author.name
   if (author.kind === 'agent' && !own) {
-    throw new MorganError('not_author', `not_author: este adendo é ${whose(old.author)}; um agente só remove os adendos que acrescentou`)
+    throw new MorganError('not_author', `not_author: this addendum is ${whose(old.author)}; an agent only removes the addenda it added`)
   }
   const tx = store.begin(author)
   const value = tx.update<StoredAddendum>({ kind: 'addendum', id: old.id, board: old.boardId }, { archivedAt: store.now() })

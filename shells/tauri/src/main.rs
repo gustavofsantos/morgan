@@ -27,7 +27,7 @@ async fn request(state: tauri::State<'_, Morgan>, command: Command) -> Result<Va
 /// where. Only a plain file name is taken, so nothing can be written outside that folder.
 #[tauri::command]
 fn save_file(name: String, text: String) -> Result<String, String> {
-    let path = export_path(&name).ok_or("Esse nome de arquivo não serve")?;
+    let path = export_path(&name).ok_or("That file name cannot be used")?;
     std::fs::write(&path, text).map_err(|error| error.to_string())?;
     Ok(path.display().to_string())
 }
@@ -38,7 +38,7 @@ fn save_file(name: String, text: String) -> Result<String, String> {
 fn open_url(url: String) -> Result<(), String> {
     let web = url.starts_with("https://") || url.starts_with("http://");
     if !web || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
-        return Err("Só endereços http(s) abrem no navegador".into());
+        return Err("Only http(s) addresses open in the browser".into());
     }
     let opener = if cfg!(target_os = "macos") {
         "open"
@@ -76,7 +76,7 @@ fn morgan_binary() -> PathBuf {
 
 fn client(app: &tauri::AppHandle) -> Result<Arc<AppClient>, String> {
     let daemon = Daemon {
-        paths: RuntimePaths::current().ok_or("defina HOME ou MORGAN_HOME")?,
+        paths: RuntimePaths::current().ok_or("set HOME or MORGAN_HOME")?,
         program: morgan_binary(),
     };
     let window = app.clone();
@@ -130,5 +130,5 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![request, save_file, open_url])
         .run(tauri::generate_context!())
-        .expect("o Morgan não abriu");
+        .expect("Morgan did not open");
 }

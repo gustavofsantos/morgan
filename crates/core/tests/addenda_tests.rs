@@ -146,7 +146,7 @@ fn an_agent_removes_only_the_addenda_it_added() {
     let theirs = core.add_addendum(&gemini, &id, "do Gemini").unwrap().value;
     let claude = holding(&mut core, &claude(), &wall);
     let own = core.add_addendum(&claude, &id, "do Claude").unwrap().value;
-    for (other, says) in [(&mine, "da pessoa"), (&theirs, "de Gemini")] {
+    for (other, says) in [(&mine, "the person's"), (&theirs, "Gemini's")] {
         match core.remove_addendum(&claude, &other.id) {
             Err(error @ CoreError::NotAuthor(_)) => {
                 assert_eq!(error.body().code, ErrorCode::NotAuthor);

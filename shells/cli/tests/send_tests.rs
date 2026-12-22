@@ -58,7 +58,7 @@ fn the_runner_sends_tickets_by_key_and_a_repeated_tick_posts_nothing() {
     assert_eq!(again["duplicate"], true);
     assert_eq!(again["message"], first["message"]);
     let repeated = morgan(home, &TICKET[..10], Some(TEXT));
-    assert!(String::from_utf8_lossy(&repeated.stdout).starts_with("Já estava em #sup-triage"));
+    assert!(String::from_utf8_lossy(&repeated.stdout).starts_with("Already in #sup-triage"));
 }
 
 #[test]
@@ -84,7 +84,7 @@ fn the_runner_reads_the_thread_of_a_ticket_by_key() {
         None,
     );
     assert_eq!(update.status.code(), Some(0));
-    assert!(String::from_utf8_lossy(&update.stdout).starts_with("Postado em #sup-triage"));
+    assert!(String::from_utf8_lossy(&update.stdout).starts_with("Posted in #sup-triage"));
 
     let args = [
         "thread",
@@ -156,7 +156,7 @@ fn wrong_use_missing_mailboxes_and_a_silent_daemon_have_their_own_exit_codes() {
         None,
     );
     assert_eq!(both.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&both.stderr).contains("--key ou --thread"));
+    assert!(String::from_utf8_lossy(&both.stderr).contains("--key or --thread"));
     let no_body = morgan(home, &["send", "sup-triage", "--key", "a", "--json"], None);
     assert_eq!(line(&no_body)["error"], "invalid");
     let unknown = morgan(home, &["threads", "sup-triage", "--colour", "red"], None);

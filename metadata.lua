@@ -5,7 +5,7 @@
 PLUGIN = {
   name = "morgan",
   version = "0.1.0",
-  description = "Quadros e notas para você e seus agentes",
+  description = "Boards and notes for you and your agents",
   homepage = "https://github.com/gustavofsantos/morgan",
   notes = { "Compila do código: precisa de cargo, e no macOS de node e pnpm." },
 }

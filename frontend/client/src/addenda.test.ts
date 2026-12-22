@@ -41,8 +41,8 @@ describe('addenda in the in-memory Morgan', () => {
     const gemini = await agentAdds(client, 'Gemini', note.id, 'Do Gemini')
     const cursor = await agentAdds(client, 'Cursor', note.id, 'Do Cursor')
     const refuse = (addendum: string) => client.asAgent('Cursor', { cmd: 'removeAddendum', args: { addendum } })
-    await expect(refuse(mine.id)).rejects.toMatchObject({ code: 'not_author', message: expect.stringContaining('da pessoa') })
-    await expect(refuse(gemini.id)).rejects.toMatchObject({ code: 'not_author', message: expect.stringContaining('de Gemini') })
+    await expect(refuse(mine.id)).rejects.toMatchObject({ code: 'not_author', message: expect.stringContaining('the person\'s') })
+    await expect(refuse(gemini.id)).rejects.toMatchObject({ code: 'not_author', message: expect.stringContaining("Gemini's") })
     const removed = await client.asAgent('Cursor', { cmd: 'removeAddendum', args: { addendum: cursor.id } }) as Written<Addendum>
     expect(removed.value.archivedAt).not.toBeNull()
     expect(await morgan.read(cursor.address)).toMatchObject({ kind: 'addendum', archivedAt: removed.value.archivedAt })

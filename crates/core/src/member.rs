@@ -48,11 +48,11 @@ impl Core {
         let old = live_note(writer.tx.as_ref(), &ws, note)?;
         if old.diagram.is_some() {
             return Err(CoreError::invalid(
-                "A nota já é membro de um diagrama; tire-a dele antes",
+                "The note is already a member of a diagram; remove it from there first",
             ));
         }
         if old.board_id != frame.board_id {
-            return Err(CoreError::invalid("A nota está em outro quadro"));
+            return Err(CoreError::invalid("The note is on another board"));
         }
         check_node_type(&frame, node_type)?;
         let members = live_members(writer.tx.as_ref(), &ws, diagram)?;
@@ -83,7 +83,9 @@ impl Core {
         let ws = ctx.workspace.clone();
         let old = live_note(writer.tx.as_ref(), &ws, note)?;
         let Some(diagram) = old.diagram.clone() else {
-            return Err(CoreError::invalid("A nota não é membro de nenhum diagrama"));
+            return Err(CoreError::invalid(
+                "The note is not a member of any diagram",
+            ));
         };
         let frame = live_diagram(writer.tx.as_ref(), &ws, &diagram)?;
         leave(&mut writer, &old, &frame)?;
@@ -163,7 +165,7 @@ fn placement(
         .find(|member| &member.id == near)
         .map(|anchor| (anchor.x, anchor.y))
         .ok_or_else(|| {
-            CoreError::invalid("O membro perto do qual pôr o novo não está neste diagrama")
+            CoreError::invalid("The member to place the new one near is not in this diagram")
         })
 }
 
@@ -180,7 +182,7 @@ pub(crate) fn rect_of(note: &Note) -> Rect {
 pub(crate) fn check_room(members: &[Note]) -> Result<(), CoreError> {
     if members.len() >= MAX_MEMBERS {
         return Err(CoreError::invalid(format!(
-            "O diagrama já tem {MAX_MEMBERS} membros, o máximo; tire um antes de pôr outro"
+            "The diagram already has {MAX_MEMBERS} members, the maximum; remove one before adding another"
         )));
     }
     Ok(())
@@ -197,7 +199,7 @@ pub(crate) fn check_node_type(frame: &Diagram, node_type: &str) -> Result<(), Co
         return Ok(());
     }
     Err(CoreError::invalid(format!(
-        "O diagrama não tem o tipo {node_type}"
+        "The diagram has no type {node_type}"
     )))
 }
 

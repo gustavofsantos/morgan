@@ -10,6 +10,6 @@ test('home screen loads without page errors', async ({ page }) => {
   await page.goto('/')
 
   await expect(page.getByText('Morgan', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: '+ Novo quadro', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'New board', exact: true }).first()).toBeVisible()
   expect(errors).toEqual([])
 })

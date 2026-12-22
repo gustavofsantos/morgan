@@ -38,7 +38,7 @@ fn words(command: &str, value: &Value) -> String {
     let field = |name: &str| value[name].as_str().unwrap_or_default().to_owned();
     match command {
         "send" if value["duplicate"] == json!(true) => format!(
-            "Já estava em {}: {} (mesmo --once)\n",
+            "Already in {}: {} (same --once)\n",
             field("mailbox"),
             field("message")
         ),
@@ -48,11 +48,7 @@ fn words(command: &str, value: &Value) -> String {
             } else {
                 ""
             };
-            format!(
-                "Postado em {}: {}{new}\n",
-                field("mailbox"),
-                field("thread")
-            )
+            format!("Posted in {}: {}{new}\n", field("mailbox"), field("thread"))
         }
         _ => format!(
             "{}\n",

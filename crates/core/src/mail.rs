@@ -81,9 +81,7 @@ impl Core {
     /// new thread, and only once for a given `once`.
     pub fn send_mail(&mut self, ctx: &Ctx, post: Post) -> Result<Sent, CoreError> {
         if post.key.is_some() && post.thread.is_some() {
-            return Err(CoreError::invalid(
-                "Passe a thread ou a chave (key), não as duas",
-            ));
+            return Err(CoreError::invalid("Pass the thread or the key, not both"));
         }
         let tx = self.store.begin()?;
         let ws = ctx.workspace.as_str();
@@ -248,14 +246,14 @@ pub(crate) fn read(tx: &dyn Tx, ws: &str, address: &Address) -> Result<Option<It
 pub(crate) fn thread(tx: &dyn Tx, ws: &str, id: &str) -> Result<Thread, CoreError> {
     let id = id.strip_prefix("morgan://thread/").unwrap_or(id);
     get::<Thread>(tx, ws, RecordKind::Thread, id)?
-        .ok_or_else(|| CoreError::not_found(format!("A thread {id}")))
+        .ok_or_else(|| CoreError::not_found(format!("Thread {id}")))
 }
 
 fn open_thread_of(tx: &dyn Tx, ws: &str, agent: &Agent, id: &str) -> Result<Thread, CoreError> {
     let found = thread(tx, ws, id)?;
     if found.agent_id != agent.id {
         return Err(CoreError::invalid(format!(
-            "A thread {id} não é da mailbox #{}",
+            "Thread {id} does not belong to mailbox #{}",
             agent.mailbox
         )));
     }
@@ -451,7 +449,7 @@ fn clean_subject(subject: &str) -> Result<String, CoreError> {
     let count = subject.chars().count();
     if count == 0 || count > SUBJECT_MAX {
         return Err(CoreError::invalid(format!(
-            "Uma thread nova pede um assunto de 1 a {SUBJECT_MAX} caracteres"
+            "A new thread needs a subject of 1 to {SUBJECT_MAX} characters"
         )));
     }
     Ok(subject.to_owned())
@@ -462,7 +460,7 @@ pub(crate) fn clean_body(body: &str) -> Result<String, CoreError> {
     let count = body.chars().count();
     if count == 0 || count > BODY_MAX {
         return Err(CoreError::invalid(format!(
-            "Uma mensagem tem de 1 a {BODY_MAX} caracteres"
+            "A message has 1 to {BODY_MAX} characters"
         )));
     }
     Ok(body.to_owned())
@@ -470,11 +468,11 @@ pub(crate) fn clean_body(body: &str) -> Result<String, CoreError> {
 
 /// A thread's key: 1 to 200 characters with no spaces, like `jira:SUP-123`.
 fn clean_key(key: &str) -> Result<String, CoreError> {
-    clean_token(key, "A chave (key)")
+    clean_token(key, "The key")
 }
 
 fn clean_once(once: &str) -> Result<String, CoreError> {
-    clean_token(once, "O id de once")
+    clean_token(once, "The once id")
 }
 
 fn clean_token(value: &str, what: &str) -> Result<String, CoreError> {
@@ -482,7 +480,7 @@ fn clean_token(value: &str, what: &str) -> Result<String, CoreError> {
     let count = value.chars().count();
     if count == 0 || count > KEY_MAX || value.chars().any(char::is_whitespace) {
         return Err(CoreError::invalid(format!(
-            "{what} tem de 1 a {KEY_MAX} caracteres, sem espaços"
+            "{what} has 1 to {KEY_MAX} characters, no spaces"
         )));
     }
     Ok(value.to_owned())

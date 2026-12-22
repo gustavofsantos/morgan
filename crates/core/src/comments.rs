@@ -28,7 +28,7 @@ impl Core {
         let mut writer = Writer::new(self.store.begin()?, ctx, right, at, None);
         let found = get::<Task>(writer.tx.as_ref(), &ctx.workspace, RecordKind::Task, task)?
             .filter(|task| task.archived_at.is_none())
-            .ok_or_else(|| CoreError::not_found(format!("A tarefa {task}")))?;
+            .ok_or_else(|| CoreError::not_found(format!("Task {task}")))?;
         live_board(writer.tx.as_ref(), &ctx.workspace, &found.board_id)?;
         let id = crate::new_id();
         let comment = Comment {
@@ -64,7 +64,7 @@ impl Core {
         let old = live_comment(writer.tx.as_ref(), &ctx.workspace, id)?;
         if ctx.author != old.author {
             return Err(CoreError::NotAuthor(format!(
-                "este comentário é {}; só quem escreveu um comentário o muda",
+                "this comment is {}; only its author changes a comment",
                 whose(&old.author)
             )));
         }
@@ -86,7 +86,7 @@ impl Core {
         let old = live_comment(writer.tx.as_ref(), &ctx.workspace, id)?;
         if ctx.author != Author::Person && ctx.author != old.author {
             return Err(CoreError::NotAuthor(format!(
-                "este comentário é {}; um agente só remove os comentários que escreveu",
+                "this comment is {}; an agent only removes the comments it wrote",
                 whose(&old.author)
             )));
         }
@@ -103,7 +103,7 @@ impl Core {
 fn live_comment(tx: &dyn Tx, ws: &str, id: &str) -> Result<Comment, CoreError> {
     get::<Comment>(tx, ws, RecordKind::Comment, id)?
         .filter(|comment| comment.archived_at.is_none())
-        .ok_or_else(|| CoreError::not_found(format!("O comentário {id}")))
+        .ok_or_else(|| CoreError::not_found(format!("Comment {id}")))
 }
 
 fn comment_ref(comment: &Comment) -> RecordRef<'_> {
@@ -116,8 +116,8 @@ fn comment_ref(comment: &Comment) -> RecordRef<'_> {
 
 fn whose(author: &Author) -> String {
     match author {
-        Author::Person => "da pessoa".to_owned(),
-        Author::Agent { name } => format!("de {name}"),
+        Author::Person => "the person's".to_owned(),
+        Author::Agent { name } => format!("{name}'s"),
     }
 }
 
@@ -126,7 +126,7 @@ fn clean_body(body: &str) -> Result<String, CoreError> {
     let count = body.chars().count();
     if count == 0 || count > BODY_MAX {
         return Err(CoreError::invalid(format!(
-            "Um comentário tem de 1 a {BODY_MAX} caracteres"
+            "A comment has 1 to {BODY_MAX} characters"
         )));
     }
     Ok(body.to_owned())

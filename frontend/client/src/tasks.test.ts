@@ -41,7 +41,7 @@ describe('taskboards in the in-memory Morgan', () => {
     expect((await morgan.moveTask(first.id, 'todo')).value.closedAt).toBeNull()
     await morgan.moveTask(first.id, 'todo', 3)
     await expect(morgan.moveTask(first.id, 'nope')).rejects.toBeInstanceOf(MorganError)
-    await expect(morgan.createTask(tasks.id, { title: '  ' })).rejects.toThrow('título')
+    await expect(morgan.createTask(tasks.id, { title: '  ' })).rejects.toThrow('title')
     await expect(morgan.createTask(ideas.id, { title: 'x' })).rejects.toThrow('taskboard')
     await expect(morgan.createNote(tasks.id, { text: 'x', x: 0, y: 0 })).rejects.toThrow('create_task')
     await morgan.archive(first.address)

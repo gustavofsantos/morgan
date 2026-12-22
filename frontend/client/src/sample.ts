@@ -92,13 +92,13 @@ async function returnsFlow(client: MemoryClient, returns: Board): Promise<void> 
   const member = async (text: string, type: string, at: { x: number; y: number }): Promise<Note> => (await run<Written<Note>>(client, {
     cmd: 'createMember', args: { diagram: diagram.id, member: { nodeType: typeOf(type), text, ...at } },
   })).value
-  const first = await member('Pedido de troca recebido', 'etapa', { x: 40, y: 120 })
-  const check = await member('Peça em bom estado?', 'decisão', { x: 300, y: 120 })
-  const swap = await member('Enviar etiqueta de troca', 'etapa', { x: 560, y: 120 })
-  const refund = await member('Reembolsar o cliente', 'etapa', { x: 300, y: 330 })
-  const end = await member('Troca concluída', 'fim', { x: 560, y: 330 })
+  const first = await member('Pedido de troca recebido', 'step', { x: 40, y: 120 })
+  const check = await member('Peça em bom estado?', 'decision', { x: 300, y: 120 })
+  const swap = await member('Enviar etiqueta de troca', 'step', { x: 560, y: 120 })
+  const refund = await member('Reembolsar o cliente', 'step', { x: 300, y: 330 })
+  const end = await member('Troca concluída', 'end', { x: 560, y: 330 })
   const joins: [Note, Note, string][] = [
-    [first, check, 'segue para'], [check, swap, 'se sim'], [check, refund, 'se não'], [swap, end, 'segue para'], [refund, end, 'segue para'],
+    [first, check, 'goes to'], [check, swap, 'if yes'], [check, refund, 'if no'], [swap, end, 'goes to'], [refund, end, 'goes to'],
   ]
   for (const [from, to, edge] of joins) {
     await run(client, { cmd: 'createEdge', args: { diagram: diagram.id, from: from.id, to: to.id, edge_type: edgeOf(edge), arrow: null, label: null } })

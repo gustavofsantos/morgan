@@ -20,8 +20,8 @@ describe('approval requests in memory', () => {
     const [summary] = await morgan.mail.listThreads()
     expect(summary).toMatchObject({ parked: 1, needsYou: true })
     await expect(client.asAgent('Triage agent', { cmd: 'decideRequest', args: { request: request.address, approve: true, hash: request.hash, note: null } }))
-      .rejects.toThrow('Só a pessoa')
-    await expect(morgan.mail.decide({ request: request.address, approve: true, hash: 'sha256:x', note: null })).rejects.toThrow('mudou')
+      .rejects.toThrow('Only the person')
+    await expect(morgan.mail.decide({ request: request.address, approve: true, hash: 'sha256:x', note: null })).rejects.toThrow('changed')
     const { value: approved } = await morgan.mail.decide({ request: request.address, approve: true, hash: request.hash, note: null })
     expect(approved.state).toBe('approved')
     await expect(morgan.mail.decide({ request: request.address, approve: true, hash: request.hash, note: null })).rejects.toThrow('approved')
@@ -33,7 +33,7 @@ describe('approval requests in memory', () => {
     expect(content.messages.at(-1)?.body).toMatch(/rejected the request .*: Ainda não$/)
     const listed = await client.request({ cmd: 'listRequests', args: { state: null, kind: 'jira.*', thread: first.threadId } })
     expect(listed).toHaveLength(2)
-    await expect(park('jira comment')).rejects.toThrow('sem espaços')
+    await expect(park('jira comment')).rejects.toThrow('no spaces')
   })
 
   it('hashes the canonical payload as the Rust core does', () => {

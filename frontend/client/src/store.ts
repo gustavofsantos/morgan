@@ -53,7 +53,7 @@ export class Store {
 
   live(kind: Kind, id: string, what: string): Stored {
     const record = this.get(kind, id)
-    if (record == null || record.archivedAt != null) throw new MorganError('not_found', `${what} ${id} não existe`)
+    if (record == null || record.archivedAt != null) throw new MorganError('not_found', `${what} ${id} does not exist`)
     return record
   }
 
@@ -129,10 +129,10 @@ export class Store {
 
   /** Takes back changes (given oldest first) as one change, newest op first. */
   revert(author: Author, changeIds: string[]): { value: Revert; change: Change } {
-    if (changeIds.length === 0) throw new MorganError('invalid', 'nenhuma mudança para desfazer')
+    if (changeIds.length === 0) throw new MorganError('invalid', 'there is no change to undo')
     const ops = changeIds.flatMap((changeId) => {
       const found = this.changes.get(changeId)
-      if (found == null) throw new MorganError('not_found', `morgan://change/${changeId} não existe`)
+      if (found == null) throw new MorganError('not_found', `morgan://change/${changeId} does not exist`)
       return found.ops
     })
     const tx = this.begin(author, changeIds.at(-1) ?? null)
@@ -220,7 +220,7 @@ export class Tx {
 
   update<T extends Stored>(target: Target, patch: Partial<T>): T {
     const current = this.store.get(target.kind, target.id) as T | undefined
-    if (current == null) throw new MorganError('not_found', `morgan://${target.kind}/${target.id} não existe`)
+    if (current == null) throw new MorganError('not_found', `morgan://${target.kind}/${target.id} does not exist`)
     const next: Stored = { ...current }
     let wrote = false
     for (const [field, value] of Object.entries(patch)) {

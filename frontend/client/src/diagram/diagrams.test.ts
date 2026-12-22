@@ -67,7 +67,7 @@ async function rejection(promise: Promise<unknown>): Promise<MorganError> {
 describe('diagrams in the in-memory client', () => {
   it('T2: a batch read at an old revision is refused and changes nothing', async () => {
     const s = await setup()
-    await member(s, s.type('pessoa'), 'Cliente', 40, 40)
+    await member(s, s.type('person'), 'Cliente', 40, 40)
     const read = await diagramNow(s)
     await call<Written<Diagram>>(s.client, { cmd: 'updateDiagram', args: { diagram: s.diagram.id, patch: { purpose: 'Outro propósito' } } })
     const error = await rejection(s.client.asAgent('Claude Code', {
@@ -80,9 +80,9 @@ describe('diagrams in the in-memory client', () => {
 
   it('T4: undo brings back a member that left and its typed connections', async () => {
     const s = await setup()
-    const cliente = await member(s, s.type('pessoa'), 'Cliente', 40, 40)
-    const api = await member(s, s.type('serviço'), 'API', 300, 40)
-    const { value: edge } = await typed(s, cliente.id, api.id, s.verb('usa'))
+    const cliente = await member(s, s.type('person'), 'Cliente', 40, 40)
+    const api = await member(s, s.type('service'), 'API', 300, 40)
+    const { value: edge } = await typed(s, cliente.id, api.id, s.verb('uses'))
     const { change } = await call<Written<Note>>(s.client, { cmd: 'leaveDiagram', args: { note: cliente.id } })
     expect(edge.edge).toBe('typed')
     await call(s.client, { cmd: 'undo', args: { change: change.id } })
@@ -94,9 +94,9 @@ describe('diagrams in the in-memory client', () => {
 
   it('T5: archiving the diagram gives its members back as loose notes and its connections as common lines', async () => {
     const s = await setup()
-    const cliente = await member(s, s.type('pessoa'), 'Cliente', 40, 40)
-    const api = await member(s, s.type('serviço'), 'API', 300, 40)
-    const { value: edge } = await typed(s, cliente.id, api.id, s.verb('chama'))
+    const cliente = await member(s, s.type('person'), 'Cliente', 40, 40)
+    const api = await member(s, s.type('service'), 'API', 300, 40)
+    const { value: edge } = await typed(s, cliente.id, api.id, s.verb('calls'))
     await call(s.client, { cmd: 'archive', args: { uri: s.diagram.address } })
     const after = await call<Note>(s.client, { cmd: 'read', args: { uri: `morgan://note/${cliente.id}` } })
     expect(after.diagram).toBeNull()
@@ -108,18 +108,18 @@ describe('diagrams in the in-memory client', () => {
 
   it('T6: a type in use is not removed, and the refusal counts its members', async () => {
     const s = await setup()
-    await member(s, s.type('serviço'), 'API', 40, 40)
+    await member(s, s.type('service'), 'API', 40, 40)
     const error = await rejection(s.client.request({
       cmd: 'editNotation',
-      args: { diagram: s.diagram.id, change: { op: 'removeNodeType', node_type: s.type('serviço') } },
+      args: { diagram: s.diagram.id, change: { op: 'removeNodeType', node_type: s.type('service') } },
     }))
-    expect(error.message).toContain('em uso por 1 membros')
+    expect(error.message).toContain('used by 1 members')
     expect((await diagramNow(s)).notation.nodeTypes).toHaveLength(5)
   })
 
   it('T7: a plain line between a member and a loose note is an annotation, not a typed connection', async () => {
     const s = await setup()
-    const cliente = await member(s, s.type('pessoa'), 'Cliente', 40, 40)
+    const cliente = await member(s, s.type('person'), 'Cliente', 40, 40)
     const { value: loose } = await call<Written<Note>>(s.client, {
       cmd: 'createNote', args: { board: s.board.id, note: { text: 'Nota solta', color: 'yellow', x: 700, y: 400 } },
     })
@@ -134,7 +134,7 @@ describe('diagrams in the in-memory client', () => {
     const s = await setup()
     const error = await rejection(s.client.asAgent('Claude Code', {
       cmd: 'editNotation',
-      args: { diagram: s.diagram.id, change: { op: 'addNodeType', name: 'fila', description: '' } },
+      args: { diagram: s.diagram.id, change: { op: 'addNodeType', name: 'queue', description: '' } },
     }))
     expect(error.code).toBe('invalid')
   })
@@ -145,7 +145,7 @@ describe('diagrams in the in-memory client', () => {
       cmd: 'createDiagram',
       args: { board: s.board.id, title: 'Outro', purpose: '', template: 'arquitetura', x: 0, y: 0 },
     })
-    const id = s.type('serviço')
+    const id = s.type('service')
     await call(s.client, {
       cmd: 'editNotation',
       args: { diagram: s.diagram.id, change: { op: 'updateNodeType', node_type: id, name: 'microsserviço' } },
@@ -154,18 +154,18 @@ describe('diagrams in the in-memory client', () => {
     expect(renamed.notation.nodeTypes.find((node) => node.id === id)?.name).toBe('microsserviço')
     // The other diagram has its own copy of the notation, with its own ids, and keeps its names.
     const untouched = await call<Diagram>(s.client, { cmd: 'read', args: { uri: other.value.address } })
-    expect(untouched.notation.nodeTypes.map((node) => node.name)).toContain('serviço')
+    expect(untouched.notation.nodeTypes.map((node) => node.name)).toContain('service')
     expect(untouched.notation.nodeTypes.some((node) => node.id === id)).toBe(false)
   })
 
   it('T10: the same type between the same two members is refused in both directions', async () => {
     const s = await setup()
-    const a = await member(s, s.type('pessoa'), 'Cliente', 40, 40)
-    const b = await member(s, s.type('serviço'), 'API', 300, 40)
-    await typed(s, a.id, b.id, s.verb('usa'))
-    const reverse = await rejection(typed(s, b.id, a.id, s.verb('usa')))
-    expect(reverse.message).toContain('Já há uma conexão “usa”')
-    await expect(typed(s, b.id, a.id, s.verb('chama'))).resolves.toBeDefined()
+    const a = await member(s, s.type('person'), 'Cliente', 40, 40)
+    const b = await member(s, s.type('service'), 'API', 300, 40)
+    await typed(s, a.id, b.id, s.verb('uses'))
+    const reverse = await rejection(typed(s, b.id, a.id, s.verb('uses')))
+    expect(reverse.message).toContain('already a “uses” connection')
+    await expect(typed(s, b.id, a.id, s.verb('calls'))).resolves.toBeDefined()
   })
 
   it('T12: the eighth type repeats the first colour and keeps its name', async () => {
@@ -181,17 +181,17 @@ describe('diagrams in the in-memory client', () => {
 
   it('T13: the 61st member is refused with a message', async () => {
     const s = await setup()
-    for (let at = 0; at < 60; at++) await member(s, s.type('pessoa'), `Pessoa ${at}`, 40, 40)
+    for (let at = 0; at < 60; at++) await member(s, s.type('person'), `Pessoa ${at}`, 40, 40)
     const error = await rejection(s.client.request({
       cmd: 'createMember',
-      args: { diagram: s.diagram.id, member: { nodeType: s.type('pessoa'), text: 'Excedente', x: 40, y: 40 } },
+      args: { diagram: s.diagram.id, member: { nodeType: s.type('person'), text: 'Excedente', x: 40, y: 40 } },
     }))
-    expect(error.message).toContain('60 membros')
+    expect(error.message).toContain('60 members')
   })
 
   it('T15: a batch is one change, and undo takes all of it back', async () => {
     const s = await setup()
-    await member(s, s.type('pessoa'), 'Cliente', 40, 40)
+    await member(s, s.type('person'), 'Cliente', 40, 40)
     const read = await diagramNow(s)
     const { value, change } = await call<{ value: { revision: number; created: { ref: string | null; id: string }[] }; change: Change }>(
       s.client,
@@ -232,7 +232,7 @@ describe('diagrams in the in-memory client', () => {
   it('revisions grow with each change; a member edited in place stays a member', async () => {
     const s = await setup()
     const before = (await diagramNow(s)).revision
-    const cliente = await member(s, s.type('pessoa'), 'Cliente', 40, 40)
+    const cliente = await member(s, s.type('person'), 'Cliente', 40, 40)
     expect((await diagramNow(s)).revision).toBe(before + 1)
     await call(s.client, { cmd: 'updateNote', args: { note: cliente.id, patch: { x: 200, y: 60 } } })
     const moved = await call<Note>(s.client, { cmd: 'read', args: { uri: `morgan://note/${cliente.id}` } })
@@ -242,13 +242,13 @@ describe('diagrams in the in-memory client', () => {
 
   it('refuses a label longer than forty characters', async () => {
     const s = await setup()
-    const a = await member(s, s.type('pessoa'), 'Cliente', 40, 40)
-    const b = await member(s, s.type('serviço'), 'API', 300, 40)
+    const a = await member(s, s.type('person'), 'Cliente', 40, 40)
+    const b = await member(s, s.type('service'), 'API', 300, 40)
     const error = await rejection(s.client.request({
       cmd: 'createEdge',
-      args: { diagram: s.diagram.id, from: a.id, to: b.id, edge_type: s.verb('usa'), arrow: null, label: 'x'.repeat(41) },
+      args: { diagram: s.diagram.id, from: a.id, to: b.id, edge_type: s.verb('uses'), arrow: null, label: 'x'.repeat(41) },
     }))
-    expect(error.message).toContain('40 caracteres')
+    expect(error.message).toContain('40 characters')
   })
 
   it('the notation of a diagram is a copy: a new diagram has new ids', async () => {
@@ -257,6 +257,6 @@ describe('diagrams in the in-memory client', () => {
       cmd: 'createDiagram',
       args: { board: s.board.id, title: 'Outro', purpose: '', template: 'arquitetura', x: 0, y: 0 },
     })
-    expect(second.value.notation.nodeTypes[0]?.id).not.toBe(s.type('pessoa'))
+    expect(second.value.notation.nodeTypes[0]?.id).not.toBe(s.type('person'))
   })
 })

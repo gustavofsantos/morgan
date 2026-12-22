@@ -90,7 +90,7 @@ impl Session {
                 .next_line()
                 .await
                 .map_err(Failure::unavailable)?
-                .ok_or_else(|| Failure::unavailable("o Morgan fechou a conexão"))?;
+                .ok_or_else(|| Failure::unavailable("Morgan closed the connection"))?;
             let Ok(answer) = serde_json::from_str::<Value>(&line) else {
                 continue;
             };
@@ -98,7 +98,7 @@ impl Session {
                 continue;
             }
             if let Some(error) = answer.get("error") {
-                let message = error["message"].as_str().unwrap_or("erro do MCP");
+                let message = error["message"].as_str().unwrap_or("MCP error");
                 return Err(Failure::new("invalid", message));
             }
             return Ok(answer["result"].clone());

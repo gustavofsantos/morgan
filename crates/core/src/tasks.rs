@@ -159,7 +159,7 @@ impl Core {
         drop(tx);
         if from.layout != Layout::Whiteboard {
             return Err(CoreError::invalid(
-                "Uma tarefa nasce de uma nota de whiteboard",
+                "A task is created from a whiteboard note",
             ));
         }
         let (title, description) = split_text(&found.text);
@@ -234,7 +234,7 @@ fn clean_title(title: &str) -> Result<String, CoreError> {
     let title = title.trim();
     if title.is_empty() || title.chars().count() > TITLE_MAX {
         return Err(CoreError::invalid(format!(
-            "O título de uma tarefa tem de 1 a {TITLE_MAX} caracteres"
+            "A task title has 1 to {TITLE_MAX} characters"
         )));
     }
     Ok(title.to_owned())
@@ -243,7 +243,7 @@ fn clean_title(title: &str) -> Result<String, CoreError> {
 fn clean_description(description: &str) -> Result<String, CoreError> {
     if description.chars().count() > DESCRIPTION_MAX {
         return Err(CoreError::invalid(format!(
-            "A descrição passa de {DESCRIPTION_MAX} caracteres"
+            "The description is longer than {DESCRIPTION_MAX} characters"
         )));
     }
     Ok(description.trim_end().to_owned())

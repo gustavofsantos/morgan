@@ -40,7 +40,7 @@ impl Core {
     pub fn revert(&mut self, ctx: &Ctx, changes: &[String]) -> Result<Written<Revert>, CoreError> {
         let newest = changes
             .last()
-            .ok_or_else(|| CoreError::Invalid("nenhuma mudança para desfazer".into()))?;
+            .ok_or_else(|| CoreError::Invalid("there is no change to undo".into()))?;
         let at = self.now();
         let right = self.right(ctx, at)?;
         let mut writer = Writer::new(self.store.begin()?, ctx, right, at, Some(newest.clone()));

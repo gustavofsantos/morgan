@@ -46,7 +46,7 @@ impl Core {
         batch: Vec<DiagramOp>,
     ) -> Result<Written<Applied>, CoreError> {
         if batch.is_empty() {
-            return Err(CoreError::invalid("Um lote não tem operações"));
+            return Err(CoreError::invalid("The batch has no operations"));
         }
         let at = self.now();
         let board = {
@@ -110,7 +110,7 @@ fn stale(frame: &Diagram, revision: i64, index: &Index) -> CoreError {
     CoreError::Refused(Refusal::new(
         "REVISAO_DESATUALIZADA",
         format!(
-            "O diagrama está na revisão {} e o lote veio da {revision}; leia de novo com diagram_read",
+            "The diagram is at revision {} and the batch came from {revision}; read it again with diagram_read",
             frame.revision
         ),
         json!({"revisaoAtual": frame.revision, "alteradosDesde": changed}),
@@ -301,7 +301,7 @@ impl<'a> Batch<'a> {
         let note = live_note(self.writer.tx.as_ref(), &self.ws, &id)?;
         if note.diagram.as_deref() != Some(self.frame.id.as_str()) {
             return Err(CoreError::invalid(format!(
-                "{key} não é um membro deste diagrama"
+                "{key} is not a member of this diagram"
             )));
         }
         Ok(id)
@@ -313,7 +313,7 @@ impl<'a> Batch<'a> {
         let line = live_typed(self.writer.tx.as_ref(), &self.ws, &id)?;
         if line.diagram.as_deref() != Some(self.frame.id.as_str()) {
             return Err(CoreError::invalid(format!(
-                "{key} não é uma conexão deste diagrama"
+                "{key} is not a connection of this diagram"
             )));
         }
         Ok(id)
@@ -325,7 +325,7 @@ impl<'a> Batch<'a> {
         }
         self.index.stable_of(key).map(str::to_owned).ok_or_else(|| {
             CoreError::invalid(format!(
-                "Não há {key} neste diagrama; leia com diagram_read"
+                "There is no {key} in this diagram; read it with diagram_read"
             ))
         })
     }
@@ -350,7 +350,7 @@ impl<'a> Batch<'a> {
                     .enumerate()
                     .map(|(at, node)| json!({"id": type_alias('t', at), "nome": node.name}))
                     .collect();
-                Err(unknown_type("nó", key, valid))
+                Err(unknown_type("node", key, valid))
             }
         }
     }
@@ -375,7 +375,7 @@ impl<'a> Batch<'a> {
                     .enumerate()
                     .map(|(at, edge)| json!({"id": type_alias('c', at), "nome": edge.name}))
                     .collect();
-                Err(unknown_type("conexão", key, valid))
+                Err(unknown_type("connection", key, valid))
             }
         }
     }
@@ -389,7 +389,7 @@ impl<'a> Batch<'a> {
         if let Some(name) = &reference {
             if self.refs.contains_key(name) {
                 return Err(CoreError::invalid(format!(
-                    "O ref {name} já foi usado neste lote"
+                    "The ref {name} was already used in this batch"
                 )));
             }
             self.refs.insert(name.clone(), id.clone());
@@ -436,7 +436,7 @@ impl<'a> Batch<'a> {
 fn unknown_type(what: &str, key: &str, valid: Vec<Value>) -> CoreError {
     CoreError::Refused(Refusal::new(
         "TIPO_INEXISTENTE",
-        format!("Não há o tipo de {what} {key} neste diagrama; o agente não cria tipos"),
+        format!("There is no {what} type {key} in this diagram; agents do not create types"),
         json!({"validos": valid}),
     ))
 }

@@ -164,7 +164,7 @@ describe('mailboxes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Agent settings' }))
     const form = await screen.findByRole('form', { name: 'Agent A settings' })
     fireEvent.click(within(form).getByRole('button', { name: 'Test command' }))
-    expect((await within(form).findByRole('status')).textContent).toContain('Só o daemon roda o comando de um agente')
+    expect((await within(form).findByRole('status')).textContent).toContain('Only the daemon runs an agent\'s command')
     const request = client.request.bind(client)
     client.request = (command) => command.cmd === 'testAgent'
       ? Promise.resolve({ ok: false, millis: 80, shell: '/bin/bash', pathEntries: 3, program: 'claude', found: null, answer: null, session: null, failure: 'The run failed (exit code 127).' })

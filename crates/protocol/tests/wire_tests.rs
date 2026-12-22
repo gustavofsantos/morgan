@@ -81,12 +81,11 @@ fn hello_and_welcome() {
     let text = serde_json::to_string(&hello).unwrap();
     assert!(text.contains(r#""client":"mcp""#));
     let welcome: Welcome =
-        serde_json::from_value(json!({"welcome": "refused", "message": "Atualize o Morgan"}))
-            .unwrap();
+        serde_json::from_value(json!({"welcome": "refused", "message": "Update Morgan"})).unwrap();
     assert_eq!(
         welcome,
         Welcome::Refused {
-            message: "Atualize o Morgan".into()
+            message: "Update Morgan".into()
         }
     );
     let patch: NotePatch = serde_json::from_value(json!({"text": "oi"})).unwrap();

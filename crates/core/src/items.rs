@@ -47,13 +47,13 @@ pub(crate) fn stored_board(board: &Board) -> Value {
 pub(crate) fn live_board(tx: &dyn Tx, ws: &str, id: &str) -> Result<Board, CoreError> {
     get::<Board>(tx, ws, RecordKind::Board, id)?
         .filter(|board| board.archived_at.is_none())
-        .ok_or_else(|| CoreError::not_found(format!("O quadro {id}")))
+        .ok_or_else(|| CoreError::not_found(format!("Board {id}")))
 }
 
 pub(crate) fn live_note(tx: &dyn Tx, ws: &str, id: &str) -> Result<Note, CoreError> {
     get::<Note>(tx, ws, RecordKind::Note, id)?
         .filter(|note| note.archived_at.is_none())
-        .ok_or_else(|| CoreError::not_found(format!("A nota {id}")))
+        .ok_or_else(|| CoreError::not_found(format!("Note {id}")))
 }
 
 pub(crate) fn live_notes(tx: &dyn Tx, ws: &str, board: &str) -> Result<Vec<Note>, CoreError> {
@@ -67,7 +67,7 @@ pub(crate) fn live_notes(tx: &dyn Tx, ws: &str, board: &str) -> Result<Vec<Note>
 pub(crate) fn live_task(tx: &dyn Tx, ws: &str, id: &str) -> Result<Task, CoreError> {
     get::<Task>(tx, ws, RecordKind::Task, id)?
         .filter(|task| task.archived_at.is_none())
-        .ok_or_else(|| CoreError::not_found(format!("A tarefa {id}")))
+        .ok_or_else(|| CoreError::not_found(format!("Task {id}")))
 }
 
 /// A board's tasks, archived ones included, oldest first.
@@ -95,7 +95,7 @@ pub(crate) fn live_lines(tx: &dyn Tx, ws: &str, board: &str) -> Result<Vec<Line>
 pub(crate) fn live_diagram(tx: &dyn Tx, ws: &str, id: &str) -> Result<Diagram, CoreError> {
     get::<Diagram>(tx, ws, RecordKind::Diagram, id)?
         .filter(|diagram| diagram.archived_at.is_none())
-        .ok_or_else(|| CoreError::not_found(format!("O diagrama {id}")))
+        .ok_or_else(|| CoreError::not_found(format!("Diagram {id}")))
 }
 
 /// The live members of a diagram, oldest first.

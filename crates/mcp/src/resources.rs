@@ -15,7 +15,7 @@ pub fn list(core: &mut Core, ctx: &Ctx) -> Result<Vec<Resource>, ToolError> {
         .into_iter()
         .map(|board| {
             Resource::new(board.address, board.title)
-                .with_description("Um quadro do Morgan, com as notas e as linhas.")
+                .with_description("A Morgan board, with its notes and lines.")
                 .with_mime_type(JSON)
         })
         .collect())
@@ -24,10 +24,10 @@ pub fn list(core: &mut Core, ctx: &Ctx) -> Result<Vec<Resource>, ToolError> {
 pub fn templates() -> Vec<ResourceTemplate> {
     vec![
         ResourceTemplate::new("morgan://board/{id}", "Quadro")
-            .with_description("Um quadro, com as notas e as linhas.")
+            .with_description("A board, with its notes and lines.")
             .with_mime_type(JSON),
         ResourceTemplate::new("morgan://note/{id}", "Nota")
-            .with_description("Uma nota.")
+            .with_description("A note.")
             .with_mime_type(JSON),
     ]
 }

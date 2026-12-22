@@ -15,7 +15,7 @@ describe('statuses in the in-memory Morgan', () => {
     const renamed = (await morgan.renameStatus(board.id, 'in-progress', 'Doing')).value
     expect(renamed.statuses.find((status) => status.id === 'in-progress')?.name).toBe('Doing')
     await expect(morgan.addStatus(board.id, { name: 'Dropped', category: 'canceled' })).rejects.toBeInstanceOf(MorganError)
-    await expect(morgan.addStatus(board.id, { name: ' ', category: 'started' })).rejects.toThrow('nome')
+    await expect(morgan.addStatus(board.id, { name: ' ', category: 'started' })).rejects.toThrow('name')
     await expect(morgan.renameStatus(board.id, 'nope', 'x')).rejects.toBeInstanceOf(MorganError)
   })
 
@@ -25,7 +25,7 @@ describe('statuses in the in-memory Morgan', () => {
     await morgan.addStatus(board.id, { name: 'In Review', category: 'started' })
     await morgan.createTask(board.id, { title: 'One', status: 'in-review' })
     await morgan.createTask(board.id, { title: 'Two', status: 'in-review' })
-    await expect(morgan.removeStatus(board.id, 'todo')).rejects.toThrow('único')
+    await expect(morgan.removeStatus(board.id, 'todo')).rejects.toThrow('only status')
     await expect(morgan.removeStatus(board.id, 'in-review', 'in-review')).rejects.toBeInstanceOf(MorganError)
     const removed = await morgan.removeStatus(board.id, 'in-review', 'done')
     const content = await morgan.openBoard(board.id)

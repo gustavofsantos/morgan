@@ -10,26 +10,26 @@ use morgan_client::Daemon;
 use morgan_protocol::ClientKind;
 use morgan_protocol::paths::RuntimePaths;
 
-const HELP: &str = "morgan — quadros de notas para você e seus agentes
+const HELP: &str = "morgan — boards of notes for you and your agents
 
-Uso:
-  morgan mcp       servidor MCP no stdio (ex.: claude mcp add morgan -- morgan mcp)
-  morgan daemon    o processo dono do banco; os clientes o iniciam sozinhos
+Usage:
+  morgan mcp       MCP server on stdio (e.g. claude mcp add morgan -- morgan mcp)
+  morgan daemon    the process that owns the database; clients start it themselves
   morgan --version
 
-Para programas (as mesmas ferramentas do MCP; --json responde numa linha de JSON):
-  morgan send <mailbox> [--key <chave> | --thread <endereço>] [--subject <texto>]
-              (--body <texto> | --body-file <arquivo|->) [--once <id>] [--from <nome>]
+For programs (the same tools as MCP; --json answers in one line of JSON):
+  morgan send <mailbox> [--key <key> | --thread <address>] [--subject <text>]
+              (--body <text> | --body-file <file|->) [--once <id>] [--from <name>]
   morgan mailboxes
-  morgan threads <mailbox> [--needs-you] [--key <chave>]
-  morgan thread <endereço> | --key <chave> --mailbox <mailbox>
-  morgan request park --thread <endereço> --kind <tipo> --target <alvo> [--summary <texto>]
-                      (--payload <json> | --payload-file <arquivo|->) [--ttl 24h]
-  morgan request list [--state approved] [--kind 'jira.*'] [--thread <endereço>]
-  morgan request claim <pedido> [--runner <nome>] [--lease 5m]
-  morgan request done <pedido> --result <texto>  |  morgan request fail <pedido> --error <texto>
+  morgan threads <mailbox> [--needs-you] [--key <key>]
+  morgan thread <address> | --key <key> --mailbox <mailbox>
+  morgan request park --thread <address> --kind <kind> --target <target> [--summary <text>]
+                      (--payload <json> | --payload-file <file|->) [--ttl 24h]
+  morgan request list [--state approved] [--kind 'jira.*'] [--thread <address>]
+  morgan request claim <request> [--runner <name>] [--lease 5m]
+  morgan request done <request> --result <text>  |  morgan request fail <request> --error <text>
 
-Saída: 0 feito, 2 uso errado, 3 não existe, 4 o Morgan não respondeu, 5 hash diferente do aprovado.
+Exit: 0 done, 2 wrong usage, 3 does not exist, 4 Morgan did not answer, 5 hash differs from the approved one.
 ";
 
 fn main() -> ExitCode {
@@ -47,7 +47,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         other => {
-            eprint!("Comando desconhecido: {other}\n\n{HELP}");
+            eprint!("Unknown command: {other}\n\n{HELP}");
             ExitCode::from(2)
         }
     }
@@ -60,7 +60,7 @@ fn for_programs(name: &str) -> ExitCode {
         .enable_all()
         .build()
     else {
-        eprintln!("morgan: não consegui iniciar");
+        eprintln!("morgan: could not start");
         return ExitCode::FAILURE;
     };
     let printed = runtime.block_on(async {
@@ -128,7 +128,7 @@ fn runtime(work: impl Future<Output = Result<(), String>>) -> ExitCode {
 }
 
 fn paths() -> Result<RuntimePaths, String> {
-    RuntimePaths::current().ok_or_else(|| "defina HOME ou MORGAN_HOME".to_owned())
+    RuntimePaths::current().ok_or_else(|| "set HOME or MORGAN_HOME".to_owned())
 }
 
 async fn daemon() -> Result<(), String> {

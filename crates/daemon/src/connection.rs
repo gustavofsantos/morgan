@@ -26,7 +26,7 @@ pub(crate) async fn handle(stream: UnixStream, shared: Arc<Shared>) -> io::Resul
     let mut line = String::new();
     tokio::time::timeout(HELLO_DEADLINE, read.read_line(&mut line))
         .await
-        .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "sem hello"))??;
+        .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "no hello"))??;
     let hello: Hello = serde_json::from_str(&line)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
     let welcome = welcome(&hello);
@@ -59,7 +59,7 @@ fn welcome(hello: &Hello) -> Welcome {
         }
     } else if hello.protocol < PROTOCOL_VERSION {
         Welcome::Refused {
-            message: "Atualize o Morgan".into(),
+            message: "Update Morgan".into(),
         }
     } else {
         Welcome::Ok {
@@ -129,7 +129,7 @@ fn parse(line: &str) -> Result<Request, ServerMessage> {
 
 fn answer(request: Request, shared: &Shared) -> ServerMessage {
     let Ok(mut core) = shared.core.lock() else {
-        return failure(request.id, ErrorCode::Internal, "o Morgan travou".into());
+        return failure(request.id, ErrorCode::Internal, "Morgan crashed".into());
     };
     match core.execute(&Ctx::person(), request.command) {
         Ok(value) => ServerMessage::Reply {

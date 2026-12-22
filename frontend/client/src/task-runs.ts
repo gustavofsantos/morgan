@@ -35,7 +35,7 @@ export function dispatch(writing: { store: Store; author: Task['author']; wake: 
   const { store, author, wake } = writing
   const assignee = task.assignee
   if (assignee?.kind !== 'agent' || task.threadId == null || sameAgent(old, assignee)) return
-  const agent = store.live('agent', assignee.id, 'O agente') as Agent & { archivedAt: null }
+  const agent = store.live('agent', assignee.id, 'Agent') as Agent & { archivedAt: null }
   const board = store.get('board', task.boardId) as StoredBoard
   const tx = store.begin(author)
   const subject = `${keyOf(board, task)} ${task.title}`.slice(0, 200)

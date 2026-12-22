@@ -39,7 +39,7 @@ check: $(DEPS) ## Everything CI checks: format, lints, types, tests and coverage
 	pnpm coverage
 
 version: ## Set the version in Cargo.toml, every package.json and Cargo.lock: make version V=0.3.0
-	@echo "$(V)" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$$' || { echo "versão inválida: '$(V)' (use make version V=x.y.z)"; exit 1; }
+	@echo "$(V)" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$$' || { echo "invalid version: '$(V)' (use make version V=x.y.z)"; exit 1; }
 	V="$(V)" perl -0pi -e 's/(\[workspace\.package\]\nversion = ")[^"]*"/$$1$$ENV{V}"/' Cargo.toml
 	for f in package.json frontend/*/package.json shells/tauri/package.json; do \
 	  V="$(V)" perl -0pi -e 's/"version": "[^"]*"/"version": "$$ENV{V}"/' "$$f" || exit 1; \
@@ -79,13 +79,13 @@ app-install: $(DEPS) sidecar ## Build Morgan and install it on this computer
 	  cp -R target/release/bundle/macos/Morgan.app /Applications/; \
 	  bin=/opt/homebrew/bin; [ -w "$$bin" ] || bin="$$HOME/.local/bin"; \
 	  mkdir -p "$$bin" && ln -sf /Applications/Morgan.app/Contents/MacOS/morgan "$$bin/morgan"; \
-	  echo "Morgan instalado em /Applications; o comando morgan está em $$bin/morgan"; \
+	  echo "Morgan installed in /Applications; the morgan command is at $$bin/morgan"; \
 	else \
 	  if command -v rpm >/dev/null && ! command -v dpkg >/dev/null; then kind=rpm; else kind=deb; fi; \
 	  pnpm --filter @morgan/shell-tauri tauri build --bundles "$$kind"; \
 	  package=$$(ls -t target/release/bundle/"$$kind"/*."$$kind" | head -1); \
 	  if [ "$$kind" = deb ]; then cmd="apt install"; else cmd="dnf install"; fi; \
-	  echo "Para instalar: sudo $$cmd ./$$package"; \
+	  echo "To install: sudo $$cmd ./$$package"; \
 	fi
 
 app-test-build: $(DEPS) ## Build the app the scenarios run against: debug, with its frontend inside, no installers

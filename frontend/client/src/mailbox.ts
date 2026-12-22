@@ -27,6 +27,6 @@ export function mailboxHandlers(of: () => Store, wake: Wake): { [C in MailComman
     decideRequest: (author, args) => decideRequest({ store: of(), author, wake }, args),
     listRequests: (_author, args) => listRequests(of(), args),
     // As in the Rust core: only the daemon has a shell to run an agent's command in.
-    testAgent: () => { throw new MorganError('invalid', 'Só o daemon roda o comando de um agente') },
+    testAgent: () => { throw new MorganError('invalid', "Only the daemon runs an agent's command") },
   }
 }

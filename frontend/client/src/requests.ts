@@ -14,7 +14,7 @@ interface ParkArgs { thread: string; kind: string; target: string; summary: stri
 
 function word(value: string, what: string, max: number): string {
   const trimmed = value.trim()
-  if (trimmed === '' || [...trimmed].length > max || /\s/.test(trimmed)) throw new MorganError('invalid', `${what} tem de 1 a ${max} caracteres, sem espaços`)
+  if (trimmed === '' || [...trimmed].length > max || /\s/.test(trimmed)) throw new MorganError('invalid', `${what} has 1 to ${max} characters, no spaces`)
   return trimmed
 }
 
@@ -22,7 +22,7 @@ const bare = (id: string, kind: string) => id.replace(`morgan://${kind}/`, '')
 
 function threadOf(store: Store, id: string): Thread & Stored {
   const found = store.get('thread', bare(id, 'thread'))
-  if (found == null) throw new MorganError('not_found', `A thread ${id} não existe`)
+  if (found == null) throw new MorganError('not_found', `Thread ${id} does not exist`)
   return found as Thread & Stored
 }
 
@@ -31,9 +31,9 @@ const target = (request: ApprovalRequest) => ({ kind: 'request' as const, id: re
 /** Parks the exact payload of a write outside Morgan, as the Rust core does. */
 export function parkRequest(store: Store, author: Author, args: ParkArgs) {
   const thread = threadOf(store, args.thread)
-  const kind = word(args.kind, 'O tipo (kind)', 80)
-  const on = word(args.target, 'O alvo (target)', 200)
-  if (args.payload == null) throw new MorganError('invalid', 'O payload é um JSON de até 64 KB')
+  const kind = word(args.kind, 'The kind', 80)
+  const on = word(args.target, 'The target', 200)
+  if (args.payload == null) throw new MorganError('invalid', 'The payload is JSON of up to 64 KB')
   const id = crypto.randomUUID()
   const at = store.now()
   const request: StoredRequest = {
@@ -49,11 +49,11 @@ export function parkRequest(store: Store, author: Author, args: ParkArgs) {
 
 /** The person approves the payload they saw, or rejects it; a rejection tells the thread and wakes the agent. */
 export function decideRequest({ store, author, wake }: Writing, args: { request: string; approve: boolean; hash: string; note: string | null }) {
-  if (author.kind !== 'person') throw new MorganError('invalid', 'Só a pessoa aprova ou rejeita um pedido')
+  if (author.kind !== 'person') throw new MorganError('invalid', 'Only the person approves or rejects a request')
   const old = store.get('request', bare(args.request, 'request')) as StoredRequest | undefined
-  if (old == null) throw new MorganError('not_found', `O pedido ${args.request} não existe`)
-  if (old.state !== 'parked') throw new MorganError('invalid', `O pedido ${old.address} está ${old.state}`)
-  if (old.hash !== args.hash) throw new MorganError('invalid', 'O pedido mudou desde que você o viu: confira o payload de novo')
+  if (old == null) throw new MorganError('not_found', `Request ${args.request} does not exist`)
+  if (old.state !== 'parked') throw new MorganError('invalid', `Request ${old.address} is ${old.state}`)
+  if (old.hash !== args.hash) throw new MorganError('invalid', 'The request changed since you saw it: check the payload again')
   const at = store.now()
   const note = args.note?.trim() || null
   const tx = store.begin(author)

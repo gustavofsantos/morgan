@@ -30,7 +30,7 @@ pub fn list(core: &mut Core, ctx: &Ctx, arguments: &JsonObject) -> Result<Value,
             },
         )?;
         let content: BoardContent = serde_json::from_value(strip_kind(item))
-            .map_err(|error| ToolError::Failed(format!("quadro ilegível: {error}")))?;
+            .map_err(|error| ToolError::Failed(format!("unreadable board: {error}")))?;
         for task in &content.tasks {
             let status = content.board.statuses.iter().find(|s| s.id == task.status);
             if filter.keeps(task, status) {

@@ -22,12 +22,12 @@ export function liveTasks(store: Store, board: string): StoredTask[] {
 
 function cleanTitle(title: string): string {
   const trimmed = title.trim()
-  if (trimmed === '' || [...trimmed].length > TITLE_MAX) throw new MorganError('invalid', `O título de uma tarefa tem de 1 a ${TITLE_MAX} caracteres`)
+  if (trimmed === '' || [...trimmed].length > TITLE_MAX) throw new MorganError('invalid', `A task title has 1 to ${TITLE_MAX} characters`)
   return trimmed
 }
 
 function cleanDescription(text: string): string {
-  if ([...text].length > DESCRIPTION_MAX) throw new MorganError('invalid', `A descrição passa de ${DESCRIPTION_MAX} caracteres`)
+  if ([...text].length > DESCRIPTION_MAX) throw new MorganError('invalid', `The description is longer than ${DESCRIPTION_MAX} characters`)
   return text.trimEnd()
 }
 
@@ -39,7 +39,7 @@ function slot(tasks: StoredTask[], where: { status: string; moving?: string; ind
 }
 
 function checkAgent(store: Store, assignee: Assignee | null | undefined): void {
-  if (assignee?.kind === 'agent') store.live('agent', assignee.id, 'O agente')
+  if (assignee?.kind === 'agent') store.live('agent', assignee.id, 'Agent')
 }
 
 export function createTask(writing: TaskWriting, args: { board: string; task: TaskInit }, fromNote: string | null = null) {
@@ -69,7 +69,7 @@ export function createTask(writing: TaskWriting, args: { board: string; task: Ta
 
 export function updateTask(writing: TaskWriting, args: { task: string; patch: TaskPatch }) {
   const { store, author } = writing
-  const old = store.live('task', args.task, 'A tarefa') as StoredTask
+  const old = store.live('task', args.task, 'Task') as StoredTask
   const { patch } = args
   if (patch.assignee !== undefined) checkAgent(store, patch.assignee)
   const next: StoredTask = {
@@ -90,7 +90,7 @@ export function updateTask(writing: TaskWriting, args: { task: string; patch: Ta
 }
 
 export function moveTask(store: Store, author: Author, args: { task: string; status: string; index?: number | null }) {
-  const old = store.live('task', args.task, 'A tarefa') as StoredTask
+  const old = store.live('task', args.task, 'Task') as StoredTask
   const board = taskboard(store, old.boardId)
   const status = statusOf(board, args.status)
   const order = slot(liveTasks(store, board.id), { status: status.id, moving: old.id, index: args.index ?? 0 })
@@ -110,9 +110,9 @@ export function splitText(text: string): { title: string; description: string } 
 }
 
 export function taskFromNote(writing: TaskWriting, args: { note: string; board: string }) {
-  const note = writing.store.live('note', args.note, 'A nota') as Note & { archivedAt: number | null }
-  const from = writing.store.live('board', note.boardId, 'O quadro') as StoredBoard
-  if (from.layout !== 'whiteboard') throw new MorganError('invalid', 'Uma tarefa nasce de uma nota de whiteboard')
+  const note = writing.store.live('note', args.note, 'Note') as Note & { archivedAt: number | null }
+  const from = writing.store.live('board', note.boardId, 'Board') as StoredBoard
+  if (from.layout !== 'whiteboard') throw new MorganError('invalid', 'A task is created from a whiteboard note')
   return createTask(writing, { board: args.board, task: splitText(note.text) }, note.id)
 }
 

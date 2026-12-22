@@ -4,7 +4,7 @@ use crate::{Refusal, StoreError};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum CoreError {
-    #[error("{0} não existe")]
+    #[error("{0} does not exist")]
     NotFound(String),
     #[error("{0}")]
     Invalid(String),
@@ -17,7 +17,7 @@ pub enum CoreError {
     /// An agent tried to remove an addendum someone else added.
     #[error("not_author: {0}")]
     NotAuthor(String),
-    #[error("o armazenamento falhou: {0}")]
+    #[error("storage failed: {0}")]
     Store(#[from] StoreError),
 }
 

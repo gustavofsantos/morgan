@@ -11,14 +11,7 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             "token_acquire",
-            "Pede um token de escrita de um quadro. Toda ferramenta que muda o quadro, suas notas \
-             ou linhas pede esse token. Vários agentes trabalham no mesmo quadro ao mesmo tempo: o \
-             token segura notas, não o quadro. Ele segura as notas pedidas em notes, as que você \
-             cria e as que você muda; enquanto estiver ativo, nenhum outro agente escreve nelas nem \
-             em linhas ligadas a elas. Se outro agente segura uma nota pedida, nada é segurado e o \
-             pedido é recusado. Pedir de novo o token do mesmo quadro devolve o mesmo token, \
-             segurando também as novas notes. O token vence depois de 10 minutos sem uso; cada \
-             escrita renova o prazo. Devolva o token com token_release quando terminar o trabalho.",
+            "Asks for a board's write token. Every tool that changes the board, its notes or lines needs this token. Several agents work on the same board at once: the token holds notes, not the board. It holds the notes asked for in notes, the ones you create and the ones you change; while it is active, no other agent writes on them or on lines attached to them. If another agent holds a requested note, nothing is held and the request is refused. Asking again for the same board's token returns the same token, also holding the new notes. The token expires after 10 minutes without use; each write renews it. Give the token back with token_release when the work is done.",
             schema(json!({
                 "type": "object",
                 "properties": {
@@ -26,7 +19,7 @@ pub fn tools() -> Vec<Tool> {
                     "notes": {
                         "type": "array",
                         "items": {"type": "string"},
-                        "description": "notas do quadro a segurar já, morgan://note/<id>"
+                        "description": "notes of the board to hold now, morgan://note/<id>"
                     }
                 },
                 "required": ["board"]
@@ -34,7 +27,7 @@ pub fn tools() -> Vec<Tool> {
         ),
         Tool::new(
             "token_release",
-            "Devolve um token de escrita ao terminar o trabalho, liberando as notas que ele segurava.",
+            "Gives a write token back when the work is done, freeing the notes it held.",
             schema(json!({
                 "type": "object",
                 "properties": {"token": {"type": "string"}},
@@ -68,7 +61,7 @@ fn acquire(core: &mut Core, ctx: &Ctx, arguments: &JsonObject) -> Result<Value, 
             .collect::<Result<_, _>>()?,
         Some(_) => {
             return Err(ToolError::Failed(
-                "`notes` é uma lista de endereços de notas".into(),
+                "`notes` is a list of note addresses".into(),
             ));
         }
     };

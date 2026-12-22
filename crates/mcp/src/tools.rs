@@ -61,11 +61,7 @@ fn reading() -> Vec<Tool> {
     vec![
         read_only(Tool::new(
             "read",
-            "Lê um item pelo endereço morgan://<tipo>/<id>: um quadro (um whiteboard com notas e \
-             linhas, ou um taskboard com seus status e tarefas), uma nota (com seus adendos, do mais \
-             antigo para o mais novo), uma tarefa (com sua chave, como SUM-14, e onde o agente \
-             dela está), uma linha, um adendo, uma mudança, um agente ou uma thread de mailbox (com \
-             suas mensagens).",
+            "Reads an item by its address morgan://<kind>/<id>: a board (a whiteboard with notes and lines, or a taskboard with its statuses and tasks), a note (with its addenda, oldest first), a task (with its key, such as SUM-14, and where its agent stands), a line, an addendum, a change, an agent or a mailbox thread (with its messages).",
             schema(json!({
                 "type": "object",
                 "properties": {"uri": {"type": "string", "description": "morgan://board/<id>, morgan://note/<id>, morgan://task/<id>, …"}},
@@ -74,13 +70,12 @@ fn reading() -> Vec<Tool> {
         )),
         read_only(Tool::new(
             "boards_list",
-            "Lista os quadros, os usados mais recentemente primeiro.",
+            "Lists the boards, most recently used first.",
             schema(json!({"type": "object", "properties": {}})),
         )),
         read_only(Tool::new(
             "search",
-            "Busca quadros pelo título, notas pelo texto e tarefas pela chave, título e descrição. Acha o que tem todas as palavras, sem \
-             ligar para maiúsculas e acentos. Com board, as notas desse quadro vêm primeiro.",
+            "Searches boards by title, notes by text and tasks by key, title and description. Finds what has all the words, ignoring case and accents. With board, that board's notes come first.",
             schema(json!({
                 "type": "object",
                 "properties": {
@@ -95,7 +90,7 @@ fn reading() -> Vec<Tool> {
 
 /// The `token` argument of every tool that writes to a board.
 pub(crate) fn token_schema() -> Value {
-    json!({"type": "string", "description": "o token de escrita do quadro, de token_acquire"})
+    json!({"type": "string", "description": "the board's write token, from token_acquire"})
 }
 
 fn writing() -> Vec<Tool> {
@@ -113,8 +108,7 @@ fn board_writing() -> Vec<Tool> {
     vec![
         Tool::new(
             "boards_create",
-            "Cria um quadro. layout é whiteboard (notas livres, o padrão) ou taskboard (tarefas em \
-             status, como no Linear).",
+            "Creates a board. layout is whiteboard (free notes, the default) or taskboard (tasks in statuses, as in Linear).",
             schema(json!({
                 "type": "object",
                 "properties": {
@@ -126,9 +120,7 @@ fn board_writing() -> Vec<Tool> {
         ),
         Tool::new(
             "note_create",
-            "Cria uma nota num quadro. O texto é Markdown, com blocos ```mermaid e ```math; a \
-             primeira linha funciona como título. Sem x e y, a nota vai para baixo das outras. A nota aparece em azul até a \
-             pessoa editar. Notas ficam só em whiteboards; num taskboard, use task_create.",
+            "Creates a note on a board. The text is Markdown, with ```mermaid and ```math blocks; the first line works as the title. Without x and y, the note goes below the others. The note shows in blue until the person edits it. Notes live only on whiteboards; on a taskboard, use task_create.",
             schema(json!({
                 "type": "object",
                 "properties": {
@@ -144,7 +136,7 @@ fn board_writing() -> Vec<Tool> {
         ),
         Tool::new(
             "note_update",
-            "Muda uma nota: texto, cor, posição ou tamanho. O que não for passado fica como está. Não mexe nos adendos.",
+            "Changes a note: text, color, position or size. Whatever is not passed stays as it is. Addenda are not touched.",
             schema(json!({
                 "type": "object",
                 "properties": {
@@ -162,7 +154,7 @@ fn board_writing() -> Vec<Tool> {
         ),
         Tool::new(
             "line_create",
-            "Liga duas notas do mesmo quadro com uma linha. Duas notas têm no máximo uma linha.",
+            "Joins two notes of the same board with a line. Two notes have at most one line.",
             schema(json!({
                 "type": "object",
                 "properties": {
@@ -175,8 +167,7 @@ fn board_writing() -> Vec<Tool> {
         ),
         destructive(Tool::new(
             "archive",
-            "Remove um quadro, uma nota, uma tarefa ou uma linha. A pessoa pode desfazer no app. Para um \
-             adendo, use note_remove_addendum.",
+            "Removes a board, a note, a task or a line. The person can undo it in the app. For an addendum, use note_remove_addendum.",
             schema(json!({
                 "type": "object",
                 "properties": {"token": token_schema(), "uri": {"type": "string"}},
@@ -190,7 +181,7 @@ pub(crate) fn text<'a>(arguments: &'a JsonObject, name: &str) -> Result<&'a str,
     arguments
         .get(name)
         .and_then(Value::as_str)
-        .ok_or_else(|| ToolError::Failed(format!("falta o argumento `{name}`")))
+        .ok_or_else(|| ToolError::Failed(format!("the argument `{name}` is missing")))
 }
 
 fn number(arguments: &JsonObject, name: &str) -> Option<f64> {
@@ -211,7 +202,7 @@ pub(crate) fn id_in(value: &str, kind: Kind) -> Result<String, ToolError> {
         .map_err(|error: morgan_protocol::AddressError| ToolError::Failed(error.to_string()))?;
     if address.kind != kind {
         return Err(ToolError::Failed(format!(
-            "`{value}` não é um endereço de {}",
+            "`{value}` is not the address of a {}",
             kind.as_str()
         )));
     }
@@ -343,7 +334,7 @@ fn color(arguments: &JsonObject) -> Result<Option<NoteColor>, ToolError> {
         .get("color")
         .map(|value| {
             serde_json::from_value(value.clone())
-                .map_err(|_| ToolError::Failed(format!("cor inválida: {value}")))
+                .map_err(|_| ToolError::Failed(format!("invalid color: {value}")))
         })
         .transpose()
 }
@@ -352,6 +343,6 @@ fn layout(arguments: &JsonObject) -> Result<Layout, ToolError> {
     match arguments.get("layout").and_then(Value::as_str) {
         None | Some("whiteboard") => Ok(Layout::Whiteboard),
         Some("taskboard") => Ok(Layout::Taskboard),
-        Some(other) => Err(ToolError::Failed(format!("layout inválido: {other}"))),
+        Some(other) => Err(ToolError::Failed(format!("invalid layout: {other}"))),
     }
 }

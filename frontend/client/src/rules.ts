@@ -19,16 +19,16 @@ export function defaultColor(author: Author): NoteColor {
 }
 
 export function checkText(text: string): string {
-  if ([...text].length > TEXT_MAX) throw new MorganError('invalid', `O texto passa de ${TEXT_MAX} caracteres`)
+  if ([...text].length > TEXT_MAX) throw new MorganError('invalid', `The text is longer than ${TEXT_MAX} characters`)
   return text
 }
 
 export function checkPosition(value: number): number {
-  if (!Number.isFinite(value)) throw new MorganError('invalid', 'Posição inválida')
+  if (!Number.isFinite(value)) throw new MorganError('invalid', 'Invalid position')
   return value
 }
 
 export function checkSize(value: number): number {
-  if (!Number.isFinite(value) || value < NOTE_MIN) throw new MorganError('invalid', `Uma nota tem ao menos ${NOTE_MIN} px`)
+  if (!Number.isFinite(value) || value < NOTE_MIN) throw new MorganError('invalid', `A note is at least ${NOTE_MIN} px`)
   return value
 }

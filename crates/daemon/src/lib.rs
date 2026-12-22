@@ -164,7 +164,7 @@ pub async fn run(options: Options) -> io::Result<Exit> {
     let listener = UnixListener::bind(paths.socket())?;
     std::fs::set_permissions(paths.socket(), std::fs::Permissions::from_mode(0o600))?;
     eprintln!(
-        "morgan daemon {} em {}",
+        "morgan daemon {} at {}",
         morgan_protocol::BUILD,
         paths.socket().display()
     );
@@ -196,7 +196,7 @@ async fn serve(listener: UnixListener, shared: Arc<Shared>, idle: Duration) -> i
                     tokio::select! {
                         result = connection::handle(stream, shared.clone()) => {
                             if let Err(error) = result {
-                                eprintln!("conexão encerrada: {error}");
+                                eprintln!("connection closed: {error}");
                             }
                         }
                         _ = stopped.wait_for(|stopped| *stopped) => {}
@@ -210,7 +210,7 @@ async fn serve(listener: UnixListener, shared: Arc<Shared>, idle: Duration) -> i
                 if let Ok(mut core) = shared.core.lock() {
                     core.expire_tokens();
                     if let Err(error) = core.expire_requests(&morgan_core::Ctx::person()) {
-                        eprintln!("os pedidos vencidos não expiraram: {error}");
+                        eprintln!("expired requests were not cleared: {error}");
                     }
                 }
                 let quiet = shared.last_seen.lock().map(|last| last.elapsed()).unwrap_or_default();

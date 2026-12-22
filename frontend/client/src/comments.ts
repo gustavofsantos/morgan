@@ -22,18 +22,18 @@ export function commentsOf(store: Store, task: string): Comment[] {
 function cleanBody(body: string): string {
   const trimmed = body.trim()
   const count = [...trimmed].length
-  if (count === 0 || count > BODY_MAX) throw new MorganError('invalid', `Um comentário tem de 1 a ${BODY_MAX} caracteres`)
+  if (count === 0 || count > BODY_MAX) throw new MorganError('invalid', `A comment has 1 to ${BODY_MAX} characters`)
   return trimmed
 }
 
-const whose = (author: Author) => (author.kind === 'person' ? 'da pessoa' : `de ${author.name}`)
+const whose = (author: Author) => (author.kind === 'person' ? "the person's" : `${author.name}'s`)
 
 const same = (a: Author, b: Author) => a.kind === b.kind && (a.kind === 'person' || (b.kind === 'agent' && a.name === b.name))
 
 export function addComment(store: Store, author: Author, args: { task: string; body: string }) {
   const body = cleanBody(args.body)
-  const task = store.live('task', args.task, 'A tarefa') as Task & Stored
-  store.live('board', task.boardId, 'O quadro')
+  const task = store.live('task', args.task, 'Task') as Task & Stored
+  store.live('board', task.boardId, 'Board')
   const id = crypto.randomUUID()
   const comment: StoredComment = {
     id, address: `morgan://comment/${id}`, taskId: task.id, boardId: task.boardId, body, author,
@@ -46,9 +46,9 @@ export function addComment(store: Store, author: Author, args: { task: string; b
 
 export function updateComment(store: Store, author: Author, args: { comment: string; body: string }) {
   const body = cleanBody(args.body)
-  const old = store.live('comment', args.comment, 'O comentário') as StoredComment
+  const old = store.live('comment', args.comment, 'Comment') as StoredComment
   if (!same(author, old.author)) {
-    throw new MorganError('not_author', `not_author: este comentário é ${whose(old.author)}; só quem escreveu um comentário o muda`)
+    throw new MorganError('not_author', `not_author: this comment is ${whose(old.author)}; only its author changes a comment`)
   }
   const tx = store.begin(author)
   const value = tx.update<StoredComment>({ kind: 'comment', id: old.id, board: old.boardId }, { body, editedAt: store.now() })
@@ -56,9 +56,9 @@ export function updateComment(store: Store, author: Author, args: { comment: str
 }
 
 export function removeComment(store: Store, author: Author, args: { comment: string }) {
-  const old = store.live('comment', args.comment, 'O comentário') as StoredComment
+  const old = store.live('comment', args.comment, 'Comment') as StoredComment
   if (author.kind === 'agent' && !same(author, old.author)) {
-    throw new MorganError('not_author', `not_author: este comentário é ${whose(old.author)}; um agente só remove os comentários que escreveu`)
+    throw new MorganError('not_author', `not_author: this comment is ${whose(old.author)}; an agent only removes the comments it wrote`)
   }
   const tx = store.begin(author)
   const value = tx.update<StoredComment>({ kind: 'comment', id: old.id, board: old.boardId }, { archivedAt: store.now() })

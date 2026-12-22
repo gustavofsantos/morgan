@@ -74,7 +74,7 @@ fn an_agent_writes_to_a_board_only_with_its_token() {
         .create_note(&claude, &loja, NoteInit::default())
         .unwrap();
     assert_eq!(note.change.work.as_deref(), Some(token.work.as_str()));
-    refused(write(&mut core, &claude, &own.value.id), "outro quadro");
+    refused(write(&mut core, &claude, &own.value.id), "another board");
 
     let again = core.acquire_token(&support::claude(), &loja, &[]).unwrap();
     assert_eq!(again.token, token.token);
@@ -102,7 +102,7 @@ fn agents_share_a_board_and_each_holds_its_own_notes() {
     );
     retitle(&mut core, &me(), &policy).unwrap();
     let stolen = gemini.with_token(claude.token.clone());
-    refused(retitle(&mut core, &stolen, &theirs), "inválido");
+    refused(retitle(&mut core, &stolen, &theirs), "invalid");
 
     core.release_token(&claude, claude.token.as_deref().unwrap());
     retitle(&mut core, &gemini, &policy).unwrap();
@@ -132,7 +132,7 @@ fn asking_for_notes_holds_all_of_them_or_none() {
     locked(retitle(&mut core, &gemini, &shipping), "Claude Code");
 
     let wrong = core.acquire_token(&support::gemini(), &loja, &[elsewhere]);
-    assert!(matches!(wrong, Err(CoreError::Invalid(why)) if why.contains("não está no quadro")));
+    assert!(matches!(wrong, Err(CoreError::Invalid(why)) if why.contains("is not on board")));
     let missing = core.acquire_token(&support::gemini(), &loja, &["nope".into()]);
     assert!(matches!(missing, Err(CoreError::NotFound(_))));
     assert!(matches!(
@@ -198,7 +198,7 @@ fn a_token_ends_after_its_time_without_use() {
     NOW.store(3 * TOKEN_TTL, Ordering::SeqCst);
     core.expire_tokens();
     assert!(core.works(&me()).is_empty());
-    refused(write(&mut core, &claude, &loja), "vencido");
+    refused(write(&mut core, &claude, &loja), "expired");
     let gemini = holding(&mut core, &gemini(), &loja);
     retitle(&mut core, &gemini, &held).unwrap();
 }

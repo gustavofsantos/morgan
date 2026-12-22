@@ -97,7 +97,7 @@ class Memory implements MemoryClient {
 
   /** Notes the link; the web shell opens it in a new tab. */
   openUrl(url: string): Promise<void> {
-    if (!/^https?:\/\//.test(url)) return Promise.reject(new MorganError('invalid', 'Só endereços http(s) abrem no navegador'))
+    if (!/^https?:\/\//.test(url)) return Promise.reject(new MorganError('invalid', 'Only http(s) addresses open in the browser'))
     this.visited.push(url)
     return Promise.resolve()
   }
@@ -208,7 +208,7 @@ class Memory implements MemoryClient {
   }
 
   private rename(author: Author, id: string, title: string) {
-    this.store.live('board', id, 'O quadro') as StoredBoard
+    this.store.live('board', id, 'Board') as StoredBoard
     const tx = this.store.begin(author)
     const value = tx.update<StoredBoard>({ kind: 'board', id, board: id }, { title: cleanTitle(title) })
     return { value: this.withOpened(value), change: tx.commit() }
@@ -220,7 +220,7 @@ class Memory implements MemoryClient {
   }
 
   private openBoard(id: string) {
-    this.store.live('board', id, 'O quadro')
+    this.store.live('board', id, 'Board')
     this.opened.set(id, this.store.now())
     const { kind: _kind, ...rest } = this.read(`morgan://board/${id}`) as Item & { kind: 'board' }
     return rest
@@ -228,15 +228,15 @@ class Memory implements MemoryClient {
 
   private read(uri: string): Item {
     const match = /^morgan:\/\/(board|note|task|comment|line|diagram|addendum|change)\/([\w-]+)\/?$/.exec(uri)
-    if (match == null) throw new MorganError('invalid', `${uri} não é um endereço do Morgan`)
+    if (match == null) throw new MorganError('invalid', `${uri} is not a Morgan address`)
     const [, kind, id] = match
     if (kind === 'board') {
       const board = this.store.get('board', id) as StoredBoard | undefined
-      if (board == null) throw new MorganError('not_found', `${uri} não existe`)
+      if (board == null) throw new MorganError('not_found', `${uri} does not exist`)
       return { kind: 'board', ...content(this.store, this.withOpened(board), this.working()) }
     }
     const item = readItem({ store: this.store, working: this.working() }, kind, id)
-    if (item == null) throw new MorganError('not_found', `${uri} não existe`)
+    if (item == null) throw new MorganError('not_found', `${uri} does not exist`)
     return item
   }
 }

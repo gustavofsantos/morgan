@@ -22,31 +22,31 @@ type EdgeSpec = [name: string, arrow: Arrow, description: string]
 const TEMPLATES = new Map<string, { nodes: NodeSpec[]; edges: EdgeSpec[] }>([
   ['arquitetura', {
     nodes: [
-      ['pessoa', 'yellow', 'Quem usa o sistema'],
-      ['serviço', 'blue', 'Processo nosso que roda e responde'],
-      ['banco', 'purple', 'Onde os dados ficam guardados'],
-      ['fila', 'pink', 'Mensagens esperando quem as consuma'],
-      ['sistema externo', 'white', 'Sistema de outra empresa'],
+      ['person', 'yellow', 'Who uses the system'],
+      ['service', 'blue', 'A process of ours that runs and answers'],
+      ['database', 'purple', 'Where the data is kept'],
+      ['queue', 'pink', 'Messages waiting for a consumer'],
+      ['external system', 'white', "Another company's system"],
     ],
     edges: [
-      ['usa', 'fim', 'Pessoa usa uma tela'],
-      ['chama', 'fim', 'Pede algo e espera resposta'],
-      ['escreve', 'fim', 'Grava dados'],
-      ['publica', 'fim', 'Põe mensagem numa fila'],
-      ['consome', 'fim', 'Lê mensagens de uma fila'],
-      ['lê', 'fim', 'Busca dados guardados'],
+      ['uses', 'fim', 'A person uses a screen'],
+      ['calls', 'fim', 'Asks for something and waits for the answer'],
+      ['writes', 'fim', 'Stores data'],
+      ['publishes', 'fim', 'Puts a message on a queue'],
+      ['consumes', 'fim', 'Reads messages from a queue'],
+      ['reads', 'fim', 'Fetches stored data'],
     ],
   }],
   ['fluxo', {
     nodes: [
-      ['etapa', 'blue', 'Passo do processo'],
-      ['decisão', 'orange', 'Pergunta com dois caminhos'],
-      ['fim', 'green', 'Termina o processo'],
+      ['step', 'blue', 'A step of the process'],
+      ['decision', 'orange', 'A question with two paths'],
+      ['end', 'green', 'Ends the process'],
     ],
     edges: [
-      ['segue para', 'fim', 'Passa ao próximo passo'],
-      ['se sim', 'fim', 'Caminho quando a resposta é sim'],
-      ['se não', 'fim', 'Caminho quando a resposta é não'],
+      ['goes to', 'fim', 'Moves to the next step'],
+      ['if yes', 'fim', 'Path when the answer is yes'],
+      ['if no', 'fim', 'Path when the answer is no'],
     ],
   }],
   ['vazio', { nodes: [], edges: [] }],
@@ -65,7 +65,7 @@ export function edgeType(name: string, arrow: Arrow, description: string): EdgeT
 /** A copy of a template's notation, with new ids; it keeps the name of its template. */
 export function notationFrom(template: string): Notation {
   const spec = TEMPLATES.get(template)
-  if (spec == null) throw new MorganError('invalid', `Não há o modelo ${template}`)
+  if (spec == null) throw new MorganError('invalid', `There is no template ${template}`)
   return {
     template,
     nodeTypes: spec.nodes.map(([name, color, description]) => nodeType(name, color, description)),
@@ -76,14 +76,14 @@ export function notationFrom(template: string): Notation {
 /** A diagram's title: trimmed; empty becomes "Untitled". */
 export function diagramTitle(title: string): string {
   const trimmed = title.trim()
-  if ([...trimmed].length > TITLE_MAX) throw new MorganError('invalid', `O título passa de ${TITLE_MAX} caracteres`)
+  if ([...trimmed].length > TITLE_MAX) throw new MorganError('invalid', `The title is longer than ${TITLE_MAX} characters`)
   return trimmed === '' ? 'Untitled' : trimmed
 }
 
 /** A diagram's purpose: trimmed, at most 300 characters. */
 export function diagramPurpose(purpose: string): string {
   const trimmed = purpose.trim()
-  if ([...trimmed].length > PURPOSE_MAX) throw new MorganError('invalid', `O propósito passa de ${PURPOSE_MAX} caracteres`)
+  if ([...trimmed].length > PURPOSE_MAX) throw new MorganError('invalid', `The purpose is longer than ${PURPOSE_MAX} characters`)
   return trimmed
 }
 
@@ -91,7 +91,7 @@ export function diagramPurpose(purpose: string): string {
 export function typeName(name: string): string {
   const trimmed = name.trim()
   if (trimmed === '' || [...trimmed].length > NAME_MAX) {
-    throw new MorganError('invalid', `O nome do tipo tem de 1 a ${NAME_MAX} caracteres`)
+    throw new MorganError('invalid', `A type name has 1 to ${NAME_MAX} characters`)
   }
   return trimmed
 }
@@ -99,6 +99,6 @@ export function typeName(name: string): string {
 /** The room a notation has for one more type of its kind. */
 export function checkRoom(count: number): void {
   if (count >= MAX_TYPES) {
-    throw new MorganError('invalid', `Um diagrama tem no máximo ${MAX_TYPES} tipos de nó e ${MAX_TYPES} de conexão`)
+    throw new MorganError('invalid', `A diagram has at most ${MAX_TYPES} node types and ${MAX_TYPES} connection types`)
   }
 }

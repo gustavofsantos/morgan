@@ -52,7 +52,7 @@ impl Core {
         let mut writer = Writer::new(self.store.begin()?, ctx, right, at, None);
         let old = get::<Addendum>(writer.tx.as_ref(), &ctx.workspace, RecordKind::Addendum, id)?
             .filter(|addendum| addendum.archived_at.is_none())
-            .ok_or_else(|| CoreError::not_found(format!("O adendo {id}")))?;
+            .ok_or_else(|| CoreError::not_found(format!("Addendum {id}")))?;
         check_author(ctx, &old)?;
         let new = Addendum {
             archived_at: Some(at),
@@ -77,11 +77,11 @@ fn check_author(ctx: &Ctx, addendum: &Addendum) -> Result<(), CoreError> {
         return Ok(());
     }
     let whose = match &addendum.author {
-        Author::Person => "da pessoa".to_owned(),
-        Author::Agent { name } => format!("de {name}"),
+        Author::Person => "the person's".to_owned(),
+        Author::Agent { name } => format!("{name}'s"),
     };
     Err(CoreError::NotAuthor(format!(
-        "este adendo é {whose}; um agente só remove os adendos que acrescentou"
+        "this addendum is {whose}; an agent only removes the addenda it added"
     )))
 }
 
@@ -90,7 +90,7 @@ fn clean_text(text: &str) -> Result<String, CoreError> {
     let count = text.chars().count();
     if count == 0 || count > TEXT_MAX {
         return Err(CoreError::invalid(format!(
-            "Um adendo tem de 1 a {TEXT_MAX} caracteres"
+            "An addendum has 1 to {TEXT_MAX} characters"
         )));
     }
     Ok(text.to_owned())

@@ -26,7 +26,7 @@ impl Args {
                 None if SWITCHES.contains(&flag) => (flag, None),
                 None => match rest.next() {
                     Some(value) => (flag, Some(value.clone())),
-                    None => return Err(format!("--{flag} pede um valor")),
+                    None => return Err(format!("--{flag} needs a value")),
                 },
             };
             args.flags.insert(name.to_owned(), value);

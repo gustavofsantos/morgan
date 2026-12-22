@@ -153,7 +153,7 @@ impl SqliteStore {
             .map_err(err)?;
         if version > SCHEMA_VERSION {
             return Err(StoreError(format!(
-                "o banco é da versão {version}, mais nova que este Morgan ({SCHEMA_VERSION})"
+                "the database is version {version}, newer than this Morgan ({SCHEMA_VERSION})"
             )));
         }
         let steps = if version == 0 {

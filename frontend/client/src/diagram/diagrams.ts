@@ -21,9 +21,9 @@ export function createDiagram(
   author: Author,
   args: { board: string; title: string; purpose: string; template: string; x: number; y: number },
 ): { value: Diagram; change: Change } {
-  const board = store.live('board', args.board, 'O quadro') as Board & Stored
+  const board = store.live('board', args.board, 'Board') as Board & Stored
   if (board.layout !== 'whiteboard') {
-    throw new MorganError('invalid', 'Diagramas ficam num quadro de notas livres, não num taskboard')
+    throw new MorganError('invalid', 'Diagrams go on a whiteboard, not on a taskboard')
   }
   const id = crypto.randomUUID()
   const tx = store.begin(author)
@@ -62,7 +62,7 @@ export function updateDiagram(store: Store, author: Author, args: { diagram: str
 
 /** The person changes a type of a diagram's notation; an agent does not create or change types. */
 export function editNotation(store: Store, author: Author, args: { diagram: string; change: NotationChange }) {
-  if (author.kind === 'agent') throw new MorganError('invalid', 'Só a pessoa muda os tipos de um diagrama')
+  if (author.kind === 'agent') throw new MorganError('invalid', "Only the person changes a diagram's types")
   const old = liveDiagram(store, args.diagram)
   const notation = editedNotation(store, old, args.change)
   const tx = store.begin(author)
@@ -116,7 +116,7 @@ function editNodeTypes(notation: Notation, change: NodeChange, usage: number): v
     if (change.description != null) found.description = change.description.trim()
     return
   }
-  refuseInUse(found.name, usage, 'membros')
+  refuseInUse(found.name, usage, 'members')
   notation.nodeTypes = notation.nodeTypes.filter((known) => known.id !== change.node_type)
 }
 
@@ -133,19 +133,19 @@ function editEdgeTypes(notation: Notation, change: EdgeChange, usage: number): v
     if (change.description != null) found.description = change.description.trim()
     return
   }
-  refuseInUse(found.name, usage, 'conexões')
+  refuseInUse(found.name, usage, 'connections')
   notation.edgeTypes = notation.edgeTypes.filter((known) => known.id !== change.edge_type)
 }
 
 function findType<T extends { id: string }>(types: T[], id: string): T {
   const found = types.find((known) => known.id === id)
-  if (found == null) throw new MorganError('not_found', `O tipo ${id} não existe`)
+  if (found == null) throw new MorganError('not_found', `Type ${id} does not exist`)
   return found
 }
 
 function refuseInUse(name: string, count: number, what: string): void {
   if (count > 0) {
-    throw new MorganError('invalid', `O tipo ${name} está em uso por ${count} ${what}; tire-os antes de excluir o tipo`)
+    throw new MorganError('invalid', `Type ${name} is used by ${count} ${what}; remove them before deleting the type`)
   }
 }
 

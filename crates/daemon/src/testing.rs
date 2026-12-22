@@ -12,7 +12,7 @@ pub(crate) async fn test(shared: &Shared, init: AgentInit) -> Result<CommandTest
     let input = shared
         .core
         .lock()
-        .map_err(|_| CoreError::invalid("o Morgan travou"))?
+        .map_err(|_| CoreError::invalid("Morgan crashed"))?
         .test_run(init)?;
     let started = Instant::now();
     let reply = runner::call(&input, &shared.gate_claude).await;

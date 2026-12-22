@@ -299,7 +299,7 @@ fn render(template: &str, vars: &Vars<'_>) -> Result<String, CoreError> {
     };
     env.render_str(template, context).map_err(|error| {
         CoreError::invalid(format!(
-            "O modelo ou as instruções do agente têm um erro: {error}"
+            "The agent's model or instructions have an error: {error}"
         ))
     })
 }

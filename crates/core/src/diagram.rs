@@ -41,14 +41,14 @@ impl Core {
         let title = clean_title(&new.title)?;
         let purpose = clean_purpose(&new.purpose)?;
         let notation = template::notation(&new.template)
-            .ok_or_else(|| CoreError::invalid(format!("Não há o modelo {}", new.template)))?;
+            .ok_or_else(|| CoreError::invalid(format!("There is no template {}", new.template)))?;
         let at = self.now();
         let right = self.right(ctx, at)?;
         let mut writer = Writer::new(self.store.begin()?, ctx, right, at, None);
         let board = live_board(writer.tx.as_ref(), &ctx.workspace, &new.board)?;
         if board.layout != Layout::Whiteboard {
             return Err(CoreError::invalid(
-                "Diagramas ficam num quadro de notas livres, não num taskboard",
+                "Diagrams go on a whiteboard, not on a taskboard",
             ));
         }
         let id = new_id();
@@ -184,7 +184,7 @@ impl Core {
     pub(crate) fn reread_diagram(&mut self, ws: &str, id: &str) -> Result<Diagram, CoreError> {
         let tx = self.store.begin()?;
         crate::items::get::<Diagram>(tx.as_ref(), ws, RecordKind::Diagram, id)?
-            .ok_or_else(|| CoreError::not_found(format!("O diagrama {id}")))
+            .ok_or_else(|| CoreError::not_found(format!("Diagram {id}")))
     }
 }
 
@@ -272,7 +272,7 @@ fn edited(
             let name = find_mut(&mut notation.node_types, &node_type, |t| &t.id)?
                 .name
                 .clone();
-            refuse_in_use(&name, in_use.members, "membros")?;
+            refuse_in_use(&name, in_use.members, "members")?;
             notation.node_types.retain(|t| t.id != node_type);
         }
         NotationChange::AddEdgeType {
@@ -309,7 +309,7 @@ fn edited(
             let name = find_mut(&mut notation.edge_types, &edge_type, |t| &t.id)?
                 .name
                 .clone();
-            refuse_in_use(&name, in_use.connections, "conexões")?;
+            refuse_in_use(&name, in_use.connections, "connections")?;
             notation.edge_types.retain(|t| t.id != edge_type);
         }
     }
@@ -319,7 +319,7 @@ fn edited(
 fn room_for(count: usize) -> Result<(), CoreError> {
     if count >= MAX_TYPES {
         return Err(CoreError::invalid(format!(
-            "Um diagrama tem no máximo {MAX_TYPES} tipos de nó e {MAX_TYPES} de conexão"
+            "A diagram has at most {MAX_TYPES} node types and {MAX_TYPES} connection types"
         )));
     }
     Ok(())
@@ -328,7 +328,7 @@ fn room_for(count: usize) -> Result<(), CoreError> {
 fn refuse_in_use(name: &str, count: usize, what: &str) -> Result<(), CoreError> {
     if count > 0 {
         return Err(CoreError::invalid(format!(
-            "O tipo {name} está em uso por {count} {what}; tire-os antes de excluir o tipo"
+            "Type {name} is used by {count} {what}; remove them before deleting the type"
         )));
     }
     Ok(())
@@ -342,14 +342,14 @@ fn find_mut<'a, T>(
     types
         .iter_mut()
         .find(|known| key(known) == id)
-        .ok_or_else(|| CoreError::not_found(format!("O tipo {id}")))
+        .ok_or_else(|| CoreError::not_found(format!("Type {id}")))
 }
 
 fn clean_title(title: &str) -> Result<String, CoreError> {
     let title = title.trim();
     if title.chars().count() > TITLE_MAX {
         return Err(CoreError::invalid(format!(
-            "O título passa de {TITLE_MAX} caracteres"
+            "The title is longer than {TITLE_MAX} characters"
         )));
     }
     Ok(if title.is_empty() {
@@ -363,7 +363,7 @@ fn clean_purpose(purpose: &str) -> Result<String, CoreError> {
     let purpose = purpose.trim();
     if purpose.chars().count() > PURPOSE_MAX {
         return Err(CoreError::invalid(format!(
-            "O propósito passa de {PURPOSE_MAX} caracteres"
+            "The purpose is longer than {PURPOSE_MAX} characters"
         )));
     }
     Ok(purpose.to_owned())
@@ -373,9 +373,7 @@ fn clean_purpose(purpose: &str) -> Result<String, CoreError> {
 pub(crate) fn clean_name(name: &str) -> Result<String, CoreError> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > 40 {
-        return Err(CoreError::invalid(
-            "O nome do tipo tem de 1 a 40 caracteres",
-        ));
+        return Err(CoreError::invalid("A type name has 1 to 40 characters"));
     }
     Ok(name.to_owned())
 }
@@ -384,6 +382,6 @@ fn finite(value: f64) -> Result<f64, CoreError> {
     if value.is_finite() {
         Ok(value)
     } else {
-        Err(CoreError::invalid("Posição inválida"))
+        Err(CoreError::invalid("Invalid position"))
     }
 }

@@ -21,7 +21,7 @@ function cleanText(text: string, max: number, message: string): string {
   return trimmed
 }
 
-export const cleanBody = (body: string) => cleanText(body, BODY_MAX, `Uma mensagem tem de 1 a ${BODY_MAX} caracteres`)
+export const cleanBody = (body: string) => cleanText(body, BODY_MAX, `A message has 1 to ${BODY_MAX} characters`)
 
 export function isAgent(author: Author, agent: Agent): boolean {
   return author.kind === 'agent' && author.name === agent.name
@@ -35,7 +35,7 @@ export function messagesOf(store: Store, thread: string): Message[] {
 
 function threadOf(store: Store, id: string): StoredThread {
   const found = store.get('thread', id)
-  if (found == null) throw new MorganError('not_found', `A thread ${id} não existe`)
+  if (found == null) throw new MorganError('not_found', `Thread ${id} does not exist`)
   return found as StoredThread
 }
 
@@ -103,11 +103,11 @@ export function postMessage({ store, author, wake }: Writing, args: PostArgs) {
   const tx = store.begin(author)
   let thread: Thread
   if (args.thread == null) {
-    const subject = cleanText(args.subject ?? '', SUBJECT_MAX, `Uma thread nova pede um assunto de 1 a ${SUBJECT_MAX} caracteres`)
+    const subject = cleanText(args.subject ?? '', SUBJECT_MAX, `A new thread needs a subject of 1 to ${SUBJECT_MAX} characters`)
     thread = newThread(tx, store, { agent, subject, forwardedFrom: null })
   } else {
     thread = threadOf(store, args.thread)
-    if (thread.agentId !== agent.id) throw new MorganError('invalid', `A thread ${thread.id} não é da mailbox #${agent.mailbox}`)
+    if (thread.agentId !== agent.id) throw new MorganError('invalid', `Thread ${thread.id} does not belong to mailbox #${agent.mailbox}`)
   }
   if (isAgent(author, agent)) readUp(tx, store, thread)
   const value = writeMessage(tx, store, { author, thread, body })

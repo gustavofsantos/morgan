@@ -43,19 +43,19 @@ export function statusOf(board: Board, id: string | null | undefined): Status {
   const found = id == null
     ? board.statuses.find((status) => status.category === 'backlog') ?? board.statuses[0]
     : board.statuses.find((status) => status.id === id)
-  if (found == null) throw new MorganError('invalid', `O quadro não tem o status ${id ?? ''}`)
+  if (found == null) throw new MorganError('invalid', `The board has no status ${id ?? ''}`)
   return found
 }
 
 export function taskboard(store: Store, id: string): StoredBoard {
-  const board = store.live('board', id, 'O quadro') as StoredBoard
-  if (board.layout !== 'taskboard') throw new MorganError('invalid', 'Só um taskboard tem status e tarefas')
+  const board = store.live('board', id, 'Board') as StoredBoard
+  if (board.layout !== 'taskboard') throw new MorganError('invalid', 'Only a taskboard has statuses and tasks')
   return board
 }
 
 function cleanName(name: string): string {
   const trimmed = name.trim()
-  if (trimmed === '' || [...trimmed].length > NAME_MAX) throw new MorganError('invalid', `O nome de um status tem de 1 a ${NAME_MAX} caracteres`)
+  if (trimmed === '' || [...trimmed].length > NAME_MAX) throw new MorganError('invalid', `A status name has 1 to ${NAME_MAX} characters`)
   return trimmed
 }
 
@@ -84,9 +84,9 @@ function writeStatuses({ store, author }: { store: Store; author: Author }, boar
 
 export function addStatus(store: Store, author: Author, args: { board: string; name: string; category: StatusCategory; index?: number | null }) {
   const name = cleanName(args.name)
-  if (args.category === 'canceled') throw new MorganError('invalid', 'Um taskboard tem um só status cancelado')
+  if (args.category === 'canceled') throw new MorganError('invalid', 'A taskboard has only one canceled status')
   const board = taskboard(store, args.board)
-  if (board.statuses.length >= STATUSES_MAX) throw new MorganError('invalid', `Um taskboard tem no máximo ${STATUSES_MAX} status`)
+  if (board.statuses.length >= STATUSES_MAX) throw new MorganError('invalid', `A taskboard has at most ${STATUSES_MAX} statuses`)
   const statuses = [...board.statuses]
   statuses.splice(slotInCategory(statuses, args.category, args.index ?? null), 0, { id: freshId(board, name), name, category: args.category })
   return writeStatuses({ store, author }, board, statuses)
@@ -94,7 +94,7 @@ export function addStatus(store: Store, author: Author, args: { board: string; n
 
 function position(board: Board, id: string): number {
   const at = board.statuses.findIndex((status) => status.id === id)
-  if (at < 0) throw new MorganError('invalid', `O quadro não tem o status ${id}`)
+  if (at < 0) throw new MorganError('invalid', `The board has no status ${id}`)
   return at
 }
 
@@ -131,10 +131,10 @@ export function removeStatus(store: Store, author: Author, args: { board: string
   const board = taskboard(store, args.board)
   const removed = board.statuses[position(board, args.status)]
   if (board.statuses.filter((status) => status.category === removed.category).length < 2) {
-    throw new MorganError('invalid', `${removed.name} é o único status da sua categoria: dá para renomear, não remover`)
+    throw new MorganError('invalid', `${removed.name} is the only status in its category: it can be renamed, not removed`)
   }
   const target = statusOf(board, args.to)
-  if (target.id === removed.id) throw new MorganError('invalid', 'As tarefas vão para outro status, não para o que sai')
+  if (target.id === removed.id) throw new MorganError('invalid', 'Tasks move to another status, not to the one being removed')
   const tx = store.begin(author)
   rehome(store, tx, { board: board.id, from: removed.id, to: target })
   const statuses = board.statuses.filter((status) => status.id !== removed.id)
@@ -144,7 +144,7 @@ export function removeStatus(store: Store, author: Author, args: { board: string
 
 export function setPrefix(store: Store, author: Author, args: { board: string; prefix: string }) {
   const prefix = args.prefix.trim().toUpperCase()
-  if (!/^[A-Z0-9]+$/.test(prefix) || prefix.length > PREFIX_MAX) throw new MorganError('invalid', `O prefixo tem de 1 a ${PREFIX_MAX} letras ou dígitos`)
+  if (!/^[A-Z0-9]+$/.test(prefix) || prefix.length > PREFIX_MAX) throw new MorganError('invalid', `The prefix has 1 to ${PREFIX_MAX} letters or digits`)
   const board = taskboard(store, args.board)
   const tx = store.begin(author)
   const value = tx.update<StoredBoard>({ kind: 'board', id: board.id, board: board.id }, { prefix })

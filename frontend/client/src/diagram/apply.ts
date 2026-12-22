@@ -26,7 +26,7 @@ export function diagramApply(
   author: Author,
   args: { diagram: string; revision: number; batch: DiagramOp[] },
 ): { value: Applied; change: Change } {
-  if (args.batch.length === 0) throw new MorganError('invalid', 'Um lote não tem operações')
+  if (args.batch.length === 0) throw new MorganError('invalid', 'The batch has no operations')
   const frame = liveDiagram(store, args.diagram)
   const index = indexOf(store, frame)
   if (frame.revision !== args.revision) throw stale(frame, args.revision, index)
@@ -123,7 +123,7 @@ class Batch {
 
   private memberUpdate(op: Extract<DiagramOp, { op: 'member_update' }>): void {
     const id = this.memberId(op.id)
-    const old = this.w.store.live('note', id, 'A nota') as StoredNote
+    const old = this.w.store.live('note', id, 'Note') as StoredNote
     const patch: Partial<StoredNote> = {}
     if (op.texto != null) patch.text = checkText(op.texto)
     if (op.tipo != null) patch.nodeType = this.nodeType(op.tipo).id
@@ -132,7 +132,7 @@ class Batch {
   }
 
   private memberLeave(key: string): void {
-    const member = this.w.store.live('note', this.memberId(key), 'A nota') as StoredNote
+    const member = this.w.store.live('note', this.memberId(key), 'Note') as StoredNote
     leave(this.w, member, this.scope.frame)
   }
 
@@ -168,8 +168,8 @@ class Batch {
   /** A member of the diagram, named by a short id of the state read or by a `ref` of this batch. */
   private memberId(key: string): string {
     const id = this.resolve(key)
-    const note = this.w.store.live('note', id, 'A nota') as StoredNote
-    if (note.diagram !== this.scope.frame.id) throw new MorganError('invalid', `${key} não é um membro deste diagrama`)
+    const note = this.w.store.live('note', id, 'Note') as StoredNote
+    if (note.diagram !== this.scope.frame.id) throw new MorganError('invalid', `${key} is not a member of this diagram`)
     return id
   }
 
@@ -177,13 +177,13 @@ class Batch {
   private edgeId(key: string): string {
     const id = this.resolve(key)
     const line = liveTyped(this.w.store, id)
-    if (line.diagram !== this.scope.frame.id) throw new MorganError('invalid', `${key} não é uma conexão deste diagrama`)
+    if (line.diagram !== this.scope.frame.id) throw new MorganError('invalid', `${key} is not a connection of this diagram`)
     return id
   }
 
   private resolve(key: string): string {
     const id = this.refs.get(key) ?? this.scope.index.stable.get(key)
-    if (id == null) throw new MorganError('invalid', `Não há ${key} neste diagrama; leia com diagram_read`)
+    if (id == null) throw new MorganError('invalid', `There is no ${key} in this diagram; read it with diagram_read`)
     return id
   }
 
@@ -193,7 +193,7 @@ class Batch {
     const found = types.find((node, at) => key === `t${at + 1}` || key === node.id || key === node.name)
     if (found != null) return found
     const valid = types.map((node, at) => ({ id: `t${at + 1}`, nome: node.name }))
-    throw refusal('TIPO_INEXISTENTE', `Não há o tipo de nó ${key} neste diagrama; o agente não cria tipos`, { validos: valid })
+    throw refusal('TIPO_INEXISTENTE', `There is no node type ${key} in this diagram; agents do not create types`, { validos: valid })
   }
 
   /** A connection type of the notation by its short id (`c1`…), id or name. */
@@ -202,12 +202,12 @@ class Batch {
     const found = types.find((edge, at) => key === `c${at + 1}` || key === edge.id || key === edge.name)
     if (found != null) return found
     const valid = types.map((edge, at) => ({ id: `c${at + 1}`, nome: edge.name }))
-    throw refusal('TIPO_INEXISTENTE', `Não há o tipo de conexão ${key} neste diagrama; o agente não cria tipos`, { validos: valid })
+    throw refusal('TIPO_INEXISTENTE', `There is no connection type ${key} in this diagram; agents do not create types`, { validos: valid })
   }
 
   private remember(ref: string | null, kind: 'note' | 'line', id: string): void {
     if (ref != null) {
-      if (this.refs.has(ref)) throw new MorganError('invalid', `O ref ${ref} já foi usado neste lote`)
+      if (this.refs.has(ref)) throw new MorganError('invalid', `The ref ${ref} was already used in this batch`)
       this.refs.set(ref, id)
     }
     this.created.push({ ref, kind, id })
@@ -220,7 +220,7 @@ function stale(frame: StoredDiagram, revision: number, index: Index): MorganErro
     .map(([id]) => index.aliases.get(id) ?? id)
   return refusal(
     'REVISAO_DESATUALIZADA',
-    `O diagrama está na revisão ${frame.revision} e o lote veio da ${revision}; leia de novo com diagram_read`,
+    `The diagram is at revision ${frame.revision} and the batch came from ${revision}; read it again with diagram_read`,
     { revisaoAtual: frame.revision, alteradosDesde: changed },
   )
 }

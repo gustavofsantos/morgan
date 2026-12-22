@@ -161,7 +161,7 @@ async fn old_clients_are_refused_and_new_ones_replace_the_daemon() {
     )
     .await;
     assert_eq!(refused["welcome"], "refused");
-    assert_eq!(refused["message"], "Atualize o Morgan");
+    assert_eq!(refused["message"], "Update Morgan");
 
     let (_, outdated) = Client::connect(&socket, hello("mcp", "99.0.0")).await;
     assert_eq!(outdated["welcome"], "outdated");

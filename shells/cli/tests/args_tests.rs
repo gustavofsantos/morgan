@@ -30,7 +30,7 @@ fn reads_words_values_and_switches() {
 fn a_flag_without_its_value_is_refused() {
     assert_eq!(
         Args::parse(&words(&["--key"])),
-        Err("--key pede um valor".to_owned())
+        Err("--key needs a value".to_owned())
     );
     let dash = Args::parse(&words(&["--", "x"])).unwrap();
     assert_eq!(dash.words, words(&["--", "x"]));

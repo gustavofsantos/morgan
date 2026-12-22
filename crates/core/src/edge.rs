@@ -89,17 +89,17 @@ pub(crate) fn find_edge_type(frame: &Diagram, key: &str) -> Result<EdgeType, Cor
         .iter()
         .find(|known| known.id == key || known.name == key)
         .cloned()
-        .ok_or_else(|| CoreError::invalid(format!("O diagrama não tem o tipo de conexão {key}")))
+        .ok_or_else(|| CoreError::invalid(format!("The diagram has no connection type {key}")))
 }
 
 /// A live typed connection, by id.
 pub(crate) fn live_typed(tx: &dyn Tx, ws: &str, id: &str) -> Result<Line, CoreError> {
     let line = crate::items::get::<Line>(tx, ws, RecordKind::Line, id)?
         .filter(|line| line.archived_at.is_none())
-        .ok_or_else(|| CoreError::not_found(format!("A linha {id}")))?;
+        .ok_or_else(|| CoreError::not_found(format!("Line {id}")))?;
     if line.edge != EdgeKind::Typed {
         return Err(CoreError::invalid(
-            "Só uma conexão com tipo tem tipo, seta e rótulo",
+            "Only a typed connection has a type, an arrow and a label",
         ));
     }
     Ok(line)
@@ -119,13 +119,13 @@ pub(crate) fn typed_line(
     for end in [&init.from, &init.to] {
         if !members.iter().any(|member| &member.id == end) {
             return Err(CoreError::invalid(format!(
-                "A nota {end} não é membro deste diagrama; só membros se ligam por conexão"
+                "Note {end} is not a member of this diagram; only members can be connected"
             )));
         }
     }
     if init.from == init.to {
         return Err(CoreError::invalid(
-            "Uma conexão liga dois membros diferentes",
+            "A connection joins two different members",
         ));
     }
     let lines = live_lines(tx, ws, &frame.board_id)?;
@@ -135,7 +135,7 @@ pub(crate) fn typed_line(
         .collect();
     if typed.len() >= MAX_EDGES {
         return Err(CoreError::invalid(format!(
-            "O diagrama já tem {MAX_EDGES} conexões, o máximo; tire uma antes de pôr outra"
+            "The diagram already has {MAX_EDGES} connections, the maximum; remove one before adding another"
         )));
     }
     check_not_repeated(&typed, init, edge_type, None)?;
@@ -171,7 +171,7 @@ fn check_not_repeated(
     });
     if repeated {
         return Err(CoreError::invalid(format!(
-            "Já há uma conexão “{}” entre esses dois membros",
+            "There is already a “{}” connection between these two members",
             edge_type.name
         )));
     }
@@ -222,7 +222,7 @@ pub(crate) fn clean_label(label: Option<&str>) -> Result<Option<String>, CoreErr
     };
     if label.chars().count() > LABEL_MAX {
         return Err(CoreError::invalid(format!(
-            "O rótulo passa de {LABEL_MAX} caracteres"
+            "The label is longer than {LABEL_MAX} characters"
         )));
     }
     Ok(Some(label.to_owned()))

@@ -79,8 +79,11 @@ impl AppClient {
         match outcome {
             Ok(Ok(Outcome::Ok(value))) => Ok(value),
             Ok(Ok(Outcome::Error(body))) => Err(body),
-            Ok(Err(_)) => Err(error(ErrorCode::Unavailable, "A conexão com o Morgan caiu")),
-            Err(_) => Err(error(ErrorCode::Unavailable, "O Morgan não responde")),
+            Ok(Err(_)) => Err(error(
+                ErrorCode::Unavailable,
+                "The connection to Morgan dropped",
+            )),
+            Err(_) => Err(error(ErrorCode::Unavailable, "Morgan is not responding")),
         }
     }
 
@@ -121,7 +124,7 @@ impl AppClient {
         let mut live = self.live.lock().await;
         self.revive(&mut live).await?;
         let Some(current) = live.as_mut() else {
-            return Err(error(ErrorCode::Unavailable, "sem conexão"));
+            return Err(error(ErrorCode::Unavailable, "no connection"));
         };
         if let Err(failure) = current.write.write_all(&line).await {
             *live = None;

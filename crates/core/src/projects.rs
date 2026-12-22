@@ -118,7 +118,7 @@ fn links(list: Vec<String>) -> Vec<String> {
 fn clean_name(name: &str) -> Result<String, CoreError> {
     let name = name.trim();
     if name.is_empty() {
-        return Err(CoreError::invalid("o projeto precisa de um nome"));
+        return Err(CoreError::invalid("the project needs a name"));
     }
     Ok(name.chars().take(NAME_MAX).collect())
 }
@@ -135,7 +135,7 @@ fn person_only(ctx: &Ctx) -> Result<(), CoreError> {
     match ctx.author {
         Author::Person => Ok(()),
         Author::Agent { .. } => Err(CoreError::invalid(
-            "só a pessoa cria, muda ou arquiva projetos",
+            "only the person creates, changes or archives projects",
         )),
     }
 }
@@ -151,5 +151,5 @@ pub(crate) fn live_projects(tx: &dyn Tx, ws: &str) -> Result<Vec<Project>, CoreE
 fn live_project(tx: &dyn Tx, ws: &str, id: &str) -> Result<Project, CoreError> {
     get::<Project>(tx, ws, RecordKind::Project, id)?
         .filter(|project| project.archived_at.is_none())
-        .ok_or_else(|| CoreError::not_found(format!("O projeto {id}")))
+        .ok_or_else(|| CoreError::not_found(format!("Project {id}")))
 }

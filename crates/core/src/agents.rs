@@ -193,7 +193,7 @@ fn person_only(ctx: &Ctx) -> Result<(), CoreError> {
     match ctx.author {
         Author::Person => Ok(()),
         Author::Agent { .. } => Err(CoreError::invalid(
-            "só a pessoa cria, muda ou remove agentes",
+            "only the person creates, changes or removes agents",
         )),
     }
 }
@@ -209,13 +209,13 @@ pub(crate) fn live_agents(tx: &dyn Tx, ws: &str) -> Result<Vec<Agent>, CoreError
 /// An agent by id, archived or not.
 pub(crate) fn any_agent(tx: &dyn Tx, ws: &str, id: &str) -> Result<Agent, CoreError> {
     get::<Agent>(tx, ws, RecordKind::Agent, id)?
-        .ok_or_else(|| CoreError::not_found(format!("O agente {id}")))
+        .ok_or_else(|| CoreError::not_found(format!("Agent {id}")))
 }
 
 pub(crate) fn live_agent(tx: &dyn Tx, ws: &str, id: &str) -> Result<Agent, CoreError> {
     Some(any_agent(tx, ws, id)?)
         .filter(|agent| agent.archived_at.is_none())
-        .ok_or_else(|| CoreError::not_found(format!("O agente {id}")))
+        .ok_or_else(|| CoreError::not_found(format!("Agent {id}")))
 }
 
 /// A live agent by id, address, or mailbox name with or without the `#`.
@@ -225,7 +225,7 @@ pub(crate) fn find_agent(tx: &dyn Tx, ws: &str, key: &str) -> Result<Agent, Core
     live_agents(tx, ws)?
         .into_iter()
         .find(|agent| agent.id == key || agent.mailbox == name)
-        .ok_or_else(|| CoreError::not_found(format!("A mailbox {key}")))
+        .ok_or_else(|| CoreError::not_found(format!("Mailbox {key}")))
 }
 
 fn unique_mailbox(tx: &dyn Tx, ws: &str, agent: &Agent) -> Result<(), CoreError> {
@@ -234,7 +234,7 @@ fn unique_mailbox(tx: &dyn Tx, ws: &str, agent: &Agent) -> Result<(), CoreError>
         .any(|other| other.id != agent.id && other.mailbox == agent.mailbox);
     if taken {
         return Err(CoreError::invalid(format!(
-            "A mailbox #{} já existe",
+            "Mailbox #{} already exists",
             agent.mailbox
         )));
     }
@@ -246,7 +246,7 @@ fn clean_name(name: &str) -> Result<String, CoreError> {
     let count = name.chars().count();
     if count == 0 || count > NAME_MAX {
         return Err(CoreError::invalid(format!(
-            "O nome de um agente tem de 1 a {NAME_MAX} caracteres"
+            "An agent's name has 1 to {NAME_MAX} characters"
         )));
     }
     Ok(name.to_owned())
@@ -262,7 +262,7 @@ pub(crate) fn clean_mailbox(name: &str) -> Result<String, CoreError> {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
     if !valid {
         return Err(CoreError::invalid(
-            "O nome da mailbox usa letras minúsculas, números e hífens",
+            "A mailbox name uses lowercase letters, numbers and hyphens",
         ));
     }
     Ok(name.to_owned())

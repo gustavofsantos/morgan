@@ -8,12 +8,12 @@ type StoredProject = Project & Stored
 const NAME_MAX = 80
 
 function personOnly(author: Author): void {
-  if (author.kind !== 'person') throw new MorganError('invalid', 'só a pessoa cria, muda ou arquiva projetos')
+  if (author.kind !== 'person') throw new MorganError('invalid', 'only the person creates, changes or archives projects')
 }
 
 function cleanName(name: string): string {
   const trimmed = name.trim()
-  if (trimmed === '') throw new MorganError('invalid', 'o projeto precisa de um nome')
+  if (trimmed === '') throw new MorganError('invalid', 'the project needs a name')
   return [...trimmed].slice(0, NAME_MAX).join('')
 }
 
@@ -28,7 +28,7 @@ function live(store: Store): StoredProject[] {
 
 function find(store: Store, id: string): StoredProject {
   const found = live(store).find((project) => project.id === id)
-  if (found == null) throw new MorganError('not_found', `O projeto ${id} não existe`)
+  if (found == null) throw new MorganError('not_found', `Project ${id} does not exist`)
   return found
 }
 

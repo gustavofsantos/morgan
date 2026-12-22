@@ -13,22 +13,19 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             "mailboxes_list",
-            "Lista as mailboxes: os agentes que o Morgan roda, cada um com sua mailbox (#nome), e \
-             as threads de cada uma, da mensagem mais recente para a mais antiga.",
+            "Lists the mailboxes: the agents Morgan runs, each with its mailbox (#name), and the threads of each, from the newest message to the oldest.",
             schema(json!({"type": "object", "properties": {}})),
         )
         .with_annotations(ToolAnnotations::new().read_only(true)),
         Tool::new(
             "mailbox_threads",
-            "Lista as threads de uma mailbox, da mensagem mais recente para a mais antiga. Com \
-             needs_you, só as abertas cuja última palavra não é da pessoa; com key, só a thread \
-             dessa chave externa (ex.: jira:SUP-123).",
+            "Lists the threads of a mailbox, from the newest message to the oldest. With needs_you, only the open ones where the last word is not the person's; with key, only the thread of that external key (e.g. jira:SUP-123).",
             schema(json!({
                 "type": "object",
                 "properties": {
-                    "mailbox": {"type": "string", "description": "#nome, nome, ou morgan://agent/<id>"},
+                    "mailbox": {"type": "string", "description": "#name, name, or morgan://agent/<id>"},
                     "needs_you": {"type": "boolean"},
-                    "key": {"type": "string", "description": "a chave externa da thread"}
+                    "key": {"type": "string", "description": "the thread's external key"}
                 },
                 "required": ["mailbox"]
             })),
@@ -36,20 +33,16 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(ToolAnnotations::new().read_only(true)),
         Tool::new(
             "mailbox_send",
-            "Escreve na mailbox de um agente que o Morgan roda. Com thread, responde nela; com key \
-             (uma chave externa, como jira:SUP-123), escreve na thread dessa chave, ou abre uma com \
-             subject; sem as duas, abre uma thread nova com subject. Com once, mandar de novo o \
-             mesmo id não posta outra vez (duplicate: true). O agente acorda e responde na thread; \
-             leia a resposta com read em morgan://thread/<id>. Não precisa de token.",
+            "Writes to the mailbox of an agent Morgan runs. With thread, replies in it; with key (an external key, such as jira:SUP-123), writes in the thread of that key, or opens one with subject; with neither, opens a new thread with subject. With once, sending the same id again does not post twice (duplicate: true). The agent wakes up and replies in the thread; read the reply with read on morgan://thread/<id>. No token needed.",
             schema(json!({
                 "type": "object",
                 "properties": {
-                    "mailbox": {"type": "string", "description": "#nome, nome, ou morgan://agent/<id>"},
-                    "thread": {"type": "string", "description": "morgan://thread/<id>, para responder numa thread"},
-                    "key": {"type": "string", "description": "a chave externa da thread, ex. jira:SUP-123"},
-                    "subject": {"type": "string", "description": "o assunto, usado só ao abrir a thread"},
-                    "body": {"type": "string", "description": "Markdown, até 20000 caracteres"},
-                    "once": {"type": "string", "description": "o id desta mensagem: repetir não posta de novo"}
+                    "mailbox": {"type": "string", "description": "#name, name, or morgan://agent/<id>"},
+                    "thread": {"type": "string", "description": "morgan://thread/<id>, to reply in a thread"},
+                    "key": {"type": "string", "description": "the thread's external key, e.g. jira:SUP-123"},
+                    "subject": {"type": "string", "description": "the subject, only used when opening the thread"},
+                    "body": {"type": "string", "description": "Markdown, up to 20000 characters"},
+                    "once": {"type": "string", "description": "this message's id: repeating it does not post again"}
                 },
                 "required": ["mailbox", "body"]
             })),

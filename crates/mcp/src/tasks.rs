@@ -14,9 +14,7 @@ const CATEGORIES: [&str; 5] = ["backlog", "unstarted", "started", "completed", "
 fn assignee_schema() -> Value {
     json!({
         "type": "string",
-        "description": "person (a pessoa), none (ninguém), ou o agente: o nome da mailbox (billing-api) \
-                        ou morgan://agent/<id>. Dar a tarefa a um agente manda a tarefa para a \
-                        mailbox dele, o que começa uma execução."
+        "description": "person, none (nobody), or the agent: the mailbox name (billing-api) or morgan://agent/<id>. Giving a task to an agent sends it to that agent's mailbox, which starts a run."
     })
 }
 
@@ -29,14 +27,12 @@ pub fn tools() -> Vec<Tool> {
 fn listing() -> Tool {
     Tool::new(
         "task_list",
-        "Lista tarefas de taskboards, em ordem de status. Sem board, de todos os taskboards. \
-             Filtra por status (id), category (backlog, unstarted, started, completed, canceled) \
-             e assignee (person, none ou o agente).",
+        "Lists taskboard tasks, in status order. Without board, from every taskboard. Filters by status (id), category (backlog, unstarted, started, completed, canceled) and assignee (person, none or the agent).",
         schema(json!({
             "type": "object",
             "properties": {
                 "board": {"type": "string", "description": "morgan://board/<id>"},
-                "status": {"type": "string", "description": "o id do status"},
+                "status": {"type": "string", "description": "the status id"},
                 "category": {"type": "string", "enum": CATEGORIES},
                 "assignee": assignee_schema()
             }
@@ -49,16 +45,15 @@ fn writing() -> Vec<Tool> {
     vec![
         Tool::new(
             "task_create",
-            "Cria uma tarefa num taskboard, no topo do status (o primeiro de backlog, se faltar). \
-             title é uma linha; description é Markdown. Os status e seus ids vêm em read do quadro.",
+            "Creates a task on a taskboard, at the top of the status (the first backlog one if missing). title is one line; description is Markdown. Statuses and their ids come in read of the board.",
             schema(json!({
                 "type": "object",
                 "properties": {
                     "token": token_schema(),
-                    "board": {"type": "string", "description": "o taskboard, morgan://board/<id>"},
+                    "board": {"type": "string", "description": "the taskboard, morgan://board/<id>"},
                     "title": {"type": "string"},
                     "description": {"type": "string"},
-                    "status": {"type": "string", "description": "o id do status"},
+                    "status": {"type": "string", "description": "the status id"},
                     "priority": {"type": "string", "enum": PRIORITIES},
                     "assignee": assignee_schema()
                 },
@@ -67,8 +62,7 @@ fn writing() -> Vec<Tool> {
         ),
         Tool::new(
             "task_update",
-            "Muda o título, a descrição, a prioridade ou quem tem uma tarefa. O que não for passado \
-             fica como está. Para mudar o status, use task_move.",
+            "Changes a task's title, description, priority or assignee. Whatever is not passed stays as it is. To change the status, use task_move.",
             schema(json!({
                 "type": "object",
                 "properties": {
@@ -84,14 +78,13 @@ fn writing() -> Vec<Tool> {
         ),
         Tool::new(
             "task_move",
-            "Move uma tarefa para um status (uma coluna do taskboard). Os status, seus ids e \
-             categorias vêm em read do quadro. position é o lugar no status, 0 no topo (o padrão).",
+            "Moves a task to a status (a column of the taskboard). Statuses, their ids and categories come in read of the board. position is the place in the status, 0 at the top (the default).",
             schema(json!({
                 "type": "object",
                 "properties": {
                     "token": token_schema(),
                     "task": {"type": "string", "description": "morgan://task/<id>"},
-                    "status": {"type": "string", "description": "o id do status, como in-progress"},
+                    "status": {"type": "string", "description": "the status id, such as in-progress"},
                     "position": {"type": "integer", "minimum": 0}
                 },
                 "required": ["token", "task", "status"]
@@ -99,14 +92,13 @@ fn writing() -> Vec<Tool> {
         ),
         Tool::new(
             "task_from_note",
-            "Cria uma tarefa num taskboard a partir de uma nota de whiteboard: a primeira linha vira \
-             o título e o resto a descrição. A nota fica onde está. Use o token do taskboard.",
+            "Creates a task on a taskboard from a whiteboard note: the first line becomes the title and the rest the description. The note stays where it is. Use the taskboard's token.",
             schema(json!({
                 "type": "object",
                 "properties": {
                     "token": token_schema(),
                     "note": {"type": "string", "description": "morgan://note/<id>"},
-                    "board": {"type": "string", "description": "o taskboard, morgan://board/<id>"}
+                    "board": {"type": "string", "description": "the taskboard, morgan://board/<id>"}
                 },
                 "required": ["token", "note", "board"]
             })),
@@ -164,7 +156,7 @@ fn move_task(arguments: &JsonObject) -> Result<Command, ToolError> {
             value
                 .as_u64()
                 .and_then(|index| u32::try_from(index).ok())
-                .ok_or_else(|| ToolError::Failed(format!("posição inválida: {value}")))?,
+                .ok_or_else(|| ToolError::Failed(format!("invalid position: {value}")))?,
         ),
     };
     Ok(Command::MoveTask {
@@ -194,7 +186,7 @@ fn priority(arguments: &JsonObject) -> Result<Option<Priority>, ToolError> {
         .map(|value| {
             serde_json::from_value(value.clone()).map_err(|_| {
                 ToolError::Failed(format!(
-                    "prioridade inválida: {value}; use {}",
+                    "invalid priority: {value}; use {}",
                     PRIORITIES.join(", ")
                 ))
             })
@@ -240,7 +232,7 @@ pub(crate) fn agent_id(core: &mut Core, ctx: &Ctx, value: &str) -> Result<String
         .map(str::to_owned)
         .ok_or_else(|| {
             ToolError::Failed(format!(
-                "não há agente {value}; os agentes vêm em {}",
+                "there is no agent {value}; agents are listed in {}",
                 Address::new(Kind::Agent, "<id>")
             ))
         })

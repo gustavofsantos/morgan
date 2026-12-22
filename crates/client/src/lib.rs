@@ -22,7 +22,7 @@ const START_DEADLINE: Duration = Duration::from_secs(10);
 pub enum ClientError {
     #[error("{0}")]
     Refused(String),
-    #[error("O Morgan não responde: {0}")]
+    #[error("Morgan is not responding: {0}")]
     Unavailable(String),
 }
 
@@ -60,7 +60,7 @@ impl Daemon {
                 Err(_) => {}
             }
             if Instant::now() >= deadline {
-                return Err(ClientError::Unavailable("o daemon não subiu".into()));
+                return Err(ClientError::Unavailable("the daemon did not start".into()));
             }
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
@@ -81,7 +81,7 @@ impl Daemon {
         let mut answer = String::new();
         tokio::time::timeout(REQUEST_DEADLINE, read.read_line(&mut answer))
             .await
-            .map_err(|_| std::io::Error::new(std::io::ErrorKind::TimedOut, "sem resposta"))??;
+            .map_err(|_| std::io::Error::new(std::io::ErrorKind::TimedOut, "no response"))??;
         let welcome: Welcome = serde_json::from_str(&answer)
             .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
         Ok(match welcome {

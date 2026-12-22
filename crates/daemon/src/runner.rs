@@ -53,13 +53,13 @@ async fn answer(agent: &str, thread: &str, shared: &Shared) {
     let input = match started {
         Ok(Some(input)) => input,
         Ok(None) => return,
-        Err(error) => return eprintln!("o agente {agent} não rodou: {error}"),
+        Err(error) => return eprintln!("agent {agent} did not run: {error}"),
     };
     let reply = call(&input, &shared.gate_claude).await;
     if let Ok(mut core) = shared.core.lock()
         && let Err(error) = core.finish_run(&ctx, &input, reply)
     {
-        eprintln!("a resposta do agente {agent} não foi gravada: {error}");
+        eprintln!("the answer of agent {agent} was not saved: {error}");
     }
 }
 

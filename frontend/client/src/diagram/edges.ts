@@ -47,7 +47,7 @@ export function updateEdge(store: Store, author: Author, args: { edge: string; p
 /** The connection type of a diagram's notation, by id or name. */
 export function findEdgeType(frame: StoredDiagram, key: string): EdgeType {
   const found = frame.notation.edgeTypes.find((known) => known.id === key || known.name === key)
-  if (found == null) throw new MorganError('invalid', `O diagrama não tem o tipo de conexão ${key}`)
+  if (found == null) throw new MorganError('invalid', `The diagram has no connection type ${key}`)
   return found
 }
 
@@ -60,7 +60,7 @@ export function plainKind(store: Store, from: string, to: string): Line['edge'] 
 export function cleanLabel(label: string | null | undefined): string | null {
   const trimmed = label?.trim() ?? ''
   if (trimmed === '') return null
-  if ([...trimmed].length > LABEL_MAX) throw new MorganError('invalid', `O rótulo passa de ${LABEL_MAX} caracteres`)
+  if ([...trimmed].length > LABEL_MAX) throw new MorganError('invalid', `The label is longer than ${LABEL_MAX} characters`)
   return trimmed
 }
 
@@ -69,13 +69,13 @@ export function typedLine(store: Store, frame: StoredDiagram, init: EdgeInit): S
   const members = liveMembers(store, frame)
   for (const end of [init.from, init.to]) {
     if (!members.some((member) => member.id === end)) {
-      throw new MorganError('invalid', `A nota ${end} não é membro deste diagrama; só membros se ligam por conexão`)
+      throw new MorganError('invalid', `Note ${end} is not a member of this diagram; only members can be connected`)
     }
   }
-  if (init.from === init.to) throw new MorganError('invalid', 'Uma conexão liga dois membros diferentes')
+  if (init.from === init.to) throw new MorganError('invalid', 'A connection joins two different members')
   const typed = typedLines(store, frame)
   if (typed.length >= MAX_EDGES) {
-    throw new MorganError('invalid', `O diagrama já tem ${MAX_EDGES} conexões, o máximo; tire uma antes de pôr outra`)
+    throw new MorganError('invalid', `The diagram already has ${MAX_EDGES} connections, the maximum; remove one before adding another`)
   }
   checkNotRepeated(typed, { from: init.from, to: init.to, type: init.type })
   const id = crypto.randomUUID()
@@ -107,7 +107,7 @@ function checkNotRepeated(typed: StoredLine[], pair: { from: string; to: string;
     && line.edgeType === type.id
     && ((line.from === from && line.to === to) || (line.from === to && line.to === from)))
   if (repeated) {
-    throw new MorganError('invalid', `Já há uma conexão “${type.name}” entre esses dois membros`)
+    throw new MorganError('invalid', `There is already a “${type.name}” connection between these two members`)
   }
 }
 

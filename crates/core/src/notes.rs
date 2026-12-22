@@ -32,7 +32,7 @@ impl Core {
         let top = notes.iter().map(|note| note.z).fold(0.0, f64::max);
         if found.layout != morgan_protocol::Layout::Whiteboard {
             return Err(CoreError::invalid(
-                "Um taskboard tem tarefas, não notas: use create_task",
+                "A taskboard has tasks, not notes: use create_task",
             ));
         }
         let id = crate::new_id();
@@ -88,7 +88,9 @@ impl Core {
                 check_node_type(&frame, node_type)?;
             }
         } else if member_fields {
-            return Err(CoreError::invalid("Só um membro tem tipo e cor própria"));
+            return Err(CoreError::invalid(
+                "Only a member has a type and its own color",
+            ));
         }
         writer.update(
             RecordRef {
@@ -115,7 +117,7 @@ impl Core {
         to: &str,
     ) -> Result<Written<Line>, CoreError> {
         if from == to {
-            return Err(CoreError::invalid("Uma linha liga duas notas diferentes"));
+            return Err(CoreError::invalid("A line joins two different notes"));
         }
         let at = self.now();
         let right = self.right(ctx, at)?;
@@ -125,7 +127,7 @@ impl Core {
             let note = live_note(writer.tx.as_ref(), &ctx.workspace, end)?;
             if note.board_id != board {
                 return Err(CoreError::invalid(format!(
-                    "A nota {end} está em outro quadro"
+                    "Note {end} is on another board"
                 )));
             }
         }
@@ -177,22 +179,24 @@ impl Core {
             Kind::Diagram => RecordKind::Diagram,
             Kind::Addendum => {
                 return Err(CoreError::invalid(
-                    "Um adendo sai com note_remove_addendum, não com archive",
+                    "An addendum is removed with note_remove_addendum, not with archive",
                 ));
             }
             Kind::Comment => {
                 return Err(CoreError::invalid(
-                    "Um comentário sai com task_comment_remove, não com archive",
+                    "A comment is removed with task_comment_remove, not with archive",
                 ));
             }
-            Kind::Change => return Err(CoreError::invalid("Uma mudança não se arquiva")),
+            Kind::Change => return Err(CoreError::invalid("A change cannot be archived")),
             Kind::Agent | Kind::Thread | Kind::Message | Kind::Request => {
                 return Err(CoreError::invalid(
-                    "Um agente sai com remove_agent; threads, mensagens e pedidos ficam",
+                    "An agent is removed with remove_agent; threads, messages and requests stay",
                 ));
             }
             Kind::Project => {
-                return Err(CoreError::invalid("Um projeto sai com archive_project"));
+                return Err(CoreError::invalid(
+                    "A project is removed with archive_project",
+                ));
             }
         };
         let at = self.now();
@@ -257,7 +261,7 @@ fn patched(mut note: Note, patch: NotePatch) -> Result<Note, CoreError> {
 pub(crate) fn check_text(text: &str) -> Result<(), CoreError> {
     if text.chars().count() > TEXT_MAX {
         return Err(CoreError::invalid(format!(
-            "O texto passa de {TEXT_MAX} caracteres"
+            "The text is longer than {TEXT_MAX} characters"
         )));
     }
     Ok(())
@@ -267,7 +271,7 @@ fn finite(value: f64) -> Result<f64, CoreError> {
     if value.is_finite() {
         Ok(value)
     } else {
-        Err(CoreError::invalid("Posição inválida"))
+        Err(CoreError::invalid("Invalid position"))
     }
 }
 
@@ -276,7 +280,7 @@ fn size(value: f64) -> Result<f64, CoreError> {
         Ok(value)
     } else {
         Err(CoreError::invalid(format!(
-            "Uma nota tem ao menos {NOTE_MIN} px"
+            "A note is at least {NOTE_MIN} px"
         )))
     }
 }

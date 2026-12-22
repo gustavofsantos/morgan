@@ -97,7 +97,7 @@ impl Leases {
         };
         let Some(lease) = self.leases.iter_mut().find(|lease| lease.is(ctx, token)) else {
             return Err(CoreError::invalid(format!(
-                "token inválido ou vencido; {ASK}"
+                "invalid or expired token; {ASK}"
             )));
         };
         lease.expires_at = at + TOKEN_TTL;
@@ -217,7 +217,7 @@ impl Core {
         });
         if let Some((note, holder)) = self.leases.holders(ctx, notes).iter().next() {
             return Err(CoreError::Locked(format!(
-                "{holder} está escrevendo na nota morgan://note/{note}; tente de novo quando terminar"
+                "{holder} is writing on note morgan://note/{note}; try again when it finishes"
             )));
         }
         let at_index = match mine {
@@ -237,7 +237,7 @@ impl Core {
         for id in notes {
             if live_note(tx.as_ref(), &ctx.workspace, id)?.board_id != board {
                 return Err(CoreError::invalid(format!(
-                    "a nota morgan://note/{id} não está no quadro morgan://board/{board}"
+                    "note morgan://note/{id} is not on board morgan://board/{board}"
                 )));
             }
         }
@@ -279,7 +279,7 @@ impl Core {
 
 fn name(lease: &Lease) -> String {
     match &lease.holder {
-        Author::Person => "A pessoa".to_owned(),
+        Author::Person => "The person".to_owned(),
         Author::Agent { name } => name.clone(),
     }
 }

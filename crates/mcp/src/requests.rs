@@ -16,35 +16,30 @@ fn request_arg() -> Value {
 }
 
 fn runner_arg() -> Value {
-    json!({"type": "string", "description": "o nome do runner, o mesmo em claim e em done/fail"})
+    json!({"type": "string", "description": "the runner's name, the same in claim and in done/fail"})
 }
 
 pub fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             "request_park",
-            "Estaciona um pedido de aprovação: o payload exato de uma escrita fora do Morgan (comentar \
-             num ticket, reprocessar uma fila) para a pessoa aprovar. Não executa nada. O pedido fica \
-             Parked na thread até a pessoa aprovar ou rejeitar; depois um runner executa o que foi \
-             aprovado. A rejeição, o prazo vencido e o resultado viram mensagens na thread.",
+            "Parks an approval request: the exact payload of a write outside Morgan (commenting on a ticket, reprocessing a queue) for the person to approve. It executes nothing. The request stays Parked in the thread until the person approves or rejects it; then a runner executes what was approved. Rejection, expiry and the result become messages in the thread.",
             schema(json!({
                 "type": "object",
                 "properties": {
-                    "thread": {"type": "string", "description": "morgan://thread/<id> onde o resultado vira mensagem"},
-                    "kind": {"type": "string", "description": "o que faz, ex. jira.comment"},
-                    "target": {"type": "string", "description": "em que age, ex. jira:SUP-123"},
-                    "summary": {"type": "string", "description": "uma linha para a pessoa"},
-                    "payload": {"description": "o JSON exato que o runner vai executar"},
-                    "ttl_seconds": {"type": "number", "description": "prazo para decidir; 24 h por padrão"}
+                    "thread": {"type": "string", "description": "morgan://thread/<id> where the result becomes a message"},
+                    "kind": {"type": "string", "description": "what it does, e.g. jira.comment"},
+                    "target": {"type": "string", "description": "what it acts on, e.g. jira:SUP-123"},
+                    "summary": {"type": "string", "description": "one line for the person"},
+                    "payload": {"description": "the exact JSON the runner will execute"},
+                    "ttl_seconds": {"type": "number", "description": "time to decide; 24 h by default"}
                 },
                 "required": ["thread", "kind", "target", "payload"]
             })),
         ),
         Tool::new(
             "request_list",
-            "Lista os pedidos de aprovação, do mais antigo para o mais novo, por estado (parked, \
-             approved, rejected, expired, claimed, executed, failed), por tipo (jira.* aceita um \
-             curinga no fim) ou por thread.",
+            "Lists approval requests, from the oldest to the newest, by state (parked, approved, rejected, expired, claimed, executed, failed), by kind (jira.* takes a trailing wildcard) or by thread.",
             schema(json!({
                 "type": "object",
                 "properties": {
@@ -57,8 +52,7 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(ToolAnnotations::new().read_only(true)),
         Tool::new(
             "request_claim",
-            "Reserva um pedido aprovado para executar: nenhum outro runner o pega até o lease acabar \
-             (5 min por padrão). Devolve o payload e o hash: confira o hash antes de executar.",
+            "Claims an approved request to execute it: no other runner takes it until the lease ends (5 min by default). Returns the payload and the hash: check the hash before executing.",
             schema(json!({
                 "type": "object",
                 "properties": {
@@ -71,8 +65,7 @@ pub fn tools() -> Vec<Tool> {
         ),
         Tool::new(
             "request_done",
-            "Diz que o pedido reservado foi executado, com o resultado (ex. o id do comentário). Vira \
-             mensagem na thread e acorda o agente.",
+            "Reports that the claimed request was executed, with the result (e.g. the comment's id). It becomes a message in the thread and wakes the agent.",
             schema(json!({
                 "type": "object",
                 "properties": {"request": request_arg(), "runner": runner_arg(), "result": {"type": "string"}},
@@ -81,7 +74,7 @@ pub fn tools() -> Vec<Tool> {
         ),
         Tool::new(
             "request_fail",
-            "Diz que o pedido reservado falhou, com o erro. Vira mensagem na thread e acorda o agente.",
+            "Reports that the claimed request failed, with the error. It becomes a message in the thread and wakes the agent.",
             schema(json!({
                 "type": "object",
                 "properties": {"request": request_arg(), "runner": runner_arg(), "error": {"type": "string"}},

@@ -30,24 +30,7 @@ pub type SharedCore = Arc<Mutex<Core>>;
 /// The name an agent writes under when its client sends none.
 pub const UNNAMED_AGENT: &str = "Agente";
 
-const INSTRUCTIONS: &str = "Morgan guarda quadros de notas da pessoa. Todo item tem um endereço \
-morgan://<tipo>/<id>; leia um endereço com a ferramenta read. Cada escrita sua aparece no app com o \
-nome do seu cliente e pode ser desfeita pela pessoa. Para escrever num quadro, peça um token com \
-token_acquire, passe o token em cada escrita e devolva com token_release ao terminar; o que você fizer \
-com um token aparece para a pessoa como um trabalho só. Outros agentes podem trabalhar no mesmo \
-quadro: o token segura as notas que você pede, cria ou muda, e uma nota segurada por outro agente é \
-recusada até ele terminar. O texto de uma nota é Markdown: listas, negrito, código, tabelas e blocos \
-```mermaid e ```math (LaTeX só dentro do bloco ```math). A primeira linha funciona como título. HTML \
-não aparece. Use diagram_* quando as partes precisam ser notas; use ```mermaid quando o desenho é o \
-ponto. Notas são curtas: para guardar numa nota algo que chegou depois, como uma branch ou um PR, use \
-note_add_addendum: o adendo não muda o texto nem segura a nota. Um taskboard tem tarefas, não notas: \
-cada tarefa (morgan://task/<id>, mostrada por uma chave como SUM-14) tem título, descrição em \
-Markdown, status, prioridade e quem a tem (a pessoa ou um agente). Liste com task_list, mude com \
-task_update e mova entre status com task_move. Comente numa tarefa com task_comment: os comentários \
-aparecem na página dela e não acordam ninguém. Quando a pessoa dá uma tarefa a um agente, ela chega \
-na mailbox dele: mova a tarefa conforme trabalha e responda na thread. Para escrever fora do Morgan \
-(um comentário num ticket), não escreva: estacione o payload exato com request_park; a pessoa aprova e \
-um runner executa, e o resultado chega como mensagem na thread.";
+const INSTRUCTIONS: &str = "Morgan keeps the person's boards of notes. Every item has an address morgan://<kind>/<id>; read an address with the read tool. Each write of yours shows in the app under your client's name and the person can undo it. To write on a board, ask for a token with token_acquire, pass the token on every write and give it back with token_release when done; what you do with one token shows to the person as one piece of work. Other agents may work on the same board: the token holds the notes you ask for, create or change, and a note held by another agent is refused until it finishes. A note's text is Markdown: lists, bold, code, tables and ```mermaid and ```math blocks (LaTeX only inside a ```math block). The first line works as the title. HTML is not drawn. Use diagram_* when the parts need to be notes; use ```mermaid when the drawing is the point. Notes are short: to keep on a note something that arrived later, such as a branch or a PR, use note_add_addendum: the addendum does not change the text or hold the note. A taskboard has tasks, not notes: each task (morgan://task/<id>, shown by a key such as SUM-14) has a title, a Markdown description, a status, a priority and an assignee (the person or an agent). List with task_list, change with task_update and move between statuses with task_move. Comment on a task with task_comment: comments show on its page and wake nobody. When the person gives an agent a task, it arrives in that agent's mailbox: move the task as you work and reply in the thread. To write outside Morgan (a comment on a ticket), do not write: park the exact payload with request_park; the person approves and a runner executes it, and the result arrives as a message in the thread.";
 
 /// The MCP server of one connection.
 pub struct MorganMcp {
@@ -103,7 +86,7 @@ impl MorganMcp {
         let mut core = self
             .core
             .lock()
-            .map_err(|_| ErrorData::internal_error("o Morgan travou", None))?;
+            .map_err(|_| ErrorData::internal_error("Morgan crashed", None))?;
         work(&mut core).map_err(|error| ErrorData::invalid_params(error.parts().1, None))
     }
 }
@@ -173,7 +156,7 @@ impl ServerHandler for MorganMcp {
             let mut core = self
                 .core
                 .lock()
-                .map_err(|_| ErrorData::internal_error("o Morgan travou", None))?;
+                .map_err(|_| ErrorData::internal_error("Morgan crashed", None))?;
             tools::call(&mut core, &ctx, &request.name, &arguments)
         };
         let result = match outcome {

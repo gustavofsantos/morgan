@@ -11,23 +11,20 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             "task_comment",
-            "Comenta numa tarefa: o que você descobriu, decidiu ou precisa da pessoa, em Markdown. O \
-             comentário aparece na página da tarefa, com o seu nome, e não acorda ninguém. Os \
-             comentários vêm em read da tarefa. Use o token do taskboard.",
+            "Comments on a task: what you found, decided or need from the person, in Markdown. The comment shows on the task's page under your name and wakes nobody. Comments come in read of the task. Use the taskboard's token.",
             schema(json!({
                 "type": "object",
                 "properties": {
                     "token": token_schema(),
                     "task": {"type": "string", "description": "morgan://task/<id>"},
-                    "body": {"type": "string", "description": "Markdown, até 20000 caracteres"}
+                    "body": {"type": "string", "description": "Markdown, up to 20000 characters"}
                 },
                 "required": ["token", "task", "body"]
             })),
         ),
         Tool::new(
             "task_comment_update",
-            "Reescreve um comentário seu. Comentários da pessoa ou de outros agentes são recusados \
-             com not_author.",
+            "Rewrites a comment of yours. Comments by the person or by other agents are refused with not_author.",
             schema(json!({
                 "type": "object",
                 "properties": {
@@ -40,8 +37,7 @@ pub fn tools() -> Vec<Tool> {
         ),
         destructive(Tool::new(
             "task_comment_remove",
-            "Remove um comentário seu. Comentários da pessoa ou de outros agentes são recusados com \
-             not_author. A pessoa pode desfazer no app.",
+            "Removes a comment of yours. Comments by the person or by other agents are refused with not_author. The person can undo it in the app.",
             schema(json!({
                 "type": "object",
                 "properties": {

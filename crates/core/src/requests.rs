@@ -95,7 +95,7 @@ impl Core {
         } = decision;
         if ctx.author != Author::Person {
             return Err(CoreError::invalid(
-                "Só a pessoa aprova ou rejeita um pedido",
+                "Only the person approves or rejects a request",
             ));
         }
         self.expire_requests(ctx)?;
@@ -105,7 +105,7 @@ impl Core {
         expect(&old, &[RequestState::Parked])?;
         if old.hash != hash {
             return Err(CoreError::invalid(
-                "O pedido mudou desde que você o viu: confira o payload de novo",
+                "The request changed since you saw it: check the payload again",
             ));
         }
         let note = note
@@ -171,7 +171,7 @@ impl Core {
         let runner = clean_runner(runner)?;
         let lease = lease.unwrap_or(DEFAULT_LEASE);
         if lease <= 0 || lease > MAX_LEASE {
-            return Err(CoreError::invalid("O lease vai de 1 s a 1 h"));
+            return Err(CoreError::invalid("The lease goes from 1 s to 1 h"));
         }
         let at = self.now();
         let mut writer = Writer::new(self.store.begin()?, ctx, Right::Mail, at, None);
@@ -184,7 +184,7 @@ impl Core {
         if !free {
             return Err(refused(
                 &old,
-                "não está aprovado ou outro runner o reservou",
+                "is not approved or another runner claimed it",
             ));
         }
         let new = ApprovalRequest {
@@ -214,7 +214,7 @@ impl Core {
         expect(&old, &[RequestState::Claimed])?;
         let held_by = old.claim.as_ref().map(|claim| claim.runner.as_str());
         if held_by != Some(runner.trim()) {
-            return Err(refused(&old, "foi reservado por outro runner"));
+            return Err(refused(&old, "was claimed by another runner"));
         }
         let (state, said) = match outcome {
             Outcome::Done(result) => (RequestState::Executed, result),
@@ -286,8 +286,8 @@ fn new_request(
     park: Park,
     at: Millis,
 ) -> Result<ApprovalRequest, CoreError> {
-    let kind = clean_word(&park.kind, "O tipo (kind)", 80)?;
-    let target = clean_word(&park.target, "O alvo (target)", 200)?;
+    let kind = clean_word(&park.kind, "The kind", 80)?;
+    let target = clean_word(&park.target, "The target", 200)?;
     let summary = park
         .summary
         .as_deref()
@@ -295,14 +295,14 @@ fn new_request(
         .filter(|summary| !summary.is_empty())
         .map_or_else(|| format!("{kind} on {target}"), str::to_owned);
     if summary.chars().count() > 200 {
-        return Err(CoreError::invalid("O resumo tem até 200 caracteres"));
+        return Err(CoreError::invalid("The summary has up to 200 characters"));
     }
     if park.payload.is_null() || morgan_protocol::canonical(&park.payload).len() > PAYLOAD_MAX {
-        return Err(CoreError::invalid("O payload é um JSON de até 64 KB"));
+        return Err(CoreError::invalid("The payload is JSON of up to 64 KB"));
     }
     let ttl = park.ttl.unwrap_or(DEFAULT_TTL);
     if ttl <= 0 || ttl > MAX_TTL {
-        return Err(CoreError::invalid("O prazo (ttl) vai de 1 s a 30 dias"));
+        return Err(CoreError::invalid("The ttl goes from 1 s to 30 days"));
     }
     let id = crate::new_id();
     Ok(ApprovalRequest {
@@ -374,12 +374,12 @@ fn expect(request: &ApprovalRequest, states: &[RequestState]) -> Result<(), Core
     if states.contains(&request.state) {
         return Ok(());
     }
-    Err(refused(request, "não está no estado certo"))
+    Err(refused(request, "is not in the right state"))
 }
 
 fn refused(request: &ApprovalRequest, why: &str) -> CoreError {
     CoreError::invalid(format!(
-        "O pedido {} está {} e {why}",
+        "Request {} is {} and {why}",
         request.address,
         request.state.as_str()
     ))
@@ -390,18 +390,18 @@ fn clean_word(value: &str, what: &str, max: usize) -> Result<String, CoreError> 
     let count = value.chars().count();
     if count == 0 || count > max || value.chars().any(char::is_whitespace) {
         return Err(CoreError::invalid(format!(
-            "{what} tem de 1 a {max} caracteres, sem espaços"
+            "{what} has 1 to {max} characters, no spaces"
         )));
     }
     Ok(value.to_owned())
 }
 
 fn clean_runner(runner: &str) -> Result<String, CoreError> {
-    clean_word(runner, "O nome do runner", 80)
+    clean_word(runner, "The runner name", 80)
 }
 
 pub(crate) fn request(tx: &dyn Tx, ws: &str, id: &str) -> Result<ApprovalRequest, CoreError> {
-    get_request(tx, ws, id)?.ok_or_else(|| CoreError::not_found(format!("O pedido {id}")))
+    get_request(tx, ws, id)?.ok_or_else(|| CoreError::not_found(format!("Request {id}")))
 }
 
 pub(crate) fn get_request(

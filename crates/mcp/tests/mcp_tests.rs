@@ -333,7 +333,7 @@ async fn agents_share_a_board_and_a_note_is_closed_until_its_token_is_given_back
             json!({"token": held, "board": board, "text": "a"}),
         )
         .await;
-    assert!(said(&borrowed).contains("inválido"));
+    assert!(said(&borrowed).contains("invalid"));
 
     let released = cursor.tool("token_release", json!({"token": held})).await;
     assert_eq!(released["isError"], false);
@@ -388,7 +388,7 @@ async fn wrong_addresses_and_colours_are_refused() {
         bad_colour["content"][0]["text"]
             .as_str()
             .unwrap()
-            .contains("cor")
+            .contains("color")
     );
     let without = peer
         .tool("note_create", json!({"board": board, "text": "a"}))
@@ -466,7 +466,7 @@ async fn an_agent_makes_a_task_from_a_note_and_moves_it() {
     assert!(back["value"]["closedAt"].is_null());
     let bad = peer.tool("task_move", step("in-progress", json!(-1))).await;
     assert_eq!(bad["isError"], true);
-    assert!(said(&bad).contains("posição"));
+    assert!(said(&bad).contains("position"));
     let started = body(
         &peer
             .tool("task_list", json!({"board": tasks, "category": "started"}))
@@ -532,7 +532,7 @@ async fn an_agent_gives_a_task_to_another_agent_and_lists_by_assignee() {
             json!({"token": on_tasks, "task": new_uri, "priority": "important"}),
         )
         .await;
-    assert!(said(&bad).contains("prioridade"));
+    assert!(said(&bad).contains("priority"));
 
     let listed = body(
         &peer

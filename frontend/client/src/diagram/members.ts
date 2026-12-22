@@ -25,9 +25,9 @@ export function createMember(store: Store, author: Author, args: { diagram: stri
 /** A loose note joins a diagram as a member of `node_type`, and keeps its place in the frame. */
 export function enterDiagram(store: Store, author: Author, args: { note: string; diagram: string; node_type: string }) {
   const frame = liveDiagram(store, args.diagram)
-  const old = store.live('note', args.note, 'A nota') as StoredNote
-  if (old.diagram != null) throw new MorganError('invalid', 'A nota já é membro de um diagrama; tire-a dele antes')
-  if (old.boardId !== frame.boardId) throw new MorganError('invalid', 'A nota está em outro quadro')
+  const old = store.live('note', args.note, 'Note') as StoredNote
+  if (old.diagram != null) throw new MorganError('invalid', 'The note is already a member of a diagram; remove it from there first')
+  if (old.boardId !== frame.boardId) throw new MorganError('invalid', 'The note is on another board')
   checkNodeType(frame, args.node_type)
   checkRoom(liveMembers(store, frame))
   const tx = store.begin(author)
@@ -48,8 +48,8 @@ export function enterDiagram(store: Store, author: Author, args: { note: string;
 
 /** A member becomes a loose note where it stands; its typed connections become common lines. */
 export function leaveDiagram(store: Store, author: Author, args: { note: string }) {
-  const old = store.live('note', args.note, 'A nota') as StoredNote
-  if (old.diagram == null) throw new MorganError('invalid', 'A nota não é membro de nenhum diagrama')
+  const old = store.live('note', args.note, 'Note') as StoredNote
+  if (old.diagram == null) throw new MorganError('invalid', 'The note is not a member of any diagram')
   const frame = liveDiagram(store, old.diagram)
   const tx = store.begin(author)
   leave({ store, tx }, old, frame)
@@ -134,14 +134,14 @@ export function fitFrame(w: Writes, diagram: string): void {
 /** Refuses a type the diagram's notation does not have. */
 export function checkNodeType(frame: StoredDiagram, nodeType: string): void {
   if (!frame.notation.nodeTypes.some((known) => known.id === nodeType)) {
-    throw new MorganError('invalid', `O diagrama não tem o tipo ${nodeType}`)
+    throw new MorganError('invalid', `The diagram has no type ${nodeType}`)
   }
 }
 
 /** The room a diagram has for one more member. */
 export function checkRoom(members: StoredNote[]): void {
   if (members.length >= MAX_MEMBERS) {
-    throw new MorganError('invalid', `O diagrama já tem ${MAX_MEMBERS} membros, o máximo; tire um antes de pôr outro`)
+    throw new MorganError('invalid', `The diagram already has ${MAX_MEMBERS} members, the maximum; remove one before adding another`)
   }
 }
 
@@ -150,7 +150,7 @@ function placement(frame: StoredDiagram, members: StoredNote[], init: MemberInit
   if (init.near == null) return { x: (frame.w - MEMBER_W) / 2, y: (frame.h - MEMBER_H) / 2 }
   const anchor = members.find((member) => member.id === init.near)
   if (anchor == null) {
-    throw new MorganError('invalid', 'O membro perto do qual pôr o novo não está neste diagrama')
+    throw new MorganError('invalid', 'The member to place the new one near is not in this diagram')
   }
   return { x: anchor.x, y: anchor.y }
 }

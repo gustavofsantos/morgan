@@ -22,10 +22,10 @@ type StoredDiagram = Diagram & Stored
 
 /** Notes, lines and archiving in the in-memory client, by the Rust core's rules. */
 export function createNote(store: Store, author: Author, args: { board: string; note: NoteInit }) {
-  const board = store.live('board', args.board, 'O quadro') as Board & Stored
+  const board = store.live('board', args.board, 'Board') as Board & Stored
   const init = args.note
   const notes = liveNotes(store, args.board)
-  if (board.layout !== 'whiteboard') throw new MorganError('invalid', 'Um taskboard tem tarefas, não notas: use create_task')
+  if (board.layout !== 'whiteboard') throw new MorganError('invalid', 'A taskboard has tasks, not notes: use create_task')
   const top = notes.reduce((max, note) => Math.max(max, note.z), 0)
   const id = crypto.randomUUID()
   const at = store.now()
@@ -42,7 +42,7 @@ export function createNote(store: Store, author: Author, args: { board: string; 
 }
 
 export function updateNote(store: Store, author: Author, args: { note: string; patch: NotePatch }) {
-  const old = store.live('note', args.note, 'A nota') as StoredNote
+  const old = store.live('note', args.note, 'Note') as StoredNote
   checkMemberPatch(store, old, args.patch)
   const tx = store.begin(author)
   tx.update<StoredNote>({ kind: 'note', id: old.id, board: old.boardId }, notePatchFields(args.patch))
@@ -55,7 +55,7 @@ export function updateNote(store: Store, author: Author, args: { note: string; p
 function checkMemberPatch(store: Store, old: StoredNote, patch: NotePatch): void {
   const diagram = old.diagram
   if (diagram == null) {
-    if (patch.nodeType != null || patch.ownColor !== undefined) throw new MorganError('invalid', 'Só um membro tem tipo e cor própria')
+    if (patch.nodeType != null || patch.ownColor !== undefined) throw new MorganError('invalid', 'Only a member has a type and its own color')
     return
   }
   if (patch.nodeType != null) checkNodeType(liveDiagram(store, diagram), patch.nodeType)
@@ -76,11 +76,11 @@ function notePatchFields(patch: NotePatch): Partial<StoredNote> {
 }
 
 export function createLine(store: Store, author: Author, args: { board: string; from: string; to: string }) {
-  if (args.from === args.to) throw new MorganError('invalid', 'Uma linha liga duas notas diferentes')
-  store.live('board', args.board, 'O quadro')
+  if (args.from === args.to) throw new MorganError('invalid', 'A line joins two different notes')
+  store.live('board', args.board, 'Board')
   for (const end of [args.from, args.to]) {
-    const note = store.live('note', end, 'A nota') as StoredNote
-    if (note.boardId !== args.board) throw new MorganError('invalid', `A nota ${end} está em outro quadro`)
+    const note = store.live('note', end, 'Note') as StoredNote
+    if (note.boardId !== args.board) throw new MorganError('invalid', `Note ${end} is on another board`)
   }
   const id = crypto.randomUUID()
   const line: StoredLine = {
@@ -93,10 +93,10 @@ export function createLine(store: Store, author: Author, args: { board: string; 
 }
 
 export function archive(store: Store, author: Author, uri: string) {
-  if (uri.startsWith('morgan://addendum/')) throw new MorganError('invalid', 'Um adendo sai com note_remove_addendum, não com archive')
-  if (uri.startsWith('morgan://comment/')) throw new MorganError('invalid', 'Um comentário sai com task_comment_remove, não com archive')
+  if (uri.startsWith('morgan://addendum/')) throw new MorganError('invalid', 'An addendum is removed with note_remove_addendum, not with archive')
+  if (uri.startsWith('morgan://comment/')) throw new MorganError('invalid', 'A comment is removed with task_comment_remove, not with archive')
   const match = /^morgan:\/\/(board|note|task|line|diagram)\/([\w-]+)$/.exec(uri)
-  if (match == null) throw new MorganError('invalid', `${uri} não é um endereço que se arquiva`)
+  if (match == null) throw new MorganError('invalid', `${uri} is not an address that can be archived`)
   const kind = match[1] as Kind
   if (kind === 'diagram') return archiveDiagram(store, author, match[2])
   const record = store.live(kind, match[2], uri)

@@ -104,7 +104,7 @@ impl Core {
             Command::UpdateAgent { agent, patch } => json(self.update_agent(ctx, &agent, patch)),
             Command::RemoveAgent { agent } => json(self.remove_agent(ctx, &agent)),
             Command::TestAgent { .. } => Err(CoreError::invalid(
-                "Só o daemon roda o comando de um agente",
+                "Only the daemon runs an agent's command",
             )),
             Command::ListThreads { agent } => json(self.list_threads(ctx, agent.as_deref())),
             Command::OpenThread { thread } => json(self.open_thread(ctx, &thread)),

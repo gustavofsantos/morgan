@@ -23,10 +23,10 @@ const SEND_FLAGS: [&str; 7] = [
 pub(crate) async fn send(args: &Args, env: &mut Env) -> Result<Value, Failure> {
     let mailbox = args
         .word(0)
-        .ok_or_else(|| usage("diga a mailbox: morgan send sup-triage …"))?;
+        .ok_or_else(|| usage("name the mailbox: morgan send sup-triage …"))?;
     refuse_unknown(args, &SEND_FLAGS)?;
     if args.has("key") && args.has("thread") {
-        return Err(usage("passe --key ou --thread, não os dois"));
+        return Err(usage("pass --key or --thread, not both"));
     }
     let body = body(args, env)?;
     let mut arguments = Map::new();
@@ -40,7 +40,7 @@ pub(crate) async fn send(args: &Args, env: &mut Env) -> Result<Value, Failure> {
     let from = args.value("from").unwrap_or(DEFAULT_FROM);
     let mut session = Session::open(&env.daemon, from).await?;
     match session.tool("mailbox_send", Value::Object(arguments)).await {
-        Err(failure) if failure.code == "not_found" && failure.message.contains("mailbox") => {
+        Err(failure) if failure.code == "not_found" && failure.message.starts_with("Mailbox") => {
             Err(suggest(&mut session, mailbox, failure).await)
         }
         other => other,
@@ -49,12 +49,12 @@ pub(crate) async fn send(args: &Args, env: &mut Env) -> Result<Value, Failure> {
 
 fn body(args: &Args, env: &mut Env) -> Result<String, Failure> {
     match (args.value("body"), args.value("body-file")) {
-        (Some(_), Some(_)) => Err(usage("passe --body ou --body-file, não os dois")),
+        (Some(_), Some(_)) => Err(usage("pass --body or --body-file, not both")),
         (Some(body), None) => Ok(body.to_owned()),
         (None, Some("-")) => Ok(std::mem::take(&mut env.stdin)),
         (None, Some(file)) => std::fs::read_to_string(file)
-            .map_err(|error| usage(&format!("não consegui ler {file}: {error}"))),
-        (None, None) => Err(usage("falta o corpo: --body ou --body-file")),
+            .map_err(|error| usage(&format!("could not read {file}: {error}"))),
+        (None, None) => Err(usage("the body is missing: --body or --body-file")),
     }
 }
 
@@ -107,7 +107,7 @@ pub(crate) async fn mailboxes(args: &Args, env: &Env) -> Result<Value, Failure> 
 pub(crate) async fn threads(args: &Args, env: &Env) -> Result<Value, Failure> {
     let mailbox = args
         .word(0)
-        .ok_or_else(|| usage("diga a mailbox: morgan threads sup-triage"))?;
+        .ok_or_else(|| usage("name the mailbox: morgan threads sup-triage"))?;
     refuse_unknown(args, &["needs-you", "key", "from"])?;
     let mut arguments = json!({"mailbox": mailbox, "needs_you": args.has("needs-you")});
     if let Some(key) = args.value("key") {
@@ -140,7 +140,7 @@ pub(crate) async fn thread(args: &Args, env: &Env) -> Result<Value, Failure> {
         }
         _ => {
             return Err(usage(
-                "diga a thread: morgan thread morgan://thread/<id>, ou --key e --mailbox",
+                "name the thread: morgan thread morgan://thread/<id>, or --key and --mailbox",
             ));
         }
     };
@@ -153,7 +153,7 @@ pub(crate) async fn open(args: &Args, env: &Env) -> Result<Session, Failure> {
 
 pub(crate) fn refuse_unknown(args: &Args, known: &[&str]) -> Result<(), Failure> {
     match args.unknown(known) {
-        Some(flag) => Err(usage(&format!("opção desconhecida: {flag}"))),
+        Some(flag) => Err(usage(&format!("unknown option: {flag}"))),
         None => Ok(()),
     }
 }

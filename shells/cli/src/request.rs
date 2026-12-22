@@ -51,7 +51,7 @@ async fn park(args: &Args, env: &mut Env) -> Result<Value, Failure> {
     for name in ["thread", "kind", "target"] {
         let value = args
             .value(name)
-            .ok_or_else(|| usage(&format!("falta --{name}")))?;
+            .ok_or_else(|| usage(&format!("--{name} is missing")))?;
         arguments.insert(name.into(), json!(value));
     }
     if let Some(summary) = args.value("summary") {
@@ -72,10 +72,10 @@ fn payload(args: &Args, env: &mut Env) -> Result<Value, Failure> {
         (Some(text), None) => text.to_owned(),
         (None, Some("-")) => std::mem::take(&mut env.stdin),
         (None, Some(file)) => std::fs::read_to_string(file)
-            .map_err(|error| usage(&format!("não consegui ler {file}: {error}")))?,
-        _ => return Err(usage("passe --payload ou --payload-file, um dos dois")),
+            .map_err(|error| usage(&format!("could not read {file}: {error}")))?,
+        _ => return Err(usage("pass --payload or --payload-file, one of the two")),
     };
-    serde_json::from_str(&text).map_err(|error| usage(&format!("o payload não é JSON: {error}")))
+    serde_json::from_str(&text).map_err(|error| usage(&format!("the payload is not JSON: {error}")))
 }
 
 /// `30s`, `5m`, `24h`, `2d`, or a number of seconds.
@@ -95,7 +95,7 @@ pub fn seconds(text: &str) -> Result<u64, Failure> {
     match number.parse::<u64>() {
         Ok(count) if scale > 0 && count > 0 => Ok(count * scale),
         _ => Err(usage(&format!(
-            "duração inválida: {text} (use 30s, 5m, 24h, 2d)"
+            "invalid duration: {text} (use 30s, 5m, 24h, 2d)"
         ))),
     }
 }
@@ -117,7 +117,7 @@ async fn list(args: &Args, env: &Env) -> Result<Value, Failure> {
 
 fn request_id(args: &Args) -> Result<&str, Failure> {
     args.word(1)
-        .ok_or_else(|| usage("diga o pedido: morgan request claim morgan://request/<id>"))
+        .ok_or_else(|| usage("name the request: morgan request claim morgan://request/<id>"))
 }
 
 /// Claims a request and checks that its payload still has the hash the person approved.
@@ -136,7 +136,7 @@ async fn claim(args: &Args, env: &Env) -> Result<Value, Failure> {
     if claimed["hash"].as_str() != Some(hash.as_str()) {
         return Err(Failure::new(
             "hash_mismatch",
-            "O payload não tem o hash aprovado: não execute este pedido.",
+            "The payload does not have the approved hash: do not execute this request.",
         ));
     }
     Ok(claimed)
@@ -146,7 +146,7 @@ async fn finish(args: &Args, env: &Env, tool: &str, field: &str) -> Result<Value
     refuse_unknown(args, &["runner", field, "from"])?;
     let said = args
         .value(field)
-        .ok_or_else(|| usage(&format!("falta --{field}")))?;
+        .ok_or_else(|| usage(&format!("--{field} is missing")))?;
     let arguments = json!({
         "request": request_id(args)?,
         "runner": args.value("runner").unwrap_or(from(args)),

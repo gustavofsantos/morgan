@@ -49,11 +49,11 @@ fn setup() -> Setup {
             .unwrap()
     };
     Setup {
-        pessoa: types("pessoa"),
-        servico: types("serviço"),
-        banco: types("banco"),
-        usa: edges("usa"),
-        chama: edges("chama"),
+        pessoa: types("person"),
+        servico: types("service"),
+        banco: types("database"),
+        usa: edges("uses"),
+        chama: edges("calls"),
         core,
         board,
         diagram,
@@ -204,13 +204,13 @@ fn t1_read_gives_topology_with_short_ids_and_no_coordinates() {
     let members = read["membros"].as_array().unwrap();
     assert_eq!(members.len(), 3);
     assert_eq!(members[0]["id"], "n1");
-    assert_eq!(members[0]["tipoNome"], "pessoa");
+    assert_eq!(members[0]["tipoNome"], "person");
     assert_eq!(members[0]["texto"], "Cliente");
     let edges = read["conexoes"].as_array().unwrap();
     assert_eq!(edges.len(), 2);
     assert_eq!(edges[0]["origem"], "n1");
     assert_eq!(edges[0]["destino"], "n2");
-    assert_eq!(edges[0]["tipoNome"], "usa");
+    assert_eq!(edges[0]["tipoNome"], "uses");
     assert_eq!(edges[1]["seta"], "dois_lados");
     assert_eq!(edges[1]["rotulo"], "pede o estorno");
     assert!(
@@ -382,7 +382,7 @@ fn t6_a_type_in_use_is_not_removed_and_the_error_counts_its_members() {
         )
         .unwrap_err();
     let message = error.to_string();
-    assert!(message.contains("2 membros"), "{message}");
+    assert!(message.contains("2 members"), "{message}");
     let frame = diagram_value(&mut s.core, &s.diagram);
     assert_eq!(frame["notation"]["nodeTypes"].as_array().unwrap().len(), 5);
 }
@@ -422,7 +422,7 @@ fn t8_an_agent_cannot_create_a_type() {
             &claude(),
             &s.diagram.clone(),
             NotationChange::AddNodeType {
-                name: "fila".into(),
+                name: "queue".into(),
                 color: None,
                 description: "Mensagens".into(),
             },
@@ -480,7 +480,7 @@ fn t9_renaming_a_type_keeps_ids_and_only_that_diagram_changes() {
     let frame = diagram_value(&mut s.core, &s.diagram);
     assert_eq!(frame["notation"]["nodeTypes"][0]["id"], pessoa.as_str());
     let untouched = diagram_value(&mut s.core, &other);
-    assert_eq!(untouched["notation"]["nodeTypes"][0]["name"], "pessoa");
+    assert_eq!(untouched["notation"]["nodeTypes"][0]["name"], "person");
 }
 
 #[test]
@@ -570,7 +570,7 @@ fn t13_the_61st_member_is_refused_with_a_message() {
             },
         )
         .unwrap_err();
-    assert!(error.to_string().contains("60 membros"), "{error}");
+    assert!(error.to_string().contains("60 members"), "{error}");
 }
 
 #[test]
@@ -598,7 +598,7 @@ fn t15_a_batch_is_one_change_and_undo_takes_all_of_it_back() {
                 DiagramOp::EdgeAdd {
                     from: "n1".into(),
                     to: "api".into(),
-                    edge_type: "usa".into(),
+                    edge_type: "uses".into(),
                     arrow: None,
                     label: None,
                     reference: None,
@@ -766,14 +766,14 @@ fn an_agent_batch_refuses_an_edge_it_cannot_make() {
             vec![DiagramOp::EdgeAdd {
                 from: "n1".into(),
                 to: loose_note.clone(),
-                edge_type: "usa".into(),
+                edge_type: "uses".into(),
                 arrow: None,
                 label: None,
                 reference: None,
             }],
         )
         .unwrap_err();
-    assert!(error.to_string().contains("neste diagrama"), "{error}");
+    assert!(error.to_string().contains("in this diagram"), "{error}");
     assert_eq!(note(&mut s, &a)["text"], "Cliente");
 }
 
@@ -875,7 +875,7 @@ fn an_edge_patch_is_the_only_way_to_change_a_typed_connection_and_loose_lines_ar
         .core
         .update_edge(&me(), &plain.id, EdgePatch::default())
         .unwrap_err();
-    assert!(error.to_string().contains("tipo"), "{error}");
+    assert!(error.to_string().contains("type"), "{error}");
 }
 
 #[test]

@@ -130,7 +130,7 @@ fn removing_a_status_moves_its_tasks_and_keeps_one_per_category() {
         .unwrap();
     }
     let only = core.remove_status(&me(), &board, "todo", None);
-    assert!(matches!(only, Err(CoreError::Invalid(message)) if message.contains("único")));
+    assert!(matches!(only, Err(CoreError::Invalid(message)) if message.contains("only status")));
     let itself = core.remove_status(&me(), &board, "in-review", Some("in-review"));
     assert!(itself.is_err());
     let removed = core

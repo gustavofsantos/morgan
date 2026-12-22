@@ -16,7 +16,7 @@ export interface Writes {
 /** A live diagram, by id. */
 export function liveDiagram(store: Store, id: string): StoredDiagram {
   const record = store.get('diagram', id) as StoredDiagram | undefined
-  if (record == null || record.archivedAt != null) throw new MorganError('not_found', `O diagrama ${id} não existe`)
+  if (record == null || record.archivedAt != null) throw new MorganError('not_found', `Diagram ${id} does not exist`)
   return record
 }
 
@@ -45,9 +45,9 @@ export function isMember(store: Store, id: string): boolean {
 
 /** A live typed connection, by id: a line of kind common or annotation has no type to change. */
 export function liveTyped(store: Store, id: string): StoredLine {
-  const line = store.live('line', id, 'A linha') as StoredLine
+  const line = store.live('line', id, 'Line') as StoredLine
   if (line.edge !== 'typed') {
-    throw new MorganError('invalid', 'Só uma conexão com tipo tem tipo, seta e rótulo')
+    throw new MorganError('invalid', 'Only a typed connection has a type, an arrow and a label')
   }
   return line
 }
