@@ -37,9 +37,18 @@ const lineClass = (selected: boolean, typed: boolean) => {
   return typed ? 'line typed' : 'line'
 }
 
+/** A connection's words cut to the room between its notes (a steep line leaves room beside it); hovering the line says all of it. */
+export function fitLabel(text: string, [a, b]: [Point, Point]): string {
+  const dx = Math.abs(b.x - a.x)
+  const room = dx > Math.abs(b.y - a.y) ? dx : Math.max(dx, 220)
+  const most = Math.max(8, Math.floor(room / 6.5))
+  return text.length <= most ? text : `${text.slice(0, most - 1).trimEnd()}…`
+}
+
 /** The middle of a typed connection, where its verb and label read. */
-function Label({ line, diagram, at }: { line: Line; diagram: Diagram | undefined; at: Point }) {
-  return <text className="line-label" x={at.x} y={at.y - 6} textAnchor="middle">{edgeText(diagram, line.edgeType, line.label)}</text>
+function Label({ line, diagram, ends: [a, b] }: { line: Line; diagram: Diagram | undefined; ends: [Point, Point] }) {
+  const text = edgeText(diagram, line.edgeType, line.label)
+  return <text className="line-label" x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 6} textAnchor="middle">{fitLabel(text, [a, b])}</text>
 }
 
 /** Straight 1.5 px lines between notes, under the notes. A typed connection has its arrow and its verb; each line has a wider invisible stroke to click. */
@@ -63,9 +72,9 @@ export function Lines({ lines, notes, heights, selected, gesture, diagrams }: Pr
         const markers = { markerStart: heads.includes('start') ? 'url(#arrow-end)' : undefined, markerEnd: heads.includes('end') ? 'url(#arrow-end)' : undefined }
         return (
           <g key={line.id} data-line={line.id} className={lineClass(on, typed)}>
-            <path className="line-hit" d={d} />
+            <path className="line-hit" d={d}>{typed ? <title>{edgeText(frameOf(diagrams, line.diagram), line.edgeType, line.label)}</title> : null}</path>
             <path className="line-stroke" d={d} {...markers} />
-            {typed ? <Label line={line} diagram={frameOf(diagrams, line.diagram)} at={{ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }} /> : null}
+            {typed ? <Label line={line} diagram={frameOf(diagrams, line.diagram)} ends={[a, b]} /> : null}
           </g>
         )
       })}

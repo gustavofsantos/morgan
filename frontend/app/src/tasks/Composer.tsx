@@ -44,7 +44,7 @@ export function Composer({ chained, send }: Props) {
       <textarea ref={body} className="composer-body" aria-label="Description" placeholder="Add description…" rows={2}
         onKeyDown={(event) => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) save(false) }} />
       <div className="composer-bar">
-        <span className="composer-hint">↵ create · ⇧↵ create and next · Esc cancel</span>
+        <span className="composer-hint">↵ create · ⇧↵ next · Esc cancel</span>
         <span className="grow" />
         <button type="button" className="primary small" onMouseDown={keepFocus} onClick={() => save(false)}>Create</button>
       </div>

@@ -33,7 +33,7 @@ export function Chooser({ onPick, onCancel }: Props) {
           </span>
           <span>
             <span className="kind-name"><TaskboardIcon />Kanban</span>
-            <span className="kind-text">The same notes, in columns: Maybe, Doing and Done, and the ones you add.</span>
+            <span className="kind-text">Tasks in columns by status, from Backlog to Done, for you and your agents.</span>
           </span>
         </button>
         <span className="hint">Picking one creates the board right away; the name comes next.</span>

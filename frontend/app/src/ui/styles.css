@@ -95,16 +95,17 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 }
 .topbar.wide { left: 0; padding-left: 16px; }
 .topbar .grow { flex: 1; }
-.top-title { font-size: 15px; font-weight: 600; white-space: nowrap; }
+.top-title { font-size: 15px; font-weight: 600; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tg { font-size: 11.5px; font-weight: 500; color: var(--fg-muted); background: var(--hover); border-radius: 999px; padding: 3px 9px; flex: none; }
-.top-actions { display: flex; align-items: center; gap: 8px; }
+.top-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.top-actions button { white-space: nowrap; }
 .btn {
   display: inline-flex; align-items: center; gap: 6px; height: 34px; border: 0; border-radius: 17px; padding: 0 14px;
   background: var(--hover); font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; flex: none;
 }
 .btn:hover { background: var(--selected); }
 .topbar .primary { height: 34px; border-radius: 17px; font-size: 13px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; }
-.keys { font-family: var(--mono); font-size: 11px; color: var(--fg-muted); }
+.keys { font-family: var(--mono); font-size: 11px; color: var(--fg-muted); white-space: nowrap; }
 .agent-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn-dot); flex: none; }
 
 .home { position: relative; padding: 91px 32px 120px calc(var(--menu-width) + 32px); min-height: 100%; }
@@ -151,11 +152,11 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 
 .title-text {
   border: 0; background: transparent; font-size: 15px; font-weight: 600; padding: 4px 6px; margin-left: -6px; border-radius: 8px;
-  max-width: 420px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text;
+  flex: 0 1 auto; min-width: 48px; max-width: 420px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text;
 }
 .title-text:hover { background: var(--surface-active); }
 .title-input {
-  border: 0; outline: 0; font: inherit; font-size: 15px; font-weight: 600; width: 320px; padding: 4px 6px;
+  border: 0; outline: 0; font: inherit; font-size: 15px; font-weight: 600; flex: 0 1 320px; min-width: 80px; padding: 4px 6px;
   border-radius: 8px; background: var(--surface-active);
 }
 
@@ -174,14 +175,14 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 @property --toast-left { syntax: '<integer>'; inherits: false; initial-value: 8; }
 @keyframes toast-countdown { from { --toast-left: 8; } to { --toast-left: 0; } }
 .toast-countdown {
-  font-family: var(--mono); font-size: 11px; color: #a1a1a6; padding-right: 10px;
+  font-family: var(--mono); font-style: normal; font-size: 11px; color: #a1a1a6; padding-right: 10px;
   counter-reset: left var(--toast-left); animation: toast-countdown 8s steps(8, end) forwards;
 }
 .toast-countdown::after { content: counter(left) ' s'; }
 .toast.plain { padding-right: 18px; }
 
 .busy-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #C2410C; flex: none; }
-.connect { z-index: 7; left: 50%; top: 80px; transform: translateX(-50%); width: 460px; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.connect { z-index: 7; left: 50%; top: 80px; transform: translateX(-50%); width: 460px; max-height: calc(100vh - 96px); overflow: auto; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
 .connect h2 { margin: 0; font-size: 15px; }
 .connect p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--fg-muted); }
 .connect-item { display: flex; flex-direction: column; gap: 6px; }
@@ -231,10 +232,22 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 .settings-row { display: flex; align-items: center; gap: 12px; }
 .settings-row p { flex: 1; }
 .settings-agents { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.settings-agent { display: flex; justify-content: space-between; font-size: 12.5px; }
-.settings-agent span { color: var(--fg-muted); }
+.settings-agent { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; }
+.settings-agent b { min-width: 0; overflow-wrap: anywhere; }
+.settings-agent span { color: var(--fg-muted); white-space: nowrap; }
 .settings button {
   align-self: flex-start; border: 0; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600;
   background: transparent; box-shadow: 0 0 0 1px var(--border); cursor: pointer;
 }
 .settings button:disabled, .settings button[aria-disabled="true"] { opacity: .5; cursor: default; }
+
+/* A narrow window (the app goes down to 720 px): a slimmer menu, and the top bar's quieter buttons keep only their icon. */
+@media (max-width: 980px) {
+  :root { --menu-width: 208px; }
+  .topbar { padding: 12px 14px; gap: 8px; }
+  .topbar.wide { padding-left: 12px; }
+  .topbar > .tg, .topbar .mail-status-text { display: none; }
+  .topbar > .btn.compact { width: 34px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+  .top-actions { gap: 4px; }
+  .home { padding-left: calc(var(--menu-width) + 20px); padding-right: 20px; }
+}

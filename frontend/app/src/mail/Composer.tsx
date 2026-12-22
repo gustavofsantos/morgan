@@ -63,6 +63,9 @@ export function NewThread({ mailbox, onSend, onCancel }: { mailbox: string; onSe
   )
 }
 
+/** The forward box opens at the end of the thread: bring it whole onto the screen. */
+const intoView = (element: HTMLElement | null) => element?.scrollIntoView?.({ block: 'nearest' })
+
 interface ForwardProps { agents: Agent[]; onSend: (agent: string, note: string) => void; onCancel: () => void }
 
 /** "Forward to": another mailbox gets a new thread that carries this one, with a note first. */
@@ -70,7 +73,7 @@ export function Forward({ agents, onSend, onCancel }: ForwardProps) {
   const [to, setTo] = useState(agents[0]?.id ?? '')
   const options = agents.map((agent) => ({ id: agent.id, label: `#${agent.mailbox} · ${agent.name}` }))
   return (
-    <form className="mail-compose forward" aria-label="Forward"
+    <form className="mail-compose forward" aria-label="Forward" ref={intoView}
       onSubmit={(event) => {
         event.preventDefault()
         if (to !== '') onSend(to, textOf(event, 'note'))

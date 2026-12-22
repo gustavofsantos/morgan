@@ -45,6 +45,10 @@ function keep(drawn: Record<string, Drawn>, key: string, value: Drawn): Record<s
 /** The title of what an address points at: a note's first line, a board's title. */
 function titleOf(item: Item): string {
   if (item.kind === 'board') return item.board.title
+  if (item.kind === 'task') return `${item.key} ${item.title}`
+  if (item.kind === 'thread') return item.thread.subject
+  if (item.kind === 'agent' || item.kind === 'project') return item.name
+  if (item.kind === 'diagram') return item.title
   return plainTitle('text' in item ? item.text : '')
 }
 

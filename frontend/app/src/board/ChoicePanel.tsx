@@ -19,7 +19,7 @@ interface Props {
 }
 
 /** The panel's width, and the space it keeps from the viewport's edges. */
-const PANEL_W = 260
+const PANEL_W = 290
 const MARGIN = 16
 
 /**

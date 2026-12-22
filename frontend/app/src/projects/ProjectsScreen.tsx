@@ -68,8 +68,10 @@ function Pane({ context, actor, onOpenBoard, onOpenAgent }: PaneProps) {
       {context.form === 'rename' ? <ProjectForm key={project.id} project={project} actor={actor} /> : (
         <header className="project-head">
           <div className="grow"><h1>{project.name}</h1>{project.description === '' ? null : <p>{project.description}</p>}</div>
-          <button type="button" className="btn" onClick={() => actor.send({ type: 'form', form: 'rename' })}><PencilIcon />Rename</button>
-          <button type="button" className="btn" onClick={() => actor.send({ type: 'act', job: { do: 'archive', project: project.id } })}><ArchiveIcon />Archive project</button>
+          <div className="project-actions">
+            <button type="button" className="btn" onClick={() => actor.send({ type: 'form', form: 'rename' })}><PencilIcon />Rename</button>
+            <button type="button" className="btn" onClick={() => actor.send({ type: 'act', job: { do: 'archive', project: project.id } })}><ArchiveIcon />Archive project</button>
+          </div>
         </header>
       )}
       <Links project={project} projects={context.projects} agents={context.agents} boards={context.boards} adding={context.adding}

@@ -8,7 +8,7 @@ import type { ProjectsActor } from '../projects/machine'
 import { ProjectTags } from '../projects/ProjectTags'
 import type { TaskboardActor } from '../tasks/Taskboard'
 import { Taskboard } from '../tasks/Taskboard'
-import { LinkIcon } from './icons'
+import { AgentIcon, LinkIcon } from './icons'
 import { BusyDot } from './Sidebar'
 import { ActionsSlot, TopBar } from './TopBar'
 
@@ -81,8 +81,8 @@ export function BoardScreen(props: Props) {
   const { board } = content
   const right = (
     <>
-      <button type="button" className="btn" onClick={onCopyAddress}><LinkIcon />Copy address</button>
-      {board.layout === 'whiteboard' ? <button type="button" className="btn" onClick={onConnect}>Connect an agent</button> : null}
+      <button type="button" className="btn compact" title="Copy address" onClick={onCopyAddress}><LinkIcon />Copy address</button>
+      {board.layout === 'whiteboard' ? <button type="button" className="btn compact" title="Connect an agent" onClick={onConnect}><AgentIcon />Connect an agent</button> : null}
       <div className="top-actions" ref={setSlot} />
     </>
   )

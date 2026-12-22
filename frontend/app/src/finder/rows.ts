@@ -107,12 +107,21 @@ function commands(here: Here): Row[] {
 const first = (here: Here): Row[] =>
   [command('New board', { kind: 'newBoard' }), ...(here.board?.layout === 'whiteboard' ? [addNote] : []), settings]
 
+const KIND: Record<Layout, string> = { whiteboard: 'whiteboard', taskboard: 'kanban' }
+
 const boardRow = (board: Board, query: string[], detail: string): Row => ({
   key: `board:${board.id}`, icon: board.layout, title: board.title, marks: marks(board.title, query),
-  detail, label: board.layout, action: { kind: 'board', id: board.id },
+  detail, label: KIND[board.layout], action: { kind: 'board', id: board.id },
 })
 
 const piece = (text: string) => (text.length > SNIPPET ? `${text.slice(0, SNIPPET).trimEnd()}…` : text)
+
+/** What a note that is only a block reads as. */
+function blockKind(text: string): string {
+  const [, lang = ''] = /^\s*(?:`{3,}|~{3,})\s*(\w*)/.exec(text) ?? []
+  if (lang === 'math') return 'Equation'
+  return lang === 'mermaid' ? 'Diagram' : 'Code'
+}
 
 /**
  * A note reads as its first line, then a piece of the rest: the line that matched, when one did. Without
@@ -120,7 +129,7 @@ const piece = (text: string) => (text.length > SNIPPET ? `${text.slice(0, SNIPPE
  * shows the words.
  */
 export function noteTitle(note: Pick<Note, 'text'>, query: string[] = []): string {
-  const [first = '', ...rest] = plainLines(note.text.trim()).filter((line) => line.trim() !== '')
+  const [first = blockKind(note.text), ...rest] = plainLines(note.text.trim()).filter((line) => line.trim() !== '')
   const lines = rest.map((line) => line.replaceAll(/\s+/g, ' ').trim()).filter((line) => line !== '')
   if (lines.length === 0) return first
   const hit = marks(first, query).length > 0 ? undefined : lines.find((line) => marks(line, query).length > 0)

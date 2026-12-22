@@ -20,7 +20,7 @@ function Colors() {
 
 function Icons() {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, 140px)', gap: 16, padding: 24 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, 200px)', gap: 16, padding: 24 }}>
       {ICONS.map(([name, Icon]) => (
         <figure key={name} style={{ margin: 0, display: 'flex', gap: 8, alignItems: 'center' }}>
           <Icon /><figcaption><code>{name}</code></figcaption>

@@ -108,3 +108,11 @@ describe('⌘K rows', () => {
     expect(request({ kind: 'write', text: 'oi' })).toEqual({ to: 'board', event: { type: 'paste', text: 'oi' } })
   })
 })
+
+describe('a note that is only a block', () => {
+  it('reads as what the block is, never as an empty row', () => {
+    expect(noteTitle({ text: '```math\nx^2\n```' })).toBe('Equation')
+    expect(noteTitle({ text: '```mermaid\nflowchart LR\n```' })).toBe('Diagram')
+    expect(noteTitle({ text: '```\ncode\n```' })).toBe('Code')
+  })
+})

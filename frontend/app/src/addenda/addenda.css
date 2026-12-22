@@ -29,7 +29,7 @@
 .addendum-author { display: flex; align-items: center; gap: 5px; color: var(--fg-faint); font-weight: 600; }
 .addendum-author.agent { color: var(--note-fg); }
 .addendum-author i { width: 7px; height: 7px; border-radius: 50%; background: #C2410C; flex: none; }
-.addendum-date { color: var(--fg-faint); }
+.addendum-date { color: var(--fg-faint); white-space: nowrap; }
 .addendum-action {
   border: 0; background: transparent; padding: 1px 4px; border-radius: 6px; font-size: 11.5px; font-weight: 600;
   color: var(--fg-muted); cursor: pointer; opacity: 0;

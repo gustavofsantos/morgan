@@ -22,7 +22,8 @@ function Whiteboard({ notes: all }: { notes: Note[] }) {
   return (
     <svg viewBox={`${left} ${top} ${right - left} ${bottom - top}`} preserveAspectRatio="xMidYMid meet">
       {notes.toSorted((a, b) => a.z - b.z).map((note) => (
-        <rect key={note.id} x={note.x} y={note.y} width={note.w} height={drawnHeight(note)} rx={14} fill={fillOf(note.color)} />
+        <rect key={note.id} x={note.x} y={note.y} width={note.w} height={drawnHeight(note)} rx={14} fill={fillOf(note.color)}
+          stroke={note.color === 'white' ? '#d4d4cf' : undefined} vectorEffect="non-scaling-stroke" />
       ))}
     </svg>
   )
@@ -38,7 +39,7 @@ function Taskboard({ board, tasks }: { board: Board; tasks: Task[] }) {
       {columns.map((lane, index) => {
         const x = LANE.gap + index * (LANE.width + LANE.gap)
         return lane.slice(0, LANE.cards).map((task, row) => (
-          <rect key={task.id} x={x} y={LANE.gap + row * LANE.step} width={LANE.width} height={LANE.card} rx={6} fill="#fff" stroke="#e7e7e2" />
+          <rect key={task.id} x={x} y={LANE.gap + row * LANE.step} width={LANE.width} height={LANE.card} rx={6} fill="#fff" stroke="#d4d4cf" vectorEffect="non-scaling-stroke" />
         ))
       })}
     </svg>

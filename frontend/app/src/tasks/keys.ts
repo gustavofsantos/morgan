@@ -18,6 +18,7 @@ type Rule = (ctx: TaskboardContext, id: string | null) => TaskboardEvent | null
 const onTask = (event: TaskboardEvent): Rule => (_ctx, id) => (id == null ? null : event)
 
 function escape(ctx: TaskboardContext): TaskboardEvent | null {
+  if (ctx.display) return { type: 'display', open: false }
   if (ctx.open != null) return { type: 'closeTask' }
   return ctx.filter == null ? null : { type: 'filter', text: null }
 }

@@ -7,6 +7,8 @@ import type { TaskboardEvent } from './types'
 
 type Send = (event: TaskboardEvent) => void
 
+const NEW_STATUS = 'New status'
+
 const CATEGORIES: { id: StatusCategory; name: string }[] = [
   { id: 'backlog', name: 'Backlog' }, { id: 'unstarted', name: 'Unstarted' }, { id: 'started', name: 'Started' },
   { id: 'completed', name: 'Completed' }, { id: 'canceled', name: 'Canceled' },
@@ -21,7 +23,7 @@ function Row({ board, status, send }: { board: Board; status: Status; send: Send
   return (
     <li className="status-row">
       <StatusMark category={status.category} />
-      <Field key={status.name} label={`Name of ${status.name}`} value={status.name} onDone={(name) => send({ type: 'renameStatus', status: status.id, name })} onCancel={() => {}} />
+      <Field key={status.name} label={`Name of ${status.name}`} value={status.name} fresh={status.name === NEW_STATUS} onDone={(name) => send({ type: 'renameStatus', status: status.id, name })} onCancel={() => {}} />
       <button type="button" className="icon-button small" aria-label={`Move ${status.name} up`} disabled={at === 0}
         onClick={() => send({ type: 'moveStatus', status: status.id, by: -1 })}><ArrowUpIcon /></button>
       <button type="button" className="icon-button small" aria-label={`Move ${status.name} down`} disabled={at === same.length - 1}
@@ -39,7 +41,7 @@ function Category({ board, category, send }: { board: Board; category: (typeof C
       <header><span>{category.name}</span><span className="grow" />
         {category.id === 'canceled' ? null : (
           <button type="button" className="icon-button small" aria-label={`Add a status to ${category.name}`}
-            onClick={() => send({ type: 'addStatus', name: 'New status', category: category.id })}><PlusIcon /></button>
+            onClick={() => send({ type: 'addStatus', name: NEW_STATUS, category: category.id })}><PlusIcon /></button>
         )}
       </header>
       <ul>{board.statuses.filter((status) => status.category === category.id).map((status) => <Row key={status.id} board={board} status={status} send={send} />)}</ul>

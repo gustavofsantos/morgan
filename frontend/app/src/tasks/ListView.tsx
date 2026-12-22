@@ -18,14 +18,17 @@ interface Props {
 
 const day = (at: number) => new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
-function Row({ task, board, agents, cursor, send }: { task: Task; board: Board; agents: Agent[]; cursor: boolean; send: Send }) {
+type RowProps = { task: Task; board: Board; agents: Agent[]; cursor: boolean; send: Send; widest: string }
+
+function Row({ task, board, agents, cursor, send, widest }: RowProps) {
   const status = board.statuses.find((known) => known.id === task.status)
   return (
     <li>
       <button type="button" className={cursor ? 'task-row on' : 'task-row'} aria-label={`${task.key} ${task.title}`}
         onPointerDown={() => send({ type: 'cursor', id: task.id })} onClick={() => send({ type: 'openTask', id: task.id })}>
         <PriorityMark priority={task.priority} />
-        <span className="task-key">{task.key}</span>
+        {/* The widest key of the list, unseen, holds the column, so titles line up whatever the prefix. */}
+        <span className="task-key" data-widest={widest}>{task.key}</span>
         {status == null ? null : <StatusMark category={status.category} />}
         <span className="row-title">{task.title}</span>
         <RunChip run={task.run} />
@@ -39,6 +42,7 @@ function Row({ task, board, agents, cursor, send }: { task: Task; board: Board; 
 
 /** The list: a row for each task, under the heads of the groups Display chose. */
 export function ListView({ groups, board, agents, ctx, send }: Props) {
+  const widest = groups.flatMap((group) => group.tasks).reduce((most, task) => (task.key.length > most.length ? task.key : most), '')
   return (
     <div className="list">
       {groups.map((group) => (
@@ -55,7 +59,7 @@ export function ListView({ groups, board, agents, ctx, send }: Props) {
           </header>
           {ctx.composing === group.id ? <Composer chained={ctx.chained} send={send} /> : null}
           <ul className="rows">
-            {group.tasks.map((task) => <Row key={task.id} task={task} board={board} agents={agents} cursor={ctx.cursor === task.id} send={send} />)}
+            {group.tasks.map((task) => <Row key={task.id} task={task} board={board} agents={agents} cursor={ctx.cursor === task.id} send={send} widest={widest} />)}
           </ul>
         </section>
       ))}

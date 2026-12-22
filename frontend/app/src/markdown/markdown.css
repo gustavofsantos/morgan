@@ -21,6 +21,7 @@
 .md-table { margin: 6px 0 0; overflow-x: auto; }
 .md table { border-collapse: collapse; font-size: 12.5px; }
 .md th, .md td { border-bottom: 1px solid rgba(24, 24, 27, .12); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+.md th, .md td { overflow-wrap: break-word; }
 .md th { font-weight: 600; }
 .md-link { color: inherit; text-decoration: underline; text-decoration-color: rgba(24, 24, 27, .35); text-underline-offset: 2px; cursor: pointer; }
 .md-link:hover { text-decoration-color: currentColor; }

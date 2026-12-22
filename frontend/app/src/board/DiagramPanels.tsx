@@ -108,8 +108,8 @@ function Connecting({ ctx, send }: Props) {
   )
 }
 
-/** The removal question is 260 px wide and about 160 px tall; it stays this far from the viewport's edges. */
-const QUESTION = { w: 260, h: 160, margin: 16 }
+/** The removal question is 290 px wide and about 160 px tall; it stays this far from the viewport's edges. */
+const QUESTION = { w: 290, h: 160, margin: 16 }
 
 /** Beside its member, kept inside the viewport: a member at an edge still shows its buttons. */
 function questionAt(at: Point, camera: Camera, viewport: Size) {

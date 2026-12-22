@@ -72,7 +72,7 @@ export function Picker({ kind, task, board, agents, send }: Props) {
   return (
     <div className="picker-scrim" onPointerDown={(event) => { if (event.target === event.currentTarget) send({ type: 'closePicker' }) }}>
       <div className="picker" role="dialog" aria-label={TITLES[kind]} onKeyDown={onKey}>
-        <div className="picker-head"><span className="picker-key">{task.key}</span>{task.title}</div>
+        <div className="picker-head"><span className="picker-key">{task.key}</span><span className="picker-title">{task.title}</span></div>
         <input className="picker-filter" autoFocus aria-label={TITLES[kind]} placeholder={`${TITLES[kind]}…`} value={query}
           onChange={(event) => { setQuery(event.currentTarget.value); setIndex(0) }} />
         <div className="picker-list" role="listbox" aria-label={TITLES[kind]}>

@@ -70,7 +70,7 @@ export function MailScreen({ actor, busy, sidebar, onShowSidebar, onFind }: Prop
     <>
       <TopBar sidebar={sidebar} onShowSidebar={onShowSidebar} onFind={onFind} right={right}>
         <span className="top-title">{agent == null ? 'Inbox' : `#${agent.mailbox}`}</span>
-        {agent == null ? null : <span className="mail-status"><span className={busy.has(agent.id) ? 'busy-dot' : 'idle-dot'} aria-hidden="true" />{agent.name} · {busy.has(agent.id) ? 'running' : 'idle'}</span>}
+        {agent == null ? null : <span className="mail-status"><span className={busy.has(agent.id) ? 'busy-dot' : 'idle-dot'} aria-hidden="true" /><span className="mail-status-text">{agent.name} · {busy.has(agent.id) ? 'running' : 'idle'}</span></span>}
       </TopBar>
       <div className={sidebar ? 'mail' : 'mail wide'}>
         <List view={view} threads={listed(context)} count={countOf(context)} open={context.thread} loaded={context.loaded}

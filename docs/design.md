@@ -90,6 +90,9 @@ An agent's note is drawn in light blue `#D6E8FB` until a person edits it.
   "Whiteboards" and "Kanbans", then "New board", "Connect an agent" and Settings. A white
   bar runs across the top of every screen: the title, the kind of board as a tag, and the screen's actions on
   the right. With the menu hidden the bar starts at the window's edge and shows the toggle and ⌘K itself.
+  A window under 980 px (it goes down to 720 × 480) keeps everything on screen: the menu is 208 px, "Copy
+  address" and "Connect an agent" keep only their icons, the board's kind tag and the mailbox's agent status
+  text hide, and titles end with an ellipsis. Panes and dialogs shrink or scroll; no button leaves the window.
 - **Home:** the board list, most recent first, with a real thumbnail, "New board" in the top bar and ⌘K. Removing a
   board shows "Board removed · Undo" for 8 s. An orange dot marks a board an agent is writing to.
 - **Quadro (whiteboard):** full screen wall under the menu and the top bar. The bar holds the title (click to

@@ -116,7 +116,7 @@ describe('mailboxes', () => {
     expect(within(form).getByRole('button', { name: 'Claude Code' }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(within(form).getByRole('button', { name: 'opencode' }))
     expect(within(form).getByLabelText<HTMLTextAreaElement>('Command').value).toMatch(/^opencode run "\$MORGAN_PROMPT_FULL"/)
-    expect(within(form).getByLabelText('Output')).toHaveProperty('value', 'lines')
+    expect(within(form).getByRole('combobox', { name: 'Output' }).textContent).toBe('JSON lines')
     fireEvent.change(within(form).getByLabelText('Answer at'), { target: { value: 'text' } })
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
     await screen.findByText(/Agent A · idle/)
