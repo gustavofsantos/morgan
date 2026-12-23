@@ -8,7 +8,7 @@ use morgan_ui::kit::{Context, IntoElement, ParentElement, SharedString, Styled, 
 use morgan_ui::layout::muted;
 
 use crate::board_picker::board_picker;
-use crate::cards::priority_icon;
+use crate::cards::priority_sign;
 use crate::column_mark::mark_icon;
 use crate::issue::IssuePage;
 use crate::priority_picker::priority_picker;
@@ -24,7 +24,7 @@ impl IssuePage {
     ) -> impl IntoElement + use<> {
         let key = issue.key;
         let page = cx.entity();
-        let sign = priority_icon(issue.priority, cx);
+        let sign = priority_sign(issue.priority, cx);
         let priority = side_row("priority", sign, priority_name(issue.priority), cx);
         let priority = priority_picker(priority, issue.priority, move |priority, cx| {
             let patch = IssuePatch {

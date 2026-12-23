@@ -4,7 +4,7 @@ use morgan_issues_model::{Card, IssueKey, Priority, ProjectSummary};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::{ActiveTheme, Icon, Sizable, StyledExt};
 use morgan_ui::kit::{
-    AppContext, Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px,
+    AppContext, Context, Div, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px,
     rems,
 };
 use morgan_ui::{icon, layout::muted};
@@ -17,7 +17,7 @@ use crate::project_mark::chip;
 use crate::text::priority_name;
 use crate::workspace::Screen;
 
-/// The mark of a priority. Only urgent has a colour.
+/// The mark of a priority, for a menu entry. Only urgent has a colour.
 pub(crate) fn priority_icon(priority: Priority, cx: &morgan_ui::kit::App) -> Icon {
     let name = match priority {
         Priority::Urgent => "warning-diamond",
@@ -31,7 +31,24 @@ pub(crate) fn priority_icon(priority: Priority, cx: &morgan_ui::kit::App) -> Ico
     } else {
         cx.theme().muted_foreground
     };
-    icon(name).small().text_color(color)
+    icon(name).size_4().text_color(color)
+}
+
+/// The mark on a card, a row or the side of an issue. Signal bars stand on the full set drawn
+/// faintly, so that how many are missing is read too.
+pub(crate) fn priority_sign(priority: Priority, cx: &morgan_ui::kit::App) -> Div {
+    let bars = matches!(priority, Priority::High | Priority::Medium | Priority::Low);
+    let faint = cx.theme().muted_foreground.opacity(0.25);
+    let track = bars.then(|| {
+        let full = icon("cell-signal-full").size_4().text_color(faint);
+        div().absolute().top_0().left_0().child(full)
+    });
+    div()
+        .relative()
+        .size_4()
+        .flex_none()
+        .children(track)
+        .child(div().absolute().top_0().left_0().child(priority_icon(priority, cx)))
 }
 
 /// What travels with the pointer while a card is dragged.
@@ -74,7 +91,7 @@ pub(crate) fn board_card(card: &Card, cx: &mut Context<Workspace>) -> Button {
                 .justify_between()
                 .items_center()
                 .child(muted(card.key.to_string(), cx))
-                .child(priority_icon(card.priority, cx)),
+                .child(priority_sign(card.priority, cx)),
         )
         .child(
             div()
@@ -109,7 +126,7 @@ pub(crate) fn list_row(
         .w_full()
         .gap_2p5()
         .items_center()
-        .child(div().w_4().child(priority_icon(card.priority, cx)))
+        .child(priority_sign(card.priority, cx))
         .child(div().w(rems(3.625)).child(key))
         .child(mark_icon(card.mark))
         .child(
