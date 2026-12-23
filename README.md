@@ -9,7 +9,7 @@ Morgan 0.3.x lives on `develop`. The first app is Morgan Issues: an issue tracke
 Needs Rust stable. On Debian or Ubuntu, first:
 
 ```sh
-sudo apt install libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libfontconfig-dev \
+sudo apt install build-essential git pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libfontconfig-dev \
   libfreetype-dev libx11-xcb-dev libxcb1-dev libvulkan1
 ```
 
