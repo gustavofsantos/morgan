@@ -6,6 +6,7 @@ use morgan_ui::kit::component::WindowExt;
 use morgan_ui::kit::component::menu::{DropdownMenu, PopupMenu, PopupMenuItem};
 use morgan_ui::kit::component::notification::Notification;
 use morgan_ui::kit::{ClipboardItem, Context, Entity, IntoElement};
+use morgan_ui::layout::danger;
 
 use crate::Workspace;
 use crate::chrome::tool;
@@ -111,8 +112,10 @@ fn issue_entries(
         filing.update(cx, |this, cx| this.file_away(key, !archived, window, cx));
     }))
     .item(
-        PopupMenuItem::new("Delete issue…").on_click(move |_, window, cx| {
-            removing.update(cx, |this, cx| ask_delete(this, key, window, cx));
-        }),
+        PopupMenuItem::element(|_, cx| danger("Delete issue…", cx)).on_click(
+            move |_, window, cx| {
+                removing.update(cx, |this, cx| ask_delete(this, key, window, cx));
+            },
+        ),
     )
 }

@@ -68,6 +68,11 @@ pub fn field_row(label: impl Into<SharedString>, control: impl IntoElement, cx: 
         .child(div().flex_1().min_w_0().child(control))
 }
 
+/// Words for something that destroys, where a button would not fit: a menu entry.
+pub fn danger(text: impl Into<SharedString>, cx: &App) -> Div {
+    div().text_color(cx.theme().danger).child(text.into())
+}
+
 /// Secondary text.
 pub fn muted(text: impl Into<SharedString>, cx: &App) -> Div {
     div()

@@ -5,13 +5,16 @@ use morgan_ui::kit::component::button::Button;
 use morgan_ui::kit::component::{ActiveTheme, IconName, StyledExt};
 use morgan_ui::kit::{
     Context, InteractiveElement, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled, TestSupportExt, div,
+    StatefulInteractiveElement, Styled, TestSupportExt, div, rems,
 };
 
 use crate::cards::{DraggedCard, board_card, preview};
 use crate::column_fold::{column_title, folded_column};
 use crate::column_rules::column_rules;
 use crate::{Workspace, dialogs};
+
+/// Every column's width, whatever the window's: the board scrolls sideways.
+const COLUMN_REMS: f32 = 13.8;
 
 impl Workspace {
     pub(crate) fn render_board(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -70,8 +73,8 @@ fn render_column(
         .id(SharedString::from(format!("column-{}", column.id)))
         .test_support()
         .v_flex()
-        .flex_1()
-        .min_w_48()
+        .flex_none()
+        .w(rems(COLUMN_REMS))
         .h_full()
         .gap_2()
         .p_1p5()
