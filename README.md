@@ -44,6 +44,20 @@ It installs for your user: on macOS, `Morgan Issues.app` in `/Applications`; on 
 applications menu. Both put `mi` on your command line. Run it again to update. `make uninstall` removes
 the app and keeps your issues.
 
+With [mise](https://mise.jdx.dev), which also brings Rust, from a clone of this branch:
+
+```sh
+mise trust && mise run install
+```
+
+With Homebrew, on macOS. The repository is private, so git needs access to it (`gh auth setup-git`):
+
+```sh
+brew install --HEAD gustavofsantos/tap/morgan-issues
+ln -sfn "$(brew --prefix)/opt/morgan-issues/Morgan Issues.app" "/Applications/Morgan Issues.app"
+brew upgrade --fetch-HEAD morgan-issues   # to update
+```
+
 ## `mi`, for agents
 
 ```sh

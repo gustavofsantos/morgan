@@ -2,3 +2,11 @@
 [tools]
 rust = "stable"
 node = "24" # only for jscpd, the duplicate code check
+
+[tasks.install]
+description = "Install the Morgan Issues app and the mi command for this user"
+run = "make install"
+
+[tasks.uninstall]
+description = "Remove the app and mi, keeping your issues"
+run = "make uninstall"
