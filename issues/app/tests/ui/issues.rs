@@ -70,7 +70,7 @@ fn the_list_shows_the_same_issues_and_folds(cx: &mut TestAppContext) {
     let memory = tracker();
     memory.file("In the list");
     let mut app = App::open(&memory, cx);
-    app.click("as-list");
+    app.more(2);
     assert!(app.shows("row-MOR-1"));
     app.click("group-todo");
     assert!(!app.shows("row-MOR-1"));

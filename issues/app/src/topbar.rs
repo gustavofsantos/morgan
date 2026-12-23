@@ -1,125 +1,98 @@
-use morgan_ui::kit::component::WindowExt;
-use morgan_ui::kit::component::button::{Button, ButtonGroup, ButtonVariants};
-use morgan_ui::kit::component::notification::Notification;
-use morgan_ui::kit::component::{ActiveTheme, IconName, Selectable, Sizable, StyledExt};
-use morgan_ui::kit::{ClipboardItem, Context, IntoElement, ParentElement, Styled, div};
+//! The top of the page: where you are, and the few things done from there. No bar is drawn.
+
+use morgan_ui::kit::component::button::{Button, ButtonVariants};
+use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt, TitleBar};
+use morgan_ui::kit::{
+    Context, InteractiveElement, IntoElement, ParentElement, SharedString, Styled, div,
+};
 use morgan_ui::{icon, layout::muted};
 
-use crate::search::search;
-use crate::workspace::{Layout, Screen};
-use crate::{Workspace, dialogs};
+use crate::Workspace;
+use crate::chrome::{new_issue_icon, toggle_and_search, tool};
+use crate::issue::IssuePage;
+use crate::workspace::Screen;
 
 impl Workspace {
     pub(crate) fn render_topbar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let name = self.data.board.as_ref().map(|board| board.name.clone());
-        let title = div().h_flex().flex_1().min_w_0().gap_2().items_center();
-        let title = match (self.screen, name) {
-            (Screen::Board, Some(name)) => title.child(div().font_semibold().child(name)).child(
-                Button::new("board-settings")
-                    .ghost()
-                    .small()
-                    .icon(icon("sliders-horizontal"))
-                    .accessibility_label("Board settings")
-                    .tooltip("Board settings")
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open(Screen::Settings, window, cx);
-                    })),
-            ),
-            (Screen::Project, _) => {
-                let selected = self.selected_project.as_ref();
-                let project = self.data.projects.iter().find(|p| Some(&p.id) == selected);
-                title
-                    .children(project.map(|p| div().font_semibold().child(p.name.clone())))
-                    .child(muted("›", cx))
-                    .child("Settings")
-            }
-            (screen, Some(name)) => {
-                let here = match screen {
-                    Screen::Issue(key) => key.to_string(),
-                    Screen::Board | Screen::Settings | Screen::Project => "Settings".to_owned(),
-                };
-                title
-                    .child(Button::new("back").ghost().small().label(name).on_click(
-                        cx.listener(|this, _, window, cx| this.open(Screen::Board, window, cx)),
-                    ))
-                    .child(muted("›", cx))
-                    .child(div().font_semibold().child(here))
-                    .children(match screen {
-                        Screen::Issue(key) => Some(copy_link(format!("mi://issue/{key}"))),
-                        Screen::Board | Screen::Settings | Screen::Project => None,
-                    })
-            }
-            (_, None) => title,
-        };
-        div()
+        let hidden = self.sidebar_hidden;
+        let controls = hidden.then(|| {
+            div()
+                .h_flex()
+                .gap_0p5()
+                .child(toggle_and_search(cx))
+                .child(self.render_back_and_forward(cx))
+                .children(self.data.board.is_some().then(|| new_issue_icon(cx)))
+        });
+        let row = div()
             .h_flex()
-            .h_12()
-            .flex_none()
+            .w_full()
             .items_center()
-            .gap_3()
-            .px_3()
-            .border_b_1()
-            .border_color(cx.theme().border)
-            .child(title)
-            .children((self.screen == Screen::Board).then(|| self.render_layouts(cx)))
+            .gap_2()
+            .pr_3()
+            .children(controls)
+            .child(self.render_crumbs(cx))
             .children((self.screen == Screen::Board).then(|| self.render_filter_button(cx)))
-            .child(
-                Button::new("search")
-                    .ghost()
-                    .small()
-                    .icon(IconName::Search)
-                    .accessibility_label("Search")
-                    .tooltip("Search")
-                    .on_click(cx.listener(|this, _, window, cx| search(this, window, cx))),
-            )
-            .children(self.data.board.is_some().then(|| {
-                Button::new("new-issue")
-                    .small()
-                    .icon(icon("note-pencil"))
-                    .label("New issue")
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        dialogs::new_issue(this, window, cx);
-                    }))
-            }))
+            .children(self.render_more(cx))
+            .children(matches!(self.screen, Screen::Issue(_)).then(|| properties_toggle(cx)));
+        let bar = TitleBar::new()
+            .window_controls(false)
+            .h_12()
+            .border_b_0()
+            .bg(cx.theme().background)
+            .child(row);
+        // Without the sidebar the bar keeps its own room for the traffic lights.
+        let bar = if hidden { bar } else { bar.pl_3() };
+        div().id("topbar").flex_none().child(bar)
     }
 
-    fn render_layouts(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let button = |id: &'static str, label: &'static str, layout| {
-            Button::new(id)
-                .small()
-                .label(label)
-                .selected(self.layout == layout)
+    /// The pages above this one, then this one in a chip.
+    fn render_crumbs(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let board = self.data.board.as_ref().map(|board| board.name.clone());
+        let row = div().h_flex().flex_1().min_w_0().gap_2().items_center();
+        let (above, here): (Option<String>, Option<String>) = match self.screen {
+            Screen::Board => (None, board),
+            Screen::Issue(key) => (board, Some(key.to_string())),
+            Screen::Settings => (board, Some("Settings".to_owned())),
+            Screen::Project => {
+                let selected = self.selected_project.as_ref();
+                let project = self.data.projects.iter().find(|p| Some(&p.id) == selected);
+                let name = project.map(|project| project.name.clone());
+                (name, Some("Settings".to_owned()))
+            }
         };
-        let view = cx.entity();
-        ButtonGroup::new("layout")
-            .outline()
-            .small()
-            .child(button("as-board", "Board", Layout::Board))
-            .child(button("as-list", "List", Layout::List))
-            .on_click(move |chosen, _, cx| {
-                let layout = if chosen.contains(&1) {
-                    Layout::List
-                } else {
-                    Layout::Board
-                };
-                view.update(cx, |this, cx| {
-                    this.layout = layout;
-                    cx.notify();
-                });
-            })
+        // A project has no page of its own above its settings.
+        let above = above.map(|name| {
+            if self.screen == Screen::Project {
+                muted(name, cx).into_any_element()
+            } else {
+                Button::new("crumb-board")
+                    .ghost()
+                    .small()
+                    .label(SharedString::from(name))
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.open(Screen::Board, window, cx)),
+                    )
+                    .into_any_element()
+            }
+        });
+        let separator = above.is_some().then(|| muted("›", cx));
+        let chip = here.map(|here| {
+            div()
+                .px_2()
+                .py_1()
+                .rounded(cx.theme().radius)
+                .bg(cx.theme().muted)
+                .font_semibold()
+                .child(here)
+        });
+        row.children(above).children(separator).children(chip)
     }
 }
 
-/// Copies the address an agent is given.
-fn copy_link(address: String) -> Button {
-    Button::new("copy-link")
-        .ghost()
-        .small()
-        .icon(icon("link"))
-        .accessibility_label("Copy link")
-        .tooltip("Copy link for an agent")
-        .on_click(move |_, window, cx| {
-            cx.write_to_clipboard(ClipboardItem::new_string(address.clone()));
-            window.push_notification(Notification::success(format!("Copied {address}")), cx);
-        })
+fn properties_toggle(cx: &mut Context<Workspace>) -> Button {
+    tool("toggle-properties", "Toggle properties")
+        .icon(icon("panel-right"))
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.issue_page.update(cx, IssuePage::toggle_properties);
+        }))
 }

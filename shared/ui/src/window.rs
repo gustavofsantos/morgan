@@ -1,4 +1,6 @@
-use gpui_kit::{App, AppContext, Context, Render, TaskExt, TitlebarOptions, Window, WindowOptions};
+use gpui_kit::{
+    App, AppContext, Context, Render, TaskExt, TitlebarOptions, Window, WindowOptions, point, px,
+};
 
 /// Starts an app with one window showing the view `build` returns. Closing it quits.
 pub fn run<V: Render>(
@@ -16,11 +18,16 @@ pub fn run<V: Render>(
                 }
             })
             .detach();
+            // On macOS the app draws up to the top edge, around the traffic lights, and moves
+            // the window itself. Elsewhere the system keeps its own title bar.
+            let own_bar = cfg!(target_os = "macos");
             let options = WindowOptions {
                 titlebar: Some(TitlebarOptions {
                     title: Some(title.into()),
-                    ..Default::default()
+                    appears_transparent: own_bar,
+                    traffic_light_position: own_bar.then(|| point(px(16.), px(18.))),
                 }),
+                app_owns_titlebar_drag: own_bar,
                 // What Linux desktops match against the installed .desktop file.
                 app_id: Some(app_id.to_owned()),
                 ..Default::default()

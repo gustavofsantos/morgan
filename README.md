@@ -24,12 +24,13 @@ The first build takes a few minutes. The window has:
 
 - Boards in the sidebar, each as columns or as a list.
 - An issue's page, with its description, comments, column and priority.
-- New issue from the toolbar or with Cmd+N (Ctrl+N on Linux).
+- New issue from the sidebar or with Cmd+N (Ctrl+N on Linux).
 - Relations between issues, with types you add and remove.
 - Projects, with a name and a color, on any board.
 - Move an issue to another board, read a column's rules, and copy an issue's link for an agent.
 - Filter by column, priority and project, and search (Cmd+K, Ctrl+K on Linux).
-- Board settings, beside the board's name: columns, their rules, and removing what you do not want.
+- Board settings, in the "⋯" menu: columns, their rules, and removing what you do not want.
+- Back and forward, and a sidebar and an issue's properties you can put away.
 
 ## Install
 

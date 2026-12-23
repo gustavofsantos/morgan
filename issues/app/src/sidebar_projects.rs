@@ -48,8 +48,7 @@ impl Workspace {
                     .w_full()
                     .child(content)
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.selected_project = Some(id.clone());
-                        this.open(Screen::Project, window, cx);
+                        this.open_project(id.clone(), window, cx);
                     }))
             })
             .collect();

@@ -10,6 +10,7 @@ use morgan_ui::kit::{
 use morgan_ui::{icon, layout::muted};
 
 use crate::Workspace;
+use crate::chrome::tool;
 use crate::filter::{Criterion, Filter};
 use crate::text::{PRIORITIES, priority_name};
 
@@ -50,10 +51,8 @@ impl Workspace {
 
     pub(crate) fn render_filter_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let workspace = cx.entity();
-        let trigger = Button::new("filter")
-            .small()
+        let trigger = tool("filter", "Filter")
             .icon(icon("funnel"))
-            .label("Filter")
             .selected(!self.filter.criteria().is_empty());
         Popover::new("filter-choices")
             .trigger(trigger)

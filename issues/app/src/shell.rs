@@ -28,7 +28,7 @@ impl Render for Workspace {
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
             .text_sm()
-            .child(self.render_sidebar(cx))
+            .children((!self.sidebar_hidden).then(|| self.render_sidebar(cx)))
             .child(
                 div()
                     .v_flex()

@@ -1,11 +1,12 @@
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
-use morgan_ui::kit::component::{ActiveTheme, IconName, Selectable, Sizable, StyledExt};
+use morgan_ui::kit::component::{ActiveTheme, IconName, Selectable, Sizable, StyledExt, TitleBar};
 use morgan_ui::kit::{
     Context, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, div,
 };
 use morgan_ui::{icon, layout::muted};
 
+use crate::chrome::toggle_and_search;
 use crate::workspace::Screen;
 use crate::{Workspace, dialogs};
 
@@ -51,22 +52,71 @@ impl Workspace {
                 }));
             rows.push(row);
         }
+        let body = div()
+            .id("sidebar-body")
+            .v_flex()
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .gap_1()
+            .px_2()
+            .pb_2()
+            .children(self.data.board.is_some().then(|| new_issue_row(cx)))
+            .child(heading("Boards", add, cx))
+            .children(rows)
+            .child(self.render_projects(cx));
         div()
             .id("sidebar")
             .v_flex()
             .w_56()
             .flex_none()
             .h_full()
-            .overflow_y_scroll()
-            .gap_1()
-            .p_2()
             .bg(cx.theme().sidebar)
             .border_r_1()
             .border_color(cx.theme().sidebar_border)
-            .child(heading("Boards", add, cx))
-            .children(rows)
-            .child(self.render_projects(cx))
+            .child(self.render_sidebar_top(cx))
+            .child(body)
     }
+
+    /// The row beside the traffic lights.
+    fn render_sidebar_top(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let row = div()
+            .h_flex()
+            .w_full()
+            .justify_between()
+            .items_center()
+            .pr_2()
+            .child(toggle_and_search(cx))
+            .child(self.render_back_and_forward(cx));
+        let bar = TitleBar::new()
+            .window_controls(false)
+            .h_12()
+            .border_b_0()
+            .bg(cx.theme().sidebar)
+            .child(row);
+        // Only macOS draws anything on the left of the window.
+        if cfg!(target_os = "macos") {
+            bar
+        } else {
+            bar.pl_2()
+        }
+    }
+}
+
+fn new_issue_row(cx: &mut Context<Workspace>) -> Button {
+    let content = div()
+        .h_flex()
+        .w_full()
+        .gap_2()
+        .items_center()
+        .child(icon("note-pencil"))
+        .child("New issue");
+    Button::new("new-issue")
+        .ghost()
+        .w_full()
+        .mb_3()
+        .child(content)
+        .on_click(cx.listener(|this, _, window, cx| dialogs::new_issue(this, window, cx)))
 }
 
 /// The name of a part of the sidebar, with the button that adds to it.

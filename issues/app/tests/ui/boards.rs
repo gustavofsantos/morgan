@@ -17,7 +17,7 @@ fn board_names(memory: &Memory) -> Vec<String> {
 fn the_default_board_is_removed_and_another_made(cx: &mut TestAppContext) {
     let memory = tracker();
     let mut app = App::open(&memory, cx);
-    app.click("board-settings");
+    app.more(3);
     app.click("remove-board");
     app.click("remove-now");
     assert_eq!(board_names(&memory), Vec::<String>::new());
@@ -35,7 +35,7 @@ fn columns_are_added_moved_ruled_and_removed(cx: &mut TestAppContext) {
     let memory = tracker();
     memory.file("In todo");
     let mut app = App::open(&memory, cx);
-    app.click("board-settings");
+    app.more(3);
 
     app.click("add-column");
     app.click("lane-new-column");
@@ -65,7 +65,7 @@ fn a_board_with_issues_says_where_they_go(cx: &mut TestAppContext) {
         patch: BoardPatch::default(),
     });
     let mut app = App::open(&memory, cx);
-    app.click("board-settings");
+    app.more(3);
     app.click("remove-board");
     app.click("cancel-remove");
     app.click("remove-board");
@@ -118,7 +118,7 @@ fn an_issue_goes_to_another_board_and_its_link_is_copied(cx: &mut TestAppContext
     app.keys("escape");
 
     app.click("card-MOR-1");
-    app.click("copy-link");
+    app.more(2);
     let copied = app.cx.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(copied.as_deref(), Some("mi://issue/MOR-1"));
 

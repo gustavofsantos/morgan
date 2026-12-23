@@ -119,6 +119,13 @@ impl<'a> App<'a> {
         })
     }
 
+    /// Picks the nth entry, from 1, of the page's "⋯" menu.
+    pub(crate) fn more(&mut self, entry: usize) {
+        self.click("more");
+        self.keys(&["down"].repeat(entry).join(" "));
+        self.keys("enter");
+    }
+
     /// Lets the next look at the tracker happen.
     pub(crate) fn wait(&mut self) {
         self.cx.executor().advance_clock(Duration::from_secs(2));

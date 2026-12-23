@@ -18,6 +18,7 @@ pub(crate) struct IssuePage {
     pub(crate) description: Field<TextareaState>,
     pub(crate) comment: Field<TextareaState>,
     pub(crate) editing: bool,
+    pub(crate) properties_hidden: bool,
     _subscriptions: [Subscription; 2],
 }
 
@@ -51,8 +52,14 @@ impl IssuePage {
             description,
             comment,
             editing: false,
+            properties_hidden: false,
             _subscriptions: subscriptions,
         }
+    }
+
+    pub(crate) fn toggle_properties(&mut self, cx: &mut Context<Self>) {
+        self.properties_hidden = !self.properties_hidden;
+        cx.notify();
     }
 
     pub(crate) fn key(&self) -> Option<IssueKey> {

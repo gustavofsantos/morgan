@@ -10,6 +10,7 @@ use morgan_ui::kit::{App, AppContext, Context, Entity, FocusHandle, Subscription
 use crate::Backend;
 use crate::data::{Data, fetch};
 use crate::filter::Filter;
+use crate::history::History;
 use crate::issue::{IssuePage, PageRequest};
 use crate::project_page::ProjectPage;
 use crate::relation_dialog::add_relation;
@@ -53,6 +54,8 @@ pub struct Workspace {
     pub(crate) project_page: Entity<ProjectPage>,
     pub(crate) selected_project: Option<String>,
     pub(crate) filter: Filter,
+    pub(crate) history: History,
+    pub(crate) sidebar_hidden: bool,
     pub(crate) focus: FocusHandle,
     /// Grows with every read asked, so a late answer is dropped.
     asked: u64,
@@ -110,6 +113,8 @@ impl Workspace {
             project_page,
             selected_project: None,
             filter: Filter::default(),
+            history: History::default(),
+            sidebar_hidden: false,
             focus,
             asked: 0,
             _subscriptions: subscriptions,
@@ -192,7 +197,7 @@ impl Workspace {
     }
 
     /// Shows the selected project, or the board when it is gone.
-    fn load_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn load_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let selected = self.selected_project.as_ref();
         let found = self.data.projects.iter().find(|p| Some(&p.id) == selected);
         let Some(project) = found.cloned() else {
@@ -216,34 +221,5 @@ impl Workspace {
         self.selected_board = Some(id);
         self.refresh(window, cx);
         true
-    }
-
-    pub(crate) fn open(&mut self, screen: Screen, window: &mut Window, cx: &mut Context<Self>) {
-        match self.screen {
-            Screen::Issue(_) => self.issue_page.update(cx, IssuePage::save),
-            Screen::Settings => self.settings_page.update(cx, SettingsPage::save),
-            Screen::Project => self.project_page.update(cx, ProjectPage::save),
-            Screen::Board => {}
-        }
-        self.screen = screen;
-        if let Screen::Issue(_) = screen {
-            self.data.issue = None;
-        }
-        // The list of projects is already here: nothing new has to arrive for its page.
-        if screen == Screen::Project {
-            self.load_project(window, cx);
-        }
-        self.focus.focus(window, cx);
-        self.refresh(window, cx);
-        cx.notify();
-    }
-
-    pub(crate) fn open_board(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
-        // Columns belong to their board.
-        if self.selected_board.as_ref() != Some(&id) {
-            self.filter.columns.clear();
-        }
-        self.selected_board = Some(id);
-        self.open(Screen::Board, window, cx);
     }
 }

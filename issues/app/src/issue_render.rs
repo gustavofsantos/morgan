@@ -56,7 +56,7 @@ impl Render for IssuePage {
                     .overflow_y_scroll()
                     .child(main),
             )
-            .child(self.render_side(&issue, cx))
+            .children((!self.properties_hidden).then(|| self.render_side(&issue, cx)))
     }
 }
 
