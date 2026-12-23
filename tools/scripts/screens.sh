@@ -21,7 +21,8 @@ for size in 1200x800 1920x1080; do
       GPUI_KIT_DRIVER=stdin GPUI_KIT_DRIVER_SIZE="$SIZE" "$BIN" <"$pipe" >"$OUT/driver-$WIDTH.log" & app=$!
       exec 3>"$pipe"
       do_() { echo "$*" >&3; sleep 1.5; }
-      shot() { import -window root "$OUT/$1-$WIDTH.png"; }
+      # The virtual display has no window manager, so two columns of it show beside the window.
+      shot() { import -window root -crop +2+0 "$OUT/$1-$WIDTH.png"; }
       sleep 6
       shot board
       do_ click id:more; do_ "click label:\"View as list\""; shot list
