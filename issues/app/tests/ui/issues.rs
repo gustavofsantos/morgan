@@ -158,3 +158,25 @@ fn issues_are_tied_followed_and_untied_with_types_of_ones_own(cx: &mut TestAppCo
     app.click("found-MOR-2");
     assert_eq!(memory.issue(2).relations[0].id, "subtask-of");
 }
+
+#[gpui_kit::test]
+fn the_board_is_filtered_and_issues_are_found(cx: &mut TestAppContext) {
+    let memory = tracker();
+    memory.file("Arrows detach");
+    memory.file("Weekly summary");
+    let mut app = App::open(&memory, cx);
+
+    app.click("filter");
+    app.click("only-status-1");
+    app.keys("escape");
+    assert!(!app.shows("card-MOR-1"), "only Doing is shown");
+    app.click("clear-filter");
+    assert!(app.shows("card-MOR-1"));
+
+    app.keys(morgan_ui::actions::FIND_KEYS);
+    app.input("weekly");
+    assert!(app.shows("hit-MOR-2"));
+    assert!(!app.shows("hit-MOR-1"));
+    app.keys("enter");
+    assert!(app.shows("add-relation"), "the issue's page is open");
+}

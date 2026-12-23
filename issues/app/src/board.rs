@@ -19,9 +19,10 @@ impl Workspace {
             .board
             .as_ref()
             .map(|board| board.new_issues_start_in.clone());
-        let columns = self.data.board.iter().flat_map(|board| &board.columns);
+        let columns = self.shown_columns();
         let projects = &self.data.projects;
         let columns: Vec<_> = columns
+            .iter()
             .map(|column| {
                 let starts_here = intake.as_ref() == Some(&column.id);
                 render_column(column, projects, starts_here, cx)

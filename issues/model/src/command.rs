@@ -26,7 +26,7 @@ pub enum Read {
     Boards,
     Board(String),
     Issue(IssueKey),
-    /// Issues whose title or description holds the text.
+    /// Issues whose key, title, description or comments hold the text.
     Search(String),
     RelationTypes,
     Projects,

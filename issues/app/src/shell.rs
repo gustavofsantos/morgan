@@ -1,6 +1,6 @@
 //! The window: sidebar, top bar and the page.
 
-use morgan_ui::actions::NewItem;
+use morgan_ui::actions::{Find, NewItem};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::{ActiveTheme, StyledExt};
 use morgan_ui::kit::{
@@ -9,6 +9,7 @@ use morgan_ui::kit::{
 };
 use morgan_ui::layout::muted;
 
+use crate::search::search;
 use crate::workspace::{KEY_CONTEXT, Layout, Screen};
 use crate::{Workspace, dialogs};
 
@@ -20,6 +21,7 @@ impl Render for Workspace {
             .on_action(cx.listener(|this, _: &NewItem, window, cx| {
                 dialogs::new_issue(this, window, cx);
             }))
+            .on_action(cx.listener(|this, _: &Find, window, cx| search(this, window, cx)))
             .h_flex()
             .items_stretch()
             .size_full()
@@ -41,6 +43,11 @@ impl Render for Workspace {
                             .text_color(cx.theme().danger)
                             .child(format!("Couldn’t read your issues: {message}"))
                     }))
+                    .children(
+                        (self.screen == Screen::Board)
+                            .then(|| self.render_filtered(cx))
+                            .flatten(),
+                    )
                     .child(self.render_page(cx)),
             )
     }

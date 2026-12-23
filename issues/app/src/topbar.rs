@@ -1,8 +1,9 @@
 use morgan_ui::kit::component::button::{Button, ButtonGroup, ButtonVariants};
-use morgan_ui::kit::component::{ActiveTheme, Selectable, Sizable, StyledExt};
+use morgan_ui::kit::component::{ActiveTheme, IconName, Selectable, Sizable, StyledExt};
 use morgan_ui::kit::{Context, IntoElement, ParentElement, Styled, div};
 use morgan_ui::{icon, layout::muted};
 
+use crate::search::search;
 use crate::workspace::{Layout, Screen};
 use crate::{Workspace, dialogs};
 
@@ -55,6 +56,16 @@ impl Workspace {
             .border_color(cx.theme().border)
             .child(title)
             .children((self.screen == Screen::Board).then(|| self.render_layouts(cx)))
+            .children((self.screen == Screen::Board).then(|| self.render_filter_button(cx)))
+            .child(
+                Button::new("search")
+                    .ghost()
+                    .small()
+                    .icon(IconName::Search)
+                    .accessibility_label("Search")
+                    .tooltip("Search")
+                    .on_click(cx.listener(|this, _, window, cx| search(this, window, cx))),
+            )
             .children(self.data.board.is_some().then(|| {
                 Button::new("new-issue")
                     .small()

@@ -135,16 +135,19 @@ fn issue_view(tx: &dyn Tx, key: IssueKey, leases: &Leases) -> Result<IssueView, 
     })
 }
 
+/// Issues whose key, title, description or comments hold the text.
 fn search(tx: &dyn Tx, text: &str, leases: &Leases) -> Result<Vec<Card>, CoreError> {
-    let wanted = text.to_lowercase();
-    let matches = |issue: &Issue| {
-        issue.title.to_lowercase().contains(&wanted)
-            || issue.description.to_lowercase().contains(&wanted)
-    };
-    Ok(tx
-        .issues()?
-        .into_iter()
-        .filter(matches)
-        .map(|issue| card(issue, leases))
-        .collect())
+    let wanted = text.trim().to_lowercase();
+    let holds = |text: &str| text.to_lowercase().contains(&wanted);
+    let mut found = Vec::new();
+    for issue in tx.issues()? {
+        let written = holds(&issue.key.to_string())
+            || holds(&issue.title)
+            || holds(&issue.description)
+            || tx.comments(issue.key)?.iter().any(|said| holds(&said.body));
+        if written {
+            found.push(card(issue, leases));
+        }
+    }
+    Ok(found)
 }

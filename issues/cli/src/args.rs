@@ -49,7 +49,7 @@ pub struct Right {
 
 #[derive(Debug, Subcommand)]
 pub enum IssueCommand {
-    /// Find issues by words in the title or description.
+    /// Find issues by words in the title, description or comments.
     Search { text: String },
     /// An issue with its comments and history.
     Show { key: IssueKey },

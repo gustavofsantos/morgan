@@ -27,6 +27,7 @@ The first build takes a few minutes. The window has:
 - New issue from the toolbar or with Cmd+N (Ctrl+N on Linux).
 - Relations between issues, with types you add and remove.
 - Projects, with a name and a color, on any board.
+- Filter by column, priority and project, and search (Cmd+K, Ctrl+K on Linux).
 - Board settings, beside the board's name: columns, their rules, and removing what you do not want.
 
 ## `mi`, for agents

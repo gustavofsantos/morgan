@@ -9,6 +9,7 @@ use morgan_ui::kit::{App, AppContext, Context, Entity, FocusHandle, Subscription
 
 use crate::Backend;
 use crate::data::{Data, fetch};
+use crate::filter::Filter;
 use crate::issue::{IssuePage, PageRequest};
 use crate::project_page::ProjectPage;
 use crate::relation_dialog::add_relation;
@@ -51,6 +52,7 @@ pub struct Workspace {
     pub(crate) settings_page: Entity<SettingsPage>,
     pub(crate) project_page: Entity<ProjectPage>,
     pub(crate) selected_project: Option<String>,
+    pub(crate) filter: Filter,
     pub(crate) focus: FocusHandle,
     /// Grows with every read asked, so a late answer is dropped.
     asked: u64,
@@ -107,6 +109,7 @@ impl Workspace {
             settings_page,
             project_page,
             selected_project: None,
+            filter: Filter::default(),
             focus,
             asked: 0,
             _subscriptions: subscriptions,
@@ -236,6 +239,10 @@ impl Workspace {
     }
 
     pub(crate) fn open_board(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        // Columns belong to their board.
+        if self.selected_board.as_ref() != Some(&id) {
+            self.filter.columns.clear();
+        }
         self.selected_board = Some(id);
         self.open(Screen::Board, window, cx);
     }

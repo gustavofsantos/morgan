@@ -132,3 +132,31 @@ fn a_question_carries_ready_replies_within_limits() {
     tracker.done(token, ask(&[" Yes ", "No"]));
     assert_eq!(tracker.show(key).comments[0].answers, ["Yes", "No"]);
 }
+
+#[test]
+fn search_reads_comments_and_keys_too() {
+    let mut tracker = Tracker::new();
+    let key = tracker.file(Auth::Owner, "Fix it");
+    tracker.file(Auth::Owner, "Other");
+    let comment = NewComment {
+        body: "The Arrows detach".to_owned(),
+        answers: Vec::new(),
+    };
+    tracker.done(
+        Auth::Owner,
+        Write::Comment {
+            issue: key,
+            comment,
+        },
+    );
+    for wanted in ["arrows", "mor-1"] {
+        let reply = tracker
+            .0
+            .run(Command::Read(Read::Search(wanted.to_owned())));
+        let Reply::Issues(cards) = reply else {
+            panic!("{reply:?}")
+        };
+        assert_eq!(cards.len(), 1, "{wanted}");
+        assert_eq!(cards[0].key, key);
+    }
+}

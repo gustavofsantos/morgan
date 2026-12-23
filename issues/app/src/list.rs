@@ -14,8 +14,9 @@ use crate::cards::list_row;
 
 impl Workspace {
     pub(crate) fn render_list(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let columns = self.data.board.iter().flat_map(|board| &board.columns);
+        let columns = self.shown_columns();
         let groups: Vec<_> = columns
+            .iter()
             .map(|column| self.render_group(column, cx))
             .collect();
         div()
