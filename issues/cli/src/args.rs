@@ -26,6 +26,9 @@ pub enum Area {
     /// Boards: what each is for, its columns, their rules and cards.
     #[command(subcommand)]
     Board(BoardCommand),
+    /// The words that tie two issues.
+    #[command(subcommand)]
+    Relation(RelationCommand),
     /// The right to write.
     #[command(subcommand)]
     Token(TokenCommand),
@@ -73,6 +76,22 @@ pub enum IssueCommand {
         #[command(flatten)]
         right: Right,
     },
+    /// Tie two issues: `mi issue relate MOR-2 depends-on MOR-1`. Words: `mi relation list`.
+    Relate {
+        key: IssueKey,
+        relation: String,
+        other: IssueKey,
+        #[command(flatten)]
+        right: Right,
+    },
+    /// Undo a tie, as `mi issue show` names it.
+    Unrelate {
+        key: IssueKey,
+        relation: String,
+        other: IssueKey,
+        #[command(flatten)]
+        right: Right,
+    },
     /// Move an issue to another column. Read the column's rules first.
     Move {
         key: IssueKey,
@@ -87,6 +106,12 @@ pub enum IssueCommand {
         #[arg(long = "answer", value_name = "ANSWER", requires = "comment")]
         answers: Vec<String>,
     },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum RelationCommand {
+    /// Every word `mi issue relate` takes. Only the owner adds or removes types.
+    List,
 }
 
 #[derive(Debug, Subcommand)]

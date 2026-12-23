@@ -20,6 +20,7 @@ impl Core {
                 issue_view(tx, key, &self.leases).map(|view| Reply::Issue(Box::new(view)))
             }
             Read::Search(text) => search(tx, &text, &self.leases).map(Reply::Issues),
+            Read::RelationTypes => Ok(Reply::RelationTypes(tx.relation_types()?)),
         }
     }
 }
@@ -105,6 +106,7 @@ fn issue_view(tx: &dyn Tx, key: IssueKey, leases: &Leases) -> Result<IssueView, 
         column: issue.column,
         priority: issue.priority,
         description: issue.description,
+        relations: crate::relations::seen_from(tx, key)?,
         comments: comments.collect(),
         history: tx.history(key)?,
     })

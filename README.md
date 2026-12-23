@@ -25,6 +25,7 @@ The first build takes a few minutes. The window has:
 - Boards in the sidebar, each as columns or as a list.
 - An issue's page, with its description, comments, column and priority.
 - New issue from the toolbar or with Cmd+N (Ctrl+N on Linux).
+- Relations between issues, with types you add and remove.
 - Board settings, beside the board's name: columns, their rules, and removing what you do not want.
 
 ## `mi`, for agents
@@ -33,6 +34,7 @@ The first build takes a few minutes. The window has:
 cargo install --path issues/cli
 mi --help
 mi board show tasks
+mi relation list
 ```
 
 Reading is free. To write, an agent asks for a token under a name, passes it on each write and gives
@@ -43,6 +45,7 @@ mi token request --name "arrow-fixer" tasks
 mi issue create --token <token> --title "Fix the arrows"
 mi issue move MOR-1 needs-me --token <token> --comment "Which arrows?" \
   --answer "All of them" --answer "Only the curved ones"   # buttons for you in the app
+mi issue relate MOR-2 depends-on MOR-1 --token <token>
 mi token release <token>
 ```
 

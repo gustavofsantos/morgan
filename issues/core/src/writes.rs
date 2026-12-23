@@ -51,6 +51,20 @@ impl Core {
             } => writing.move_issue(issue, &column, comment.as_ref(), &self.leases)?,
             Write::Comment { issue, comment } => writing.comment(issue, &comment, &self.leases)?,
             Write::EditIssue { issue, patch } => writing.edit_issue(issue, &patch, &self.leases)?,
+            Write::Relate {
+                issue,
+                relation,
+                other,
+            } => writing.relate(issue, &relation, other, &self.leases)?,
+            Write::Unrelate {
+                issue,
+                relation,
+                other,
+            } => writing.unrelate(issue, &relation, other, &self.leases)?,
+            Write::AddRelationType { name, inverse } => {
+                writing.add_relation_type(&name, &inverse)?
+            }
+            Write::RemoveRelationType(id) => writing.remove_relation_type(&id)?,
             Write::CreateBoard { name, patch } => writing.create_board(&name, &patch)?,
             Write::EditBoard { board, patch } => writing.edit_board(&board, &patch)?,
             Write::RemoveBoard { board, move_to } => {

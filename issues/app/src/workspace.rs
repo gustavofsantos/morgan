@@ -11,7 +11,8 @@ use morgan_ui::kit::{App, AppContext, Context, Entity, FocusHandle, Subscription
 
 use crate::Backend;
 use crate::data::{Data, fetch};
-use crate::issue::IssuePage;
+use crate::issue::{IssuePage, PageRequest};
+use crate::relation_dialog::add_relation;
 use crate::settings::SettingsPage;
 
 pub(crate) const KEY_CONTEXT: &str = "MorganIssues";
@@ -50,7 +51,7 @@ pub struct Workspace {
     pub(crate) focus: FocusHandle,
     /// Grows with every read asked, so a late answer is dropped.
     asked: u64,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
     _poll: Task<()>,
 }
 
@@ -62,6 +63,7 @@ impl Workspace {
             cx.subscribe_in(&issue_page, window, |this, _, write: &Write, window, cx| {
                 this.write(write.clone(), window, cx);
             }),
+            cx.subscribe_in(&issue_page, window, Self::answer),
             cx.subscribe_in(
                 &settings_page,
                 window,
@@ -99,6 +101,20 @@ impl Workspace {
         };
         workspace.refresh(window, cx);
         workspace
+    }
+
+    /// What the issue's page asks that is not a write.
+    fn answer(
+        &mut self,
+        _: &Entity<IssuePage>,
+        request: &PageRequest,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match request {
+            PageRequest::Open(key) => self.open(Screen::Issue(*key), window, cx),
+            PageRequest::AddRelation => add_relation(self, window, cx),
+        }
     }
 
     /// Reads again what is on the screen.

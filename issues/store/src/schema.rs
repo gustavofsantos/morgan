@@ -2,14 +2,26 @@
 
 use rusqlite::Connection;
 
-const MIGRATIONS: &[&str] = &["
+const MIGRATIONS: &[&str] = &[
+    "
 CREATE TABLE boards (id TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE issues (number INTEGER PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE comments (seq INTEGER PRIMARY KEY, issue INTEGER NOT NULL, data TEXT NOT NULL);
 CREATE TABLE history (seq INTEGER PRIMARY KEY, issue INTEGER NOT NULL, data TEXT NOT NULL);
 CREATE INDEX comments_by_issue ON comments (issue, seq);
 CREATE INDEX history_by_issue ON history (issue, seq);
-"];
+",
+    r#"
+CREATE TABLE relation_types (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE relations (kind TEXT NOT NULL, source INTEGER NOT NULL, target INTEGER NOT NULL,
+  data TEXT NOT NULL, PRIMARY KEY (kind, source, target));
+INSERT INTO relation_types (id, data) VALUES
+  ('depends-on', '{"id":"depends-on","name":"Depends on","inverse_id":"blocks","inverse":"Blocks"}'),
+  ('related-to', '{"id":"related-to","name":"Related to","inverse_id":"related-to","inverse":"Related to"}'),
+  ('subtask-of', '{"id":"subtask-of","name":"Subtask of","inverse_id":"has-subtask","inverse":"Has subtask"}'),
+  ('duplicate-of', '{"id":"duplicate-of","name":"Duplicate of","inverse_id":"duplicated-by","inverse":"Duplicated by"}');
+"#,
+];
 
 /// Brings the database to the newest version and says whether it was empty until now. A database from
 /// a newer Morgan is refused.

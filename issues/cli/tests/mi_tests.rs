@@ -135,3 +135,32 @@ fn json_answers_and_missing_things_are_said_plainly() {
     assert!(anonymous.contains("Say who you are"), "{anonymous}");
     assert!(mi.ok(&["--help"]).contains("mi token request"));
 }
+
+#[test]
+fn an_agent_ties_two_issues_with_the_words_listed() {
+    let mi = Mi::new();
+    let words = mi.ok(&["relation", "list"]);
+    assert!(
+        words.contains("depends-on (Depends on) / blocks (Blocks)"),
+        "{words}"
+    );
+    let token = mi.token("planner", "tasks");
+    for title in ["First", "Second"] {
+        mi.ok(&["issue", "create", "--token", &token, "--title", title]);
+    }
+    mi.ok(&[
+        "issue",
+        "relate",
+        "MOR-2",
+        "depends-on",
+        "MOR-1",
+        "--token",
+        &token,
+    ]);
+    let shown = mi.ok(&["issue", "show", "MOR-1"]);
+    assert!(shown.contains("- blocks MOR-2 (todo): Second"), "{shown}");
+    mi.ok(&[
+        "issue", "unrelate", "MOR-1", "blocks", "MOR-2", "--token", &token,
+    ]);
+    assert!(!mi.ok(&["issue", "show", "MOR-1"]).contains("relations:"));
+}

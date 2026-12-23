@@ -2,7 +2,9 @@
 
 use morgan_issues_model::{Auth, Command, IssueDraft, NewComment, Read, Target, Write};
 
-use crate::args::{Area, BoardCommand, DaemonCommand, IssueCommand, Right, TokenCommand};
+use crate::args::{
+    Area, BoardCommand, DaemonCommand, IssueCommand, RelationCommand, Right, TokenCommand,
+};
 
 /// The command to send, or what to tell someone whose arguments are not enough.
 pub(crate) fn command(area: Area) -> Result<Command, String> {
@@ -10,6 +12,7 @@ pub(crate) fn command(area: Area) -> Result<Command, String> {
         Area::Issue(issue) => issue_command(issue),
         Area::Board(BoardCommand::List) => Command::Read(Read::Boards),
         Area::Board(BoardCommand::Show { board }) => Command::Read(Read::Board(board_id(board))),
+        Area::Relation(RelationCommand::List) => Command::Read(Read::RelationTypes),
         Area::Token(TokenCommand::Request { name, target }) => Command::RequestToken {
             name: name.ok_or("Say who you are: --name \"what you do\"")?,
             target,
@@ -53,6 +56,32 @@ fn issue_command(issue: IssueCommand) -> Command {
                 },
             )
         }
+        IssueCommand::Relate {
+            key,
+            relation,
+            other,
+            right,
+        } => write(
+            right,
+            Write::Relate {
+                issue: key,
+                relation,
+                other,
+            },
+        ),
+        IssueCommand::Unrelate {
+            key,
+            relation,
+            other,
+            right,
+        } => write(
+            right,
+            Write::Unrelate {
+                issue: key,
+                relation,
+                other,
+            },
+        ),
         IssueCommand::Move {
             key,
             column,

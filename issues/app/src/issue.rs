@@ -17,6 +17,14 @@ pub(crate) struct IssuePage {
 
 impl EventEmitter<Write> for IssuePage {}
 
+/// What the page asks of the window that is not a write.
+pub(crate) enum PageRequest {
+    Open(IssueKey),
+    AddRelation,
+}
+
+impl EventEmitter<PageRequest> for IssuePage {}
+
 impl IssuePage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let title = line("Title", window, cx);

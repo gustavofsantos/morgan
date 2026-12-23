@@ -28,6 +28,7 @@ pub enum Read {
     Issue(IssueKey),
     /// Issues whose title or description holds the text.
     Search(String),
+    RelationTypes,
 }
 
 /// With what right a write is made.
@@ -57,6 +58,25 @@ pub enum Write {
         issue: IssueKey,
         patch: IssuePatch,
     },
+    /// Ties two issues. `relation` is either side's word of a type.
+    Relate {
+        issue: IssueKey,
+        relation: String,
+        other: IssueKey,
+    },
+    Unrelate {
+        issue: IssueKey,
+        relation: String,
+        other: IssueKey,
+    },
+    /// Only the owner changes the types of relation.
+    AddRelationType {
+        name: String,
+        /// How the other side reads; empty when both read alike.
+        inverse: String,
+    },
+    /// The relations of the type go with it.
+    RemoveRelationType(String),
     /// Only the owner changes boards and columns.
     CreateBoard {
         name: String,

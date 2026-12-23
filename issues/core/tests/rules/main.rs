@@ -7,5 +7,6 @@
 
 mod boards;
 mod issues;
+mod relations;
 mod support;
 mod tokens;

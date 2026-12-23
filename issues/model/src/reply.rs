@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Actor, Grant, IssueKey, Priority};
+use crate::{Actor, Grant, IssueKey, Priority, RelationType, RelationView};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -12,6 +12,7 @@ pub enum Reply {
     Issues(Vec<Card>),
     Issue(Box<IssueView>),
     Token(Grant),
+    RelationTypes(Vec<RelationType>),
     Done(String),
     Failed(Failure),
 }
@@ -87,6 +88,7 @@ pub struct IssueView {
     pub priority: Priority,
     pub held_by: Option<String>,
     pub description: String,
+    pub relations: Vec<RelationView>,
     pub comments: Vec<HistoryEntry>,
     pub history: Vec<HistoryEntry>,
 }

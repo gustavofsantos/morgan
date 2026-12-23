@@ -1,6 +1,6 @@
 //! The port the rules write through.
 
-use morgan_issues_model::{Board, Comment, HistoryEntry, Issue, IssueKey};
+use morgan_issues_model::{Board, Comment, HistoryEntry, Issue, IssueKey, Relation, RelationType};
 
 #[derive(Debug, thiserror::Error)]
 #[error("storage failed: {0}")]
@@ -27,5 +27,14 @@ pub trait Tx {
     fn add_comment(&mut self, comment: &Comment) -> Result<(), StoreError>;
     fn history(&self, issue: IssueKey) -> Result<Vec<HistoryEntry>, StoreError>;
     fn add_history(&mut self, issue: IssueKey, entry: &HistoryEntry) -> Result<(), StoreError>;
+    /// In the order they were made.
+    fn relation_types(&self) -> Result<Vec<RelationType>, StoreError>;
+    fn put_relation_type(&mut self, kind: &RelationType) -> Result<(), StoreError>;
+    /// The type and every relation of it.
+    fn remove_relation_type(&mut self, id: &str) -> Result<(), StoreError>;
+    /// The relations with the issue on either side, oldest first.
+    fn relations(&self, issue: IssueKey) -> Result<Vec<Relation>, StoreError>;
+    fn add_relation(&mut self, relation: &Relation) -> Result<(), StoreError>;
+    fn remove_relation(&mut self, relation: &Relation) -> Result<(), StoreError>;
     fn commit(self: Box<Self>) -> Result<(), StoreError>;
 }

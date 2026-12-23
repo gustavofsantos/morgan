@@ -1,7 +1,8 @@
 //! Replies as text: short, in reading order, `key: value` where an agent may need to copy a value.
 
 use morgan_issues_model::{
-    BoardSummary, BoardView, Card, ColumnView, Grant, HistoryEntry, IssueView, Priority, Reply,
+    BoardSummary, BoardView, Card, ColumnView, Grant, HistoryEntry, IssueView, Priority,
+    RelationType, Reply,
 };
 
 pub(crate) fn render(reply: &Reply) -> String {
@@ -15,6 +16,7 @@ pub(crate) fn render(reply: &Reply) -> String {
             .collect(),
         Reply::Issue(issue) => issue_view(issue),
         Reply::Token(grant) => token(grant),
+        Reply::RelationTypes(kinds) => kinds.iter().map(relation_type).collect(),
         Reply::Done(message) => vec![format!("✓ {message}")],
         Reply::Failed(failure) => vec![format!("✗ {}", failure.message)],
     };
@@ -24,6 +26,17 @@ pub(crate) fn render(reply: &Reply) -> String {
 /// Leaves out what was never written.
 fn field(name: &str, value: &str) -> Option<String> {
     (!value.is_empty()).then(|| format!("  {name}: {value}"))
+}
+
+fn relation_type(kind: &RelationType) -> String {
+    if kind.id == kind.inverse_id {
+        format!("{} ({})", kind.id, kind.name)
+    } else {
+        format!(
+            "{} ({}) / {} ({})",
+            kind.id, kind.name, kind.inverse_id, kind.inverse
+        )
+    }
 }
 
 fn board_summary(board: &BoardSummary) -> Vec<String> {
@@ -91,6 +104,15 @@ fn issue_view(issue: &IssueView) -> Vec<String> {
     }
     if !issue.description.is_empty() {
         lines.extend([String::new(), issue.description.clone()]);
+    }
+    if !issue.relations.is_empty() {
+        lines.extend([String::new(), "relations:".to_owned()]);
+        lines.extend(
+            issue
+                .relations
+                .iter()
+                .map(|tie| format!("- {} {} ({}): {}", tie.id, tie.other, tie.column, tie.title)),
+        );
     }
     lines.extend(entries("comments", &issue.comments));
     lines.extend(entries("history", &issue.history));

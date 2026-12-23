@@ -6,6 +6,7 @@ mod command;
 mod id;
 mod issue;
 mod priority;
+mod relation;
 mod reply;
 mod token;
 
@@ -17,10 +18,11 @@ pub use command::{
 pub use id::{IssueKey, KEY_PREFIX, Target};
 pub use issue::{Comment, Issue};
 pub use priority::Priority;
+pub use relation::{Relation, RelationType, RelationView};
 pub use reply::{
     BoardSummary, BoardView, Card, ColumnView, ErrorCode, Failure, HistoryEntry, IssueView, Reply,
 };
 pub use token::Grant;
 
 /// Raised whenever a command or a reply changes shape. A newer client replaces an older daemon.
-pub const PROTOCOL_VERSION: u32 = 4;
+pub const PROTOCOL_VERSION: u32 = 5;

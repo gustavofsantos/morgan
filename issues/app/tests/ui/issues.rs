@@ -130,3 +130,31 @@ fn the_owner_writes_an_issue_an_agent_holds(cx: &mut TestAppContext) {
         "an answered question offers nothing"
     );
 }
+
+#[gpui_kit::test]
+fn issues_are_tied_followed_and_untied_with_types_of_ones_own(cx: &mut TestAppContext) {
+    let memory = tracker();
+    memory.file("First");
+    memory.file("Second");
+    let mut app = App::open(&memory, cx);
+    app.click("card-MOR-2");
+
+    app.click("add-relation");
+    app.input("first");
+    app.click("found-MOR-1");
+    assert_eq!(memory.issue(2).relations[0].id, "depends-on");
+
+    app.click("open-depends-on-1");
+    assert_eq!(memory.issue(1).relations[0].id, "blocks");
+    assert!(app.shows("untie-blocks-2"));
+    app.click("untie-blocks-2");
+    assert_eq!(memory.issue(1).relations.len(), 0);
+
+    app.click("add-relation");
+    app.click("edit-types");
+    app.click("remove-type-duplicate-of");
+    assert!(!app.shows("tie-duplicate-of"));
+    app.click("tie-has-subtask");
+    app.click("found-MOR-2");
+    assert_eq!(memory.issue(2).relations[0].id, "subtask-of");
+}

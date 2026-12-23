@@ -15,6 +15,7 @@ use morgan_ui::layout::muted;
 use crate::activity::render_activity;
 use crate::issue::IssuePage;
 use crate::priority_picker::priority_picker;
+use crate::relations_section::render_relations;
 
 impl Render for IssuePage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -35,6 +36,7 @@ impl Render for IssuePage {
                     .child(Input::new(self.title.input()).large().appearance(false)),
             )
             .child(self.render_description(&issue, cx))
+            .child(render_relations(&issue, cx))
             .child(render_activity(self, &issue, cx));
         div()
             .h_flex()

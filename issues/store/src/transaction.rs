@@ -1,5 +1,5 @@
 use morgan_issues_core::{StoreError, Tx};
-use morgan_issues_model::{Board, Comment, HistoryEntry, Issue, IssueKey};
+use morgan_issues_model::{Board, Comment, HistoryEntry, Issue, IssueKey, Relation, RelationType};
 use rusqlite::{Params, Transaction, params};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -94,6 +94,46 @@ impl Tx for SqliteTx<'_> {
     fn add_history(&mut self, issue: IssueKey, entry: &HistoryEntry) -> Result<(), StoreError> {
         let query = "INSERT INTO history (issue, data) VALUES (?1, ?2)";
         self.save(query, issue.0, entry)
+    }
+
+    fn relation_types(&self) -> Result<Vec<RelationType>, StoreError> {
+        self.list("SELECT data FROM relation_types ORDER BY rowid", [])
+    }
+
+    fn put_relation_type(&mut self, kind: &RelationType) -> Result<(), StoreError> {
+        let query = "INSERT INTO relation_types (id, data) VALUES (?1, ?2)
+                     ON CONFLICT (id) DO UPDATE SET data = excluded.data";
+        self.save(query, &kind.id, kind)
+    }
+
+    fn remove_relation_type(&mut self, id: &str) -> Result<(), StoreError> {
+        self.0
+            .execute("DELETE FROM relations WHERE kind = ?1", [id])
+            .map_err(failed)?;
+        self.0
+            .execute("DELETE FROM relation_types WHERE id = ?1", [id])
+            .map_err(failed)
+            .map(drop)
+    }
+
+    fn relations(&self, issue: IssueKey) -> Result<Vec<Relation>, StoreError> {
+        self.list(
+            "SELECT data FROM relations WHERE source = ?1 OR target = ?1 ORDER BY rowid",
+            [issue.0],
+        )
+    }
+
+    fn add_relation(&mut self, relation: &Relation) -> Result<(), StoreError> {
+        let data = serde_json::to_string(relation).map_err(failed)?;
+        let query = "INSERT INTO relations (kind, source, target, data) VALUES (?1, ?2, ?3, ?4)";
+        let values = params![relation.kind, relation.source.0, relation.target.0, data];
+        self.0.execute(query, values).map_err(failed).map(drop)
+    }
+
+    fn remove_relation(&mut self, relation: &Relation) -> Result<(), StoreError> {
+        let query = "DELETE FROM relations WHERE kind = ?1 AND source = ?2 AND target = ?3";
+        let values = params![relation.kind, relation.source.0, relation.target.0];
+        self.0.execute(query, values).map_err(failed).map(drop)
     }
 
     fn commit(self: Box<Self>) -> Result<(), StoreError> {
