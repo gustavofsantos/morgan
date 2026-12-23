@@ -1,20 +1,27 @@
 //! The button that chooses how urgent an issue is.
 
 use morgan_issues_model::Priority;
+use morgan_ui::kit::component::Side;
 use morgan_ui::kit::component::button::Button;
 use morgan_ui::kit::component::menu::{DropdownMenu, PopupMenuItem};
 use morgan_ui::kit::{App, IntoElement};
 
+use crate::cards::priority_icon;
 use crate::text::{PRIORITIES, priority_name};
 
 /// Takes the button that already shows the current priority.
 pub(crate) fn priority_picker(
     button: Button,
+    current: Priority,
     pick: impl Fn(Priority, &mut App) + Clone + 'static,
 ) -> impl IntoElement {
-    button.dropdown_menu(move |menu, _, _| {
+    button.dropdown_menu(move |menu, _, cx| {
+        let menu = menu.check_side(Side::Right);
         PRIORITIES.into_iter().fold(menu, |menu, priority| {
-            menu.item(item(priority, pick.clone()))
+            let item = item(priority, pick.clone())
+                .icon(priority_icon(priority, cx))
+                .checked(priority == current);
+            menu.item(item)
         })
     })
 }

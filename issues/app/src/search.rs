@@ -148,6 +148,7 @@ impl Render for SearchForm {
             .collect();
         div()
             .v_flex()
+            .pb_4()
             .gap_2()
             .child(Input::new(&self.input))
             .children(none.then(|| muted("No issue has that.", cx)))

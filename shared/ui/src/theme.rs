@@ -68,14 +68,19 @@ fn surfaces(colors: &mut ThemeColor) {
 }
 
 fn actions(colors: &mut ThemeColor) {
-    colors.primary = color(palette::FG);
-    colors.primary_hover = color(palette::FG_BODY);
-    colors.primary_active = color(palette::FG);
+    // What the Kit fills when something is on, such as a checkbox. Buttons have their own below.
+    colors.primary = color(palette::ACCENT);
+    colors.primary_hover = color(palette::ACCENT);
+    colors.primary_active = color(palette::ACCENT);
     colors.primary_foreground = color(palette::SURFACE);
     colors.button_primary = color(palette::FG);
     colors.button_primary_hover = color(palette::FG_BODY);
     colors.button_primary_active = color(palette::FG);
     colors.button_primary_foreground = color(palette::SURFACE);
+    colors.button_danger = color(palette::DANGER);
+    colors.button_danger_hover = color(palette::DANGER_HOVER);
+    colors.button_danger_active = color(palette::DANGER_HOVER);
+    colors.button_danger_foreground = color(palette::SURFACE);
     colors.ring = color(palette::ACCENT);
     colors.link = color(palette::ACCENT);
     colors.caret = color(palette::FG);

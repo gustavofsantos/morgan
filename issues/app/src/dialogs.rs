@@ -74,7 +74,7 @@ impl Render for NewIssueForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let form = cx.entity();
         let urgency = chip("new-priority").label(priority_name(self.priority));
-        let priority = priority_picker(urgency, move |priority, cx| {
+        let priority = priority_picker(urgency, self.priority, move |priority, cx| {
             form.update(cx, |form, cx| {
                 form.priority = priority;
                 cx.notify();
@@ -87,6 +87,7 @@ impl Render for NewIssueForm {
         let named = project_name(Some(&self.project), &projects);
         let project = project_picker(
             chip("new-project-of").label(named),
+            &self.project,
             &projects,
             move |project, cx| {
                 form.update(cx, |form, cx| {
@@ -209,7 +210,8 @@ pub(crate) fn open_form<F: Render, T>(
             Some(title) => dialog.title(title),
             None => dialog,
         };
-        dialog.child(form.clone())
+        // The form ends in its own shaded band, flush with the bottom.
+        dialog.pb_0().child(form.clone())
     });
     first.update(cx, |first, cx| first.focus(window, cx));
 }

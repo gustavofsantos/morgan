@@ -1,15 +1,15 @@
 //! What was said and done on an issue, oldest first, with the box to say more.
 
 use morgan_issues_model::{Actor, HistoryEntry, IssueKey, IssueView, NewComment, Write};
-use morgan_ui::kit::component::button::{Button, ButtonVariants};
+use morgan_ui::kit::component::button::Button;
 use morgan_ui::kit::component::input::Textarea;
 use morgan_ui::kit::component::text::TextView;
-use morgan_ui::kit::component::{ActiveTheme, Selectable, Sizable, StyledExt};
+use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
 use morgan_ui::kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString, Styled,
     TestSupportExt, div,
 };
-use morgan_ui::{layout::muted, tag_color};
+use morgan_ui::{layout::muted, segmented, tag_color};
 
 use crate::fold::fold_title;
 use crate::issue::{Folded, IssuePage, Shown};
@@ -86,15 +86,13 @@ fn heading(
         ("activity-all", "All", Shown::All),
     ];
     let buttons = choices.map(|(id, label, choice)| {
-        Button::new(id)
-            .ghost()
-            .xsmall()
-            .selected(shown == choice)
+        let button = Button::new(id)
             .label(label)
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.shown = choice;
                 cx.notify();
-            }))
+            }));
+        (button, shown == choice)
     });
     let title = if folded {
         format!("Activity · {comments}")
@@ -102,7 +100,7 @@ fn heading(
         "Activity".to_owned()
     };
     let flip = |folded: &mut Folded| folded.activity = !folded.activity;
-    let choices = div().h_flex().gap_0p5().children(buttons);
+    let choices = segmented(buttons, cx);
     div()
         .h_flex()
         .justify_between()

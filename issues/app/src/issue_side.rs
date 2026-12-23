@@ -2,8 +2,8 @@
 
 use morgan_issues_model::{ColumnMark, IssuePatch, IssueView, Write};
 use morgan_ui::icon;
-use morgan_ui::kit::component::StyledExt;
 use morgan_ui::kit::component::menu::{DropdownMenu, PopupMenuItem};
+use morgan_ui::kit::component::{Side, StyledExt};
 use morgan_ui::kit::{Context, IntoElement, ParentElement, SharedString, Styled, div};
 use morgan_ui::layout::muted;
 
@@ -26,7 +26,7 @@ impl IssuePage {
         let page = cx.entity();
         let sign = priority_icon(issue.priority, cx);
         let priority = side_row("priority", sign, priority_name(issue.priority), cx);
-        let priority = priority_picker(priority, move |priority, cx| {
+        let priority = priority_picker(priority, issue.priority, move |priority, cx| {
             let patch = IssuePatch {
                 priority: Some(priority),
                 ..IssuePatch::default()
@@ -41,13 +41,18 @@ impl IssuePage {
         let name = project_name(issue.project.as_deref(), &self.projects);
         let project = side_row("project", square, name, cx);
         let page = cx.entity();
-        let project = project_picker(project, &self.projects, move |project, cx| {
-            let patch = IssuePatch {
-                project: Some(project),
-                ..IssuePatch::default()
-            };
-            page.update(cx, |_, cx| cx.emit(Write::EditIssue { issue: key, patch }));
-        });
+        let project = project_picker(
+            project,
+            issue.project.as_deref().unwrap_or_default(),
+            &self.projects,
+            move |project, cx| {
+                let patch = IssuePatch {
+                    project: Some(project),
+                    ..IssuePatch::default()
+                };
+                page.update(cx, |_, cx| cx.emit(Write::EditIssue { issue: key, patch }));
+            },
+        );
         let held = issue.held_by.as_ref().map(|name| {
             let row = line(icon("user"), format!("Held by {name}"), cx);
             div().px_3().py_1().child(row)
@@ -88,10 +93,15 @@ impl IssuePage {
         );
         let button = side_row("column", sign, name, cx);
         let (key, page) = (issue.key, cx.entity());
+        let at = issue.column.clone();
         button.dropdown_menu(move |menu, _, _| {
-            columns.iter().fold(menu, |menu, (id, name, _)| {
+            let menu = menu.check_side(Side::Right);
+            columns.iter().fold(menu, |menu, (id, name, mark)| {
+                let item = PopupMenuItem::new(name.clone())
+                    .icon(mark_icon(*mark))
+                    .checked(*id == at);
                 let (id, page) = (id.clone(), page.clone());
-                menu.item(PopupMenuItem::new(name.clone()).on_click(move |_, _, cx| {
+                menu.item(item.on_click(move |_, _, cx| {
                     let write = Write::MoveIssue {
                         issue: key,
                         board: None,

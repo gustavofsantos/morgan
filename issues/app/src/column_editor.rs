@@ -141,7 +141,7 @@ fn icon_choice(
 ) -> AnyElement {
     let row = div().h_flex().gap_2().items_center();
     if let Some(role) = fixed_role(column, board) {
-        let words = muted(role, cx);
+        let words = muted(role, cx).flex_1().min_w_0();
         let lock = icon("lock-simple")
             .small()
             .text_color(cx.theme().muted_foreground);

@@ -3,7 +3,7 @@
 use morgan_issues_model::{ProjectColor, ProjectSummary};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::menu::{DropdownMenu, PopupMenuItem};
-use morgan_ui::kit::component::{ActiveTheme, Selectable, Sizable, StyledExt};
+use morgan_ui::kit::component::{ActiveTheme, Selectable, Side, Sizable, StyledExt};
 use morgan_ui::kit::{App, Div, IntoElement, ParentElement, SharedString, Styled, div, px};
 use morgan_ui::{layout::muted, tag_color};
 
@@ -77,21 +77,28 @@ pub(crate) fn project_name(current: Option<&str>, projects: &[ProjectSummary]) -
 /// Takes the button that says which project an issue is about. Picking `""` takes it out of any.
 pub(crate) fn project_picker<P: Fn(String, &mut App) + Clone + 'static>(
     button: Button,
+    current: &str,
     projects: &[ProjectSummary],
     pick: P,
 ) -> impl IntoElement + use<P> {
-    let choices: Vec<(String, SharedString)> =
-        std::iter::once((String::new(), "No project".into()))
-            .chain(
-                projects
-                    .iter()
-                    .map(|project| (project.id.clone(), project.name.clone().into())),
-            )
-            .collect();
+    let none = (String::new(), SharedString::from("No project"), None);
+    let choices: Vec<_> = std::iter::once(none)
+        .chain(projects.iter().map(|project| {
+            let name = SharedString::from(project.name.clone());
+            (project.id.clone(), name, Some(project.color))
+        }))
+        .collect();
+    let current = current.to_owned();
     button.dropdown_menu(move |menu, _, _| {
-        choices.iter().fold(menu, |menu, (id, name)| {
+        let menu = menu.check_side(Side::Right);
+        choices.iter().fold(menu, |menu, (id, name, color)| {
+            let (name, color) = (name.clone(), *color);
+            let shown = PopupMenuItem::element(move |_, _| {
+                let square = color.map(|color| mark(color).size_3p5());
+                div().h_flex().gap_2().children(square).child(name.clone())
+            });
+            let item = shown.checked(*id == current);
             let (id, pick) = (id.clone(), pick.clone());
-            let item = PopupMenuItem::new(name.clone());
             menu.item(item.on_click(move |_, _, cx| pick(id.clone(), cx)))
         })
     })

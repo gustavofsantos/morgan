@@ -7,7 +7,7 @@ use morgan_ui::kit::{Context, ParentElement, Styled, WeakEntity, Window, div};
 use morgan_ui::layout::muted;
 
 use crate::Workspace;
-use crate::dialog_footer::footer;
+use crate::dialog_footer::cancel;
 use crate::workspace::Screen;
 
 pub(crate) fn ask_delete(
@@ -22,35 +22,52 @@ pub(crate) fn ask_delete(
         let lines = [
             "This cannot be undone.".to_owned(),
             "Its description, comments and history are deleted.".to_owned(),
-            ties.clone(),
         ];
-        let delete = delete_button(owner.clone(), issue);
+        let lines = lines.into_iter().chain(ties.iter().cloned());
+        let buttons = div()
+            .h_flex()
+            .gap_2()
+            .pt_3()
+            .child(archive_instead(owner.clone(), issue))
+            .child(div().flex_1())
+            .child(cancel("cancel-delete"))
+            .child(delete_button(owner.clone(), issue));
         let body = div()
             .v_flex()
-            .gap_1()
-            .child(div().font_semibold().child(title.clone()))
-            .children(lines.into_iter().map(|line| muted(line, cx)))
-            .child(div().h_flex().child(archive_instead(owner.clone(), issue)))
-            .child(footer(delete, cx));
+            .text_sm()
+            .child(div().pb_2().font_semibold().child(title.clone()))
+            .children(lines.map(|line| muted(line, cx)))
+            .child(buttons);
         dialog.title(format!("Delete {issue}?")).child(body)
     });
 }
 
 /// The issue's title, and what happens to what it is tied to.
-fn described(workspace: &Workspace, issue: IssueKey) -> (String, String) {
+fn described(workspace: &Workspace, issue: IssueKey) -> (String, Vec<String>) {
     let open = workspace.data.issue.as_ref().filter(|of| of.key == issue);
     if let Some(open) = open {
         let parts = open.relations.iter().filter(|tie| tie.child).count();
-        let ties = format!(
-            "Relations removed: {}. Subtasks that stay, as issues of their own: {parts}.",
-            open.relations.len()
-        );
-        return (open.title.clone(), ties);
+        let others = open.relations.len() - parts;
+        return (open.title.clone(), ties(others, parts));
     }
     let listed = workspace.data.archived.iter().find(|of| of.key == issue);
     let title = listed.map_or_else(String::new, |card| card.title.clone());
-    let ties = "Its relations are removed. Subtasks stay, as issues of their own.";
-    (title, ties.to_owned())
+    let unknown = "Its relations are removed. Subtasks stay, as issues of their own.";
+    (title, vec![unknown.to_owned()])
+}
+
+fn ties(relations: usize, subtasks: usize) -> Vec<String> {
+    let relations = match relations {
+        0 => None,
+        1 => Some("1 relation is removed.".to_owned()),
+        n => Some(format!("{n} relations are removed.")),
+    };
+    let subtasks = match subtasks {
+        0 => None,
+        1 => Some("Its subtask stays, as an issue of its own.".to_owned()),
+        n => Some(format!("Its {n} subtasks stay, as issues of their own.")),
+    };
+    relations.into_iter().chain(subtasks).collect()
 }
 
 fn delete_button(owner: WeakEntity<Workspace>, issue: IssueKey) -> Button {
@@ -71,8 +88,8 @@ fn delete_button(owner: WeakEntity<Workspace>, issue: IssueKey) -> Button {
 
 fn archive_instead(owner: WeakEntity<Workspace>, issue: IssueKey) -> Button {
     Button::new("archive-instead")
-        .link()
-        .label("Archive instead")
+        .ghost()
+        .child(div().underline().child("Archive instead"))
         .on_click(move |_, window, cx| {
             window.close_dialog(cx);
             drop(owner.update(cx, |this, cx| this.file_away(issue, true, window, cx)));

@@ -8,12 +8,14 @@ mod fonts;
 mod icon;
 pub mod layout;
 mod palette;
+mod segmented;
 mod theme;
 mod window;
 
 pub use assets::Assets;
 pub use gpui_kit as kit;
 pub use icon::icon;
+pub use segmented::segmented;
 pub use theme::{Tone, tag_color, tone_color};
 pub use window::run;
 
