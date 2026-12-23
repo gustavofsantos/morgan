@@ -26,7 +26,7 @@ fn a_held_issue_is_written_by_its_holder_alone() {
     let mut tracker = Tracker::new();
     let key = tracker.file(Auth::Owner, "Fix it");
     let fixer = tracker.token("arrow-fixer", "MOR-1");
-    let other = tracker.token("other", "delivery");
+    let other = tracker.token("other", "tasks");
 
     let reply = tracker.write(other.clone(), comment(key));
     assert_eq!(refused(&reply).0, ErrorCode::Held);
@@ -46,11 +46,11 @@ fn a_held_issue_is_written_by_its_holder_alone() {
 #[test]
 fn a_name_in_use_and_the_owners_name_are_refused() {
     let mut tracker = Tracker::new();
-    tracker.token("arrow-fixer", "delivery");
+    tracker.token("arrow-fixer", "tasks");
     for name in ["arrow-fixer", "Owner", "  "] {
         let reply = tracker.0.run(Command::RequestToken {
             name: name.to_owned(),
-            target: Target::Board("delivery".into()),
+            target: Target::Board("tasks".into()),
         });
         assert!(matches!(reply, Reply::Failed(_)), "{name}");
     }
@@ -59,7 +59,7 @@ fn a_name_in_use_and_the_owners_name_are_refused() {
 #[test]
 fn a_token_dies_after_ten_minutes_without_a_write() {
     let mut tracker = Tracker::new();
-    let token = tracker.token("slow", "delivery");
+    let token = tracker.token("slow", "tasks");
     wait_minutes(9);
     let key = tracker.file(token.clone(), "In time");
     wait_minutes(9);
@@ -73,10 +73,10 @@ fn a_token_dies_after_ten_minutes_without_a_write() {
 #[test]
 fn a_token_writes_on_its_board_only() {
     let mut tracker = Tracker::new();
-    tracker.board("Discovery");
-    let token = tracker.token("scout", "discovery");
+    tracker.board("Ideas");
+    let token = tracker.token("scout", "ideas");
     let other = Write::CreateIssue(morgan_issues_model::IssueDraft {
-        board: Some("delivery".into()),
+        board: Some("tasks".into()),
         title: "Elsewhere".into(),
         ..Default::default()
     });

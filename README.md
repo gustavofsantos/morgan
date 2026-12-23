@@ -27,14 +27,14 @@ The first build takes a few minutes. Type accented text in the field to check yo
 ```sh
 cargo install --path issues/cli
 mi --help
-mi board show delivery
+mi board show tasks
 ```
 
 Reading is free. To write, an agent asks for a token under a name, passes it on each write and gives
 it back:
 
 ```sh
-mi token request --name "arrow-fixer" delivery
+mi token request --name "arrow-fixer" tasks
 mi issue create --token <token> --title "Fix the arrows"
 mi issue move MOR-1 needs-me --token <token> --comment "Which arrows?"
 mi token release <token>

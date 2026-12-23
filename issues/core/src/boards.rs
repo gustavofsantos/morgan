@@ -70,6 +70,36 @@ impl Writing<'_> {
         self.tx.put_board(&board)?;
         Ok(format!("Saved board {id}"))
     }
+
+    /// Any board can go, the first one and the last one too. Issues are never thrown away with it.
+    pub(crate) fn remove_board(
+        &mut self,
+        id: &str,
+        move_to: Option<&str>,
+    ) -> Result<String, CoreError> {
+        self.writer.owner_only("removes boards")?;
+        let board = find(self.tx.as_ref(), id)?;
+        let mut stranded = self.tx.issues()?;
+        stranded.retain(|issue| issue.board == board.id);
+        if !stranded.is_empty() {
+            let Some(to) = move_to.filter(|to| *to != board.id) else {
+                return Err(CoreError::Invalid(format!(
+                    "`{id}` has {} issues: say which board they go to with --move-to",
+                    stranded.len()
+                )));
+            };
+            let to = find(self.tx.as_ref(), to)?;
+            for mut issue in stranded {
+                issue.board.clone_from(&to.id);
+                issue.column.clone_from(&to.intake);
+                issue.moved_at = self.now;
+                self.tx.put_issue(&issue)?;
+                self.record(issue.key, format!("moved from board {id} to {}", to.id))?;
+            }
+        }
+        self.tx.remove_board(&board.id)?;
+        Ok(format!("Removed board {id}"))
+    }
 }
 
 fn apply(board: &mut Board, changes: &BoardPatch) -> Result<(), CoreError> {

@@ -66,6 +66,11 @@ pub enum Write {
         board: String,
         patch: BoardPatch,
     },
+    RemoveBoard {
+        board: String,
+        /// The board its issues go to; needed when it has any.
+        move_to: Option<String>,
+    },
     AddColumn {
         board: String,
         name: String,

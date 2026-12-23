@@ -57,7 +57,7 @@ fn issue_command(issue: IssueCommand) -> Command {
     }
 }
 
-/// Takes `delivery` or `mi://board/delivery`.
+/// Takes `tasks` or `mi://board/tasks`.
 fn board_id(text: String) -> String {
     match text.parse() {
         Ok(Target::Board(id)) => id,

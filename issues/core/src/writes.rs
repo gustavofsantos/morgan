@@ -52,6 +52,9 @@ impl Core {
             Write::EditIssue { issue, patch } => writing.edit_issue(issue, &patch, &self.leases)?,
             Write::CreateBoard { name, patch } => writing.create_board(&name, &patch)?,
             Write::EditBoard { board, patch } => writing.edit_board(&board, &patch)?,
+            Write::RemoveBoard { board, move_to } => {
+                writing.remove_board(&board, move_to.as_deref())?
+            }
             Write::AddColumn { board, name, patch } => writing.add_column(&board, &name, &patch)?,
             Write::EditColumn {
                 board,

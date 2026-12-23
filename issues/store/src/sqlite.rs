@@ -8,6 +8,7 @@ use crate::transaction::{SqliteTx, failed};
 
 pub struct SqliteStore {
     connection: Connection,
+    new: bool,
 }
 
 impl SqliteStore {
@@ -28,8 +29,14 @@ impl SqliteStore {
     }
 
     fn prepare(mut connection: Connection) -> Result<Self, StoreError> {
-        migrate(&mut connection).map_err(StoreError)?;
-        Ok(Self { connection })
+        let new = migrate(&mut connection).map_err(StoreError)?;
+        Ok(Self { connection, new })
+    }
+
+    /// Whether opening it created it: the only moment to put anything in it unasked.
+    #[must_use]
+    pub fn is_new(&self) -> bool {
+        self.new
     }
 }
 

@@ -15,10 +15,10 @@ fn a_key_is_read_from_any_of_its_spellings() {
 #[test]
 fn a_target_is_an_issue_or_a_board() {
     assert_eq!("MOR-1".parse(), Ok(Target::Issue(IssueKey(1))));
-    assert_eq!("delivery".parse(), Ok(Target::Board("delivery".into())));
+    assert_eq!("tasks".parse(), Ok(Target::Board("tasks".into())));
     assert_eq!(
-        "mi://board/delivery".parse(),
-        Ok(Target::Board("delivery".into()))
+        "mi://board/tasks".parse(),
+        Ok(Target::Board("tasks".into()))
     );
 }
 

@@ -24,11 +24,11 @@ pub(crate) fn wait_minutes(minutes: u64) {
 pub(crate) struct Tracker(pub Core);
 
 impl Tracker {
-    /// With one board, `delivery`.
+    /// With one board, `tasks`.
     pub(crate) fn new() -> Self {
         let store = SqliteStore::in_memory().unwrap();
         let mut tracker = Self(Core::new(Box::new(store), clock));
-        tracker.board("Delivery");
+        tracker.board("Tasks");
         tracker
     }
 

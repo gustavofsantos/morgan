@@ -29,8 +29,11 @@ pub fn run(dir: &Path, idle: Duration) -> Result<(), DaemonError> {
         Err(TryLockError::Error(error)) => return Err(error.into()),
     }
     let store = SqliteStore::open(&dir.join("issues.db"))?;
+    let new = store.is_new();
     let mut core = Core::new(Box::new(store), now);
-    seed(&mut core)?;
+    if new {
+        seed(&mut core)?;
+    }
 
     let socket = socket_path(dir);
     // The lock says no daemon is listening: a socket left there is stale.

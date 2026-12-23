@@ -7,7 +7,7 @@ use morgan_issues_store::SqliteStore;
 fn issue(title: &str) -> Issue {
     Issue {
         key: IssueKey(1),
-        board: "delivery".into(),
+        board: "tasks".into(),
         column: "todo".into(),
         title: title.into(),
         description: String::new(),

@@ -37,6 +37,11 @@ impl Writing<'_> {
             return find(self.tx.as_ref(), id);
         }
         let mut boards = self.tx.boards()?;
+        if boards.is_empty() {
+            return Err(CoreError::Invalid(
+                "there is no board yet: the owner has to create one".to_owned(),
+            ));
+        }
         match (boards.len(), boards.pop()) {
             (1, Some(only)) => Ok(only),
             _ => Err(CoreError::Invalid(

@@ -50,6 +50,13 @@ impl Tx for SqliteTx<'_> {
         self.save(query, &board.id, board)
     }
 
+    fn remove_board(&mut self, id: &str) -> Result<(), StoreError> {
+        self.0
+            .execute("DELETE FROM boards WHERE id = ?1", [id])
+            .map_err(failed)
+            .map(drop)
+    }
+
     fn issues(&self) -> Result<Vec<Issue>, StoreError> {
         self.list("SELECT data FROM issues ORDER BY number", [])
     }

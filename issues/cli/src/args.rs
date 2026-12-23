@@ -98,7 +98,7 @@ pub enum TokenCommand {
         /// Who you are, as what you do: "arrow-fixer". It signs what you write.
         #[arg(long)]
         name: Option<String>,
-        /// An issue (MOR-27) or a board (delivery), or their mi:// address.
+        /// An issue (MOR-27) or a board (tasks), or their mi:// address.
         target: Target,
     },
     /// Give the token back when done.

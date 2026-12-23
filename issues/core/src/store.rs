@@ -18,6 +18,7 @@ pub trait Store: Send {
 pub trait Tx {
     fn boards(&self) -> Result<Vec<Board>, StoreError>;
     fn put_board(&mut self, board: &Board) -> Result<(), StoreError>;
+    fn remove_board(&mut self, id: &str) -> Result<(), StoreError>;
     /// Every issue, by number.
     fn issues(&self) -> Result<Vec<Issue>, StoreError>;
     fn issue(&self, key: IssueKey) -> Result<Option<Issue>, StoreError>;

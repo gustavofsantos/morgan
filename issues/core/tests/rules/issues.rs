@@ -20,7 +20,7 @@ fn keys_count_up_and_new_issues_start_in_the_intake_column() {
 fn an_agent_follows_the_column_rules_and_the_owner_need_not() {
     let mut tracker = Tracker::new();
     let key = tracker.file(Auth::Owner, "Fix it");
-    let token = tracker.token("fixer", "delivery");
+    let token = tracker.token("fixer", "tasks");
 
     let reply = tracker.write(token.clone(), moving(key, "done", None));
     assert_eq!(refused(&reply).0, ErrorCode::Denied);
@@ -44,7 +44,7 @@ fn an_agent_follows_the_column_rules_and_the_owner_need_not() {
 fn a_refused_move_leaves_no_comment_behind() {
     let mut tracker = Tracker::new();
     let key = tracker.file(Auth::Owner, "Fix it");
-    let token = tracker.token("fixer", "delivery");
+    let token = tracker.token("fixer", "tasks");
     let reply = tracker.write(token, moving(key, "needs-me", Some("   ")));
     assert_eq!(refused(&reply).0, ErrorCode::Invalid);
     assert_eq!(tracker.show(key).comments.len(), 0);
@@ -69,7 +69,7 @@ fn cards_are_urgent_first_then_longest_in_the_column() {
         },
     );
 
-    let reply = tracker.0.run(Command::Read(Read::Board("delivery".into())));
+    let reply = tracker.0.run(Command::Read(Read::Board("tasks".into())));
     let Reply::Board(board) = reply else {
         panic!("{reply:?}")
     };

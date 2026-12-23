@@ -56,11 +56,11 @@ impl Drop for Mi {
 #[test]
 fn an_agent_creates_comments_and_moves_an_issue() {
     let mi = Mi::new();
-    assert!(mi.ok(&["board", "list"]).starts_with("delivery (Delivery)"));
+    assert!(mi.ok(&["board", "list"]).starts_with("tasks (Tasks)"));
     let refusal = mi.refused(&["issue", "create", "--title", "Fix arrows"]);
     assert!(refusal.contains("✗ writing needs a token"), "{refusal}");
 
-    let token = mi.token("arrow-fixer", "mi://board/delivery");
+    let token = mi.token("arrow-fixer", "mi://board/tasks");
     let created = mi.ok(&[
         "issue",
         "create",
@@ -73,7 +73,7 @@ fn an_agent_creates_comments_and_moves_an_issue() {
         "--priority",
         "high",
     ]);
-    assert_eq!(created, "✓ MOR-1 is in delivery > todo\n");
+    assert_eq!(created, "✓ MOR-1 is in tasks > todo\n");
     let said = mi.ok(&["issue", "comment", "MOR-1", "Found it.", "--token", &token]);
     assert_eq!(said, "✓ Comment added by arrow-fixer\n");
     let done = mi.refused(&["issue", "move", "MOR-1", "done", "--token", &token]);
@@ -102,12 +102,12 @@ fn an_agent_creates_comments_and_moves_an_issue() {
     ] {
         assert!(shown.contains(part), "{part} not in {shown}");
     }
-    let board = mi.ok(&["board", "show", "delivery"]);
+    let board = mi.ok(&["board", "show", "tasks"]);
     assert!(board.contains("  - MOR-1 Fix arrows [high] held_by: arrow-fixer"));
     assert!(board.contains("  agents_can_move_here: false"));
     assert!(
         mi.ok(&["issue", "search", "arrows"])
-            .contains("(delivery/needs-me)")
+            .contains("(tasks/needs-me)")
     );
     assert_eq!(mi.ok(&["issue", "search", "dead letter"]), "no matches\n");
 
@@ -121,12 +121,12 @@ fn json_answers_and_missing_things_are_said_plainly() {
     assert_eq!(mi.ok(&["daemon", "stop"]), "✓ No daemon is running.\n");
     let boards = mi.ok(&["board", "list", "--json"]);
     let value: serde_json::Value = serde_json::from_str(&boards).unwrap();
-    assert_eq!(value["boards"][0]["id"], "delivery");
+    assert_eq!(value["boards"][0]["id"], "tasks");
     assert!(
         mi.refused(&["issue", "show", "MOR-9"])
             .contains("no issue MOR-9")
     );
-    let anonymous = mi.refused(&["token", "request", "delivery"]);
+    let anonymous = mi.refused(&["token", "request", "tasks"]);
     assert!(anonymous.contains("Say who you are"), "{anonymous}");
     assert!(mi.ok(&["--help"]).contains("mi token request"));
 }
