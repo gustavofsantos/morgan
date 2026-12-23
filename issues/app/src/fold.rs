@@ -20,7 +20,7 @@ pub(crate) fn fold_title(
     };
     let button = Button::new(id)
         .ghost()
-        .mx_neg_2()
+        .mx_neg_2p5()
         .child(
             div()
                 .h_flex()

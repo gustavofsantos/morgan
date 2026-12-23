@@ -41,6 +41,8 @@ impl IssuePage {
                 .small()
                 .icon(IconName::Plus)
                 .label("Add subtask")
+                .mx_neg_2()
+                .text_color(cx.theme().muted_foreground)
                 .on_click(cx.listener(|this, _, window, cx| this.start_part(window, cx)));
             return div().h_flex().child(button).into_any_element();
         }

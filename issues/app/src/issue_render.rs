@@ -4,7 +4,7 @@ use morgan_issues_model::IssueView;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::input::{Input, Textarea};
 use morgan_ui::kit::component::text::TextView;
-use morgan_ui::kit::component::{Sizable, StyledExt};
+use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
 use morgan_ui::kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Render,
     StatefulInteractiveElement, Styled, Window, div, rems,
@@ -94,6 +94,7 @@ impl IssuePage {
                     .small()
                     .mx_neg_2()
                     .label(label)
+                    .text_color(cx.theme().muted_foreground)
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.editing = true;
                         let input = this.description.input().clone();
