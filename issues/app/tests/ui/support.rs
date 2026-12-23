@@ -1,0 +1,127 @@
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use gpui_kit::component::Root;
+use gpui_kit::test::{TestQueryExt, TestWindowExt};
+use gpui_kit::{AppContext, ElementId, SharedString, TestAppContext, VisualTestContext};
+use morgan_issues_app::{Backend, Workspace};
+use morgan_issues_core::Core;
+use morgan_issues_model::{
+    Auth, BoardPatch, BoardView, Command, IssueDraft, IssueKey, IssueView, Read, Reply, Write,
+};
+use morgan_issues_store::SqliteStore;
+
+/// The daemon's place, taken by the rules in this process.
+pub(crate) struct Memory(Mutex<Core>);
+
+impl Backend for Memory {
+    fn send(&self, command: Command) -> Result<Reply, String> {
+        Ok(self.0.lock().unwrap().run(command))
+    }
+}
+
+impl Memory {
+    pub(crate) fn read(&self, read: Read) -> Reply {
+        self.send(Command::Read(read)).unwrap()
+    }
+
+    pub(crate) fn owner(&self, write: Write) {
+        let reply = self.send(Command::Write(Auth::Owner, write)).unwrap();
+        let Reply::Done(_) = reply else {
+            panic!("not done: {reply:?}")
+        };
+    }
+
+    pub(crate) fn board(&self, id: &str) -> BoardView {
+        let reply = self.read(Read::Board(id.to_owned()));
+        let Reply::Board(board) = reply else {
+            panic!("no board: {reply:?}")
+        };
+        board
+    }
+
+    pub(crate) fn issue(&self, number: u32) -> IssueView {
+        let reply = self.read(Read::Issue(IssueKey(number)));
+        let Reply::Issue(issue) = reply else {
+            panic!("no issue: {reply:?}")
+        };
+        *issue
+    }
+
+    pub(crate) fn file(&self, title: &str) {
+        self.owner(Write::CreateIssue(IssueDraft {
+            board: Some("tasks".to_owned()),
+            title: title.to_owned(),
+            ..IssueDraft::default()
+        }));
+    }
+}
+
+/// A tracker with one board, `tasks`, as a new data folder has.
+pub(crate) fn tracker() -> Arc<Memory> {
+    let store = SqliteStore::in_memory().unwrap();
+    let memory = Arc::new(Memory(Mutex::new(Core::new(Box::new(store), || 1_000))));
+    memory.owner(Write::CreateBoard {
+        name: "Tasks".to_owned(),
+        patch: BoardPatch::default(),
+    });
+    memory
+}
+
+pub(crate) struct App<'a> {
+    pub cx: &'a mut VisualTestContext,
+}
+
+impl<'a> App<'a> {
+    pub(crate) fn open(backend: &Arc<Memory>, cx: &'a mut TestAppContext) -> Self {
+        cx.update(morgan_ui::init);
+        cx.update(morgan_issues_app::init);
+        let backend = Arc::clone(backend);
+        let (_, cx) = cx.add_window_view(|window, cx| {
+            let workspace = cx.new(|cx| Workspace::new(backend, window, cx));
+            Root::new(workspace, window, cx)
+        });
+        let mut app = Self { cx };
+        app.settle();
+        app
+    }
+
+    pub(crate) fn settle(&mut self) {
+        for _ in 0..3 {
+            self.cx.run_until_parked();
+            self.cx.update(TestWindowExt::render_frame);
+        }
+    }
+
+    pub(crate) fn click(&mut self, id: &str) {
+        let id = SharedString::from(id.to_owned());
+        self.cx.update(|window, cx| window.click(id, cx));
+        self.settle();
+    }
+
+    pub(crate) fn input(&mut self, text: &str) {
+        self.cx.update(|window, cx| window.input(text, cx));
+        self.settle();
+    }
+
+    pub(crate) fn keys(&mut self, keys: &str) {
+        self.cx.simulate_keystrokes(keys);
+        self.settle();
+    }
+
+    pub(crate) fn shows(&mut self, id: &str) -> bool {
+        let id = ElementId::from(SharedString::from(id.to_owned()));
+        self.cx.update(|window, _| {
+            let shown = window.elements();
+            shown
+                .iter()
+                .any(|element| element.path().last() == Some(&id))
+        })
+    }
+
+    /// Lets the next look at the tracker happen.
+    pub(crate) fn wait(&mut self) {
+        self.cx.executor().advance_clock(Duration::from_secs(2));
+        self.settle();
+    }
+}

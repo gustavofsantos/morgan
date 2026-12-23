@@ -1,8 +1,8 @@
 # Morgan V4
 
 Local apps for thinking and working with AI agents. This branch is a new monorepo in Rust with GPUI;
-Morgan 0.3.x lives on `develop`. The first app is Morgan Issues: its `mi` command works, the window is still a
-first step.
+Morgan 0.3.x lives on `develop`. The first app is Morgan Issues: an issue tracker with a window for you and the
+`mi` command for agents.
 
 ## Try it (Linux and macOS)
 
@@ -20,7 +20,12 @@ git switch v4-develop
 make run
 ```
 
-The first build takes a few minutes. Type accented text in the field to check your keyboard.
+The first build takes a few minutes. The window has:
+
+- Boards in the sidebar, each as columns or as a list.
+- An issue's page, with its description, comments, column and priority.
+- New issue from the toolbar or with Cmd+N (Ctrl+N on Linux).
+- Board settings, beside the board's name: columns, their rules, and removing what you do not want.
 
 ## `mi`, for agents
 

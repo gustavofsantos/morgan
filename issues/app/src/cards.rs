@@ -1,0 +1,122 @@
+//! An issue as a card on the board or a row in the list.
+
+use morgan_issues_model::{Card, IssueKey, Priority};
+use morgan_ui::kit::component::button::Button;
+use morgan_ui::kit::component::{ActiveTheme, Icon, Sizable, StyledExt};
+use morgan_ui::kit::{
+    AppContext, Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div,
+};
+use morgan_ui::{icon, layout::muted};
+
+use crate::Workspace;
+use crate::text::priority_name;
+use crate::workspace::Screen;
+
+/// The mark of a priority. Only urgent has a colour.
+pub(crate) fn priority_icon(priority: Priority, cx: &morgan_ui::kit::App) -> Option<Icon> {
+    let name = match priority {
+        Priority::Urgent => "warning-diamond",
+        Priority::High => "cell-signal-high",
+        Priority::Medium => "cell-signal-medium",
+        Priority::Low => "cell-signal-low",
+        Priority::None => return None,
+    };
+    let color = if priority == Priority::Urgent {
+        cx.theme().danger
+    } else {
+        cx.theme().muted_foreground
+    };
+    Some(icon(name).small().text_color(color))
+}
+
+/// What travels with the pointer while a card is dragged.
+#[derive(Clone)]
+pub(crate) struct DraggedCard {
+    pub key: IssueKey,
+    pub title: SharedString,
+}
+
+impl Render for DraggedCard {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .w_64()
+            .p_3()
+            .rounded(cx.theme().radius)
+            .border_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().popover)
+            .shadow_md()
+            .text_sm()
+            .child(self.title.clone())
+    }
+}
+
+fn open_button(id: String, key: IssueKey, cx: &mut Context<Workspace>) -> Button {
+    Button::new(SharedString::from(id)).on_click(cx.listener(move |this, _, window, cx| {
+        this.open(Screen::Issue(key), window, cx);
+    }))
+}
+
+/// A button, so the keyboard reaches it.
+pub(crate) fn board_card(card: &Card, cx: &mut Context<Workspace>) -> Button {
+    let content = div()
+        .v_flex()
+        .w_full()
+        .gap_1()
+        .child(
+            div()
+                .h_flex()
+                .justify_between()
+                .items_center()
+                .child(muted(card.key.to_string(), cx))
+                .children(priority_icon(card.priority, cx)),
+        )
+        .child(
+            div()
+                .whitespace_normal()
+                .font_medium()
+                .child(card.title.clone()),
+        );
+    open_button(format!("card-{}", card.key), card.key, cx)
+        .outline()
+        .w_full()
+        .h_auto()
+        .p_3()
+        .bg(cx.theme().popover)
+        .accessibility_label(format!(
+            "{} {}, {}",
+            card.key,
+            card.title,
+            priority_name(card.priority)
+        ))
+        .child(content)
+}
+
+pub(crate) fn list_row(card: &Card, cx: &mut Context<Workspace>) -> Button {
+    let content = div()
+        .h_flex()
+        .w_full()
+        .gap_3()
+        .items_center()
+        .child(div().w_4().children(priority_icon(card.priority, cx)))
+        .child(div().w_20().child(muted(card.key.to_string(), cx)))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .child(card.title.clone()),
+        );
+    open_button(format!("row-{}", card.key), card.key, cx)
+        .w_full()
+        .child(content)
+}
+
+/// Starts dragging a card: the preview follows the pointer.
+pub(crate) fn preview(
+    card: &DraggedCard,
+    cx: &mut morgan_ui::kit::App,
+) -> morgan_ui::kit::Entity<DraggedCard> {
+    let card = card.clone();
+    cx.new(|_| card)
+}

@@ -48,7 +48,10 @@ const EDGES: [(&str, &[&str]); 10] = [
             "morgan-issues-model",
         ],
     ),
-    ("morgan-issues-app", &["morgan-ui"]),
+    (
+        "morgan-issues-app",
+        &["morgan-ui", "morgan-issues-client", "morgan-issues-model"],
+    ),
 ];
 
 struct Crate {

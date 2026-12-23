@@ -4440,6 +4440,10 @@ name = "morgan-issues-app"
 version = "4.0.0"
 dependencies = [
  "gpui-kit",
+ "morgan-issues-client",
+ "morgan-issues-core",
+ "morgan-issues-model",
+ "morgan-issues-store",
  "morgan-ui",
 ]
 

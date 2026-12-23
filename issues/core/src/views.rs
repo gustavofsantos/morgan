@@ -14,9 +14,7 @@ impl Core {
         let tx = self.store.begin()?;
         let tx = tx.as_ref();
         match read {
-            Read::Boards => Ok(Reply::Boards(
-                tx.boards()?.into_iter().map(summary).collect(),
-            )),
+            Read::Boards => boards(tx).map(Reply::Boards),
             Read::Board(id) => board_view(tx, &id, &self.leases).map(Reply::Board),
             Read::Issue(key) => {
                 issue_view(tx, key, &self.leases).map(|view| Reply::Issue(Box::new(view)))
@@ -26,8 +24,19 @@ impl Core {
     }
 }
 
-fn summary(board: Board) -> BoardSummary {
+fn boards(tx: &dyn Tx) -> Result<Vec<BoardSummary>, CoreError> {
+    let issues = tx.issues()?;
+    let count = |board: &Board| issues.iter().filter(|i| i.board == board.id).count();
+    Ok(tx
+        .boards()?
+        .into_iter()
+        .map(|board| summary(count(&board), board))
+        .collect())
+}
+
+fn summary(issue_count: usize, board: Board) -> BoardSummary {
     BoardSummary {
+        issue_count,
         id: board.id,
         name: board.name,
         purpose: board.purpose,

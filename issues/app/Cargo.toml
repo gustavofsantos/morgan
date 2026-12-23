@@ -11,11 +11,16 @@ name = "morgan-issues"
 path = "src/main.rs"
 
 [dependencies]
+morgan-issues-client = { workspace = true }
+morgan-issues-model = { workspace = true }
 morgan-ui = { workspace = true }
 
 [dev-dependencies]
 # The `#[gpui_kit::test]` macro names the crate, so tests depend on it directly.
 gpui-kit = { workspace = true }
+# The tests run the real rules over a database in memory, in place of the daemon.
+morgan-issues-core = { workspace = true }
+morgan-issues-store = { workspace = true }
 morgan-ui = { workspace = true, features = ["test-support"] }
 
 [features]

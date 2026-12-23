@@ -31,6 +31,12 @@ fn surfaces(colors: &mut ThemeColor) {
     colors.muted_foreground = color(palette::FG_MUTED);
     colors.border = color(palette::BORDER);
     colors.input = color(palette::BORDER);
+    colors.accent = color(palette::SURFACE_ACTIVE);
+    colors.accent_foreground = color(palette::FG);
+    colors.secondary = color(palette::SURFACE_ACTIVE);
+    colors.secondary_hover = color(palette::LINE);
+    colors.secondary_active = color(palette::BORDER);
+    colors.secondary_foreground = color(palette::FG);
 }
 
 fn actions(colors: &mut ThemeColor) {

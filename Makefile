@@ -42,7 +42,8 @@ duplicates: ## Copied code
 typos: ## Spelling in code and docs
 	typos
 
-run: ## Open Morgan Issues
+run: ## Open Morgan Issues (the app starts the daemon with the mi built beside it)
+	cargo build -p morgan-issues-cli
 	cargo run -p morgan-issues-app
 
 screenshot: ## Save a picture of the window to shots/

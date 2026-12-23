@@ -7,6 +7,7 @@ cd "$(dirname "$0")/../.."
 name=${1:-app}
 mkdir -p shots
 out="$PWD/shots/$name.png"
+cargo build -p morgan-issues-cli
 cargo build -p morgan-issues-app --features driver
 bin="${CARGO_TARGET_DIR:-target}/debug/morgan-issues"
 if [ "$(uname)" = Darwin ]; then

@@ -41,6 +41,7 @@ pub struct BoardSummary {
     pub purpose: String,
     pub create_when: String,
     pub new_issues_start_in: String,
+    pub issue_count: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

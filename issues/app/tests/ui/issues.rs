@@ -1,0 +1,118 @@
+//! Filing an issue, reading it, saying something and moving it.
+
+use gpui_kit::TestAppContext;
+use morgan_issues_model::{Actor, Auth, Command, Priority, Reply, Target, Write};
+
+use crate::support::{App, tracker};
+
+#[gpui_kit::test]
+fn an_issue_is_filed_with_accents_from_the_keyboard(cx: &mut TestAppContext) {
+    let memory = tracker();
+    let mut app = App::open(&memory, cx);
+    app.keys(morgan_ui::actions::NEW_ITEM_KEYS);
+    app.input("Ação à noite");
+    app.click("create-issue");
+    assert_eq!(memory.issue(1).title, "Ação à noite");
+    assert!(app.shows("card-MOR-1"));
+}
+
+#[gpui_kit::test]
+fn what_an_agent_does_shows_up_by_itself(cx: &mut TestAppContext) {
+    let memory = tracker();
+    let mut app = App::open(&memory, cx);
+    assert!(!app.shows("card-MOR-1"));
+    memory.file("Filed by someone else");
+    app.wait();
+    assert!(app.shows("card-MOR-1"));
+}
+
+#[gpui_kit::test]
+fn a_card_opens_its_issue_where_the_owner_comments(cx: &mut TestAppContext) {
+    let memory = tracker();
+    memory.file("Fix it");
+    let mut app = App::open(&memory, cx);
+    app.click("card-MOR-1");
+    app.click("edit-description");
+    app.input("Because **reasons**.");
+    app.click("done-description");
+    assert_eq!(memory.issue(1).description, "Because **reasons**.");
+
+    app.click("edit-description");
+    app.input(" More.");
+    // Leaving the page keeps what was typed.
+    app.click("back");
+    assert!(memory.issue(1).description.contains("More."));
+    assert!(app.shows("card-MOR-1"));
+}
+
+#[gpui_kit::test]
+fn a_comment_is_written_and_an_issue_is_moved(cx: &mut TestAppContext) {
+    let memory = tracker();
+    memory.file("Fix it");
+    let mut app = App::open(&memory, cx);
+    app.click("card-MOR-1");
+    app.click("comment");
+    app.input("Looks good.");
+    app.click("send-comment");
+    assert_eq!(memory.issue(1).comments[0].author, Actor::Owner);
+    assert_eq!(memory.issue(1).comments[0].text, "Looks good.");
+
+    app.click("column");
+    app.keys("down down enter");
+    assert_eq!(memory.issue(1).column, "doing");
+    app.click("priority");
+    app.keys("down enter");
+    assert_eq!(memory.issue(1).priority, Priority::Urgent);
+}
+
+#[gpui_kit::test]
+fn the_list_shows_the_same_issues_and_folds(cx: &mut TestAppContext) {
+    let memory = tracker();
+    memory.file("In the list");
+    let mut app = App::open(&memory, cx);
+    app.click("as-list");
+    assert!(app.shows("row-MOR-1"));
+    app.click("group-todo");
+    assert!(!app.shows("row-MOR-1"));
+    app.click("group-todo");
+    app.click("row-MOR-1");
+    assert!(app.shows("send-comment"));
+}
+
+#[gpui_kit::test]
+fn the_owner_writes_an_issue_an_agent_holds(cx: &mut TestAppContext) {
+    let memory = tracker();
+    memory.file("Held");
+    let reply = morgan_issues_app::Backend::send(
+        memory.as_ref(),
+        Command::RequestToken {
+            name: "fixer".into(),
+            target: "MOR-1".parse::<Target>().unwrap(),
+        },
+    )
+    .unwrap();
+    let Reply::Token(grant) = reply else {
+        panic!("{reply:?}")
+    };
+    let comment = Write::Comment {
+        issue: morgan_issues_model::IssueKey(1),
+        body: "Which one?".into(),
+    };
+    morgan_issues_app::Backend::send(
+        memory.as_ref(),
+        Command::Write(Auth::Token(grant.token), comment),
+    )
+    .unwrap();
+
+    let mut app = App::open(&memory, cx);
+    app.click("card-MOR-1");
+    app.click("send-comment");
+    assert_eq!(
+        memory.issue(1).comments.len(),
+        1,
+        "an empty comment is not sent"
+    );
+    let view = memory.issue(1);
+    assert_eq!(view.comments[0].author, Actor::Agent("fixer".into()));
+    assert_eq!(view.priority, Priority::None);
+}
