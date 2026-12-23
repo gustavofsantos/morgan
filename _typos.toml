@@ -1,0 +1,6 @@
+[files]
+extend-exclude = [".claude/skills/", "*.svg", "OFL-*.txt", "LICENSE-*"]
+
+[default.extend-words]
+# Portuguese in CLAUDE.md files and test strings.
+ao = "ao"

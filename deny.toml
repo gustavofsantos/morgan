@@ -1,0 +1,26 @@
+# `cargo deny check`: known vulnerabilities, licences and where crates come from.
+[graph]
+targets = ["x86_64-unknown-linux-gnu", "aarch64-apple-darwin"]
+all-features = true
+
+[advisories]
+# Unmaintained transitive crates of GPUI are not ours to replace; ours must be maintained.
+unmaintained = "workspace"
+
+[licenses]
+# Permissive licences, plus MPL-2.0 (copyleft only for changes to its own files).
+allow = [
+    "0BSD", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause",
+    "BSL-1.0", "CC0-1.0", "ISC", "MIT", "MPL-2.0", "Unicode-3.0", "Zlib",
+]
+private = { ignore = true }
+
+[bans]
+# GPUI's own tree brings several versions of common crates.
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

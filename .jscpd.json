@@ -1,0 +1,9 @@
+{
+  "path": ["shared", "issues", "tools"],
+  "format": ["rust"],
+  "ignore": ["**/target/**"],
+  "minTokens": 60,
+  "minLines": 8,
+  "threshold": 0,
+  "reporters": ["console"]
+}

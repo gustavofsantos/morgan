@@ -1,0 +1,25 @@
+[package]
+name = "morgan-issues-app"
+description = "The Morgan Issues window."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "morgan-issues"
+path = "src/main.rs"
+
+[dependencies]
+morgan-ui = { workspace = true }
+
+[dev-dependencies]
+# The `#[gpui_kit::test]` macro names the crate, so tests depend on it directly.
+gpui-kit = { workspace = true }
+morgan-ui = { workspace = true, features = ["test-support"] }
+
+[features]
+driver = ["morgan-ui/driver"]
+
+[lints]
+workspace = true

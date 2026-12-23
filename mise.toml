@@ -1,7 +1,4 @@
-# Tool versions for working on Morgan; `mise install` sets them up. The tasks are in the Makefile:
-# `make help` lists them.
-
+# Tool versions; `mise install` sets them up. The tasks are in the Makefile (`make help`).
 [tools]
-node = "24"
-pnpm = "10"
 rust = "stable"
+node = "24" # only for jscpd, the duplicate code check

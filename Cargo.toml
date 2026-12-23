@@ -1,55 +1,68 @@
 [workspace]
 resolver = "3"
-members = [
-    "crates/protocol",
-    "crates/core",
-    "crates/store-sqlite",
-    "crates/mcp",
-    "crates/daemon",
-    "crates/client",
-    "shells/cli",
-    "shells/tauri",
-]
-# The Tauri shell needs the system webview libraries: build it with `-p morgan-app` (make app).
-default-members = [
-    "crates/protocol",
-    "crates/core",
-    "crates/store-sqlite",
-    "crates/mcp",
-    "crates/daemon",
-    "crates/client",
-    "shells/cli",
-]
+members = ["shared/ui", "issues/app", "tools/checks"]
 
 [workspace.package]
-version = "0.3.1"
+version = "4.0.0"
 edition = "2024"
 license = "UNLICENSED"
+publish = false
 
 [workspace.dependencies]
-morgan-protocol = { path = "crates/protocol" }
-morgan-core = { path = "crates/core" }
-morgan-store-sqlite = { path = "crates/store-sqlite" }
-morgan-mcp = { path = "crates/mcp" }
-morgan-daemon = { path = "crates/daemon" }
-morgan-client = { path = "crates/client" }
-anyhow = "1"
-minijinja = { version = "2", default-features = false, features = ["builtins", "debug", "serde"] }
-rmcp = { version = "3.11.0", features = ["server"] }
-rusqlite = { version = "0.43.0", features = ["bundled"] }
-serde = { version = "1", features = ["derive"] }
+morgan-ui = { path = "shared/ui" }
+# GPUI is pre-1.0: the Kit is pinned exactly and raised on purpose. Only `morgan-ui` depends on it.
+gpui-kit = "=1.1.0"
+rust-embed = "8"
 serde_json = "1"
-sha2 = "0.11"
-tempfile = "3"
-thiserror = "2"
-tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "io-std", "sync", "time", "macros", "process"] }
-ts-rs = "11"
-uuid = { version = "1", features = ["v7"] }
 
-# Complexity limits (thresholds in clippy.toml). CI runs clippy with `-D warnings`.
+# Every warning fails CI (`-D warnings`). Complexity thresholds are in clippy.toml. To silence a lint in
+# one place, use `#[expect(lint, reason = "...")]`; it fails once it is no longer needed.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+unused_qualifications = "warn"
+unused_lifetimes = "warn"
+trivial_casts = "warn"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+
 [workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# Size and shape
 cognitive_complexity = "warn"
-too_many_lines = "warn"
-too_many_arguments = "warn"
-excessive_nesting = "warn"
 type_complexity = "warn"
+excessive_nesting = "warn"
+# Things that crash at run time
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+indexing_slicing = "warn"
+string_slice = "warn"
+unreachable = "warn"
+todo = "warn"
+unimplemented = "warn"
+let_underscore_must_use = "warn"
+# Leftovers and shortcuts
+dbg_macro = "warn"
+print_stdout = "warn"
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+clone_on_ref_ptr = "warn"
+redundant_clone = "warn"
+needless_collect = "warn"
+use_self = "warn"
+wildcard_enum_match_arm = "warn"
+# Pedantic lints that would only add noise here
+missing_errors_doc = "allow"
+must_use_candidate = "allow"
+unreadable_literal = "allow" # hex colours
+
+# Full debug info makes the GPUI target directory several gigabytes larger.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

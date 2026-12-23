@@ -1,0 +1,20 @@
+[package]
+name = "morgan-ui"
+description = "The Morgan look on GPUI Kit: theme, fonts, icons and, later, components."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gpui-kit = { workspace = true }
+rust-embed = { workspace = true }
+
+[features]
+# Lets a script or an agent drive the running app (GPUI_KIT_DRIVER).
+driver = ["gpui-kit/driver"]
+# Headless windows for tests.
+test-support = ["gpui-kit/test-support"]
+
+[lints]
+workspace = true

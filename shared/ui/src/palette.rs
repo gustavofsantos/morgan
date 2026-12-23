@@ -1,0 +1,15 @@
+//! The only place in Morgan with colour values: warm neutrals, a dark primary button, and colour
+//! only where it means something.
+
+pub(crate) const BACKGROUND: u32 = 0xFAFAF8;
+pub(crate) const SIDEBAR: u32 = 0xF4F4F1;
+pub(crate) const SURFACE: u32 = 0xFFFFFF;
+pub(crate) const SURFACE_ACTIVE: u32 = 0xF1F1EE;
+pub(crate) const LINE: u32 = 0xEDEDE9;
+pub(crate) const BORDER: u32 = 0xE4E4E0;
+pub(crate) const FG: u32 = 0x18181B;
+pub(crate) const FG_BODY: u32 = 0x3F3F46;
+pub(crate) const FG_MUTED: u32 = 0x52525B;
+pub(crate) const ACCENT: u32 = 0x2F5BEA;
+pub(crate) const DANGER: u32 = 0xB42318;
+pub(crate) const WARN: u32 = 0x9A3412;

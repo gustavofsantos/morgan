@@ -1,0 +1,19 @@
+//! The Morgan look. Apps use this crate for theme, fonts and icons, and reach GPUI only through
+//! [`kit`], so the version is pinned in one place.
+
+mod assets;
+mod fonts;
+mod palette;
+mod theme;
+mod window;
+
+pub use assets::Assets;
+pub use gpui_kit as kit;
+pub use window::run;
+
+/// Sets up GPUI Kit with the Morgan theme and fonts. Call it once, before any window or test.
+pub fn init(cx: &mut kit::App) {
+    kit::init(cx);
+    fonts::load(cx);
+    theme::apply(cx);
+}

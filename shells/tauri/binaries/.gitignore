@@ -1,3 +1,0 @@
-# The `morgan` sidecar is copied here before `tauri build` (make app-build).
-*
-!.gitignore

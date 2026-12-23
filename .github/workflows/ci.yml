@@ -2,25 +2,29 @@ name: CI
 
 on:
   push:
-    branches: [develop, main]
+    branches: [v4-develop]
   pull_request:
-    branches: [develop, main]
+    branches: [v4-develop]
 
 permissions:
   contents: read
 
 jobs:
-  rust:
-    name: Rust
-    runs-on: ubuntu-24.04
+  build:
+    name: Build and test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      # The workspace includes the Tauri shell, which links the system webview.
-      - name: Install Tauri system dependencies
+      - name: Install Linux libraries
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
-      - run: rustup update stable --no-self-update && rustup component add clippy rustfmt llvm-tools-preview
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libfontconfig-dev libfreetype-dev libx11-xcb-dev libxcb1-dev libvulkan1
+      - run: rustup update stable --no-self-update && rustup component add clippy rustfmt
       - uses: actions/cache@v4
         with:
           path: |
@@ -28,69 +32,22 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/git/db
             target
-          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
-      # tauri-build checks that the sidecar exists; any file will do for clippy.
-      - run: |
-          touch "shells/tauri/binaries/morgan-$(rustc -vV | sed -n 's/^host: //p')"
-          mkdir -p shells/tauri/web/dist
-      - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --locked
-      - uses: taiki-e/install-action@cargo-llvm-cov
-      - name: Coverage (80% of lines)
-        run: cargo llvm-cov --locked --ignore-filename-regex '/tests/' --fail-under-lines 80
+          key: build-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: build-${{ matrix.os }}-
+      - run: make fmt lint test docs
 
-  frontend:
-    name: Frontend
+  analysis:
+    name: Static analysis
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - run: rustup update stable --no-self-update && rustup component add rust-analyzer
+      - uses: taiki-e/install-action@v2
         with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm coverage
-      - run: pnpm build
-      - run: pnpm build-storybook
-
-  # The scenarios in e2e/tauri against the real app (Tauri + WebKitGTK), through tauri-driver.
-  # Linux only: macOS has no WebDriver for WKWebView, and there is no Windows runner here.
-  app:
-    name: App (Linux, tauri-driver)
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install Tauri system dependencies, WebKitWebDriver, a virtual display and xclip
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev webkit2gtk-driver xvfb xclip
-      - run: rustup update stable --no-self-update
+          tool: cargo-shear@1.14.1,cargo-deny@0.22.3,typos@1.53.0
       - uses: actions/cache@v4
         with:
-          path: |
-            ~/.cargo/registry/cache
-            ~/.cargo/registry/index
-            ~/.cargo/git/db
-            ~/.cargo/bin/tauri-driver
-            target
-          key: cargo-app-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
-      - name: Install tauri-driver
-        run: command -v tauri-driver || cargo install tauri-driver --locked
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: make app-test
-      - name: Pictures of the scenarios that failed
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-shots
-          path: e2e/tauri/shots/
-          if-no-files-found: ignore
+          path: ~/.cargo/bin/cargo-workspace-unused-pub
+          key: unused-pub-0.1.0
+      - run: command -v cargo-workspace-unused-pub || cargo install --locked cargo-workspace-unused-pub@0.1.0
+      - run: make deps unused duplicates typos

@@ -1,0 +1,50 @@
+use gpui_kit::component::{Theme, ThemeColor};
+use gpui_kit::{App, Hsla, px, rgb};
+
+use crate::{fonts, palette};
+
+pub(crate) fn apply(cx: &mut App) {
+    Theme::update(cx, |theme| {
+        theme.font_family = fonts::SANS.into();
+        theme.mono_font_family = fonts::MONO.into();
+        theme.font_size = px(14.);
+        theme.radius = px(8.);
+        theme.radius_lg = px(12.);
+        surfaces(&mut theme.colors);
+        actions(&mut theme.colors);
+    });
+}
+
+fn color(hex: u32) -> Hsla {
+    rgb(hex).into()
+}
+
+fn surfaces(colors: &mut ThemeColor) {
+    colors.background = color(palette::BACKGROUND);
+    colors.foreground = color(palette::FG);
+    colors.popover = color(palette::SURFACE);
+    colors.popover_foreground = color(palette::FG_BODY);
+    colors.sidebar = color(palette::SIDEBAR);
+    colors.sidebar_foreground = color(palette::FG_BODY);
+    colors.sidebar_border = color(palette::LINE);
+    colors.muted = color(palette::SURFACE_ACTIVE);
+    colors.muted_foreground = color(palette::FG_MUTED);
+    colors.border = color(palette::BORDER);
+    colors.input = color(palette::BORDER);
+}
+
+fn actions(colors: &mut ThemeColor) {
+    colors.primary = color(palette::FG);
+    colors.primary_hover = color(palette::FG_BODY);
+    colors.primary_active = color(palette::FG);
+    colors.primary_foreground = color(palette::SURFACE);
+    colors.button_primary = color(palette::FG);
+    colors.button_primary_hover = color(palette::FG_BODY);
+    colors.button_primary_active = color(palette::FG);
+    colors.button_primary_foreground = color(palette::SURFACE);
+    colors.ring = color(palette::ACCENT);
+    colors.link = color(palette::ACCENT);
+    colors.caret = color(palette::FG);
+    colors.danger = color(palette::DANGER);
+    colors.warning = color(palette::WARN);
+}
