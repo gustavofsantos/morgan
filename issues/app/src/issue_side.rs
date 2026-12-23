@@ -1,9 +1,9 @@
-//! What an issue is filed as, at its side: each a quiet button that opens its choices.
+//! What an issue is filed as, at its side: plain rows, each opening its choices.
 
-use morgan_issues_model::{IssuePatch, IssueView, Write};
-use morgan_ui::kit::component::button::{Button, ButtonVariants};
+use morgan_issues_model::{ColumnMark, IssuePatch, IssueView, Write};
+use morgan_ui::icon;
+use morgan_ui::kit::component::StyledExt;
 use morgan_ui::kit::component::menu::{DropdownMenu, PopupMenuItem};
-use morgan_ui::kit::component::{ActiveTheme, StyledExt};
 use morgan_ui::kit::{Context, IntoElement, ParentElement, SharedString, Styled, div};
 use morgan_ui::layout::muted;
 
@@ -13,6 +13,8 @@ use crate::column_mark::mark_icon;
 use crate::issue::IssuePage;
 use crate::priority_picker::priority_picker;
 use crate::project_mark::{mark, project_name, project_picker};
+use crate::side_row::{line, side_row};
+use crate::text::priority_name;
 
 impl IssuePage {
     pub(crate) fn render_side(
@@ -22,9 +24,9 @@ impl IssuePage {
     ) -> impl IntoElement + use<> {
         let key = issue.key;
         let page = cx.entity();
-        let priority = quiet("priority").icon(priority_icon(issue.priority, cx));
-        let priority = priority.child(div().flex_1());
-        let priority = priority_picker(priority, issue.priority, move |priority, cx| {
+        let sign = priority_icon(issue.priority, cx);
+        let priority = side_row("priority", sign, priority_name(issue.priority), cx);
+        let priority = priority_picker(priority, move |priority, cx| {
             let patch = IssuePatch {
                 priority: Some(priority),
                 ..IssuePatch::default()
@@ -35,13 +37,9 @@ impl IssuePage {
             .projects
             .iter()
             .find(|project| Some(&project.id) == issue.project.as_ref());
+        let square = of.map_or_else(div, |of| mark(of.color).size_3p5());
         let name = project_name(issue.project.as_deref(), &self.projects);
-        let project = quiet("project");
-        let project = match of {
-            Some(of) => project.child(mark(of.color)),
-            None => project,
-        };
-        let project = project.child(name).child(div().flex_1());
+        let project = side_row("project", square, name, cx);
         let page = cx.entity();
         let project = project_picker(project, &self.projects, move |project, cx| {
             let patch = IssuePatch {
@@ -50,25 +48,23 @@ impl IssuePage {
             };
             page.update(cx, |_, cx| cx.emit(Write::EditIssue { issue: key, patch }));
         });
+        let held = issue.held_by.as_ref().map(|name| {
+            let row = line(icon("user"), format!("Held by {name}"), cx);
+            div().px_3().py_1().child(row)
+        });
+        let board = self.boards.iter().find(|board| board.id == issue.board);
+        let place = board.map_or_else(String::new, |board| format!("In {}", board.name));
         div()
             .v_flex()
             .w_56()
             .flex_none()
-            .gap_1()
             .p_3()
-            .border_l_1()
-            .border_color(cx.theme().border)
-            .child(muted(key.to_string(), cx).px_2().pb_1())
-            .children((self.boards.len() > 1).then(|| board_picker(issue, &self.boards, cx)))
+            .child(muted(place, cx).text_sm().px_3().pb_1())
             .child(self.render_column_picker(issue, cx))
             .child(priority)
             .child(project)
-            .children(
-                issue
-                    .held_by
-                    .as_ref()
-                    .map(|name| muted(format!("Held by {name}"), cx).px_2()),
-            )
+            .children(board_picker(issue, &self.boards, cx))
+            .children(held)
     }
 
     fn render_column_picker(
@@ -86,14 +82,11 @@ impl IssuePage {
             })
             .collect();
         let current = columns.iter().find(|(id, ..)| *id == issue.column);
-        let button = quiet("column");
-        let button = match current {
-            Some((_, name, mark)) => button
-                .icon(mark_icon(*mark))
-                .label(name.clone())
-                .child(div().flex_1()),
-            None => button,
-        };
+        let (sign, name) = current.map_or_else(
+            || (mark_icon(ColumnMark::Auto), SharedString::default()),
+            |(_, name, mark)| (mark_icon(*mark), name.clone()),
+        );
+        let button = side_row("column", sign, name, cx);
         let (key, page) = (issue.key, cx.entity());
         button.dropdown_menu(move |menu, _, _| {
             columns.iter().fold(menu, |menu, (id, name, _)| {
@@ -110,10 +103,4 @@ impl IssuePage {
             })
         })
     }
-}
-
-/// A row of the side panel: it shows a value, and opens on a click. A button centres what it
-/// holds, so each ends with a space that takes what is left and pushes the value to the left.
-fn quiet(id: &'static str) -> Button {
-    Button::new(id).ghost().w_full()
 }

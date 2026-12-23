@@ -14,6 +14,7 @@ use crate::Workspace;
 use crate::dialog_footer::footer;
 use crate::priority_picker::priority_picker;
 use crate::project_mark::{project_name, project_picker};
+use crate::text::priority_name;
 use crate::workspace::Screen;
 
 struct NewIssueForm {
@@ -72,7 +73,8 @@ impl NewIssueForm {
 impl Render for NewIssueForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let form = cx.entity();
-        let priority = priority_picker(chip("new-priority"), self.priority, move |priority, cx| {
+        let urgency = chip("new-priority").label(priority_name(self.priority));
+        let priority = priority_picker(urgency, move |priority, cx| {
             form.update(cx, |form, cx| {
                 form.priority = priority;
                 cx.notify();

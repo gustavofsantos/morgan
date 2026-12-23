@@ -124,7 +124,6 @@ fn an_issue_goes_to_another_board_and_its_link_is_copied(cx: &mut TestAppContext
     assert_eq!(copied.as_deref(), Some("mi://issue/MOR-1"));
 
     app.click("board");
-    app.keys("down enter");
     assert_eq!(memory.issue(1).board, "later");
     assert!(app.shows("column"), "the page follows the issue");
 }

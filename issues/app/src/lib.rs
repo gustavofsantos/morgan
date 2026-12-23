@@ -44,6 +44,7 @@ mod search;
 mod settings;
 mod settings_render;
 mod shell;
+mod side_row;
 mod sidebar;
 mod sidebar_projects;
 mod subtasks;
