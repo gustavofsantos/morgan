@@ -2,11 +2,12 @@
 
 use morgan_issues_model::{Workspace as Checkout, WorkspaceOp};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
-use morgan_ui::kit::component::{Sizable, StyledExt};
+use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
 use morgan_ui::kit::{
     ClipboardItem, Context, EventEmitter, IntoElement, ParentElement, SharedString, Styled, div,
 };
 use morgan_ui::layout::muted;
+use morgan_ui::{Tone, tone_color};
 
 /// `runs` says whether the project has a command that starts an environment.
 pub(crate) fn workspace_row<V: EventEmitter<WorkspaceOp> + 'static>(
@@ -16,7 +17,11 @@ pub(crate) fn workspace_row<V: EventEmitter<WorkspaceOp> + 'static>(
 ) -> impl IntoElement + use<V> {
     let name = checkout.name.clone();
     let issue = checkout.issue.map(|key| muted(key.to_string(), cx));
-    let state = checkout.running.then(|| muted("Running", cx));
+    let state = if checkout.running {
+        muted("Running", cx).text_color(tone_color(Tone::Good))
+    } else {
+        muted("Stopped", cx)
+    };
     let branches: Vec<_> = checkout
         .worktrees
         .iter()
@@ -39,24 +44,25 @@ pub(crate) fn workspace_row<V: EventEmitter<WorkspaceOp> + 'static>(
         .on_click(cx.listener(move |_, _, _, cx| {
             cx.write_to_clipboard(ClipboardItem::new_string(path.clone()));
         }));
-    div()
+    let who = div()
         .v_flex()
-        .gap_1()
-        .py_1()
-        .child(
-            div()
-                .h_flex()
-                .gap_2()
-                .items_center()
-                .child(div().font_semibold().child(name.clone()))
-                .children(issue)
-                .children(state)
-                .child(div().flex_1())
-                .child(copy)
-                .children(toggle)
-                .child(action("remove-workspace", "Remove", &name, remove, cx)),
-        )
-        .children(branches)
+        .w_32()
+        .flex_none()
+        .child(div().font_semibold().child(name.clone()))
+        .children(issue)
+        .child(state);
+    div()
+        .h_flex()
+        .gap_3()
+        .items_center()
+        .py_2()
+        .border_b_1()
+        .border_color(cx.theme().border)
+        .child(who)
+        .child(div().v_flex().flex_1().min_w_0().children(branches))
+        .child(copy)
+        .children(toggle)
+        .child(action("remove-workspace", "Remove", &name, remove, cx))
 }
 
 fn action<V: EventEmitter<WorkspaceOp> + 'static>(
@@ -67,8 +73,8 @@ fn action<V: EventEmitter<WorkspaceOp> + 'static>(
     cx: &mut Context<V>,
 ) -> Button {
     Button::new(SharedString::from(format!("{id}-{name}")))
-        .ghost()
-        .xsmall()
+        .outline()
+        .small()
         .label(label)
         .on_click(cx.listener(move |_, _, _, cx| cx.emit(op.clone())))
 }

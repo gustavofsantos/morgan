@@ -5,8 +5,8 @@ use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::input::{Input, InputState, Textarea, TextareaState};
 use morgan_ui::kit::component::{Sizable, StyledExt, WindowExt};
 use morgan_ui::kit::{
-    AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, WeakEntity, Window,
-    div,
+    AppContext, Context, Div, Entity, IntoElement, ParentElement, Render, Styled, WeakEntity,
+    Window, div,
 };
 
 use crate::Workspace;
@@ -149,15 +149,18 @@ impl NewBoardForm {
 
 impl Render for NewBoardForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div().v_flex().gap_3().child(Input::new(&self.name)).child(
-            div().h_flex().justify_end().child(create_button(
-                "create-board",
-                "Create board",
-                cx,
-                Self::create,
-            )),
-        )
+        let create = create_button("create-board", "Create board", cx, Self::create);
+        one_field(&self.name, create)
     }
+}
+
+/// What a dialog holds when it asks for one line.
+pub(crate) fn one_field(input: &Entity<InputState>, button: Button) -> Div {
+    div()
+        .v_flex()
+        .gap_3()
+        .child(Input::new(input))
+        .child(div().h_flex().justify_end().child(button))
 }
 
 /// Asks the window to make a write, from a form in a dialog.

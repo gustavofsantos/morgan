@@ -7,10 +7,12 @@ use morgan_ui::kit::{AnyElement, Context, IntoElement, ParentElement, SharedStri
 use morgan_ui::layout::muted;
 
 use crate::column_mark::mark_icon;
-use crate::issue::{IssuePage, PageRequest};
+use crate::fold::fold_title;
+use crate::issue::{Folded, IssuePage, PageRequest};
 
 pub(crate) fn render_relations(
     issue: &IssueView,
+    folded: bool,
     cx: &mut Context<IssuePage>,
 ) -> impl IntoElement + use<> {
     let mut rows = Vec::new();
@@ -23,6 +25,25 @@ pub(crate) fn render_relations(
         }
         rows.push(row(issue, tie, cx));
     }
+    let title = if folded {
+        format!(
+            "Relations · {}",
+            issue.relations.iter().filter(|tie| !tie.child).count()
+        )
+    } else {
+        "Relations".to_owned()
+    };
+    let add = Button::new("add-relation")
+        .outline()
+        .small()
+        .mt_2()
+        .icon(IconName::Plus)
+        .label("Add relation…")
+        .on_click(cx.listener(|_, _, _, cx| cx.emit(PageRequest::AddRelation)));
+    if folded {
+        rows.clear();
+    }
+    let flip = |folded: &mut Folded| folded.relations = !folded.relations;
     div()
         .v_flex()
         .gap_1()
@@ -30,17 +51,9 @@ pub(crate) fn render_relations(
         .border_t_1()
         .border_color(cx.theme().border)
         .items_start()
-        .child(div().font_semibold().child("Relations"))
+        .child(fold_title("fold-relations", title, folded, flip, cx))
         .children(rows)
-        .child(
-            Button::new("add-relation")
-                .outline()
-                .small()
-                .mt_2()
-                .icon(IconName::Plus)
-                .label("Add relation…")
-                .on_click(cx.listener(|_, _, _, cx| cx.emit(PageRequest::AddRelation))),
-        )
+        .children((!folded).then_some(add))
 }
 
 pub(crate) fn row(

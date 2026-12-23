@@ -9,7 +9,8 @@ use morgan_ui::kit::{
 };
 use morgan_ui::layout::muted;
 
-use crate::issue::IssuePage;
+use crate::fold::fold_title;
+use crate::issue::{Folded, IssuePage};
 use crate::relations_section::row;
 
 impl IssuePage {
@@ -25,9 +26,13 @@ impl IssuePage {
         }
         let done = parts.iter().filter(|part| part.mark == ColumnMark::Done);
         let title = format!("Subtasks · {}/{} done", done.count(), parts.len());
-        let title = (!parts.is_empty()).then(|| div().font_semibold().child(title));
-        let rows: Vec<_> = parts.iter().map(|part| row(issue, part, cx)).collect();
-        let add = self.can_nest.then(|| self.render_new_subtask(cx));
+        let folded = self.folded.subtasks && !parts.is_empty();
+        let flip = |folded: &mut Folded| folded.subtasks = !folded.subtasks;
+        let title =
+            (!parts.is_empty()).then(|| fold_title("fold-subtasks", title, folded, flip, cx));
+        let shown = parts.iter().filter(|_| !folded);
+        let rows: Vec<_> = shown.map(|part| row(issue, part, cx)).collect();
+        let add = (self.can_nest && !folded).then(|| self.render_new_subtask(cx));
         Some(
             div()
                 .v_flex()

@@ -11,7 +11,8 @@ use morgan_ui::kit::{
 };
 use morgan_ui::{layout::muted, tag_color};
 
-use crate::issue::{IssuePage, Shown};
+use crate::fold::fold_title;
+use crate::issue::{Folded, IssuePage, Shown};
 use crate::text::{ago, author};
 
 pub(crate) fn render_activity(
@@ -33,6 +34,10 @@ pub(crate) fn render_activity(
     entries.sort_by_key(|(entry, _)| entry.at);
     let none = (page.shown == Shown::Comments && entries.is_empty())
         .then(|| muted("No comments yet.", cx));
+    let folded = page.folded.activity;
+    let entries = if folded { Vec::new() } else { entries };
+    let none = none.filter(|_| !folded);
+    let composed = (!folded && page.shown != Shown::History).then(|| composer(page, cx));
     // What the owner said after a question answers it.
     let answered_before = entries
         .iter()
@@ -57,14 +62,24 @@ pub(crate) fn render_activity(
         .pt_4()
         .border_t_1()
         .border_color(cx.theme().border)
-        .child(heading(page.shown, cx))
+        .child(heading(
+            page.shown,
+            issue.comments.len(),
+            page.folded.activity,
+            cx,
+        ))
         .children(none)
         .children(entries)
-        .children((page.shown != Shown::History).then(|| composer(page, cx)))
+        .children(composed)
 }
 
 /// The title, with the choice of what to list under it.
-fn heading(shown: Shown, cx: &mut Context<IssuePage>) -> impl IntoElement + use<> {
+fn heading(
+    shown: Shown,
+    comments: usize,
+    folded: bool,
+    cx: &mut Context<IssuePage>,
+) -> impl IntoElement + use<> {
     let choices = [
         ("activity-comments", "Comments", Shown::Comments),
         ("activity-history", "History", Shown::History),
@@ -81,12 +96,19 @@ fn heading(shown: Shown, cx: &mut Context<IssuePage>) -> impl IntoElement + use<
                 cx.notify();
             }))
     });
+    let title = if folded {
+        format!("Activity · {comments}")
+    } else {
+        "Activity".to_owned()
+    };
+    let flip = |folded: &mut Folded| folded.activity = !folded.activity;
+    let choices = div().h_flex().gap_0p5().children(buttons);
     div()
         .h_flex()
         .justify_between()
         .items_center()
-        .child(div().font_semibold().child("Activity"))
-        .child(div().h_flex().gap_0p5().children(buttons))
+        .child(fold_title("fold-activity", title, folded, flip, cx))
+        .children((!folded).then_some(choices))
 }
 
 /// One box holding what is being said and the button that says it.

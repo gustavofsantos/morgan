@@ -26,7 +26,7 @@ impl SettingsPage {
             .p_3()
             .rounded(cx.theme().radius_lg)
             .border_1()
-            .border_color(cx.theme().border)
+            .border_color(cx.theme().ring)
             .child(column_header(column, board, cx))
             .child(field_row("Name", Input::new(self.column_name.input()), cx))
             .child(field_row(

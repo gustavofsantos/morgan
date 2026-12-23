@@ -57,6 +57,14 @@ fn a_comment_is_written_and_an_issue_is_moved(cx: &mut TestAppContext) {
     app.input("A part of it");
     app.click("create-subtask");
     app.click("cancel-subtask");
+    app.click("fold-subtasks");
+    app.click("fold-subtasks");
+    app.click("fold-relations");
+    assert!(!app.shows("add-relation"));
+    app.click("fold-relations");
+    app.click("fold-activity");
+    assert!(!app.shows("send-comment"));
+    app.click("fold-activity");
     app.click("send-comment");
     app.click("activity-history");
     app.click("activity-all");

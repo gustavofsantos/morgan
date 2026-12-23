@@ -27,6 +27,10 @@ pub(crate) struct SettingsPage {
 }
 
 impl EventEmitter<Write> for SettingsPage {}
+impl EventEmitter<OpenBoard> for SettingsPage {}
+
+/// The page asks to see the board it is about.
+pub(crate) struct OpenBoard;
 
 impl SettingsPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {

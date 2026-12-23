@@ -35,7 +35,7 @@ impl Render for IssuePage {
             )
             .child(self.render_description(&issue, cx))
             .children(self.render_subtasks(&issue, cx))
-            .child(render_relations(&issue, cx))
+            .child(render_relations(&issue, self.folded.relations, cx))
             .children(issue_workspaces(self, &issue, cx))
             .child(render_activity(self, &issue, cx));
         div()

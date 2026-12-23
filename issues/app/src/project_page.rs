@@ -3,15 +3,16 @@
 use morgan_issues_model::{ProjectSummary, Workspace as Checkout, WorkspaceOp, Write};
 use morgan_ui::field::{Field, line};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
-use morgan_ui::kit::component::input::{Input, InputState};
+use morgan_ui::kit::component::input::InputState;
 use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
 use morgan_ui::kit::{
-    AnyElement, Context, EventEmitter, InteractiveElement, IntoElement, ParentElement, Render,
-    StatefulInteractiveElement, Styled, Subscription, Window, div,
+    AnyElement, Context, EventEmitter, IntoElement, ParentElement, Render, Styled, Subscription,
+    Window, div,
 };
-use morgan_ui::layout::{field_row, muted};
+use morgan_ui::layout::{muted, page, title_input};
 
 use crate::code_fields::CodeFields;
+use crate::project_code::repositories;
 use crate::project_mark::color_buttons;
 
 pub(crate) struct ProjectPage {
@@ -126,36 +127,27 @@ impl Render for ProjectPage {
         let Some(project) = self.project.clone() else {
             return div().flex_1().into_any_element();
         };
-        let (id, page) = (project.id.clone(), cx.entity());
+        let (id, entity) = (project.id.clone(), cx.entity());
         let colors = color_buttons(project.color, move |color, cx| {
             let write = Write::EditProject {
                 project: id.clone(),
                 name: None,
                 color: Some(color),
             };
-            page.update(cx, |_, cx| cx.emit(write));
+            entity.update(cx, |_, cx| cx.emit(write));
         });
+        let header = div()
+            .h_flex()
+            .items_center()
+            .gap_3()
+            .child(title_input(self.name.input()))
+            .child(colors);
         let content = div()
-            .v_flex()
-            .w_full()
-            .max_w_128()
-            .gap_6()
-            .p_6()
-            .child(field_row("Name", Input::new(self.name.input()), cx))
-            .child(field_row("Color", colors, cx))
-            .child(self.render_repos(&project, cx))
+            .child(header)
+            .child(repositories(&project, cx))
             .child(self.render_setup(cx))
             .child(self.render_workspaces(&project, cx))
             .child(self.render_removal(&project, cx));
-        div()
-            .id("project")
-            .h_flex()
-            .items_start()
-            .justify_center()
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
-            .child(content)
-            .into_any_element()
+        page("project", content)
     }
 }

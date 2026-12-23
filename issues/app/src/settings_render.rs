@@ -3,14 +3,13 @@
 use morgan_issues_model::{BoardView, ColumnPatch, ColumnView, Write};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::input::Input;
-use morgan_ui::kit::component::{ActiveTheme, IconName, Selectable, Sizable, StyledExt};
+use morgan_ui::kit::component::{ActiveTheme, IconName, Sizable, StyledExt};
 use morgan_ui::kit::{
-    Context, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
-    StatefulInteractiveElement, Styled, Window, div,
+    Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div,
 };
-use morgan_ui::layout::{field_row, muted, section};
+use morgan_ui::layout::{field_row, muted, page, section, title_input};
 
-use crate::settings::{Removing, SettingsPage};
+use crate::settings::{OpenBoard, Removing, SettingsPage};
 use crate::text::issue_count;
 
 impl Render for SettingsPage {
@@ -18,14 +17,22 @@ impl Render for SettingsPage {
         let Some(board) = self.board.clone() else {
             return div().flex_1().into_any_element();
         };
+        let header = div()
+            .h_flex()
+            .items_center()
+            .gap_3()
+            .child(title_input(self.name.input()))
+            .child(
+                Button::new("open-board")
+                    .primary()
+                    .label("Open board")
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(OpenBoard))),
+            );
         let belongs = section(
             "Issues that belong here",
             "Agents read this to pick a board for a new issue.",
             cx,
         )
-        .border_t_0()
-        .pt_0()
-        .child(field_row("Name", Input::new(self.name.input()), cx))
         .child(field_row(
             "What this board is for",
             Input::new(self.purpose.input()),
@@ -43,25 +50,12 @@ impl Render for SettingsPage {
         )
         .child(self.render_lanes(&board, cx))
         .children(self.render_column_editor(&board, cx));
-        let page = div()
-            .v_flex()
-            .w_full()
-            .max_w_128()
-            .gap_6()
-            .p_6()
+        let content = div()
+            .child(header)
             .child(belongs)
             .child(columns)
             .child(self.render_remove_board(&board, cx));
-        div()
-            .id("settings")
-            .h_flex()
-            .items_start()
-            .justify_center()
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
-            .child(page)
-            .into_any_element()
+        page("settings", content)
     }
 }
 
@@ -73,19 +67,27 @@ impl SettingsPage {
             .map(|column| self.render_lane(column, board, cx))
             .collect();
         let id = board.id.clone();
-        div().h_flex().flex_wrap().gap_2().children(lanes).child(
-            Button::new("add-column")
-                .ghost()
-                .icon(IconName::Plus)
-                .label("Add column")
-                .on_click(cx.listener(move |_, _, _, cx| {
-                    cx.emit(Write::AddColumn {
-                        board: id.clone(),
-                        name: "New column".to_owned(),
-                        patch: ColumnPatch::default(),
-                    });
-                })),
-        )
+        let add = Button::new("add-column")
+            .outline()
+            .border_dashed()
+            .h_32()
+            .icon(IconName::Plus)
+            .accessibility_label("Add column")
+            .tooltip("Add column")
+            .on_click(cx.listener(move |_, _, _, cx| {
+                cx.emit(Write::AddColumn {
+                    board: id.clone(),
+                    name: "New column".to_owned(),
+                    patch: ColumnPatch::default(),
+                });
+            }));
+        div()
+            .h_flex()
+            .flex_wrap()
+            .items_stretch()
+            .gap_2()
+            .children(lanes)
+            .child(add)
     }
 
     fn render_lane(
@@ -96,17 +98,50 @@ impl SettingsPage {
     ) -> Button {
         let id = column.id.clone();
         let starts = board.new_issues_start_in == column.id;
+        let pill = div()
+            .w_full()
+            .py_0p5()
+            .rounded_full()
+            .bg(cx.theme().muted)
+            .text_center()
+            .font_semibold()
+            .truncate()
+            .child(column.name.clone());
+        let entry = starts.then(|| {
+            div()
+                .w_full()
+                .p_1()
+                .rounded(cx.theme().radius)
+                .border_1()
+                .border_dashed()
+                .border_color(cx.theme().foreground)
+                .text_xs()
+                .whitespace_normal()
+                .child("New issues start here")
+        });
         let content = div()
             .v_flex()
-            .items_center()
-            .child(div().font_semibold().child(column.name.clone()))
-            .child(muted(issue_count(column.cards.len()), cx))
-            .children(starts.then(|| muted("New issues start here", cx)));
+            .size_full()
+            .gap_2()
+            .child(pill)
+            .children(entry)
+            .child(div().flex_1())
+            .child(muted(issue_count(column.cards.len()), cx));
+        let chosen = self.column.as_ref() == Some(&column.id);
+        let border = if chosen {
+            cx.theme().ring
+        } else {
+            cx.theme().border
+        };
         Button::new(SharedString::from(format!("lane-{id}")))
             .outline()
-            .selected(self.column.as_ref() == Some(&column.id))
-            .h_auto()
+            .flex_1()
+            .min_w_32()
+            .h_32()
             .p_2()
+            .border_2()
+            .border_color(border)
+            .accessibility_label(column.name.clone())
             .child(content)
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.choose(id.clone(), window, cx);

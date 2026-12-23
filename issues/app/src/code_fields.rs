@@ -9,23 +9,19 @@ use crate::project_page::ProjectPage;
 
 /// What is typed about a project's code.
 pub(crate) struct CodeFields {
-    pub(crate) repo: Field<InputState>,
     pub(crate) files: Field<InputState>,
     pub(crate) setup: Field<InputState>,
     pub(crate) up: Field<InputState>,
     pub(crate) down: Field<InputState>,
-    pub(crate) workspace: Field<InputState>,
 }
 
 impl CodeFields {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<ProjectPage>) -> Self {
         let fields = Self {
-            repo: line("owner/name or a git address", window, cx),
             files: line("A folder, such as ~/project-files", window, cx),
             setup: line("Command", window, cx),
             up: line("Command that returns once started", window, cx),
             down: line("Command", window, cx),
-            workspace: line("Workspace name", window, cx),
         };
         for field in [&fields.files, &fields.setup, &fields.up, &fields.down] {
             field
@@ -42,10 +38,6 @@ impl CodeFields {
         window: &mut Window,
         cx: &mut Context<ProjectPage>,
     ) {
-        if another {
-            self.repo.reset("", window, cx);
-            self.workspace.reset("", window, cx);
-        }
         for (field, value) in [
             (&mut self.files, &setup.files),
             (&mut self.setup, &setup.setup),

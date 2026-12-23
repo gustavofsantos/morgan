@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
-use morgan_issues_model::{IssueKey, WorkspaceOp, Write};
+use morgan_issues_model::IssueKey;
 use morgan_ui::kit::{App, AppContext, Context, Entity, FocusHandle, Subscription, Task, Window};
 
 use crate::Backend;
@@ -16,6 +16,7 @@ use crate::preferences::Preferences;
 use crate::project_page::ProjectPage;
 use crate::relation_dialog::add_relation;
 use crate::settings::SettingsPage;
+use crate::wiring::{PAGE_REQUESTS, Pages, subscriptions};
 
 pub(crate) const KEY_CONTEXT: &str = "MorganIssues";
 
@@ -63,7 +64,7 @@ pub struct Workspace {
     pub(crate) focus: FocusHandle,
     /// Grows with every read asked, so a late answer is dropped.
     asked: u64,
-    _subscriptions: [Subscription; 7],
+    _subscriptions: [Subscription; PAGE_REQUESTS],
     _poll: Task<()>,
 }
 
@@ -73,47 +74,13 @@ impl Workspace {
         let settings_page = cx.new(|cx| SettingsPage::new(window, cx));
         let project_page = cx.new(|cx| ProjectPage::new(window, cx));
         let preferences = cx.new(|cx| Preferences::new(window, cx));
-        let subscriptions = [
-            cx.subscribe_in(
-                &preferences,
-                window,
-                |this, _, write: &Write, window, cx| {
-                    this.write(write.clone(), window, cx);
-                },
-            ),
-            cx.subscribe_in(
-                &project_page,
-                window,
-                |this, _, op: &WorkspaceOp, window, cx| {
-                    this.operate(op.clone(), window, cx);
-                },
-            ),
-            cx.subscribe_in(
-                &issue_page,
-                window,
-                |this, _, op: &WorkspaceOp, window, cx| {
-                    this.operate(op.clone(), window, cx);
-                },
-            ),
-            cx.subscribe_in(
-                &project_page,
-                window,
-                |this, _, write: &Write, window, cx| {
-                    this.write(write.clone(), window, cx);
-                },
-            ),
-            cx.subscribe_in(&issue_page, window, |this, _, write: &Write, window, cx| {
-                this.write(write.clone(), window, cx);
-            }),
-            cx.subscribe_in(&issue_page, window, Self::answer),
-            cx.subscribe_in(
-                &settings_page,
-                window,
-                |this, _, write: &Write, window, cx| {
-                    this.write(write.clone(), window, cx);
-                },
-            ),
-        ];
+        let pages = Pages {
+            preferences: &preferences,
+            project: &project_page,
+            issue: &issue_page,
+            settings: &settings_page,
+        };
+        let subscriptions = subscriptions(&pages, window, cx);
         // What agents do shows up by itself.
         let poll = cx.spawn_in(window, async move |this, cx| {
             loop {
@@ -152,7 +119,7 @@ impl Workspace {
     }
 
     /// What the issue's page asks that is not a write.
-    fn answer(
+    pub(crate) fn answer(
         &mut self,
         _: &Entity<IssuePage>,
         request: &PageRequest,

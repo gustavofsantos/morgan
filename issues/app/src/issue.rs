@@ -25,6 +25,7 @@ pub(crate) struct IssuePage {
     pub(crate) can_nest: bool,
     /// The title of the subtask being added.
     pub(crate) part: NewSubtask,
+    pub(crate) folded: Folded,
     /// What of the activity is listed.
     pub(crate) shown: Shown,
     pub(crate) properties_hidden: bool,
@@ -46,6 +47,14 @@ pub(crate) enum Shown {
 pub(crate) struct NewSubtask {
     pub(crate) title: Entity<InputState>,
     pub(crate) open: bool,
+}
+
+/// The sections kept closed, whatever issue is open.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Folded {
+    pub(crate) subtasks: bool,
+    pub(crate) relations: bool,
+    pub(crate) activity: bool,
 }
 
 /// What the page asks of the window that is not a write.
@@ -89,6 +98,7 @@ impl IssuePage {
                 title: part,
                 open: false,
             },
+            folded: Folded::default(),
             shown: Shown::default(),
             properties_hidden: false,
             _subscriptions: subscriptions,
