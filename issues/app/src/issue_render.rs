@@ -1,6 +1,6 @@
 //! The issue's page: the text and the comments, with its column and priority at the side.
 
-use morgan_issues_model::{HistoryEntry, IssuePatch, IssueView, Write};
+use morgan_issues_model::{IssuePatch, IssueView, Write};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::input::{Input, Textarea};
 use morgan_ui::kit::component::menu::{DropdownMenu, PopupMenuItem};
@@ -8,13 +8,13 @@ use morgan_ui::kit::component::text::TextView;
 use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
 use morgan_ui::kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
-    StatefulInteractiveElement, Styled, TestSupportExt, Window, div,
+    StatefulInteractiveElement, Styled, Window, div,
 };
 use morgan_ui::layout::muted;
 
+use crate::activity::render_activity;
 use crate::issue::IssuePage;
 use crate::priority_picker::priority_picker;
-use crate::text::{ago, author};
 
 impl Render for IssuePage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -35,7 +35,7 @@ impl Render for IssuePage {
                     .child(Input::new(self.title.input()).large().appearance(false)),
             )
             .child(self.render_description(&issue, cx))
-            .child(self.render_activity(&issue, cx));
+            .child(render_activity(self, &issue, cx));
         div()
             .h_flex()
             .items_stretch()
@@ -96,48 +96,6 @@ impl IssuePage {
                     })),
             )
             .into_any_element()
-    }
-
-    fn render_activity(
-        &self,
-        issue: &IssueView,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
-        let mut entries: Vec<(&HistoryEntry, bool)> = issue
-            .comments
-            .iter()
-            .map(|entry| (entry, true))
-            .chain(issue.history.iter().map(|entry| (entry, false)))
-            .collect();
-        entries.sort_by_key(|(entry, _)| entry.at);
-        let entries: Vec<_> = entries
-            .into_iter()
-            .enumerate()
-            .map(|(ix, (entry, said))| render_entry(ix, entry, said, cx))
-            .collect();
-        div()
-            .v_flex()
-            .gap_3()
-            .pt_4()
-            .border_t_1()
-            .border_color(cx.theme().border)
-            .child(div().font_semibold().child("Activity"))
-            .children(entries)
-            .child(
-                div()
-                    .id("comment")
-                    .test_support()
-                    .child(Textarea::new(self.comment.input())),
-            )
-            .child(
-                div().h_flex().justify_end().child(
-                    Button::new("send-comment")
-                        .label("Comment")
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.send_comment(window, cx);
-                        })),
-                ),
-            )
     }
 
     fn render_side(&self, issue: &IssueView, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -209,23 +167,4 @@ fn render_priority_picker(
         };
         page.update(cx, |_, cx| cx.emit(Write::EditIssue { issue: key, patch }));
     })
-}
-
-/// A comment in full, or one quiet line of history.
-fn render_entry(
-    ix: usize,
-    entry: &HistoryEntry,
-    said: bool,
-    cx: &mut Context<IssuePage>,
-) -> AnyElement {
-    let who = format!("{} · {}", author(&entry.author), ago(entry.at));
-    if !said {
-        return muted(format!("{who} · {}", entry.text), cx).into_any_element();
-    }
-    div()
-        .v_flex()
-        .gap_1()
-        .child(muted(who, cx))
-        .child(TextView::markdown(("comment", ix), entry.text.clone()))
-        .into_any_element()
 }

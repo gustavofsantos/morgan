@@ -22,6 +22,7 @@ impl Writing<'_> {
             author: self.writer.actor(),
             at: self.now,
             text,
+            answers: Vec::new(),
         };
         Ok(self.tx.add_history(key, &entry)?)
     }
@@ -47,8 +48,8 @@ impl Core {
                 issue,
                 column,
                 comment,
-            } => writing.move_issue(issue, &column, comment.as_deref(), &self.leases)?,
-            Write::Comment { issue, body } => writing.comment(issue, &body, &self.leases)?,
+            } => writing.move_issue(issue, &column, comment.as_ref(), &self.leases)?,
+            Write::Comment { issue, comment } => writing.comment(issue, &comment, &self.leases)?,
             Write::EditIssue { issue, patch } => writing.edit_issue(issue, &patch, &self.leases)?,
             Write::CreateBoard { name, patch } => writing.create_board(&name, &patch)?,
             Write::EditBoard { board, patch } => writing.edit_board(&board, &patch)?,

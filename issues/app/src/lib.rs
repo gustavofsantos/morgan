@@ -1,5 +1,6 @@
 //! The Morgan Issues interface. It never sees the rules or the database, only a [`Backend`].
 
+mod activity;
 mod backend;
 mod board;
 mod cards;

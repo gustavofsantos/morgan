@@ -2,7 +2,7 @@
 
 use crate::support::{Tracker, issue, moving, refused, wait_minutes};
 use morgan_issues_model::{
-    Actor, Auth, Command, ErrorCode, IssuePatch, Priority, Read, Reply, Write,
+    Actor, Auth, Command, ErrorCode, IssuePatch, NewComment, Priority, Read, Reply, Write,
 };
 
 #[test]
@@ -106,4 +106,28 @@ fn empty_and_endless_text_is_refused() {
         let reply = tracker.write(Auth::Owner, issue(title));
         assert_eq!(refused(&reply).0, ErrorCode::Invalid);
     }
+}
+
+#[test]
+fn a_question_carries_ready_replies_within_limits() {
+    let mut tracker = Tracker::new();
+    let key = tracker.file(Auth::Owner, "Fix it");
+    let token = tracker.token("fixer", "tasks");
+    let ask = |answers: &[&str]| Write::Comment {
+        issue: key,
+        comment: NewComment {
+            body: "Keep the old address?".to_owned(),
+            answers: answers.iter().map(|&answer| answer.to_owned()).collect(),
+        },
+    };
+
+    let too_long = "x".repeat(81);
+    for wrong in [&["a", "b", "c", "d", "e", "f"][..], &[" "], &[&too_long]] {
+        let reply = tracker.write(token.clone(), ask(wrong));
+        assert_eq!(refused(&reply).0, ErrorCode::Invalid);
+    }
+    assert_eq!(tracker.show(key).comments.len(), 0);
+
+    tracker.done(token, ask(&[" Yes ", "No"]));
+    assert_eq!(tracker.show(key).comments[0].answers, ["Yes", "No"]);
 }

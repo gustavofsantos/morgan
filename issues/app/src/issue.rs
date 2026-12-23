@@ -1,6 +1,6 @@
 //! The state of one issue's page: what is being typed, and the writes it asks for.
 
-use morgan_issues_model::{BoardView, IssueKey, IssuePatch, IssueView, Write};
+use morgan_issues_model::{BoardView, IssueKey, IssuePatch, IssueView, NewComment, Write};
 use morgan_ui::field::{Field, area, line};
 use morgan_ui::kit::component::input::{InputState, TextareaState};
 use morgan_ui::kit::{Context, EventEmitter, Subscription, Window};
@@ -93,6 +93,10 @@ impl IssuePage {
             return;
         };
         self.comment.reset("", window, cx);
-        cx.emit(Write::Comment { issue, body });
+        let comment = NewComment {
+            body,
+            answers: Vec::new(),
+        };
+        cx.emit(Write::Comment { issue, comment });
     }
 }

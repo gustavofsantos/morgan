@@ -41,7 +41,8 @@ it back:
 ```sh
 mi token request --name "arrow-fixer" tasks
 mi issue create --token <token> --title "Fix the arrows"
-mi issue move MOR-1 needs-me --token <token> --comment "Which arrows?"
+mi issue move MOR-1 needs-me --token <token> --comment "Which arrows?" \
+  --answer "All of them" --answer "Only the curved ones"   # buttons for you in the app
 mi token release <token>
 ```
 

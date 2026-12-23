@@ -1,6 +1,6 @@
 //! From arguments to a command of the model.
 
-use morgan_issues_model::{Auth, Command, IssueDraft, Read, Target, Write};
+use morgan_issues_model::{Auth, Command, IssueDraft, NewComment, Read, Target, Write};
 
 use crate::args::{Area, BoardCommand, DaemonCommand, IssueCommand, Right, TokenCommand};
 
@@ -38,20 +38,33 @@ fn issue_command(issue: IssueCommand) -> Command {
                 priority,
             }),
         ),
-        IssueCommand::Comment { key, body, right } => {
-            write(right, Write::Comment { issue: key, body })
+        IssueCommand::Comment {
+            key,
+            body,
+            answers,
+            right,
+        } => {
+            let comment = NewComment { body, answers };
+            write(
+                right,
+                Write::Comment {
+                    issue: key,
+                    comment,
+                },
+            )
         }
         IssueCommand::Move {
             key,
             column,
             right,
             comment,
+            answers,
         } => write(
             right,
             Write::MoveIssue {
                 issue: key,
                 column,
-                comment,
+                comment: comment.map(|body| NewComment { body, answers }),
             },
         ),
     }

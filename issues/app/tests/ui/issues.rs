@@ -1,7 +1,7 @@
 //! Filing an issue, reading it, saying something and moving it.
 
 use gpui_kit::TestAppContext;
-use morgan_issues_model::{Actor, Auth, Command, Priority, Reply, Target, Write};
+use morgan_issues_model::{Actor, Auth, Command, NewComment, Priority, Reply, Target, Write};
 
 use crate::support::{App, tracker};
 
@@ -96,7 +96,10 @@ fn the_owner_writes_an_issue_an_agent_holds(cx: &mut TestAppContext) {
     };
     let comment = Write::Comment {
         issue: morgan_issues_model::IssueKey(1),
-        body: "Which one?".into(),
+        comment: NewComment {
+            body: "Which one?".into(),
+            answers: vec!["The first".into(), "The second".into()],
+        },
     };
     morgan_issues_app::Backend::send(
         memory.as_ref(),
@@ -115,4 +118,15 @@ fn the_owner_writes_an_issue_an_agent_holds(cx: &mut TestAppContext) {
     let view = memory.issue(1);
     assert_eq!(view.comments[0].author, Actor::Agent("fixer".into()));
     assert_eq!(view.priority, Priority::None);
+
+    app.click("answer-0-1");
+    let said = &memory.issue(1).comments[1];
+    assert_eq!(
+        (&said.author, said.text.as_str()),
+        (&Actor::Owner, "The second")
+    );
+    assert!(
+        !app.shows("answer-0-1"),
+        "an answered question offers nothing"
+    );
 }

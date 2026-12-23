@@ -95,6 +95,7 @@ fn issue_view(tx: &dyn Tx, key: IssueKey, leases: &Leases) -> Result<IssueView, 
         author: comment.author,
         at: comment.created_at,
         text: comment.body,
+        answers: comment.answers,
     });
     Ok(IssueView {
         key,

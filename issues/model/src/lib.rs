@@ -11,7 +11,9 @@ mod token;
 
 pub use actor::Actor;
 pub use board::{Board, Column};
-pub use command::{Auth, BoardPatch, ColumnPatch, Command, IssueDraft, IssuePatch, Read, Write};
+pub use command::{
+    Auth, BoardPatch, ColumnPatch, Command, IssueDraft, IssuePatch, NewComment, Read, Write,
+};
 pub use id::{IssueKey, KEY_PREFIX, Target};
 pub use issue::{Comment, Issue};
 pub use priority::Priority;
@@ -21,4 +23,4 @@ pub use reply::{
 pub use token::Grant;
 
 /// Raised whenever a command or a reply changes shape. A newer client replaces an older daemon.
-pub const PROTOCOL_VERSION: u32 = 3;
+pub const PROTOCOL_VERSION: u32 = 4;

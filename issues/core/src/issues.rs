@@ -1,4 +1,4 @@
-use morgan_issues_model::{Board, Issue, IssueDraft, IssueKey, IssuePatch};
+use morgan_issues_model::{Board, Issue, IssueDraft, IssueKey, IssuePatch, NewComment};
 
 use crate::CoreError;
 use crate::boards::find;
@@ -61,7 +61,7 @@ impl Writing<'_> {
         &mut self,
         key: IssueKey,
         to: &str,
-        comment: Option<&str>,
+        comment: Option<&NewComment>,
         leases: &Leases,
     ) -> Result<String, CoreError> {
         let mut issue = self.issue(key, leases)?;
@@ -84,8 +84,8 @@ impl Writing<'_> {
                 )));
             }
         }
-        if let Some(body) = comment {
-            self.add_comment(key, body)?;
+        if let Some(said) = comment {
+            self.add_comment(key, said)?;
         }
         let from = std::mem::replace(&mut issue.column, column.id.clone());
         issue.moved_at = self.now;

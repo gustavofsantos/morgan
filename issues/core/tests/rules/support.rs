@@ -4,8 +4,8 @@ use std::cell::Cell;
 
 use morgan_issues_core::Core;
 use morgan_issues_model::{
-    Auth, BoardPatch, Command, ErrorCode, IssueDraft, IssueKey, IssueView, Read, Reply, Target,
-    Write,
+    Auth, BoardPatch, Command, ErrorCode, IssueDraft, IssueKey, IssueView, NewComment, Read, Reply,
+    Target, Write,
 };
 use morgan_issues_store::SqliteStore;
 
@@ -89,7 +89,7 @@ pub(crate) fn moving(issue: IssueKey, column: &str, comment: Option<&str>) -> Wr
     Write::MoveIssue {
         issue,
         column: column.to_owned(),
-        comment: comment.map(str::to_owned),
+        comment: comment.map(said),
     }
 }
 
@@ -98,4 +98,12 @@ pub(crate) fn refused(reply: &Reply) -> (ErrorCode, &str) {
         panic!("not refused: {reply:?}")
     };
     (failure.code, &failure.message)
+}
+
+/// A comment with no ready replies.
+pub(crate) fn said(body: &str) -> NewComment {
+    NewComment {
+        body: body.to_owned(),
+        answers: Vec::new(),
+    }
 }

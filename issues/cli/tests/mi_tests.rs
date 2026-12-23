@@ -87,6 +87,10 @@ fn an_agent_creates_comments_and_moves_an_issue() {
         &token,
         "--comment",
         "Which one?",
+        "--answer",
+        "The first",
+        "--answer",
+        "The second",
     ]);
     assert_eq!(moved, "✓ MOR-1 is in Needs me\n");
 
@@ -94,6 +98,7 @@ fn an_agent_creates_comments_and_moves_an_issue() {
     for part in [
         "MOR-1 Fix arrows",
         "column: needs-me",
+        "answers offered: The first | The second",
         "priority: high",
         "held_by: arrow-fixer",
         "They point **nowhere**.",

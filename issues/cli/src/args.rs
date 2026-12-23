@@ -67,6 +67,9 @@ pub enum IssueCommand {
     Comment {
         key: IssueKey,
         body: String,
+        /// A ready reply the owner can pick with a click. Repeat it for each one, at most 5.
+        #[arg(long = "answer", value_name = "ANSWER")]
+        answers: Vec<String>,
         #[command(flatten)]
         right: Right,
     },
@@ -80,6 +83,9 @@ pub enum IssueCommand {
         /// Why. Some columns require it.
         #[arg(long)]
         comment: Option<String>,
+        /// A ready reply to a question in --comment. Repeat it for each one, at most 5.
+        #[arg(long = "answer", value_name = "ANSWER", requires = "comment")]
+        answers: Vec<String>,
     },
 }
 

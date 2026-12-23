@@ -26,6 +26,7 @@ fn committed_rows_survive_reopening_and_the_rest_do_not() {
         author: Actor::Owner,
         at: 2,
         text: "created".into(),
+        answers: Vec::new(),
     };
     {
         let mut store = SqliteStore::open(&path).unwrap();

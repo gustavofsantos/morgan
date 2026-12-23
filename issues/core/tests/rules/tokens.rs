@@ -1,12 +1,12 @@
 //! Who may write, and for how long.
 
-use crate::support::{Tracker, issue, refused, wait_minutes};
+use crate::support::{Tracker, issue, refused, said, wait_minutes};
 use morgan_issues_model::{Auth, Command, ErrorCode, Reply, Target, Write};
 
 fn comment(key: morgan_issues_model::IssueKey) -> Write {
     Write::Comment {
         issue: key,
-        body: "Found it.".to_owned(),
+        comment: said("Found it."),
     }
 }
 

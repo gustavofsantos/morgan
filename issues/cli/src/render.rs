@@ -102,11 +102,12 @@ fn entries(title: &str, entries: &[HistoryEntry]) -> Vec<String> {
         return Vec::new();
     }
     let mut lines = vec![String::new(), format!("{title}:")];
-    lines.extend(
-        entries
-            .iter()
-            .map(|entry| format!("- {}: {}", entry.author.name(), entry.text)),
-    );
+    for entry in entries {
+        lines.push(format!("- {}: {}", entry.author.name(), entry.text));
+        if !entry.answers.is_empty() {
+            lines.push(format!("  answers offered: {}", entry.answers.join(" | ")));
+        }
+    }
     lines
 }
 

@@ -97,4 +97,7 @@ pub struct HistoryEntry {
     pub author: Actor,
     pub at: u64,
     pub text: String,
+    /// The ready replies a comment offers; a line of history offers none.
+    #[serde(default)]
+    pub answers: Vec<String>,
 }

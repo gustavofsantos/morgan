@@ -25,5 +25,8 @@ pub struct Comment {
     pub issue: IssueKey,
     pub author: Actor,
     pub body: String,
+    /// Ready replies offered to the owner. Comments written before this have none.
+    #[serde(default)]
+    pub answers: Vec<String>,
     pub created_at: u64,
 }

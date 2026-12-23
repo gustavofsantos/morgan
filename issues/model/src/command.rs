@@ -47,11 +47,11 @@ pub enum Write {
     MoveIssue {
         issue: IssueKey,
         column: String,
-        comment: Option<String>,
+        comment: Option<NewComment>,
     },
     Comment {
         issue: IssueKey,
-        body: String,
+        comment: NewComment,
     },
     EditIssue {
         issue: IssueKey,
@@ -96,6 +96,15 @@ pub struct IssueDraft {
     pub title: String,
     pub description: String,
     pub priority: Priority,
+}
+
+/// What someone says on an issue.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewComment {
+    /// Markdown.
+    pub body: String,
+    /// Ready replies to a question in it: the owner picks one with a click.
+    pub answers: Vec<String>,
 }
 
 /// The fields to change; the others stay.
