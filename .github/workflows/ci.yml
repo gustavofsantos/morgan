@@ -35,6 +35,18 @@ jobs:
           key: build-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: build-${{ matrix.os }}-
       - run: make fmt lint test docs
+      - name: Install and remove the app
+        env:
+          PROFILE: debug
+          APP_DIR: ${{ runner.temp }}/apps
+          BIN_DIR: ${{ runner.temp }}/bin
+          DATA_DIR: ${{ runner.temp }}/share
+          MORGAN_ISSUES_HOME: ${{ runner.temp }}/home
+        run: |
+          make install
+          "$BIN_DIR/mi" board list
+          make uninstall
+          test ! -e "$BIN_DIR/mi"
       - uses: taiki-e/install-action@v2
         if: runner.os == 'Linux'
         with:

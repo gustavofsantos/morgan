@@ -1,6 +1,6 @@
 # `make` lists the tasks. MOD=<crate> narrows test and lint to one crate (e.g. MOD=morgan-ui).
 .DEFAULT_GOAL := help
-.PHONY: help setup check fmt lint test coverage docs deps unused duplicates typos run screenshot
+.PHONY: help setup check fmt lint test coverage docs deps unused duplicates typos run screenshot install uninstall
 
 JSCPD := npx --yes jscpd@5.4.4
 SCOPE := $(if $(MOD),-p $(MOD),--workspace)
@@ -45,6 +45,12 @@ typos: ## Spelling in code and docs
 run: ## Open Morgan Issues (the app starts the daemon with the mi built beside it)
 	cargo build -p morgan-issues-cli
 	cargo run -p morgan-issues-app
+
+install: ## Install the Morgan Issues app and the mi command for this user
+	tools/scripts/install.sh install
+
+uninstall: ## Remove the app and mi, keeping the data
+	tools/scripts/install.sh uninstall
 
 screenshot: ## Save a picture of the window to shots/
 	tools/scripts/screenshot.sh $(NAME)

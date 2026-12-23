@@ -3,6 +3,7 @@ use gpui_kit::{App, AppContext, Context, Render, TaskExt, TitlebarOptions, Windo
 /// Starts an app with one window showing the view `build` returns. Closing it quits.
 pub fn run<V: Render>(
     title: &'static str,
+    app_id: &'static str,
     build: impl FnOnce(&mut Window, &mut Context<V>) -> V + 'static,
 ) {
     gpui_kit::application()
@@ -20,6 +21,8 @@ pub fn run<V: Render>(
                     title: Some(title.into()),
                     ..Default::default()
                 }),
+                // What Linux desktops match against the installed .desktop file.
+                app_id: Some(app_id.to_owned()),
                 ..Default::default()
             };
             gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| build(window, cx)))

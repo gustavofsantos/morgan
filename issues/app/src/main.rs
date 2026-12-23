@@ -10,7 +10,7 @@ fn main() {
             std::process::exit(1);
         }
     };
-    morgan_ui::run("Morgan Issues", move |window, cx| {
+    morgan_ui::run("Morgan Issues", "morgan-issues", move |window, cx| {
         init(cx);
         Workspace::new(backend, window, cx)
     });

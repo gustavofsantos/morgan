@@ -31,6 +31,16 @@ The first build takes a few minutes. The window has:
 - Filter by column, priority and project, and search (Cmd+K, Ctrl+K on Linux).
 - Board settings, beside the board's name: columns, their rules, and removing what you do not want.
 
+## Install
+
+```sh
+make install
+```
+
+It installs for your user: on macOS, `Morgan Issues.app` in `/Applications`; on Linux, an entry in your
+applications menu. Both put `mi` on your command line. Run it again to update. `make uninstall` removes
+the app and keeps your issues.
+
 ## `mi`, for agents
 
 ```sh
