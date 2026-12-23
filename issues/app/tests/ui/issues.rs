@@ -76,7 +76,7 @@ fn a_comment_is_written_and_an_issue_is_moved(cx: &mut TestAppContext) {
     app.keys("down down down enter");
     assert_eq!(memory.issue(1).column, "doing");
     app.click("priority");
-    app.keys("down enter");
+    app.keys("down down enter");
     assert_eq!(memory.issue(1).priority, Priority::Urgent);
 }
 

@@ -33,7 +33,7 @@ impl ProjectPage {
     pub(crate) fn render_setup(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         section(
             "Workspace setup",
-            "Commands run at the root of each workspace.",
+            "A folder with a checkout of each repository above, for agents to work in.",
             cx,
         )
         .child(field_row(
@@ -70,21 +70,27 @@ impl ProjectPage {
             .map(|checkout| workspace_row(checkout, runs, cx))
             .collect();
         let new = (!project.setup.repos.is_empty()).then(|| {
-            let button = Button::new("new-named-workspace")
+            Button::new("new-named-workspace")
                 .outline()
                 .small()
                 .icon(IconName::Plus)
                 .label("New workspace")
-                .on_click(cx.listener(|_, _, window, cx| ask(WORKSPACE, window, cx)));
-            div().h_flex().child(button)
+                .on_click(cx.listener(|_, _, window, cx| ask(WORKSPACE, window, cx)))
         });
-        section(
-            "Workspaces",
-            "An issue’s page makes one for that issue.",
-            cx,
-        )
-        .children(rows)
-        .children(new)
+        let heading = div()
+            .h_flex()
+            .justify_between()
+            .items_center()
+            .child(div().font_semibold().child("Workspaces"))
+            .children(new);
+        div()
+            .v_flex()
+            .gap_2()
+            .pt_4()
+            .border_t_1()
+            .border_color(cx.theme().border)
+            .child(heading)
+            .children(rows)
     }
 }
 

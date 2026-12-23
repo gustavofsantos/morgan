@@ -1,6 +1,7 @@
 //! What a board is for, its columns in the order work flows, and removing it.
 
 use morgan_issues_model::{BoardView, ColumnPatch, ColumnView, Write};
+use morgan_ui::icon;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::input::Input;
 use morgan_ui::kit::component::{ActiveTheme, IconName, Sizable, StyledExt};
@@ -126,7 +127,18 @@ impl SettingsPage {
             .child(pill)
             .children(entry)
             .child(div().flex_1())
-            .child(muted(issue_count(column.cards.len()), cx));
+            .child(
+                div()
+                    .h_flex()
+                    .justify_between()
+                    .items_center()
+                    .child(muted(issue_count(column.cards.len()), cx))
+                    .children((starts || board.done_column == column.id).then(|| {
+                        icon("lock-simple")
+                            .small()
+                            .text_color(cx.theme().muted_foreground)
+                    })),
+            );
         let chosen = self.column.as_ref() == Some(&column.id);
         let border = if chosen {
             cx.theme().ring

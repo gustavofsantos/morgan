@@ -4,7 +4,8 @@ use morgan_issues_model::{ProjectColor, ProjectSummary};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::menu::{DropdownMenu, PopupMenuItem};
 use morgan_ui::kit::component::{ActiveTheme, Selectable, Side, Sizable, StyledExt};
-use morgan_ui::kit::{App, Div, IntoElement, ParentElement, SharedString, Styled, div, px};
+use morgan_ui::kit::prelude::FluentBuilder;
+use morgan_ui::kit::{App, Div, Hsla, IntoElement, ParentElement, SharedString, Styled, div, px};
 use morgan_ui::{layout::muted, tag_color};
 
 const COLORS: [(ProjectColor, &str); 5] = [
@@ -40,13 +41,14 @@ pub(crate) fn chip(
             .rounded_full()
             .border_1()
             .border_color(cx.theme().border)
-            .child(muted(project.name.clone(), cx)),
+            .child(muted(project.name.clone(), cx).text_xs()),
     )
 }
 
 /// One button per colour, the chosen one marked.
 pub(crate) fn color_buttons(
     chosen: ProjectColor,
+    ring: Hsla,
     pick: impl Fn(ProjectColor, &mut App) + Clone + 'static,
 ) -> impl IntoElement {
     let buttons = COLORS.into_iter().map(|(color, name)| {
@@ -55,6 +57,9 @@ pub(crate) fn color_buttons(
             .ghost()
             .small()
             .selected(color == chosen)
+            .when(color == chosen, |button| {
+                button.border_2().border_color(ring)
+            })
             .accessibility_label(name)
             .tooltip(name)
             .child(mark(color).size_4())

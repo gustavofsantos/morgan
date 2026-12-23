@@ -48,8 +48,7 @@ pub(crate) fn render_activity(
         .enumerate()
         .map(|(ix, (entry, said))| {
             if !said {
-                let who = format!("{} · {}", author(&entry.author), ago(entry.at));
-                return muted(format!("{who} · {}", entry.text), cx).into_any_element();
+                return deed(entry, cx);
             }
             let answers = (ix >= answered_before && !entry.answers.is_empty())
                 .then(|| answer_buttons(ix, issue.key, &entry.answers, cx));
@@ -115,19 +114,42 @@ fn composer(page: &IssuePage, cx: &mut Context<IssuePage>) -> impl IntoElement +
         .small()
         .label("Send")
         .on_click(cx.listener(|this, _, window, cx| this.send_comment(window, cx)));
+    let typed = div()
+        .id("comment")
+        .test_support()
+        .flex_1()
+        .min_w_0()
+        .child(Textarea::new(page.comment.input()).appearance(false));
     div()
-        .v_flex()
-        .p_2()
+        .h_flex()
+        .items_end()
+        .gap_2()
+        .p_1()
         .rounded(cx.theme().radius)
         .border_1()
         .border_color(cx.theme().border)
-        .child(
-            div()
-                .id("comment")
-                .test_support()
-                .child(Textarea::new(page.comment.input()).appearance(false)),
-        )
-        .child(div().h_flex().justify_end().child(send))
+        .child(typed)
+        .child(send)
+}
+
+/// One thing that was done, as a dot and a line.
+fn deed(entry: &HistoryEntry, cx: &mut Context<IssuePage>) -> AnyElement {
+    let who = div().font_semibold().child(author(&entry.author));
+    let done = muted(format!("{} · {}", entry.text, ago(entry.at)), cx);
+    let dot = div()
+        .size_1p5()
+        .mx_2p5()
+        .flex_none()
+        .rounded_full()
+        .bg(cx.theme().muted_foreground);
+    div()
+        .h_flex()
+        .gap_1()
+        .text_sm()
+        .child(dot)
+        .child(who)
+        .child(done)
+        .into_any_element()
 }
 
 fn comment(

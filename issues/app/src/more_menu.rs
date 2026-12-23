@@ -2,9 +2,9 @@
 
 use morgan_issues_model::IssueKey;
 use morgan_ui::icon;
-use morgan_ui::kit::component::WindowExt;
 use morgan_ui::kit::component::menu::{DropdownMenu, PopupMenu, PopupMenuItem};
 use morgan_ui::kit::component::notification::Notification;
+use morgan_ui::kit::component::{Side, WindowExt};
 use morgan_ui::kit::{ClipboardItem, Context, Entity, IntoElement};
 use morgan_ui::layout::danger;
 
@@ -27,6 +27,7 @@ impl Workspace {
         let open = self.data.issue.as_ref();
         let archived = open.map(|issue| issue.archived);
         Some(button.dropdown_menu(move |menu, _, _| {
+            let menu = menu.check_side(Side::Right);
             let menu = match screen {
                 Screen::Board => menu
                     .item(view_as(&view, "View as board", Layout::Board, layout))

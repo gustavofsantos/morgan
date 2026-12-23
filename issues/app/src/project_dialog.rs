@@ -1,6 +1,7 @@
 //! A new project asks for its name and colour.
 
 use morgan_issues_model::{ProjectColor, Write};
+use morgan_ui::kit::component::ActiveTheme;
 use morgan_ui::kit::component::StyledExt;
 use morgan_ui::kit::component::input::InputState;
 use morgan_ui::kit::{
@@ -47,7 +48,7 @@ impl NewProjectForm {
 impl Render for NewProjectForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let form = cx.entity();
-        let colors = color_buttons(self.color, move |color, cx| {
+        let colors = color_buttons(self.color, cx.theme().ring, move |color, cx| {
             form.update(cx, |form, cx| {
                 form.color = color;
                 cx.notify();

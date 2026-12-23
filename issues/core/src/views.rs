@@ -100,6 +100,7 @@ fn card(issue: Issue, boards: &[Board], leases: &Leases) -> Card {
         column: issue.column,
         priority: issue.priority,
         project: issue.project,
+        moved_at: issue.moved_at,
     }
 }
 

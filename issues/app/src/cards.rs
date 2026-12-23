@@ -1,16 +1,18 @@
 //! An issue as a card on the board or a row in the list.
 
 use morgan_issues_model::{Card, IssueKey, Priority, ProjectSummary};
-use morgan_ui::kit::component::button::Button;
+use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::{ActiveTheme, Icon, Sizable, StyledExt};
 use morgan_ui::kit::{
-    AppContext, Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div,
+    AppContext, Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px,
+    rems,
 };
 use morgan_ui::{icon, layout::muted};
 
 use crate::Workspace;
 use crate::column_mark::mark_icon;
 use crate::project_mark::chip;
+use crate::text::ago;
 use crate::text::priority_name;
 use crate::workspace::Screen;
 
@@ -100,24 +102,37 @@ pub(crate) fn list_row(
     projects: &[ProjectSummary],
     cx: &mut Context<Workspace>,
 ) -> Button {
+    let key = muted(card.key.to_string(), cx).text_xs();
     let content = div()
         .h_flex()
         .w_full()
-        .gap_3()
+        .gap_2p5()
         .items_center()
         .child(div().w_4().child(priority_icon(card.priority, cx)))
-        .child(div().w_16().child(muted(card.key.to_string(), cx)))
+        .child(div().w(rems(3.625)).child(key))
         .child(mark_icon(card.mark))
         .child(
             div()
                 .flex_1()
                 .min_w_0()
                 .truncate()
+                .font_medium()
                 .child(card.title.clone()),
         )
-        .children(chip(card.project.as_deref(), projects, cx));
+        .children(chip(card.project.as_deref(), projects, cx))
+        .child(
+            muted(ago(card.moved_at), cx)
+                .w(rems(4.5))
+                .flex_none()
+                .text_right()
+                .text_xs(),
+        );
     open_button(format!("row-{}", card.key), card.key, cx)
+        .ghost()
         .w_full()
+        .h_9()
+        .px_4()
+        .rounded(px(0.))
         .child(content)
 }
 

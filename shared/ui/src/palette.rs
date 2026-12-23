@@ -2,6 +2,7 @@
 //! only where it means something.
 
 pub(crate) const BACKGROUND: u32 = 0xFFFFFF;
+pub(crate) const SURFACE_SUBTLE: u32 = 0xFAFAF8;
 pub(crate) const SIDEBAR: u32 = 0xF4F4F1;
 pub(crate) const SURFACE: u32 = 0xFFFFFF;
 pub(crate) const SURFACE_ACTIVE: u32 = 0xF1F1EE;

@@ -7,8 +7,10 @@ use morgan_ui::kit::component::text::TextView;
 use morgan_ui::kit::component::{Sizable, StyledExt};
 use morgan_ui::kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Render,
-    StatefulInteractiveElement, Styled, Window, div,
+    StatefulInteractiveElement, Styled, Window, div, rems,
 };
+
+use morgan_ui::layout::TITLE_REMS;
 
 use crate::activity::render_activity;
 use crate::issue::IssuePage;
@@ -23,15 +25,16 @@ impl Render for IssuePage {
         let main = div()
             .v_flex()
             .w_full()
-            .max_w_128()
+            .max_w(rems(41.75))
             .gap_4()
             .p_6()
             .child(
-                div()
-                    .mx_neg_3()
-                    .text_2xl()
-                    .font_semibold()
-                    .child(Input::new(self.title.input()).large().appearance(false)),
+                div().mx_neg_3().font_semibold().child(
+                    Input::new(self.title.input())
+                        .large()
+                        .appearance(false)
+                        .text_size(rems(TITLE_REMS)),
+                ),
             )
             .child(self.render_description(&issue, cx))
             .child(self.render_subtasks(&issue, cx))
@@ -89,6 +92,7 @@ impl IssuePage {
                 Button::new("edit-description")
                     .ghost()
                     .small()
+                    .mx_neg_2()
                     .label(label)
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.editing = true;

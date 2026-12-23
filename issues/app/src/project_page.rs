@@ -128,7 +128,7 @@ impl Render for ProjectPage {
             return div().flex_1().into_any_element();
         };
         let (id, entity) = (project.id.clone(), cx.entity());
-        let colors = color_buttons(project.color, move |color, cx| {
+        let colors = color_buttons(project.color, cx.theme().ring, move |color, cx| {
             let write = Write::EditProject {
                 project: id.clone(),
                 name: None,

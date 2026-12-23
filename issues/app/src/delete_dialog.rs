@@ -18,6 +18,14 @@ pub(crate) fn ask_delete(
 ) {
     let (title, ties) = described(workspace, issue);
     let owner = cx.weak_entity();
+    if workspace
+        .data
+        .workspaces
+        .iter()
+        .any(|w| w.issue == Some(issue))
+    {
+        return ask_held(issue, title, owner, window, cx);
+    }
     window.open_dialog(cx, move |dialog, _, cx| {
         let lines = [
             "This cannot be undone.".to_owned(),
@@ -39,6 +47,34 @@ pub(crate) fn ask_delete(
             .children(lines.map(|line| muted(line, cx)))
             .child(buttons);
         dialog.title(format!("Delete {issue}?")).child(body)
+    });
+}
+
+/// An issue with a workspace keeps its code checked out: it can only be set aside.
+fn ask_held(
+    issue: IssueKey,
+    title: String,
+    owner: WeakEntity<Workspace>,
+    window: &mut Window,
+    cx: &mut Context<Workspace>,
+) {
+    window.open_dialog(cx, move |dialog, _, cx| {
+        let buttons = div()
+            .h_flex()
+            .gap_2()
+            .pt_3()
+            .child(archive_instead(owner.clone(), issue))
+            .child(div().flex_1())
+            .child(cancel("cancel-delete"));
+        let body = div()
+            .v_flex()
+            .text_sm()
+            .child(div().pb_2().font_semibold().child(title.clone()))
+            .child(muted("It has a workspace. Remove the workspace first.", cx))
+            .child(buttons);
+        dialog
+            .title(format!("{issue} cannot be deleted yet"))
+            .child(body)
     });
 }
 

@@ -102,6 +102,9 @@ pub struct Card {
     pub priority: Priority,
     pub project: Option<String>,
     pub held_by: Option<String>,
+    /// When it came into its column, in milliseconds since 1970.
+    #[serde(default)]
+    pub moved_at: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -5,14 +5,14 @@ use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::checkbox::Checkbox;
 use morgan_ui::kit::component::input::Input;
 use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
-use morgan_ui::kit::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, div};
+use morgan_ui::kit::{Context, IntoElement, ParentElement, SharedString, Styled, div};
 use morgan_ui::{
     icon,
     layout::{field_row, muted},
 };
 
 use crate::column_header::column_header;
-use crate::column_mark::{mark_icon, mark_picker};
+use crate::column_mark::mark_picker;
 use crate::settings::{Removing, SettingsPage};
 use crate::settings_render::cancel;
 use crate::text::issue_count;
@@ -24,52 +24,55 @@ impl SettingsPage {
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
         let column = self.selected()?;
-        let editor = div()
-            .v_flex()
-            .gap_2()
-            .p_3()
-            .rounded(cx.theme().radius_lg)
-            .border_1()
-            .border_color(cx.theme().ring)
-            .child(column_header(column, board, cx))
-            .child(field_row("Name", Input::new(self.column_name.input()), cx))
-            .child(field_row("Icon", icon_choice(column, board, cx), cx))
-            .child(field_row(
-                "What this column is for",
-                Input::new(self.column_purpose.input()),
-                cx,
-            ))
-            .child(field_row(
-                "An issue enters when",
-                Input::new(self.enter_when.input()),
-                cx,
-            ))
-            .child(field_row(
-                "It leaves when",
-                Input::new(self.leave_when.input()),
-                cx,
-            ))
-            .child(rule(
-                "agents-move",
-                "Agents can move issues here",
-                column.agents_can_move_here,
-                |value| ColumnPatch {
-                    agents_can_move_here: Some(value),
-                    ..ColumnPatch::default()
-                },
-                cx,
-            ))
-            .child(rule(
-                "needs-comment",
-                "Moving here requires a comment",
-                column.requires_comment,
-                |value| ColumnPatch {
-                    requires_comment: Some(value),
-                    ..ColumnPatch::default()
-                },
-                cx,
-            ))
-            .child(self.render_remove_column(column, board, cx));
+        let editor =
+            div()
+                .v_flex()
+                .gap_2()
+                .p_3()
+                .rounded(cx.theme().radius_lg)
+                .border_1()
+                .border_color(cx.theme().ring)
+                .child(column_header(column, board, cx))
+                .child(field_row("Name", Input::new(self.column_name.input()), cx))
+                .children(fixed_role(column, board).is_none().then(|| {
+                    field_row("Icon", mark_picker(column.mark, column.chosen_mark, cx), cx)
+                }))
+                .child(field_row(
+                    "What this column is for",
+                    Input::new(self.column_purpose.input()),
+                    cx,
+                ))
+                .child(field_row(
+                    "An issue enters when",
+                    Input::new(self.enter_when.input()),
+                    cx,
+                ))
+                .child(field_row(
+                    "It leaves when",
+                    Input::new(self.leave_when.input()),
+                    cx,
+                ))
+                .child(rule(
+                    "agents-move",
+                    "Agents can move issues here",
+                    column.agents_can_move_here,
+                    |value| ColumnPatch {
+                        agents_can_move_here: Some(value),
+                        ..ColumnPatch::default()
+                    },
+                    cx,
+                ))
+                .child(rule(
+                    "needs-comment",
+                    "Moving here requires a comment",
+                    column.requires_comment,
+                    |value| ColumnPatch {
+                        requires_comment: Some(value),
+                        ..ColumnPatch::default()
+                    },
+                    cx,
+                ))
+                .child(self.render_remove_column(column, board, cx));
         Some(editor)
     }
 
@@ -86,8 +89,16 @@ impl SettingsPage {
             .items_center()
             .gap_2()
             .pt_2();
-        if fixed_role(column, board).is_some() {
-            return row;
+        if let Some(role) = fixed_role(column, board) {
+            let lock = icon("lock-simple")
+                .small()
+                .text_color(cx.theme().muted_foreground);
+            return row
+                .justify_start()
+                .border_t_1()
+                .border_color(cx.theme().border)
+                .child(lock)
+                .child(muted(role, cx).flex_1().min_w_0());
         }
         let id = (board.id.clone(), column.id.clone());
         let count = column.cards.len();
@@ -131,28 +142,6 @@ impl SettingsPage {
             .children(targets)
             .child(cancel(cx))
     }
-}
-
-/// The done column's sign is fixed; the others choose theirs.
-fn icon_choice(
-    column: &ColumnView,
-    board: &BoardView,
-    cx: &mut Context<SettingsPage>,
-) -> AnyElement {
-    let row = div().h_flex().gap_2().items_center();
-    if let Some(role) = fixed_role(column, board) {
-        let words = muted(role, cx).flex_1().min_w_0();
-        let lock = icon("lock-simple")
-            .small()
-            .text_color(cx.theme().muted_foreground);
-        return row
-            .child(mark_icon(column.mark))
-            .child(words)
-            .child(lock)
-            .into_any_element();
-    }
-    row.child(mark_picker(column.mark, column.chosen_mark, cx))
-        .into_any_element()
 }
 
 /// What a column that is never removed says about itself.

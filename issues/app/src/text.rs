@@ -36,11 +36,11 @@ pub(crate) fn author(actor: &Actor) -> String {
 }
 
 pub(crate) const PRIORITIES: [Priority; 5] = [
+    Priority::None,
     Priority::Urgent,
     Priority::High,
     Priority::Medium,
     Priority::Low,
-    Priority::None,
 ];
 
 pub(crate) fn priority_name(priority: Priority) -> &'static str {

@@ -3,7 +3,7 @@
 use morgan_issues_model::{ColumnMark, IssueDraft, IssueView, Priority, RelationView, Write};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::input::{Escape, Input};
-use morgan_ui::kit::component::{IconName, Sizable, StyledExt};
+use morgan_ui::kit::component::{ActiveTheme, IconName, Sizable, StyledExt};
 use morgan_ui::kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Styled, Window, div,
 };
@@ -46,7 +46,6 @@ impl IssuePage {
         }
         let buttons = div()
             .h_flex()
-            .justify_end()
             .gap_2()
             .child(
                 Button::new("cancel-subtask")
@@ -57,17 +56,33 @@ impl IssuePage {
             )
             .child(
                 Button::new("create-subtask")
+                    .primary()
                     .small()
                     .label("Create")
                     .on_click(cx.listener(|this, _, window, cx| this.add_part(window, cx))),
             );
+        let starts = self.board.as_ref().and_then(|board| {
+            let column = &board.new_issues_start_in;
+            board.columns.iter().find(|one| &one.id == column)
+        });
+        let starts = starts.map_or_else(String::new, |column| format!("Starts in {}", column.name));
+        let foot = div()
+            .h_flex()
+            .items_center()
+            .gap_2()
+            .px_3()
+            .child(muted(starts, cx).text_sm().flex_1())
+            .child(buttons);
         div()
             .v_flex()
             .gap_2()
+            .py_1()
+            .rounded(cx.theme().radius)
+            .border_1()
+            .border_color(cx.theme().border)
             .capture_action(cx.listener(|this, _: &Escape, _, cx| this.stop_part(cx)))
-            .child(muted("New subtask", cx))
-            .child(Input::new(&self.part.title))
-            .child(buttons)
+            .child(Input::new(&self.part.title).appearance(false))
+            .child(foot)
             .into_any_element()
     }
 

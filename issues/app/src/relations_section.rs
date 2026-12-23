@@ -38,7 +38,7 @@ pub(crate) fn render_relations(
         .small()
         .mt_2()
         .icon(IconName::Plus)
-        .label("Add relation…")
+        .label("Add relation")
         .on_click(cx.listener(|_, _, _, cx| cx.emit(PageRequest::AddRelation)));
     if folded {
         rows.clear();

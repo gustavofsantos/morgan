@@ -6,7 +6,7 @@ use morgan_ui::kit::component::input::{Input, InputEvent, InputState};
 use morgan_ui::kit::component::{Selectable, Sizable, StyledExt, WindowExt};
 use morgan_ui::kit::{
     AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
-    Styled, Subscription, WeakEntity, Window, div,
+    Styled, Subscription, WeakEntity, Window, div, px,
 };
 use morgan_ui::layout::muted;
 
@@ -54,7 +54,7 @@ pub(crate) fn add_relation(
     });
     let title = format!("Add relation to {issue}");
     window.open_dialog(cx, move |dialog, _, _| {
-        dialog.title(title.clone()).child(form.clone())
+        dialog.title(title.clone()).w(px(560.)).child(form.clone())
     });
     find.update(cx, |find, cx| find.focus(window, cx));
 }
@@ -67,7 +67,12 @@ impl Render for RelationForm {
         let data = &workspace.read(cx).data;
         let (kinds, cards) = (data.relation_types.clone(), data.everything.clone());
         let words = self.render_words(&kinds, cx);
-        let form = div().v_flex().gap_3().child(words);
+        let form = div()
+            .v_flex()
+            .gap_3()
+            .pb_1()
+            .child(muted("This issue…", cx))
+            .child(words);
         if self.editing_types {
             return form.child(self.types.clone());
         }
@@ -92,10 +97,10 @@ impl RelationForm {
         });
         let buttons: Vec<_> = words
             .map(|(word, name)| {
-                Button::new(SharedString::from(format!("tie-{word}")))
-                    .outline()
-                    .small()
-                    .selected(!self.editing_types && chosen.as_ref() == Some(&word))
+                let on = !self.editing_types && chosen.as_ref() == Some(&word);
+                let button = Button::new(SharedString::from(format!("tie-{word}"))).small();
+                let button = if on { button.info() } else { button.outline() };
+                button
                     .label(name)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.word = Some(word.clone());
@@ -111,10 +116,11 @@ impl RelationForm {
             .children(buttons)
             .child(
                 Button::new("edit-types")
-                    .ghost()
+                    .outline()
+                    .border_dashed()
                     .small()
                     .selected(self.editing_types)
-                    .label("Edit types…")
+                    .label("New type…")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.editing_types = !this.editing_types;
                         cx.notify();
@@ -130,7 +136,7 @@ impl RelationForm {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let Some(word) = self.chosen(kinds) else {
-            return muted("There is no type of relation. Add one in Edit types.", cx)
+            return muted("There is no type of relation. Add one in New type….", cx)
                 .into_any_element();
         };
         let wanted = self.find.read(cx).value().to_lowercase();

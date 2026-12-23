@@ -4,6 +4,7 @@ use morgan_issues_model::ColumnView;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::popover::Popover;
 use morgan_ui::kit::component::{ActiveTheme, IconName, Selectable, Sizable, StyledExt};
+use morgan_ui::kit::prelude::FluentBuilder;
 use morgan_ui::kit::{
     AnyElement, App, Context, Entity, IntoElement, ParentElement, SharedString, Styled, div,
 };
@@ -128,9 +129,14 @@ fn render_choices(workspace: &Entity<Workspace>, cx: &mut App) -> AnyElement {
                     Button::new(SharedString::from(
                         format!("only-{kind}-{ix}").to_lowercase(),
                     ))
-                    .outline()
                     .xsmall()
-                    .selected(filter.has(&criterion))
+                    .map(|chip| {
+                        if filter.has(&criterion) {
+                            chip.info()
+                        } else {
+                            chip.outline()
+                        }
+                    })
                     .label(name)
                     .on_click(move |_, _, cx| {
                         workspace.update(cx, |this, cx| {

@@ -55,6 +55,7 @@ fn surfaces(colors: &mut ThemeColor) {
     colors.sidebar = color(palette::SIDEBAR);
     colors.sidebar_foreground = color(palette::FG_BODY);
     colors.sidebar_border = color(palette::LINE);
+    colors.table_head = color(palette::SURFACE_SUBTLE);
     colors.muted = color(palette::SURFACE_ACTIVE);
     colors.muted_foreground = color(palette::FG_MUTED);
     colors.border = color(palette::BORDER);
@@ -81,6 +82,11 @@ fn actions(colors: &mut ThemeColor) {
     colors.button_danger_hover = color(palette::DANGER_HOVER);
     colors.button_danger_active = color(palette::DANGER_HOVER);
     colors.button_danger_foreground = color(palette::SURFACE);
+    // A chosen chip.
+    colors.button_info = color(palette::ACCENT);
+    colors.button_info_hover = color(palette::ACCENT);
+    colors.button_info_active = color(palette::ACCENT);
+    colors.button_info_foreground = color(palette::SURFACE);
     colors.ring = color(palette::ACCENT);
     colors.link = color(palette::ACCENT);
     colors.caret = color(palette::FG);

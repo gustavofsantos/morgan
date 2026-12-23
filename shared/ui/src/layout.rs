@@ -7,6 +7,9 @@ use gpui_kit::{
     SharedString, StatefulInteractiveElement, Styled, div, rems,
 };
 
+/// The size of the name at the top of a page or an issue.
+pub const TITLE_REMS: f32 = 1.375;
+
 /// A page of settings: one wide column in the middle, which scrolls.
 pub fn page(id: impl Into<ElementId>, content: Div) -> AnyElement {
     let column = content.v_flex().w_full().max_w(rems(52.)).gap_6().p_6();
@@ -24,13 +27,12 @@ pub fn page(id: impl Into<ElementId>, content: Div) -> AnyElement {
 
 /// The name of the thing a page is about, typed where it is read.
 pub fn title_input(input: &Entity<InputState>) -> Div {
-    div()
-        .flex_1()
-        .min_w_0()
-        .mx_neg_3()
-        .text_2xl()
-        .font_semibold()
-        .child(Input::new(input).large().appearance(false))
+    div().flex_1().min_w_0().mx_neg_3().font_semibold().child(
+        Input::new(input)
+            .large()
+            .appearance(false)
+            .text_size(rems(TITLE_REMS)),
+    )
 }
 
 /// A field for a path or a command, in the fixed-width font.
