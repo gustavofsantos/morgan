@@ -7,7 +7,9 @@ pub(crate) fn apply(cx: &mut App) {
     Theme::update(cx, |theme| {
         theme.font_family = fonts::SANS.into();
         theme.mono_font_family = fonts::MONO.into();
-        theme.font_size = px(14.);
+        // The window's rem: text, icons and spacing all grow with it. Smaller reads tiny beside
+        // the system's own controls on macOS.
+        theme.font_size = px(16.);
         theme.radius = px(8.);
         theme.radius_lg = px(12.);
         surfaces(&mut theme.colors);

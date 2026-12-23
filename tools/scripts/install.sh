@@ -43,6 +43,9 @@ stop_daemon() {
 install_macos() {
   local app="$APP_DIR/$NAME.app" version
   version=$(cargo pkgid -p morgan-issues-app | sed 's/.*[#@]//')
+  # An open window is the old program too: opening the app again would only bring it forward.
+  local reopen=
+  if pkill -f "^$app/Contents/MacOS/morgan-issues" 2>/dev/null; then reopen=1; fi
   stop_daemon "$app/Contents/MacOS/mi"
   rm -rf "$app"
   mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$BIN_DIR"
@@ -68,6 +71,7 @@ install_macos() {
 PLIST
   codesign --force --deep --sign - "$app"
   ln -sfn "$app/Contents/MacOS/mi" "$BIN_DIR/mi"
+  [ -z "$reopen" ] || open "$app"
   echo "$NAME installed at $app"
 }
 
@@ -91,6 +95,7 @@ Categories=Office;ProjectManagement;
 Terminal=false
 StartupWMClass=morgan-issues
 DESKTOP
+  echo "If it is open, close it and open it again to get this version"
   echo "$NAME installed: open it from your applications, or run $BIN_DIR/morgan-issues"
 }
 
