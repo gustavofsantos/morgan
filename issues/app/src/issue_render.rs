@@ -10,7 +10,7 @@ use morgan_ui::kit::{
     StatefulInteractiveElement, Styled, Window, div, rems,
 };
 
-use morgan_ui::layout::TITLE_REMS;
+use morgan_ui::{icon, layout::TITLE_REMS};
 
 use crate::activity::render_activity;
 use crate::issue::IssuePage;
@@ -94,6 +94,7 @@ impl IssuePage {
                     .ghost()
                     .small()
                     .mx_neg_2()
+                    .icon(icon("pencil-simple"))
                     .label(label)
                     .text_color(cx.theme().muted_foreground)
                     .on_click(cx.listener(|this, _, window, cx| {
