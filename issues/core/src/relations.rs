@@ -97,6 +97,7 @@ impl Writing<'_> {
         &mut self,
         name: &str,
         inverse: &str,
+        nests: bool,
     ) -> Result<String, CoreError> {
         self.writer.owner_only("adds a type of relation")?;
         let name = required("the name", name, NAME_MAX)?;
@@ -117,11 +118,17 @@ impl Writing<'_> {
         } else {
             slug(&inverse, taken.into_iter())
         };
+        if nests && inverse_id == id {
+            return Err(CoreError::Invalid(
+                "subtasks need a different name on each side".to_owned(),
+            ));
+        }
         let kind = RelationType {
             id: id.clone(),
             name,
             inverse_id,
             inverse,
+            nests,
         };
         self.tx.put_relation_type(&kind)?;
         Ok(format!("Added the relation `{id}`"))
@@ -181,6 +188,7 @@ pub(crate) fn seen_from(tx: &dyn Tx, key: IssueKey) -> Result<Vec<RelationView>,
                 (&kind.inverse_id, &kind.inverse)
             };
             views.push(RelationView {
+                child: kind.nests && !from_here,
                 id: id.clone(),
                 name: name.clone(),
                 other,

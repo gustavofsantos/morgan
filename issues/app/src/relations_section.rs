@@ -15,7 +15,7 @@ pub(crate) fn render_relations(
 ) -> impl IntoElement + use<> {
     let mut rows = Vec::new();
     let mut group = None;
-    for tie in &issue.relations {
+    for tie in issue.relations.iter().filter(|tie| !tie.child) {
         if group != Some(&tie.name) {
             group = Some(&tie.name);
             let title = muted(tie.name.clone(), cx).font_semibold().pt_1();
@@ -43,7 +43,11 @@ pub(crate) fn render_relations(
         )
 }
 
-fn row(issue: &IssueView, tie: &RelationView, cx: &mut Context<IssuePage>) -> AnyElement {
+pub(crate) fn row(
+    issue: &IssueView,
+    tie: &RelationView,
+    cx: &mut Context<IssuePage>,
+) -> AnyElement {
     let (key, other, word) = (issue.key, tie.other, tie.id.clone());
     let id = format!("{}-{}", tie.id, other.0);
     let content = div()

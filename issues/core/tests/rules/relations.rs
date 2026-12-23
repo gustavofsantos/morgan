@@ -1,7 +1,7 @@
 //! Ties between issues.
 
 use crate::support::{Tracker, refused};
-use morgan_issues_model::{Auth, Command, ErrorCode, IssueKey, Read, Reply, Write};
+use morgan_issues_model::{Auth, Command, ErrorCode, IssueDraft, IssueKey, Read, Reply, Write};
 
 fn relate(issue: u32, relation: &str, other: u32) -> Write {
     Write::Relate {
@@ -72,6 +72,7 @@ fn an_agent_ties_with_a_token_and_only_the_owner_changes_the_types() {
     let add = |name: &str, inverse: &str| Write::AddRelationType {
         name: name.to_owned(),
         inverse: inverse.to_owned(),
+        nests: false,
     };
     let reply = tracker.write(token.clone(), add("Led to", "Came from"));
     assert_eq!(refused(&reply).0, ErrorCode::Denied);
@@ -103,4 +104,27 @@ fn every_type_can_be_removed_with_its_ties() {
     assert_eq!(ties(&mut tracker, 1), [""; 0]);
     let reply = tracker.write(Auth::Owner, Write::RemoveRelationType("depends-on".into()));
     assert_eq!(refused(&reply).0, ErrorCode::Invalid);
+}
+
+#[test]
+fn a_subtask_is_tied_to_its_parent_and_noted_on_it() {
+    let mut tracker = two_issues();
+    tracker.done(
+        Auth::Owner,
+        Write::CreateIssue(IssueDraft {
+            title: "Part".to_owned(),
+            parent: Some(IssueKey(1)),
+            ..IssueDraft::default()
+        }),
+    );
+
+    let view = tracker.show(IssueKey(1));
+
+    let part = view.relations.iter().find(|tie| tie.child).unwrap();
+    assert_eq!(part.other, IssueKey(3));
+    let noted = view
+        .history
+        .iter()
+        .any(|entry| entry.text == "added the subtask MOR-3");
+    assert!(noted);
 }

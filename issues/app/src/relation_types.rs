@@ -2,6 +2,7 @@
 
 use morgan_issues_model::{RelationType, Write};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
+use morgan_ui::kit::component::checkbox::Checkbox;
 use morgan_ui::kit::component::input::{Input, InputState};
 use morgan_ui::kit::component::{Sizable, StyledExt};
 use morgan_ui::kit::{
@@ -17,6 +18,8 @@ pub(crate) struct TypeEditor {
     workspace: WeakEntity<Workspace>,
     name: Entity<InputState>,
     inverse: Entity<InputState>,
+    /// Whether the new type makes subtasks.
+    nests: bool,
     _subscription: Option<Subscription>,
 }
 
@@ -36,6 +39,7 @@ impl TypeEditor {
             workspace,
             name,
             inverse,
+            nests: false,
             _subscription: subscription,
         }
     }
@@ -49,7 +53,12 @@ impl TypeEditor {
         for input in [&self.name, &self.inverse] {
             input.update(cx, |input, cx| input.set_value("", window, cx));
         }
-        self.send(Write::AddRelationType { name, inverse }, window, cx);
+        let write = Write::AddRelationType {
+            name,
+            inverse,
+            nests: std::mem::take(&mut self.nests),
+        };
+        self.send(write, window, cx);
     }
 
     fn send(&self, write: Write, window: &mut Window, cx: &mut Context<Self>) {
@@ -89,6 +98,15 @@ impl Render for TypeEditor {
             .child(muted("New type", cx))
             .child(Input::new(&self.name))
             .child(Input::new(&self.inverse))
+            .child(
+                Checkbox::new("type-nests")
+                    .label("The first side is a subtask of the other")
+                    .checked(self.nests)
+                    .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                        this.nests = *checked;
+                        cx.notify();
+                    })),
+            )
             .child(
                 div().h_flex().justify_end().child(
                     Button::new("add-type")

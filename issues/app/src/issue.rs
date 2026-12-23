@@ -5,8 +5,8 @@ use morgan_issues_model::{
     Workspace as Checkout, WorkspaceOp, Write,
 };
 use morgan_ui::field::{Field, area, composer, line};
-use morgan_ui::kit::component::input::{InputState, TextareaState};
-use morgan_ui::kit::{Context, EventEmitter, Subscription, Window};
+use morgan_ui::kit::component::input::{InputEvent, InputState, TextareaState};
+use morgan_ui::kit::{AppContext, Context, Entity, EventEmitter, Subscription, Window};
 
 use crate::data::Data;
 
@@ -21,10 +21,14 @@ pub(crate) struct IssuePage {
     pub(crate) description: Field<TextareaState>,
     pub(crate) comment: Field<TextareaState>,
     pub(crate) editing: bool,
+    /// Whether some type of relation makes subtasks.
+    pub(crate) can_nest: bool,
+    /// The title of the subtask being added.
+    pub(crate) part: NewSubtask,
     /// What of the activity is listed.
     pub(crate) shown: Shown,
     pub(crate) properties_hidden: bool,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 impl EventEmitter<Write> for IssuePage {}
@@ -36,6 +40,12 @@ pub(crate) enum Shown {
     Comments,
     History,
     All,
+}
+
+/// The field a subtask is typed in, and whether it shows.
+pub(crate) struct NewSubtask {
+    pub(crate) title: Entity<InputState>,
+    pub(crate) open: bool,
 }
 
 /// What the page asks of the window that is not a write.
@@ -51,11 +61,18 @@ impl IssuePage {
         let title = line("Title", window, cx);
         let description = area("Describe it, in Markdown", window, cx);
         let comment = composer("Add a comment…", window, cx);
+        let part = cx.new(|cx| InputState::new(window, cx).placeholder("Subtask title"));
+        let added = cx.subscribe_in(&part, window, |this, _, event, window, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                this.add_part(window, cx);
+            }
+        });
         let subscriptions = [
             title.on_commit(window, cx, |this, _, cx| this.save(cx)),
             description.on_commit(window, cx, |this, _, cx| {
                 this.finish_description(cx);
             }),
+            added,
         ];
         Self {
             issue: None,
@@ -67,6 +84,11 @@ impl IssuePage {
             description,
             comment,
             editing: false,
+            can_nest: false,
+            part: NewSubtask {
+                title: part,
+                open: false,
+            },
             shown: Shown::default(),
             properties_hidden: false,
             _subscriptions: subscriptions,
@@ -95,8 +117,10 @@ impl IssuePage {
             self.description.reset(&issue.description, window, cx);
             self.comment.reset("", window, cx);
             self.editing = false;
+            self.part.open = false;
         }
         self.issue = Some(issue);
+        self.can_nest = data.relation_types.iter().any(|kind| kind.nests);
         self.board.clone_from(&data.board);
         self.projects.clone_from(&data.projects);
         self.boards.clone_from(&data.boards);

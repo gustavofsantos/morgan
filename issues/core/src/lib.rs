@@ -14,6 +14,7 @@ mod relations;
 mod rights;
 mod slug;
 mod store;
+mod subtasks;
 mod text;
 mod tokens;
 mod views;

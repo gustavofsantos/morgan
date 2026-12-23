@@ -11,7 +11,7 @@ use morgan_ui::kit::{
 
 use crate::Workspace;
 use crate::priority_picker::priority_picker;
-use crate::project_mark::project_picker;
+use crate::project_mark::{project_name, project_picker};
 use crate::workspace::Screen;
 
 struct NewIssueForm {
@@ -60,6 +60,7 @@ impl NewIssueForm {
             description: self.description.read(cx).value().to_string(),
             priority: self.priority,
             project: Some(self.project.clone()),
+            parent: None,
         };
         window.close_dialog(cx);
         send(&self.workspace, Write::CreateIssue(draft), window, cx);
@@ -79,9 +80,9 @@ impl Render for NewIssueForm {
             workspace.read(cx).data.projects.clone()
         });
         let form = cx.entity();
+        let named = project_name(Some(&self.project), &projects);
         let project = project_picker(
-            chip("new-project-of"),
-            Some(&self.project),
+            chip("new-project-of").label(named),
             &projects,
             move |project, cx| {
                 form.update(cx, |form, cx| {

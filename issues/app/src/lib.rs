@@ -38,6 +38,7 @@ mod settings_render;
 mod shell;
 mod sidebar;
 mod sidebar_projects;
+mod subtasks;
 mod text;
 mod topbar;
 mod workspace;

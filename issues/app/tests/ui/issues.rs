@@ -53,6 +53,10 @@ fn a_comment_is_written_and_an_issue_is_moved(cx: &mut TestAppContext) {
     app.click("card-MOR-1");
     app.click("comment");
     app.input("Looks good.");
+    app.click("add-subtask");
+    app.input("A part of it");
+    app.click("create-subtask");
+    app.click("cancel-subtask");
     app.click("send-comment");
     app.click("activity-history");
     app.click("activity-all");

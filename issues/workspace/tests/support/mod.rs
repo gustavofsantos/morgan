@@ -71,6 +71,7 @@ impl Fixture {
         fixture.write(Write::CreateIssue(IssueDraft {
             title: "First".to_owned(),
             project: Some("web".to_owned()),
+            parent: None,
             ..IssueDraft::default()
         }));
         fixture

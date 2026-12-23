@@ -9,7 +9,9 @@ use crate::writes::Writing;
 
 impl Writing<'_> {
     pub(crate) fn create_issue(&mut self, draft: &IssueDraft) -> Result<String, CoreError> {
-        let board = self.board_for(draft.board.as_deref())?;
+        let parent = self.parent(draft.parent)?;
+        let named = draft.board.as_deref();
+        let board = self.board_for(named.or(parent.as_ref().map(|(of, _)| of.board.as_str())))?;
         self.writer.on_board(&board.id)?;
         let last = self.tx.issues()?.iter().map(|issue| issue.key.0).max();
         let issue = Issue {
@@ -19,7 +21,12 @@ impl Writing<'_> {
             title: required("the title", &draft.title, TITLE_MAX)?,
             description: optional("the description", &draft.description, BODY_MAX)?,
             priority: draft.priority,
-            project: self.project(draft.project.as_deref())?,
+            project: self.project(
+                draft
+                    .project
+                    .as_deref()
+                    .or_else(|| parent.as_ref().and_then(|(of, _)| of.project.as_deref())),
+            )?,
             author: self.writer.actor(),
             created_at: self.now,
             moved_at: self.now,
@@ -27,6 +34,9 @@ impl Writing<'_> {
         self.tx.put_issue(&issue)?;
         let column = column_name(&board, &issue.column);
         self.record(issue.key, format!("created in {column}"))?;
+        if let Some((of, kind)) = parent {
+            self.nest(&kind, issue.key, of.key)?;
+        }
         Ok(format!(
             "{} is in {} > {}",
             issue.key, board.id, issue.column

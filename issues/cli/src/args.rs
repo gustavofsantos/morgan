@@ -66,6 +66,9 @@ pub enum IssueCommand {
         /// Needed when there is more than one board.
         #[arg(long)]
         board: Option<String>,
+        /// The issue this one is a subtask of.
+        #[arg(long)]
+        parent: Option<IssueKey>,
         /// A project's id, from `mi project list`.
         #[arg(long)]
         project: Option<String>,

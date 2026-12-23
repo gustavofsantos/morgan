@@ -10,6 +10,9 @@ pub struct RelationType {
     /// The word for the other side. The same as `id` when both sides read alike.
     pub inverse_id: String,
     pub inverse: String,
+    /// Whether the side that reads `name` is a subtask of the other.
+    #[serde(default)]
+    pub nests: bool,
 }
 
 /// One tie between two issues, kept once: `source` is the side that reads `name`.
@@ -31,4 +34,7 @@ pub struct RelationView {
     pub column: String,
     /// The column's sign.
     pub mark: ColumnMark,
+    /// Whether the other issue is a subtask of this one.
+    #[serde(default)]
+    pub child: bool,
 }

@@ -63,10 +63,20 @@ pub(crate) fn color_buttons(
     div().h_flex().gap_1().children(buttons)
 }
 
+/// The words for the project an issue is about.
+pub(crate) fn project_name(current: Option<&str>, projects: &[ProjectSummary]) -> SharedString {
+    projects
+        .iter()
+        .find(|project| Some(project.id.as_str()) == current)
+        .map_or_else(
+            || "No project".into(),
+            |project| project.name.clone().into(),
+        )
+}
+
 /// Takes the button that says which project an issue is about. Picking `""` takes it out of any.
 pub(crate) fn project_picker<P: Fn(String, &mut App) + Clone + 'static>(
     button: Button,
-    current: Option<&str>,
     projects: &[ProjectSummary],
     pick: P,
 ) -> impl IntoElement + use<P> {
@@ -78,11 +88,7 @@ pub(crate) fn project_picker<P: Fn(String, &mut App) + Clone + 'static>(
                     .map(|project| (project.id.clone(), project.name.clone().into())),
             )
             .collect();
-    let label = choices
-        .iter()
-        .find(|(id, _)| id == current.unwrap_or_default())
-        .map_or_else(SharedString::default, |(_, name)| name.clone());
-    button.label(label).dropdown_menu(move |menu, _, _| {
+    button.dropdown_menu(move |menu, _, _| {
         choices.iter().fold(menu, |menu, (id, name)| {
             let (id, pick) = (id.clone(), pick.clone());
             let item = PopupMenuItem::new(name.clone());

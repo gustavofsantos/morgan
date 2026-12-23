@@ -28,6 +28,10 @@ CREATE TABLE projects (id TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE settings (id INTEGER PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE workspaces (name TEXT PRIMARY KEY, data TEXT NOT NULL);
 ",
+    // The type that came with the tracker is the one that makes subtasks.
+    "
+UPDATE relation_types SET data = json_set(data, '$.nests', json('true')) WHERE id = 'subtask-of';
+",
 ];
 
 /// Brings the database to the newest version and says whether it was empty until now. A database from

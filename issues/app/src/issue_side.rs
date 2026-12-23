@@ -12,7 +12,7 @@ use crate::cards::priority_icon;
 use crate::column_mark::mark_icon;
 use crate::issue::IssuePage;
 use crate::priority_picker::priority_picker;
-use crate::project_mark::{mark, project_picker};
+use crate::project_mark::{mark, project_name, project_picker};
 
 impl IssuePage {
     pub(crate) fn render_side(
@@ -23,6 +23,7 @@ impl IssuePage {
         let key = issue.key;
         let page = cx.entity();
         let priority = quiet("priority").icon(priority_icon(issue.priority, cx));
+        let priority = priority.child(div().flex_1());
         let priority = priority_picker(priority, issue.priority, move |priority, cx| {
             let patch = IssuePatch {
                 priority: Some(priority),
@@ -34,14 +35,15 @@ impl IssuePage {
             .projects
             .iter()
             .find(|project| Some(&project.id) == issue.project.as_ref());
+        let name = project_name(issue.project.as_deref(), &self.projects);
         let project = quiet("project");
         let project = match of {
             Some(of) => project.child(mark(of.color)),
             None => project,
         };
+        let project = project.child(name).child(div().flex_1());
         let page = cx.entity();
-        let current = issue.project.as_deref();
-        let project = project_picker(project, current, &self.projects, move |project, cx| {
+        let project = project_picker(project, &self.projects, move |project, cx| {
             let patch = IssuePatch {
                 project: Some(project),
                 ..IssuePatch::default()
@@ -86,7 +88,10 @@ impl IssuePage {
         let current = columns.iter().find(|(id, ..)| *id == issue.column);
         let button = quiet("column");
         let button = match current {
-            Some((_, name, mark)) => button.icon(mark_icon(*mark)).label(name.clone()),
+            Some((_, name, mark)) => button
+                .icon(mark_icon(*mark))
+                .label(name.clone())
+                .child(div().flex_1()),
             None => button,
         };
         let (key, page) = (issue.key, cx.entity());
@@ -107,7 +112,8 @@ impl IssuePage {
     }
 }
 
-/// A row of the side panel: it shows a value, and opens on a click.
+/// A row of the side panel: it shows a value, and opens on a click. A button centres what it
+/// holds, so each ends with a space that takes what is left and pushes the value to the left.
 fn quiet(id: &'static str) -> Button {
-    Button::new(id).ghost().w_full().justify_start()
+    Button::new(id).ghost().w_full()
 }

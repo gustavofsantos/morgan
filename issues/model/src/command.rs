@@ -81,6 +81,9 @@ pub enum Write {
         name: String,
         /// How the other side reads; empty when both read alike.
         inverse: String,
+        /// The side that reads `name` is a subtask of the other.
+        #[serde(default)]
+        nests: bool,
     },
     /// The relations of the type go with it.
     RemoveRelationType(String),
@@ -142,6 +145,9 @@ pub struct IssueDraft {
     pub description: String,
     pub priority: Priority,
     pub project: Option<String>,
+    /// The issue this one is a subtask of: it starts on that board and in that project.
+    #[serde(default)]
+    pub parent: Option<IssueKey>,
 }
 
 /// What someone says on an issue.

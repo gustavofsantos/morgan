@@ -38,6 +38,7 @@ fn issue_command(issue: IssueCommand) -> Command {
         IssueCommand::Create {
             right,
             board,
+            parent,
             project,
             title,
             description,
@@ -50,6 +51,7 @@ fn issue_command(issue: IssueCommand) -> Command {
                 description,
                 priority,
                 project,
+                parent,
             }),
         ),
         IssueCommand::Comment {

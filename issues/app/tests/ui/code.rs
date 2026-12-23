@@ -95,6 +95,7 @@ fn a_workspace_is_made_from_an_issue_and_run_from_the_project(cx: &mut TestAppCo
         board: Some("tasks".to_owned()),
         title: "Ship it".to_owned(),
         project: Some("web".to_owned()),
+        parent: None,
         ..IssueDraft::default()
     }));
     let mut app = App::open(&memory, cx);
