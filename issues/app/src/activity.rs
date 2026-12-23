@@ -114,6 +114,8 @@ fn heading(
 fn composer(page: &IssuePage, cx: &mut Context<IssuePage>) -> impl IntoElement + use<> {
     let send = Button::new("send-comment")
         .small()
+        .mr_1()
+        .mb_1p5()
         .label("Send")
         .on_click(cx.listener(|this, _, window, cx| this.send_comment(window, cx)));
     let typed = div()
