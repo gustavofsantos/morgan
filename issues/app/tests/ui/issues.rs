@@ -1,6 +1,7 @@
 //! Filing an issue, reading it, saying something and moving it.
 
-use gpui_kit::TestAppContext;
+use gpui_kit::test::TestQueryExt;
+use gpui_kit::{TestAppContext, px, size};
 use morgan_issues_model::{Actor, Auth, Command, NewComment, Priority, Reply, Target, Write};
 
 use crate::support::{App, tracker};
@@ -207,4 +208,17 @@ fn a_column_is_folded_by_its_title_and_opened_by_its_strip(cx: &mut TestAppConte
     assert!(!app.shows("card-MOR-1"));
     app.click("open-column-backlog");
     assert!(app.shows("card-MOR-1"));
+}
+
+#[gpui_kit::test]
+fn a_folded_last_column_stays_inside_a_narrow_window(cx: &mut TestAppContext) {
+    let memory = tracker();
+    let mut app = App::open(&memory, cx);
+    app.cx.simulate_resize(size(px(900.), px(700.)));
+    app.settle();
+
+    let strip = app
+        .cx
+        .update(|window, _| window.find_by_label("Expand Done").bounds());
+    assert!(strip.right() <= px(900.), "cut off at {:?}", strip.right());
 }

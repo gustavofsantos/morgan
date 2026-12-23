@@ -5,7 +5,7 @@ use morgan_ui::kit::component::button::Button;
 use morgan_ui::kit::component::{ActiveTheme, IconName, StyledExt};
 use morgan_ui::kit::{
     Context, InteractiveElement, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled, TestSupportExt, div, rems,
+    StatefulInteractiveElement, Styled, TestSupportExt, div, prelude::FluentBuilder, rems,
 };
 
 use crate::cards::{DraggedCard, board_card, preview};
@@ -24,7 +24,12 @@ impl Workspace {
             .as_ref()
             .map(|board| board.new_issues_start_in.clone());
         let columns = self.shown_columns();
-        let columns: Vec<_> = columns
+        // The folded columns at the end keep their place in sight, however far the others scroll.
+        let pinned = columns
+            .iter()
+            .rposition(|column| !self.folded(column))
+            .map_or(0, |at| at + 1);
+        let mut scrolling: Vec<_> = columns
             .iter()
             .map(|column| {
                 if self.folded(column) {
@@ -35,16 +40,33 @@ impl Workspace {
                 render_column(column, starts_here, cx).into_any_element()
             })
             .collect();
-        div()
+        let ending = scrolling.split_off(pinned.min(scrolling.len()));
+        let ending = (!ending.is_empty()).then(|| {
+            div()
+                .h_flex()
+                .flex_none()
+                .items_stretch()
+                .gap_3()
+                .p_3()
+                .children(ending)
+        });
+        let scroll = div()
             .id("board")
+            .h_flex()
+            .items_stretch()
+            .min_w_0()
+            .gap_3()
+            .p_3()
+            .when(ending.is_some(), Styled::pr_0)
+            .overflow_x_scroll()
+            .children(scrolling);
+        div()
             .h_flex()
             .items_stretch()
             .flex_1()
             .min_h_0()
-            .gap_3()
-            .p_3()
-            .overflow_x_scroll()
-            .children(columns)
+            .child(scroll)
+            .children(ending)
     }
 }
 
