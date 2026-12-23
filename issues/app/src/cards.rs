@@ -2,10 +2,10 @@
 
 use morgan_issues_model::{Card, IssueKey, Priority, ProjectSummary};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
-use morgan_ui::kit::component::{ActiveTheme, Icon, Sizable, StyledExt};
+use morgan_ui::kit::component::{ActiveTheme, Icon, StyledExt};
 use morgan_ui::kit::{
-    AppContext, Context, Div, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px,
-    rems,
+    AppContext, Context, Div, IntoElement, ParentElement, Render, SharedString, Styled, Window,
+    div, px, rems,
 };
 use morgan_ui::{icon, layout::muted};
 
@@ -43,12 +43,13 @@ pub(crate) fn priority_sign(priority: Priority, cx: &morgan_ui::kit::App) -> Div
         let full = icon("cell-signal-full").size_4().text_color(faint);
         div().absolute().top_0().left_0().child(full)
     });
-    div()
-        .relative()
-        .size_4()
-        .flex_none()
-        .children(track)
-        .child(div().absolute().top_0().left_0().child(priority_icon(priority, cx)))
+    div().relative().size_4().flex_none().children(track).child(
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .child(priority_icon(priority, cx)),
+    )
 }
 
 /// What travels with the pointer while a card is dragged.

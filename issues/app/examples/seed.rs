@@ -19,10 +19,11 @@ struct Seeder(Client);
 
 impl Seeder {
     fn send(&mut self, command: Command) -> Outcome<Reply> {
-        match self.0.send(command)? {
-            Reply::Failed(failure) => Err(failure.message.into()),
-            reply => Ok(reply),
+        let reply = self.0.send(command)?;
+        if let Reply::Failed(failure) = reply {
+            return Err(failure.message.into());
         }
+        Ok(reply)
     }
 
     fn own(&mut self, write: Write) -> Outcome<Reply> {
@@ -108,10 +109,7 @@ impl Seeder {
             (issues::REPORT, Vec::new()),
             (
                 issues::QUESTION,
-                vec![
-                    "Keep old addresses working".into(),
-                    "Let them break".into(),
-                ],
+                vec!["Keep old addresses working".into(), "Let them break".into()],
             ),
         ] {
             let write = Write::Comment {
