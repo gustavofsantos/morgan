@@ -15,6 +15,7 @@ use morgan_ui::layout::muted;
 use crate::activity::render_activity;
 use crate::board_picker::board_picker;
 use crate::issue::IssuePage;
+use crate::issue_workspaces::issue_workspaces;
 use crate::priority_picker::priority_picker;
 use crate::project_mark::project_picker;
 use crate::relations_section::render_relations;
@@ -39,6 +40,7 @@ impl Render for IssuePage {
             )
             .child(self.render_description(&issue, cx))
             .child(render_relations(&issue, cx))
+            .children(issue_workspaces(self, &issue, cx))
             .child(render_activity(self, &issue, cx));
         div()
             .h_flex()

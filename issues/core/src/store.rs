@@ -2,6 +2,7 @@
 
 use morgan_issues_model::{
     Board, Comment, CommentId, HistoryEntry, Issue, IssueKey, Project, Relation, RelationType,
+    Settings, Workspace,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -42,5 +43,11 @@ pub trait Tx {
     fn projects(&self) -> Result<Vec<Project>, StoreError>;
     fn put_project(&mut self, project: &Project) -> Result<(), StoreError>;
     fn remove_project(&mut self, id: &str) -> Result<(), StoreError>;
+    fn settings(&self) -> Result<Option<Settings>, StoreError>;
+    fn put_settings(&mut self, settings: &Settings) -> Result<(), StoreError>;
+    /// In the order they were made.
+    fn workspaces(&self) -> Result<Vec<Workspace>, StoreError>;
+    fn put_workspace(&mut self, workspace: &Workspace) -> Result<(), StoreError>;
+    fn remove_workspace(&mut self, name: &str) -> Result<(), StoreError>;
     fn commit(self: Box<Self>) -> Result<(), StoreError>;
 }

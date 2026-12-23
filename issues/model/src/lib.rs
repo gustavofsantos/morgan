@@ -10,7 +10,10 @@ mod priority;
 mod project;
 mod relation;
 mod reply;
+mod repository;
+mod settings;
 mod token;
+mod workspace;
 
 pub use actor::Actor;
 pub use board::{Board, Column};
@@ -27,7 +30,10 @@ pub use reply::{
     BoardSummary, BoardView, Card, ColumnView, ErrorCode, Failure, HistoryEntry, IssueView,
     ProjectSummary, Reply,
 };
+pub use repository::{ProjectSetup, Repo};
+pub use settings::Settings;
 pub use token::Grant;
+pub use workspace::{Workspace, WorkspaceOp, WorkspaceReport, Worktree};
 
 /// Raised whenever a command or a reply changes shape. A newer client replaces an older daemon.
-pub const PROTOCOL_VERSION: u32 = 8;
+pub const PROTOCOL_VERSION: u32 = 9;

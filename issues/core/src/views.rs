@@ -22,6 +22,8 @@ impl Core {
             Read::Search(text) => search(tx, &text, &self.leases).map(Reply::Issues),
             Read::RelationTypes => Ok(Reply::RelationTypes(tx.relation_types()?)),
             Read::Projects => projects(tx).map(Reply::Projects),
+            Read::Settings => Ok(Reply::Settings(tx.settings()?.unwrap_or_default())),
+            Read::Workspaces => Ok(Reply::Workspaces(tx.workspaces()?)),
         }
     }
 }
@@ -52,6 +54,7 @@ fn projects(tx: &dyn Tx) -> Result<Vec<ProjectSummary>, CoreError> {
             id: project.id,
             name: project.name,
             color: project.color,
+            setup: project.setup,
         })
         .collect())
 }

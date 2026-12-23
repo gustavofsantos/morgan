@@ -21,6 +21,8 @@ gpui-kit = { workspace = true }
 # The tests run the real rules over a database in memory, in place of the daemon.
 morgan-issues-core = { workspace = true }
 morgan-issues-store = { workspace = true }
+morgan-issues-workspace = { workspace = true }
+tempfile = { workspace = true }
 morgan-ui = { workspace = true, features = ["test-support"] }
 
 [features]

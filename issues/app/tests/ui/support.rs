@@ -10,12 +10,17 @@ use morgan_issues_model::{
     Auth, BoardPatch, BoardView, Command, IssueDraft, IssueKey, IssueView, Read, Reply, Write,
 };
 use morgan_issues_store::SqliteStore;
+use morgan_issues_workspace::Workspaces;
 
 /// The daemon's place, taken by the rules in this process.
 pub(crate) struct Memory(Mutex<Core>);
 
 impl Backend for Memory {
     fn send(&self, command: Command) -> Result<Reply, String> {
+        // The daemon carries workspaces out itself.
+        if let Command::Workspace(auth, op) = &command {
+            return Ok(Workspaces::default().run(&self.0, auth, op));
+        }
         Ok(self.0.lock().unwrap().run(command))
     }
 }

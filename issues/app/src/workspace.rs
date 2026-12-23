@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
-use morgan_issues_model::{IssueKey, Write};
+use morgan_issues_model::{IssueKey, WorkspaceOp, Write};
 use morgan_ui::kit::{App, AppContext, Context, Entity, FocusHandle, Subscription, Task, Window};
 
 use crate::Backend;
@@ -12,6 +12,7 @@ use crate::data::{Data, fetch};
 use crate::filter::Filter;
 use crate::history::History;
 use crate::issue::{IssuePage, PageRequest};
+use crate::preferences::Preferences;
 use crate::project_page::ProjectPage;
 use crate::relation_dialog::add_relation;
 use crate::settings::SettingsPage;
@@ -36,6 +37,8 @@ pub(crate) enum Screen {
     Settings,
     /// The settings of the selected project.
     Project,
+    /// The settings of the app.
+    Preferences,
 }
 
 pub struct Workspace {
@@ -53,13 +56,14 @@ pub struct Workspace {
     pub(crate) settings_page: Entity<SettingsPage>,
     pub(crate) project_page: Entity<ProjectPage>,
     pub(crate) selected_project: Option<String>,
+    pub(crate) preferences: Entity<Preferences>,
     pub(crate) filter: Filter,
     pub(crate) history: History,
     pub(crate) sidebar_hidden: bool,
     pub(crate) focus: FocusHandle,
     /// Grows with every read asked, so a late answer is dropped.
     asked: u64,
-    _subscriptions: [Subscription; 4],
+    _subscriptions: [Subscription; 7],
     _poll: Task<()>,
 }
 
@@ -68,7 +72,29 @@ impl Workspace {
         let issue_page = cx.new(|cx| IssuePage::new(window, cx));
         let settings_page = cx.new(|cx| SettingsPage::new(window, cx));
         let project_page = cx.new(|cx| ProjectPage::new(window, cx));
+        let preferences = cx.new(|cx| Preferences::new(window, cx));
         let subscriptions = [
+            cx.subscribe_in(
+                &preferences,
+                window,
+                |this, _, write: &Write, window, cx| {
+                    this.write(write.clone(), window, cx);
+                },
+            ),
+            cx.subscribe_in(
+                &project_page,
+                window,
+                |this, _, op: &WorkspaceOp, window, cx| {
+                    this.operate(op.clone(), window, cx);
+                },
+            ),
+            cx.subscribe_in(
+                &issue_page,
+                window,
+                |this, _, op: &WorkspaceOp, window, cx| {
+                    this.operate(op.clone(), window, cx);
+                },
+            ),
             cx.subscribe_in(
                 &project_page,
                 window,
@@ -112,6 +138,7 @@ impl Workspace {
             settings_page,
             project_page,
             selected_project: None,
+            preferences,
             filter: Filter::default(),
             history: History::default(),
             sidebar_hidden: false,
@@ -157,69 +184,5 @@ impl Workspace {
             }));
         })
         .detach();
-    }
-
-    fn apply(&mut self, read: Result<Data, String>, window: &mut Window, cx: &mut Context<Self>) {
-        let data = match read {
-            Ok(data) => data,
-            Err(message) => {
-                self.offline = Some(message);
-                cx.notify();
-                return;
-            }
-        };
-        if self.offline.take().is_none() && data == self.data {
-            return;
-        }
-        self.data = data;
-        if self.open_new_board(window, cx) {
-            return;
-        }
-        self.selected_board = self.data.board.as_ref().map(|board| board.id.clone());
-        if self.data.issue.is_some() {
-            let data = &self.data;
-            self.issue_page
-                .update(cx, |page, cx| page.load(data, window, cx));
-        } else if matches!(self.screen, Screen::Issue(_)) {
-            self.screen = Screen::Board;
-        }
-        if self.screen == Screen::Project {
-            self.load_project(window, cx);
-        }
-        if let Some(board) = self.data.board.clone() {
-            let boards = self.data.boards.clone();
-            self.settings_page
-                .update(cx, |page, cx| page.load(board, boards, window, cx));
-        } else if self.screen != Screen::Project {
-            self.screen = Screen::Board;
-        }
-        cx.notify();
-    }
-
-    /// Shows the selected project, or the board when it is gone.
-    pub(crate) fn load_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let selected = self.selected_project.as_ref();
-        let found = self.data.projects.iter().find(|p| Some(&p.id) == selected);
-        let Some(project) = found.cloned() else {
-            self.screen = Screen::Board;
-            return;
-        };
-        self.project_page
-            .update(cx, |page, cx| page.load(project, window, cx));
-    }
-
-    /// Turns to the board just created, once a read shows it.
-    fn open_new_board(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(before) = &self.opening_new else {
-            return false;
-        };
-        let new = self.data.boards.iter().find(|b| !before.contains(&b.id));
-        let Some(id) = new.map(|board| board.id.clone()) else {
-            return false;
-        };
-        self.opening_new = None;
-        self.selected_board = Some(id);
-        self.refresh(window, cx);
-        true
     }
 }

@@ -11,4 +11,5 @@ A command goes `mi` or app -> `client` -> `daemon` -> `core` -> `store`, and a r
 - An issue is not a note. There is no assignee and no agent configuration.
 - One daemon owns the SQLite file; the app and the CLI are its clients. Data is in
   `MORGAN_ISSUES_HOME`, by default apart from Morgan 0.3.x.
+- `workspace` runs git and the owner's scripts, outside `core`: rules and records stay in `core`.
 - To add a command: `model` (type), `core` (rule and test), `cli` (argument, `--help`, rendering).

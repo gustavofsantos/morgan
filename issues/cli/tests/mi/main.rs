@@ -4,3 +4,4 @@
 mod agent;
 mod support;
 mod wait;
+mod workspace;

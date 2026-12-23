@@ -1,0 +1,93 @@
+//! One workspace operation from start to end.
+
+use std::sync::{Mutex, PoisonError};
+
+use morgan_issues_core::{Core, Job};
+use morgan_issues_model::{Auth, ErrorCode, Failure, Reply, WorkspaceOp, WorkspaceReport};
+
+use crate::create::create;
+use crate::remove::remove;
+use crate::scripts;
+use crate::state::changes;
+
+/// Runs operations one at a time, so two never fight over a clone or a name.
+#[derive(Default)]
+pub struct Workspaces(Mutex<()>);
+
+impl Workspaces {
+    /// Carries out `op`. A refusal is a reply too.
+    pub fn run(&self, core: &Mutex<Core>, auth: &Auth, op: &WorkspaceOp) -> Reply {
+        // Looking waits for nobody.
+        let _one_at_a_time = (!matches!(op, WorkspaceOp::Show(_)))
+            .then(|| self.0.lock().unwrap_or_else(PoisonError::into_inner));
+        match perform(core, auth, op) {
+            Ok(report) => Reply::Workspace(Box::new(report)),
+            Err(failure) => Reply::Failed(failure),
+        }
+    }
+}
+
+fn perform(core: &Mutex<Core>, auth: &Auth, op: &WorkspaceOp) -> Result<WorkspaceReport, Failure> {
+    let locked = || core.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut job = locked().workspace_job(auth, op)?;
+    let name = job.workspace.name.clone();
+    let message = match op {
+        WorkspaceOp::Create { .. } => {
+            // A failed setup command leaves the folder, which then has to be on record.
+            let made = create(&job);
+            if made.is_ok() || crate::paths::expand(&job.workspace.path).exists() {
+                locked().save_workspace(&job, "created")?;
+            }
+            made.map_err(refused)?;
+            format!("Created {name} at {}", job.workspace.path)
+        }
+        WorkspaceOp::Start(_) => {
+            step(core, &mut job, true)?;
+            format!("Started {name}")
+        }
+        WorkspaceOp::Stop(_) => {
+            step(core, &mut job, false)?;
+            format!("Stopped {name}")
+        }
+        WorkspaceOp::Remove(_) => {
+            let left = remove(&job).map_err(refused)?;
+            locked().forget_workspace(&job)?;
+            left.map_or_else(
+                || format!("Removed {name}"),
+                |left| format!("Removed {name}; {left}"),
+            )
+        }
+        WorkspaceOp::Show(_) => name,
+    };
+    let changes = if matches!(op, WorkspaceOp::Show(_)) {
+        changes(&job.workspace)
+    } else {
+        Vec::new()
+    };
+    Ok(WorkspaceReport {
+        message,
+        workspace: job.workspace,
+        changes,
+    })
+}
+
+/// Starts or stops the environment and records which it is now.
+fn step(core: &Mutex<Core>, job: &mut Job, start: bool) -> Result<(), Failure> {
+    let (step, command, done) = if start {
+        ("up", &job.setup.up, "started")
+    } else {
+        ("down", &job.setup.down, "stopped")
+    };
+    scripts::run(&job.workspace, step, command).map_err(refused)?;
+    job.workspace.running = start;
+    core.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .save_workspace(job, done)
+}
+
+fn refused(message: String) -> Failure {
+    Failure {
+        code: ErrorCode::Invalid,
+        message,
+    }
+}

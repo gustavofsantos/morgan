@@ -30,6 +30,8 @@ The first build takes a few minutes. The window has:
 - Move an issue to another board, read a column's rules, and copy an issue's link for an agent.
 - Filter by column, priority and project, and search (Cmd+K, Ctrl+K on Linux).
 - Board settings, in the "⋯" menu: columns, their rules, and removing what you do not want.
+- A project's repositories and workspaces: a folder with a checkout of each, made for an issue or by
+  name, started and stopped with your own commands. Where code is kept is in Settings.
 - Back and forward, and a sidebar and an issue's properties you can put away.
 
 ## Install
@@ -69,6 +71,15 @@ An agent that asked something waits for your reply, which needs no token:
 ```sh
 mi issue comment MOR-1 "Keep old addresses?" --answer "Keep" --token <token>   # ✓ Comment c14 added
 mi issue wait MOR-1 --after c14 --timeout 10m   # your click or comment; exits 2 if none came
+```
+
+An agent gets a folder to work in, with a branch of each repository of the issue's project:
+
+```sh
+mi workspace new --issue MOR-1 --token <token>   # prints the folder and the branches
+mi workspace up mor-1 --token <token>            # the project's own start command
+mi workspace show mor-1                          # what is not committed or pushed yet
+mi workspace remove mor-1 --token <token>        # refused while anything would be lost
 ```
 
 The daemon starts by itself. Data lives in `~/.local/share/morgan-issues` on Linux and

@@ -1,7 +1,8 @@
 //! The state of one issue's page: what is being typed, and the writes it asks for.
 
 use morgan_issues_model::{
-    BoardSummary, BoardView, IssueKey, IssuePatch, IssueView, NewComment, ProjectSummary, Write,
+    BoardSummary, BoardView, IssueKey, IssuePatch, IssueView, NewComment, ProjectSummary,
+    Workspace as Checkout, WorkspaceOp, Write,
 };
 use morgan_ui::field::{Field, area, line};
 use morgan_ui::kit::component::input::{InputState, TextareaState};
@@ -14,6 +15,8 @@ pub(crate) struct IssuePage {
     pub(crate) board: Option<BoardView>,
     pub(crate) projects: Vec<ProjectSummary>,
     pub(crate) boards: Vec<BoardSummary>,
+    /// Those of the open issue.
+    pub(crate) workspaces: Vec<Checkout>,
     pub(crate) title: Field<InputState>,
     pub(crate) description: Field<TextareaState>,
     pub(crate) comment: Field<TextareaState>,
@@ -23,6 +26,7 @@ pub(crate) struct IssuePage {
 }
 
 impl EventEmitter<Write> for IssuePage {}
+impl EventEmitter<WorkspaceOp> for IssuePage {}
 
 /// What the page asks of the window that is not a write.
 pub(crate) enum PageRequest {
@@ -48,6 +52,7 @@ impl IssuePage {
             board: None,
             projects: Vec::new(),
             boards: Vec::new(),
+            workspaces: Vec::new(),
             title,
             description,
             comment,
@@ -84,6 +89,12 @@ impl IssuePage {
         self.board.clone_from(&data.board);
         self.projects.clone_from(&data.projects);
         self.boards.clone_from(&data.boards);
+        self.workspaces = data
+            .workspaces
+            .iter()
+            .filter(|checkout| checkout.issue == self.key())
+            .cloned()
+            .collect();
         cx.notify();
     }
 

@@ -1,11 +1,13 @@
 //! The Morgan Issues interface. It never sees the rules or the database, only a [`Backend`].
 
 mod activity;
+mod applying;
 mod backend;
 mod board;
 mod board_picker;
 mod cards;
 mod chrome;
+mod code_fields;
 mod column_editor;
 mod column_rules;
 mod data;
@@ -15,9 +17,13 @@ mod filter_bar;
 mod history;
 mod issue;
 mod issue_render;
+mod issue_workspaces;
 mod list;
 mod more_menu;
+mod operate;
+mod preferences;
 mod priority_picker;
+mod project_code;
 mod project_dialog;
 mod project_mark;
 mod project_page;
@@ -33,6 +39,7 @@ mod sidebar_projects;
 mod text;
 mod topbar;
 mod workspace;
+mod workspace_rows;
 mod writing;
 
 pub use backend::{Backend, DaemonBackend};

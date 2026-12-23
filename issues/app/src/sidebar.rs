@@ -27,7 +27,7 @@ impl Workspace {
             let row = Button::new(SharedString::from(format!("board-{id}")))
                 .ghost()
                 .selected(
-                    self.screen != Screen::Project
+                    !matches!(self.screen, Screen::Project | Screen::Preferences)
                         && self.selected_board.as_ref() == Some(&board.id),
                 )
                 .w_full()
@@ -76,6 +76,25 @@ impl Workspace {
             .border_color(cx.theme().sidebar_border)
             .child(self.render_sidebar_top(cx))
             .child(body)
+            .child(div().px_2().pb_2().child(self.app_settings_row(cx)))
+    }
+
+    fn app_settings_row(&self, cx: &mut Context<Self>) -> Button {
+        let content = div()
+            .h_flex()
+            .w_full()
+            .gap_2()
+            .items_center()
+            .child(icon("settings"))
+            .child("Settings");
+        Button::new("app-settings")
+            .ghost()
+            .selected(self.screen == Screen::Preferences)
+            .w_full()
+            .child(content)
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.open(Screen::Preferences, window, cx);
+            }))
     }
 
     /// The row beside the traffic lights.

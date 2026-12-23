@@ -1,5 +1,6 @@
 //! Replies as text: short, in reading order, `key: value` where an agent may need to copy a value.
 
+use crate::render_workspace::{report, settings, workspace};
 use morgan_issues_model::{
     BoardSummary, BoardView, Card, ColumnView, Grant, HistoryEntry, IssueView, Priority,
     RelationType, Reply,
@@ -20,8 +21,20 @@ pub(crate) fn render(reply: &Reply) -> String {
         Reply::Projects(projects) if projects.is_empty() => vec!["no projects".to_owned()],
         Reply::Projects(projects) => projects
             .iter()
-            .map(|project| format!("{} ({})", project.id, project.name))
+            .map(|project| {
+                let repos: Vec<&str> = project.setup.repos.iter().map(|r| r.url.as_str()).collect();
+                let repos = if repos.is_empty() {
+                    String::new()
+                } else {
+                    format!(" repos: {}", repos.join(", "))
+                };
+                format!("{} ({}){repos}", project.id, project.name)
+            })
             .collect(),
+        Reply::Workspaces(all) if all.is_empty() => vec!["no workspaces".to_owned()],
+        Reply::Workspaces(all) => all.iter().flat_map(workspace).collect(),
+        Reply::Workspace(done) => report(done),
+        Reply::Settings(kept) => settings(kept),
         Reply::Done(message) => vec![format!("✓ {message}")],
         Reply::Failed(failure) => vec![format!("✗ {}", failure.message)],
     };

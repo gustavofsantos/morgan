@@ -4,6 +4,7 @@
 mod boards;
 mod columns;
 mod comments;
+mod configure;
 mod core;
 mod error;
 mod issues;
@@ -16,9 +17,11 @@ mod store;
 mod text;
 mod tokens;
 mod views;
+mod workspaces;
 mod writes;
 
 pub use crate::core::{Clock, Core};
 pub use error::CoreError;
 pub use store::{Store, StoreError, Tx};
 pub use tokens::TOKEN_TTL;
+pub use workspaces::Job;

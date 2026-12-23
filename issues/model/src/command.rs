@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{IssueKey, Priority, ProjectColor, Target};
+use crate::{IssueKey, Priority, ProjectColor, ProjectSetup, Settings, Target, WorkspaceOp};
 
 /// One request to the daemon.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -10,6 +10,7 @@ use crate::{IssueKey, Priority, ProjectColor, Target};
 pub enum Command {
     Read(Read),
     Write(Auth, Write),
+    Workspace(Auth, WorkspaceOp),
     RequestToken {
         name: String,
         target: Target,
@@ -30,6 +31,8 @@ pub enum Read {
     Search(String),
     RelationTypes,
     Projects,
+    Settings,
+    Workspaces,
 }
 
 /// With what right a write is made.
@@ -92,6 +95,12 @@ pub enum Write {
     },
     /// Its issues stay, without a project.
     RemoveProject(String),
+    /// Its repositories and scripts, replaced as a whole.
+    ConfigureProject {
+        project: String,
+        setup: ProjectSetup,
+    },
+    SaveSettings(Settings),
     /// Only the owner changes boards and columns.
     CreateBoard {
         name: String,

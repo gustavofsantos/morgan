@@ -25,6 +25,11 @@ impl Writer {
         }
     }
 
+    /// An agent already checked, to sign what was done in its name.
+    pub(crate) fn named(name: &str) -> Self {
+        Self::Agent(Lease::signing(name))
+    }
+
     pub(crate) fn actor(&self) -> Actor {
         match self {
             Self::Owner => Actor::Owner,

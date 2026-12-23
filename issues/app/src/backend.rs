@@ -41,6 +41,12 @@ impl DaemonBackend {
 
 impl Backend for DaemonBackend {
     fn send(&self, command: Command) -> Result<Reply, String> {
+        // A clone or a script takes long: it has a connection of its own, so reading goes on.
+        if matches!(command, Command::Workspace(..)) {
+            let mut client =
+                Client::connect(&self.dir, &self.program).map_err(|e| e.to_string())?;
+            return client.send(command).map_err(|e| e.to_string());
+        }
         let mut slot = self.client.lock().unwrap_or_else(PoisonError::into_inner);
         let mut client = match slot.take() {
             Some(client) => client,

@@ -1,6 +1,6 @@
 //! What issues are about. The owner makes and removes projects; issues only point at them.
 
-use morgan_issues_model::{Project, ProjectColor};
+use morgan_issues_model::{Project, ProjectColor, ProjectSetup};
 
 use crate::slug::slug;
 use crate::text::{NAME_MAX, required};
@@ -33,6 +33,7 @@ impl Writing<'_> {
             id: id.clone(),
             name,
             color,
+            setup: ProjectSetup::default(),
         })?;
         Ok(format!("Created project {id}"))
     }
@@ -57,6 +58,11 @@ impl Writing<'_> {
     pub(crate) fn remove_project(&mut self, id: &str) -> Result<String, CoreError> {
         self.writer.owner_only("removes projects")?;
         existing(self.tx.as_ref(), id)?;
+        if self.tx.workspaces()?.iter().any(|one| one.project == id) {
+            return Err(CoreError::Invalid(
+                "it has workspaces: remove them first".to_owned(),
+            ));
+        }
         for mut issue in self.tx.issues()? {
             if issue.project.as_deref() == Some(id) {
                 issue.project = None;

@@ -9,7 +9,7 @@ pub type Clock = fn() -> u64;
 pub struct Core {
     pub(crate) store: Box<dyn Store>,
     pub(crate) leases: Leases,
-    clock: Clock,
+    pub(crate) clock: Clock,
 }
 
 impl Core {
@@ -29,6 +29,11 @@ impl Core {
         let outcome = match command {
             Command::Read(read) => self.read(read),
             Command::Write(auth, write) => self.write(&auth, write, now),
+            // Git and scripts are not rules: whoever holds the core runs them, through
+            // `workspace_job`.
+            Command::Workspace(..) => Err(CoreError::Invalid(
+                "workspaces are handled by the daemon".to_owned(),
+            )),
             Command::RequestToken { name, target } => self.request_token(&name, target, now),
             Command::ReleaseToken(token) => {
                 self.leases.release(&token);

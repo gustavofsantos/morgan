@@ -8,6 +8,7 @@ use morgan_ipc::{Handled, serve, socket_path};
 use morgan_issues_core::Core;
 use morgan_issues_model::{Command, PROTOCOL_VERSION};
 use morgan_issues_store::SqliteStore;
+use morgan_issues_workspace::Workspaces;
 
 use crate::DaemonError;
 use crate::clock::now;
@@ -42,16 +43,25 @@ pub fn run(dir: &Path, idle: Duration) -> Result<(), DaemonError> {
     }
     let listener = UnixListener::bind(&socket)?;
     let core = Mutex::new(core);
+    let workspaces = Workspaces::default();
     serve(
         &listener,
         PROTOCOL_VERSION,
         idle,
         move |command: Command| {
             let stop = command == Command::Stop;
-            let answer = core
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .run(command);
+            let answer = match command {
+                // Git takes its time: the rules stay free meanwhile.
+                Command::Workspace(auth, op) => workspaces.run(&core, &auth, &op),
+                command @ (Command::Read(_)
+                | Command::Write(..)
+                | Command::RequestToken { .. }
+                | Command::ReleaseToken(_)
+                | Command::Stop) => core
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .run(command),
+            };
             Handled { answer, stop }
         },
     )?;

@@ -1,11 +1,14 @@
 //! From arguments to a command of the model.
 
-use morgan_issues_model::{Auth, Command, IssueDraft, IssuePatch, NewComment, Read, Target, Write};
+use morgan_issues_model::{
+    Auth, Command, IssueDraft, IssuePatch, NewComment, Read, Target, WorkspaceOp, Write,
+};
 
 use crate::args::{
     Area, BoardCommand, DaemonCommand, IssueCommand, ProjectCommand, RelationCommand, Right, Tie,
     TokenCommand,
 };
+use crate::workspace_args::WorkspaceCommand;
 
 /// The command to send, or what to tell someone whose arguments are not enough.
 pub(crate) fn command(area: Area) -> Result<Command, String> {
@@ -14,6 +17,7 @@ pub(crate) fn command(area: Area) -> Result<Command, String> {
         Area::Board(BoardCommand::List) => Command::Read(Read::Boards),
         Area::Board(BoardCommand::Show { board }) => Command::Read(Read::Board(board_id(board))),
         Area::Project(ProjectCommand::List) => Command::Read(Read::Projects),
+        Area::Workspace(workspace) => workspace_command(workspace),
         Area::Relation(RelationCommand::List) => Command::Read(Read::RelationTypes),
         Area::Token(TokenCommand::Request { name, target }) => Command::RequestToken {
             name: name.ok_or("Say who you are: --name \"what you do\"")?,
@@ -100,6 +104,32 @@ fn issue_command(issue: IssueCommand) -> Command {
     }
 }
 
+fn workspace_command(workspace: WorkspaceCommand) -> Command {
+    let (right, op) = match workspace {
+        WorkspaceCommand::List => return Command::Read(Read::Workspaces),
+        WorkspaceCommand::Show { name } => {
+            return Command::Workspace(Auth::Nothing, WorkspaceOp::Show(name));
+        }
+        WorkspaceCommand::New {
+            issue,
+            name,
+            project,
+            right,
+        } => {
+            let op = WorkspaceOp::Create {
+                project,
+                issue: Some(issue),
+                name,
+            };
+            (right, op)
+        }
+        WorkspaceCommand::Up { name, right } => (right, WorkspaceOp::Start(name)),
+        WorkspaceCommand::Down { name, right } => (right, WorkspaceOp::Stop(name)),
+        WorkspaceCommand::Remove { name, right } => (right, WorkspaceOp::Remove(name)),
+    };
+    Command::Workspace(token(right), op)
+}
+
 fn tie_command(tie: Tie, undo: bool) -> Command {
     let Tie {
         key: issue,
@@ -133,6 +163,9 @@ fn board_id(text: String) -> String {
 
 /// `mi` never writes as the owner: without a token the write is refused.
 fn write(right: Right, write: Write) -> Command {
-    let auth = right.token.map_or(Auth::Nothing, Auth::Token);
-    Command::Write(auth, write)
+    Command::Write(token(right), write)
+}
+
+fn token(right: Right) -> Auth {
+    right.token.map_or(Auth::Nothing, Auth::Token)
 }

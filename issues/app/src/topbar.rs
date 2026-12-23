@@ -53,6 +53,7 @@ impl Workspace {
             Screen::Board => (None, board),
             Screen::Issue(key) => (board, Some(key.to_string())),
             Screen::Settings => (board, Some("Settings".to_owned())),
+            Screen::Preferences => (None, Some("Settings".to_owned())),
             Screen::Project => {
                 let selected = self.selected_project.as_ref();
                 let project = self.data.projects.iter().find(|p| Some(&p.id) == selected);

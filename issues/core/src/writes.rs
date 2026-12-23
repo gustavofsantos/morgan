@@ -82,6 +82,10 @@ impl Core {
                 color,
             } => writing.edit_project(&project, name.as_deref(), color)?,
             Write::RemoveProject(id) => writing.remove_project(&id)?,
+            Write::ConfigureProject { project, setup } => {
+                writing.configure_project(&project, &setup)?
+            }
+            Write::SaveSettings(settings) => writing.save_settings(&settings)?,
             Write::CreateBoard { name, patch } => writing.create_board(&name, &patch)?,
             Write::EditBoard { board, patch } => writing.edit_board(&board, &patch)?,
             Write::RemoveBoard { board, move_to } => {

@@ -20,6 +20,17 @@ pub(crate) struct Lease {
 }
 
 impl Lease {
+    /// One that only signs: it holds nothing and is not among the living.
+    pub(crate) fn signing(name: &str) -> Self {
+        Self {
+            token: String::new(),
+            name: name.to_owned(),
+            board: String::new(),
+            holds: BTreeSet::new(),
+            expires_at: 0,
+        }
+    }
+
     pub(crate) fn grant(&self) -> Grant {
         Grant {
             token: self.token.clone(),

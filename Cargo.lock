@@ -4444,7 +4444,9 @@ dependencies = [
  "morgan-issues-core",
  "morgan-issues-model",
  "morgan-issues-store",
+ "morgan-issues-workspace",
  "morgan-ui",
+ "tempfile",
 ]
 
 [[package]]
@@ -4487,6 +4489,7 @@ dependencies = [
  "morgan-issues-core",
  "morgan-issues-model",
  "morgan-issues-store",
+ "morgan-issues-workspace",
  "tempfile",
  "thiserror 2.0.24",
 ]
@@ -4508,6 +4511,16 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "morgan-issues-workspace"
+version = "4.0.0"
+dependencies = [
+ "morgan-issues-core",
+ "morgan-issues-model",
+ "morgan-issues-store",
  "tempfile",
 ]
 

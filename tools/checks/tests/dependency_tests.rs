@@ -16,7 +16,7 @@ const PRODUCTS: [&str; 1] = ["issues"];
 
 /// What each crate may use of the others, tests aside. A new crate or edge is added here on purpose:
 /// this is how the interface stays away from rules and storage. `mi` links the daemon only to run it.
-const EDGES: [(&str, &[&str]); 10] = [
+const EDGES: [(&str, &[&str]); 11] = [
     ("morgan-ipc", &[]),
     ("morgan-ui", &[]),
     ("morgan-checks", &[]),
@@ -27,12 +27,17 @@ const EDGES: [(&str, &[&str]); 10] = [
         &["morgan-issues-core", "morgan-issues-model"],
     ),
     (
+        "morgan-issues-workspace",
+        &["morgan-issues-core", "morgan-issues-model"],
+    ),
+    (
         "morgan-issues-daemon",
         &[
             "morgan-ipc",
             "morgan-issues-core",
             "morgan-issues-model",
             "morgan-issues-store",
+            "morgan-issues-workspace",
         ],
     ),
     (

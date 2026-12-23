@@ -7,6 +7,7 @@ members = [
     "issues/core",
     "issues/store",
     "issues/daemon",
+    "issues/workspace",
     "issues/client",
     "issues/cli",
     "issues/app",
@@ -27,6 +28,7 @@ morgan-issues-core = { path = "issues/core" }
 morgan-issues-store = { path = "issues/store" }
 morgan-issues-daemon = { path = "issues/daemon" }
 morgan-issues-client = { path = "issues/client" }
+morgan-issues-workspace = { path = "issues/workspace" }
 clap = { version = "4", features = ["derive"] }
 getrandom = "0.3"
 rusqlite = { version = "0.41", features = ["bundled"] }

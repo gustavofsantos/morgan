@@ -1,6 +1,7 @@
 use morgan_issues_core::{StoreError, Tx};
 use morgan_issues_model::{
     Board, Comment, CommentId, HistoryEntry, Issue, IssueKey, Project, Relation, RelationType,
+    Settings, Workspace,
 };
 use rusqlite::{Params, Transaction, params};
 use serde::Serialize;
@@ -153,6 +154,34 @@ impl Tx for SqliteTx<'_> {
     fn remove_project(&mut self, id: &str) -> Result<(), StoreError> {
         self.0
             .execute("DELETE FROM projects WHERE id = ?1", [id])
+            .map_err(failed)
+            .map(drop)
+    }
+
+    fn settings(&self) -> Result<Option<Settings>, StoreError> {
+        let found = self.list("SELECT data FROM settings", [])?;
+        Ok(found.into_iter().next())
+    }
+
+    fn put_settings(&mut self, settings: &Settings) -> Result<(), StoreError> {
+        let query = "INSERT INTO settings (id, data) VALUES (?1, ?2)
+                     ON CONFLICT (id) DO UPDATE SET data = excluded.data";
+        self.save(query, 1, settings)
+    }
+
+    fn workspaces(&self) -> Result<Vec<Workspace>, StoreError> {
+        self.list("SELECT data FROM workspaces ORDER BY rowid", [])
+    }
+
+    fn put_workspace(&mut self, workspace: &Workspace) -> Result<(), StoreError> {
+        let query = "INSERT INTO workspaces (name, data) VALUES (?1, ?2)
+                     ON CONFLICT (name) DO UPDATE SET data = excluded.data";
+        self.save(query, &workspace.name, workspace)
+    }
+
+    fn remove_workspace(&mut self, name: &str) -> Result<(), StoreError> {
+        self.0
+            .execute("DELETE FROM workspaces WHERE name = ?1", [name])
             .map_err(failed)
             .map(drop)
     }

@@ -6,6 +6,7 @@
 )]
 
 mod boards;
+mod code;
 mod issues;
 mod projects;
 mod relations;

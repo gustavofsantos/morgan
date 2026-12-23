@@ -17,7 +17,7 @@ impl Workspace {
         let address = match self.screen {
             Screen::Issue(key) => format!("mi://issue/{key}"),
             Screen::Board | Screen::Settings => format!("mi://board/{board}"),
-            Screen::Project => return None,
+            Screen::Project | Screen::Preferences => return None,
         };
         let (screen, layout, view) = (self.screen, self.layout, cx.entity());
         let button = tool("more", "More").icon(icon("ellipsis"));
@@ -26,7 +26,7 @@ impl Workspace {
                 Screen::Board => menu
                     .item(view_as(&view, "View as board", Layout::Board, layout))
                     .item(view_as(&view, "View as list", Layout::List, layout)),
-                Screen::Issue(_) | Screen::Settings | Screen::Project => menu,
+                Screen::Issue(_) | Screen::Settings | Screen::Project | Screen::Preferences => menu,
             };
             settings_and_link(menu, &view, screen, address.clone())
         }))

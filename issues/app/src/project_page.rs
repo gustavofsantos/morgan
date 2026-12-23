@@ -1,6 +1,6 @@
-//! A project's settings: its name, its colour, and removing it.
+//! A project's settings: its name, its colour, its code, and removing it.
 
-use morgan_issues_model::{ProjectSummary, Write};
+use morgan_issues_model::{ProjectSummary, Workspace as Checkout, WorkspaceOp, Write};
 use morgan_ui::field::{Field, line};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::input::{Input, InputState};
@@ -11,16 +11,20 @@ use morgan_ui::kit::{
 };
 use morgan_ui::layout::{field_row, muted};
 
+use crate::code_fields::CodeFields;
 use crate::project_mark::color_buttons;
 
 pub(crate) struct ProjectPage {
-    project: Option<ProjectSummary>,
+    pub(crate) project: Option<ProjectSummary>,
+    pub(crate) code: CodeFields,
+    pub(crate) workspaces: Vec<Checkout>,
     name: Field<InputState>,
     removing: bool,
     _subscription: Subscription,
 }
 
 impl EventEmitter<Write> for ProjectPage {}
+impl EventEmitter<WorkspaceOp> for ProjectPage {}
 
 impl ProjectPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -28,6 +32,8 @@ impl ProjectPage {
         let subscription = name.on_commit(window, cx, |this, _, cx| this.save(cx));
         Self {
             project: None,
+            code: CodeFields::new(window, cx),
+            workspaces: Vec::new(),
             name,
             removing: false,
             _subscription: subscription,
@@ -37,10 +43,18 @@ impl ProjectPage {
     pub(crate) fn load(
         &mut self,
         project: ProjectSummary,
+        workspaces: &[Checkout],
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.project.as_ref().is_some_and(|p| p.id == project.id) {
+        let same = self.project.as_ref().is_some_and(|p| p.id == project.id);
+        self.code.load(&project.setup, !same, window, cx);
+        self.workspaces = workspaces
+            .iter()
+            .filter(|checkout| checkout.project == project.id)
+            .cloned()
+            .collect();
+        if same {
             self.name.load(&project.name, window, cx);
         } else {
             self.name.reset(&project.name, window, cx);
@@ -62,6 +76,7 @@ impl ProjectPage {
                 color: None,
             });
         }
+        self.configure(|_| {}, cx);
     }
 
     fn render_removal(&self, project: &ProjectSummary, cx: &mut Context<Self>) -> AnyElement {
@@ -124,10 +139,13 @@ impl Render for ProjectPage {
             .v_flex()
             .w_full()
             .max_w_128()
-            .gap_4()
+            .gap_6()
             .p_6()
             .child(field_row("Name", Input::new(self.name.input()), cx))
             .child(field_row("Color", colors, cx))
+            .child(self.render_repos(&project, cx))
+            .child(self.render_setup(cx))
+            .child(self.render_workspaces(&project, cx))
             .child(self.render_removal(&project, cx));
         div()
             .id("project")

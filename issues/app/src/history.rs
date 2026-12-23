@@ -4,6 +4,7 @@ use morgan_ui::kit::{Context, Window};
 
 use crate::Workspace;
 use crate::issue::IssuePage;
+use crate::preferences::Preferences;
 use crate::project_page::ProjectPage;
 use crate::settings::SettingsPage;
 use crate::workspace::Screen;
@@ -98,6 +99,7 @@ impl Workspace {
             Screen::Issue(_) => self.issue_page.update(cx, IssuePage::save),
             Screen::Settings => self.settings_page.update(cx, SettingsPage::save),
             Screen::Project => self.project_page.update(cx, ProjectPage::save),
+            Screen::Preferences => self.preferences.update(cx, Preferences::save),
             Screen::Board => {}
         }
         // Columns belong to their board.

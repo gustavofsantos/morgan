@@ -24,6 +24,10 @@ INSERT INTO relation_types (id, data) VALUES
     "
 CREATE TABLE projects (id TEXT PRIMARY KEY, data TEXT NOT NULL);
 ",
+    "
+CREATE TABLE settings (id INTEGER PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE workspaces (name TEXT PRIMARY KEY, data TEXT NOT NULL);
+",
 ];
 
 /// Brings the database to the newest version and says whether it was empty until now. A database from

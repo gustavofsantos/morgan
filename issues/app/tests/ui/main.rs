@@ -6,6 +6,7 @@
 )]
 
 mod boards;
+mod code;
 mod frame;
 mod issues;
 mod support;

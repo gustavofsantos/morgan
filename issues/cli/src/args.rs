@@ -4,6 +4,7 @@ use clap::{Args, Parser, Subcommand};
 use morgan_issues_model::{CommentId, IssueKey, Priority, Target};
 
 use crate::timeout::Timeout;
+use crate::workspace_args::WorkspaceCommand;
 
 /// Issues and boards from the command line.
 ///
@@ -34,6 +35,9 @@ pub enum Area {
     /// What issues are about.
     #[command(subcommand)]
     Project(ProjectCommand),
+    /// Folders with the project's repositories, one per piece of work.
+    #[command(subcommand)]
+    Workspace(WorkspaceCommand),
     /// The right to write.
     #[command(subcommand)]
     Token(TokenCommand),

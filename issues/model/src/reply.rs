@@ -3,7 +3,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Actor, CommentId, Grant, IssueKey, Priority, ProjectColor, RelationType, RelationView,
+    Actor, CommentId, Grant, IssueKey, Priority, ProjectColor, ProjectSetup, RelationType,
+    RelationView, Settings, Workspace, WorkspaceReport,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -16,6 +17,9 @@ pub enum Reply {
     Token(Grant),
     RelationTypes(Vec<RelationType>),
     Projects(Vec<ProjectSummary>),
+    Settings(Settings),
+    Workspaces(Vec<Workspace>),
+    Workspace(Box<WorkspaceReport>),
     Done(String),
     Failed(Failure),
 }
@@ -54,6 +58,7 @@ pub struct ProjectSummary {
     pub name: String,
     pub color: ProjectColor,
     pub issue_count: usize,
+    pub setup: ProjectSetup,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

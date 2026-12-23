@@ -2,6 +2,7 @@
 
 use morgan_issues_model::{
     BoardSummary, BoardView, Card, Command, IssueView, ProjectSummary, Read, RelationType, Reply,
+    Settings, Workspace as Checkout,
 };
 
 use crate::Backend;
@@ -17,6 +18,9 @@ pub(crate) struct Data {
     /// With an issue open: what it can be tied by, and to.
     pub relation_types: Vec<RelationType>,
     pub everything: Vec<Card>,
+    pub workspaces: Vec<Checkout>,
+    /// Read for the app's settings.
+    pub settings: Option<Settings>,
 }
 
 /// Everything the screen shows, read in one go. A board that is gone gives way to the first one.
@@ -40,7 +44,7 @@ pub(crate) fn fetch(
                 None
             }
         }
-        Screen::Board | Screen::Settings | Screen::Project => None,
+        Screen::Board | Screen::Settings | Screen::Project | Screen::Preferences => None,
     };
     // An open issue decides the board: it may have been moved.
     let wanted = issue.as_ref().map(|issue| issue.board.clone()).or(selected);
@@ -64,6 +68,15 @@ pub(crate) fn fetch(
     {
         board = Some(view);
     }
+    let Reply::Workspaces(workspaces) = ask(Read::Workspaces)? else {
+        return Err("unexpected reply to the list of workspaces".to_owned());
+    };
+    let mut settings = None;
+    if screen == Screen::Preferences
+        && let Reply::Settings(stored) = ask(Read::Settings)?
+    {
+        settings = Some(stored);
+    }
     Ok(Data {
         boards,
         board,
@@ -71,5 +84,7 @@ pub(crate) fn fetch(
         issue,
         relation_types,
         everything,
+        workspaces,
+        settings,
     })
 }
