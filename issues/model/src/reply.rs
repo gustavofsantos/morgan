@@ -106,6 +106,8 @@ pub struct Card {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IssueView {
+    #[serde(default)]
+    pub archived: bool,
     pub key: IssueKey,
     pub title: String,
     pub board: String,

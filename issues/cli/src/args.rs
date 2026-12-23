@@ -59,6 +59,18 @@ pub enum IssueCommand {
     Search { text: String },
     /// An issue with its comments and history.
     Show { key: IssueKey },
+    /// Take an issue off its board and the lists, keeping it.
+    Archive {
+        key: IssueKey,
+        #[command(flatten)]
+        right: Right,
+    },
+    /// Bring an archived issue back.
+    Restore {
+        key: IssueKey,
+        #[command(flatten)]
+        right: Right,
+    },
     /// File an issue in the board's column for new issues.
     Create {
         #[command(flatten)]

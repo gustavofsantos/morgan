@@ -122,6 +122,9 @@ fn issue_view(issue: &IssueView) -> Vec<String> {
     if let Some(project) = &issue.project {
         lines.push(format!("project: {project}"));
     }
+    if issue.archived {
+        lines.push("archived: yes".to_owned());
+    }
     if let Some(name) = &issue.held_by {
         lines.push(format!("held_by: {name}"));
     }

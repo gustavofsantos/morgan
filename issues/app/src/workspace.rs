@@ -40,6 +40,8 @@ pub(crate) enum Screen {
     Project,
     /// The settings of the app.
     Preferences,
+    /// The issues set aside.
+    Archived,
 }
 
 pub struct Workspace {

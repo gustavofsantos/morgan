@@ -16,6 +16,7 @@ fn issue(title: &str) -> Issue {
         author: Actor::Owner,
         created_at: 1,
         moved_at: 1,
+        archived: false,
     }
 }
 

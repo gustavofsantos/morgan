@@ -75,6 +75,27 @@ impl Tx for SqliteTx<'_> {
         self.save(query, issue.key.0, issue)
     }
 
+    fn delete_issue(&mut self, key: IssueKey) -> Result<(), StoreError> {
+        for query in [
+            "INSERT OR IGNORE INTO deleted_issues (number) VALUES (?1)",
+            "DELETE FROM comments WHERE issue = ?1",
+            "DELETE FROM history WHERE issue = ?1",
+            "DELETE FROM relations WHERE source = ?1 OR target = ?1",
+            "DELETE FROM issues WHERE number = ?1",
+        ] {
+            self.0.execute(query, [key.0]).map_err(failed)?;
+        }
+        Ok(())
+    }
+
+    fn last_number(&self) -> Result<u32, StoreError> {
+        let query = "SELECT COALESCE(MAX(number), 0) FROM
+                     (SELECT number FROM issues UNION ALL SELECT number FROM deleted_issues)";
+        self.0
+            .query_row(query, [], |row| row.get(0))
+            .map_err(failed)
+    }
+
     fn comments(&self, issue: IssueKey) -> Result<Vec<Comment>, StoreError> {
         self.list(
             "SELECT json_set(data, '$.id', seq) FROM comments WHERE issue = ?1 ORDER BY seq",

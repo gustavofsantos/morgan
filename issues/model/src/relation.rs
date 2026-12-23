@@ -37,4 +37,7 @@ pub struct RelationView {
     /// Whether the other issue is a subtask of this one.
     #[serde(default)]
     pub child: bool,
+    /// Whether the other issue is set aside.
+    #[serde(default)]
+    pub archived: bool,
 }

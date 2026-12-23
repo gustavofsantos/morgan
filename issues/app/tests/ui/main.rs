@@ -5,6 +5,7 @@
     reason = "test helpers fail by panicking"
 )]
 
+mod archive;
 mod boards;
 mod code;
 mod frame;

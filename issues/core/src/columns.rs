@@ -92,7 +92,8 @@ impl Writing<'_> {
         if stranded.is_empty() {
             return Ok(());
         }
-        let Some(to) = to else {
+        let unseen = stranded.iter().all(|issue| issue.archived);
+        let Some(to) = to.or_else(|| unseen.then_some(board.intake.as_str())) else {
             return Err(CoreError::Invalid(format!(
                 "`{}` has {} issues: say where they go with --move-to",
                 from.id,

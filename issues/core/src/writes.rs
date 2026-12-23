@@ -30,6 +30,15 @@ impl Writing<'_> {
     }
 }
 
+impl Writing<'_> {
+    /// Keeps what was written, and says which lease it renews.
+    fn commit(self) -> Result<Option<(String, IssueKey)>, CoreError> {
+        let token = self.writer.token().map(str::to_owned);
+        self.tx.commit()?;
+        Ok(token.zip(self.touched))
+    }
+}
+
 impl Core {
     pub(crate) fn write(
         &mut self,
@@ -61,6 +70,10 @@ impl Core {
             }
             Write::Comment { issue, comment } => writing.comment(issue, &comment, &self.leases)?,
             Write::EditIssue { issue, patch } => writing.edit_issue(issue, &patch, &self.leases)?,
+            Write::ArchiveIssue { issue, archived } => {
+                writing.archive_issue(issue, archived, &self.leases)?
+            }
+            Write::DeleteIssue(issue) => writing.delete_issue(issue)?,
             Write::Relate {
                 issue,
                 relation,
@@ -106,15 +119,9 @@ impl Core {
                 move_to,
             } => writing.remove_column(&board, &column, move_to.as_deref())?,
         };
-        let Writing {
-            tx,
-            writer,
-            touched,
-            ..
-        } = writing;
-        tx.commit()?;
-        if let (Some(token), Some(key)) = (writer.token(), touched) {
-            self.leases.renew(token, key, now);
+        let renewed = writing.commit()?;
+        if let Some((token, key)) = renewed {
+            self.leases.renew(&token, key, now);
         }
         Ok(Reply::Done(done))
     }

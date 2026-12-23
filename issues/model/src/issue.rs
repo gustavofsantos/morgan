@@ -20,6 +20,9 @@ pub struct Issue {
     pub created_at: u64,
     /// When it came into its column.
     pub moved_at: u64,
+    /// Kept, but off its board and out of the lists until restored.
+    #[serde(default)]
+    pub archived: bool,
 }
 
 /// A comment on an issue, in Markdown.

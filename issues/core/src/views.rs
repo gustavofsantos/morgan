@@ -19,6 +19,7 @@ impl Core {
             Read::Issue(key) => {
                 issue_view(tx, key, &self.leases).map(|view| Reply::Issue(Box::new(view)))
             }
+            Read::Archived => archived(tx, &self.leases).map(Reply::Issues),
             Read::Search(text) => search(tx, &text, &self.leases).map(Reply::Issues),
             Read::RelationTypes => Ok(Reply::RelationTypes(tx.relation_types()?)),
             Read::Projects => projects(tx).map(Reply::Projects),
@@ -28,8 +29,25 @@ impl Core {
     }
 }
 
+/// The issues that are not set aside.
+fn seen(tx: &dyn Tx) -> Result<Vec<Issue>, CoreError> {
+    let mut issues = tx.issues()?;
+    issues.retain(|issue| !issue.archived);
+    Ok(issues)
+}
+
+fn archived(tx: &dyn Tx, leases: &Leases) -> Result<Vec<Card>, CoreError> {
+    let boards = tx.boards()?;
+    let mut issues = tx.issues()?;
+    issues.retain(|issue| issue.archived);
+    Ok(issues
+        .into_iter()
+        .map(|issue| card(issue, &boards, leases))
+        .collect())
+}
+
 fn boards(tx: &dyn Tx) -> Result<Vec<BoardSummary>, CoreError> {
-    let issues = tx.issues()?;
+    let issues = seen(tx)?;
     let count = |board: &Board| issues.iter().filter(|i| i.board == board.id).count();
     Ok(tx
         .boards()?
@@ -39,7 +57,7 @@ fn boards(tx: &dyn Tx) -> Result<Vec<BoardSummary>, CoreError> {
 }
 
 fn projects(tx: &dyn Tx) -> Result<Vec<ProjectSummary>, CoreError> {
-    let issues = tx.issues()?;
+    let issues = seen(tx)?;
     let count = |id: &str| {
         issues
             .iter()
@@ -87,7 +105,7 @@ fn card(issue: Issue, boards: &[Board], leases: &Leases) -> Card {
 
 fn board_view(tx: &dyn Tx, id: &str, leases: &Leases) -> Result<BoardView, CoreError> {
     let board = find(tx, id)?;
-    let mut issues = tx.issues()?;
+    let mut issues = seen(tx)?;
     issues.retain(|issue| issue.board == board.id);
     issues.sort_by_key(|issue| (issue.priority, issue.moved_at, issue.key));
     let here = std::slice::from_ref(&board);
@@ -133,6 +151,7 @@ fn issue_view(tx: &dyn Tx, key: IssueKey, leases: &Leases) -> Result<IssueView, 
     });
     Ok(IssueView {
         key,
+        archived: issue.archived,
         held_by: leases.holder(key).map(str::to_owned),
         title: issue.title,
         board: issue.board,
@@ -152,7 +171,7 @@ fn search(tx: &dyn Tx, text: &str, leases: &Leases) -> Result<Vec<Card>, CoreErr
     let holds = |text: &str| text.to_lowercase().contains(&wanted);
     let mut found = Vec::new();
     let boards = tx.boards()?;
-    for issue in tx.issues()? {
+    for issue in seen(tx)? {
         let written = holds(&issue.key.to_string())
             || holds(&issue.title)
             || holds(&issue.description)

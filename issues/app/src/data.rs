@@ -17,6 +17,8 @@ pub(crate) struct Data {
     pub issue: Option<IssueView>,
     /// With an issue open: what it can be tied by, and to.
     pub relation_types: Vec<RelationType>,
+    /// Read only while their page is open.
+    pub archived: Vec<Card>,
     pub everything: Vec<Card>,
     pub workspaces: Vec<Checkout>,
     /// Read for the app's settings.
@@ -44,7 +46,11 @@ pub(crate) fn fetch(
                 None
             }
         }
-        Screen::Board | Screen::Settings | Screen::Project | Screen::Preferences => None,
+        Screen::Board
+        | Screen::Settings
+        | Screen::Project
+        | Screen::Preferences
+        | Screen::Archived => None,
     };
     // An open issue decides the board: it may have been moved.
     let wanted = issue.as_ref().map(|issue| issue.board.clone()).or(selected);
@@ -64,6 +70,12 @@ pub(crate) fn fetch(
         && let Reply::Issues(cards) = ask(Read::Search(String::new()))?
     {
         everything = cards;
+    }
+    let mut archived = Vec::new();
+    if screen == Screen::Archived
+        && let Reply::Issues(cards) = ask(Read::Archived)?
+    {
+        archived = cards;
     }
     let mut board = None;
     if let Some(id) = id
@@ -86,6 +98,7 @@ pub(crate) fn fetch(
         projects,
         issue,
         relation_types,
+        archived,
         everything,
         workspaces,
         settings,

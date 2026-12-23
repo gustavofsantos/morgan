@@ -26,6 +26,10 @@ pub trait Tx {
     fn issues(&self) -> Result<Vec<Issue>, StoreError>;
     fn issue(&self, key: IssueKey) -> Result<Option<Issue>, StoreError>;
     fn put_issue(&mut self, issue: &Issue) -> Result<(), StoreError>;
+    /// The issue with its comments, history and ties. Its number is not given again.
+    fn delete_issue(&mut self, key: IssueKey) -> Result<(), StoreError>;
+    /// The highest number ever given, deleted issues included.
+    fn last_number(&self) -> Result<u32, StoreError>;
     fn comments(&self, issue: IssueKey) -> Result<Vec<Comment>, StoreError>;
     fn add_comment(&mut self, comment: &Comment) -> Result<CommentId, StoreError>;
     fn history(&self, issue: IssueKey) -> Result<Vec<HistoryEntry>, StoreError>;

@@ -53,6 +53,7 @@ impl Workspace {
             Screen::Board => (None, board),
             Screen::Issue(key) => (board, Some(key.to_string())),
             Screen::Settings => (board, Some("Settings".to_owned())),
+            Screen::Archived => (board, Some("Archived".to_owned())),
             Screen::Preferences => (None, Some("Settings".to_owned())),
             Screen::Project => {
                 let selected = self.selected_project.as_ref();

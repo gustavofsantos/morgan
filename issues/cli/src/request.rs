@@ -1,7 +1,7 @@
 //! From arguments to a command of the model.
 
 use morgan_issues_model::{
-    Auth, Command, IssueDraft, IssuePatch, NewComment, Read, Target, WorkspaceOp, Write,
+    Auth, Command, IssueDraft, IssueKey, IssuePatch, NewComment, Read, Target, WorkspaceOp, Write,
 };
 
 use crate::args::{
@@ -54,6 +54,8 @@ fn issue_command(issue: IssueCommand) -> Command {
                 parent,
             }),
         ),
+        IssueCommand::Archive { key, right } => write(right, filed(key, true)),
+        IssueCommand::Restore { key, right } => write(right, filed(key, false)),
         IssueCommand::Comment {
             key,
             body,
@@ -170,4 +172,8 @@ fn write(right: Right, write: Write) -> Command {
 
 fn token(right: Right) -> Auth {
     right.token.map_or(Auth::Nothing, Auth::Token)
+}
+
+fn filed(issue: IssueKey, archived: bool) -> Write {
+    Write::ArchiveIssue { issue, archived }
 }

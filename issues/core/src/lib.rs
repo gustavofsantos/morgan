@@ -1,6 +1,7 @@
 //! The rules of Morgan Issues. [`Core::run`] takes a command and gives a reply; every write is one
 //! transaction of the [`Store`] and leaves a line in the history.
 
+mod archive;
 mod boards;
 mod columns;
 mod comments;

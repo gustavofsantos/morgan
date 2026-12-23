@@ -70,7 +70,8 @@ pub(crate) fn row(
         .items_center()
         .child(mark_icon(tie.mark))
         .child(div().w_16().child(muted(other.to_string(), cx)))
-        .child(div().flex_1().min_w_0().truncate().child(tie.title.clone()));
+        .child(div().flex_1().min_w_0().truncate().child(tie.title.clone()))
+        .children(tie.archived.then(|| muted("(archived)", cx)));
     div()
         .h_flex()
         .w_full()

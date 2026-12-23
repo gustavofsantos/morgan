@@ -204,6 +204,7 @@ pub(crate) fn seen_from(tx: &dyn Tx, key: IssueKey) -> Result<Vec<RelationView>,
                 relation.source
             };
             let issue = tx.issue(other)?.ok_or(CoreError::NoIssue(other))?;
+
             let (id, name) = if from_here {
                 (&kind.id, &kind.name)
             } else {
@@ -211,6 +212,7 @@ pub(crate) fn seen_from(tx: &dyn Tx, key: IssueKey) -> Result<Vec<RelationView>,
             };
             views.push(RelationView {
                 child: kind.nests && !from_here,
+                archived: issue.archived,
                 id: id.clone(),
                 name: name.clone(),
                 other,

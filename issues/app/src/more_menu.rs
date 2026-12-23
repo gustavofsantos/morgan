@@ -1,5 +1,6 @@
 //! The "⋯" menu: what can be done with the page that is not done all the time.
 
+use morgan_issues_model::IssueKey;
 use morgan_ui::icon;
 use morgan_ui::kit::component::WindowExt;
 use morgan_ui::kit::component::menu::{DropdownMenu, PopupMenu, PopupMenuItem};
@@ -8,6 +9,7 @@ use morgan_ui::kit::{ClipboardItem, Context, Entity, IntoElement};
 
 use crate::Workspace;
 use crate::chrome::tool;
+use crate::delete_dialog::ask_delete;
 use crate::workspace::{Layout, Screen};
 
 impl Workspace {
@@ -17,18 +19,29 @@ impl Workspace {
         let address = match self.screen {
             Screen::Issue(key) => format!("mi://issue/{key}"),
             Screen::Board | Screen::Settings => format!("mi://board/{board}"),
-            Screen::Project | Screen::Preferences => return None,
+            Screen::Project | Screen::Preferences | Screen::Archived => return None,
         };
         let (screen, layout, view) = (self.screen, self.layout, cx.entity());
         let button = tool("more", "More").icon(icon("ellipsis"));
+        let open = self.data.issue.as_ref();
+        let archived = open.map(|issue| issue.archived);
         Some(button.dropdown_menu(move |menu, _, _| {
             let menu = match screen {
                 Screen::Board => menu
                     .item(view_as(&view, "View as board", Layout::Board, layout))
                     .item(view_as(&view, "View as list", Layout::List, layout)),
-                Screen::Issue(_) | Screen::Settings | Screen::Project | Screen::Preferences => menu,
+                Screen::Issue(_)
+                | Screen::Settings
+                | Screen::Project
+                | Screen::Preferences
+                | Screen::Archived => menu,
             };
-            settings_and_link(menu, &view, screen, address.clone())
+            let menu = settings_and_link(menu, &view, screen, address.clone());
+            match (screen, archived) {
+                (Screen::Issue(key), Some(archived)) => issue_entries(menu, &view, key, archived),
+                (Screen::Board, _) => menu.item(archived_issues(&view)),
+                _ => menu,
+            }
         }))
     }
 }
@@ -70,6 +83,36 @@ fn settings_and_link(
         PopupMenuItem::new("Copy link for agents").on_click(move |_, window, cx| {
             cx.write_to_clipboard(ClipboardItem::new_string(address.clone()));
             window.push_notification(Notification::success(format!("Copied {address}")), cx);
+        }),
+    )
+}
+
+fn archived_issues(view: &Entity<Workspace>) -> PopupMenuItem {
+    let view = view.clone();
+    PopupMenuItem::new("Archived issues").on_click(move |_, window, cx| {
+        view.update(cx, |this, cx| this.open(Screen::Archived, window, cx));
+    })
+}
+
+/// Setting the open issue aside, bringing it back, or removing it.
+fn issue_entries(
+    menu: PopupMenu,
+    view: &Entity<Workspace>,
+    key: IssueKey,
+    archived: bool,
+) -> PopupMenu {
+    let (filing, removing) = (view.clone(), view.clone());
+    let label = if archived {
+        "Restore issue"
+    } else {
+        "Archive issue"
+    };
+    menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
+        filing.update(cx, |this, cx| this.file_away(key, !archived, window, cx));
+    }))
+    .item(
+        PopupMenuItem::new("Delete issue…").on_click(move |_, window, cx| {
+            removing.update(cx, |this, cx| ask_delete(this, key, window, cx));
         }),
     )
 }

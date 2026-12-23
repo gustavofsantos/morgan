@@ -13,9 +13,9 @@ impl Writing<'_> {
         let named = draft.board.as_deref();
         let board = self.board_for(named.or(parent.as_ref().map(|(of, _)| of.board.as_str())))?;
         self.writer.on_board(&board.id)?;
-        let last = self.tx.issues()?.iter().map(|issue| issue.key.0).max();
+        let last = self.tx.last_number()?;
         let issue = Issue {
-            key: IssueKey(last.unwrap_or(0) + 1),
+            key: IssueKey(last + 1),
             board: board.id.clone(),
             column: board.intake.clone(),
             title: required("the title", &draft.title, TITLE_MAX)?,
@@ -30,6 +30,7 @@ impl Writing<'_> {
             author: self.writer.actor(),
             created_at: self.now,
             moved_at: self.now,
+            archived: false,
         };
         self.tx.put_issue(&issue)?;
         let column = column_name(&board, &issue.column);

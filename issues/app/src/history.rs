@@ -100,7 +100,7 @@ impl Workspace {
             Screen::Settings => self.settings_page.update(cx, SettingsPage::save),
             Screen::Project => self.project_page.update(cx, ProjectPage::save),
             Screen::Preferences => self.preferences.update(cx, Preferences::save),
-            Screen::Board => {}
+            Screen::Board | Screen::Archived => {}
         }
         // Columns belong to their board.
         if self.selected_board != place.board {

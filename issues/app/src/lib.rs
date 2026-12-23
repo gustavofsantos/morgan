@@ -2,6 +2,7 @@
 
 mod activity;
 mod applying;
+mod archived_page;
 mod backend;
 mod board;
 mod board_picker;
@@ -14,8 +15,10 @@ mod column_header;
 mod column_mark;
 mod column_rules;
 mod data;
+mod delete_dialog;
 mod dialog_footer;
 mod dialogs;
+mod filing;
 mod filter;
 mod filter_bar;
 mod fold;

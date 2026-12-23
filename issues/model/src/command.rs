@@ -30,6 +30,8 @@ pub enum Read {
     Issue(IssueKey),
     /// Issues whose key, title, description or comments hold the text.
     Search(String),
+    /// The issues set aside.
+    Archived,
     RelationTypes,
     Projects,
     Settings,
@@ -65,6 +67,13 @@ pub enum Write {
         issue: IssueKey,
         patch: IssuePatch,
     },
+    /// Takes an issue off its board and the lists, or brings it back.
+    ArchiveIssue {
+        issue: IssueKey,
+        archived: bool,
+    },
+    /// Removes an issue for good, with what was said on it. Only the owner does.
+    DeleteIssue(IssueKey),
     /// Ties two issues. `relation` is either side's word of a type.
     Relate {
         issue: IssueKey,

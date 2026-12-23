@@ -60,6 +60,10 @@ UPDATE boards SET data = json_set(data, '$.intake',
     WHERE json_extract(value, '$.id') = 'backlog' OR json_extract(value, '$.mark') = 'backlog'
     LIMIT 1));
 ",
+    // The numbers of deleted issues, so that none is given again.
+    "
+CREATE TABLE deleted_issues (number INTEGER PRIMARY KEY);
+",
 ];
 
 /// Brings the database to the newest version and says whether it was empty until now. A database from
