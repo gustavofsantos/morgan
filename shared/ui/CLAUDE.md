@@ -8,7 +8,7 @@ The Morgan look on GPUI Kit. Apps reach GPUI through `morgan_ui::kit`.
   Kit update asks for a new icon: copy the matching Phosphor file under that name. Never draw one.
 - `actions`: commands every app has (declaring one needs GPUI itself).
 - Ours: `icon` (a Phosphor file by name), `field` (input bound to a stored value),
-  `segmented` (one of a few, in a track) and `layout`
+  `segmented` (one of a few, in a track), `when` (a moment in words) and `layout`
   (section, field row, muted text). Put here what another app would also need.
 - Read both `gpui-kit` skills before writing a screen or a component.
 

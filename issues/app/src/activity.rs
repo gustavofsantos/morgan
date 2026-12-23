@@ -11,9 +11,11 @@ use morgan_ui::kit::{
 };
 use morgan_ui::{layout::muted, segmented, tag_color};
 
+use morgan_ui::when;
+
 use crate::fold::fold_title;
 use crate::issue::{Folded, IssuePage, Shown};
-use crate::text::{ago, author};
+use crate::text::author;
 
 pub(crate) fn render_activity(
     page: &IssuePage,
@@ -135,13 +137,13 @@ fn composer(page: &IssuePage, cx: &mut Context<IssuePage>) -> impl IntoElement +
 /// One thing that was done, as a dot and a line.
 fn deed(entry: &HistoryEntry, cx: &mut Context<IssuePage>) -> AnyElement {
     let who = div().font_semibold().child(author(&entry.author));
-    let done = muted(format!("{} · {}", entry.text, ago(entry.at)), cx);
+    let done = muted(format!("{} · {}", entry.text, when(entry.at)), cx);
     let dot = div()
         .size_1p5()
         .mx_2p5()
         .flex_none()
         .rounded_full()
-        .bg(cx.theme().muted_foreground);
+        .bg(cx.theme().muted_foreground.opacity(0.5));
     div()
         .h_flex()
         .gap_1()
@@ -175,7 +177,7 @@ fn comment(
         .h_flex()
         .gap_1()
         .child(div().font_semibold().child(name))
-        .child(muted(format!("· {}", ago(entry.at)), cx));
+        .child(muted(format!("· {}", when(entry.at)), cx));
     let said = div()
         .v_flex()
         .flex_1()

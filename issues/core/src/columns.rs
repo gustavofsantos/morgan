@@ -107,7 +107,7 @@ impl Writing<'_> {
             self.tx.put_issue(&issue)?;
             self.record(
                 issue.key,
-                format!("moved from {} to {}", from.name, column_name(board, to)),
+                format!("moved it from {} to {}", from.name, column_name(board, to)),
             )?;
         }
         Ok(())

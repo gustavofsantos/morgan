@@ -27,8 +27,9 @@ impl Workspace {
         let columns: Vec<_> = columns
             .iter()
             .map(|column| {
-                if self.collapsed.contains(&column.id) {
-                    return folded_column(column, cx).into_any_element();
+                if self.folded(column) {
+                    let strip = div().flex_none().child(folded_column(column, cx));
+                    return takes_cards(strip, &column.id, cx).into_any_element();
                 }
                 let starts_here = intake.as_ref() == Some(&column.id);
                 render_column(column, starts_here, cx).into_any_element()
@@ -66,10 +67,7 @@ fn render_column(
         .map(|card| draggable(card, cx))
         .collect();
     let add = starts_here.then(|| add_issue(cx));
-    let to = column.id.clone();
-    // A shade under the column's own, to show where the card would land.
-    let drop_background = cx.theme().border;
-    div()
+    let base = div()
         .id(SharedString::from(format!("column-{}", column.id)))
         .test_support()
         .v_flex()
@@ -79,8 +77,27 @@ fn render_column(
         .gap_2()
         .p_1p5()
         .rounded(cx.theme().radius_lg)
-        .bg(cx.theme().muted)
-        .drag_over::<DraggedCard>(move |style, _, _, _| style.bg(drop_background))
+        .bg(cx.theme().muted);
+    takes_cards(base, &column.id, cx).child(header).child(
+        div()
+            .id(SharedString::from(format!("cards-{}", column.id)))
+            .v_flex()
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .gap_2()
+            .children(cards)
+            .children(add),
+    )
+}
+
+/// Lets a card be dropped on it, to move the issue to the column.
+fn takes_cards<E: InteractiveElement>(place: E, column: &str, cx: &mut Context<Workspace>) -> E {
+    let to = column.to_owned();
+    // A shade under the column's own, to show where the card would land.
+    let shade = cx.theme().border;
+    place
+        .drag_over::<DraggedCard>(move |style, _, _, _| style.bg(shade))
         .on_drop(cx.listener(move |this, card: &DraggedCard, window, cx| {
             let write = Write::MoveIssue {
                 issue: card.key,
@@ -90,18 +107,6 @@ fn render_column(
             };
             this.write(write, window, cx);
         }))
-        .child(header)
-        .child(
-            div()
-                .id(SharedString::from(format!("cards-{}", column.id)))
-                .v_flex()
-                .flex_1()
-                .min_h_0()
-                .overflow_y_scroll()
-                .gap_2()
-                .children(cards)
-                .children(add),
-        )
 }
 
 /// Outlined with dashes: a place for a card, not one.

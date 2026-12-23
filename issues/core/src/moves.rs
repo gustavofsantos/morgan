@@ -46,7 +46,7 @@ impl Writing<'_> {
         issue.column.clone_from(&column.id);
         issue.moved_at = self.now;
         self.tx.put_issue(&issue)?;
-        self.record(key, format!("moved from {from}"))?;
+        self.record(key, format!("moved it from {from}"))?;
         Ok(format!("{key} is in {}{said}", column.name))
     }
 

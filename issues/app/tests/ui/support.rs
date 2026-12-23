@@ -114,6 +114,13 @@ impl<'a> App<'a> {
         self.settle();
     }
 
+    pub(crate) fn drag(&mut self, from: &str, to: &str) {
+        let id = |name: &str| ElementId::from(SharedString::from(name.to_owned()));
+        let (from, to) = (id(from), id(to));
+        self.cx.update(|window, cx| window.drag_to(from, to, cx));
+        self.settle();
+    }
+
     pub(crate) fn shows(&mut self, id: &str) -> bool {
         let id = ElementId::from(SharedString::from(id.to_owned()));
         self.cx.update(|window, _| {

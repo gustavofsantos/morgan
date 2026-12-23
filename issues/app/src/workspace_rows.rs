@@ -16,7 +16,10 @@ pub(crate) fn workspace_row<V: EventEmitter<WorkspaceOp> + 'static>(
     cx: &mut Context<V>,
 ) -> impl IntoElement + use<V> {
     let name = checkout.name.clone();
-    let issue = checkout.issue.map(|key| muted(key.to_string(), cx));
+    // An issue's workspace goes by its key.
+    let title = checkout
+        .issue
+        .map_or_else(|| name.clone(), |key| key.to_string());
     let state = if checkout.running {
         muted("Running", cx).text_color(tone_color(Tone::Good))
     } else {
@@ -25,7 +28,15 @@ pub(crate) fn workspace_row<V: EventEmitter<WorkspaceOp> + 'static>(
     let branches: Vec<_> = checkout
         .worktrees
         .iter()
-        .map(|tree| muted(format!("{}  {}", tree.repo, tree.branch), cx))
+        .map(|tree| {
+            div()
+                .h_flex()
+                .gap_2()
+                .font_family(cx.theme().mono_font_family.clone())
+                .text_xs()
+                .child(muted(tree.repo.clone(), cx))
+                .child(tree.branch.clone())
+        })
         .collect();
     let toggle = runs.then(|| {
         let (label, op) = if checkout.running {
@@ -46,11 +57,10 @@ pub(crate) fn workspace_row<V: EventEmitter<WorkspaceOp> + 'static>(
         }));
     let who = div()
         .v_flex()
-        .w_32()
+        .w_24()
         .flex_none()
-        .child(div().font_semibold().child(name.clone()))
-        .children(issue)
-        .child(state);
+        .child(div().font_semibold().child(title))
+        .child(state.text_xs());
     div()
         .h_flex()
         .gap_3()

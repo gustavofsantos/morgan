@@ -10,6 +10,7 @@ use morgan_ui::kit::{
 };
 use morgan_ui::layout::{field_row, muted, page, section, title_input};
 
+use crate::column_drag::draggable_lane;
 use crate::settings::{OpenBoard, Removing, SettingsPage};
 use crate::text::issue_count;
 
@@ -46,7 +47,7 @@ impl Render for SettingsPage {
         ));
         let columns = section(
             "Columns",
-            "Work flows left to right. Select a column to edit it.",
+            "Work flows left to right. Drag to reorder, or select a column to edit it.",
             cx,
         )
         .child(self.render_lanes(&board, cx))
@@ -65,7 +66,8 @@ impl SettingsPage {
         let lanes: Vec<_> = board
             .columns
             .iter()
-            .map(|column| self.render_lane(column, board, cx))
+            .enumerate()
+            .map(|(at, column)| draggable_lane(self.render_lane(column, board, cx), board, at, cx))
             .collect();
         let id = board.id.clone();
         let add = Button::new("add-column")
@@ -103,7 +105,7 @@ impl SettingsPage {
             .w_full()
             .py_0p5()
             .rounded_full()
-            .bg(cx.theme().muted)
+            .bg(cx.theme().border)
             .text_center()
             .font_semibold()
             .truncate()
@@ -120,10 +122,21 @@ impl SettingsPage {
                 .whitespace_normal()
                 .child("New issues start here")
         });
+        let chosen = self.column.as_ref() == Some(&column.id);
+        let border = if chosen {
+            cx.theme().ring
+        } else {
+            cx.theme().transparent
+        };
         let content = div()
             .v_flex()
             .size_full()
             .gap_2()
+            .p_2()
+            .rounded(cx.theme().radius_lg)
+            .bg(cx.theme().muted)
+            .border_2()
+            .border_color(border)
             .child(pill)
             .children(entry)
             .child(div().flex_1())
@@ -139,20 +152,12 @@ impl SettingsPage {
                             .text_color(cx.theme().muted_foreground)
                     })),
             );
-        let chosen = self.column.as_ref() == Some(&column.id);
-        let border = if chosen {
-            cx.theme().ring
-        } else {
-            cx.theme().border
-        };
         Button::new(SharedString::from(format!("lane-{id}")))
-            .outline()
+            .ghost()
             .flex_1()
             .min_w_32()
             .h_32()
-            .p_2()
-            .border_2()
-            .border_color(border)
+            .p_0()
             .accessibility_label(column.name.clone())
             .child(content)
             .on_click(cx.listener(move |this, _, window, cx| {

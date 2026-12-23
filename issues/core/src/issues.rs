@@ -34,7 +34,7 @@ impl Writing<'_> {
         };
         self.tx.put_issue(&issue)?;
         let column = column_name(&board, &issue.column);
-        self.record(issue.key, format!("created in {column}"))?;
+        self.record(issue.key, format!("created this issue in {column}"))?;
         if let Some((of, kind)) = parent {
             self.nest(&kind, issue.key, of.key)?;
         }

@@ -4529,6 +4529,7 @@ name = "morgan-ui"
 version = "4.0.0"
 dependencies = [
  "gpui-kit",
+ "jiff 1.1.1",
  "rust-embed",
 ]
 

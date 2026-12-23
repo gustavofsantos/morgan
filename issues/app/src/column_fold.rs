@@ -1,6 +1,6 @@
 //! A column's title, which folds it into a strip, and the strip, which opens it again.
 
-use morgan_issues_model::ColumnView;
+use morgan_issues_model::{ColumnMark, ColumnView};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
 use morgan_ui::kit::{Context, ParentElement, SharedString, Styled, div};
@@ -10,10 +10,16 @@ use crate::Workspace;
 use crate::column_mark::mark_icon;
 
 impl Workspace {
+    /// What is over starts folded; the rest starts open.
+    pub(crate) fn folded(&self, column: &ColumnView) -> bool {
+        let over = matches!(column.mark, ColumnMark::Done | ColumnMark::Stopped);
+        over != self.flipped.contains(&column.id)
+    }
+
     /// Folds an open column or a group of the list, and opens a folded one.
     pub(crate) fn flip_fold(&mut self, column: &str, cx: &mut Context<Self>) {
-        if !self.collapsed.remove(column) {
-            self.collapsed.insert(column.to_owned());
+        if !self.flipped.remove(column) {
+            self.flipped.insert(column.to_owned());
         }
         cx.notify();
     }

@@ -51,7 +51,8 @@ pub struct Workspace {
     pub(crate) selected_board: Option<String>,
     /// The boards that existed before one was asked for, to open the one that is new.
     pub(crate) opening_new: Option<Vec<String>>,
-    pub(crate) collapsed: HashSet<String>,
+    /// Columns folded or opened against how their sign starts them.
+    pub(crate) flipped: HashSet<String>,
     pub(crate) data: Data,
     /// Why the last read failed, until one works.
     pub(crate) offline: Option<String>,
@@ -101,7 +102,7 @@ impl Workspace {
             layout: Layout::Board,
             selected_board: None,
             opening_new: None,
-            collapsed: HashSet::new(),
+            flipped: HashSet::new(),
             data: Data::default(),
             offline: None,
             issue_page,

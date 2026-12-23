@@ -9,10 +9,11 @@ use morgan_ui::kit::{
 };
 use morgan_ui::{icon, layout::muted};
 
+use morgan_ui::when;
+
 use crate::Workspace;
 use crate::column_mark::mark_icon;
 use crate::project_mark::chip;
-use crate::text::ago;
 use crate::text::priority_name;
 use crate::workspace::Screen;
 
@@ -121,7 +122,7 @@ pub(crate) fn list_row(
         )
         .children(chip(card.project.as_deref(), projects, cx))
         .child(
-            muted(ago(card.moved_at), cx)
+            muted(when(card.moved_at), cx)
                 .w(rems(4.5))
                 .flex_none()
                 .text_right()

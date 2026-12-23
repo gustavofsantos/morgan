@@ -19,6 +19,7 @@ impl Workspace {
         columns.sort_by_key(|column| rank(column.mark));
         let groups: Vec<_> = columns
             .iter()
+            .filter(|column| !column.cards.is_empty())
             .map(|column| self.render_group(column, cx))
             .collect();
         div()
@@ -35,7 +36,7 @@ impl Workspace {
         column: &ColumnView,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let folded = self.collapsed.contains(&column.id);
+        let folded = self.folded(column);
         let id = column.id.clone();
         let chevron = if folded {
             IconName::ChevronRight

@@ -38,6 +38,8 @@ thiserror = "2"
 # GPUI is pre-1.0: the Kit is pinned exactly and raised on purpose. Only `morgan-ui` depends on it.
 gpui-kit = "=1.1.0"
 rust-embed = "8"
+# The local clock and calendar.
+jiff = "1"
 serde_json = "1"
 
 # Every warning fails CI (`-D warnings`). Complexity thresholds are in clippy.toml. To silence a lint in
