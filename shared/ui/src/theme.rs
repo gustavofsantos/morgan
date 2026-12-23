@@ -1,5 +1,5 @@
 use gpui_kit::component::{Theme, ThemeColor};
-use gpui_kit::{App, Hsla, px, rgb};
+use gpui_kit::{Anchor, App, Hsla, px, rgb};
 
 use crate::{fonts, palette};
 
@@ -12,6 +12,8 @@ pub(crate) fn apply(cx: &mut App) {
         theme.font_size = px(16.);
         theme.radius = px(8.);
         theme.radius_lg = px(12.);
+        // Notices stay out of the way of the menus, which open at the top right.
+        theme.notification.placement = Anchor::BottomRight;
         surfaces(&mut theme.colors);
         actions(&mut theme.colors);
     });
