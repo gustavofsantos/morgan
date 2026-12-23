@@ -42,32 +42,36 @@ pub(crate) fn column_title(column: &ColumnView, cx: &mut Context<Workspace>) -> 
         .on_click(cx.listener(move |this, _, _, cx| this.flip_fold(&id, cx)))
 }
 
-/// The name reads downwards, a letter to a line: text cannot be turned on its side.
+/// As narrow as it can be with the name still read across: text cannot be turned on its side.
 pub(crate) fn folded_column(column: &ColumnView, cx: &mut Context<Workspace>) -> Button {
     let id = column.id.clone();
-    let letters = column
-        .name
-        .chars()
-        .map(|letter| div().h_4().child(letter.to_string()));
+    let name = div()
+        .w_full()
+        .truncate()
+        .text_center()
+        .font_semibold()
+        .child(column.name.clone());
+    let head = div()
+        .h_flex()
+        .gap_2()
+        .items_center()
+        .child(mark_icon(column.mark))
+        .child(muted(column.cards.len().to_string(), cx));
     let strip = div()
         .v_flex()
         .h_full()
+        .w_full()
         .items_center()
-        .gap_2()
-        .py_2()
-        .child(muted(column.cards.len().to_string(), cx))
-        .child(mark_icon(column.mark))
-        .child(
-            div()
-                .v_flex()
-                .items_center()
-                .font_semibold()
-                .children(letters),
-        );
+        .gap_1()
+        .pt_2p5()
+        .px_1p5()
+        .child(head)
+        .child(name);
     Button::new(SharedString::from(format!("open-column-{id}")))
         .ghost()
-        .w_10()
+        .w_24()
         .h_full()
+        .p_0()
         .flex_none()
         .rounded(cx.theme().radius_lg)
         .bg(cx.theme().muted)
