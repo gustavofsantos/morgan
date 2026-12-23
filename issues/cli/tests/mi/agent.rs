@@ -1,57 +1,4 @@
-//! An agent working only through `mi`, with the real binary and the daemon it starts.
-#![expect(clippy::unwrap_used, reason = "test helpers fail by panicking")]
-
-use std::path::Path;
-use std::process::Command;
-
-use tempfile::TempDir;
-
-struct Mi(TempDir);
-
-impl Mi {
-    fn new() -> Self {
-        Self(tempfile::tempdir().unwrap())
-    }
-
-    fn dir(&self) -> &Path {
-        self.0.path()
-    }
-
-    /// Runs `mi` and gives whether it succeeded and what it wrote.
-    fn run(&self, line: &[&str]) -> (bool, String) {
-        let output = Command::new(env!("CARGO_BIN_EXE_mi"))
-            .args(line)
-            .env("MORGAN_ISSUES_HOME", self.dir())
-            .output()
-            .unwrap();
-        let text = [output.stdout, output.stderr].concat();
-        (output.status.success(), String::from_utf8(text).unwrap())
-    }
-
-    fn ok(&self, line: &[&str]) -> String {
-        let (ok, text) = self.run(line);
-        assert!(ok, "{line:?}: {text}");
-        text
-    }
-
-    fn refused(&self, line: &[&str]) -> String {
-        let (ok, text) = self.run(line);
-        assert!(!ok, "{line:?}: {text}");
-        text
-    }
-
-    fn token(&self, name: &str, target: &str) -> String {
-        let text = self.ok(&["token", "request", "--name", name, target]);
-        let first = text.lines().next().unwrap();
-        first.strip_prefix("token: ").unwrap().to_owned()
-    }
-}
-
-impl Drop for Mi {
-    fn drop(&mut self) {
-        self.run(&["daemon", "stop"]);
-    }
-}
+use crate::support::Mi;
 
 #[test]
 fn an_agent_creates_comments_and_moves_an_issue() {
@@ -75,7 +22,7 @@ fn an_agent_creates_comments_and_moves_an_issue() {
     ]);
     assert_eq!(created, "✓ MOR-1 is in tasks > todo\n");
     let said = mi.ok(&["issue", "comment", "MOR-1", "Found it.", "--token", &token]);
-    assert_eq!(said, "✓ Comment added by arrow-fixer\n");
+    assert_eq!(said, "✓ Comment c1 added by arrow-fixer\n");
     let done = mi.refused(&["issue", "move", "MOR-1", "done", "--token", &token]);
     assert!(done.contains("only the owner"), "{done}");
     let moved = mi.ok(&[
@@ -92,7 +39,7 @@ fn an_agent_creates_comments_and_moves_an_issue() {
         "--answer",
         "The second",
     ]);
-    assert_eq!(moved, "✓ MOR-1 is in Needs me\n");
+    assert_eq!(moved, "✓ MOR-1 is in Needs me (comment c2)\n");
 
     let shown = mi.ok(&["issue", "show", "MOR-1"]);
     for part in [
@@ -102,7 +49,7 @@ fn an_agent_creates_comments_and_moves_an_issue() {
         "priority: high",
         "held_by: arrow-fixer",
         "They point **nowhere**.",
-        "- arrow-fixer: Which one?",
+        "- c2 arrow-fixer: Which one?",
         "- arrow-fixer: moved from todo to needs-me",
     ] {
         assert!(shown.contains(part), "{part} not in {shown}");

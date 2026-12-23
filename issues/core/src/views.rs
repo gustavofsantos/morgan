@@ -115,6 +115,7 @@ fn board_view(tx: &dyn Tx, id: &str, leases: &Leases) -> Result<BoardView, CoreE
 fn issue_view(tx: &dyn Tx, key: IssueKey, leases: &Leases) -> Result<IssueView, CoreError> {
     let issue = tx.issue(key)?.ok_or(CoreError::NoIssue(key))?;
     let comments = tx.comments(key)?.into_iter().map(|comment| HistoryEntry {
+        comment: Some(comment.id),
         author: comment.author,
         at: comment.created_at,
         text: comment.body,

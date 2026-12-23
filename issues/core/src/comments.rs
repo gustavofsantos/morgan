@@ -1,4 +1,4 @@
-use morgan_issues_model::{Comment, IssueKey, NewComment};
+use morgan_issues_model::{Comment, CommentId, IssueKey, NewComment};
 
 use crate::CoreError;
 use crate::text::{ANSWER_MAX, ANSWERS_MAX, BODY_MAX, required};
@@ -13,17 +13,24 @@ impl Writing<'_> {
         leases: &Leases,
     ) -> Result<String, CoreError> {
         self.issue(key, leases)?;
-        self.add_comment(key, said)?;
+        let id = self.add_comment(key, said)?;
         self.touched = Some(key);
-        Ok(format!("Comment added by {}", self.writer.actor().name()))
+        let name = self.writer.actor().name().to_owned();
+        let buttons = match said.answers.len() {
+            0 => String::new(),
+            1 => ", with 1 answer as a button".to_owned(),
+            count => format!(", with {count} answers as buttons"),
+        };
+        Ok(format!("Comment {id} added by {name}{buttons}"))
     }
 
     pub(crate) fn add_comment(
         &mut self,
         key: IssueKey,
         said: &NewComment,
-    ) -> Result<(), CoreError> {
+    ) -> Result<CommentId, CoreError> {
         let comment = Comment {
+            id: CommentId::default(),
             issue: key,
             author: self.writer.actor(),
             body: required("the comment", &said.body, BODY_MAX)?,

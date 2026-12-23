@@ -20,6 +20,7 @@ impl Writing<'_> {
     pub(crate) fn record(&mut self, key: IssueKey, text: String) -> Result<(), CoreError> {
         self.touched = Some(key);
         let entry = HistoryEntry {
+            comment: None,
             author: self.writer.actor(),
             at: self.now,
             text,

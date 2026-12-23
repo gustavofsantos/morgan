@@ -27,7 +27,10 @@ pub(crate) fn command(area: Area) -> Result<Command, String> {
 fn issue_command(issue: IssueCommand) -> Command {
     match issue {
         IssueCommand::Search { text } => Command::Read(Read::Search(text)),
-        IssueCommand::Show { key } => Command::Read(Read::Issue(key)),
+        // Waiting is reading the issue until the reply is there.
+        IssueCommand::Show { key } | IssueCommand::Wait { key, .. } => {
+            Command::Read(Read::Issue(key))
+        }
         IssueCommand::Create {
             right,
             board,

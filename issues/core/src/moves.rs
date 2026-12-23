@@ -29,9 +29,10 @@ impl Writing<'_> {
             column: to.column.to_owned(),
         })?;
         self.may_enter(column, to.comment)?;
-        if let Some(said) = to.comment {
-            self.add_comment(key, said)?;
-        }
+        let said = match to.comment {
+            Some(comment) => format!(" (comment {})", self.add_comment(key, comment)?),
+            None => String::new(),
+        };
         let from = if issue.board == board.id {
             format!("{} to {}", issue.column, column.id)
         } else {
@@ -45,7 +46,7 @@ impl Writing<'_> {
         issue.moved_at = self.now;
         self.tx.put_issue(&issue)?;
         self.record(key, format!("moved from {from}"))?;
-        Ok(format!("{key} is in {}", column.name))
+        Ok(format!("{key} is in {}{said}", column.name))
     }
 
     /// The column's rules hold for agents; the owner goes where they like.

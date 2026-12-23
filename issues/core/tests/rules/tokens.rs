@@ -34,7 +34,7 @@ fn a_held_issue_is_written_by_its_holder_alone() {
     assert_eq!(tracker.show(key).held_by.as_deref(), Some("arrow-fixer"));
 
     let added = tracker.done(fixer.clone(), comment(key));
-    assert_eq!(added, "Comment added by arrow-fixer");
+    assert_eq!(added, "Comment c1 added by arrow-fixer");
 
     let Auth::Token(token) = fixer else {
         panic!("a token")

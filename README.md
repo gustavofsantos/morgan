@@ -44,8 +44,7 @@ the app and keeps your issues.
 ## `mi`, for agents
 
 ```sh
-cargo install --path issues/cli
-mi --help
+mi --help   # installed by `make install`
 mi board show tasks
 mi relation list
 mi project list
@@ -62,6 +61,13 @@ mi issue move MOR-1 needs-me --token <token> --comment "Which arrows?" \
 mi issue edit MOR-1 --priority high --token <token>
 mi issue relate MOR-2 depends-on MOR-1 --token <token>
 mi token release <token>
+```
+
+An agent that asked something waits for your reply, which needs no token:
+
+```sh
+mi issue comment MOR-1 "Keep old addresses?" --answer "Keep" --token <token>   # ✓ Comment c14 added
+mi issue wait MOR-1 --after c14 --timeout 10m   # your click or comment; exits 2 if none came
 ```
 
 The daemon starts by itself. Data lives in `~/.local/share/morgan-issues` on Linux and

@@ -1,6 +1,6 @@
 use morgan_issues_core::{StoreError, Tx};
 use morgan_issues_model::{
-    Board, Comment, HistoryEntry, Issue, IssueKey, Project, Relation, RelationType,
+    Board, Comment, CommentId, HistoryEntry, Issue, IssueKey, Project, Relation, RelationType,
 };
 use rusqlite::{Params, Transaction, params};
 use serde::Serialize;
@@ -76,14 +76,16 @@ impl Tx for SqliteTx<'_> {
 
     fn comments(&self, issue: IssueKey) -> Result<Vec<Comment>, StoreError> {
         self.list(
-            "SELECT data FROM comments WHERE issue = ?1 ORDER BY seq",
+            "SELECT json_set(data, '$.id', seq) FROM comments WHERE issue = ?1 ORDER BY seq",
             [issue.0],
         )
     }
 
-    fn add_comment(&mut self, comment: &Comment) -> Result<(), StoreError> {
+    fn add_comment(&mut self, comment: &Comment) -> Result<CommentId, StoreError> {
         let query = "INSERT INTO comments (issue, data) VALUES (?1, ?2)";
-        self.save(query, comment.issue.0, comment)
+        self.save(query, comment.issue.0, comment)?;
+        // A row id SQLite gives is never negative.
+        Ok(CommentId(self.0.last_insert_rowid().unsigned_abs()))
     }
 
     fn history(&self, issue: IssueKey) -> Result<Vec<HistoryEntry>, StoreError> {

@@ -2,7 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Actor, Grant, IssueKey, Priority, ProjectColor, RelationType, RelationView};
+use crate::{
+    Actor, CommentId, Grant, IssueKey, Priority, ProjectColor, RelationType, RelationView,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -107,6 +109,9 @@ pub struct IssueView {
 /// Something someone said or did, oldest first in its list.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HistoryEntry {
+    /// Set on a comment, not on a line of history.
+    #[serde(default)]
+    pub comment: Option<CommentId>,
     pub author: Actor,
     pub at: u64,
     pub text: String,

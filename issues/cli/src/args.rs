@@ -1,12 +1,14 @@
 //! The arguments. The doc comments are the `--help` agents read: keep them saying how to act.
 
 use clap::{Args, Parser, Subcommand};
-use morgan_issues_model::{IssueKey, Priority, Target};
+use morgan_issues_model::{CommentId, IssueKey, Priority, Target};
+
+use crate::timeout::Timeout;
 
 /// Issues and boards from the command line.
 ///
 /// Reading needs no token. To write: `mi token request`, pass `--token` on each write, then
-/// `mi token release`. See what each board and column is for with `mi board list` and
+/// `mi token release`. To get the owner's reply to a question, `mi issue wait`. See what each board and column is for with `mi board list` and
 /// `mi board show <board>`.
 #[derive(Debug, Parser)]
 #[command(name = "mi", version)]
@@ -71,6 +73,19 @@ pub enum IssueCommand {
         /// urgent, high, medium, low or none.
         #[arg(long, default_value = "none")]
         priority: Priority,
+    },
+    /// Wait until the owner comments on an issue.
+    ///
+    /// A button and a typed comment both count. Comments by agents do not. Nothing moves the
+    /// issue, and no token is needed. Exits with 2 when the time is up.
+    Wait {
+        key: IssueKey,
+        /// Also return a reply sent before the wait began: the one after this comment (c14).
+        #[arg(long)]
+        after: Option<CommentId>,
+        /// Stop waiting after this long: 30s, 10m, 2h.
+        #[arg(long)]
+        timeout: Option<Timeout>,
     },
     /// Say something on an issue, in Markdown.
     Comment {

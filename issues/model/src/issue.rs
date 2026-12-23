@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{Actor, IssueKey, Priority};
+use crate::{Actor, CommentId, IssueKey, Priority};
 
 /// An issue. It is on one board, in one of its columns.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,6 +25,9 @@ pub struct Issue {
 /// A comment on an issue, in Markdown.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Comment {
+    /// Given by the store when the comment is added.
+    #[serde(default)]
+    pub id: CommentId,
     pub issue: IssueKey,
     pub author: Actor,
     pub body: String,

@@ -133,7 +133,10 @@ fn entries(title: &str, entries: &[HistoryEntry]) -> Vec<String> {
     }
     let mut lines = vec![String::new(), format!("{title}:")];
     for entry in entries {
-        lines.push(format!("- {}: {}", entry.author.name(), entry.text));
+        let id = entry
+            .comment
+            .map_or_else(String::new, |id| format!("{id} "));
+        lines.push(format!("- {id}{}: {}", entry.author.name(), entry.text));
         if !entry.answers.is_empty() {
             lines.push(format!("  answers offered: {}", entry.answers.join(" | ")));
         }

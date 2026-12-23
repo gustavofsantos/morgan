@@ -1,7 +1,7 @@
 //! The port the rules write through.
 
 use morgan_issues_model::{
-    Board, Comment, HistoryEntry, Issue, IssueKey, Project, Relation, RelationType,
+    Board, Comment, CommentId, HistoryEntry, Issue, IssueKey, Project, Relation, RelationType,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -26,7 +26,7 @@ pub trait Tx {
     fn issue(&self, key: IssueKey) -> Result<Option<Issue>, StoreError>;
     fn put_issue(&mut self, issue: &Issue) -> Result<(), StoreError>;
     fn comments(&self, issue: IssueKey) -> Result<Vec<Comment>, StoreError>;
-    fn add_comment(&mut self, comment: &Comment) -> Result<(), StoreError>;
+    fn add_comment(&mut self, comment: &Comment) -> Result<CommentId, StoreError>;
     fn history(&self, issue: IssueKey) -> Result<Vec<HistoryEntry>, StoreError>;
     fn add_history(&mut self, issue: IssueKey, entry: &HistoryEntry) -> Result<(), StoreError>;
     /// In the order they were made.
