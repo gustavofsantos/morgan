@@ -4,3 +4,6 @@ extend-exclude = [".claude/skills/", "*.svg", "OFL-*.txt", "LICENSE-*"]
 [default.extend-words]
 # Portuguese in CLAUDE.md files and test strings.
 ao = "ao"
+# The prefix of issue keys, such as MOR-28.
+MOR = "MOR"
+mor = "mor"

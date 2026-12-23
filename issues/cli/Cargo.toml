@@ -1,0 +1,26 @@
+[package]
+name = "morgan-issues-cli"
+description = "The mi command: how agents use Morgan Issues."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+clap = { workspace = true }
+morgan-ipc = { workspace = true }
+morgan-issues-client = { workspace = true }
+morgan-issues-daemon = { workspace = true }
+morgan-issues-model = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "mi"
+path = "src/main.rs"

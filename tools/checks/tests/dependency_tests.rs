@@ -14,11 +14,41 @@ use serde_json::Value;
 /// Crate folders that only one product owns. A new product adds its folder here.
 const PRODUCTS: [&str; 1] = ["issues"];
 
-/// What the Issues interface may never depend on: it reaches data through the client.
-const HIDDEN_FROM_THE_APP: [&str; 3] = [
-    "morgan-issues-core",
-    "morgan-issues-store",
-    "morgan-issues-daemon",
+/// What each crate may use of the others, tests aside. A new crate or edge is added here on purpose:
+/// this is how the interface stays away from rules and storage. `mi` links the daemon only to run it.
+const EDGES: [(&str, &[&str]); 10] = [
+    ("morgan-ipc", &[]),
+    ("morgan-ui", &[]),
+    ("morgan-checks", &[]),
+    ("morgan-issues-model", &[]),
+    ("morgan-issues-core", &["morgan-issues-model"]),
+    (
+        "morgan-issues-store",
+        &["morgan-issues-core", "morgan-issues-model"],
+    ),
+    (
+        "morgan-issues-daemon",
+        &[
+            "morgan-ipc",
+            "morgan-issues-core",
+            "morgan-issues-model",
+            "morgan-issues-store",
+        ],
+    ),
+    (
+        "morgan-issues-client",
+        &["morgan-ipc", "morgan-issues-model"],
+    ),
+    (
+        "morgan-issues-cli",
+        &[
+            "morgan-ipc",
+            "morgan-issues-client",
+            "morgan-issues-daemon",
+            "morgan-issues-model",
+        ],
+    ),
+    ("morgan-issues-app", &["morgan-ui"]),
 ];
 
 struct Crate {
@@ -42,14 +72,17 @@ fn shared_never_depends_on_a_product_nor_a_product_on_another() {
 }
 
 #[test]
-fn the_interface_never_sees_rules_or_storage() {
+fn each_crate_uses_only_the_crates_listed_for_it() {
     let crates = workspace();
-    let apps = crates.iter().filter(|c| c.name == "morgan-issues-app");
-    for app in apps {
-        for name in &app.dependencies {
+    for from in &crates {
+        let listed = EDGES.iter().find(|(name, _)| *name == from.name);
+        let (_, allowed) = listed.expect("every crate is listed in EDGES");
+        for to in dependencies_of(from, &crates) {
             assert!(
-                !HIDDEN_FROM_THE_APP.contains(&name.as_str()),
-                "the app depends on {name}"
+                allowed.contains(&to.name.as_str()),
+                "{} must not depend on {}",
+                from.name,
+                to.name
             );
         }
     }

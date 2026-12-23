@@ -1,0 +1,115 @@
+//! What reading gives back.
+
+use morgan_issues_model::{
+    Board, BoardSummary, BoardView, Card, ColumnView, HistoryEntry, Issue, IssueKey, IssueView,
+    Read, Reply,
+};
+
+use crate::boards::find;
+use crate::tokens::Leases;
+use crate::{Core, CoreError, Tx};
+
+impl Core {
+    pub(crate) fn read(&mut self, read: Read) -> Result<Reply, CoreError> {
+        let tx = self.store.begin()?;
+        let tx = tx.as_ref();
+        match read {
+            Read::Boards => Ok(Reply::Boards(
+                tx.boards()?.into_iter().map(summary).collect(),
+            )),
+            Read::Board(id) => board_view(tx, &id, &self.leases).map(Reply::Board),
+            Read::Issue(key) => {
+                issue_view(tx, key, &self.leases).map(|view| Reply::Issue(Box::new(view)))
+            }
+            Read::Search(text) => search(tx, &text, &self.leases).map(Reply::Issues),
+        }
+    }
+}
+
+fn summary(board: Board) -> BoardSummary {
+    BoardSummary {
+        id: board.id,
+        name: board.name,
+        purpose: board.purpose,
+        create_when: board.create_when,
+        new_issues_start_in: board.intake,
+    }
+}
+
+fn card(issue: Issue, leases: &Leases) -> Card {
+    Card {
+        held_by: leases.holder(issue.key).map(str::to_owned),
+        key: issue.key,
+        title: issue.title,
+        board: issue.board,
+        column: issue.column,
+        priority: issue.priority,
+    }
+}
+
+fn board_view(tx: &dyn Tx, id: &str, leases: &Leases) -> Result<BoardView, CoreError> {
+    let board = find(tx, id)?;
+    let mut issues = tx.issues()?;
+    issues.retain(|issue| issue.board == board.id);
+    issues.sort_by_key(|issue| (issue.priority, issue.moved_at, issue.key));
+    let columns = board
+        .columns
+        .into_iter()
+        .map(|column| ColumnView {
+            cards: issues
+                .iter()
+                .filter(|issue| issue.column == column.id)
+                .map(|issue| card(issue.clone(), leases))
+                .collect(),
+            id: column.id,
+            name: column.name,
+            purpose: column.purpose,
+            enter_when: column.enter_when,
+            leave_when: column.leave_when,
+            requires_comment: column.requires_comment,
+            agents_can_move_here: column.agents_can_move_here,
+        })
+        .collect();
+    Ok(BoardView {
+        id: board.id,
+        name: board.name,
+        purpose: board.purpose,
+        create_when: board.create_when,
+        new_issues_start_in: board.intake,
+        columns,
+    })
+}
+
+fn issue_view(tx: &dyn Tx, key: IssueKey, leases: &Leases) -> Result<IssueView, CoreError> {
+    let issue = tx.issue(key)?.ok_or(CoreError::NoIssue(key))?;
+    let comments = tx.comments(key)?.into_iter().map(|comment| HistoryEntry {
+        author: comment.author,
+        at: comment.created_at,
+        text: comment.body,
+    });
+    Ok(IssueView {
+        key,
+        held_by: leases.holder(key).map(str::to_owned),
+        title: issue.title,
+        board: issue.board,
+        column: issue.column,
+        priority: issue.priority,
+        description: issue.description,
+        comments: comments.collect(),
+        history: tx.history(key)?,
+    })
+}
+
+fn search(tx: &dyn Tx, text: &str, leases: &Leases) -> Result<Vec<Card>, CoreError> {
+    let wanted = text.to_lowercase();
+    let matches = |issue: &Issue| {
+        issue.title.to_lowercase().contains(&wanted)
+            || issue.description.to_lowercase().contains(&wanted)
+    };
+    Ok(tx
+        .issues()?
+        .into_iter()
+        .filter(matches)
+        .map(|issue| card(issue, leases))
+        .collect())
+}

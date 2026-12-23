@@ -1,0 +1,24 @@
+//! What crosses Morgan Issues' boundaries. No rules, no storage, no transport.
+
+mod actor;
+mod board;
+mod command;
+mod id;
+mod issue;
+mod priority;
+mod reply;
+mod token;
+
+pub use actor::Actor;
+pub use board::{Board, Column};
+pub use command::{Auth, BoardPatch, ColumnPatch, Command, IssueDraft, IssuePatch, Read, Write};
+pub use id::{IssueKey, KEY_PREFIX, Target};
+pub use issue::{Comment, Issue};
+pub use priority::Priority;
+pub use reply::{
+    BoardSummary, BoardView, Card, ColumnView, ErrorCode, Failure, HistoryEntry, IssueView, Reply,
+};
+pub use token::Grant;
+
+/// Raised whenever a command or a reply changes shape. A newer client replaces an older daemon.
+pub const PROTOCOL_VERSION: u32 = 1;

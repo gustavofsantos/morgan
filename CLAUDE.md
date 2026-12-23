@@ -6,10 +6,11 @@ product, and `shared/` for what knows nothing of any product. The first product 
 ## Map
 
 - `shared/ui` (`morgan-ui`): theme, fonts, icons and components on GPUI Kit.
-- `issues/app` (`morgan-issues-app`): the Morgan Issues window.
+- `shared/ipc` (`morgan-ipc`): an app and its daemon over a local socket.
+- `issues/model`: the types that cross boundaries. `issues/core`: the rules. `issues/store`: SQLite.
+- `issues/daemon`: the process that owns the data. `issues/client`: how to reach it.
+- `issues/cli`: the `mi` binary. `issues/app`: the window.
 - `tools/checks` (`morgan-checks`): repository rules written as tests.
-- Planned, not yet here: the `ipc` crate in `shared/`, and in `issues/` the crates `model`, `core`, `store`, `daemon`, `client` and `cli`
-  (the `mi` binary).
 
 Each folder has its own `CLAUDE.md` with what is specific to it.
 
@@ -17,7 +18,8 @@ Each folder has its own `CLAUDE.md` with what is specific to it.
 
 1. `shared/` never depends on a product.
 2. A product never depends on another product.
-3. The interface never depends on rules, storage or the daemon: it goes through the client.
+3. The interface goes through the client, never to rules or storage. The exact crates each crate may
+   use are listed in `tools/checks/tests/dependency_tests.rs`.
 4. Only `morgan-ui` depends on GPUI Kit.
 
 ## Commands
@@ -25,6 +27,7 @@ Each folder has its own `CLAUDE.md` with what is specific to it.
 - `make check`: everything CI runs. Run it before every push.
 - `make test MOD=<crate>`, `make lint MOD=<crate>`: one crate, much faster.
 - `make run`, `make screenshot`: open the app, or save what it draws to `shots/`.
+- `make coverage`: tests, failing under 80% of lines covered.
 - `make setup`: install the checking tools.
 
 ## Code

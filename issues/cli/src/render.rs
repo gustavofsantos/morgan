@@ -1,0 +1,129 @@
+//! Replies as text: short, in reading order, `key: value` where an agent may need to copy a value.
+
+use morgan_issues_model::{
+    BoardSummary, BoardView, Card, ColumnView, Grant, HistoryEntry, IssueView, Priority, Reply,
+};
+
+pub(crate) fn render(reply: &Reply) -> String {
+    let lines = match reply {
+        Reply::Boards(boards) => boards.iter().flat_map(board_summary).collect(),
+        Reply::Board(board) => board_view(board),
+        Reply::Issues(cards) if cards.is_empty() => vec!["no matches".to_owned()],
+        Reply::Issues(cards) => cards
+            .iter()
+            .map(|card| format!("{} ({}/{})", card_line(card), card.board, card.column))
+            .collect(),
+        Reply::Issue(issue) => issue_view(issue),
+        Reply::Token(grant) => token(grant),
+        Reply::Done(message) => vec![format!("✓ {message}")],
+        Reply::Failed(failure) => vec![format!("✗ {}", failure.message)],
+    };
+    lines.join("\n")
+}
+
+/// Leaves out what was never written.
+fn field(name: &str, value: &str) -> Option<String> {
+    (!value.is_empty()).then(|| format!("  {name}: {value}"))
+}
+
+fn board_summary(board: &BoardSummary) -> Vec<String> {
+    let mut lines = vec![format!("{} ({})", board.id, board.name)];
+    lines.extend(field("purpose", &board.purpose));
+    lines.extend(field("create_when", &board.create_when));
+    lines.extend(field("new_issues_start_in", &board.new_issues_start_in));
+    lines
+}
+
+fn board_view(board: &BoardView) -> Vec<String> {
+    let mut lines = vec![format!("{} ({})", board.id, board.name)];
+    lines.extend(field("purpose", &board.purpose));
+    lines.extend(field("create_when", &board.create_when));
+    lines.extend(field("new_issues_start_in", &board.new_issues_start_in));
+    for column in &board.columns {
+        lines.push(String::new());
+        lines.extend(column_view(column));
+    }
+    lines
+}
+
+fn column_view(column: &ColumnView) -> Vec<String> {
+    let mut lines = vec![format!("{} ({})", column.id, column.name)];
+    lines.extend(field("purpose", &column.purpose));
+    lines.extend(field("enter_when", &column.enter_when));
+    lines.extend(field("leave_when", &column.leave_when));
+    if column.requires_comment {
+        lines.push("  requires_comment: true".to_owned());
+    }
+    if !column.agents_can_move_here {
+        lines.push("  agents_can_move_here: false".to_owned());
+    }
+    lines.extend(
+        column
+            .cards
+            .iter()
+            .map(|card| format!("  - {}", card_line(card))),
+    );
+    lines
+}
+
+fn card_line(card: &Card) -> String {
+    let priority = if card.priority == Priority::None {
+        String::new()
+    } else {
+        format!(" [{}]", card.priority.word())
+    };
+    let held = card
+        .held_by
+        .as_ref()
+        .map_or_else(String::new, |name| format!(" held_by: {name}"));
+    format!("{} {}{priority}{held}", card.key, card.title)
+}
+
+fn issue_view(issue: &IssueView) -> Vec<String> {
+    let mut lines = vec![
+        format!("{} {}", issue.key, issue.title),
+        format!("board: {}", issue.board),
+        format!("column: {}", issue.column),
+        format!("priority: {}", issue.priority.word()),
+    ];
+    if let Some(name) = &issue.held_by {
+        lines.push(format!("held_by: {name}"));
+    }
+    if !issue.description.is_empty() {
+        lines.extend([String::new(), issue.description.clone()]);
+    }
+    lines.extend(entries("comments", &issue.comments));
+    lines.extend(entries("history", &issue.history));
+    lines
+}
+
+fn entries(title: &str, entries: &[HistoryEntry]) -> Vec<String> {
+    if entries.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec![String::new(), format!("{title}:")];
+    lines.extend(
+        entries
+            .iter()
+            .map(|entry| format!("- {}: {}", entry.author.name(), entry.text)),
+    );
+    lines
+}
+
+fn token(grant: &Grant) -> Vec<String> {
+    let holds: Vec<String> = grant
+        .holds
+        .iter()
+        .map(|key| format!("mi://issue/{key}"))
+        .collect();
+    vec![
+        format!("token: {}", grant.token),
+        format!("name: {}", grant.name),
+        format!("board: mi://board/{}", grant.board),
+        format!("holds: [{}]", holds.join(", ")),
+        format!(
+            "expires: after {} minutes without a write",
+            grant.expires_in_minutes
+        ),
+    ]
+}

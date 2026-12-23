@@ -1,0 +1,16 @@
+[package]
+name = "morgan-issues-model"
+description = "The types that cross Morgan Issues' boundaries: items, commands and replies."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

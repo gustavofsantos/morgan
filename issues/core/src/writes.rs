@@ -1,0 +1,79 @@
+//! Every write goes through here: who is writing is checked, then one transaction is committed.
+
+use morgan_issues_model::{Auth, HistoryEntry, IssueKey, Reply, Write};
+
+use crate::rights::Writer;
+use crate::{Core, CoreError, Tx};
+
+/// One write being made.
+pub(crate) struct Writing<'a> {
+    pub tx: Box<dyn Tx + 'a>,
+    pub writer: Writer,
+    pub now: u64,
+    /// The issue the write touched, which the writer's token comes to hold.
+    pub touched: Option<IssueKey>,
+}
+
+impl Writing<'_> {
+    /// Notes in the issue's history what was done.
+    pub(crate) fn record(&mut self, key: IssueKey, text: String) -> Result<(), CoreError> {
+        self.touched = Some(key);
+        let entry = HistoryEntry {
+            author: self.writer.actor(),
+            at: self.now,
+            text,
+        };
+        Ok(self.tx.add_history(key, &entry)?)
+    }
+}
+
+impl Core {
+    pub(crate) fn write(
+        &mut self,
+        auth: &Auth,
+        write: Write,
+        now: u64,
+    ) -> Result<Reply, CoreError> {
+        let writer = Writer::new(auth, &self.leases)?;
+        let mut writing = Writing {
+            tx: self.store.begin()?,
+            writer,
+            now,
+            touched: None,
+        };
+        let done = match write {
+            Write::CreateIssue(draft) => writing.create_issue(&draft)?,
+            Write::MoveIssue {
+                issue,
+                column,
+                comment,
+            } => writing.move_issue(issue, &column, comment.as_deref(), &self.leases)?,
+            Write::Comment { issue, body } => writing.comment(issue, &body, &self.leases)?,
+            Write::EditIssue { issue, patch } => writing.edit_issue(issue, &patch, &self.leases)?,
+            Write::CreateBoard { name, patch } => writing.create_board(&name, &patch)?,
+            Write::EditBoard { board, patch } => writing.edit_board(&board, &patch)?,
+            Write::AddColumn { board, name, patch } => writing.add_column(&board, &name, &patch)?,
+            Write::EditColumn {
+                board,
+                column,
+                patch,
+            } => writing.edit_column(&board, &column, &patch)?,
+            Write::RemoveColumn {
+                board,
+                column,
+                move_to,
+            } => writing.remove_column(&board, &column, move_to.as_deref())?,
+        };
+        let Writing {
+            tx,
+            writer,
+            touched,
+            ..
+        } = writing;
+        tx.commit()?;
+        if let (Some(token), Some(key)) = (writer.token(), touched) {
+            self.leases.renew(token, key, now);
+        }
+        Ok(Reply::Done(done))
+    }
+}

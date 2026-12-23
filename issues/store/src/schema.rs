@@ -1,0 +1,33 @@
+//! The database, one step per version. Never edit an old step: append one.
+
+use rusqlite::Connection;
+
+const MIGRATIONS: &[&str] = &["
+CREATE TABLE boards (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE issues (number INTEGER PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE comments (seq INTEGER PRIMARY KEY, issue INTEGER NOT NULL, data TEXT NOT NULL);
+CREATE TABLE history (seq INTEGER PRIMARY KEY, issue INTEGER NOT NULL, data TEXT NOT NULL);
+CREATE INDEX comments_by_issue ON comments (issue, seq);
+CREATE INDEX history_by_issue ON history (issue, seq);
+"];
+
+/// Brings the database to the newest version. A database from a newer Morgan is refused.
+pub(crate) fn migrate(connection: &mut Connection) -> Result<(), String> {
+    let text = |error: rusqlite::Error| error.to_string();
+    let version: u32 = connection
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .map_err(text)?;
+    let steps = (1_u32..).zip(MIGRATIONS);
+    if usize::try_from(version).map_or(true, |done| done > MIGRATIONS.len()) {
+        return Err("the database is from a newer Morgan Issues: update it".to_owned());
+    }
+    for (number, step) in steps.filter(|(number, _)| *number > version) {
+        let transaction = connection.transaction().map_err(text)?;
+        transaction.execute_batch(step).map_err(text)?;
+        transaction
+            .pragma_update(None, "user_version", number)
+            .map_err(text)?;
+        transaction.commit().map_err(text)?;
+    }
+    Ok(())
+}

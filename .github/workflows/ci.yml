@@ -35,6 +35,12 @@ jobs:
           key: build-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: build-${{ matrix.os }}-
       - run: make fmt lint test docs
+      - uses: taiki-e/install-action@v2
+        if: runner.os == 'Linux'
+        with:
+          tool: cargo-llvm-cov@0.9.4
+      - if: runner.os == 'Linux'
+        run: rustup component add llvm-tools-preview && make coverage
 
   analysis:
     name: Static analysis

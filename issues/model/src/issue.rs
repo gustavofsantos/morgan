@@ -1,0 +1,29 @@
+use serde::{Deserialize, Serialize};
+
+use crate::{Actor, IssueKey, Priority};
+
+/// An issue. It is on one board, in one of its columns.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Issue {
+    pub key: IssueKey,
+    pub board: String,
+    pub column: String,
+    pub title: String,
+    /// Markdown.
+    pub description: String,
+    pub priority: Priority,
+    pub author: Actor,
+    /// Milliseconds since 1970.
+    pub created_at: u64,
+    /// When it came into its column.
+    pub moved_at: u64,
+}
+
+/// A comment on an issue, in Markdown.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Comment {
+    pub issue: IssueKey,
+    pub author: Actor,
+    pub body: String,
+    pub created_at: u64,
+}

@@ -1,0 +1,122 @@
+//! What can be asked of the tracker.
+
+use serde::{Deserialize, Serialize};
+
+use crate::{IssueKey, Priority, Target};
+
+/// One request to the daemon.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Command {
+    Read(Read),
+    Write(Auth, Write),
+    RequestToken {
+        name: String,
+        target: Target,
+    },
+    ReleaseToken(String),
+    /// Ends the daemon.
+    Stop,
+}
+
+/// Reading needs no token.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Read {
+    Boards,
+    Board(String),
+    Issue(IssueKey),
+    /// Issues whose title or description holds the text.
+    Search(String),
+}
+
+/// With what right a write is made.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Auth {
+    /// The person the tracker belongs to.
+    Owner,
+    Token(String),
+    Nothing,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Write {
+    CreateIssue(IssueDraft),
+    MoveIssue {
+        issue: IssueKey,
+        column: String,
+        comment: Option<String>,
+    },
+    Comment {
+        issue: IssueKey,
+        body: String,
+    },
+    EditIssue {
+        issue: IssueKey,
+        patch: IssuePatch,
+    },
+    /// Only the owner changes boards and columns.
+    CreateBoard {
+        name: String,
+        patch: BoardPatch,
+    },
+    EditBoard {
+        board: String,
+        patch: BoardPatch,
+    },
+    AddColumn {
+        board: String,
+        name: String,
+        patch: ColumnPatch,
+    },
+    EditColumn {
+        board: String,
+        column: String,
+        patch: ColumnPatch,
+    },
+    RemoveColumn {
+        board: String,
+        column: String,
+        /// Where its issues go; needed when it has any.
+        move_to: Option<String>,
+    },
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IssueDraft {
+    /// May be left out when there is only one board.
+    pub board: Option<String>,
+    pub title: String,
+    pub description: String,
+    pub priority: Priority,
+}
+
+/// The fields to change; the others stay.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IssuePatch {
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub priority: Option<Priority>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BoardPatch {
+    pub name: Option<String>,
+    pub purpose: Option<String>,
+    pub create_when: Option<String>,
+    pub intake: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ColumnPatch {
+    pub name: Option<String>,
+    pub purpose: Option<String>,
+    pub enter_when: Option<String>,
+    pub leave_when: Option<String>,
+    pub requires_comment: Option<bool>,
+    pub agents_can_move_here: Option<bool>,
+    /// Its place from the left, from 0.
+    pub position: Option<usize>,
+}

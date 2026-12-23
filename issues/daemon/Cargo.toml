@@ -1,0 +1,20 @@
+[package]
+name = "morgan-issues-daemon"
+description = "The one process that owns the data and answers the app and the CLI."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+morgan-ipc = { workspace = true }
+morgan-issues-core = { workspace = true }
+morgan-issues-model = { workspace = true }
+morgan-issues-store = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

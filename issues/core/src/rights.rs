@@ -1,0 +1,79 @@
+//! What a writer may do. The owner may do anything; an agent needs a token of the issue's board, and
+//! never writes an issue another agent holds.
+
+use morgan_issues_model::{Actor, Auth, IssueKey};
+
+use crate::CoreError;
+use crate::tokens::{Lease, Leases};
+
+const ASK: &str = "Ask for one with: mi token request --name \"what you do\" <issue or board>";
+
+/// Who is writing, checked.
+pub(crate) enum Writer {
+    Owner,
+    Agent(Lease),
+}
+
+impl Writer {
+    pub(crate) fn new(auth: &Auth, leases: &Leases) -> Result<Self, CoreError> {
+        match auth {
+            Auth::Owner => Ok(Self::Owner),
+            Auth::Token(token) => leases.find(token).cloned().map(Self::Agent).ok_or_else(|| {
+                CoreError::Denied(format!("that token is unknown or expired. {ASK}"))
+            }),
+            Auth::Nothing => Err(CoreError::Denied(format!("writing needs a token. {ASK}"))),
+        }
+    }
+
+    pub(crate) fn actor(&self) -> Actor {
+        match self {
+            Self::Owner => Actor::Owner,
+            Self::Agent(lease) => Actor::Agent(lease.name.clone()),
+        }
+    }
+
+    pub(crate) fn token(&self) -> Option<&str> {
+        match self {
+            Self::Owner => None,
+            Self::Agent(lease) => Some(&lease.token),
+        }
+    }
+
+    /// May write on the board.
+    pub(crate) fn on_board(&self, board: &str) -> Result<(), CoreError> {
+        match self {
+            Self::Agent(lease) if lease.board != board => Err(CoreError::Denied(format!(
+                "your token is for board `{}`, not `{board}`",
+                lease.board
+            ))),
+            Self::Owner | Self::Agent(_) => Ok(()),
+        }
+    }
+
+    /// May write the issue: on its board, and nobody else holds it.
+    pub(crate) fn on_issue(
+        &self,
+        board: &str,
+        key: IssueKey,
+        leases: &Leases,
+    ) -> Result<(), CoreError> {
+        self.on_board(board)?;
+        let Self::Agent(lease) = self else {
+            return Ok(());
+        };
+        match leases.holder(key) {
+            Some(holder) if holder != lease.name => Err(CoreError::Held {
+                holder: holder.to_owned(),
+                what: key.to_string(),
+            }),
+            _ => Ok(()),
+        }
+    }
+
+    pub(crate) fn owner_only(&self, what: &str) -> Result<(), CoreError> {
+        match self {
+            Self::Owner => Ok(()),
+            Self::Agent(_) => Err(CoreError::Denied(format!("only the owner {what}"))),
+        }
+    }
+}

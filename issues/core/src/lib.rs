@@ -1,0 +1,21 @@
+//! The rules of Morgan Issues. [`Core::run`] takes a command and gives a reply; every write is one
+//! transaction of the [`Store`] and leaves a line in the history.
+
+mod boards;
+mod columns;
+mod comments;
+mod core;
+mod error;
+mod issues;
+mod rights;
+mod slug;
+mod store;
+mod text;
+mod tokens;
+mod views;
+mod writes;
+
+pub use crate::core::{Clock, Core};
+pub use error::CoreError;
+pub use store::{Store, StoreError, Tx};
+pub use tokens::TOKEN_TTL;

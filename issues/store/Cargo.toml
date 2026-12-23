@@ -1,0 +1,21 @@
+[package]
+name = "morgan-issues-store"
+description = "The SQLite file: the only code that opens it."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+morgan-issues-core = { workspace = true }
+morgan-issues-model = { workspace = true }
+rusqlite = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+rusqlite = { workspace = true }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

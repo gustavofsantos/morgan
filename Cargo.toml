@@ -1,6 +1,17 @@
 [workspace]
 resolver = "3"
-members = ["shared/ui", "issues/app", "tools/checks"]
+members = [
+    "shared/ipc",
+    "shared/ui",
+    "issues/model",
+    "issues/core",
+    "issues/store",
+    "issues/daemon",
+    "issues/client",
+    "issues/cli",
+    "issues/app",
+    "tools/checks",
+]
 
 [workspace.package]
 version = "4.0.0"
@@ -9,7 +20,19 @@ license = "UNLICENSED"
 publish = false
 
 [workspace.dependencies]
+morgan-ipc = { path = "shared/ipc" }
 morgan-ui = { path = "shared/ui" }
+morgan-issues-model = { path = "issues/model" }
+morgan-issues-core = { path = "issues/core" }
+morgan-issues-store = { path = "issues/store" }
+morgan-issues-daemon = { path = "issues/daemon" }
+morgan-issues-client = { path = "issues/client" }
+clap = { version = "4", features = ["derive"] }
+getrandom = "0.3"
+rusqlite = { version = "0.41", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+tempfile = "3"
+thiserror = "2"
 # GPUI is pre-1.0: the Kit is pinned exactly and raised on purpose. Only `morgan-ui` depends on it.
 gpui-kit = "=1.1.0"
 rust-embed = "8"

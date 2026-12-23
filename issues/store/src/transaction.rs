@@ -1,0 +1,95 @@
+use morgan_issues_core::{StoreError, Tx};
+use morgan_issues_model::{Board, Comment, HistoryEntry, Issue, IssueKey};
+use rusqlite::{Params, Transaction, params};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+/// Rows are the JSON of the model's types: the file needs no change when a type gains a field.
+pub(crate) struct SqliteTx<'a>(pub Transaction<'a>);
+
+pub(crate) fn failed(error: impl std::fmt::Display) -> StoreError {
+    StoreError(error.to_string())
+}
+
+impl SqliteTx<'_> {
+    fn list<T: DeserializeOwned>(
+        &self,
+        query: &str,
+        values: impl Params,
+    ) -> Result<Vec<T>, StoreError> {
+        let mut statement = self.0.prepare_cached(query).map_err(failed)?;
+        let rows = statement
+            .query_map(values, |row| row.get::<_, String>(0))
+            .map_err(failed)?;
+        rows.map(|row| serde_json::from_str(&row.map_err(failed)?).map_err(failed))
+            .collect()
+    }
+
+    fn save<T: Serialize>(
+        &mut self,
+        query: &str,
+        key: impl rusqlite::ToSql,
+        value: &T,
+    ) -> Result<(), StoreError> {
+        let data = serde_json::to_string(value).map_err(failed)?;
+        self.0
+            .execute(query, params![key, data])
+            .map_err(failed)
+            .map(drop)
+    }
+}
+
+impl Tx for SqliteTx<'_> {
+    fn boards(&self) -> Result<Vec<Board>, StoreError> {
+        self.list("SELECT data FROM boards ORDER BY rowid", [])
+    }
+
+    fn put_board(&mut self, board: &Board) -> Result<(), StoreError> {
+        let query = "INSERT INTO boards (id, data) VALUES (?1, ?2)
+                     ON CONFLICT (id) DO UPDATE SET data = excluded.data";
+        self.save(query, &board.id, board)
+    }
+
+    fn issues(&self) -> Result<Vec<Issue>, StoreError> {
+        self.list("SELECT data FROM issues ORDER BY number", [])
+    }
+
+    fn issue(&self, key: IssueKey) -> Result<Option<Issue>, StoreError> {
+        let found = self.list("SELECT data FROM issues WHERE number = ?1", [key.0])?;
+        Ok(found.into_iter().next())
+    }
+
+    fn put_issue(&mut self, issue: &Issue) -> Result<(), StoreError> {
+        let query = "INSERT INTO issues (number, data) VALUES (?1, ?2)
+                     ON CONFLICT (number) DO UPDATE SET data = excluded.data";
+        self.save(query, issue.key.0, issue)
+    }
+
+    fn comments(&self, issue: IssueKey) -> Result<Vec<Comment>, StoreError> {
+        self.list(
+            "SELECT data FROM comments WHERE issue = ?1 ORDER BY seq",
+            [issue.0],
+        )
+    }
+
+    fn add_comment(&mut self, comment: &Comment) -> Result<(), StoreError> {
+        let query = "INSERT INTO comments (issue, data) VALUES (?1, ?2)";
+        self.save(query, comment.issue.0, comment)
+    }
+
+    fn history(&self, issue: IssueKey) -> Result<Vec<HistoryEntry>, StoreError> {
+        self.list(
+            "SELECT data FROM history WHERE issue = ?1 ORDER BY seq",
+            [issue.0],
+        )
+    }
+
+    fn add_history(&mut self, issue: IssueKey, entry: &HistoryEntry) -> Result<(), StoreError> {
+        let query = "INSERT INTO history (issue, data) VALUES (?1, ?2)";
+        self.save(query, issue.0, entry)
+    }
+
+    fn commit(self: Box<Self>) -> Result<(), StoreError> {
+        self.0.commit().map_err(failed)
+    }
+}

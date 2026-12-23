@@ -1,6 +1,6 @@
 # `make` lists the tasks. MOD=<crate> narrows test and lint to one crate (e.g. MOD=morgan-ui).
 .DEFAULT_GOAL := help
-.PHONY: help setup check fmt lint test docs deps unused duplicates typos run screenshot
+.PHONY: help setup check fmt lint test coverage docs deps unused duplicates typos run screenshot
 
 JSCPD := npx --yes jscpd@5.4.4
 SCOPE := $(if $(MOD),-p $(MOD),--workspace)
@@ -9,10 +9,10 @@ help: ## List the tasks
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z]+:.*## / { printf "  %-12s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
 setup: ## Install the checking tools
-	rustup component add clippy rustfmt rust-analyzer
-	cargo install --locked cargo-shear@1.14.1 cargo-deny@0.22.3 cargo-workspace-unused-pub@0.1.0 typos-cli@1.53.0
+	rustup component add clippy rustfmt rust-analyzer llvm-tools-preview
+	cargo install --locked cargo-shear@1.14.1 cargo-deny@0.22.3 cargo-workspace-unused-pub@0.1.0 typos-cli@1.53.0 cargo-llvm-cov@0.9.4
 
-check: fmt lint test docs deps unused duplicates typos ## Everything CI checks
+check: fmt lint coverage docs deps unused duplicates typos ## Everything CI checks
 
 fmt: ## Format check
 	cargo fmt --all --check
@@ -22,6 +22,9 @@ lint: ## Clippy, warnings fail
 
 test: ## Tests, repository rules included
 	cargo test $(SCOPE) --locked
+
+coverage: ## Tests, failing under 80% of lines covered
+	cargo llvm-cov --workspace --locked --fail-under-lines 80
 
 docs: ## Broken links in doc comments
 	RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items --locked

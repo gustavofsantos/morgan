@@ -1,7 +1,8 @@
 # Morgan V4
 
 Local apps for thinking and working with AI agents. This branch is a new monorepo in Rust with GPUI;
-Morgan 0.3.x lives on `develop`. The first app is Morgan Issues, at its first step: a window.
+Morgan 0.3.x lives on `develop`. The first app is Morgan Issues: its `mi` command works, the window is still a
+first step.
 
 ## Try it (Linux and macOS)
 
@@ -20,3 +21,24 @@ make run
 ```
 
 The first build takes a few minutes. Type accented text in the field to check your keyboard.
+
+## `mi`, for agents
+
+```sh
+cargo install --path issues/cli
+mi --help
+mi board show delivery
+```
+
+Reading is free. To write, an agent asks for a token under a name, passes it on each write and gives
+it back:
+
+```sh
+mi token request --name "arrow-fixer" delivery
+mi issue create --token <token> --title "Fix the arrows"
+mi issue move MOR-1 needs-me --token <token> --comment "Which arrows?"
+mi token release <token>
+```
+
+The daemon starts by itself. Data lives in `~/.local/share/morgan-issues` on Linux and
+`~/Library/Application Support/Morgan Issues` on macOS; `MORGAN_ISSUES_HOME` changes it.

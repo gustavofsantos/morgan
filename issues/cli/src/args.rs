@@ -1,0 +1,114 @@
+//! The arguments. The doc comments are the `--help` agents read: keep them saying how to act.
+
+use clap::{Args, Parser, Subcommand};
+use morgan_issues_model::{IssueKey, Priority, Target};
+
+/// Issues and boards from the command line.
+///
+/// Reading needs no token. To write: `mi token request`, pass `--token` on each write, then
+/// `mi token release`. See what each board and column is for with `mi board list` and
+/// `mi board show <board>`.
+#[derive(Debug, Parser)]
+#[command(name = "mi", version)]
+pub struct Cli {
+    /// Answer in JSON.
+    #[arg(long, global = true)]
+    pub json: bool,
+    #[command(subcommand)]
+    pub area: Area,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Area {
+    /// Search, show, create, comment and move issues.
+    #[command(subcommand)]
+    Issue(IssueCommand),
+    /// Boards: what each is for, its columns, their rules and cards.
+    #[command(subcommand)]
+    Board(BoardCommand),
+    /// The right to write.
+    #[command(subcommand)]
+    Token(TokenCommand),
+    /// The process that keeps the data. It starts by itself.
+    #[command(subcommand)]
+    Daemon(DaemonCommand),
+}
+
+#[derive(Debug, Args)]
+pub struct Right {
+    /// The token from `mi token request`.
+    #[arg(long)]
+    pub token: Option<String>,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum IssueCommand {
+    /// Find issues by words in the title or description.
+    Search { text: String },
+    /// An issue with its comments and history.
+    Show { key: IssueKey },
+    /// File an issue in the board's column for new issues.
+    Create {
+        #[command(flatten)]
+        right: Right,
+        /// Needed when there is more than one board.
+        #[arg(long)]
+        board: Option<String>,
+        #[arg(long)]
+        title: String,
+        /// Markdown.
+        #[arg(long, default_value = "")]
+        description: String,
+        /// urgent, high, medium, low or none.
+        #[arg(long, default_value = "none")]
+        priority: Priority,
+    },
+    /// Say something on an issue, in Markdown.
+    Comment {
+        key: IssueKey,
+        body: String,
+        #[command(flatten)]
+        right: Right,
+    },
+    /// Move an issue to another column. Read the column's rules first.
+    Move {
+        key: IssueKey,
+        /// The column's id, as `mi board show` gives it.
+        column: String,
+        #[command(flatten)]
+        right: Right,
+        /// Why. Some columns require it.
+        #[arg(long)]
+        comment: Option<String>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum BoardCommand {
+    /// Every board: its purpose and when to create an issue there.
+    List,
+    /// A board's columns in the order work flows, with their rules and cards.
+    Show { board: String },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum TokenCommand {
+    /// Ask to write on a board, or on one issue, which nobody else writes meanwhile.
+    Request {
+        /// Who you are, as what you do: "arrow-fixer". It signs what you write.
+        #[arg(long)]
+        name: Option<String>,
+        /// An issue (MOR-27) or a board (delivery), or their mi:// address.
+        target: Target,
+    },
+    /// Give the token back when done.
+    Release { token: String },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum DaemonCommand {
+    /// Serve in the foreground.
+    Run,
+    /// Stop the running daemon. Tokens end with it.
+    Stop,
+}

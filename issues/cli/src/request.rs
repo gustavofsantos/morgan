@@ -1,0 +1,72 @@
+//! From arguments to a command of the model.
+
+use morgan_issues_model::{Auth, Command, IssueDraft, Read, Target, Write};
+
+use crate::args::{Area, BoardCommand, DaemonCommand, IssueCommand, Right, TokenCommand};
+
+/// The command to send, or what to tell someone whose arguments are not enough.
+pub(crate) fn command(area: Area) -> Result<Command, String> {
+    Ok(match area {
+        Area::Issue(issue) => issue_command(issue),
+        Area::Board(BoardCommand::List) => Command::Read(Read::Boards),
+        Area::Board(BoardCommand::Show { board }) => Command::Read(Read::Board(board_id(board))),
+        Area::Token(TokenCommand::Request { name, target }) => Command::RequestToken {
+            name: name.ok_or("Say who you are: --name \"what you do\"")?,
+            target,
+        },
+        Area::Token(TokenCommand::Release { token }) => Command::ReleaseToken(token),
+        Area::Daemon(DaemonCommand::Run | DaemonCommand::Stop) => Command::Stop,
+    })
+}
+
+fn issue_command(issue: IssueCommand) -> Command {
+    match issue {
+        IssueCommand::Search { text } => Command::Read(Read::Search(text)),
+        IssueCommand::Show { key } => Command::Read(Read::Issue(key)),
+        IssueCommand::Create {
+            right,
+            board,
+            title,
+            description,
+            priority,
+        } => write(
+            right,
+            Write::CreateIssue(IssueDraft {
+                board: board.map(board_id),
+                title,
+                description,
+                priority,
+            }),
+        ),
+        IssueCommand::Comment { key, body, right } => {
+            write(right, Write::Comment { issue: key, body })
+        }
+        IssueCommand::Move {
+            key,
+            column,
+            right,
+            comment,
+        } => write(
+            right,
+            Write::MoveIssue {
+                issue: key,
+                column,
+                comment,
+            },
+        ),
+    }
+}
+
+/// Takes `delivery` or `mi://board/delivery`.
+fn board_id(text: String) -> String {
+    match text.parse() {
+        Ok(Target::Board(id)) => id,
+        _ => text,
+    }
+}
+
+/// `mi` never writes as the owner: without a token the write is refused.
+fn write(right: Right, write: Write) -> Command {
+    let auth = right.token.map_or(Auth::Nothing, Auth::Token);
+    Command::Write(auth, write)
+}
