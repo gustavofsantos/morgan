@@ -5,7 +5,7 @@ use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::input::{Input, InputState, Textarea, TextareaState};
 use morgan_ui::kit::component::{Sizable, StyledExt, WindowExt};
 use morgan_ui::kit::{
-    AppContext, Context, Div, Entity, IntoElement, ParentElement, Render, Styled, WeakEntity,
+    App, AppContext, Context, Div, Entity, IntoElement, ParentElement, Render, Styled, WeakEntity,
     Window, div,
 };
 use morgan_ui::layout::{muted, title_input};
@@ -165,12 +165,12 @@ impl Render for NewBoardForm {
 }
 
 /// What a dialog holds when it asks for one line.
-pub(crate) fn one_field(input: &Entity<InputState>, button: Button) -> Div {
+pub(crate) fn one_field(input: &Entity<InputState>, button: Button, cx: &App) -> Div {
     div()
         .v_flex()
         .gap_3()
         .child(Input::new(input))
-        .child(div().h_flex().justify_end().child(button))
+        .child(footer(button, cx))
 }
 
 /// Asks the window to make a write, from a form in a dialog.

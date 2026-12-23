@@ -79,6 +79,6 @@ impl Asking {
 impl Render for Asking {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let confirm = create_button(self.question.button, self.question.label, cx, Self::confirm);
-        one_field(&self.text, confirm)
+        one_field(&self.text, confirm, cx)
     }
 }
