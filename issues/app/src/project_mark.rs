@@ -3,8 +3,8 @@
 use morgan_issues_model::{ProjectColor, ProjectSummary};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::menu::{DropdownMenu, PopupMenuItem};
-use morgan_ui::kit::component::{Selectable, Sizable, StyledExt};
-use morgan_ui::kit::{App, Div, IntoElement, ParentElement, SharedString, Styled, div};
+use morgan_ui::kit::component::{ActiveTheme, Selectable, Sizable, StyledExt};
+use morgan_ui::kit::{App, Div, IntoElement, ParentElement, SharedString, Styled, div, px};
 use morgan_ui::{layout::muted, tag_color};
 
 const COLORS: [(ProjectColor, &str); 5] = [
@@ -19,9 +19,9 @@ const COLORS: [(ProjectColor, &str); 5] = [
 pub(crate) fn mark(color: ProjectColor) -> Div {
     let index = COLORS.iter().position(|(known, _)| *known == color);
     div()
-        .size_2()
+        .size_2p5()
         .flex_none()
-        .rounded_sm()
+        .rounded(px(3.))
         .bg(tag_color(index.unwrap_or_default()))
 }
 
@@ -34,11 +34,12 @@ pub(crate) fn chip(
     let project = projects.iter().find(|p| Some(p.id.as_str()) == project)?;
     Some(
         div()
-            .h_flex()
             .flex_none()
-            .gap_1()
-            .items_center()
-            .child(mark(project.color))
+            .px_2p5()
+            .py_0p5()
+            .rounded_full()
+            .border_1()
+            .border_color(cx.theme().border)
             .child(muted(project.name.clone(), cx)),
     )
 }
@@ -62,9 +63,9 @@ pub(crate) fn color_buttons(
     div().h_flex().gap_1().children(buttons)
 }
 
-/// The button that says which project an issue is about. Picking `""` takes it out of any.
+/// Takes the button that says which project an issue is about. Picking `""` takes it out of any.
 pub(crate) fn project_picker<P: Fn(String, &mut App) + Clone + 'static>(
-    id: &'static str,
+    button: Button,
     current: Option<&str>,
     projects: &[ProjectSummary],
     pick: P,
@@ -81,15 +82,11 @@ pub(crate) fn project_picker<P: Fn(String, &mut App) + Clone + 'static>(
         .iter()
         .find(|(id, _)| id == current.unwrap_or_default())
         .map_or_else(SharedString::default, |(_, name)| name.clone());
-    Button::new(id)
-        .outline()
-        .label(label)
-        .dropdown_caret(true)
-        .dropdown_menu(move |menu, _, _| {
-            choices.iter().fold(menu, |menu, (id, name)| {
-                let (id, pick) = (id.clone(), pick.clone());
-                let item = PopupMenuItem::new(name.clone());
-                menu.item(item.on_click(move |_, _, cx| pick(id.clone(), cx)))
-            })
+    button.label(label).dropdown_menu(move |menu, _, _| {
+        choices.iter().fold(menu, |menu, (id, name)| {
+            let (id, pick) = (id.clone(), pick.clone());
+            let item = PopupMenuItem::new(name.clone());
+            menu.item(item.on_click(move |_, _, cx| pick(id.clone(), cx)))
         })
+    })
 }

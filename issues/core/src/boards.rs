@@ -1,4 +1,4 @@
-use morgan_issues_model::{Board, BoardPatch, Column};
+use morgan_issues_model::{Board, BoardPatch, Column, ColumnMark};
 
 use crate::slug::slug;
 use crate::text::{NAME_MAX, RULE_MAX, patch, required};
@@ -22,6 +22,7 @@ fn first_columns() -> Vec<Column> {
         leave_when: String::new(),
         requires_comment: false,
         agents_can_move_here: true,
+        mark: ColumnMark::Auto,
     };
     vec![
         column("todo", "Todo"),
@@ -32,6 +33,7 @@ fn first_columns() -> Vec<Column> {
         },
         Column {
             agents_can_move_here: false,
+            mark: ColumnMark::Auto,
             ..column("done", "Done")
         },
     ]
@@ -94,7 +96,10 @@ impl Writing<'_> {
                 issue.column.clone_from(&to.intake);
                 issue.moved_at = self.now;
                 self.tx.put_issue(&issue)?;
-                self.record(issue.key, format!("moved from board {id} to {}", to.id))?;
+                self.record(
+                    issue.key,
+                    format!("moved from the board {} to {}", board.name, to.name),
+                )?;
             }
         }
         self.tx.remove_board(&board.id)?;

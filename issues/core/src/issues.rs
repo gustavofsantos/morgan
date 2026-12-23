@@ -25,7 +25,8 @@ impl Writing<'_> {
             moved_at: self.now,
         };
         self.tx.put_issue(&issue)?;
-        self.record(issue.key, format!("created in {}", issue.column))?;
+        let column = column_name(&board, &issue.column);
+        self.record(issue.key, format!("created in {column}"))?;
         Ok(format!(
             "{} is in {} > {}",
             issue.key, board.id, issue.column
@@ -60,6 +61,30 @@ impl Writing<'_> {
         Ok(Some(existing(self.tx.as_ref(), id)?.id))
     }
 
+    /// A line of history for each attribute that is not what it was.
+    fn changes(&self, before: &Issue, after: &Issue) -> Result<Vec<String>, CoreError> {
+        let mut lines = Vec::new();
+        if before.title != after.title {
+            lines.push(format!("changed the title from “{}”", before.title));
+        }
+        if before.description != after.description {
+            lines.push("changed the description".to_owned());
+        }
+        if before.priority != after.priority {
+            lines.push(format!("set the priority to {}", after.priority.word()));
+        }
+        if before.project != after.project {
+            lines.push(match after.project.as_deref() {
+                Some(id) => format!(
+                    "set the project to {}",
+                    existing(self.tx.as_ref(), id)?.name
+                ),
+                None => "removed the project".to_owned(),
+            });
+        }
+        Ok(lines)
+    }
+
     pub(crate) fn issue(&self, key: IssueKey, leases: &Leases) -> Result<Issue, CoreError> {
         let issue = self.tx.issue(key)?.ok_or(CoreError::NoIssue(key))?;
         self.writer.on_issue(&issue.board, key, leases)?;
@@ -73,6 +98,7 @@ impl Writing<'_> {
         leases: &Leases,
     ) -> Result<String, CoreError> {
         let mut issue = self.issue(key, leases)?;
+        let before = issue.clone();
         if let Some(title) = &patch.title {
             issue.title = required("the title", title, TITLE_MAX)?;
         }
@@ -84,7 +110,16 @@ impl Writing<'_> {
             issue.project = self.project(Some(project))?;
         }
         self.tx.put_issue(&issue)?;
-        self.record(key, "edited".to_owned())?;
+        for change in self.changes(&before, &issue)? {
+            self.record(key, change)?;
+        }
         Ok(format!("Saved {key}"))
     }
+}
+
+/// The name a person knows a column by.
+pub(crate) fn column_name(board: &Board, id: &str) -> String {
+    board
+        .column(id)
+        .map_or_else(|| id.to_owned(), |column| column.name.clone())
 }

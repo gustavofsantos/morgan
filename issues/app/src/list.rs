@@ -11,6 +11,7 @@ use morgan_ui::layout::muted;
 
 use crate::Workspace;
 use crate::cards::list_row;
+use crate::column_mark::mark_icon;
 
 impl Workspace {
     pub(crate) fn render_list(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -40,11 +41,12 @@ impl Workspace {
         } else {
             IconName::ChevronDown
         };
-        let header = div().px_2().py_1().bg(cx.theme().muted).child(
+        let header = div().px_2().py_1().bg(cx.theme().sidebar).child(
             Button::new(SharedString::from(format!("group-{id}")))
                 .ghost()
                 .icon(chevron)
                 .accessibility_label(format!("Show or hide {}", column.name))
+                .child(mark_icon(column.mark))
                 .child(div().font_semibold().child(column.name.clone()))
                 .child(muted(column.cards.len().to_string(), cx))
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -59,6 +61,8 @@ impl Workspace {
             .map(|card| {
                 div()
                     .px_2()
+                    .border_b_1()
+                    .border_color(cx.theme().border)
                     .child(list_row(card, &self.data.projects, cx).ghost())
             })
             .collect();

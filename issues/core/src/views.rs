@@ -1,8 +1,8 @@
 //! What reading gives back.
 
 use morgan_issues_model::{
-    Board, BoardSummary, BoardView, Card, ColumnView, HistoryEntry, Issue, IssueKey, IssueView,
-    ProjectSummary, Read, Reply,
+    Board, BoardSummary, BoardView, Card, ColumnMark, ColumnView, HistoryEntry, Issue, IssueKey,
+    IssueView, ProjectSummary, Read, Reply,
 };
 
 use crate::boards::find;
@@ -70,8 +70,23 @@ fn summary(issue_count: usize, board: Board) -> BoardSummary {
     }
 }
 
-fn card(issue: Issue, leases: &Leases) -> Card {
+/// The sign of a board's column.
+pub(crate) fn mark_of(board: &Board, column: &str) -> ColumnMark {
+    let count = board.columns.len();
+    let found = board
+        .columns
+        .iter()
+        .enumerate()
+        .find(|(_, c)| c.id == column);
+    found.map_or_else(ColumnMark::default, |(at, c)| {
+        c.mark.resolve(at, count, c.requires_comment)
+    })
+}
+
+fn card(issue: Issue, boards: &[Board], leases: &Leases) -> Card {
+    let board = boards.iter().find(|board| board.id == issue.board);
     Card {
+        mark: board.map_or_else(ColumnMark::default, |b| mark_of(b, &issue.column)),
         held_by: leases.holder(issue.key).map(str::to_owned),
         key: issue.key,
         title: issue.title,
@@ -87,22 +102,27 @@ fn board_view(tx: &dyn Tx, id: &str, leases: &Leases) -> Result<BoardView, CoreE
     let mut issues = tx.issues()?;
     issues.retain(|issue| issue.board == board.id);
     issues.sort_by_key(|issue| (issue.priority, issue.moved_at, issue.key));
+    let count = board.columns.len();
+    let here = std::slice::from_ref(&board);
     let columns = board
         .columns
-        .into_iter()
-        .map(|column| ColumnView {
+        .iter()
+        .enumerate()
+        .map(|(at, column)| ColumnView {
             cards: issues
                 .iter()
                 .filter(|issue| issue.column == column.id)
-                .map(|issue| card(issue.clone(), leases))
+                .map(|issue| card(issue.clone(), here, leases))
                 .collect(),
-            id: column.id,
-            name: column.name,
-            purpose: column.purpose,
-            enter_when: column.enter_when,
-            leave_when: column.leave_when,
+            id: column.id.clone(),
+            name: column.name.clone(),
+            purpose: column.purpose.clone(),
+            enter_when: column.enter_when.clone(),
+            leave_when: column.leave_when.clone(),
             requires_comment: column.requires_comment,
             agents_can_move_here: column.agents_can_move_here,
+            mark: column.mark.resolve(at, count, column.requires_comment),
+            chosen_mark: column.mark,
         })
         .collect();
     Ok(BoardView {
@@ -144,13 +164,14 @@ fn search(tx: &dyn Tx, text: &str, leases: &Leases) -> Result<Vec<Card>, CoreErr
     let wanted = text.trim().to_lowercase();
     let holds = |text: &str| text.to_lowercase().contains(&wanted);
     let mut found = Vec::new();
+    let boards = tx.boards()?;
     for issue in tx.issues()? {
         let written = holds(&issue.key.to_string())
             || holds(&issue.title)
             || holds(&issue.description)
             || tx.comments(issue.key)?.iter().any(|said| holds(&said.body));
         if written {
-            found.push(card(issue, leases));
+            found.push(card(issue, &boards, leases));
         }
     }
     Ok(found)

@@ -11,6 +11,7 @@ use morgan_ui::kit::{
 use morgan_ui::layout::muted;
 
 use crate::Workspace;
+use crate::column_mark::mark_icon;
 use crate::dialogs::send;
 use crate::relation_types::TypeEditor;
 
@@ -147,7 +148,16 @@ impl RelationForm {
                 Button::new(SharedString::from(format!("found-{other}")))
                     .ghost()
                     .small()
-                    .label(format!("{other} {}", card.title))
+                    .accessibility_label(format!("{other} {}", card.title))
+                    .child(
+                        div()
+                            .h_flex()
+                            .gap_3()
+                            .items_center()
+                            .child(mark_icon(card.mark))
+                            .child(div().w_16().child(muted(other.to_string(), cx)))
+                            .child(card.title.clone()),
+                    )
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.tie(word.clone(), other, window, cx);
                     }))

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::IssueKey;
+use crate::{ColumnMark, IssueKey};
 
 /// A way two issues are tied, read from either side: `depends on` one way, `blocks` the other.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,4 +29,6 @@ pub struct RelationView {
     pub other: IssueKey,
     pub title: String,
     pub column: String,
+    /// The column's sign.
+    pub mark: ColumnMark,
 }

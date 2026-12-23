@@ -3,7 +3,7 @@
 use morgan_issues_model::{BoardPatch, IssueDraft, Priority, Write};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::input::{Input, InputState, Textarea, TextareaState};
-use morgan_ui::kit::component::{StyledExt, WindowExt};
+use morgan_ui::kit::component::{Sizable, StyledExt, WindowExt};
 use morgan_ui::kit::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, WeakEntity, Window,
     div,
@@ -69,7 +69,7 @@ impl NewIssueForm {
 impl Render for NewIssueForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let form = cx.entity();
-        let priority = priority_picker("new-priority", self.priority, move |priority, cx| {
+        let priority = priority_picker(chip("new-priority"), self.priority, move |priority, cx| {
             form.update(cx, |form, cx| {
                 form.priority = priority;
                 cx.notify();
@@ -80,7 +80,7 @@ impl Render for NewIssueForm {
         });
         let form = cx.entity();
         let project = project_picker(
-            "new-project-of",
+            chip("new-project-of"),
             Some(&self.project),
             &projects,
             move |project, cx| {
@@ -209,4 +209,9 @@ pub(crate) fn submit<T>(
     }
     window.close_dialog(cx);
     Some(name)
+}
+
+/// A choice made while creating, as a small button.
+pub(crate) fn chip(id: &'static str) -> Button {
+    Button::new(id).outline().small()
 }

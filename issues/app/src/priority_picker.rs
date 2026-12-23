@@ -7,15 +7,14 @@ use morgan_ui::kit::{App, IntoElement};
 
 use crate::text::{PRIORITIES, priority_name};
 
+/// Takes the button that shows the current priority.
 pub(crate) fn priority_picker(
-    id: &'static str,
+    button: Button,
     current: Priority,
     pick: impl Fn(Priority, &mut App) + Clone + 'static,
 ) -> impl IntoElement {
-    Button::new(id)
-        .outline()
+    button
         .label(priority_name(current))
-        .dropdown_caret(true)
         .dropdown_menu(move |menu, _, _| {
             PRIORITIES.into_iter().fold(menu, |menu, priority| {
                 menu.item(item(priority, pick.clone()))

@@ -9,25 +9,26 @@ use morgan_ui::kit::{
 use morgan_ui::{icon, layout::muted};
 
 use crate::Workspace;
+use crate::column_mark::mark_icon;
 use crate::project_mark::chip;
 use crate::text::priority_name;
 use crate::workspace::Screen;
 
 /// The mark of a priority. Only urgent has a colour.
-pub(crate) fn priority_icon(priority: Priority, cx: &morgan_ui::kit::App) -> Option<Icon> {
+pub(crate) fn priority_icon(priority: Priority, cx: &morgan_ui::kit::App) -> Icon {
     let name = match priority {
         Priority::Urgent => "warning-diamond",
         Priority::High => "cell-signal-high",
         Priority::Medium => "cell-signal-medium",
         Priority::Low => "cell-signal-low",
-        Priority::None => return None,
+        Priority::None => "ellipsis",
     };
     let color = if priority == Priority::Urgent {
         cx.theme().danger
     } else {
         cx.theme().muted_foreground
     };
-    Some(icon(name).small().text_color(color))
+    icon(name).small().text_color(color)
 }
 
 /// What travels with the pointer while a card is dragged.
@@ -59,30 +60,26 @@ fn open_button(id: String, key: IssueKey, cx: &mut Context<Workspace>) -> Button
 }
 
 /// A button, so the keyboard reaches it.
-pub(crate) fn board_card(
-    card: &Card,
-    projects: &[ProjectSummary],
-    cx: &mut Context<Workspace>,
-) -> Button {
+pub(crate) fn board_card(card: &Card, cx: &mut Context<Workspace>) -> Button {
     let content = div()
         .v_flex()
         .w_full()
-        .gap_1()
+        .gap_2()
         .child(
             div()
                 .h_flex()
                 .justify_between()
                 .items_center()
                 .child(muted(card.key.to_string(), cx))
-                .children(priority_icon(card.priority, cx)),
+                .child(priority_icon(card.priority, cx)),
         )
         .child(
             div()
                 .whitespace_normal()
-                .font_medium()
+                .text_base()
+                .font_semibold()
                 .child(card.title.clone()),
-        )
-        .children(chip(card.project.as_deref(), projects, cx));
+        );
     open_button(format!("card-{}", card.key), card.key, cx)
         .outline()
         .w_full()
@@ -108,8 +105,9 @@ pub(crate) fn list_row(
         .w_full()
         .gap_3()
         .items_center()
-        .child(div().w_4().children(priority_icon(card.priority, cx)))
-        .child(div().w_20().child(muted(card.key.to_string(), cx)))
+        .child(div().w_4().child(priority_icon(card.priority, cx)))
+        .child(div().w_16().child(muted(card.key.to_string(), cx)))
+        .child(mark_icon(card.mark))
         .child(
             div()
                 .flex_1()

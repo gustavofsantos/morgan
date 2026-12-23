@@ -50,7 +50,7 @@ fn an_agent_creates_comments_and_moves_an_issue() {
         "held_by: arrow-fixer",
         "They point **nowhere**.",
         "- c2 arrow-fixer: Which one?",
-        "- arrow-fixer: moved from todo to needs-me",
+        "- arrow-fixer: moved from Todo to Needs me",
     ] {
         assert!(shown.contains(part), "{part} not in {shown}");
     }

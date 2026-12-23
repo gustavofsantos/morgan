@@ -4,7 +4,7 @@ use morgan_issues_model::{
     BoardSummary, BoardView, IssueKey, IssuePatch, IssueView, NewComment, ProjectSummary,
     Workspace as Checkout, WorkspaceOp, Write,
 };
-use morgan_ui::field::{Field, area, line};
+use morgan_ui::field::{Field, area, composer, line};
 use morgan_ui::kit::component::input::{InputState, TextareaState};
 use morgan_ui::kit::{Context, EventEmitter, Subscription, Window};
 
@@ -21,12 +21,22 @@ pub(crate) struct IssuePage {
     pub(crate) description: Field<TextareaState>,
     pub(crate) comment: Field<TextareaState>,
     pub(crate) editing: bool,
+    /// What of the activity is listed.
+    pub(crate) shown: Shown,
     pub(crate) properties_hidden: bool,
     _subscriptions: [Subscription; 2],
 }
 
 impl EventEmitter<Write> for IssuePage {}
 impl EventEmitter<WorkspaceOp> for IssuePage {}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Shown {
+    #[default]
+    Comments,
+    History,
+    All,
+}
 
 /// What the page asks of the window that is not a write.
 pub(crate) enum PageRequest {
@@ -40,7 +50,7 @@ impl IssuePage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let title = line("Title", window, cx);
         let description = area("Describe it, in Markdown", window, cx);
-        let comment = area("Add a comment…", window, cx);
+        let comment = composer("Add a comment…", window, cx);
         let subscriptions = [
             title.on_commit(window, cx, |this, _, cx| this.save(cx)),
             description.on_commit(window, cx, |this, _, cx| {
@@ -57,6 +67,7 @@ impl IssuePage {
             description,
             comment,
             editing: false,
+            shown: Shown::default(),
             properties_hidden: false,
             _subscriptions: subscriptions,
         }

@@ -17,6 +17,23 @@ pub(crate) fn apply(cx: &mut App) {
     });
 }
 
+/// What a state sign's colour means.
+#[derive(Clone, Copy)]
+pub enum Tone {
+    Faint,
+    Idle,
+    Active,
+    Waiting,
+    Good,
+    Finished,
+}
+
+#[must_use]
+pub fn tone_color(tone: Tone) -> Hsla {
+    let hex = palette::TONES.get(tone as usize);
+    color(hex.copied().unwrap_or_default())
+}
+
 /// The colour of the mark at `index`; past the last one they start over.
 #[must_use]
 pub fn tag_color(index: usize) -> Hsla {

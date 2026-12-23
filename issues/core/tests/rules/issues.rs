@@ -188,5 +188,5 @@ fn an_issue_goes_to_another_board_under_that_boards_rules() {
         (view.board.as_str(), view.column.as_str()),
         ("later", "doing")
     );
-    assert!(view.history.last().unwrap().text.contains("later/doing"));
+    assert!(view.history.last().unwrap().text.contains("Later › Doing"));
 }

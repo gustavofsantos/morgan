@@ -6,6 +6,7 @@ mod command;
 mod comment_id;
 mod id;
 mod issue;
+mod mark;
 mod priority;
 mod project;
 mod relation;
@@ -23,6 +24,7 @@ pub use command::{
 pub use comment_id::CommentId;
 pub use id::{IssueKey, KEY_PREFIX, Target};
 pub use issue::{Comment, Issue};
+pub use mark::ColumnMark;
 pub use priority::Priority;
 pub use project::{Project, ProjectColor};
 pub use relation::{Relation, RelationType, RelationView};
@@ -36,4 +38,4 @@ pub use token::Grant;
 pub use workspace::{Workspace, WorkspaceOp, WorkspaceReport, Worktree};
 
 /// Raised whenever a command or a reply changes shape. A newer client replaces an older daemon.
-pub const PROTOCOL_VERSION: u32 = 9;
+pub const PROTOCOL_VERSION: u32 = 10;

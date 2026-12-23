@@ -74,10 +74,28 @@ pub fn line(placeholder: &'static str, window: &mut Window, cx: &mut App) -> Fie
 
 /// A field of several lines that grows with its text.
 pub fn area(placeholder: &'static str, window: &mut Window, cx: &mut App) -> Field<TextareaState> {
+    grown(placeholder, 3, window, cx)
+}
+
+/// The same, one line tall until more is written: a place to say something.
+pub fn composer(
+    placeholder: &'static str,
+    window: &mut Window,
+    cx: &mut App,
+) -> Field<TextareaState> {
+    grown(placeholder, 1, window, cx)
+}
+
+fn grown(
+    placeholder: &'static str,
+    rows: usize,
+    window: &mut Window,
+    cx: &mut App,
+) -> Field<TextareaState> {
     Field {
         input: cx.new(|cx| {
             TextareaState::new(window, cx)
-                .auto_grow(3, 16)
+                .auto_grow(rows, 16)
                 .placeholder(placeholder)
         }),
         stored: SharedString::default(),

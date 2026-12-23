@@ -14,7 +14,7 @@ mod window;
 pub use assets::Assets;
 pub use gpui_kit as kit;
 pub use icon::icon;
-pub use theme::tag_color;
+pub use theme::{Tone, tag_color, tone_color};
 pub use window::run;
 
 /// Sets up GPUI Kit with the Morgan theme and fonts. Call it once, before any window or test.

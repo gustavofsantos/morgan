@@ -1,7 +1,7 @@
 //! The only place in Morgan with colour values: warm neutrals, a dark primary button, and colour
 //! only where it means something.
 
-pub(crate) const BACKGROUND: u32 = 0xFAFAF8;
+pub(crate) const BACKGROUND: u32 = 0xFFFFFF;
 pub(crate) const SIDEBAR: u32 = 0xF4F4F1;
 pub(crate) const SURFACE: u32 = 0xFFFFFF;
 pub(crate) const SURFACE_ACTIVE: u32 = 0xF1F1EE;
@@ -15,3 +15,5 @@ pub(crate) const DANGER: u32 = 0xB42318;
 pub(crate) const WARN: u32 = 0x9A3412;
 /// Marks a person gives their own things, to tell them apart.
 pub(crate) const TAGS: [u32; 5] = [0x5E6AD2, 0xC2417A, 0xB57A1E, 0x2F8F6B, 0x6B6B72];
+/// State signs, in the order of `Tone`.
+pub(crate) const TONES: [u32; 6] = [0xA1A1A6, 0x8A8A90, 0xD29922, 0x9A5B00, 0x1F7A45, 0x5E6AD2];

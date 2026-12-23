@@ -1,6 +1,6 @@
 //! Ties between issues, and the types of tie the owner keeps.
 
-use morgan_issues_model::{IssueKey, Relation, RelationType, RelationView};
+use morgan_issues_model::{ColumnMark, IssueKey, Relation, RelationType, RelationView};
 
 use crate::slug::slug;
 use crate::text::{NAME_MAX, required};
@@ -165,6 +165,7 @@ fn sides<'a>(kind: &'a RelationType, relation: &Relation, key: IssueKey) -> (&'a
 pub(crate) fn seen_from(tx: &dyn Tx, key: IssueKey) -> Result<Vec<RelationView>, CoreError> {
     let relations = tx.relations(key)?;
     let mut views = Vec::new();
+    let boards = tx.boards()?;
     for kind in tx.relation_types()? {
         for relation in relations.iter().filter(|relation| relation.kind == kind.id) {
             let from_here = relation.source == key;
@@ -184,6 +185,12 @@ pub(crate) fn seen_from(tx: &dyn Tx, key: IssueKey) -> Result<Vec<RelationView>,
                 name: name.clone(),
                 other,
                 title: issue.title,
+                mark: boards
+                    .iter()
+                    .find(|board| board.id == issue.board)
+                    .map_or_else(ColumnMark::default, |board| {
+                        crate::views::mark_of(board, &issue.column)
+                    }),
                 column: issue.column,
             });
         }

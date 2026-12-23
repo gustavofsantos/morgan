@@ -54,6 +54,9 @@ fn a_comment_is_written_and_an_issue_is_moved(cx: &mut TestAppContext) {
     app.click("comment");
     app.input("Looks good.");
     app.click("send-comment");
+    app.click("activity-history");
+    app.click("activity-all");
+    app.click("activity-comments");
     assert_eq!(memory.issue(1).comments[0].author, Actor::Owner);
     assert_eq!(memory.issue(1).comments[0].text, "Looks good.");
 

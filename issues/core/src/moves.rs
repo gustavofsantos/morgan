@@ -4,6 +4,7 @@ use morgan_issues_model::{Column, IssueKey, NewComment};
 
 use crate::CoreError;
 use crate::boards::find;
+use crate::issues::column_name;
 use crate::rights::Writer;
 use crate::tokens::Leases;
 use crate::writes::Writing;
@@ -34,12 +35,12 @@ impl Writing<'_> {
             None => String::new(),
         };
         let from = if issue.board == board.id {
-            format!("{} to {}", issue.column, column.id)
+            let was = column_name(&board, &issue.column);
+            format!("{was} to {}", column.name)
         } else {
-            format!(
-                "{}/{} to {}/{}",
-                issue.board, issue.column, board.id, column.id
-            )
+            let old = find(self.tx.as_ref(), &issue.board)?;
+            let was = column_name(&old, &issue.column);
+            format!("{} › {was} to {} › {}", old.name, board.name, column.name)
         };
         issue.board.clone_from(&board.id);
         issue.column.clone_from(&column.id);

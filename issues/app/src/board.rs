@@ -1,8 +1,8 @@
 //! The columns side by side. A card is dragged to another column, or moved from its issue page.
 
-use morgan_issues_model::{Card, ColumnView, ProjectSummary, Write};
-use morgan_ui::kit::component::button::{Button, ButtonVariants};
-use morgan_ui::kit::component::{ActiveTheme, IconName, Sizable, StyledExt};
+use morgan_issues_model::{Card, ColumnView, Write};
+use morgan_ui::kit::component::button::Button;
+use morgan_ui::kit::component::{ActiveTheme, IconName, StyledExt};
 use morgan_ui::kit::{
     Context, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, TestSupportExt, div,
@@ -10,6 +10,7 @@ use morgan_ui::kit::{
 use morgan_ui::layout::muted;
 
 use crate::cards::{DraggedCard, board_card, preview};
+use crate::column_mark::mark_icon;
 use crate::column_rules::column_rules;
 use crate::{Workspace, dialogs};
 
@@ -21,12 +22,11 @@ impl Workspace {
             .as_ref()
             .map(|board| board.new_issues_start_in.clone());
         let columns = self.shown_columns();
-        let projects = &self.data.projects;
         let columns: Vec<_> = columns
             .iter()
             .map(|column| {
                 let starts_here = intake.as_ref() == Some(&column.id);
-                render_column(column, projects, starts_here, cx)
+                render_column(column, starts_here, cx)
             })
             .collect();
         div()
@@ -44,7 +44,6 @@ impl Workspace {
 
 fn render_column(
     column: &ColumnView,
-    projects: &[ProjectSummary],
     starts_here: bool,
     cx: &mut Context<Workspace>,
 ) -> impl IntoElement + use<> {
@@ -54,25 +53,19 @@ fn render_column(
         .items_center()
         .gap_2()
         .py_1()
+        .child(mark_icon(column.mark))
         .child(div().font_semibold().child(column.name.clone()))
         .child(muted(column.cards.len().to_string(), cx))
-        .child(column_rules(column));
+        .child(column_rules(column, cx));
     let cards: Vec<_> = column
         .cards
         .iter()
-        .map(|card| draggable(card, projects, cx))
+        .map(|card| draggable(card, cx))
         .collect();
-    let add = starts_here.then(|| {
-        Button::new("add-issue")
-            .ghost()
-            .small()
-            .w_full()
-            .icon(IconName::Plus)
-            .label("Add an issue…")
-            .on_click(cx.listener(|this, _, window, cx| dialogs::new_issue(this, window, cx)))
-    });
+    let add = starts_here.then(|| add_issue(cx));
     let to = column.id.clone();
-    let drop_background = cx.theme().accent;
+    // A shade under the column's own, to show where the card would land.
+    let drop_background = cx.theme().border;
     div()
         .id(SharedString::from(format!("column-{}", column.id)))
         .test_support()
@@ -81,8 +74,9 @@ fn render_column(
         .min_w_48()
         .h_full()
         .gap_2()
-        .p_1()
+        .p_1p5()
         .rounded(cx.theme().radius_lg)
+        .bg(cx.theme().muted)
         .drag_over::<DraggedCard>(move |style, _, _, _| style.bg(drop_background))
         .on_drop(cx.listener(move |this, card: &DraggedCard, window, cx| {
             let write = Write::MoveIssue {
@@ -107,11 +101,20 @@ fn render_column(
         )
 }
 
-fn draggable(
-    card: &Card,
-    projects: &[ProjectSummary],
-    cx: &mut Context<Workspace>,
-) -> impl IntoElement + use<> {
+/// Outlined with dashes: a place for a card, not one.
+fn add_issue(cx: &mut Context<Workspace>) -> Button {
+    Button::new("add-issue")
+        .outline()
+        .w_full()
+        .border_dashed()
+        .bg(cx.theme().muted)
+        .text_color(cx.theme().muted_foreground)
+        .icon(IconName::Plus)
+        .label("Add an issue…")
+        .on_click(cx.listener(|this, _, window, cx| dialogs::new_issue(this, window, cx)))
+}
+
+fn draggable(card: &Card, cx: &mut Context<Workspace>) -> impl IntoElement + use<> {
     let dragged = DraggedCard {
         key: card.key,
         title: card.title.clone().into(),
@@ -119,5 +122,5 @@ fn draggable(
     div()
         .id(SharedString::from(format!("drag-{}", card.key)))
         .on_drag(dragged, |card, _, _, cx| preview(card, cx))
-        .child(board_card(card, projects, cx))
+        .child(board_card(card, cx))
 }

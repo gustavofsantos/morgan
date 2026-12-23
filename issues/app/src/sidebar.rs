@@ -149,6 +149,6 @@ pub(crate) fn heading(
         .justify_between()
         .items_center()
         .px_2()
-        .child(muted(title, cx))
+        .child(muted(title, cx).text_xs().font_semibold())
         .child(add)
 }

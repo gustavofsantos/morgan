@@ -1,17 +1,17 @@
 //! What was said and done on an issue, oldest first, with the box to say more.
 
 use morgan_issues_model::{Actor, HistoryEntry, IssueKey, IssueView, NewComment, Write};
-use morgan_ui::kit::component::button::Button;
+use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::input::Textarea;
 use morgan_ui::kit::component::text::TextView;
-use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
+use morgan_ui::kit::component::{ActiveTheme, Selectable, Sizable, StyledExt};
 use morgan_ui::kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString, Styled,
     TestSupportExt, div,
 };
-use morgan_ui::layout::muted;
+use morgan_ui::{layout::muted, tag_color};
 
-use crate::issue::IssuePage;
+use crate::issue::{IssuePage, Shown};
 use crate::text::{ago, author};
 
 pub(crate) fn render_activity(
@@ -24,8 +24,15 @@ pub(crate) fn render_activity(
         .iter()
         .map(|entry| (entry, true))
         .chain(issue.history.iter().map(|entry| (entry, false)))
+        .filter(|(_, said)| match page.shown {
+            Shown::Comments => *said,
+            Shown::History => !*said,
+            Shown::All => true,
+        })
         .collect();
     entries.sort_by_key(|(entry, _)| entry.at);
+    let none = (page.shown == Shown::Comments && entries.is_empty())
+        .then(|| muted("No comments yet.", cx));
     // What the owner said after a question answers it.
     let answered_before = entries
         .iter()
@@ -50,23 +57,57 @@ pub(crate) fn render_activity(
         .pt_4()
         .border_t_1()
         .border_color(cx.theme().border)
-        .child(div().font_semibold().child("Activity"))
+        .child(heading(page.shown, cx))
+        .children(none)
         .children(entries)
+        .children((page.shown != Shown::History).then(|| composer(page, cx)))
+}
+
+/// The title, with the choice of what to list under it.
+fn heading(shown: Shown, cx: &mut Context<IssuePage>) -> impl IntoElement + use<> {
+    let choices = [
+        ("activity-comments", "Comments", Shown::Comments),
+        ("activity-history", "History", Shown::History),
+        ("activity-all", "All", Shown::All),
+    ];
+    let buttons = choices.map(|(id, label, choice)| {
+        Button::new(id)
+            .ghost()
+            .xsmall()
+            .selected(shown == choice)
+            .label(label)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.shown = choice;
+                cx.notify();
+            }))
+    });
+    div()
+        .h_flex()
+        .justify_between()
+        .items_center()
+        .child(div().font_semibold().child("Activity"))
+        .child(div().h_flex().gap_0p5().children(buttons))
+}
+
+/// One box holding what is being said and the button that says it.
+fn composer(page: &IssuePage, cx: &mut Context<IssuePage>) -> impl IntoElement + use<> {
+    let send = Button::new("send-comment")
+        .small()
+        .label("Send")
+        .on_click(cx.listener(|this, _, window, cx| this.send_comment(window, cx)));
+    div()
+        .v_flex()
+        .p_2()
+        .rounded(cx.theme().radius)
+        .border_1()
+        .border_color(cx.theme().border)
         .child(
             div()
                 .id("comment")
                 .test_support()
-                .child(Textarea::new(page.comment.input())),
+                .child(Textarea::new(page.comment.input()).appearance(false)),
         )
-        .child(
-            div().h_flex().justify_end().child(
-                Button::new("send-comment")
-                    .label("Comment")
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.send_comment(window, cx);
-                    })),
-            ),
-        )
+        .child(div().h_flex().justify_end().child(send))
 }
 
 fn comment(
@@ -75,13 +116,38 @@ fn comment(
     answers: Option<AnyElement>,
     cx: &mut Context<IssuePage>,
 ) -> AnyElement {
-    let who = format!("{} · {}", author(&entry.author), ago(entry.at));
-    div()
-        .v_flex()
+    let name = author(&entry.author);
+    let initial: String = name.chars().take(1).collect();
+    let face = div()
+        .size_6()
+        .flex_none()
+        .h_flex()
+        .justify_center()
+        .items_center()
+        .rounded_full()
+        .bg(tag_color(0))
+        .text_xs()
+        .text_color(cx.theme().background)
+        .child(initial);
+    let who = div()
+        .h_flex()
         .gap_1()
-        .child(muted(who, cx))
+        .child(div().font_semibold().child(name))
+        .child(muted(format!("· {}", ago(entry.at)), cx));
+    let said = div()
+        .v_flex()
+        .flex_1()
+        .min_w_0()
+        .gap_1()
+        .child(who)
         .child(TextView::markdown(("comment", ix), entry.text.clone()))
-        .children(answers)
+        .children(answers);
+    div()
+        .h_flex()
+        .items_start()
+        .gap_3()
+        .child(face)
+        .child(said)
         .into_any_element()
 }
 

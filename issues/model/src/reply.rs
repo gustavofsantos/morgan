@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::ColumnMark;
 use crate::{
     Actor, CommentId, Grant, IssueKey, Priority, ProjectColor, ProjectSetup, RelationType,
     RelationView, Settings, Workspace, WorkspaceReport,
@@ -81,6 +82,9 @@ pub struct ColumnView {
     pub leave_when: String,
     pub requires_comment: bool,
     pub agents_can_move_here: bool,
+    /// The sign to draw, and what the owner chose for it.
+    pub mark: ColumnMark,
+    pub chosen_mark: ColumnMark,
     /// Top to bottom: urgent first, then the longest in the column.
     pub cards: Vec<Card>,
 }
@@ -91,6 +95,8 @@ pub struct Card {
     pub title: String,
     pub board: String,
     pub column: String,
+    /// Its column's sign.
+    pub mark: ColumnMark,
     pub priority: Priority,
     pub project: Option<String>,
     pub held_by: Option<String>,

@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::ColumnMark;
 use crate::{IssueKey, Priority, ProjectColor, ProjectSetup, Settings, Target, WorkspaceOp};
 
 /// One request to the daemon.
@@ -178,6 +179,7 @@ pub struct ColumnPatch {
     pub leave_when: Option<String>,
     pub requires_comment: Option<bool>,
     pub agents_can_move_here: Option<bool>,
+    pub mark: Option<ColumnMark>,
     /// Its place from the left, from 0.
     pub position: Option<usize>,
 }

@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::ColumnMark;
+
 /// A board and the rules agents read to use it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Board {
@@ -35,4 +37,6 @@ pub struct Column {
     pub requires_comment: bool,
     /// When false, only the owner moves issues here.
     pub agents_can_move_here: bool,
+    #[serde(default)]
+    pub mark: ColumnMark,
 }

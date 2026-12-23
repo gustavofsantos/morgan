@@ -8,6 +8,7 @@ use morgan_ui::kit::component::{ActiveTheme, Disableable, IconName, Sizable, Sty
 use morgan_ui::kit::{Context, IntoElement, ParentElement, SharedString, Styled, div};
 use morgan_ui::layout::{field_row, muted};
 
+use crate::column_mark::mark_picker;
 use crate::settings::{Removing, SettingsPage};
 use crate::settings_render::cancel;
 use crate::text::issue_count;
@@ -28,6 +29,13 @@ impl SettingsPage {
             .border_color(cx.theme().border)
             .child(column_header(column, board, cx))
             .child(field_row("Name", Input::new(self.column_name.input()), cx))
+            .child(field_row(
+                "Icon",
+                div()
+                    .h_flex()
+                    .child(mark_picker(column.mark, column.chosen_mark, cx)),
+                cx,
+            ))
             .child(field_row(
                 "What this column is for",
                 Input::new(self.column_purpose.input()),

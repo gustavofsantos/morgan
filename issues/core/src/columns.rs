@@ -1,7 +1,8 @@
-use morgan_issues_model::{Board, Column, ColumnPatch};
+use morgan_issues_model::{Board, Column, ColumnMark, ColumnPatch};
 
 use crate::CoreError;
 use crate::boards::find;
+use crate::issues::column_name;
 use crate::slug::slug;
 use crate::text::{NAME_MAX, RULE_MAX, patch, required};
 use crate::writes::Writing;
@@ -42,6 +43,7 @@ impl Writing<'_> {
             leave_when: String::new(),
             requires_comment: false,
             agents_can_move_here: true,
+            mark: ColumnMark::Auto,
         };
         let id = column.id.clone();
         board.columns.push(column);
@@ -75,8 +77,8 @@ impl Writing<'_> {
         if board.columns.len() == 1 {
             return Err(CoreError::Invalid("a board keeps one column".to_owned()));
         }
-        board.columns.remove(at);
-        self.rehome(&board, column, move_to)?;
+        let removed = board.columns.remove(at);
+        self.rehome(&board, &removed, move_to)?;
         if board.intake == column
             && let Some(first) = board.columns.first()
         {
@@ -87,15 +89,16 @@ impl Writing<'_> {
     }
 
     /// Sends the issues of a removed column to another one.
-    fn rehome(&mut self, board: &Board, from: &str, to: Option<&str>) -> Result<(), CoreError> {
+    fn rehome(&mut self, board: &Board, from: &Column, to: Option<&str>) -> Result<(), CoreError> {
         let mut stranded = self.tx.issues()?;
-        stranded.retain(|issue| issue.board == board.id && issue.column == from);
+        stranded.retain(|issue| issue.board == board.id && issue.column == from.id);
         if stranded.is_empty() {
             return Ok(());
         }
         let Some(to) = to else {
             return Err(CoreError::Invalid(format!(
-                "`{from}` has {} issues: say where they go with --move-to",
+                "`{}` has {} issues: say where they go with --move-to",
+                from.id,
                 stranded.len()
             )));
         };
@@ -104,7 +107,10 @@ impl Writing<'_> {
             to.clone_into(&mut issue.column);
             issue.moved_at = self.now;
             self.tx.put_issue(&issue)?;
-            self.record(issue.key, format!("moved from {from} to {to}"))?;
+            self.record(
+                issue.key,
+                format!("moved from {} to {}", from.name, column_name(board, to)),
+            )?;
         }
         Ok(())
     }
@@ -138,6 +144,7 @@ fn apply(board: &mut Board, id: &str, changes: &ColumnPatch) -> Result<(), CoreE
     column.agents_can_move_here = changes
         .agents_can_move_here
         .unwrap_or(column.agents_can_move_here);
+    column.mark = changes.mark.unwrap_or(column.mark);
     let to = changes.position.unwrap_or(at).min(board.columns.len());
     board.columns.insert(to, column);
     Ok(())
