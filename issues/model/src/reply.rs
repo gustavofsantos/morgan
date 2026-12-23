@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Actor, Grant, IssueKey, Priority, RelationType, RelationView};
+use crate::{Actor, Grant, IssueKey, Priority, ProjectColor, RelationType, RelationView};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -13,6 +13,7 @@ pub enum Reply {
     Issue(Box<IssueView>),
     Token(Grant),
     RelationTypes(Vec<RelationType>),
+    Projects(Vec<ProjectSummary>),
     Done(String),
     Failed(Failure),
 }
@@ -42,6 +43,14 @@ pub struct BoardSummary {
     pub purpose: String,
     pub create_when: String,
     pub new_issues_start_in: String,
+    pub issue_count: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectSummary {
+    pub id: String,
+    pub name: String,
+    pub color: ProjectColor,
     pub issue_count: usize,
 }
 
@@ -76,6 +85,7 @@ pub struct Card {
     pub board: String,
     pub column: String,
     pub priority: Priority,
+    pub project: Option<String>,
     pub held_by: Option<String>,
 }
 
@@ -86,6 +96,7 @@ pub struct IssueView {
     pub board: String,
     pub column: String,
     pub priority: Priority,
+    pub project: Option<String>,
     pub held_by: Option<String>,
     pub description: String,
     pub relations: Vec<RelationView>,

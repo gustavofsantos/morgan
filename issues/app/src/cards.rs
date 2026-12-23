@@ -1,6 +1,6 @@
 //! An issue as a card on the board or a row in the list.
 
-use morgan_issues_model::{Card, IssueKey, Priority};
+use morgan_issues_model::{Card, IssueKey, Priority, ProjectSummary};
 use morgan_ui::kit::component::button::Button;
 use morgan_ui::kit::component::{ActiveTheme, Icon, Sizable, StyledExt};
 use morgan_ui::kit::{
@@ -9,6 +9,7 @@ use morgan_ui::kit::{
 use morgan_ui::{icon, layout::muted};
 
 use crate::Workspace;
+use crate::project_mark::chip;
 use crate::text::priority_name;
 use crate::workspace::Screen;
 
@@ -58,7 +59,11 @@ fn open_button(id: String, key: IssueKey, cx: &mut Context<Workspace>) -> Button
 }
 
 /// A button, so the keyboard reaches it.
-pub(crate) fn board_card(card: &Card, cx: &mut Context<Workspace>) -> Button {
+pub(crate) fn board_card(
+    card: &Card,
+    projects: &[ProjectSummary],
+    cx: &mut Context<Workspace>,
+) -> Button {
     let content = div()
         .v_flex()
         .w_full()
@@ -76,7 +81,8 @@ pub(crate) fn board_card(card: &Card, cx: &mut Context<Workspace>) -> Button {
                 .whitespace_normal()
                 .font_medium()
                 .child(card.title.clone()),
-        );
+        )
+        .children(chip(card.project.as_deref(), projects, cx));
     open_button(format!("card-{}", card.key), card.key, cx)
         .outline()
         .w_full()
@@ -92,7 +98,11 @@ pub(crate) fn board_card(card: &Card, cx: &mut Context<Workspace>) -> Button {
         .child(content)
 }
 
-pub(crate) fn list_row(card: &Card, cx: &mut Context<Workspace>) -> Button {
+pub(crate) fn list_row(
+    card: &Card,
+    projects: &[ProjectSummary],
+    cx: &mut Context<Workspace>,
+) -> Button {
     let content = div()
         .h_flex()
         .w_full()
@@ -106,7 +116,8 @@ pub(crate) fn list_row(card: &Card, cx: &mut Context<Workspace>) -> Button {
                 .min_w_0()
                 .truncate()
                 .child(card.title.clone()),
-        );
+        )
+        .children(chip(card.project.as_deref(), projects, cx));
     open_button(format!("row-{}", card.key), card.key, cx)
         .w_full()
         .child(content)

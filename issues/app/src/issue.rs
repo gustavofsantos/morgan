@@ -1,13 +1,18 @@
 //! The state of one issue's page: what is being typed, and the writes it asks for.
 
-use morgan_issues_model::{BoardView, IssueKey, IssuePatch, IssueView, NewComment, Write};
+use morgan_issues_model::{
+    BoardView, IssueKey, IssuePatch, IssueView, NewComment, ProjectSummary, Write,
+};
 use morgan_ui::field::{Field, area, line};
 use morgan_ui::kit::component::input::{InputState, TextareaState};
 use morgan_ui::kit::{Context, EventEmitter, Subscription, Window};
 
+use crate::data::Data;
+
 pub(crate) struct IssuePage {
     pub(crate) issue: Option<IssueView>,
     pub(crate) board: Option<BoardView>,
+    pub(crate) projects: Vec<ProjectSummary>,
     pub(crate) title: Field<InputState>,
     pub(crate) description: Field<TextareaState>,
     pub(crate) comment: Field<TextareaState>,
@@ -39,6 +44,7 @@ impl IssuePage {
         Self {
             issue: None,
             board: None,
+            projects: Vec::new(),
             title,
             description,
             comment,
@@ -51,13 +57,11 @@ impl IssuePage {
         self.issue.as_ref().map(|issue| issue.key)
     }
 
-    pub(crate) fn load(
-        &mut self,
-        issue: IssueView,
-        board: Option<BoardView>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    /// Takes what was read about the open issue; does nothing when none was.
+    pub(crate) fn load(&mut self, data: &Data, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(issue) = data.issue.clone() else {
+            return;
+        };
         if self.key() == Some(issue.key) {
             self.title.load(&issue.title, window, cx);
             self.description.load(&issue.description, window, cx);
@@ -68,7 +72,8 @@ impl IssuePage {
             self.editing = false;
         }
         self.issue = Some(issue);
-        self.board = board;
+        self.board.clone_from(&data.board);
+        self.projects.clone_from(&data.projects);
         cx.notify();
     }
 
@@ -81,6 +86,7 @@ impl IssuePage {
             title: self.title.edited(cx),
             description: self.description.edited(cx),
             priority: None,
+            project: None,
         };
         if patch != IssuePatch::default() {
             cx.emit(Write::EditIssue { issue, patch });

@@ -164,3 +164,35 @@ fn an_agent_ties_two_issues_with_the_words_listed() {
     ]);
     assert!(!mi.ok(&["issue", "show", "MOR-1"]).contains("relations:"));
 }
+
+#[test]
+fn an_agent_reads_projects_and_edits_an_issue() {
+    let mi = Mi::new();
+    assert_eq!(mi.ok(&["project", "list"]), "no projects\n");
+    let token = mi.token("sorter", "tasks");
+    mi.ok(&["issue", "create", "--token", &token, "--title", "First"]);
+    mi.ok(&[
+        "issue",
+        "edit",
+        "MOR-1",
+        "--title",
+        "Better",
+        "--priority",
+        "low",
+        "--token",
+        &token,
+    ]);
+    let shown = mi.ok(&["issue", "show", "MOR-1"]);
+    assert!(shown.contains("MOR-1 Better\n"), "{shown}");
+    assert!(shown.contains("priority: low"), "{shown}");
+    let refusal = mi.refused(&[
+        "issue",
+        "edit",
+        "MOR-1",
+        "--project",
+        "web",
+        "--token",
+        &token,
+    ]);
+    assert!(refusal.contains("mi project list"), "{refusal}");
+}

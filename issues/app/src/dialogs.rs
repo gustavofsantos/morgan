@@ -11,6 +11,7 @@ use morgan_ui::kit::{
 
 use crate::Workspace;
 use crate::priority_picker::priority_picker;
+use crate::project_mark::project_picker;
 use crate::workspace::Screen;
 
 struct NewIssueForm {
@@ -19,6 +20,7 @@ struct NewIssueForm {
     title: Entity<InputState>,
     description: Entity<TextareaState>,
     priority: Priority,
+    project: String,
 }
 
 pub(crate) fn new_issue(workspace: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) {
@@ -41,11 +43,9 @@ pub(crate) fn new_issue(workspace: &Workspace, window: &mut Window, cx: &mut Con
         title: title.clone(),
         description,
         priority: Priority::None,
+        project: String::new(),
     });
-    window.open_dialog(cx, move |dialog, _, _| {
-        dialog.title("New issue").child(form.clone())
-    });
-    title.update(cx, |title, cx| title.focus(window, cx));
+    open_form("New issue", form, &title, window, cx);
 }
 
 impl NewIssueForm {
@@ -59,6 +59,7 @@ impl NewIssueForm {
             title,
             description: self.description.read(cx).value().to_string(),
             priority: self.priority,
+            project: Some(self.project.clone()),
         };
         window.close_dialog(cx);
         send(&self.workspace, Write::CreateIssue(draft), window, cx);
@@ -74,18 +75,32 @@ impl Render for NewIssueForm {
                 cx.notify();
             });
         });
+        let projects = self.workspace.upgrade().map_or_else(Vec::new, |workspace| {
+            workspace.read(cx).data.projects.clone()
+        });
+        let form = cx.entity();
+        let project = project_picker(
+            "new-project-of",
+            Some(&self.project),
+            &projects,
+            move |project, cx| {
+                form.update(cx, |form, cx| {
+                    form.project = project;
+                    cx.notify();
+                });
+            },
+        );
         div()
             .v_flex()
             .gap_3()
             .child(Input::new(&self.title))
             .child(Textarea::new(&self.description))
             .child(
-                div().h_flex().justify_between().child(priority).child(
-                    Button::new("create-issue")
-                        .primary()
-                        .label("Create")
-                        .on_click(cx.listener(|this, _, window, cx| this.create(window, cx))),
-                ),
+                div()
+                    .h_flex()
+                    .justify_between()
+                    .child(div().h_flex().gap_2().child(priority).child(project))
+                    .child(create_button("create-issue", "Create", cx, Self::create)),
             )
     }
 }
@@ -102,19 +117,14 @@ pub(crate) fn new_board(_: &Workspace, window: &mut Window, cx: &mut Context<Wor
         workspace: owner,
         name: name.clone(),
     });
-    window.open_dialog(cx, move |dialog, _, _| {
-        dialog.title("New board").child(form.clone())
-    });
-    name.update(cx, |name, cx| name.focus(window, cx));
+    open_form("New board", form, &name, window, cx);
 }
 
 impl NewBoardForm {
     fn create(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let name = self.name.read(cx).value().trim().to_owned();
-        if name.is_empty() {
+        let Some(name) = submit(&self.name, window, cx) else {
             return;
-        }
-        window.close_dialog(cx);
+        };
         // Its columns are set up next, on the screen that opens once it exists.
         drop(self.workspace.update(cx, |workspace, _| {
             workspace.screen = Screen::Settings;
@@ -139,17 +149,18 @@ impl NewBoardForm {
 impl Render for NewBoardForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div().v_flex().gap_3().child(Input::new(&self.name)).child(
-            div().h_flex().justify_end().child(
-                Button::new("create-board")
-                    .primary()
-                    .label("Create board")
-                    .on_click(cx.listener(|this, _, window, cx| this.create(window, cx))),
-            ),
+            div().h_flex().justify_end().child(create_button(
+                "create-board",
+                "Create board",
+                cx,
+                Self::create,
+            )),
         )
     }
 }
 
-fn send<T>(
+/// Asks the window to make a write, from a form in a dialog.
+pub(crate) fn send<T>(
     workspace: &WeakEntity<Workspace>,
     write: Write,
     window: &mut Window,
@@ -157,4 +168,45 @@ fn send<T>(
 ) {
     // A form can outlive the window's content only while it closes.
     drop(workspace.update(cx, |workspace, cx| workspace.write(write, window, cx)));
+}
+
+/// The primary button of a creating dialog.
+pub(crate) fn create_button<T: 'static>(
+    id: &'static str,
+    label: &'static str,
+    cx: &mut Context<T>,
+    create: fn(&mut T, &mut Window, &mut Context<T>),
+) -> Button {
+    Button::new(id)
+        .primary()
+        .label(label)
+        .on_click(cx.listener(move |this, _, window, cx| create(this, window, cx)))
+}
+
+/// Opens a dialog holding the form, with the cursor in its first field.
+pub(crate) fn open_form<F: Render, T>(
+    title: &'static str,
+    form: Entity<F>,
+    first: &Entity<InputState>,
+    window: &mut Window,
+    cx: &mut Context<T>,
+) {
+    window.open_dialog(cx, move |dialog, _, _| {
+        dialog.title(title).child(form.clone())
+    });
+    first.update(cx, |first, cx| first.focus(window, cx));
+}
+
+/// Closes the dialog and gives the name typed in it; with none, the dialog stays.
+pub(crate) fn submit<T>(
+    name: &Entity<InputState>,
+    window: &mut Window,
+    cx: &mut Context<T>,
+) -> Option<String> {
+    let name = name.read(cx).value().trim().to_owned();
+    if name.is_empty() {
+        return None;
+    }
+    window.close_dialog(cx);
+    Some(name)
 }

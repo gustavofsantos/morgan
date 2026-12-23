@@ -1,9 +1,10 @@
 //! From arguments to a command of the model.
 
-use morgan_issues_model::{Auth, Command, IssueDraft, NewComment, Read, Target, Write};
+use morgan_issues_model::{Auth, Command, IssueDraft, IssuePatch, NewComment, Read, Target, Write};
 
 use crate::args::{
-    Area, BoardCommand, DaemonCommand, IssueCommand, RelationCommand, Right, TokenCommand,
+    Area, BoardCommand, DaemonCommand, IssueCommand, ProjectCommand, RelationCommand, Right, Tie,
+    TokenCommand,
 };
 
 /// The command to send, or what to tell someone whose arguments are not enough.
@@ -12,6 +13,7 @@ pub(crate) fn command(area: Area) -> Result<Command, String> {
         Area::Issue(issue) => issue_command(issue),
         Area::Board(BoardCommand::List) => Command::Read(Read::Boards),
         Area::Board(BoardCommand::Show { board }) => Command::Read(Read::Board(board_id(board))),
+        Area::Project(ProjectCommand::List) => Command::Read(Read::Projects),
         Area::Relation(RelationCommand::List) => Command::Read(Read::RelationTypes),
         Area::Token(TokenCommand::Request { name, target }) => Command::RequestToken {
             name: name.ok_or("Say who you are: --name \"what you do\"")?,
@@ -29,6 +31,7 @@ fn issue_command(issue: IssueCommand) -> Command {
         IssueCommand::Create {
             right,
             board,
+            project,
             title,
             description,
             priority,
@@ -39,6 +42,7 @@ fn issue_command(issue: IssueCommand) -> Command {
                 title,
                 description,
                 priority,
+                project,
             }),
         ),
         IssueCommand::Comment {
@@ -56,32 +60,24 @@ fn issue_command(issue: IssueCommand) -> Command {
                 },
             )
         }
-        IssueCommand::Relate {
+        IssueCommand::Edit {
             key,
-            relation,
-            other,
+            title,
+            description,
+            priority,
+            project,
             right,
-        } => write(
-            right,
-            Write::Relate {
-                issue: key,
-                relation,
-                other,
-            },
-        ),
-        IssueCommand::Unrelate {
-            key,
-            relation,
-            other,
-            right,
-        } => write(
-            right,
-            Write::Unrelate {
-                issue: key,
-                relation,
-                other,
-            },
-        ),
+        } => {
+            let patch = IssuePatch {
+                title,
+                description,
+                priority,
+                project,
+            };
+            write(right, Write::EditIssue { issue: key, patch })
+        }
+        IssueCommand::Relate(tie) => tie_command(tie, false),
+        IssueCommand::Unrelate(tie) => tie_command(tie, true),
         IssueCommand::Move {
             key,
             column,
@@ -97,6 +93,29 @@ fn issue_command(issue: IssueCommand) -> Command {
             },
         ),
     }
+}
+
+fn tie_command(tie: Tie, undo: bool) -> Command {
+    let Tie {
+        key: issue,
+        relation,
+        other,
+        right,
+    } = tie;
+    let change = if undo {
+        Write::Unrelate {
+            issue,
+            relation,
+            other,
+        }
+    } else {
+        Write::Relate {
+            issue,
+            relation,
+            other,
+        }
+    };
+    write(right, change)
 }
 
 /// Takes `tasks` or `mi://board/tasks`.

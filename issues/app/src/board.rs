@@ -1,6 +1,6 @@
 //! The columns side by side. A card is dragged to another column, or moved from its issue page.
 
-use morgan_issues_model::{Card, ColumnView, Write};
+use morgan_issues_model::{Card, ColumnView, ProjectSummary, Write};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::{ActiveTheme, IconName, Sizable, StyledExt};
 use morgan_ui::kit::{
@@ -20,10 +20,11 @@ impl Workspace {
             .as_ref()
             .map(|board| board.new_issues_start_in.clone());
         let columns = self.data.board.iter().flat_map(|board| &board.columns);
+        let projects = &self.data.projects;
         let columns: Vec<_> = columns
             .map(|column| {
                 let starts_here = intake.as_ref() == Some(&column.id);
-                render_column(column, starts_here, cx)
+                render_column(column, projects, starts_here, cx)
             })
             .collect();
         div()
@@ -41,6 +42,7 @@ impl Workspace {
 
 fn render_column(
     column: &ColumnView,
+    projects: &[ProjectSummary],
     starts_here: bool,
     cx: &mut Context<Workspace>,
 ) -> impl IntoElement + use<> {
@@ -55,7 +57,7 @@ fn render_column(
     let cards: Vec<_> = column
         .cards
         .iter()
-        .map(|card| draggable(card, cx))
+        .map(|card| draggable(card, projects, cx))
         .collect();
     let add = starts_here.then(|| {
         Button::new("add-issue")
@@ -101,7 +103,11 @@ fn render_column(
         )
 }
 
-fn draggable(card: &Card, cx: &mut Context<Workspace>) -> impl IntoElement + use<> {
+fn draggable(
+    card: &Card,
+    projects: &[ProjectSummary],
+    cx: &mut Context<Workspace>,
+) -> impl IntoElement + use<> {
     let dragged = DraggedCard {
         key: card.key,
         title: card.title.clone().into(),
@@ -109,5 +115,5 @@ fn draggable(card: &Card, cx: &mut Context<Workspace>) -> impl IntoElement + use
     div()
         .id(SharedString::from(format!("drag-{}", card.key)))
         .on_drag(dragged, |card, _, _, cx| preview(card, cx))
-        .child(board_card(card, cx))
+        .child(board_card(card, projects, cx))
 }

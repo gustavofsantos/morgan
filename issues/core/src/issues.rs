@@ -2,6 +2,7 @@ use morgan_issues_model::{Board, Issue, IssueDraft, IssueKey, IssuePatch, NewCom
 
 use crate::CoreError;
 use crate::boards::find;
+use crate::projects::existing;
 use crate::rights::Writer;
 use crate::text::{BODY_MAX, TITLE_MAX, optional, required};
 use crate::tokens::Leases;
@@ -19,6 +20,7 @@ impl Writing<'_> {
             title: required("the title", &draft.title, TITLE_MAX)?,
             description: optional("the description", &draft.description, BODY_MAX)?,
             priority: draft.priority,
+            project: self.project(draft.project.as_deref())?,
             author: self.writer.actor(),
             created_at: self.now,
             moved_at: self.now,
@@ -49,6 +51,14 @@ impl Writing<'_> {
                     .to_owned(),
             )),
         }
+    }
+
+    /// The project named, if any; an empty name is none.
+    fn project(&self, named: Option<&str>) -> Result<Option<String>, CoreError> {
+        let Some(id) = named.filter(|id| !id.is_empty()) else {
+            return Ok(None);
+        };
+        Ok(Some(existing(self.tx.as_ref(), id)?.id))
     }
 
     pub(crate) fn issue(&self, key: IssueKey, leases: &Leases) -> Result<Issue, CoreError> {
@@ -108,6 +118,9 @@ impl Writing<'_> {
             issue.description = optional("the description", description, BODY_MAX)?;
         }
         issue.priority = patch.priority.unwrap_or(issue.priority);
+        if let Some(project) = patch.project.as_deref() {
+            issue.project = self.project(Some(project))?;
+        }
         self.tx.put_issue(&issue)?;
         self.record(key, "edited".to_owned())?;
         Ok(format!("Saved {key}"))

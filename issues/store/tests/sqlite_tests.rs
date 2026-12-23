@@ -12,6 +12,7 @@ fn issue(title: &str) -> Issue {
         title: title.into(),
         description: String::new(),
         priority: Priority::None,
+        project: None,
         author: Actor::Owner,
         created_at: 1,
         moved_at: 1,

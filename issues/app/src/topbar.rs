@@ -22,10 +22,18 @@ impl Workspace {
                         this.open(Screen::Settings, window, cx);
                     })),
             ),
+            (Screen::Project, _) => {
+                let selected = self.selected_project.as_ref();
+                let project = self.data.projects.iter().find(|p| Some(&p.id) == selected);
+                title
+                    .children(project.map(|p| div().font_semibold().child(p.name.clone())))
+                    .child(muted("›", cx))
+                    .child("Settings")
+            }
             (screen, Some(name)) => {
                 let here = match screen {
                     Screen::Issue(key) => key.to_string(),
-                    Screen::Board | Screen::Settings => "Settings".to_owned(),
+                    Screen::Board | Screen::Settings | Screen::Project => "Settings".to_owned(),
                 };
                 title
                     .child(Button::new("back").ghost().small().label(name).on_click(

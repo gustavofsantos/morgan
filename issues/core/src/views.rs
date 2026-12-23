@@ -2,7 +2,7 @@
 
 use morgan_issues_model::{
     Board, BoardSummary, BoardView, Card, ColumnView, HistoryEntry, Issue, IssueKey, IssueView,
-    Read, Reply,
+    ProjectSummary, Read, Reply,
 };
 
 use crate::boards::find;
@@ -21,6 +21,7 @@ impl Core {
             }
             Read::Search(text) => search(tx, &text, &self.leases).map(Reply::Issues),
             Read::RelationTypes => Ok(Reply::RelationTypes(tx.relation_types()?)),
+            Read::Projects => projects(tx).map(Reply::Projects),
         }
     }
 }
@@ -32,6 +33,26 @@ fn boards(tx: &dyn Tx) -> Result<Vec<BoardSummary>, CoreError> {
         .boards()?
         .into_iter()
         .map(|board| summary(count(&board), board))
+        .collect())
+}
+
+fn projects(tx: &dyn Tx) -> Result<Vec<ProjectSummary>, CoreError> {
+    let issues = tx.issues()?;
+    let count = |id: &str| {
+        issues
+            .iter()
+            .filter(|issue| issue.project.as_deref() == Some(id))
+            .count()
+    };
+    Ok(tx
+        .projects()?
+        .into_iter()
+        .map(|project| ProjectSummary {
+            issue_count: count(&project.id),
+            id: project.id,
+            name: project.name,
+            color: project.color,
+        })
         .collect())
 }
 
@@ -54,6 +75,7 @@ fn card(issue: Issue, leases: &Leases) -> Card {
         board: issue.board,
         column: issue.column,
         priority: issue.priority,
+        project: issue.project,
     }
 }
 
@@ -105,6 +127,7 @@ fn issue_view(tx: &dyn Tx, key: IssueKey, leases: &Leases) -> Result<IssueView, 
         board: issue.board,
         column: issue.column,
         priority: issue.priority,
+        project: issue.project,
         description: issue.description,
         relations: crate::relations::seen_from(tx, key)?,
         comments: comments.collect(),

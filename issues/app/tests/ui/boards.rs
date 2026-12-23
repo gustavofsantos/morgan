@@ -73,3 +73,33 @@ fn a_board_with_issues_says_where_they_go(cx: &mut TestAppContext) {
     assert_eq!(board_names(&memory), ["Later"]);
     assert_eq!(memory.issue(1).board, "later");
 }
+
+#[gpui_kit::test]
+fn a_project_is_created_given_to_an_issue_and_removed(cx: &mut TestAppContext) {
+    let memory = tracker();
+    memory.file("Checkout breaks");
+    let mut app = App::open(&memory, cx);
+
+    app.click("new-project");
+    app.input("Shop");
+    app.click("color-pink");
+    app.click("create-project");
+    app.click("project-shop");
+    assert!(
+        app.shows("remove-project"),
+        "opens with nothing else changing"
+    );
+    app.click("board-tasks");
+
+    app.click("card-MOR-1");
+    app.click("project");
+    app.keys("down down enter");
+    assert_eq!(memory.issue(1).project.as_deref(), Some("shop"));
+
+    app.click("project-shop");
+    app.click("color-green");
+    app.click("remove-project");
+    app.click("remove-project-now");
+    assert!(!app.shows("project-shop"));
+    assert_eq!(memory.issue(1).project, None);
+}

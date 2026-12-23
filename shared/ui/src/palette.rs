@@ -13,3 +13,5 @@ pub(crate) const FG_MUTED: u32 = 0x52525B;
 pub(crate) const ACCENT: u32 = 0x2F5BEA;
 pub(crate) const DANGER: u32 = 0xB42318;
 pub(crate) const WARN: u32 = 0x9A3412;
+/// Marks a person gives their own things, to tell them apart.
+pub(crate) const TAGS: [u32; 5] = [0x5E6AD2, 0xC2417A, 0xB57A1E, 0x2F8F6B, 0x6B6B72];

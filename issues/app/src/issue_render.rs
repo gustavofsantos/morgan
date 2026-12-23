@@ -15,6 +15,7 @@ use morgan_ui::layout::muted;
 use crate::activity::render_activity;
 use crate::issue::IssuePage;
 use crate::priority_picker::priority_picker;
+use crate::project_mark::project_picker;
 use crate::relations_section::render_relations;
 
 impl Render for IssuePage {
@@ -113,12 +114,30 @@ impl IssuePage {
             .child(self.render_column_picker(issue, cx))
             .child(muted("Priority", cx))
             .child(render_priority_picker(issue, cx))
+            .child(muted("Project", cx))
+            .child(self.render_project_picker(issue, cx))
             .children(
                 issue
                     .held_by
                     .as_ref()
                     .map(|name| muted(format!("Held by {name}"), cx)),
             )
+    }
+
+    fn render_project_picker(
+        &self,
+        issue: &IssueView,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let (key, page) = (issue.key, cx.entity());
+        let current = issue.project.as_deref();
+        project_picker("project", current, &self.projects, move |project, cx| {
+            let patch = IssuePatch {
+                project: Some(project),
+                ..IssuePatch::default()
+            };
+            page.update(cx, |_, cx| cx.emit(Write::EditIssue { issue: key, patch }));
+        })
     }
 
     fn render_column_picker(

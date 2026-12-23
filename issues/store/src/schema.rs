@@ -21,6 +21,9 @@ INSERT INTO relation_types (id, data) VALUES
   ('subtask-of', '{"id":"subtask-of","name":"Subtask of","inverse_id":"has-subtask","inverse":"Has subtask"}'),
   ('duplicate-of', '{"id":"duplicate-of","name":"Duplicate of","inverse_id":"duplicated-by","inverse":"Duplicated by"}');
 "#,
+    "
+CREATE TABLE projects (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+",
 ];
 
 /// Brings the database to the newest version and says whether it was empty until now. A database from

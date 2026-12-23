@@ -29,6 +29,9 @@ pub enum Area {
     /// The words that tie two issues.
     #[command(subcommand)]
     Relation(RelationCommand),
+    /// What issues are about.
+    #[command(subcommand)]
+    Project(ProjectCommand),
     /// The right to write.
     #[command(subcommand)]
     Token(TokenCommand),
@@ -57,6 +60,9 @@ pub enum IssueCommand {
         /// Needed when there is more than one board.
         #[arg(long)]
         board: Option<String>,
+        /// A project's id, from `mi project list`.
+        #[arg(long)]
+        project: Option<String>,
         #[arg(long)]
         title: String,
         /// Markdown.
@@ -76,22 +82,27 @@ pub enum IssueCommand {
         #[command(flatten)]
         right: Right,
     },
+    /// Change the text, priority or project of an issue.
+    Edit {
+        key: IssueKey,
+        #[arg(long)]
+        title: Option<String>,
+        /// Markdown. It replaces the whole description.
+        #[arg(long)]
+        description: Option<String>,
+        /// urgent, high, medium, low or none.
+        #[arg(long)]
+        priority: Option<Priority>,
+        /// A project's id, or "" for none.
+        #[arg(long)]
+        project: Option<String>,
+        #[command(flatten)]
+        right: Right,
+    },
     /// Tie two issues: `mi issue relate MOR-2 depends-on MOR-1`. Words: `mi relation list`.
-    Relate {
-        key: IssueKey,
-        relation: String,
-        other: IssueKey,
-        #[command(flatten)]
-        right: Right,
-    },
+    Relate(Tie),
     /// Undo a tie, as `mi issue show` names it.
-    Unrelate {
-        key: IssueKey,
-        relation: String,
-        other: IssueKey,
-        #[command(flatten)]
-        right: Right,
-    },
+    Unrelate(Tie),
     /// Move an issue to another column. Read the column's rules first.
     Move {
         key: IssueKey,
@@ -106,6 +117,21 @@ pub enum IssueCommand {
         #[arg(long = "answer", value_name = "ANSWER", requires = "comment")]
         answers: Vec<String>,
     },
+}
+
+#[derive(Debug, Args)]
+pub struct Tie {
+    pub key: IssueKey,
+    pub relation: String,
+    pub other: IssueKey,
+    #[command(flatten)]
+    pub right: Right,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ProjectCommand {
+    /// Every project and its id. Only the owner adds or removes them.
+    List,
 }
 
 #[derive(Debug, Subcommand)]

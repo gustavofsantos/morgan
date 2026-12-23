@@ -12,6 +12,9 @@ pub struct Issue {
     /// Markdown.
     pub description: String,
     pub priority: Priority,
+    /// A project's id.
+    #[serde(default)]
+    pub project: Option<String>,
     pub author: Actor,
     /// Milliseconds since 1970.
     pub created_at: u64,

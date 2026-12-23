@@ -11,6 +11,7 @@ use morgan_ui::kit::{
 use morgan_ui::layout::muted;
 
 use crate::Workspace;
+use crate::dialogs::send;
 use crate::relation_types::TypeEditor;
 
 /// The most matches listed; typing narrows them.
@@ -166,9 +167,6 @@ impl RelationForm {
             relation: word,
             other,
         };
-        drop(
-            self.workspace
-                .update(cx, |workspace, cx| workspace.write(write, window, cx)),
-        );
+        send(&self.workspace, write, window, cx);
     }
 }

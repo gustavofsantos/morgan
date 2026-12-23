@@ -4,14 +4,13 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
-use morgan_issues_model::{Auth, Command, IssueKey, Reply, Write};
-use morgan_ui::kit::component::WindowExt;
-use morgan_ui::kit::component::notification::Notification;
+use morgan_issues_model::{IssueKey, Write};
 use morgan_ui::kit::{App, AppContext, Context, Entity, FocusHandle, Subscription, Task, Window};
 
 use crate::Backend;
 use crate::data::{Data, fetch};
 use crate::issue::{IssuePage, PageRequest};
+use crate::project_page::ProjectPage;
 use crate::relation_dialog::add_relation;
 use crate::settings::SettingsPage;
 
@@ -33,10 +32,12 @@ pub(crate) enum Screen {
     Board,
     Issue(IssueKey),
     Settings,
+    /// The settings of the selected project.
+    Project,
 }
 
 pub struct Workspace {
-    backend: Arc<dyn Backend>,
+    pub(crate) backend: Arc<dyn Backend>,
     pub(crate) screen: Screen,
     pub(crate) layout: Layout,
     pub(crate) selected_board: Option<String>,
@@ -48,10 +49,12 @@ pub struct Workspace {
     pub(crate) offline: Option<String>,
     pub(crate) issue_page: Entity<IssuePage>,
     pub(crate) settings_page: Entity<SettingsPage>,
+    pub(crate) project_page: Entity<ProjectPage>,
+    pub(crate) selected_project: Option<String>,
     pub(crate) focus: FocusHandle,
     /// Grows with every read asked, so a late answer is dropped.
     asked: u64,
-    _subscriptions: [Subscription; 3],
+    _subscriptions: [Subscription; 4],
     _poll: Task<()>,
 }
 
@@ -59,7 +62,15 @@ impl Workspace {
     pub fn new(backend: Arc<dyn Backend>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let issue_page = cx.new(|cx| IssuePage::new(window, cx));
         let settings_page = cx.new(|cx| SettingsPage::new(window, cx));
+        let project_page = cx.new(|cx| ProjectPage::new(window, cx));
         let subscriptions = [
+            cx.subscribe_in(
+                &project_page,
+                window,
+                |this, _, write: &Write, window, cx| {
+                    this.write(write.clone(), window, cx);
+                },
+            ),
             cx.subscribe_in(&issue_page, window, |this, _, write: &Write, window, cx| {
                 this.write(write.clone(), window, cx);
             }),
@@ -94,6 +105,8 @@ impl Workspace {
             offline: None,
             issue_page,
             settings_page,
+            project_page,
+            selected_project: None,
             focus,
             asked: 0,
             _subscriptions: subscriptions,
@@ -155,21 +168,36 @@ impl Workspace {
             return;
         }
         self.selected_board = self.data.board.as_ref().map(|board| board.id.clone());
-        let board = self.data.board.clone();
-        if let Some(issue) = self.data.issue.clone() {
+        if self.data.issue.is_some() {
+            let data = &self.data;
             self.issue_page
-                .update(cx, |page, cx| page.load(issue, board.clone(), window, cx));
+                .update(cx, |page, cx| page.load(data, window, cx));
         } else if matches!(self.screen, Screen::Issue(_)) {
             self.screen = Screen::Board;
         }
-        if let Some(board) = board {
+        if self.screen == Screen::Project {
+            self.load_project(window, cx);
+        }
+        if let Some(board) = self.data.board.clone() {
             let boards = self.data.boards.clone();
             self.settings_page
                 .update(cx, |page, cx| page.load(board, boards, window, cx));
-        } else {
+        } else if self.screen != Screen::Project {
             self.screen = Screen::Board;
         }
         cx.notify();
+    }
+
+    /// Shows the selected project, or the board when it is gone.
+    fn load_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let selected = self.selected_project.as_ref();
+        let found = self.data.projects.iter().find(|p| Some(&p.id) == selected);
+        let Some(project) = found.cloned() else {
+            self.screen = Screen::Board;
+            return;
+        };
+        self.project_page
+            .update(cx, |page, cx| page.load(project, window, cx));
     }
 
     /// Turns to the board just created, once a read shows it.
@@ -187,38 +215,20 @@ impl Workspace {
         true
     }
 
-    /// Makes a change as the owner, says why when it is refused, and reads again.
-    pub(crate) fn write(&mut self, write: Write, window: &mut Window, cx: &mut Context<Self>) {
-        let backend = Arc::clone(&self.backend);
-        let command = Command::Write(Auth::Owner, write);
-        cx.spawn_in(window, async move |this, cx| {
-            let reply = cx
-                .background_spawn(async move { backend.send(command) })
-                .await;
-            drop(this.update_in(cx, |this, window, cx| {
-                let refusal = match reply {
-                    Ok(Reply::Failed(failure)) => Some(failure.message),
-                    Ok(_) => None,
-                    Err(message) => Some(message),
-                };
-                if let Some(message) = refusal {
-                    window.push_notification(Notification::error(message), cx);
-                }
-                this.refresh(window, cx);
-            }));
-        })
-        .detach();
-    }
-
     pub(crate) fn open(&mut self, screen: Screen, window: &mut Window, cx: &mut Context<Self>) {
         match self.screen {
             Screen::Issue(_) => self.issue_page.update(cx, IssuePage::save),
             Screen::Settings => self.settings_page.update(cx, SettingsPage::save),
+            Screen::Project => self.project_page.update(cx, ProjectPage::save),
             Screen::Board => {}
         }
         self.screen = screen;
         if let Screen::Issue(_) = screen {
             self.data.issue = None;
+        }
+        // The list of projects is already here: nothing new has to arrive for its page.
+        if screen == Screen::Project {
+            self.load_project(window, cx);
         }
         self.focus.focus(window, cx);
         self.refresh(window, cx);

@@ -48,14 +48,21 @@ impl Render for Workspace {
 
 impl Workspace {
     fn render_page(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        if self.screen == Screen::Project {
+            return self.project_page.clone().into_any_element();
+        }
         if self.data.board.is_none() {
             return no_board(cx).into_any_element();
         }
         match (self.screen, self.layout) {
             (Screen::Issue(_), _) => self.issue_page.clone().into_any_element(),
             (Screen::Settings, _) => self.settings_page.clone().into_any_element(),
-            (Screen::Board, Layout::Board) => self.render_board(cx).into_any_element(),
-            (Screen::Board, Layout::List) => self.render_list(cx).into_any_element(),
+            (Screen::Board | Screen::Project, Layout::Board) => {
+                self.render_board(cx).into_any_element()
+            }
+            (Screen::Board | Screen::Project, Layout::List) => {
+                self.render_list(cx).into_any_element()
+            }
         }
     }
 }

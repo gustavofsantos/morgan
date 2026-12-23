@@ -17,6 +17,11 @@ pub(crate) fn render(reply: &Reply) -> String {
         Reply::Issue(issue) => issue_view(issue),
         Reply::Token(grant) => token(grant),
         Reply::RelationTypes(kinds) => kinds.iter().map(relation_type).collect(),
+        Reply::Projects(projects) if projects.is_empty() => vec!["no projects".to_owned()],
+        Reply::Projects(projects) => projects
+            .iter()
+            .map(|project| format!("{} ({})", project.id, project.name))
+            .collect(),
         Reply::Done(message) => vec![format!("✓ {message}")],
         Reply::Failed(failure) => vec![format!("✗ {}", failure.message)],
     };
@@ -99,6 +104,9 @@ fn issue_view(issue: &IssueView) -> Vec<String> {
         format!("column: {}", issue.column),
         format!("priority: {}", issue.priority.word()),
     ];
+    if let Some(project) = &issue.project {
+        lines.push(format!("project: {project}"));
+    }
     if let Some(name) = &issue.held_by {
         lines.push(format!("held_by: {name}"));
     }

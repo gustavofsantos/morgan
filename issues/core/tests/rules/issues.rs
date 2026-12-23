@@ -86,6 +86,7 @@ fn search_looks_at_titles_and_descriptions_in_any_case() {
         title: Some("Renamed".into()),
         description: Some("about the dead letter".into()),
         priority: None,
+        project: None,
     };
     let issue = morgan_issues_model::IssueKey(2);
     tracker.done(Auth::Owner, Write::EditIssue { issue, patch });

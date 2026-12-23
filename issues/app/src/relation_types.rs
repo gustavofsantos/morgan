@@ -5,12 +5,13 @@ use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::input::{Input, InputState};
 use morgan_ui::kit::component::{Sizable, StyledExt};
 use morgan_ui::kit::{
-    AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
-    Styled, Subscription, WeakEntity, Window, div,
+    AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
+    Subscription, WeakEntity, Window, div,
 };
 use morgan_ui::layout::muted;
 
 use crate::Workspace;
+use crate::dialogs::send;
 
 pub(crate) struct TypeEditor {
     workspace: WeakEntity<Workspace>,
@@ -52,33 +53,25 @@ impl TypeEditor {
     }
 
     fn send(&self, write: Write, window: &mut Window, cx: &mut Context<Self>) {
-        drop(
-            self.workspace
-                .update(cx, |workspace, cx| workspace.write(write, window, cx)),
-        );
+        send(&self.workspace, write, window, cx);
     }
 
-    fn row(kind: &RelationType, cx: &mut Context<Self>) -> AnyElement {
+    fn row(kind: &RelationType, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let id = kind.id.clone();
         let words = if kind.id == kind.inverse_id {
             kind.name.clone()
         } else {
             format!("{} / {}", kind.name, kind.inverse)
         };
-        div()
-            .h_flex()
-            .justify_between()
-            .child(words)
-            .child(
-                Button::new(SharedString::from(format!("remove-type-{id}")))
-                    .ghost()
-                    .small()
-                    .label("Remove type and its relations")
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.send(Write::RemoveRelationType(id.clone()), window, cx);
-                    })),
-            )
-            .into_any_element()
+        div().h_flex().justify_between().child(words).child(
+            Button::new(SharedString::from(format!("remove-type-{id}")))
+                .ghost()
+                .small()
+                .label("Remove type and its relations")
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.send(Write::RemoveRelationType(id.clone()), window, cx);
+                })),
+        )
     }
 }
 

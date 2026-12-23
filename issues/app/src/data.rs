@@ -1,7 +1,7 @@
 //! What the window last read from the tracker, and how it reads it.
 
 use morgan_issues_model::{
-    BoardSummary, BoardView, Card, Command, IssueView, Read, RelationType, Reply,
+    BoardSummary, BoardView, Card, Command, IssueView, ProjectSummary, Read, RelationType, Reply,
 };
 
 use crate::Backend;
@@ -12,6 +12,7 @@ use crate::workspace::Screen;
 pub(crate) struct Data {
     pub boards: Vec<BoardSummary>,
     pub board: Option<BoardView>,
+    pub projects: Vec<ProjectSummary>,
     pub issue: Option<IssueView>,
     /// With an issue open: what it can be tied by, and to.
     pub relation_types: Vec<RelationType>,
@@ -28,6 +29,9 @@ pub(crate) fn fetch(
     let Reply::Boards(boards) = ask(Read::Boards)? else {
         return Err("unexpected reply to the list of boards".to_owned());
     };
+    let Reply::Projects(projects) = ask(Read::Projects)? else {
+        return Err("unexpected reply to the list of projects".to_owned());
+    };
     let issue = match screen {
         Screen::Issue(key) => {
             if let Reply::Issue(view) = ask(Read::Issue(key))? {
@@ -36,7 +40,7 @@ pub(crate) fn fetch(
                 None
             }
         }
-        Screen::Board | Screen::Settings => None,
+        Screen::Board | Screen::Settings | Screen::Project => None,
     };
     // An open issue decides the board: it may have been moved.
     let wanted = issue.as_ref().map(|issue| issue.board.clone()).or(selected);
@@ -63,6 +67,7 @@ pub(crate) fn fetch(
     Ok(Data {
         boards,
         board,
+        projects,
         issue,
         relation_types,
         everything,

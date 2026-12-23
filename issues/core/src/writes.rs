@@ -65,6 +65,13 @@ impl Core {
                 writing.add_relation_type(&name, &inverse)?
             }
             Write::RemoveRelationType(id) => writing.remove_relation_type(&id)?,
+            Write::CreateProject { name, color } => writing.create_project(&name, color)?,
+            Write::EditProject {
+                project,
+                name,
+                color,
+            } => writing.edit_project(&project, name.as_deref(), color)?,
+            Write::RemoveProject(id) => writing.remove_project(&id)?,
             Write::CreateBoard { name, patch } => writing.create_board(&name, &patch)?,
             Write::EditBoard { board, patch } => writing.edit_board(&board, &patch)?,
             Write::RemoveBoard { board, move_to } => {

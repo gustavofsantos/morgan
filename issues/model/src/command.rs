@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{IssueKey, Priority, Target};
+use crate::{IssueKey, Priority, ProjectColor, Target};
 
 /// One request to the daemon.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +29,7 @@ pub enum Read {
     /// Issues whose title or description holds the text.
     Search(String),
     RelationTypes,
+    Projects,
 }
 
 /// With what right a write is made.
@@ -77,6 +78,18 @@ pub enum Write {
     },
     /// The relations of the type go with it.
     RemoveRelationType(String),
+    /// Only the owner changes projects.
+    CreateProject {
+        name: String,
+        color: ProjectColor,
+    },
+    EditProject {
+        project: String,
+        name: Option<String>,
+        color: Option<ProjectColor>,
+    },
+    /// Its issues stay, without a project.
+    RemoveProject(String),
     /// Only the owner changes boards and columns.
     CreateBoard {
         name: String,
@@ -116,6 +129,7 @@ pub struct IssueDraft {
     pub title: String,
     pub description: String,
     pub priority: Priority,
+    pub project: Option<String>,
 }
 
 /// What someone says on an issue.
@@ -133,6 +147,8 @@ pub struct IssuePatch {
     pub title: Option<String>,
     pub description: Option<String>,
     pub priority: Option<Priority>,
+    /// A project's id, or empty for none.
+    pub project: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

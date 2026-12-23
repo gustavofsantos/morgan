@@ -1,5 +1,7 @@
 use morgan_issues_core::{StoreError, Tx};
-use morgan_issues_model::{Board, Comment, HistoryEntry, Issue, IssueKey, Relation, RelationType};
+use morgan_issues_model::{
+    Board, Comment, HistoryEntry, Issue, IssueKey, Project, Relation, RelationType,
+};
 use rusqlite::{Params, Transaction, params};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -134,6 +136,23 @@ impl Tx for SqliteTx<'_> {
         let query = "DELETE FROM relations WHERE kind = ?1 AND source = ?2 AND target = ?3";
         let values = params![relation.kind, relation.source.0, relation.target.0];
         self.0.execute(query, values).map_err(failed).map(drop)
+    }
+
+    fn projects(&self) -> Result<Vec<Project>, StoreError> {
+        self.list("SELECT data FROM projects ORDER BY rowid", [])
+    }
+
+    fn put_project(&mut self, project: &Project) -> Result<(), StoreError> {
+        let query = "INSERT INTO projects (id, data) VALUES (?1, ?2)
+                     ON CONFLICT (id) DO UPDATE SET data = excluded.data";
+        self.save(query, &project.id, project)
+    }
+
+    fn remove_project(&mut self, id: &str) -> Result<(), StoreError> {
+        self.0
+            .execute("DELETE FROM projects WHERE id = ?1", [id])
+            .map_err(failed)
+            .map(drop)
     }
 
     fn commit(self: Box<Self>) -> Result<(), StoreError> {

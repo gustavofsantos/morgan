@@ -15,6 +15,13 @@ pub(crate) fn apply(cx: &mut App) {
     });
 }
 
+/// The colour of the mark at `index`; past the last one they start over.
+#[must_use]
+pub fn tag_color(index: usize) -> Hsla {
+    let hex = palette::TAGS.iter().cycle().nth(index);
+    color(hex.copied().unwrap_or_default())
+}
+
 fn color(hex: u32) -> Hsla {
     rgb(hex).into()
 }
