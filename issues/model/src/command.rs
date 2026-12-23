@@ -81,9 +81,12 @@ pub enum Write {
         name: String,
         /// How the other side reads; empty when both read alike.
         inverse: String,
-        /// The side that reads `name` is a subtask of the other.
-        #[serde(default)]
-        nests: bool,
+    },
+    /// The word `mi` takes stays; only how it reads changes.
+    RenameRelationType {
+        id: String,
+        name: String,
+        inverse: String,
     },
     /// The relations of the type go with it.
     RemoveRelationType(String),
@@ -175,6 +178,8 @@ pub struct BoardPatch {
     pub purpose: Option<String>,
     pub create_when: Option<String>,
     pub intake: Option<String>,
+    /// Another column to mean finished.
+    pub done: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

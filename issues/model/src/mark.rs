@@ -17,21 +17,20 @@ pub enum ColumnMark {
 }
 
 impl ColumnMark {
-    /// The sign to draw: an automatic one is waiting where a move asks for a comment, done on the
-    /// last column, to do on the first and started in between.
+    /// The sign to draw on a column that is not the done one: an automatic one is waiting where a
+    /// move asks for a comment, to do on the first column and started elsewhere.
     #[must_use]
-    pub fn resolve(self, at: usize, columns: usize, requires_comment: bool) -> Self {
-        if self != Self::Auto {
-            return self;
-        }
-        if requires_comment {
-            Self::Waiting
-        } else if at == 0 {
-            Self::Todo
-        } else if at + 1 == columns {
-            Self::Done
-        } else {
-            Self::Started
+    pub fn resolve(self, at: usize, requires_comment: bool) -> Self {
+        match self {
+            Self::Auto if requires_comment => Self::Waiting,
+            Self::Auto if at == 0 => Self::Todo,
+            Self::Auto | Self::Done => Self::Started,
+            chosen @ (Self::Backlog
+            | Self::Todo
+            | Self::Started
+            | Self::Waiting
+            | Self::Review
+            | Self::Stopped) => chosen,
         }
     }
 }

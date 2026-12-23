@@ -72,7 +72,6 @@ fn an_agent_ties_with_a_token_and_only_the_owner_changes_the_types() {
     let add = |name: &str, inverse: &str| Write::AddRelationType {
         name: name.to_owned(),
         inverse: inverse.to_owned(),
-        nests: false,
     };
     let reply = tracker.write(token.clone(), add("Led to", "Came from"));
     assert_eq!(refused(&reply).0, ErrorCode::Denied);
@@ -95,10 +94,10 @@ fn an_agent_ties_with_a_token_and_only_the_owner_changes_the_types() {
 }
 
 #[test]
-fn every_type_can_be_removed_with_its_ties() {
+fn a_type_is_removed_with_its_ties() {
     let mut tracker = two_issues();
     tracker.done(Auth::Owner, relate(1, "depends-on", 2));
-    for id in ["depends-on", "related-to", "subtask-of", "duplicate-of"] {
+    for id in ["depends-on", "related-to", "duplicate-of"] {
         tracker.done(Auth::Owner, Write::RemoveRelationType(id.to_owned()));
     }
     assert_eq!(ties(&mut tracker, 1), [""; 0]);

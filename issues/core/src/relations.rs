@@ -97,7 +97,6 @@ impl Writing<'_> {
         &mut self,
         name: &str,
         inverse: &str,
-        nests: bool,
     ) -> Result<String, CoreError> {
         self.writer.owner_only("adds a type of relation")?;
         let name = required("the name", name, NAME_MAX)?;
@@ -118,26 +117,49 @@ impl Writing<'_> {
         } else {
             slug(&inverse, taken.into_iter())
         };
-        if nests && inverse_id == id {
-            return Err(CoreError::Invalid(
-                "subtasks need a different name on each side".to_owned(),
-            ));
-        }
         let kind = RelationType {
             id: id.clone(),
             name,
             inverse_id,
             inverse,
-            nests,
+            nests: false,
         };
         self.tx.put_relation_type(&kind)?;
         Ok(format!("Added the relation `{id}`"))
     }
 
+    pub(crate) fn rename_relation_type(
+        &mut self,
+        id: &str,
+        name: &str,
+        inverse: &str,
+    ) -> Result<String, CoreError> {
+        self.writer.owner_only("renames a type of relation")?;
+        let mut kind = self.kind(id)?;
+        kind.name = required("the name", name, NAME_MAX)?;
+        kind.inverse = if kind.id == kind.inverse_id {
+            kind.name.clone()
+        } else {
+            required("the name of the other side", inverse, NAME_MAX)?
+        };
+        self.tx.put_relation_type(&kind)?;
+        Ok(format!("Renamed the relation `{id}`"))
+    }
+
+    fn kind(&self, id: &str) -> Result<RelationType, CoreError> {
+        self.tx
+            .relation_types()?
+            .into_iter()
+            .find(|kind| kind.id == id)
+            .ok_or_else(|| CoreError::Invalid(format!("there is no relation `{id}`")))
+    }
+
     pub(crate) fn remove_relation_type(&mut self, id: &str) -> Result<String, CoreError> {
         self.writer.owner_only("removes a type of relation")?;
-        if !self.tx.relation_types()?.iter().any(|kind| kind.id == id) {
-            return Err(CoreError::Invalid(format!("there is no relation `{id}`")));
+        if self.kind(id)?.nests {
+            return Err(CoreError::Invalid(format!(
+                "`{id}` is what makes subtasks: it can be renamed, not removed"
+            )));
         }
         self.tx.remove_relation_type(id)?;
         Ok(format!("Removed the relation `{id}`"))
@@ -196,9 +218,7 @@ pub(crate) fn seen_from(tx: &dyn Tx, key: IssueKey) -> Result<Vec<RelationView>,
                 mark: boards
                     .iter()
                     .find(|board| board.id == issue.board)
-                    .map_or_else(ColumnMark::default, |board| {
-                        crate::views::mark_of(board, &issue.column)
-                    }),
+                    .map_or_else(ColumnMark::default, |board| board.mark_of(&issue.column)),
                 column: issue.column,
             });
         }

@@ -9,6 +9,7 @@ mod cards;
 mod chrome;
 mod code_fields;
 mod column_editor;
+mod column_header;
 mod column_mark;
 mod column_rules;
 mod data;

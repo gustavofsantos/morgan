@@ -7,26 +7,36 @@ use morgan_ui::kit::component::checkbox::Checkbox;
 use morgan_ui::kit::component::input::InputState;
 use morgan_ui::kit::component::{ActiveTheme, StyledExt};
 use morgan_ui::kit::{
-    Context, EventEmitter, IntoElement, ParentElement, Render, Styled, Window, div,
+    AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Styled,
+    WeakEntity, Window, div,
 };
 use morgan_ui::layout::{code_input, field_row, muted, page, section};
+
+use crate::Workspace;
+use crate::relation_types::TypeEditor;
 
 pub(crate) struct Preferences {
     settings: Option<Settings>,
     clone_dir: Field<InputState>,
     workspace_dir: Field<InputState>,
     branch: Field<InputState>,
+    types: Entity<TypeEditor>,
 }
 
 impl EventEmitter<Write> for Preferences {}
 
 impl Preferences {
-    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(
+        workspace: WeakEntity<Workspace>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let page = Self {
             settings: None,
             clone_dir: line("Folder", window, cx),
             workspace_dir: line("Folder", window, cx),
             branch: line("mi/{workspace}", window, cx),
+            types: cx.new(|cx| TypeEditor::new(workspace, window, cx)),
         };
         for field in [&page.clone_dir, &page.workspace_dir, &page.branch] {
             field
@@ -118,7 +128,14 @@ impl Render for Preferences {
             cx,
         ))
         .child(fetch);
-        page("preferences", div().child(repositories).child(workspaces))
+        let types = section(
+            "Relation types",
+            "How one issue can be tied to another, read from either side.",
+            cx,
+        )
+        .child(self.types.clone());
+        let content = div().child(repositories).child(workspaces).child(types);
+        page("preferences", content)
     }
 }
 

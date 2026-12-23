@@ -21,8 +21,6 @@ pub(crate) struct IssuePage {
     pub(crate) description: Field<TextareaState>,
     pub(crate) comment: Field<TextareaState>,
     pub(crate) editing: bool,
-    /// Whether some type of relation makes subtasks.
-    pub(crate) can_nest: bool,
     /// The title of the subtask being added.
     pub(crate) part: NewSubtask,
     pub(crate) folded: Folded,
@@ -93,7 +91,6 @@ impl IssuePage {
             description,
             comment,
             editing: false,
-            can_nest: false,
             part: NewSubtask {
                 title: part,
                 open: false,
@@ -130,7 +127,6 @@ impl IssuePage {
             self.part.open = false;
         }
         self.issue = Some(issue);
-        self.can_nest = data.relation_types.iter().any(|kind| kind.nests);
         self.board.clone_from(&data.board);
         self.projects.clone_from(&data.projects);
         self.boards.clone_from(&data.boards);

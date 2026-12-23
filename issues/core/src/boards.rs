@@ -54,6 +54,7 @@ impl Writing<'_> {
             purpose: String::new(),
             create_when: String::new(),
             intake: "todo".to_owned(),
+            done: "done".to_owned(),
             columns: first_columns(),
         };
         apply(&mut board, changes)?;
@@ -124,13 +125,22 @@ fn apply(board: &mut Board, changes: &BoardPatch) -> Result<(), CoreError> {
         RULE_MAX,
     )?;
     if let Some(intake) = &changes.intake {
-        if board.column(intake).is_none() {
-            return Err(CoreError::NoColumn {
-                board: board.id.clone(),
-                column: intake.clone(),
-            });
-        }
+        existing_column(board, intake)?;
         board.intake.clone_from(intake);
+    }
+    if let Some(done) = &changes.done {
+        existing_column(board, done)?;
+        board.done.clone_from(done);
+    }
+    Ok(())
+}
+
+fn existing_column(board: &Board, id: &str) -> Result<(), CoreError> {
+    if board.column(id).is_none() {
+        return Err(CoreError::NoColumn {
+            board: board.id.clone(),
+            column: id.to_owned(),
+        });
     }
     Ok(())
 }

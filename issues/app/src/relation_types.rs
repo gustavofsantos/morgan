@@ -1,15 +1,14 @@
-//! The types of relation the owner keeps: add one, or remove one with its relations.
+//! The types of relation the owner keeps: add one, rename one, or remove one with its relations.
 
 use morgan_issues_model::{RelationType, Write};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
-use morgan_ui::kit::component::checkbox::Checkbox;
 use morgan_ui::kit::component::input::{Input, InputState};
-use morgan_ui::kit::component::{Sizable, StyledExt};
+use morgan_ui::kit::component::{ActiveTheme, IconName, Sizable, StyledExt};
 use morgan_ui::kit::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
     Subscription, WeakEntity, Window, div,
 };
-use morgan_ui::layout::muted;
+use morgan_ui::{icon, layout::muted};
 
 use crate::Workspace;
 use crate::dialogs::send;
@@ -18,8 +17,8 @@ pub(crate) struct TypeEditor {
     workspace: WeakEntity<Workspace>,
     name: Entity<InputState>,
     inverse: Entity<InputState>,
-    /// Whether the new type makes subtasks.
-    nests: bool,
+    /// The type whose names are in the fields, when one is being renamed.
+    renaming: Option<String>,
     _subscription: Option<Subscription>,
 }
 
@@ -39,7 +38,7 @@ impl TypeEditor {
             workspace,
             name,
             inverse,
-            nests: false,
+            renaming: None,
             _subscription: subscription,
         }
     }
@@ -53,12 +52,20 @@ impl TypeEditor {
         for input in [&self.name, &self.inverse] {
             input.update(cx, |input, cx| input.set_value("", window, cx));
         }
-        let write = Write::AddRelationType {
-            name,
-            inverse,
-            nests: std::mem::take(&mut self.nests),
+        let write = match self.renaming.take() {
+            Some(id) => Write::RenameRelationType { id, name, inverse },
+            None => Write::AddRelationType { name, inverse },
         };
         self.send(write, window, cx);
+    }
+
+    fn rename(&mut self, kind: &RelationType, window: &mut Window, cx: &mut Context<Self>) {
+        self.renaming = Some(kind.id.clone());
+        for (input, text) in [(&self.name, &kind.name), (&self.inverse, &kind.inverse)] {
+            let text = text.clone();
+            input.update(cx, |input, cx| input.set_value(text, window, cx));
+        }
+        cx.notify();
     }
 
     fn send(&self, write: Write, window: &mut Window, cx: &mut Context<Self>) {
@@ -72,15 +79,36 @@ impl TypeEditor {
         } else {
             format!("{} / {}", kind.name, kind.inverse)
         };
-        div().h_flex().justify_between().child(words).child(
+        let renamed = kind.clone();
+        let rename = Button::new(SharedString::from(format!("rename-type-{id}")))
+            .ghost()
+            .small()
+            .label("Rename")
+            .on_click(cx.listener(move |this, _, window, cx| this.rename(&renamed, window, cx)));
+        // The type that makes subtasks stays.
+        let kept = if kind.nests {
+            icon("lock-simple")
+                .small()
+                .text_color(cx.theme().muted_foreground)
+                .into_any_element()
+        } else {
             Button::new(SharedString::from(format!("remove-type-{id}")))
                 .ghost()
                 .small()
-                .label("Remove type and its relations")
+                .icon(IconName::Close)
+                .tooltip("Remove this type and its relations")
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.send(Write::RemoveRelationType(id.clone()), window, cx);
-                })),
-        )
+                }))
+                .into_any_element()
+        };
+        div()
+            .h_flex()
+            .gap_1()
+            .items_center()
+            .child(div().flex_1().min_w_0().truncate().child(words))
+            .child(rename)
+            .child(div().w_8().h_flex().justify_center().child(kept))
     }
 }
 
@@ -91,26 +119,22 @@ impl Render for TypeEditor {
             .upgrade()
             .map_or_else(Vec::new, |owner| owner.read(cx).data.relation_types.clone());
         let rows: Vec<_> = kinds.iter().map(|kind| Self::row(kind, cx)).collect();
+        let (heading, button) = if self.renaming.is_some() {
+            ("Rename type", "Save names")
+        } else {
+            ("New type", "Add type")
+        };
         div()
             .v_flex()
             .gap_2()
             .children(rows)
-            .child(muted("New type", cx))
+            .child(muted(heading, cx))
             .child(Input::new(&self.name))
             .child(Input::new(&self.inverse))
             .child(
-                Checkbox::new("type-nests")
-                    .label("The first side is a subtask of the other")
-                    .checked(self.nests)
-                    .on_click(cx.listener(|this, checked: &bool, _, cx| {
-                        this.nests = *checked;
-                        cx.notify();
-                    })),
-            )
-            .child(
                 div().h_flex().justify_end().child(
                     Button::new("add-type")
-                        .label("Add type")
+                        .label(button)
                         .on_click(cx.listener(|this, _, window, cx| this.add(window, cx))),
                 ),
             )

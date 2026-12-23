@@ -67,26 +67,14 @@ fn summary(issue_count: usize, board: Board) -> BoardSummary {
         purpose: board.purpose,
         create_when: board.create_when,
         new_issues_start_in: board.intake,
+        done_column: board.done,
     }
-}
-
-/// The sign of a board's column.
-pub(crate) fn mark_of(board: &Board, column: &str) -> ColumnMark {
-    let count = board.columns.len();
-    let found = board
-        .columns
-        .iter()
-        .enumerate()
-        .find(|(_, c)| c.id == column);
-    found.map_or_else(ColumnMark::default, |(at, c)| {
-        c.mark.resolve(at, count, c.requires_comment)
-    })
 }
 
 fn card(issue: Issue, boards: &[Board], leases: &Leases) -> Card {
     let board = boards.iter().find(|board| board.id == issue.board);
     Card {
-        mark: board.map_or_else(ColumnMark::default, |b| mark_of(b, &issue.column)),
+        mark: board.map_or_else(ColumnMark::default, |b| b.mark_of(&issue.column)),
         held_by: leases.holder(issue.key).map(str::to_owned),
         key: issue.key,
         title: issue.title,
@@ -102,13 +90,11 @@ fn board_view(tx: &dyn Tx, id: &str, leases: &Leases) -> Result<BoardView, CoreE
     let mut issues = tx.issues()?;
     issues.retain(|issue| issue.board == board.id);
     issues.sort_by_key(|issue| (issue.priority, issue.moved_at, issue.key));
-    let count = board.columns.len();
     let here = std::slice::from_ref(&board);
     let columns = board
         .columns
         .iter()
-        .enumerate()
-        .map(|(at, column)| ColumnView {
+        .map(|column| ColumnView {
             cards: issues
                 .iter()
                 .filter(|issue| issue.column == column.id)
@@ -121,7 +107,7 @@ fn board_view(tx: &dyn Tx, id: &str, leases: &Leases) -> Result<BoardView, CoreE
             leave_when: column.leave_when.clone(),
             requires_comment: column.requires_comment,
             agents_can_move_here: column.agents_can_move_here,
-            mark: column.mark.resolve(at, count, column.requires_comment),
+            mark: board.mark_of(&column.id),
             chosen_mark: column.mark,
         })
         .collect();
@@ -131,6 +117,7 @@ fn board_view(tx: &dyn Tx, id: &str, leases: &Leases) -> Result<BoardView, CoreE
         purpose: board.purpose,
         create_when: board.create_when,
         new_issues_start_in: board.intake,
+        done_column: board.done,
         columns,
     })
 }

@@ -32,6 +32,17 @@ CREATE TABLE workspaces (name TEXT PRIMARY KEY, data TEXT NOT NULL);
     "
 UPDATE relation_types SET data = json_set(data, '$.nests', json('true')) WHERE id = 'subtask-of';
 ",
+    // Every board has a done column, the one already drawn so or else the last. The type that
+    // makes subtasks is always there.
+    r#"
+UPDATE boards SET data = json_set(data, '$.done', COALESCE(
+  (SELECT json_extract(value, '$.id') FROM json_each(boards.data, '$.columns')
+    WHERE json_extract(value, '$.mark') = 'done' LIMIT 1),
+  json_extract(data, '$.columns[#-1].id')));
+INSERT OR REPLACE INTO relation_types (id, data)
+  SELECT 'subtask-of', '{"id":"subtask-of","name":"Subtask of","inverse_id":"has-subtask","inverse":"Has subtask","nests":true}'
+  WHERE NOT EXISTS (SELECT 1 FROM relation_types WHERE json_extract(data, '$.nests'));
+"#,
 ];
 
 /// Brings the database to the newest version and says whether it was empty until now. A database from

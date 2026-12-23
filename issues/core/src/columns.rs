@@ -77,6 +77,11 @@ impl Writing<'_> {
         if board.columns.len() == 1 {
             return Err(CoreError::Invalid("a board keeps one column".to_owned()));
         }
+        if board.done == column {
+            return Err(CoreError::Invalid(format!(
+                "`{column}` is where issues are finished: it can be renamed, not removed"
+            )));
+        }
         let removed = board.columns.remove(at);
         self.rehome(&board, &removed, move_to)?;
         if board.intake == column

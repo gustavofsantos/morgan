@@ -73,7 +73,8 @@ impl Workspace {
         let issue_page = cx.new(|cx| IssuePage::new(window, cx));
         let settings_page = cx.new(|cx| SettingsPage::new(window, cx));
         let project_page = cx.new(|cx| ProjectPage::new(window, cx));
-        let preferences = cx.new(|cx| Preferences::new(window, cx));
+        let owner = cx.weak_entity();
+        let preferences = cx.new(|cx| Preferences::new(owner, window, cx));
         let pages = Pages {
             preferences: &preferences,
             project: &project_page,

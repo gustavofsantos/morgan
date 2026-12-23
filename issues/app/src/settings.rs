@@ -157,6 +157,7 @@ impl SettingsPage {
             purpose: self.purpose.edited(cx),
             create_when: self.create_when.edited(cx),
             intake: None,
+            done: None,
         };
         if patch != BoardPatch::default() {
             cx.emit(Write::EditBoard { board, patch });

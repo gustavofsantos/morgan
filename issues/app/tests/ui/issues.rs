@@ -168,6 +168,7 @@ fn issues_are_tied_followed_and_untied_with_types_of_ones_own(cx: &mut TestAppCo
     app.click("add-relation");
     app.click("edit-types");
     app.click("remove-type-duplicate-of");
+    assert!(!app.shows("remove-type-subtask-of"), "it cannot be removed");
     assert!(!app.shows("tie-duplicate-of"));
     app.click("tie-has-subtask");
     app.click("found-MOR-2");

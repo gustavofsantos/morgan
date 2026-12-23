@@ -34,7 +34,7 @@ impl Render for IssuePage {
                     .child(Input::new(self.title.input()).large().appearance(false)),
             )
             .child(self.render_description(&issue, cx))
-            .children(self.render_subtasks(&issue, cx))
+            .child(self.render_subtasks(&issue, cx))
             .child(render_relations(&issue, self.folded.relations, cx))
             .children(issue_workspaces(self, &issue, cx))
             .child(render_activity(self, &issue, cx));

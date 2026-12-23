@@ -50,6 +50,7 @@ pub struct BoardSummary {
     pub purpose: String,
     pub create_when: String,
     pub new_issues_start_in: String,
+    pub done_column: String,
     pub issue_count: usize,
 }
 
@@ -69,6 +70,7 @@ pub struct BoardView {
     pub purpose: String,
     pub create_when: String,
     pub new_issues_start_in: String,
+    pub done_column: String,
     /// In the order work flows.
     pub columns: Vec<ColumnView>,
 }

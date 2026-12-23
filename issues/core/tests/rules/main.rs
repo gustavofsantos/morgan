@@ -7,6 +7,7 @@
 
 mod boards;
 mod code;
+mod fixed;
 mod issues;
 mod projects;
 mod relations;

@@ -9,14 +9,14 @@ use morgan_ui::{Tone, icon, tone_color};
 
 use crate::settings::SettingsPage;
 
-const MARKS: [ColumnMark; 8] = [
+/// Finished is not here: the board's done column has it, and no other.
+const MARKS: [ColumnMark; 7] = [
     ColumnMark::Auto,
     ColumnMark::Backlog,
     ColumnMark::Todo,
     ColumnMark::Started,
     ColumnMark::Waiting,
     ColumnMark::Review,
-    ColumnMark::Done,
     ColumnMark::Stopped,
 ];
 

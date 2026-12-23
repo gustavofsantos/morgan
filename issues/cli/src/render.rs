@@ -62,6 +62,7 @@ fn board_summary(board: &BoardSummary) -> Vec<String> {
     lines.extend(field("purpose", &board.purpose));
     lines.extend(field("create_when", &board.create_when));
     lines.extend(field("new_issues_start_in", &board.new_issues_start_in));
+    lines.extend(field("done_column", &board.done_column));
     lines
 }
 
@@ -70,6 +71,7 @@ fn board_view(board: &BoardView) -> Vec<String> {
     lines.extend(field("purpose", &board.purpose));
     lines.extend(field("create_when", &board.create_when));
     lines.extend(field("new_issues_start_in", &board.new_issues_start_in));
+    lines.extend(field("done_column", &board.done_column));
     for column in &board.columns {
         lines.push(String::new());
         lines.extend(column_view(column));

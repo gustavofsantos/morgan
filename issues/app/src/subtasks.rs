@@ -14,16 +14,8 @@ use crate::issue::{Folded, IssuePage};
 use crate::relations_section::row;
 
 impl IssuePage {
-    /// Nothing when the issue has no parts and no type of relation could make one.
-    pub(crate) fn render_subtasks(
-        &self,
-        issue: &IssueView,
-        cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
+    pub(crate) fn render_subtasks(&self, issue: &IssueView, cx: &mut Context<Self>) -> AnyElement {
         let parts: Vec<&RelationView> = issue.relations.iter().filter(|tie| tie.child).collect();
-        if parts.is_empty() && !self.can_nest {
-            return None;
-        }
         let done = parts.iter().filter(|part| part.mark == ColumnMark::Done);
         let title = format!("Subtasks · {}/{} done", done.count(), parts.len());
         let folded = self.folded.subtasks && !parts.is_empty();
@@ -32,16 +24,14 @@ impl IssuePage {
             (!parts.is_empty()).then(|| fold_title("fold-subtasks", title, folded, flip, cx));
         let shown = parts.iter().filter(|_| !folded);
         let rows: Vec<_> = shown.map(|part| row(issue, part, cx)).collect();
-        let add = (self.can_nest && !folded).then(|| self.render_new_subtask(cx));
-        Some(
-            div()
-                .v_flex()
-                .gap_1()
-                .children(title)
-                .children(rows)
-                .children(add)
-                .into_any_element(),
-        )
+        let add = (!folded).then(|| self.render_new_subtask(cx));
+        div()
+            .v_flex()
+            .gap_1()
+            .children(title)
+            .children(rows)
+            .children(add)
+            .into_any_element()
     }
 
     fn render_new_subtask(&self, cx: &mut Context<Self>) -> AnyElement {

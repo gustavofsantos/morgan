@@ -71,11 +71,12 @@ impl Core {
                 relation,
                 other,
             } => writing.unrelate(issue, &relation, other, &self.leases)?,
-            Write::AddRelationType {
-                name,
-                inverse,
-                nests,
-            } => writing.add_relation_type(&name, &inverse, nests)?,
+            Write::AddRelationType { name, inverse } => {
+                writing.add_relation_type(&name, &inverse)?
+            }
+            Write::RenameRelationType { id, name, inverse } => {
+                writing.rename_relation_type(&id, &name, &inverse)?
+            }
             Write::RemoveRelationType(id) => writing.remove_relation_type(&id)?,
             Write::CreateProject { name, color } => writing.create_project(&name, color)?,
             Write::EditProject {

@@ -14,6 +14,8 @@ pub struct Board {
     pub create_when: String,
     /// The column new issues start in, by id.
     pub intake: String,
+    /// The column that means the work is finished, by id. It can be renamed and moved, not removed.
+    pub done: String,
     /// In the order work flows.
     pub columns: Vec<Column>,
 }
@@ -22,6 +24,17 @@ impl Board {
     #[must_use]
     pub fn column(&self, id: &str) -> Option<&Column> {
         self.columns.iter().find(|column| column.id == id)
+    }
+
+    /// The sign of a column: finished for the done column, and for no other.
+    #[must_use]
+    pub fn mark_of(&self, id: &str) -> ColumnMark {
+        let at = self.columns.iter().position(|column| column.id == id);
+        match self.column(id).zip(at) {
+            None => ColumnMark::default(),
+            Some(_) if id == self.done => ColumnMark::Done,
+            Some((column, at)) => column.mark.resolve(at, column.requires_comment),
+        }
     }
 }
 
