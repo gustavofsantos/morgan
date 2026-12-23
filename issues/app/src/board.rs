@@ -7,10 +7,9 @@ use morgan_ui::kit::{
     Context, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, TestSupportExt, div,
 };
-use morgan_ui::layout::muted;
 
 use crate::cards::{DraggedCard, board_card, preview};
-use crate::column_mark::mark_icon;
+use crate::column_fold::{column_title, folded_column};
 use crate::column_rules::column_rules;
 use crate::{Workspace, dialogs};
 
@@ -25,8 +24,11 @@ impl Workspace {
         let columns: Vec<_> = columns
             .iter()
             .map(|column| {
+                if self.collapsed.contains(&column.id) {
+                    return folded_column(column, cx).into_any_element();
+                }
                 let starts_here = intake.as_ref() == Some(&column.id);
-                render_column(column, starts_here, cx)
+                render_column(column, starts_here, cx).into_any_element()
             })
             .collect();
         div()
@@ -53,9 +55,7 @@ fn render_column(
         .items_center()
         .gap_2()
         .py_1()
-        .child(mark_icon(column.mark))
-        .child(div().font_semibold().child(column.name.clone()))
-        .child(muted(column.cards.len().to_string(), cx))
+        .child(column_title(column, cx))
         .child(column_rules(column, cx));
     let cards: Vec<_> = column
         .cards

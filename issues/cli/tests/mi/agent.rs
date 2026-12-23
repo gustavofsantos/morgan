@@ -20,7 +20,7 @@ fn an_agent_creates_comments_and_moves_an_issue() {
         "--priority",
         "high",
     ]);
-    assert_eq!(created, "✓ MOR-1 is in tasks > todo\n");
+    assert_eq!(created, "✓ MOR-1 is in tasks > backlog\n");
     let said = mi.ok(&["issue", "comment", "MOR-1", "Found it.", "--token", &token]);
     assert_eq!(said, "✓ Comment c1 added by arrow-fixer\n");
     let done = mi.refused(&["issue", "move", "MOR-1", "done", "--token", &token]);
@@ -50,7 +50,7 @@ fn an_agent_creates_comments_and_moves_an_issue() {
         "held_by: arrow-fixer",
         "They point **nowhere**.",
         "- c2 arrow-fixer: Which one?",
-        "- arrow-fixer: moved from Todo to Needs me",
+        "- arrow-fixer: moved from Backlog to Needs me",
     ] {
         assert!(shown.contains(part), "{part} not in {shown}");
     }
@@ -105,7 +105,10 @@ fn an_agent_ties_two_issues_with_the_words_listed() {
         &token,
     ]);
     let shown = mi.ok(&["issue", "show", "MOR-1"]);
-    assert!(shown.contains("- blocks MOR-2 (todo): Second"), "{shown}");
+    assert!(
+        shown.contains("- blocks MOR-2 (backlog): Second"),
+        "{shown}"
+    );
     mi.ok(&[
         "issue", "unrelate", "MOR-1", "blocks", "MOR-2", "--token", &token,
     ]);

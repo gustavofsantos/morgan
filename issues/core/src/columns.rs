@@ -74,21 +74,13 @@ impl Writing<'_> {
         self.writer.owner_only("changes columns")?;
         let mut board = find(self.tx.as_ref(), board)?;
         let at = position(&board, column)?;
-        if board.columns.len() == 1 {
-            return Err(CoreError::Invalid("a board keeps one column".to_owned()));
-        }
-        if board.done == column {
+        if board.done == column || board.intake == column {
             return Err(CoreError::Invalid(format!(
-                "`{column}` is where issues are finished: it can be renamed, not removed"
+                "`{column}` is the backlog or the done column: it can be renamed, not removed"
             )));
         }
         let removed = board.columns.remove(at);
         self.rehome(&board, &removed, move_to)?;
-        if board.intake == column
-            && let Some(first) = board.columns.first()
-        {
-            board.intake.clone_from(&first.id);
-        }
         self.tx.put_board(&board)?;
         Ok(format!("Removed column {column}"))
     }

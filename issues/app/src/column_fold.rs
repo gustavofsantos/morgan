@@ -1,0 +1,71 @@
+//! A column's title, which folds it into a strip, and the strip, which opens it again.
+
+use morgan_issues_model::ColumnView;
+use morgan_ui::kit::component::button::{Button, ButtonVariants};
+use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
+use morgan_ui::kit::{Context, ParentElement, SharedString, Styled, div};
+use morgan_ui::layout::muted;
+
+use crate::Workspace;
+use crate::column_mark::mark_icon;
+
+impl Workspace {
+    /// Folds an open column or a group of the list, and opens a folded one.
+    pub(crate) fn flip_fold(&mut self, column: &str, cx: &mut Context<Self>) {
+        if !self.collapsed.remove(column) {
+            self.collapsed.insert(column.to_owned());
+        }
+        cx.notify();
+    }
+}
+
+pub(crate) fn column_title(column: &ColumnView, cx: &mut Context<Workspace>) -> Button {
+    let id = column.id.clone();
+    let title = div()
+        .h_flex()
+        .gap_2()
+        .items_center()
+        .child(mark_icon(column.mark))
+        .child(div().font_semibold().child(column.name.clone()))
+        .child(muted(column.cards.len().to_string(), cx));
+    Button::new(SharedString::from(format!("fold-column-{id}")))
+        .ghost()
+        .small()
+        .accessibility_label(format!("Collapse {}", column.name))
+        .child(title)
+        .on_click(cx.listener(move |this, _, _, cx| this.flip_fold(&id, cx)))
+}
+
+/// The name reads downwards, a letter to a line: text cannot be turned on its side.
+pub(crate) fn folded_column(column: &ColumnView, cx: &mut Context<Workspace>) -> Button {
+    let id = column.id.clone();
+    let letters = column
+        .name
+        .chars()
+        .map(|letter| div().h_4().child(letter.to_string()));
+    let strip = div()
+        .v_flex()
+        .h_full()
+        .items_center()
+        .gap_2()
+        .py_2()
+        .child(muted(column.cards.len().to_string(), cx))
+        .child(mark_icon(column.mark))
+        .child(
+            div()
+                .v_flex()
+                .items_center()
+                .font_semibold()
+                .children(letters),
+        );
+    Button::new(SharedString::from(format!("open-column-{id}")))
+        .ghost()
+        .w_10()
+        .h_full()
+        .flex_none()
+        .rounded(cx.theme().radius_lg)
+        .bg(cx.theme().muted)
+        .accessibility_label(format!("Expand {}", column.name))
+        .child(strip)
+        .on_click(cx.listener(move |this, _, _, cx| this.flip_fold(&id, cx)))
+}

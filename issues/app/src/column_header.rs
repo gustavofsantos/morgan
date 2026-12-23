@@ -14,32 +14,11 @@ pub(crate) fn column_header(
 ) -> impl IntoElement + use<> {
     let at = board.columns.iter().position(|c| c.id == column.id);
     let at = at.unwrap_or(0);
-    let starts = board.new_issues_start_in == column.id;
-    let (id, intake) = (board.id.clone(), column.id.clone());
-    let start = Button::new("start-here")
-        .small()
-        .disabled(starts)
-        .label(if starts {
-            "New issues start here"
-        } else {
-            "Start new issues here"
-        })
-        .on_click(cx.listener(move |_, _, _, cx| {
-            let patch = BoardPatch {
-                intake: Some(intake.clone()),
-                ..BoardPatch::default()
-            };
-            cx.emit(Write::EditBoard {
-                board: id.clone(),
-                patch,
-            });
-        }));
     div()
         .h_flex()
         .items_center()
         .gap_2()
         .child(div().flex_1().font_semibold().child(column.name.clone()))
-        .child(start)
         .child(finish(column, board, cx))
         .child(shift(
             "move-left",
@@ -61,7 +40,7 @@ fn finish(column: &ColumnView, board: &BoardView, cx: &mut Context<SettingsPage>
     let (id, chosen) = (board.id.clone(), column.id.clone());
     Button::new("done-here")
         .small()
-        .disabled(done)
+        .disabled(done || board.new_issues_start_in == column.id)
         .label(if done {
             "Issues are done here"
         } else {

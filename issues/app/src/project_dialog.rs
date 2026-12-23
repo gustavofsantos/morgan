@@ -2,13 +2,15 @@
 
 use morgan_issues_model::{ProjectColor, Write};
 use morgan_ui::kit::component::StyledExt;
-use morgan_ui::kit::component::input::{Input, InputState};
+use morgan_ui::kit::component::input::InputState;
 use morgan_ui::kit::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, WeakEntity, Window,
     div,
 };
+use morgan_ui::layout::{muted, title_input};
 
 use crate::Workspace;
+use crate::dialog_footer::footer;
 use crate::dialogs::{create_button, open_form, send, submit};
 use crate::project_mark::color_buttons;
 
@@ -26,7 +28,7 @@ pub(crate) fn new_project(window: &mut Window, cx: &mut Context<Workspace>) {
         name: name.clone(),
         color: ProjectColor::default(),
     });
-    open_form("New project", form, &name, window, cx);
+    open_form(None, form, &name, window, cx);
 }
 
 impl NewProjectForm {
@@ -51,17 +53,13 @@ impl Render for NewProjectForm {
                 cx.notify();
             });
         });
-        div().v_flex().gap_3().child(Input::new(&self.name)).child(
-            div()
-                .h_flex()
-                .justify_between()
-                .child(colors)
-                .child(create_button(
-                    "create-project",
-                    "Create project",
-                    cx,
-                    Self::create,
-                )),
-        )
+        let create = create_button("create-project", "Create project", cx, Self::create);
+        div()
+            .v_flex()
+            .gap_3()
+            .child(div().pr_6().child(title_input(&self.name)))
+            .child(colors)
+            .child(muted("You add repositories in its settings.", cx))
+            .child(footer(create, cx))
     }
 }

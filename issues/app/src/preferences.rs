@@ -178,6 +178,7 @@ fn kept_as(kept: &'static Kept, chosen: bool, cx: &mut Context<Preferences>) -> 
     Button::new(kept.id)
         .outline()
         .flex_1()
+        .min_w_0()
         .h_auto()
         .p_3()
         .border_2()

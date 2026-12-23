@@ -26,9 +26,12 @@ fn remove(column: &str, move_to: Option<&str>) -> Write {
 }
 
 #[test]
-fn a_new_board_has_four_columns() {
+fn a_new_board_has_a_backlog_a_done_column_and_three_between() {
     let mut tracker = Tracker::new();
-    assert_eq!(columns(&mut tracker), ["todo", "doing", "needs-me", "done"]);
+    assert_eq!(
+        columns(&mut tracker),
+        ["backlog", "todo", "doing", "needs-me", "done"]
+    );
     tracker.board("Tasks");
     let reply = tracker.0.run(Command::Read(Read::Boards));
     let Reply::Boards(boards) = reply else {
@@ -91,7 +94,7 @@ fn a_column_gets_rules_and_a_place() {
     tracker.done(Auth::Owner, add);
     assert_eq!(
         columns(&mut tracker),
-        ["todo", "doing", "review", "needs-me", "done"]
+        ["backlog", "todo", "review", "doing", "needs-me", "done"]
     );
     let review = show(&mut tracker).columns.remove(2);
     assert!(review.requires_comment);
@@ -116,6 +119,7 @@ fn a_column_gets_rules_and_a_place() {
 fn removing_a_column_with_issues_asks_where_they_go() {
     let mut tracker = Tracker::new();
     let key = tracker.file(Auth::Owner, "One");
+    tracker.done(Auth::Owner, moving(key, "todo", None));
     let reply = tracker.write(Auth::Owner, remove("todo", None));
     assert!(refused(&reply).1.contains("--move-to"));
     let reply = tracker.write(Auth::Owner, remove("todo", Some("todo")));
@@ -123,13 +127,6 @@ fn removing_a_column_with_issues_asks_where_they_go() {
 
     tracker.done(Auth::Owner, remove("todo", Some("doing")));
     assert_eq!(tracker.show(key).column, "doing");
-    assert_eq!(show(&mut tracker).new_issues_start_in, "doing");
-
-    tracker.done(Auth::Owner, moving(key, "done", None));
-    tracker.done(Auth::Owner, remove("doing", None));
-    tracker.done(Auth::Owner, remove("needs-me", None));
-    let reply = tracker.write(Auth::Owner, remove("done", None));
-    assert_eq!(refused(&reply).0, ErrorCode::Invalid);
 }
 
 #[test]
@@ -140,17 +137,17 @@ fn a_board_keeps_at_most_twelve_columns_and_a_real_intake() {
         name: "More".into(),
         patch: ColumnPatch::default(),
     };
-    for _ in 0..8 {
+    for _ in 0..7 {
         tracker.done(Auth::Owner, add());
     }
     let reply = tracker.write(Auth::Owner, add());
     assert_eq!(refused(&reply).0, ErrorCode::Invalid);
 
-    let edit = |intake: &str| Write::EditBoard {
+    let edit = |done: &str| Write::EditBoard {
         board: "tasks".into(),
         patch: BoardPatch {
             name: Some("Ship".into()),
-            intake: Some(intake.into()),
+            done: Some(done.into()),
             ..BoardPatch::default()
         },
     };
@@ -195,6 +192,6 @@ fn a_removed_board_sends_its_issues_to_another() {
     let view = tracker.show(key);
     assert_eq!(
         (view.board.as_str(), view.column.as_str()),
-        ("later", "todo")
+        ("later", "backlog")
     );
 }

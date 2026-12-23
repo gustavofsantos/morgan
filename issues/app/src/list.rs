@@ -50,10 +50,7 @@ impl Workspace {
                 .child(div().font_semibold().child(column.name.clone()))
                 .child(muted(column.cards.len().to_string(), cx))
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    if !this.collapsed.remove(&id) {
-                        this.collapsed.insert(id.clone());
-                    }
-                    cx.notify();
+                    this.flip_fold(&id, cx);
                 })),
         );
         let cards = column.cards.iter().filter(|_| !folded);

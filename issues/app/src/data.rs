@@ -54,13 +54,16 @@ pub(crate) fn fetch(
         .or_else(|| boards.first())
         .map(|board| board.id.clone());
     let (mut relation_types, mut everything) = (Vec::new(), Vec::new());
-    if issue.is_some() {
-        if let Reply::RelationTypes(kinds) = ask(Read::RelationTypes)? {
-            relation_types = kinds;
-        }
-        if let Reply::Issues(cards) = ask(Read::Search(String::new()))? {
-            everything = cards;
-        }
+    // Listed on an issue's page and in the app's settings.
+    if (issue.is_some() || screen == Screen::Preferences)
+        && let Reply::RelationTypes(kinds) = ask(Read::RelationTypes)?
+    {
+        relation_types = kinds;
+    }
+    if issue.is_some()
+        && let Reply::Issues(cards) = ask(Read::Search(String::new()))?
+    {
+        everything = cards;
     }
     let mut board = None;
     if let Some(id) = id

@@ -41,7 +41,7 @@ pub(crate) fn search(workspace: &Workspace, window: &mut Window, cx: &mut Contex
         found: None,
         _subscription: cx.subscribe_in(&input, window, SearchForm::typed),
     });
-    open_form("Search", form, &input, window, cx);
+    open_form(Some("Search"), form, &input, window, cx);
 }
 
 impl SearchForm {

@@ -43,6 +43,23 @@ INSERT OR REPLACE INTO relation_types (id, data)
   SELECT 'subtask-of', '{"id":"subtask-of","name":"Subtask of","inverse_id":"has-subtask","inverse":"Has subtask","nests":true}'
   WHERE NOT EXISTS (SELECT 1 FROM relation_types WHERE json_extract(data, '$.nests'));
 "#,
+    // Every board has a backlog, where new issues start: the column already so named or drawn,
+    // else a new one before the others. No issue moves.
+    "
+UPDATE boards SET data = json_set(data, '$.columns', json((
+  SELECT json_group_array(json(value)) FROM (
+    SELECT json_object('id', 'backlog', 'name', 'Backlog', 'purpose', '', 'enter_when', '',
+      'leave_when', '', 'requires_comment', json('false'), 'agents_can_move_here', json('true'),
+      'mark', 'auto') AS value, -1 AS place
+    UNION ALL SELECT value, key FROM json_each(boards.data, '$.columns')
+    ORDER BY place))))
+  WHERE NOT EXISTS (SELECT 1 FROM json_each(boards.data, '$.columns')
+    WHERE json_extract(value, '$.id') = 'backlog' OR json_extract(value, '$.mark') = 'backlog');
+UPDATE boards SET data = json_set(data, '$.intake',
+  (SELECT json_extract(value, '$.id') FROM json_each(boards.data, '$.columns')
+    WHERE json_extract(value, '$.id') = 'backlog' OR json_extract(value, '$.mark') = 'backlog'
+    LIMIT 1));
+",
 ];
 
 /// Brings the database to the newest version and says whether it was empty until now. A database from

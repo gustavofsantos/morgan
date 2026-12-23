@@ -62,7 +62,7 @@ pub(crate) fn ask(question: Question, window: &mut Window, cx: &mut Context<Proj
         text: text.clone(),
         question,
     });
-    open_form(question.title, form, &text, window, cx);
+    open_form(Some(question.title), form, &text, window, cx);
 }
 
 impl Asking {

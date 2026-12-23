@@ -4,7 +4,7 @@ use morgan_issues_model::{BoardView, ColumnPatch, ColumnView, Write};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::checkbox::Checkbox;
 use morgan_ui::kit::component::input::Input;
-use morgan_ui::kit::component::{ActiveTheme, Disableable, Sizable, StyledExt};
+use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
 use morgan_ui::kit::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, div};
 use morgan_ui::{
     icon,
@@ -86,18 +86,16 @@ impl SettingsPage {
             .items_center()
             .gap_2()
             .pt_2();
-        if board.done_column == column.id {
+        if fixed_role(column, board).is_some() {
             return row;
         }
         let id = (board.id.clone(), column.id.clone());
         let count = column.cards.len();
         if self.removing != Some(Removing::Column) {
-            let kept = board.columns.len() == 1 || board.done_column == column.id;
             return row.child(
                 Button::new("remove-column")
                     .ghost()
                     .small()
-                    .disabled(kept)
                     .text_color(cx.theme().danger)
                     .label(if count == 0 {
                         "Remove column"
@@ -142,11 +140,8 @@ fn icon_choice(
     cx: &mut Context<SettingsPage>,
 ) -> AnyElement {
     let row = div().h_flex().gap_2().items_center();
-    if board.done_column == column.id {
-        let words = muted(
-            "This column marks issues as done. You can rename it, not remove it.",
-            cx,
-        );
+    if let Some(role) = fixed_role(column, board) {
+        let words = muted(role, cx);
         let lock = icon("lock-simple")
             .small()
             .text_color(cx.theme().muted_foreground);
@@ -158,6 +153,17 @@ fn icon_choice(
     }
     row.child(mark_picker(column.mark, column.chosen_mark, cx))
         .into_any_element()
+}
+
+/// What a column that is never removed says about itself.
+fn fixed_role(column: &ColumnView, board: &BoardView) -> Option<&'static str> {
+    if board.done_column == column.id {
+        Some("This column marks issues as done. You can rename it, not remove it.")
+    } else if board.new_issues_start_in == column.id {
+        Some("This column is the backlog: new issues start here. You can rename it, not remove it.")
+    } else {
+        None
+    }
 }
 
 fn removal((board, column): &(String, String), move_to: Option<String>) -> Write {

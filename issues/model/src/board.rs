@@ -12,7 +12,7 @@ pub struct Board {
     pub purpose: String,
     /// When an agent should file an issue here.
     pub create_when: String,
-    /// The column new issues start in, by id.
+    /// The backlog: the column new issues start in, by id. Like the done one, it is never removed.
     pub intake: String,
     /// The column that means the work is finished, by id. It can be renamed and moved, not removed.
     pub done: String,
@@ -26,13 +26,21 @@ impl Board {
         self.columns.iter().find(|column| column.id == id)
     }
 
-    /// The sign of a column: finished for the done column, and for no other.
+    /// The sign of a column. The backlog and the done column have their own; the others are told
+    /// from their place between the two, unless chosen.
     #[must_use]
     pub fn mark_of(&self, id: &str) -> ColumnMark {
-        let at = self.columns.iter().position(|column| column.id == id);
+        let mut between = self
+            .columns
+            .iter()
+            .filter(|column| column.id != self.intake && column.id != self.done);
+        let at = between.position(|column| column.id == id);
+        if id == self.intake {
+            return ColumnMark::Backlog;
+        }
         match self.column(id).zip(at) {
+            _ if id == self.done => ColumnMark::Done,
             None => ColumnMark::default(),
-            Some(_) if id == self.done => ColumnMark::Done,
             Some((column, at)) => column.mark.resolve(at, column.requires_comment),
         }
     }

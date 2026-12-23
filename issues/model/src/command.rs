@@ -177,7 +177,6 @@ pub struct BoardPatch {
     pub name: Option<String>,
     pub purpose: Option<String>,
     pub create_when: Option<String>,
-    pub intake: Option<String>,
     /// Another column to mean finished.
     pub done: Option<String>,
 }

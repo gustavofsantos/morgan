@@ -26,7 +26,7 @@ fn a_reply_given_before_the_wait_is_found_after_the_question() {
     mi.owner_says(1, "Yes");
     let reply = mi.ok(&["issue", "wait", "MOR-1", "--after", "c1"]);
     assert!(
-        reply.contains("✓ You have a reply\ncomment: c2\ntext: Yes\ncolumn: todo\n"),
+        reply.contains("✓ You have a reply\ncomment: c2\ntext: Yes\ncolumn: backlog\n"),
         "{reply}"
     );
     let json = mi

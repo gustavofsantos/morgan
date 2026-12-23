@@ -33,7 +33,7 @@ fn the_default_board_is_removed_and_another_made(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn columns_are_added_moved_ruled_and_removed(cx: &mut TestAppContext) {
     let memory = tracker();
-    memory.file("In todo");
+    memory.file("In the backlog");
     let mut app = App::open(&memory, cx);
     app.more(3);
 
@@ -41,19 +41,20 @@ fn columns_are_added_moved_ruled_and_removed(cx: &mut TestAppContext) {
     app.click("lane-new-column");
     app.click("move-left");
     app.click("needs-comment");
-    app.click("start-here");
     let board = memory.board("tasks");
     let ids: Vec<_> = board.columns.iter().map(|c| c.id.as_str()).collect();
-    assert_eq!(ids, ["todo", "doing", "needs-me", "new-column", "done"]);
-    assert!(board.columns[3].requires_comment);
-    assert_eq!(board.new_issues_start_in, "new-column");
+    assert_eq!(
+        ids,
+        ["backlog", "todo", "doing", "needs-me", "new-column", "done"]
+    );
+    assert!(board.columns[4].requires_comment);
+    assert_eq!(board.new_issues_start_in, "backlog");
     app.click("remove-column");
-    assert_eq!(memory.board("tasks").columns.len(), 4);
+    assert_eq!(memory.board("tasks").columns.len(), 5);
 
     app.click("lane-todo");
     app.click("remove-column");
-    app.click("into-doing");
-    assert_eq!(memory.issue(1).column, "doing");
+    assert_eq!(memory.issue(1).column, "backlog");
 }
 
 #[gpui_kit::test]

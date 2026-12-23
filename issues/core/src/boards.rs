@@ -25,6 +25,7 @@ fn first_columns() -> Vec<Column> {
         mark: ColumnMark::Auto,
     };
     vec![
+        column("backlog", "Backlog"),
         column("todo", "Todo"),
         column("doing", "Doing"),
         Column {
@@ -53,7 +54,7 @@ impl Writing<'_> {
             name,
             purpose: String::new(),
             create_when: String::new(),
-            intake: "todo".to_owned(),
+            intake: "backlog".to_owned(),
             done: "done".to_owned(),
             columns: first_columns(),
         };
@@ -124,12 +125,13 @@ fn apply(board: &mut Board, changes: &BoardPatch) -> Result<(), CoreError> {
         changes.create_when.as_deref(),
         RULE_MAX,
     )?;
-    if let Some(intake) = &changes.intake {
-        existing_column(board, intake)?;
-        board.intake.clone_from(intake);
-    }
     if let Some(done) = &changes.done {
         existing_column(board, done)?;
+        if *done == board.intake {
+            return Err(CoreError::Invalid(
+                "new issues cannot start in the column where they are finished".to_owned(),
+            ));
+        }
         board.done.clone_from(done);
     }
     Ok(())

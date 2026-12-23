@@ -8,8 +8,10 @@ use morgan_ui::kit::{
     AppContext, Context, Div, Entity, IntoElement, ParentElement, Render, Styled, WeakEntity,
     Window, div,
 };
+use morgan_ui::layout::{muted, title_input};
 
 use crate::Workspace;
+use crate::dialog_footer::footer;
 use crate::priority_picker::priority_picker;
 use crate::project_mark::{project_name, project_picker};
 use crate::workspace::Screen;
@@ -34,7 +36,7 @@ pub(crate) fn new_issue(workspace: &Workspace, window: &mut Window, cx: &mut Con
     let title = cx.new(|cx| InputState::new(window, cx).placeholder("Title"));
     let description = cx.new(|cx| {
         TextareaState::new(window, cx)
-            .auto_grow(4, 12)
+            .auto_grow(3, 12)
             .placeholder("Describe it, in Markdown")
     });
     let form = cx.new(|_| NewIssueForm {
@@ -45,7 +47,7 @@ pub(crate) fn new_issue(workspace: &Workspace, window: &mut Window, cx: &mut Con
         priority: Priority::None,
         project: String::new(),
     });
-    open_form("New issue", form, &title, window, cx);
+    open_form(None, form, &title, window, cx);
 }
 
 impl NewIssueForm {
@@ -91,18 +93,18 @@ impl Render for NewIssueForm {
                 });
             },
         );
+        let create = create_button("create-issue", "Create", cx, Self::create);
         div()
             .v_flex()
             .gap_3()
-            .child(Input::new(&self.title))
-            .child(Textarea::new(&self.description))
+            .child(div().pr_6().child(title_input(&self.title)))
             .child(
                 div()
-                    .h_flex()
-                    .justify_between()
-                    .child(div().h_flex().gap_2().child(priority).child(project))
-                    .child(create_button("create-issue", "Create", cx, Self::create)),
+                    .mx_neg_3()
+                    .child(Textarea::new(&self.description).appearance(false)),
             )
+            .child(div().h_flex().gap_2().child(priority).child(project))
+            .child(footer(create, cx))
     }
 }
 
@@ -118,7 +120,7 @@ pub(crate) fn new_board(_: &Workspace, window: &mut Window, cx: &mut Context<Wor
         workspace: owner,
         name: name.clone(),
     });
-    open_form("New board", form, &name, window, cx);
+    open_form(None, form, &name, window, cx);
 }
 
 impl NewBoardForm {
@@ -150,7 +152,12 @@ impl NewBoardForm {
 impl Render for NewBoardForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let create = create_button("create-board", "Create board", cx, Self::create);
-        one_field(&self.name, create)
+        div()
+            .v_flex()
+            .gap_3()
+            .child(div().pr_6().child(title_input(&self.name)))
+            .child(muted("You set up its columns next.", cx))
+            .child(footer(create, cx))
     }
 }
 
@@ -189,14 +196,18 @@ pub(crate) fn create_button<T: 'static>(
 
 /// Opens a dialog holding the form, with the cursor in its first field.
 pub(crate) fn open_form<F: Render, T>(
-    title: &'static str,
+    title: Option<&'static str>,
     form: Entity<F>,
     first: &Entity<InputState>,
     window: &mut Window,
     cx: &mut Context<T>,
 ) {
     window.open_dialog(cx, move |dialog, _, _| {
-        dialog.title(title).child(form.clone())
+        let dialog = match title {
+            Some(title) => dialog.title(title),
+            None => dialog,
+        };
+        dialog.child(form.clone())
     });
     first.update(cx, |first, cx| first.focus(window, cx));
 }

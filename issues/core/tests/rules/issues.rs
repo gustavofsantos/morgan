@@ -13,7 +13,7 @@ fn keys_count_up_and_new_issues_start_in_the_intake_column() {
     let second = tracker.file(Auth::Owner, "Two");
     assert_eq!((first.0, second.0), (1, 2));
     let view = tracker.show(second);
-    assert_eq!(view.column, "todo");
+    assert_eq!(view.column, "backlog");
     assert_eq!(view.history.len(), 1);
 }
 
@@ -29,7 +29,7 @@ fn an_agent_follows_the_column_rules_and_the_owner_need_not() {
     assert!(refused(&reply).1.contains("--comment"));
     let reply = tracker.write(token.clone(), moving(key, "nowhere", None));
     assert_eq!(refused(&reply).0, ErrorCode::NotFound);
-    assert_eq!(tracker.show(key).column, "todo");
+    assert_eq!(tracker.show(key).column, "backlog");
 
     tracker.done(token, moving(key, "needs-me", Some("Which one?")));
     let view = tracker.show(key);

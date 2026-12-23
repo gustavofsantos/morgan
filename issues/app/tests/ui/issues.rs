@@ -73,7 +73,7 @@ fn a_comment_is_written_and_an_issue_is_moved(cx: &mut TestAppContext) {
     assert_eq!(memory.issue(1).comments[0].text, "Looks good.");
 
     app.click("column");
-    app.keys("down down enter");
+    app.keys("down down down enter");
     assert_eq!(memory.issue(1).column, "doing");
     app.click("priority");
     app.keys("down enter");
@@ -87,9 +87,9 @@ fn the_list_shows_the_same_issues_and_folds(cx: &mut TestAppContext) {
     let mut app = App::open(&memory, cx);
     app.more(2);
     assert!(app.shows("row-MOR-1"));
-    app.click("group-todo");
+    app.click("group-backlog");
     assert!(!app.shows("row-MOR-1"));
-    app.click("group-todo");
+    app.click("group-backlog");
     app.click("row-MOR-1");
     assert!(app.shows("send-comment"));
 }
@@ -195,4 +195,16 @@ fn the_board_is_filtered_and_issues_are_found(cx: &mut TestAppContext) {
     assert!(!app.shows("hit-MOR-1"));
     app.keys("enter");
     assert!(app.shows("add-relation"), "the issue's page is open");
+}
+
+#[gpui_kit::test]
+fn a_column_is_folded_by_its_title_and_opened_by_its_strip(cx: &mut TestAppContext) {
+    let memory = tracker();
+    memory.file("Waiting around");
+    let mut app = App::open(&memory, cx);
+
+    app.click("fold-column-backlog");
+    assert!(!app.shows("card-MOR-1"));
+    app.click("open-column-backlog");
+    assert!(app.shows("card-MOR-1"));
 }
