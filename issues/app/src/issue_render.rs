@@ -26,8 +26,9 @@ impl Render for IssuePage {
             .v_flex()
             .w_full()
             .max_w(rems(41.75))
-            .gap_4()
+            .gap_3()
             .p_6()
+            .pt_4()
             .child(
                 div().mx_neg_3().font_semibold().child(
                     Input::new(self.title.input())
