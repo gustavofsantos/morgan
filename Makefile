@@ -1,6 +1,6 @@
 # `make` lists the tasks. MOD=<crate> narrows test and lint to one crate (e.g. MOD=morgan-ui).
 .DEFAULT_GOAL := help
-.PHONY: help setup check fmt lint test coverage docs deps unused duplicates typos run screenshot install uninstall
+.PHONY: help setup check fmt lint test coverage docs deps unused duplicates typos run screenshot screens install uninstall
 
 JSCPD := npx --yes jscpd@5.4.4
 SCOPE := $(if $(MOD),-p $(MOD),--workspace)
@@ -54,3 +54,6 @@ uninstall: ## Remove the app and mi, keeping the data
 
 screenshot: ## Save a picture of the window to shots/
 	tools/scripts/screenshot.sh $(NAME)
+
+screens: ## Save the screens used to judge the interface to shots/$(NAME)
+	tools/scripts/screens.sh $(NAME)
