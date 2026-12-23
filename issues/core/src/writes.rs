@@ -2,6 +2,7 @@
 
 use morgan_issues_model::{Auth, HistoryEntry, IssueKey, Reply, Write};
 
+use crate::moves::Move;
 use crate::rights::Writer;
 use crate::{Core, CoreError, Tx};
 
@@ -46,9 +47,17 @@ impl Core {
             Write::CreateIssue(draft) => writing.create_issue(&draft)?,
             Write::MoveIssue {
                 issue,
+                board,
                 column,
                 comment,
-            } => writing.move_issue(issue, &column, comment.as_ref(), &self.leases)?,
+            } => {
+                let to = Move {
+                    board: board.as_deref(),
+                    column: &column,
+                    comment: comment.as_ref(),
+                };
+                writing.move_issue(issue, &to, &self.leases)?
+            }
             Write::Comment { issue, comment } => writing.comment(issue, &comment, &self.leases)?,
             Write::EditIssue { issue, patch } => writing.edit_issue(issue, &patch, &self.leases)?,
             Write::Relate {

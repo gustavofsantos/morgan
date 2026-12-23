@@ -110,6 +110,9 @@ pub enum IssueCommand {
         column: String,
         #[command(flatten)]
         right: Right,
+        /// Another board to take it to; the column is one of that board's.
+        #[arg(long)]
+        board: Option<String>,
         /// Why. Some columns require it.
         #[arg(long)]
         comment: Option<String>,

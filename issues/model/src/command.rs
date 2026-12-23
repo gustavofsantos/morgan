@@ -48,6 +48,8 @@ pub enum Write {
     CreateIssue(IssueDraft),
     MoveIssue {
         issue: IssueKey,
+        /// Another board to go to; the column is one of its own.
+        board: Option<String>,
         column: String,
         comment: Option<NewComment>,
     },

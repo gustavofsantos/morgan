@@ -1,0 +1,70 @@
+//! Moving an issue: to another column, or to a column of another board.
+
+use morgan_issues_model::{Column, IssueKey, NewComment};
+
+use crate::CoreError;
+use crate::boards::find;
+use crate::rights::Writer;
+use crate::tokens::Leases;
+use crate::writes::Writing;
+
+/// Where a move goes, and why.
+pub(crate) struct Move<'a> {
+    pub board: Option<&'a str>,
+    pub column: &'a str,
+    pub comment: Option<&'a NewComment>,
+}
+
+impl Writing<'_> {
+    pub(crate) fn move_issue(
+        &mut self,
+        key: IssueKey,
+        to: &Move<'_>,
+        leases: &Leases,
+    ) -> Result<String, CoreError> {
+        let mut issue = self.issue(key, leases)?;
+        let board = find(self.tx.as_ref(), to.board.unwrap_or(&issue.board))?;
+        let column = board.column(to.column).ok_or_else(|| CoreError::NoColumn {
+            board: board.id.clone(),
+            column: to.column.to_owned(),
+        })?;
+        self.may_enter(column, to.comment)?;
+        if let Some(said) = to.comment {
+            self.add_comment(key, said)?;
+        }
+        let from = if issue.board == board.id {
+            format!("{} to {}", issue.column, column.id)
+        } else {
+            format!(
+                "{}/{} to {}/{}",
+                issue.board, issue.column, board.id, column.id
+            )
+        };
+        issue.board.clone_from(&board.id);
+        issue.column.clone_from(&column.id);
+        issue.moved_at = self.now;
+        self.tx.put_issue(&issue)?;
+        self.record(key, format!("moved from {from}"))?;
+        Ok(format!("{key} is in {}", column.name))
+    }
+
+    /// The column's rules hold for agents; the owner goes where they like.
+    fn may_enter(&self, column: &Column, comment: Option<&NewComment>) -> Result<(), CoreError> {
+        if !matches!(self.writer, Writer::Agent(_)) {
+            return Ok(());
+        }
+        if !column.agents_can_move_here {
+            return Err(CoreError::Denied(format!(
+                "only the owner moves an issue to {}",
+                column.name
+            )));
+        }
+        if column.requires_comment && comment.is_none() {
+            return Err(CoreError::Invalid(format!(
+                "moving to {} needs a reason: add --comment \"…\"",
+                column.name
+            )));
+        }
+        Ok(())
+    }
+}

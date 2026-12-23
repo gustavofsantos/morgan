@@ -1,6 +1,8 @@
+use morgan_ui::kit::component::WindowExt;
 use morgan_ui::kit::component::button::{Button, ButtonGroup, ButtonVariants};
+use morgan_ui::kit::component::notification::Notification;
 use morgan_ui::kit::component::{ActiveTheme, IconName, Selectable, Sizable, StyledExt};
-use morgan_ui::kit::{Context, IntoElement, ParentElement, Styled, div};
+use morgan_ui::kit::{ClipboardItem, Context, IntoElement, ParentElement, Styled, div};
 use morgan_ui::{icon, layout::muted};
 
 use crate::search::search;
@@ -42,6 +44,10 @@ impl Workspace {
                     ))
                     .child(muted("›", cx))
                     .child(div().font_semibold().child(here))
+                    .children(match screen {
+                        Screen::Issue(key) => Some(copy_link(format!("mi://issue/{key}"))),
+                        Screen::Board | Screen::Settings | Screen::Project => None,
+                    })
             }
             (_, None) => title,
         };
@@ -102,4 +108,18 @@ impl Workspace {
                 });
             })
     }
+}
+
+/// Copies the address an agent is given.
+fn copy_link(address: String) -> Button {
+    Button::new("copy-link")
+        .ghost()
+        .small()
+        .icon(icon("link"))
+        .accessibility_label("Copy link")
+        .tooltip("Copy link for an agent")
+        .on_click(move |_, window, cx| {
+            cx.write_to_clipboard(ClipboardItem::new_string(address.clone()));
+            window.push_notification(Notification::success(format!("Copied {address}")), cx);
+        })
 }

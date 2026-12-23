@@ -88,6 +88,7 @@ pub(crate) fn issue(title: &str) -> Write {
 pub(crate) fn moving(issue: IssueKey, column: &str, comment: Option<&str>) -> Write {
     Write::MoveIssue {
         issue,
+        board: None,
         column: column.to_owned(),
         comment: comment.map(said),
     }

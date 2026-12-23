@@ -10,6 +10,7 @@ use morgan_ui::kit::{
 use morgan_ui::layout::muted;
 
 use crate::cards::{DraggedCard, board_card, preview};
+use crate::column_rules::column_rules;
 use crate::{Workspace, dialogs};
 
 impl Workspace {
@@ -54,7 +55,8 @@ fn render_column(
         .gap_2()
         .py_1()
         .child(div().font_semibold().child(column.name.clone()))
-        .child(muted(column.cards.len().to_string(), cx));
+        .child(muted(column.cards.len().to_string(), cx))
+        .child(column_rules(column));
     let cards: Vec<_> = column
         .cards
         .iter()
@@ -85,6 +87,7 @@ fn render_column(
         .on_drop(cx.listener(move |this, card: &DraggedCard, window, cx| {
             let write = Write::MoveIssue {
                 issue: card.key,
+                board: None,
                 column: to.clone(),
                 comment: None,
             };

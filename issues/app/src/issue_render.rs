@@ -13,6 +13,7 @@ use morgan_ui::kit::{
 use morgan_ui::layout::muted;
 
 use crate::activity::render_activity;
+use crate::board_picker::board_picker;
 use crate::issue::IssuePage;
 use crate::priority_picker::priority_picker;
 use crate::project_mark::project_picker;
@@ -110,6 +111,8 @@ impl IssuePage {
             .p_3()
             .border_l_1()
             .border_color(cx.theme().border)
+            .children((self.boards.len() > 1).then(|| muted("Board", cx)))
+            .children((self.boards.len() > 1).then(|| board_picker(issue, &self.boards, cx)))
             .child(muted("Column", cx))
             .child(self.render_column_picker(issue, cx))
             .child(muted("Priority", cx))
@@ -166,6 +169,7 @@ impl IssuePage {
                     menu.item(PopupMenuItem::new(name.clone()).on_click(move |_, _, cx| {
                         let write = Write::MoveIssue {
                             issue: key,
+                            board: None,
                             column: id.clone(),
                             comment: None,
                         };

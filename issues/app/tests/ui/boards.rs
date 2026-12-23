@@ -1,7 +1,7 @@
 //! Making a board one's own, and throwing away what came with it.
 
 use gpui_kit::TestAppContext;
-use morgan_issues_model::{BoardPatch, Read, Reply};
+use morgan_issues_model::{BoardPatch, Read, Reply, Write};
 
 use crate::support::{App, Memory, tracker};
 
@@ -60,7 +60,7 @@ fn columns_are_added_moved_ruled_and_removed(cx: &mut TestAppContext) {
 fn a_board_with_issues_says_where_they_go(cx: &mut TestAppContext) {
     let memory = tracker();
     memory.file("Keep me");
-    memory.owner(morgan_issues_model::Write::CreateBoard {
+    memory.owner(Write::CreateBoard {
         name: "Later".into(),
         patch: BoardPatch::default(),
     });
@@ -102,4 +102,28 @@ fn a_project_is_created_given_to_an_issue_and_removed(cx: &mut TestAppContext) {
     app.click("remove-project-now");
     assert!(!app.shows("project-shop"));
     assert_eq!(memory.issue(1).project, None);
+}
+
+#[gpui_kit::test]
+fn an_issue_goes_to_another_board_and_its_link_is_copied(cx: &mut TestAppContext) {
+    let memory = tracker();
+    memory.owner(Write::CreateBoard {
+        name: "Later".to_owned(),
+        patch: BoardPatch::default(),
+    });
+    memory.file("Fix it");
+    let mut app = App::open(&memory, cx);
+
+    app.click("rules-needs-me");
+    app.keys("escape");
+
+    app.click("card-MOR-1");
+    app.click("copy-link");
+    let copied = app.cx.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(copied.as_deref(), Some("mi://issue/MOR-1"));
+
+    app.click("board");
+    app.keys("down enter");
+    assert_eq!(memory.issue(1).board, "later");
+    assert!(app.shows("column"), "the page follows the issue");
 }

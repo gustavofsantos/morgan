@@ -3,8 +3,10 @@
 mod activity;
 mod backend;
 mod board;
+mod board_picker;
 mod cards;
 mod column_editor;
+mod column_rules;
 mod data;
 mod dialogs;
 mod filter;

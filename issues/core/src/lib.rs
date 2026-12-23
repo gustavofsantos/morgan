@@ -7,6 +7,7 @@ mod comments;
 mod core;
 mod error;
 mod issues;
+mod moves;
 mod projects;
 mod relations;
 mod rights;

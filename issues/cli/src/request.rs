@@ -82,12 +82,14 @@ fn issue_command(issue: IssueCommand) -> Command {
             key,
             column,
             right,
+            board,
             comment,
             answers,
         } => write(
             right,
             Write::MoveIssue {
                 issue: key,
+                board: board.map(board_id),
                 column,
                 comment: comment.map(|body| NewComment { body, answers }),
             },

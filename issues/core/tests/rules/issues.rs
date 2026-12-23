@@ -2,7 +2,8 @@
 
 use crate::support::{Tracker, issue, moving, refused, wait_minutes};
 use morgan_issues_model::{
-    Actor, Auth, Command, ErrorCode, IssuePatch, NewComment, Priority, Read, Reply, Write,
+    Actor, Auth, BoardPatch, Command, ErrorCode, IssuePatch, NewComment, Priority, Read, Reply,
+    Write,
 };
 
 #[test]
@@ -159,4 +160,33 @@ fn search_reads_comments_and_keys_too() {
         assert_eq!(cards.len(), 1, "{wanted}");
         assert_eq!(cards[0].key, key);
     }
+}
+
+#[test]
+fn an_issue_goes_to_another_board_under_that_boards_rules() {
+    let mut tracker = Tracker::new();
+    let key = tracker.file(Auth::Owner, "Fix it");
+    tracker.done(
+        Auth::Owner,
+        Write::CreateBoard {
+            name: "Later".to_owned(),
+            patch: BoardPatch::default(),
+        },
+    );
+    let token = tracker.token("fixer", "tasks");
+    let to = |column: &str| Write::MoveIssue {
+        issue: key,
+        board: Some("later".to_owned()),
+        column: column.to_owned(),
+        comment: None,
+    };
+    let reply = tracker.write(token.clone(), to("done"));
+    assert_eq!(refused(&reply).0, ErrorCode::Denied);
+    tracker.done(token, to("doing"));
+    let view = tracker.show(key);
+    assert_eq!(
+        (view.board.as_str(), view.column.as_str()),
+        ("later", "doing")
+    );
+    assert!(view.history.last().unwrap().text.contains("later/doing"));
 }
