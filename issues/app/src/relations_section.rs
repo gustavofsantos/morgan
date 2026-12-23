@@ -81,6 +81,7 @@ pub(crate) fn row(
                 .ghost()
                 .small()
                 .flex_1()
+                .ml_neg_2()
                 .accessibility_label(format!("{other} {}", tie.title))
                 .child(content)
                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(PageRequest::Open(other)))),
@@ -90,6 +91,7 @@ pub(crate) fn row(
                 .ghost()
                 .small()
                 .icon(IconName::Close)
+                .mr_neg_1()
                 .tooltip("Remove this relation")
                 .on_click(cx.listener(move |_, _, _, cx| {
                     cx.emit(Write::Unrelate {
