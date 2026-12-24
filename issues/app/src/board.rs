@@ -1,37 +1,40 @@
 //! The columns side by side. A card is dragged to another column, or moved from its issue page.
 
 use morgan_issues_model::{Card, ColumnView, Write};
-use morgan_ui::button::primary;
 use morgan_ui::kit::component::button::Button;
 use morgan_ui::kit::component::{ActiveTheme, IconName, StyledExt};
 use morgan_ui::kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled, TestSupportExt, div, prelude::FluentBuilder, rems,
+    StatefulInteractiveElement, Styled, TestSupportExt, Window, div, prelude::FluentBuilder, rems,
 };
-
-use morgan_ui::layout::muted;
 
 use crate::cards::{DraggedCard, board_card, preview};
 use crate::column_fold::{column_title, folded_column};
 use crate::column_rules::column_rules;
+use crate::empty_board::empty_board;
 use crate::{Workspace, dialogs};
 
 /// Every column's width, whatever the window's: the board scrolls sideways.
 const COLUMN_REMS: f32 = 13.8;
 
 impl Workspace {
-    pub(crate) fn render_board(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(crate) fn render_board(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let intake = self
             .data
             .board
             .as_ref()
             .map(|board| board.new_issues_start_in.clone());
-        // A board nothing was ever filed on says so, instead of showing only bare columns.
-        let fresh = self
-            .data
-            .board
-            .as_ref()
-            .is_some_and(|board| board.columns.iter().all(|column| column.cards.is_empty()));
+        // A board nothing was ever filed on shows the sea, instead of bare columns.
+        if let Some(board) = &self.data.board
+            && board.columns.iter().all(|column| column.cards.is_empty())
+        {
+            let start = board
+                .columns
+                .iter()
+                .find(|column| column.id == board.new_issues_start_in)
+                .map_or("", |column| column.name.as_str());
+            return empty_board(start, window, cx).into_any_element();
+        }
         let columns = self.shown_columns();
         // The folded columns at the end keep their place in sight, however far the others scroll.
         let pinned = columns
@@ -45,13 +48,8 @@ impl Workspace {
                     let strip = div().flex_none().child(folded_column(column, cx));
                     return takes_cards(strip, &column.id, cx).into_any_element();
                 }
-                let foot = (intake.as_ref() == Some(&column.id)).then(|| {
-                    if fresh {
-                        no_issues(cx)
-                    } else {
-                        add_issue(cx).into_any_element()
-                    }
-                });
+                let foot =
+                    (intake.as_ref() == Some(&column.id)).then(|| add_issue(cx).into_any_element());
                 render_column(column, foot, cx).into_any_element()
             })
             .collect();
@@ -82,6 +80,7 @@ impl Workspace {
             .min_h_0()
             .child(scroll)
             .children(ending)
+            .into_any_element()
     }
 }
 
@@ -144,27 +143,6 @@ fn takes_cards<E: InteractiveElement>(place: E, column: &str, cx: &mut Context<W
             };
             this.write(write, window, cx);
         }))
-}
-
-fn no_issues(cx: &mut Context<Workspace>) -> AnyElement {
-    let start = primary("add-issue")
-        .mt_1()
-        .label("New issue")
-        .on_click(cx.listener(|this, _, window, cx| dialogs::new_issue(this, window, cx)));
-    div()
-        .v_flex()
-        .items_center()
-        .gap_2()
-        .px_3()
-        .pt_6()
-        .text_center()
-        .child(div().font_semibold().child("No issues yet"))
-        .child(muted(
-            "New ones start in this column, yours and your agents'.",
-            cx,
-        ))
-        .child(start)
-        .into_any_element()
 }
 
 /// Outlined with dashes: a place for a card, not one.

@@ -14,7 +14,7 @@ use crate::workspace::{KEY_CONTEXT, Layout, Screen};
 use crate::{Workspace, dialogs};
 
 impl Render for Workspace {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .key_context(KEY_CONTEXT)
             .track_focus(&self.focus)
@@ -48,13 +48,13 @@ impl Render for Workspace {
                             .then(|| self.render_filtered(cx))
                             .flatten(),
                     )
-                    .child(self.render_page(cx)),
+                    .child(self.render_page(window, cx)),
             )
     }
 }
 
 impl Workspace {
-    fn render_page(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    fn render_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if self.screen == Screen::Project {
             return self.project_page.clone().into_any_element();
         }
@@ -73,7 +73,7 @@ impl Workspace {
             (
                 Screen::Board | Screen::Project | Screen::Preferences | Screen::Archived,
                 Layout::Board,
-            ) => self.render_board(cx).into_any_element(),
+            ) => self.render_board(window, cx),
             (
                 Screen::Board | Screen::Project | Screen::Preferences | Screen::Archived,
                 Layout::List,

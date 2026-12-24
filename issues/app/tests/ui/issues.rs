@@ -213,6 +213,8 @@ fn a_column_is_folded_by_its_title_and_opened_by_its_strip(cx: &mut TestAppConte
 #[gpui_kit::test]
 fn a_folded_last_column_stays_inside_a_narrow_window(cx: &mut TestAppContext) {
     let memory = tracker();
+    // An empty board has no columns to show.
+    memory.file("Anything");
     let mut app = App::open(&memory, cx);
     app.cx.simulate_resize(size(px(900.), px(700.)));
     app.settle();
@@ -224,17 +226,24 @@ fn a_folded_last_column_stays_inside_a_narrow_window(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_board_with_no_issues_offers_the_first_one(cx: &mut TestAppContext) {
+fn a_board_with_no_issues_shows_the_sea_and_offers_the_first_one(cx: &mut TestAppContext) {
     let memory = tracker();
     let mut app = App::open(&memory, cx);
-    let dashed = |app: &mut App| {
-        app.cx
-            .update(|window, _| window.try_find_by_label("Add an issue…").is_some())
-    };
-    assert!(!dashed(&mut app), "the empty board has its own offer");
+    assert!(
+        !app.shows("column-backlog"),
+        "the sea stands for the columns"
+    );
+    app.click("sea");
+    app.wait();
+    assert!(app.shows("sea"));
+
     app.click("add-issue");
     app.input("The first one");
     app.click("create-issue");
     assert!(app.shows("card-MOR-1"));
-    assert!(dashed(&mut app));
+    assert!(!app.shows("sea"));
+    let dashed = app
+        .cx
+        .update(|window, _| window.try_find_by_label("Add an issue…").is_some());
+    assert!(dashed);
 }
