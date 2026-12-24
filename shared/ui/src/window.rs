@@ -2,10 +2,14 @@ use gpui_kit::{
     App, AppContext, Context, Render, TaskExt, TitlebarOptions, Window, WindowOptions, point, px,
 };
 
-/// Starts an app with one window showing the view `build` returns. Closing it quits.
+use crate::frame::Frame;
+
+/// Starts an app with one window showing the view `build` returns, at `frame` when there is one.
+/// Closing it quits.
 pub fn run<V: Render>(
     title: &'static str,
     app_id: &'static str,
+    frame: Option<Frame>,
     build: impl FnOnce(&mut Window, &mut Context<V>) -> V + 'static,
 ) {
     gpui_kit::application()
@@ -28,6 +32,7 @@ pub fn run<V: Render>(
                     traffic_light_position: own_bar.then(|| point(px(16.), px(18.))),
                 }),
                 app_owns_titlebar_drag: own_bar,
+                window_bounds: frame.and_then(|frame| frame.to_open(cx)),
                 // What Linux desktops match against the installed .desktop file.
                 app_id: Some(app_id.to_owned()),
                 ..Default::default()

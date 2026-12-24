@@ -25,6 +25,7 @@ impl Workspace {
             return;
         }
         self.data = data;
+        self.filter.drop_gone(&self.data);
         if self.open_new_board(window, cx) {
             return;
         }

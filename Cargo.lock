@@ -4446,6 +4446,8 @@ dependencies = [
  "morgan-issues-store",
  "morgan-issues-workspace",
  "morgan-ui",
+ "serde",
+ "serde_json",
  "tempfile",
 ]
 
@@ -4531,6 +4533,7 @@ dependencies = [
  "gpui-kit",
  "jiff 1.1.1",
  "rust-embed",
+ "serde",
 ]
 
 [[package]]

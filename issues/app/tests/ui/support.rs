@@ -13,9 +13,18 @@ use morgan_issues_store::SqliteStore;
 use morgan_issues_workspace::Workspaces;
 
 /// The daemon's place, taken by the rules in this process.
-pub(crate) struct Memory(Mutex<Core>);
+pub(crate) struct Memory(Mutex<Core>, Mutex<Option<String>>);
 
 impl Backend for Memory {
+    fn recall(&self) -> Option<String> {
+        self.1.lock().unwrap().clone()
+    }
+
+    fn remember(&self, view: &str) -> Result<(), String> {
+        *self.1.lock().unwrap() = Some(view.to_owned());
+        Ok(())
+    }
+
     fn send(&self, command: Command) -> Result<Reply, String> {
         // The daemon carries workspaces out itself.
         if let Command::Workspace(auth, op) = &command {
@@ -65,7 +74,8 @@ impl Memory {
 /// A tracker with one board, `tasks`, as a new data folder has.
 pub(crate) fn tracker() -> Arc<Memory> {
     let store = SqliteStore::in_memory().unwrap();
-    let memory = Arc::new(Memory(Mutex::new(Core::new(Box::new(store), || 1_000))));
+    let core = Core::new(Box::new(store), || 1_000);
+    let memory = Arc::new(Memory(Mutex::new(core), Mutex::new(None)));
     memory.owner(Write::CreateBoard {
         name: "Tasks".to_owned(),
         patch: BoardPatch::default(),
@@ -89,6 +99,12 @@ impl<'a> App<'a> {
         let mut app = Self { cx };
         app.settle();
         app
+    }
+
+    /// Closes the window, as quitting does.
+    pub(crate) fn close(self) {
+        self.cx.update(|window, _| window.remove_window());
+        self.cx.run_until_parked();
     }
 
     pub(crate) fn settle(&mut self) {

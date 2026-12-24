@@ -1,5 +1,6 @@
 //! Where the app sends its commands: the daemon, or the rules themselves in a test.
 
+use std::fs;
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
@@ -12,7 +13,19 @@ pub trait Backend: Send + Sync + 'static {
     /// # Errors
     /// When nothing answers.
     fn send(&self, command: Command) -> Result<Reply, String>;
+
+    /// What [`Backend::remember`] was last given. `None` on a first run.
+    fn recall(&self) -> Option<String>;
+
+    /// Keeps how the window was left.
+    ///
+    /// # Errors
+    /// When it cannot be written.
+    fn remember(&self, view: &str) -> Result<(), String>;
 }
+
+/// The window's own file in the data folder. The daemon does not read it.
+const VIEW_FILE: &str = "interface.json";
 
 /// The daemon of the data folder, started when needed.
 pub struct DaemonBackend {
@@ -40,6 +53,19 @@ impl DaemonBackend {
 }
 
 impl Backend for DaemonBackend {
+    fn recall(&self) -> Option<String> {
+        fs::read_to_string(self.dir.join(VIEW_FILE)).ok()
+    }
+
+    fn remember(&self, view: &str) -> Result<(), String> {
+        // Written aside and moved into place, so a quit halfway leaves the old one.
+        let aside = self.dir.join(format!("{VIEW_FILE}.new"));
+        fs::create_dir_all(&self.dir)
+            .and_then(|()| fs::write(&aside, view))
+            .and_then(|()| fs::rename(&aside, self.dir.join(VIEW_FILE)))
+            .map_err(|error| error.to_string())
+    }
+
     fn send(&self, command: Command) -> Result<Reply, String> {
         // A clone or a script takes long: it has a connection of its own, so reading goes on.
         if matches!(command, Command::Workspace(..)) {

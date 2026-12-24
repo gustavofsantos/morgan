@@ -5,7 +5,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use morgan_issues_model::IssueKey;
+use morgan_ui::frame::Frame;
 use morgan_ui::kit::{App, AppContext, Context, Entity, FocusHandle, Subscription, Task, Window};
+use serde::{Deserialize, Serialize};
 
 use crate::Backend;
 use crate::data::{Data, fetch};
@@ -15,6 +17,7 @@ use crate::issue::{IssuePage, PageRequest};
 use crate::preferences::Preferences;
 use crate::project_page::ProjectPage;
 use crate::relation_dialog::add_relation;
+use crate::remembered::Remembered;
 use crate::settings::SettingsPage;
 use crate::wiring::{PAGE_REQUESTS, Pages, subscriptions};
 
@@ -25,14 +28,16 @@ pub fn init(cx: &mut App) {
     morgan_ui::actions::bind_keys(KEY_CONTEXT, cx);
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Layout {
+    #[default]
     Board,
     List,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Screen {
+    #[default]
     Board,
     Issue(IssueKey),
     Settings,
@@ -65,6 +70,10 @@ pub struct Workspace {
     pub(crate) history: History,
     pub(crate) sidebar_hidden: bool,
     pub(crate) focus: FocusHandle,
+    /// Where the window is, once it has been moved or sized.
+    pub(crate) frame: Option<Frame>,
+    /// The view as last written down.
+    pub(crate) kept: Remembered,
     /// Grows with every read asked, so a late answer is dropped.
     asked: u64,
     _subscriptions: [Subscription; PAGE_REQUESTS],
@@ -114,10 +123,13 @@ impl Workspace {
             history: History::default(),
             sidebar_hidden: false,
             focus,
+            frame: None,
+            kept: Remembered::default(),
             asked: 0,
             _subscriptions: subscriptions,
             _poll: poll,
         };
+        workspace.remember_the_view(window, cx);
         workspace.refresh(window, cx);
         workspace
     }

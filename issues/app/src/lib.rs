@@ -42,6 +42,7 @@ mod project_page;
 mod relation_dialog;
 mod relation_types;
 mod relations_section;
+mod remembered;
 mod sea;
 mod sea_scene;
 mod search;
@@ -61,5 +62,6 @@ mod workspace_rows;
 mod writing;
 
 pub use backend::{Backend, DaemonBackend};
+pub use remembered::window_frame;
 pub use sea::sea;
 pub use workspace::{Workspace, init};

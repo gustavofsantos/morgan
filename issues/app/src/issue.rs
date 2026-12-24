@@ -7,6 +7,7 @@ use morgan_issues_model::{
 use morgan_ui::field::{Field, area, composer, line};
 use morgan_ui::kit::component::input::{InputEvent, InputState, TextareaState};
 use morgan_ui::kit::{AppContext, Context, Entity, EventEmitter, Subscription, Window};
+use serde::{Deserialize, Serialize};
 
 use crate::data::Data;
 
@@ -33,7 +34,7 @@ pub(crate) struct IssuePage {
 impl EventEmitter<Write> for IssuePage {}
 impl EventEmitter<WorkspaceOp> for IssuePage {}
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Shown {
     #[default]
     Comments,
@@ -48,7 +49,8 @@ pub(crate) struct NewSubtask {
 }
 
 /// The sections kept closed, whatever issue is open.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub(crate) struct Folded {
     pub(crate) subtasks: bool,
     pub(crate) relations: bool,

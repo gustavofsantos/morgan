@@ -1,8 +1,11 @@
 //! Narrowing what a board shows, by column, priority and project.
 
 use morgan_issues_model::{Card, ColumnView, Priority};
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, Default)]
+use crate::data::Data;
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Filter {
     /// Column ids of the board on screen.
     pub columns: Vec<String>,
@@ -43,6 +46,17 @@ impl Filter {
         let priorities = self.priorities.iter().copied().map(Criterion::Priority);
         let projects = self.projects.iter().cloned().map(Criterion::Project);
         columns.chain(priorities).chain(projects).collect()
+    }
+
+    /// Forgets the columns and projects that are gone: asking for them would hide everything, with
+    /// no chip to say why.
+    pub(crate) fn drop_gone(&mut self, data: &Data) {
+        if let Some(board) = &data.board {
+            let there = |id: &String| board.columns.iter().any(|column| column.id == *id);
+            self.columns.retain(there);
+        }
+        let there = |id: &String| data.projects.iter().any(|project| project.id == *id);
+        self.projects.retain(there);
     }
 
     /// The columns asked for, with the cards asked for. Any of a kind will do; every kind must.

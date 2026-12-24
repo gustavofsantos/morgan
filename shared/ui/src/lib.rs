@@ -6,6 +6,7 @@ mod assets;
 pub mod button;
 pub mod field;
 mod fonts;
+pub mod frame;
 mod icon;
 pub mod layout;
 mod palette;

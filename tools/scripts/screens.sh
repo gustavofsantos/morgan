@@ -15,6 +15,8 @@ trap 'MORGAN_ISSUES_HOME="$home" "$target/mi" daemon stop >/dev/null 2>&1; rm -r
 MORGAN_ISSUES_HOME="$home" MI="$target/mi" "$target/examples/seed"
 for size in 1200x800 1920x1080; do
   width=${size%x*}
+  # Each size starts from a first run, not from where the last one left the window.
+  rm -f "$home/interface.json"
   MORGAN_ISSUES_HOME="$home" SIZE="$size" WIDTH="$width" OUT="$out" BIN="$target/morgan-issues" \
     WAYLAND_DISPLAY='' xvfb-run -a -s "-screen 0 ${size}x24" sh -c '
       pipe=$(mktemp -u); mkfifo "$pipe"

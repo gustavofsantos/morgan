@@ -14,6 +14,8 @@ path = "src/main.rs"
 morgan-issues-client = { workspace = true }
 morgan-issues-model = { workspace = true }
 morgan-ui = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 
 [dev-dependencies]
 # The `#[gpui_kit::test]` macro names the crate, so tests depend on it directly.
