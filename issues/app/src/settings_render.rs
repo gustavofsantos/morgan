@@ -1,6 +1,7 @@
 //! What a board is for, its columns in the order work flows, and removing it.
 
 use morgan_issues_model::{BoardView, ColumnPatch, ColumnView, Write};
+use morgan_ui::button::{danger, primary, quiet, secondary};
 use morgan_ui::icon;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::input::Input;
@@ -25,8 +26,7 @@ impl Render for SettingsPage {
             .gap_3()
             .child(title_input(self.name.input()))
             .child(
-                Button::new("open-board")
-                    .primary()
+                primary("open-board")
                     .label("Open board")
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(OpenBoard))),
             );
@@ -183,9 +183,7 @@ impl SettingsPage {
             .border_color(cx.theme().border);
         if self.removing != Some(Removing::Board) {
             return row.child(
-                Button::new("remove-board")
-                    .ghost()
-                    .small()
+                quiet("remove-board", cx)
                     .text_color(cx.theme().danger)
                     .label("Remove board…")
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -197,7 +195,7 @@ impl SettingsPage {
         let others = self.boards.iter().filter(|other| other.id != board.id);
         let row = if count == 0 {
             row.child(muted(format!("Remove “{}”?", board.name), cx))
-                .child(confirm_board("remove-now", "Remove", &id, None, cx).danger())
+                .child(confirm_board(danger("remove-now"), "Remove", &id, None, cx))
         } else if others.clone().next().is_none() {
             row.child(muted(
                 "It has issues and there is no other board to move them to.",
@@ -207,7 +205,8 @@ impl SettingsPage {
             let targets: Vec<_> = others
                 .map(|other| {
                     let to = Some(other.id.clone());
-                    confirm_board(&format!("to-{}", other.id), &other.name, &id, to, cx)
+                    let button = secondary(SharedString::from(format!("to-{}", other.id)));
+                    confirm_board(button, &other.name, &id, to, cx)
                 })
                 .collect();
             row.child(muted(format!("Move its {} to", issue_count(count)), cx))
@@ -218,15 +217,14 @@ impl SettingsPage {
 }
 
 fn confirm_board(
-    button: &str,
+    button: Button,
     label: &str,
     board: &str,
     move_to: Option<String>,
     cx: &mut Context<SettingsPage>,
 ) -> Button {
     let board = board.to_owned();
-    Button::new(SharedString::from(button.to_owned()))
-        .small()
+    button
         .label(label.to_owned())
         .on_click(cx.listener(move |this, _, _, cx| {
             this.removing = None;
@@ -238,9 +236,7 @@ fn confirm_board(
 }
 
 pub(crate) fn cancel(cx: &mut Context<SettingsPage>) -> Button {
-    Button::new("cancel-remove")
-        .ghost()
-        .small()
+    quiet("cancel-remove", cx)
         .label("Cancel")
         .on_click(cx.listener(|this, _, _, cx| {
             this.removing = None;

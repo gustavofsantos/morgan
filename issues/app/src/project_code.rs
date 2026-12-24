@@ -1,6 +1,7 @@
 //! The part of a project's page about code: repositories, workspace setup and workspaces.
 
 use morgan_issues_model::{ProjectSetup, ProjectSummary, Repo, Write};
+use morgan_ui::button::secondary;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::{ActiveTheme, IconName, Sizable, StyledExt};
 use morgan_ui::kit::{Context, IntoElement, ParentElement, SharedString, Styled, div};
@@ -70,9 +71,7 @@ impl ProjectPage {
             .map(|checkout| workspace_row(checkout, runs, cx))
             .collect();
         let new = (!project.setup.repos.is_empty()).then(|| {
-            Button::new("new-named-workspace")
-                .outline()
-                .small()
+            secondary("new-named-workspace")
                 .icon(IconName::Plus)
                 .label("New workspace")
                 .on_click(cx.listener(|_, _, window, cx| ask(WORKSPACE, window, cx)))
@@ -108,9 +107,7 @@ pub(crate) fn repositories(
     let none = rows
         .is_empty()
         .then(|| muted("No repositories. Issues here are work with no code.", cx));
-    let add = Button::new("add-repo")
-        .outline()
-        .small()
+    let add = secondary("add-repo")
         .icon(IconName::Plus)
         .label("Add repository")
         .on_click(cx.listener(|_, _, window, cx| ask(REPOSITORY, window, cx)));

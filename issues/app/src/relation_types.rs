@@ -1,7 +1,7 @@
 //! The types of relation the owner keeps: a row to rename or remove each, and one to add.
 
 use morgan_issues_model::{RelationType, Write};
-use morgan_ui::kit::component::button::Button;
+use morgan_ui::button::secondary;
 use morgan_ui::kit::component::input::{Input, InputState};
 use morgan_ui::kit::component::{Sizable, StyledExt};
 use morgan_ui::kit::{
@@ -85,8 +85,7 @@ impl TypeEditor {
 
 impl Render for TypeEditor {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let add = Button::new("add-type")
-            .outline()
+        let add = secondary("add-type")
             .label("Add")
             .on_click(cx.listener(|this, _, window, cx| this.add(window, cx)));
         let new = div()

@@ -1,10 +1,10 @@
 //! A project's settings: its name, its colour, its code, and removing it.
 
 use morgan_issues_model::{ProjectSummary, Workspace as Checkout, WorkspaceOp, Write};
+use morgan_ui::button::{danger, quiet};
 use morgan_ui::field::{Field, line};
-use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::input::InputState;
-use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
+use morgan_ui::kit::component::{ActiveTheme, StyledExt};
 use morgan_ui::kit::{
     AnyElement, Context, EventEmitter, IntoElement, ParentElement, Render, Styled, Subscription,
     Window, div,
@@ -85,9 +85,7 @@ impl ProjectPage {
         if !self.removing {
             return row
                 .child(
-                    Button::new("remove-project")
-                        .ghost()
-                        .small()
+                    quiet("remove-project", cx)
                         .text_color(cx.theme().danger)
                         .label("Remove project…")
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -100,9 +98,7 @@ impl ProjectPage {
         let id = project.id.clone();
         row.child(muted("Its issues stay, without a project.", cx))
             .child(
-                Button::new("remove-project-now")
-                    .danger()
-                    .small()
+                danger("remove-project-now")
                     .label(format!("Remove {}", project.name))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.removing = false;
@@ -110,8 +106,7 @@ impl ProjectPage {
                     })),
             )
             .child(
-                Button::new("keep-project")
-                    .small()
+                quiet("keep-project", cx)
                     .label("Cancel")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.removing = false;

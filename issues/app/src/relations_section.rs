@@ -1,6 +1,7 @@
 //! The issues this one is tied to, under its description, grouped by how.
 
 use morgan_issues_model::{IssueView, RelationView, Write};
+use morgan_ui::button::quiet;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::{ActiveTheme, IconName, Sizable, StyledExt};
 use morgan_ui::kit::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, div};
@@ -33,10 +34,9 @@ pub(crate) fn render_relations(
     } else {
         "Relations".to_owned()
     };
-    let add = Button::new("add-relation")
-        .outline()
-        .small()
-        .mt_2()
+    let add = quiet("add-relation", cx)
+        .mt_1()
+        .mx_neg_2p5()
         .icon(IconName::Plus)
         .label("Add relation")
         .on_click(cx.listener(|_, _, _, cx| cx.emit(PageRequest::AddRelation)));
@@ -47,7 +47,7 @@ pub(crate) fn render_relations(
     div()
         .v_flex()
         .gap_1()
-        .pt_4()
+        .pt_2()
         .border_t_1()
         .border_color(cx.theme().border)
         .items_start()

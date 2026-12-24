@@ -1,8 +1,8 @@
 //! The workspaces of the open issue, when its project has code.
 
 use morgan_issues_model::{IssueView, WorkspaceOp};
-use morgan_ui::kit::component::button::Button;
-use morgan_ui::kit::component::{Sizable, StyledExt};
+use morgan_ui::button::secondary;
+use morgan_ui::kit::component::StyledExt;
 use morgan_ui::kit::{Context, Div, ParentElement, Styled, div};
 use morgan_ui::layout::muted;
 
@@ -30,8 +30,7 @@ pub(crate) fn issue_workspaces(
         .collect();
     let key = issue.key;
     let new = rows.is_empty().then(|| {
-        let button = Button::new("new-workspace")
-            .small()
+        let button = secondary("new-workspace")
             .label("New workspace")
             .on_click(cx.listener(move |_, _, _, cx| {
                 cx.emit(WorkspaceOp::Create {

@@ -1,10 +1,11 @@
 //! What was said and done on an issue, oldest first, with the box to say more.
 
 use morgan_issues_model::{Actor, HistoryEntry, IssueKey, IssueView, NewComment, Write};
+use morgan_ui::button::secondary;
 use morgan_ui::kit::component::button::Button;
 use morgan_ui::kit::component::input::Textarea;
 use morgan_ui::kit::component::text::TextView;
-use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
+use morgan_ui::kit::component::{ActiveTheme, StyledExt};
 use morgan_ui::kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString, Styled,
     TestSupportExt, div,
@@ -60,7 +61,7 @@ pub(crate) fn render_activity(
     div()
         .v_flex()
         .gap_3()
-        .pt_4()
+        .pt_2()
         .border_t_1()
         .border_color(cx.theme().border)
         .child(heading(
@@ -112,10 +113,9 @@ fn heading(
 
 /// One box holding what is being said and the button that says it.
 fn composer(page: &IssuePage, cx: &mut Context<IssuePage>) -> impl IntoElement + use<> {
-    let send = Button::new("send-comment")
-        .small()
-        .mr_1()
-        .mb_1p5()
+    let send = secondary("send-comment")
+        .mr_0p5()
+        .mb_0p5()
         .label("Send")
         .on_click(cx.listener(|this, _, window, cx| this.send_comment(window, cx)));
     let typed = div()
@@ -209,8 +209,7 @@ fn answer_buttons(
         .enumerate()
         .map(|(n, answer)| {
             let body = answer.clone();
-            Button::new(SharedString::from(format!("answer-{ix}-{n}")))
-                .small()
+            secondary(SharedString::from(format!("answer-{ix}-{n}")))
                 .label(answer.clone())
                 .on_click(cx.listener(move |_, _, _, cx| {
                     let comment = NewComment {

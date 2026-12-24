@@ -1,6 +1,7 @@
 //! The issues set aside, each to restore or delete.
 
 use morgan_issues_model::{Card, IssueKey};
+use morgan_ui::button::{quiet, secondary};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
 use morgan_ui::kit::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, div};
@@ -44,18 +45,14 @@ impl Workspace {
             .child(title_button(key, card.title.clone(), cx))
             .child(muted(board, cx))
             .child(
-                Button::new(SharedString::from(format!("restore-{}", key.0)))
-                    .outline()
-                    .small()
+                secondary(SharedString::from(format!("restore-{}", key.0)))
                     .label("Restore")
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.file_away(key, false, window, cx);
                     })),
             )
             .child(
-                Button::new(SharedString::from(format!("delete-{}", key.0)))
-                    .ghost()
-                    .small()
+                quiet(SharedString::from(format!("delete-{}", key.0)), cx)
                     .text_color(cx.theme().danger)
                     .label("Delete…")
                     .on_click(cx.listener(move |this, _, window, cx| {

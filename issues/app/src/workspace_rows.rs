@@ -1,6 +1,7 @@
 //! A project's or an issue's workspaces, one row each.
 
 use morgan_issues_model::{Workspace as Checkout, WorkspaceOp};
+use morgan_ui::button::secondary;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
 use morgan_ui::kit::{
@@ -82,9 +83,7 @@ fn action<V: EventEmitter<WorkspaceOp> + 'static>(
     op: WorkspaceOp,
     cx: &mut Context<V>,
 ) -> Button {
-    Button::new(SharedString::from(format!("{id}-{name}")))
-        .outline()
-        .small()
+    secondary(SharedString::from(format!("{id}-{name}")))
         .label(label)
         .on_click(cx.listener(move |_, _, _, cx| cx.emit(op.clone())))
 }

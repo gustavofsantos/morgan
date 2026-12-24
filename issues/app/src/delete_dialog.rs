@@ -1,9 +1,10 @@
 //! Asking before an issue is removed for good, and offering to set it aside instead.
 
 use morgan_issues_model::{IssueKey, Write};
-use morgan_ui::kit::component::button::{Button, ButtonVariants};
+use morgan_ui::button::{danger, quiet};
+use morgan_ui::kit::component::button::Button;
 use morgan_ui::kit::component::{StyledExt, WindowExt};
-use morgan_ui::kit::{Context, ParentElement, Styled, WeakEntity, Window, div};
+use morgan_ui::kit::{App, Context, ParentElement, Styled, WeakEntity, Window, div};
 use morgan_ui::layout::muted;
 
 use crate::Workspace;
@@ -36,9 +37,9 @@ pub(crate) fn ask_delete(
             .h_flex()
             .gap_2()
             .pt_3()
-            .child(archive_instead(owner.clone(), issue))
+            .child(archive_instead(owner.clone(), issue, cx))
             .child(div().flex_1())
-            .child(cancel("cancel-delete"))
+            .child(cancel("cancel-delete", cx))
             .child(delete_button(owner.clone(), issue));
         let body = div()
             .v_flex()
@@ -63,9 +64,9 @@ fn ask_held(
             .h_flex()
             .gap_2()
             .pt_3()
-            .child(archive_instead(owner.clone(), issue))
+            .child(archive_instead(owner.clone(), issue, cx))
             .child(div().flex_1())
-            .child(cancel("cancel-delete"));
+            .child(cancel("cancel-delete", cx));
         let body = div()
             .v_flex()
             .text_sm()
@@ -107,8 +108,7 @@ fn ties(relations: usize, subtasks: usize) -> Vec<String> {
 }
 
 fn delete_button(owner: WeakEntity<Workspace>, issue: IssueKey) -> Button {
-    Button::new("delete-issue")
-        .danger()
+    danger("delete-issue")
         .label("Delete issue")
         .on_click(move |_, window, cx| {
             window.close_dialog(cx);
@@ -122,10 +122,9 @@ fn delete_button(owner: WeakEntity<Workspace>, issue: IssueKey) -> Button {
         })
 }
 
-fn archive_instead(owner: WeakEntity<Workspace>, issue: IssueKey) -> Button {
-    Button::new("archive-instead")
-        .ghost()
-        .child(div().underline().child("Archive instead"))
+fn archive_instead(owner: WeakEntity<Workspace>, issue: IssueKey, cx: &App) -> Button {
+    quiet("archive-instead", cx)
+        .label("Archive instead")
         .on_click(move |_, window, cx| {
             window.close_dialog(cx);
             drop(owner.update(cx, |this, cx| this.file_away(issue, true, window, cx)));

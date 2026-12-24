@@ -1,12 +1,12 @@
 //! The bottom of a dialog: leave it, or go ahead.
 
+use morgan_ui::button::quiet;
 use morgan_ui::kit::component::button::Button;
 use morgan_ui::kit::component::{ActiveTheme, StyledExt, WindowExt};
 use morgan_ui::kit::{App, Div, ParentElement, Styled, div};
 
-pub(crate) fn cancel(id: &'static str) -> Button {
-    Button::new(id)
-        .outline()
+pub(crate) fn cancel(id: &'static str, cx: &App) -> Button {
+    quiet(id, cx)
         .label("Cancel")
         .on_click(|_, window, cx| window.close_dialog(cx))
 }
@@ -24,6 +24,6 @@ pub(crate) fn footer(create: Button, cx: &App) -> Div {
         .border_color(cx.theme().border)
         .bg(cx.theme().sidebar)
         .rounded_b(cx.theme().radius_lg)
-        .child(cancel("cancel-create"))
+        .child(cancel("cancel-create", cx))
         .child(create)
 }

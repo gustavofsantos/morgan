@@ -1,7 +1,7 @@
 //! The window: sidebar, top bar and the page.
 
 use morgan_ui::actions::{Find, NewItem};
-use morgan_ui::kit::component::button::{Button, ButtonVariants};
+use morgan_ui::button::primary;
 use morgan_ui::kit::component::{ActiveTheme, StyledExt};
 use morgan_ui::kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Render, Styled, Window,
@@ -95,8 +95,7 @@ fn no_board(cx: &mut Context<Workspace>) -> impl IntoElement + use<> {
             cx,
         ))
         .child(
-            Button::new("first-board")
-                .primary()
+            primary("first-board")
                 .label("New board…")
                 .on_click(cx.listener(|this, _, window, cx| {
                     dialogs::new_board(this, window, cx);

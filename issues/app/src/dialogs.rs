@@ -1,7 +1,8 @@
 //! Creating things asks for the minimum; the rest is edited where the thing lives.
 
 use morgan_issues_model::{BoardPatch, IssueDraft, Priority, Write};
-use morgan_ui::kit::component::button::{Button, ButtonVariants};
+use morgan_ui::button::primary;
+use morgan_ui::kit::component::button::Button;
 use morgan_ui::kit::component::input::{Input, InputState, Textarea, TextareaState};
 use morgan_ui::kit::component::{Sizable, StyledExt, WindowExt};
 use morgan_ui::kit::{
@@ -191,8 +192,7 @@ pub(crate) fn create_button<T: 'static>(
     cx: &mut Context<T>,
     create: fn(&mut T, &mut Window, &mut Context<T>),
 ) -> Button {
-    Button::new(id)
-        .primary()
+    primary(id)
         .label(label)
         .on_click(cx.listener(move |this, _, window, cx| create(this, window, cx)))
 }

@@ -1,6 +1,7 @@
 //! The top of a column's editor: its name, what it is to the board and where it stands.
 
 use morgan_issues_model::{BoardPatch, BoardView, ColumnPatch, ColumnView, Write};
+use morgan_ui::button::secondary;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::{Disableable, IconName, Sizable, StyledExt};
 use morgan_ui::kit::{Context, IntoElement, ParentElement, Styled, div};
@@ -38,8 +39,7 @@ pub(crate) fn column_header(
 fn finish(column: &ColumnView, board: &BoardView, cx: &mut Context<SettingsPage>) -> Button {
     let done = board.done_column == column.id;
     let (id, chosen) = (board.id.clone(), column.id.clone());
-    Button::new("done-here")
-        .small()
+    secondary("done-here")
         .disabled(done || board.new_issues_start_in == column.id)
         .label(if done {
             "Issues are done here"

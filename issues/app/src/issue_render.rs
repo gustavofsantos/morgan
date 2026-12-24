@@ -1,10 +1,10 @@
 //! The issue's page: the text and the comments, with its column and priority at the side.
 
 use morgan_issues_model::IssueView;
-use morgan_ui::kit::component::button::{Button, ButtonVariants};
+use morgan_ui::button::{quiet, secondary};
 use morgan_ui::kit::component::input::{Input, Textarea};
 use morgan_ui::kit::component::text::TextView;
-use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
+use morgan_ui::kit::component::{Sizable, StyledExt};
 use morgan_ui::kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Render,
     StatefulInteractiveElement, Styled, Window, div, rems,
@@ -26,7 +26,7 @@ impl Render for IssuePage {
             .v_flex()
             .w_full()
             .max_w(rems(41.75))
-            .gap_3()
+            .gap_2()
             .p_6()
             .pt_4()
             .child(
@@ -65,8 +65,7 @@ impl Render for IssuePage {
 impl IssuePage {
     fn render_description(&self, issue: &IssueView, cx: &mut Context<Self>) -> AnyElement {
         if self.editing {
-            let done = Button::new("done-description")
-                .small()
+            let done = secondary("done-description")
                 .label("Done")
                 .on_click(cx.listener(|this, _, _, cx| this.finish_description(cx)));
             return div()
@@ -90,13 +89,10 @@ impl IssuePage {
             .items_start()
             .children(text)
             .child(
-                Button::new("edit-description")
-                    .ghost()
-                    .small()
-                    .mx_neg_2()
+                quiet("edit-description", cx)
+                    .mx_neg_2p5()
                     .icon(icon("pencil-simple"))
                     .label(label)
-                    .text_color(cx.theme().muted_foreground)
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.editing = true;
                         let input = this.description.input().clone();

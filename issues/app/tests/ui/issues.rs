@@ -222,3 +222,19 @@ fn a_folded_last_column_stays_inside_a_narrow_window(cx: &mut TestAppContext) {
         .update(|window, _| window.find_by_label("Expand Done").bounds());
     assert!(strip.right() <= px(900.), "cut off at {:?}", strip.right());
 }
+
+#[gpui_kit::test]
+fn a_board_with_no_issues_offers_the_first_one(cx: &mut TestAppContext) {
+    let memory = tracker();
+    let mut app = App::open(&memory, cx);
+    let dashed = |app: &mut App| {
+        app.cx
+            .update(|window, _| window.try_find_by_label("Add an issue…").is_some())
+    };
+    assert!(!dashed(&mut app), "the empty board has its own offer");
+    app.click("add-issue");
+    app.input("The first one");
+    app.click("create-issue");
+    assert!(app.shows("card-MOR-1"));
+    assert!(dashed(&mut app));
+}

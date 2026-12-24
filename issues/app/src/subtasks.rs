@@ -1,9 +1,9 @@
 //! The parts of an issue, under its description, and the field that adds one.
 
 use morgan_issues_model::{ColumnMark, IssueDraft, IssueView, Priority, RelationView, Write};
-use morgan_ui::kit::component::button::{Button, ButtonVariants};
+use morgan_ui::button::{primary, quiet};
 use morgan_ui::kit::component::input::{Escape, Input};
-use morgan_ui::kit::component::{ActiveTheme, IconName, Sizable, StyledExt};
+use morgan_ui::kit::component::{ActiveTheme, IconName, StyledExt};
 use morgan_ui::kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Styled, Window, div,
 };
@@ -36,13 +36,10 @@ impl IssuePage {
 
     fn render_new_subtask(&self, cx: &mut Context<Self>) -> AnyElement {
         if !self.part.open {
-            let button = Button::new("add-subtask")
-                .ghost()
-                .small()
+            let button = quiet("add-subtask", cx)
                 .icon(IconName::Plus)
                 .label("Add subtask")
-                .mx_neg_2()
-                .text_color(cx.theme().muted_foreground)
+                .mx_neg_2p5()
                 .on_click(cx.listener(|this, _, window, cx| this.start_part(window, cx)));
             return div().h_flex().child(button).into_any_element();
         }
@@ -50,16 +47,12 @@ impl IssuePage {
             .h_flex()
             .gap_2()
             .child(
-                Button::new("cancel-subtask")
-                    .ghost()
-                    .small()
+                quiet("cancel-subtask", cx)
                     .label("Cancel")
                     .on_click(cx.listener(|this, _, _, cx| this.stop_part(cx))),
             )
             .child(
-                Button::new("create-subtask")
-                    .primary()
-                    .small()
+                primary("create-subtask")
                     .label("Create")
                     .on_click(cx.listener(|this, _, window, cx| this.add_part(window, cx))),
             );

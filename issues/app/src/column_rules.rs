@@ -1,6 +1,7 @@
 //! The rules of a column, as agents read them, behind the mark in its header.
 
 use morgan_issues_model::ColumnView;
+use morgan_ui::button::secondary;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::popover::Popover;
 use morgan_ui::kit::component::{IconName, Sizable, StyledExt};
@@ -57,9 +58,7 @@ pub(crate) fn column_rules(
                 .collect();
             let flags: Vec<_> = enforced.iter().map(|flag| muted(*flag, cx)).collect();
             let (id, workspace) = (id.clone(), workspace.clone());
-            let edit = Button::new("edit-rules")
-                .small()
-                .outline()
+            let edit = secondary("edit-rules")
                 .w_full()
                 .label("Edit column rules")
                 .on_click(move |_, window, cx| {

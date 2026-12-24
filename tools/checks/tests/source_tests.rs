@@ -89,3 +89,15 @@ fn exists_near(file: &str, path: &str) -> bool {
     let folder = folder.parent().unwrap_or(&root);
     root.join(path).exists() || folder.join(path).exists()
 }
+
+#[test]
+fn filled_buttons_come_from_morgan_ui() {
+    for (name, text) in files("issues", is_rust) {
+        for call in [".primary()", ".danger()"] {
+            assert!(
+                !text.contains(call),
+                "{name}: use `morgan_ui::button`, not `{call}`"
+            );
+        }
+    }
+}

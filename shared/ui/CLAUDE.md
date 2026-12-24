@@ -6,6 +6,7 @@ The Morgan look on GPUI Kit. Apps reach GPUI through `morgan_ui::kit`.
 - `src/fonts.rs`: Manrope for text, JetBrains Mono for code, bundled from `assets/fonts`.
 - `assets/icons`: Phosphor (regular), saved under the file names the Kit asks for. A test fails when a
   Kit update asks for a new icon: copy the matching Phosphor file under that name. Never draw one.
+- `button`: the four kinds (primary, secondary, quiet, danger). A labelled button is one of them.
 - `actions`: commands every app has (declaring one needs GPUI itself).
 - Ours: `icon` (a Phosphor file by name), `field` (input bound to a stored value),
   `segmented` (one of a few, in a track), `when` (a moment in words) and `layout`

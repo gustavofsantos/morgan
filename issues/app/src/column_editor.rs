@@ -1,7 +1,7 @@
 //! The rules of the selected column. The two checkboxes are enforced; the texts guide agents.
 
 use morgan_issues_model::{BoardView, ColumnPatch, ColumnView, Write};
-use morgan_ui::kit::component::button::{Button, ButtonVariants};
+use morgan_ui::button::{quiet, secondary};
 use morgan_ui::kit::component::checkbox::Checkbox;
 use morgan_ui::kit::component::input::Input;
 use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
@@ -104,9 +104,7 @@ impl SettingsPage {
         let count = column.cards.len();
         if self.removing != Some(Removing::Column) {
             return row.child(
-                Button::new("remove-column")
-                    .ghost()
-                    .small()
+                quiet("remove-column", cx)
                     .text_color(cx.theme().danger)
                     .label(if count == 0 {
                         "Remove column"
@@ -129,8 +127,7 @@ impl SettingsPage {
             .filter(|other| other.id != column.id)
             .map(|other| {
                 let (id, to) = (id.clone(), other.id.clone());
-                Button::new(SharedString::from(format!("into-{}", other.id)))
-                    .small()
+                secondary(SharedString::from(format!("into-{}", other.id)))
                     .label(other.name.clone())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.removing = None;
