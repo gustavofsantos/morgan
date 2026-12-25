@@ -1,13 +1,13 @@
 # Morgan
 
 Local apps for thinking and working with AI agents, for one person (the owner) on their own computer.
-This branch, `v4-develop`, is Morgan V4: a Rust monorepo with native windows on GPUI Kit, one folder
+This is Morgan V4: a Rust monorepo with native windows on GPUI Kit, one folder
 per product, and `shared/` for what knows nothing of any product. The only product so far is Morgan
 Issues: a tracker with a window for the owner and the `mi` command for agents.
 
-Morgan 0.3.x (Tauri, React, an MCP server, whiteboards) is another code base, on `develop`. Nothing
+Morgan 0.3.x (Tauri, React, an MCP server, whiteboards) is another code base, at tag `v0.3.1`. Nothing
 of it is here: the `mcp__morgan__*` tools talk to that app, and untracked `ui/`, `crates/` or
-`shells/`, left by a visit to `develop`, are its build output.
+`shells/`, left by a visit to it, are its build output.
 
 ## Map
 
@@ -55,6 +55,7 @@ is about, `grep -m1 '^//!' issues/app/src/*.rs` prints the first line of each.
 
 ## Git
 
-Work on `v4-develop` and push there (no pull requests). Pull first; other sessions may share this
+Work on `develop` and push there (no pull requests). `main` holds what is released: only the owner
+merges into it and tags, so never push to it. Pull first; other sessions may share this
 checkout, so commit only your own files. Conventional commits. CI must be green on Linux and macOS.
-Port code from 0.3.x with `git show develop:<path>`. No tag or release unless the owner asks.
+Port code from 0.3.x with `git show v0.3.1:<path>`. No tag or release unless the owner asks.

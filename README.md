@@ -1,7 +1,7 @@
 # Morgan V4
 
-Local apps for thinking and working with AI agents. This branch is a new monorepo in Rust with GPUI;
-Morgan 0.3.x lives on `develop`. The first app is Morgan Issues: an issue tracker with a window for you and the
+Local apps for thinking and working with AI agents. It is a monorepo in Rust with GPUI;
+Morgan 0.3.x is at tag `v0.3.1`. The first app is Morgan Issues: an issue tracker with a window for you and the
 `mi` command for agents.
 
 ## Try it (Linux and macOS)
@@ -16,7 +16,6 @@ sudo apt install build-essential git pkg-config libxkbcommon-dev libxkbcommon-x1
 On macOS, install the Xcode command line tools (`xcode-select --install`). Then:
 
 ```sh
-git switch v4-develop
 make run
 ```
 
