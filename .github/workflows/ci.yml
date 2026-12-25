@@ -12,6 +12,8 @@ permissions:
 env:
   # Each run starts from the cache: incremental files would only take disk.
   CARGO_INCREMENTAL: 0
+  # A runner has one checkout: everything stays in the folder the cache keeps.
+  CARGO_BUILD_BUILD_DIR: ${{ github.workspace }}/target
 
 jobs:
   build:

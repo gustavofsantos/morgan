@@ -4,6 +4,9 @@
 
 JSCPD := npx --yes jscpd@5.4.4
 SCOPE := $(if $(MOD),-p $(MOD),--workspace)
+# Clippy and coverage put their own wrapper in place of the one in .cargo/config.toml, which keeps
+# checkouts apart in the shared build folder: they build inside this checkout.
+OWN_BUILD = CARGO_BUILD_BUILD_DIR=$(CURDIR)/target
 
 help: ## List the tasks
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z]+:.*## / { printf "  %-12s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -18,13 +21,13 @@ fmt: ## Format check
 	cargo fmt --all --check
 
 lint: ## Clippy, warnings fail
-	cargo clippy $(SCOPE) --all-targets --all-features --locked -- -D warnings
+	$(OWN_BUILD)/lint cargo clippy $(SCOPE) --all-targets --all-features --locked -- -D warnings
 
 test: ## Tests, repository rules included
 	cargo test $(SCOPE) --locked
 
 coverage: ## Tests, failing under 80% of lines covered
-	cargo llvm-cov --workspace --locked --fail-under-lines 80
+	$(OWN_BUILD)/llvm-cov-target cargo llvm-cov --workspace --locked --fail-under-lines 80
 
 docs: ## Broken links in doc comments
 	RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items --locked

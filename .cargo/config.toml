@@ -1,0 +1,7 @@
+# Intermediate artifacts are built under ~/.cargo (or wherever CARGO_HOME points), shared by every
+# checkout of this repository: external dependencies compile once. Binaries stay in `target/`.
+[build]
+build-dir = "{cargo-cache-home}/build/morgan"
+# Cargo tells checkouts apart by file times only, so one could take another's crate as fresh. It hashes
+# this path, different in each checkout, into the names of this workspace's crates, and only those.
+rustc-workspace-wrapper = ".cargo/workspace-wrapper.sh"
