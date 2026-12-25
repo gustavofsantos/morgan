@@ -6,8 +6,8 @@ per product, and `shared/` for what knows nothing of any product. The only produ
 Issues: a tracker with a window for the owner and the `mi` command for agents.
 
 Morgan 0.3.x (Tauri, React, an MCP server, whiteboards) is another code base, on `develop`. Nothing
-of it is here. Untracked `ui/`, `crates/` and `shells/` are its build leftovers, and the
-`mcp__morgan__*` tools talk to that app: neither says anything about this code.
+of it is here: the `mcp__morgan__*` tools talk to that app, and untracked `ui/`, `crates/` or
+`shells/`, left by a visit to `develop`, are its build output.
 
 ## Map
 
