@@ -2,15 +2,15 @@
 
 use morgan_issues_model::IssueView;
 use morgan_ui::button::{quiet, secondary};
-use morgan_ui::kit::component::input::{Input, Textarea};
+use morgan_ui::kit::component::StyledExt;
+use morgan_ui::kit::component::input::Textarea;
 use morgan_ui::kit::component::text::TextView;
-use morgan_ui::kit::component::{Sizable, StyledExt};
 use morgan_ui::kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Render,
     StatefulInteractiveElement, Styled, Window, div, rems,
 };
 
-use morgan_ui::{icon, layout::TITLE_REMS};
+use morgan_ui::{icon, layout::title_input};
 
 use crate::activity::render_activity;
 use crate::issue::IssuePage;
@@ -29,14 +29,7 @@ impl Render for IssuePage {
             .gap_2()
             .p_6()
             .pt_4()
-            .child(
-                div().mx_neg_3().font_semibold().child(
-                    Input::new(self.title.input())
-                        .large()
-                        .appearance(false)
-                        .text_size(rems(TITLE_REMS)),
-                ),
-            )
+            .child(title_input(self.title.input()).flex_none())
             .child(self.render_description(&issue, cx))
             .child(self.render_subtasks(&issue, cx))
             .child(render_relations(&issue, self.folded.relations, cx))

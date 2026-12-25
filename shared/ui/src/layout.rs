@@ -4,7 +4,7 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{ActiveTheme, Sizable, StyledExt};
 use gpui_kit::{
     AnyElement, App, Div, ElementId, Entity, InteractiveElement, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, div, rems,
+    SharedString, StatefulInteractiveElement, Styled, div, relative, rems,
 };
 
 /// The size of the name at the top of a page or an issue.
@@ -31,7 +31,9 @@ pub fn title_input(input: &Entity<InputState>) -> Div {
         Input::new(input)
             .large()
             .appearance(false)
-            .text_size(rems(TITLE_REMS)),
+            .text_size(rems(TITLE_REMS))
+            // The Kit's line is 1.25 rem whatever the text size, which cuts the tails of a title.
+            .line_height(relative(1.4)),
     )
 }
 
