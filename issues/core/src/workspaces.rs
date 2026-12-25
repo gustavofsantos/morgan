@@ -14,7 +14,7 @@ use crate::{Core, CoreError, Tx};
 
 /// What to carry out, with all it takes.
 pub struct Job {
-    /// The record as it is, or as it will be once created.
+    /// The record as it is.
     pub workspace: Workspace,
     pub setup: ProjectSetup,
     pub settings: Settings,
@@ -22,7 +22,8 @@ pub struct Job {
 }
 
 impl Core {
-    /// Checks the right to do `op` and says what it takes.
+    /// Checks the right to do `op` and says what it takes. A workspace to create is on record from
+    /// here on: whoever fails to make its folder releases it.
     ///
     /// # Errors
     /// The refusal to reply with.
@@ -33,8 +34,8 @@ impl Core {
     fn job(&mut self, auth: &Auth, op: &WorkspaceOp) -> Result<Job, CoreError> {
         let now = (self.clock)();
         self.leases.expire(now);
-        let tx = self.store.begin()?;
-        let tx = tx.as_ref();
+        let mut reserving = self.store.begin()?;
+        let tx = reserving.as_ref();
         let settings = tx.settings()?.unwrap_or_default();
         let workspace = match op {
             WorkspaceOp::Create {
@@ -62,12 +63,30 @@ impl Core {
             }
             writer.actor()
         };
+        // On record before git runs, so what it is made from cannot be removed meanwhile.
+        if matches!(op, WorkspaceOp::Create { .. }) {
+            reserving.put_workspace(&workspace)?;
+            reserving.commit()?;
+        }
         Ok(Job {
             workspace,
             setup,
             settings,
             actor,
         })
+    }
+
+    /// Drops the record of a workspace whose folder was never made.
+    ///
+    /// # Errors
+    /// When it cannot be stored.
+    pub fn release_workspace(&mut self, job: &Job) -> Result<(), Failure> {
+        let released = (|| {
+            let mut tx = self.store.begin()?;
+            tx.remove_workspace(&job.workspace.name)?;
+            tx.commit().map_err(CoreError::from)
+        })();
+        released.map_err(|error: CoreError| error.failure())
     }
 
     /// Keeps the record, and says on its issue what happened.

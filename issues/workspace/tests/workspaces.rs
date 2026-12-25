@@ -86,6 +86,8 @@ fn a_failed_setup_keeps_the_folder_and_a_failed_clone_leaves_nothing() {
     let refusal = fixture.refused(&second);
     assert!(refusal.contains("git clone failed"), "{refusal}");
     assert!(!fixture.dir.path().join("work/web/second").exists());
+    // Nor is it left on record.
+    fixture.refused(&WorkspaceOp::Show("second".to_owned()));
 }
 
 #[test]

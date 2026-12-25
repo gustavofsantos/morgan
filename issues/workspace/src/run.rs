@@ -37,6 +37,8 @@ fn perform(core: &Mutex<Core>, auth: &Auth, op: &WorkspaceOp) -> Result<Workspac
             let made = create(&job);
             if made.is_ok() || crate::paths::expand(&job.workspace.path).exists() {
                 locked().save_workspace(&job, "created")?;
+            } else {
+                locked().release_workspace(&job)?;
             }
             made.map_err(refused)?;
             format!("Created {name} at {}", job.workspace.path)

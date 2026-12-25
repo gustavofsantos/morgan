@@ -1,7 +1,7 @@
 //! What may be set up for code, and by whom.
 
 use morgan_issues_model::{
-    Auth, ErrorCode, ProjectColor, ProjectSetup, Read, Reply, Repo, Settings, Write,
+    Auth, ErrorCode, ProjectColor, ProjectSetup, Read, Reply, Repo, Settings, WorkspaceOp, Write,
 };
 
 use crate::support::Tracker;
@@ -78,4 +78,29 @@ fn only_the_owner_sets_up_and_nothing_passes_for_an_option() {
         let save = Write::SaveSettings(settings);
         assert_eq!(refusal(&mut tracker, Auth::Owner, save), ErrorCode::Invalid);
     }
+}
+
+#[test]
+fn a_workspace_being_made_keeps_its_project_and_issue() {
+    let mut tracker = web();
+    tracker.done(Auth::Owner, setup(&["acme/site"]));
+    let issue = tracker.file(Auth::Owner, "Work");
+    let create = WorkspaceOp::Create {
+        project: Some("web".to_owned()),
+        issue: Some(issue),
+        name: None,
+    };
+    // The job is taken and git has not run yet.
+    let job = tracker.0.workspace_job(&Auth::Owner, &create).unwrap();
+    for write in [
+        Write::RemoveProject("web".to_owned()),
+        Write::DeleteIssue(issue),
+    ] {
+        assert_eq!(
+            refusal(&mut tracker, Auth::Owner, write),
+            ErrorCode::Invalid
+        );
+    }
+    tracker.0.release_workspace(&job).unwrap();
+    tracker.done(Auth::Owner, Write::DeleteIssue(issue));
 }
