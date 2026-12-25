@@ -45,11 +45,10 @@ pub(crate) fn remove(job: &Job) -> Result<Option<String>, String> {
         git(&from, &["worktree", "remove", &path])?;
     }
     let root = expand(&job.workspace.path);
-    if !job.setup.files.is_empty() && root.exists() {
-        let from = expand(&job.setup.files);
-        if from.is_dir() {
-            remove_copies(&from, &root).map_err(|error| error.to_string())?;
-        }
+    // Without a folder of files the path is empty, which is no directory.
+    let from = expand(&job.setup.files);
+    if from.is_dir() {
+        remove_copies(&from, &root).map_err(|error| error.to_string())?;
     }
     drop(fs::remove_dir_all(root.join(".mi")));
     // Only an empty folder goes: what was put there by hand stays.

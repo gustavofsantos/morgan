@@ -43,6 +43,8 @@ is about, `grep -m1 '^//!' issues/app/src/*.rs` prints the first line of each.
 - `make run`, `make screenshot`: open the app, or save what it draws to `shots/`.
 - `make coverage`: tests, failing under 80% of lines covered, with higher floors for the rules, the
   data, git and the socket, counted from their own tests (see the Makefile).
+- `make mutants`: after changing one of the critical flows (`CRITICAL` in the Makefile: write rights,
+  removals, workspaces, the database), and only then. A mutant it reports needs a test that notices it.
 
 ## Code
 

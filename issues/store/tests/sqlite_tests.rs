@@ -78,3 +78,11 @@ fn each_comment_gets_the_next_number() {
     let read = tx.comments(IssueKey(1)).unwrap();
     assert_eq!(read.last().map(|comment| comment.id), Some(CommentId(2)));
 }
+
+#[test]
+fn only_the_opening_that_created_the_file_finds_it_new() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("issues.db");
+    assert!(SqliteStore::open(&path).unwrap().is_new());
+    assert!(!SqliteStore::open(&path).unwrap().is_new());
+}

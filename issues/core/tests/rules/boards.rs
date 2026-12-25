@@ -195,3 +195,29 @@ fn a_removed_board_sends_its_issues_to_another() {
         ("later", "backlog")
     );
 }
+
+#[test]
+fn removing_a_column_moves_only_what_was_in_it_on_that_board() {
+    let mut tracker = Tracker::new();
+    tracker.board("Ideas");
+    let on = |tracker: &mut Tracker, board: &str, column: &str| {
+        let draft = morgan_issues_model::IssueDraft {
+            board: Some(board.into()),
+            title: "Work".into(),
+            ..Default::default()
+        };
+        let made = tracker.done(Auth::Owner, Write::CreateIssue(draft));
+        let key = made.split(' ').next().unwrap().parse().unwrap();
+        tracker.done(Auth::Owner, moving(key, column, None));
+        key
+    };
+    let moved = on(&mut tracker, "tasks", "doing");
+    let beside = on(&mut tracker, "tasks", "todo");
+    let elsewhere = on(&mut tracker, "ideas", "doing");
+
+    tracker.done(Auth::Owner, remove("doing", Some("done")));
+
+    assert_eq!(tracker.show(moved).column, "done");
+    assert_eq!(tracker.show(beside).column, "todo");
+    assert_eq!(tracker.show(elsewhere).column, "doing");
+}

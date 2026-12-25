@@ -106,3 +106,32 @@ fn an_agent_needs_a_token_for_the_issue_and_no_one_else_may_hold_it() {
     assert!(matches!(reply, Reply::Workspace(_)), "{reply:?}");
     assert!(fixture.history().contains("workspace mor-1 created"));
 }
+
+#[test]
+fn each_repository_of_a_workspace_is_removed_from_its_own_clone() {
+    let fixture = Fixture::new(&ProjectSetup::default());
+    let second = fixture.dir.path().join("lib");
+    fs::create_dir(&second).unwrap();
+    git(&second, &["init", "-b", "main"]);
+    git(&second, &["commit", "--allow-empty", "-m", "start"]);
+    fixture.add_repo(&second.to_string_lossy());
+    fixture.owner(&new_workspace());
+
+    let removed = fixture.owner(&WorkspaceOp::Remove("mor-1".to_owned()));
+    assert_eq!(removed.message, "Removed mor-1");
+    assert!(!fixture.dir.path().join("work/web/mor-1").exists());
+}
+
+#[test]
+fn a_projects_files_are_copied_with_their_folders_and_without_git() {
+    let fixture = Fixture::new(&ProjectSetup::default());
+    let files = fixture.dir.path().join("files");
+    for folder in ["docs", ".git"] {
+        fs::create_dir(files.join(folder)).unwrap();
+        fs::write(files.join(folder).join("note"), "x").unwrap();
+    }
+    fixture.owner(&new_workspace());
+    let root = fixture.dir.path().join("work/web/mor-1");
+    assert!(root.join("docs/note").exists());
+    assert!(!root.join(".git").exists());
+}

@@ -121,3 +121,20 @@ fn a_subtask_leaves_the_parent_with_its_holder() {
     tracker.0.run(Command::ReleaseToken(token));
     assert_eq!(tracker.show(parent).held_by, None);
 }
+
+#[test]
+fn a_token_that_never_wrote_lasts_ten_minutes_and_says_so() {
+    let mut tracker = Tracker::new();
+    let reply = tracker.0.run(Command::RequestToken {
+        name: "idle".into(),
+        target: Target::Board("tasks".into()),
+    });
+    let Reply::Token(grant) = reply else {
+        panic!("{reply:?}")
+    };
+    assert_eq!(grant.expires_in_minutes, 10);
+
+    wait_minutes(10);
+    let reply = tracker.write(Auth::Token(grant.token), issue("Too late"));
+    assert_eq!(refused(&reply).0, ErrorCode::Denied);
+}

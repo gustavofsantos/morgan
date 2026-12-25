@@ -1,6 +1,6 @@
 # `make` lists the tasks. MOD=<crate> narrows test and lint to one crate (e.g. MOD=morgan-ui).
 .DEFAULT_GOAL := help
-.PHONY: help setup check fmt lint test coverage docs deps unused duplicates typos run screenshot screens install uninstall
+.PHONY: help setup check fmt lint test coverage mutants docs deps unused duplicates typos run screenshot screens install uninstall
 
 JSCPD := npx --yes jscpd@5.4.4
 SCOPE := $(if $(MOD),-p $(MOD),--workspace)
@@ -13,7 +13,7 @@ help: ## List the tasks
 
 setup: ## Install the checking tools
 	rustup component add clippy rustfmt rust-analyzer llvm-tools-preview
-	cargo install --locked cargo-shear@1.14.1 cargo-deny@0.22.3 cargo-workspace-unused-pub@0.1.0 typos-cli@1.53.0 cargo-llvm-cov@0.9.4
+	cargo install --locked cargo-shear@1.14.1 cargo-deny@0.22.3 cargo-workspace-unused-pub@0.1.0 typos-cli@1.53.0 cargo-llvm-cov@0.9.4 cargo-mutants@27.1.0
 
 check: fmt lint coverage docs deps unused duplicates typos ## Everything CI checks
 
@@ -40,6 +40,22 @@ coverage: ## Tests, failing under the floors of covered lines
 		|| { echo "$(UNDER) 95% together, 80% in each file (rules and data)"; exit 1; }
 	$(COVER) $(GIT_AND_SOCKET) --fail-under-lines 88 --fail-under-file-lines 65 \
 		|| { echo "$(UNDER) 88% together, 65% in each file (git and socket)"; exit 1; }
+
+# The flows where a wrong rule loses work or lets the wrong one write. Mutation testing changes their
+# code and fails when no test notices. It takes minutes, so it is not part of `check` nor of CI: run it
+# after changing one of these files. Add a file here only when it holds such a flow.
+CRITICAL := \
+	$(addprefix issues/core/src/,rights.rs tokens.rs writes.rs moves.rs subtasks.rs) \
+	$(addprefix issues/core/src/,archive.rs boards.rs columns.rs projects.rs workspaces.rs) \
+	$(addprefix issues/workspace/src/,remove.rs state.rs files.rs) \
+	$(addprefix issues/store/src/,schema.rs sqlite.rs)
+CRITICAL_CRATES := morgan-issues-core morgan-issues-store morgan-issues-workspace
+JOBS ?= 4
+
+mutants: ## Do the tests of the critical flows notice a change in them? (minutes)
+	@for f in $(CRITICAL); do test -f $$f || { echo "Makefile: CRITICAL names $$f, which is gone"; exit 1; }; done
+	CARGO_BUILD_BUILD_DIR='{workspace-root}/target' cargo mutants $(CRITICAL_CRATES:%=-p %) \
+		$(CRITICAL:%=-f %) $(CRITICAL_CRATES:%=--test-package %) -j $(JOBS) -o target/mutants
 
 docs: ## Broken links in doc comments
 	RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items --locked
