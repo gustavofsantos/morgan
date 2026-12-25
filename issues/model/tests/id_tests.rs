@@ -47,3 +47,13 @@ fn priorities_read_their_own_words_and_urgent_sorts_first() {
     }
     assert!("highest".parse::<Priority>().is_err());
 }
+
+#[test]
+fn a_comment_is_written_with_a_c_and_read_back() {
+    let comment = morgan_issues_model::CommentId(14);
+    assert_eq!(comment.to_string(), "c14");
+    assert_eq!("c14".parse(), Ok(comment));
+    for wrong in ["14", "c", "cx"] {
+        assert!(wrong.parse::<morgan_issues_model::CommentId>().is_err());
+    }
+}

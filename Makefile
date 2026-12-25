@@ -26,8 +26,20 @@ lint: ## Clippy, warnings fail
 test: ## Tests, repository rules included
 	cargo test $(SCOPE) --locked
 
-coverage: ## Tests, failing under 80% of lines covered
-	$(OWN_BUILD)/llvm-cov-target cargo llvm-cov --workspace --locked --fail-under-lines 80
+# Each run counts only what the tests of the crates named reach: what the window or `mi` happen to run
+# does not count for the rules. Floors are only raised: cover the code instead of lowering one.
+COVER = $(OWN_BUILD)/llvm-cov-target cargo llvm-cov --locked
+RULES_AND_DATA := -p morgan-issues-core -p morgan-issues-model -p morgan-issues-store
+GIT_AND_SOCKET := -p morgan-issues-workspace -p morgan-ipc
+# llvm-cov does not say which floor was missed: the table above its exit has the numbers, by line.
+UNDER := Coverage failed. Test what the Lines column above shows as missed. Floors:
+
+coverage: ## Tests, failing under the floors of covered lines
+	$(COVER) --workspace --fail-under-lines 80
+	$(COVER) $(RULES_AND_DATA) --fail-under-lines 95 --fail-under-file-lines 80 \
+		|| { echo "$(UNDER) 95% together, 80% in each file (rules and data)"; exit 1; }
+	$(COVER) $(GIT_AND_SOCKET) --fail-under-lines 88 --fail-under-file-lines 65 \
+		|| { echo "$(UNDER) 88% together, 65% in each file (git and socket)"; exit 1; }
 
 docs: ## Broken links in doc comments
 	RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items --locked

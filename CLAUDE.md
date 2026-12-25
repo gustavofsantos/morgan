@@ -41,7 +41,8 @@ is about, `grep -m1 '^//!' issues/app/src/*.rs` prints the first line of each.
 - `make test MOD=<crate>`, `make lint MOD=<crate>`: one crate, by package name. Use these while working.
 - `make check`: everything CI runs. Run it before every push. `make setup` installs its tools.
 - `make run`, `make screenshot`: open the app, or save what it draws to `shots/`.
-- `make coverage`: tests, failing under 80% of lines covered.
+- `make coverage`: tests, failing under 80% of lines covered, with higher floors for the rules, the
+  data, git and the socket, counted from their own tests (see the Makefile).
 
 ## Code
 
@@ -49,7 +50,7 @@ is about, `grep -m1 '^//!' issues/app/src/*.rs` prints the first line of each.
 - Tests go in the crate's `tests/` folder, never inline.
 - Do not crash: no `unwrap`, `expect`, `panic!` or indexing outside tests. Return the error.
 - To silence a lint, `#[expect(lint, reason = "...")]` on the smallest item. Never loosen a rule in
-  `Cargo.toml`, `clippy.toml` or `.jscpd.json` to get green: change the code.
+  `Cargo.toml`, `clippy.toml`, `.jscpd.json` or a coverage floor to get green: change the code.
 - A rule that can be checked becomes a lint or a test, not a paragraph here.
 - A change that makes a `CLAUDE.md` or the README untrue updates it in the same commit.
 
