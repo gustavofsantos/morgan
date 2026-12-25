@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use gpui_kit::component::Root;
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
-use gpui_kit::{AppContext, ElementId, SharedString, TestAppContext, VisualTestContext};
+use gpui_kit::{AppContext, ElementId, Pixels, SharedString, TestAppContext, VisualTestContext};
 use morgan_issues_app::{Backend, Workspace};
 use morgan_issues_core::Core;
 use morgan_issues_model::{
@@ -137,6 +137,17 @@ impl<'a> App<'a> {
         self.settle();
     }
 
+    pub(crate) fn width(&mut self, id: &str) -> Pixels {
+        let id = ElementId::from(SharedString::from(id.to_owned()));
+        self.cx.update(|window, _| {
+            let shown = window.elements();
+            let found = shown
+                .iter()
+                .find(|element| element.path().last() == Some(&id));
+            found.map_or_else(Pixels::default, |element| element.bounds().size.width)
+        })
+    }
+
     pub(crate) fn shows(&mut self, id: &str) -> bool {
         let id = ElementId::from(SharedString::from(id.to_owned()));
         self.cx.update(|window, _| {
@@ -145,6 +156,14 @@ impl<'a> App<'a> {
                 .iter()
                 .any(|element| element.path().last() == Some(&id))
         })
+    }
+
+    /// Clicks a button that waits a moment after showing up, once it can act.
+    pub(crate) fn confirm(&mut self, id: &str) {
+        self.wait();
+        self.click(id);
+        // What the click closes is gone only after its way out.
+        self.wait();
     }
 
     /// Picks the nth entry, from 1, of the page's "⋯" menu.

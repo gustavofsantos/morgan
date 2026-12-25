@@ -2,6 +2,7 @@
 
 use morgan_issues_model::{ProjectSummary, Workspace as Checkout, WorkspaceOp, Write};
 use morgan_ui::button::{danger, quiet};
+use morgan_ui::cooldown::cooled;
 use morgan_ui::field::{Field, line};
 use morgan_ui::kit::component::input::InputState;
 use morgan_ui::kit::component::{ActiveTheme, StyledExt};
@@ -80,7 +81,12 @@ impl ProjectPage {
         self.configure(|_| {}, cx);
     }
 
-    fn render_removal(&self, project: &ProjectSummary, cx: &mut Context<Self>) -> AnyElement {
+    fn render_removal(
+        &self,
+        project: &ProjectSummary,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let row = div().h_flex().justify_end().items_center().gap_2();
         if !self.removing {
             return row
@@ -96,15 +102,14 @@ impl ProjectPage {
                 .into_any_element();
         }
         let id = project.id.clone();
+        let remove = danger("remove-project-now")
+            .label(format!("Remove {}", project.name))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.removing = false;
+                cx.emit(Write::RemoveProject(id.clone()));
+            }));
         row.child(muted("Its issues stay, without a project.", cx))
-            .child(
-                danger("remove-project-now")
-                    .label(format!("Remove {}", project.name))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.removing = false;
-                        cx.emit(Write::RemoveProject(id.clone()));
-                    })),
-            )
+            .child(cooled(remove, "cool-remove-project", window, cx))
             .child(
                 quiet("keep-project", cx)
                     .label("Cancel")
@@ -118,7 +123,7 @@ impl ProjectPage {
 }
 
 impl Render for ProjectPage {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(project) = self.project.clone() else {
             return div().flex_1().into_any_element();
         };
@@ -142,7 +147,7 @@ impl Render for ProjectPage {
             .child(repositories(&project, cx))
             .child(self.render_setup(cx))
             .child(self.render_workspaces(&project, cx))
-            .child(self.render_removal(&project, cx));
+            .child(self.render_removal(&project, window, cx));
         page("project", content)
     }
 }

@@ -72,7 +72,7 @@ impl NewIssueForm {
 }
 
 impl Render for NewIssueForm {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let form = cx.entity();
         let urgency = chip("new-priority").label(priority_name(self.priority));
         let priority = priority_picker(urgency, self.priority, move |priority, cx| {
@@ -108,7 +108,7 @@ impl Render for NewIssueForm {
                     .child(Textarea::new(&self.description).appearance(false)),
             )
             .child(div().h_flex().gap_2().child(priority).child(project))
-            .child(footer(create, cx))
+            .child(footer(create, window, cx))
     }
 }
 
@@ -154,23 +154,28 @@ impl NewBoardForm {
 }
 
 impl Render for NewBoardForm {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let create = create_button("create-board", "Create board", cx, Self::create);
         div()
             .v_flex()
             .gap_3()
             .child(div().pr_6().child(title_input(&self.name)))
-            .child(footer(create, cx))
+            .child(footer(create, window, cx))
     }
 }
 
 /// What a dialog holds when it asks for one line.
-pub(crate) fn one_field(input: &Entity<InputState>, button: Button, cx: &App) -> Div {
+pub(crate) fn one_field(
+    input: &Entity<InputState>,
+    button: Button,
+    window: &mut Window,
+    cx: &mut App,
+) -> Div {
     div()
         .v_flex()
         .gap_3()
         .child(Input::new(input))
-        .child(footer(button, cx))
+        .child(footer(button, window, cx))
 }
 
 /// Asks the window to make a write, from a form in a dialog.

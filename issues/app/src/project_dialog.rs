@@ -46,7 +46,7 @@ impl NewProjectForm {
 }
 
 impl Render for NewProjectForm {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let form = cx.entity();
         let colors = color_buttons(self.color, cx.theme().ring, move |color, cx| {
             form.update(cx, |form, cx| {
@@ -60,6 +60,6 @@ impl Render for NewProjectForm {
             .gap_3()
             .child(div().pr_6().child(title_input(&self.name)))
             .child(colors)
-            .child(footer(create, cx))
+            .child(footer(create, window, cx))
     }
 }

@@ -12,7 +12,7 @@ fn an_issue_is_filed_with_accents_from_the_keyboard(cx: &mut TestAppContext) {
     let mut app = App::open(&memory, cx);
     app.keys(morgan_ui::actions::NEW_ITEM_KEYS);
     app.input("Ação à noite");
-    app.click("create-issue");
+    app.confirm("create-issue");
     assert_eq!(memory.issue(1).title, "Ação à noite");
     assert!(app.shows("card-MOR-1"));
 }
@@ -56,7 +56,7 @@ fn a_comment_is_written_and_an_issue_is_moved(cx: &mut TestAppContext) {
     app.input("Looks good.");
     app.click("add-subtask");
     app.input("A part of it");
-    app.click("create-subtask");
+    app.confirm("create-subtask");
     app.click("cancel-subtask");
     app.click("fold-subtasks");
     app.click("fold-subtasks");
@@ -220,13 +220,17 @@ fn the_board_is_filtered_and_issues_are_found(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_column_is_folded_by_its_title_and_opened_by_its_strip(cx: &mut TestAppContext) {
+fn a_folded_column_keeps_its_width_and_opens_on_a_click(cx: &mut TestAppContext) {
     let memory = tracker();
     memory.file("Waiting around");
     let mut app = App::open(&memory, cx);
 
+    let width = app.width("column-backlog");
     app.click("fold-column-backlog");
     assert!(!app.shows("card-MOR-1"));
+    // Columns never differ in size, folded or not.
+    assert_eq!(app.width("open-column-backlog"), width);
+    assert_eq!(app.width("open-column-done"), width);
     app.click("open-column-backlog");
     assert!(app.shows("card-MOR-1"));
 }
@@ -260,7 +264,7 @@ fn a_board_with_no_issues_shows_the_sea_and_offers_the_first_one(cx: &mut TestAp
 
     app.click("add-issue");
     app.input("The first one");
-    app.click("create-issue");
+    app.confirm("create-issue");
     assert!(app.shows("card-MOR-1"));
     assert!(!app.shows("sea"));
     let dashed = app

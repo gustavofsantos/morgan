@@ -2,6 +2,7 @@
 
 use morgan_issues_model::{BoardView, ColumnPatch, ColumnView, Write};
 use morgan_ui::button::{danger, primary, quiet, secondary};
+use morgan_ui::cooldown::cooled;
 use morgan_ui::icon;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::input::Input;
@@ -17,7 +18,7 @@ use crate::settings::{OpenBoard, Removing, SettingsPage};
 use crate::text::issue_count;
 
 impl Render for SettingsPage {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(board) = self.board.clone() else {
             return div().flex_1().into_any_element();
         };
@@ -50,12 +51,12 @@ impl Render for SettingsPage {
             "Work flows left to right. Drag to reorder, or select a column to edit it.",
         )
         .child(self.render_lanes(&board, cx))
-        .children(self.render_column_editor(&board, cx));
+        .children(self.render_column_editor(&board, window, cx));
         let content = div()
             .child(header)
             .child(belongs)
             .child(columns)
-            .child(self.render_remove_board(&board, cx));
+            .child(self.render_remove_board(&board, window, cx));
         page("settings", content)
     }
 }
@@ -164,6 +165,7 @@ impl SettingsPage {
     fn render_remove_board(
         &self,
         board: &BoardView,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let id = board.id.clone();
@@ -188,8 +190,9 @@ impl SettingsPage {
         }
         let others = self.boards.iter().filter(|other| other.id != board.id);
         let row = if count == 0 {
+            let remove = confirm_board(danger("remove-now"), "Remove", &id, None, cx);
             row.child(muted(format!("Remove “{}”?", board.name), cx))
-                .child(confirm_board(danger("remove-now"), "Remove", &id, None, cx))
+                .child(cooled(remove, "cool-remove-board", window, cx))
         } else if others.clone().next().is_none() {
             row.child(muted(
                 "It has issues and there is no other board to move them to.",
@@ -200,7 +203,9 @@ impl SettingsPage {
                 .map(|other| {
                     let to = Some(other.id.clone());
                     let button = secondary(SharedString::from(format!("to-{}", other.id)));
-                    confirm_board(button, &other.name, &id, to, cx)
+                    let move_and_remove = confirm_board(button, &other.name, &id, to, cx);
+                    let key = SharedString::from(format!("cool-to-{}", other.id));
+                    cooled(move_and_remove, key, window, cx)
                 })
                 .collect();
             row.child(muted(format!("Move its {} to", issue_count(count)), cx))

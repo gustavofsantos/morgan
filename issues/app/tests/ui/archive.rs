@@ -27,6 +27,9 @@ fn an_issue_is_archived_restored_and_deleted(cx: &mut TestAppContext) {
     app.click("board-tasks");
     app.click("card-MOR-1");
     app.more(4);
+    // A click meant for what was there before does nothing.
     app.click("delete-issue");
+    assert!(!is_gone(&memory));
+    app.confirm("delete-issue");
     assert!(is_gone(&memory));
 }

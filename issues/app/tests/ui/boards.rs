@@ -19,12 +19,12 @@ fn the_default_board_is_removed_and_another_made(cx: &mut TestAppContext) {
     let mut app = App::open(&memory, cx);
     app.more(3);
     app.click("remove-board");
-    app.click("remove-now");
+    app.confirm("remove-now");
     assert_eq!(board_names(&memory), Vec::<String>::new());
 
     app.click("first-board");
     app.input("Meu fluxo");
-    app.click("create-board");
+    app.confirm("create-board");
     assert_eq!(board_names(&memory), ["Meu fluxo"]);
     // The new board opens on its settings.
     assert!(app.shows("add-column"));
@@ -70,7 +70,7 @@ fn a_board_with_issues_says_where_they_go(cx: &mut TestAppContext) {
     app.click("remove-board");
     app.click("cancel-remove");
     app.click("remove-board");
-    app.click("to-later");
+    app.confirm("to-later");
     assert_eq!(board_names(&memory), ["Later"]);
     assert_eq!(memory.issue(1).board, "later");
 }
@@ -84,7 +84,7 @@ fn a_project_is_created_given_to_an_issue_and_removed(cx: &mut TestAppContext) {
     app.click("new-project");
     app.input("Shop");
     app.click("color-pink");
-    app.click("create-project");
+    app.confirm("create-project");
     app.click("project-shop");
     assert!(
         app.shows("remove-project"),
@@ -100,7 +100,7 @@ fn a_project_is_created_given_to_an_issue_and_removed(cx: &mut TestAppContext) {
     app.click("project-shop");
     app.click("color-green");
     app.click("remove-project");
-    app.click("remove-project-now");
+    app.confirm("remove-project-now");
     assert!(!app.shows("project-shop"));
     assert_eq!(memory.issue(1).project, None);
 }

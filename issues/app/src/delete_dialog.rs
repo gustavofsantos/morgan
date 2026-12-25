@@ -2,6 +2,7 @@
 
 use morgan_issues_model::{IssueKey, Write};
 use morgan_ui::button::{danger, quiet};
+use morgan_ui::cooldown::cooled;
 use morgan_ui::kit::component::button::Button;
 use morgan_ui::kit::component::{StyledExt, WindowExt};
 use morgan_ui::kit::{App, Context, ParentElement, Styled, WeakEntity, Window, div};
@@ -27,17 +28,22 @@ pub(crate) fn ask_delete(
     {
         return ask_held(issue, title, owner, window, cx);
     }
-    window.open_dialog(cx, move |dialog, _, cx| {
+    window.open_dialog(cx, move |dialog, window, cx| {
         let lines = ["Its comments and history are deleted too. This cannot be undone.".to_owned()];
         let lines = lines.into_iter().chain(ties.iter().cloned());
         let buttons = div()
             .h_flex()
             .gap_2()
             .pt_3()
-            .child(archive_instead(owner.clone(), issue, cx))
+            .child(archive_instead(owner.clone(), issue, window, cx))
             .child(div().flex_1())
             .child(cancel("cancel-delete", cx))
-            .child(delete_button(owner.clone(), issue));
+            .child(cooled(
+                delete_button(owner.clone(), issue),
+                "cool-delete",
+                window,
+                cx,
+            ));
         let body = div()
             .v_flex()
             .text_sm()
@@ -56,12 +62,12 @@ fn ask_held(
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) {
-    window.open_dialog(cx, move |dialog, _, cx| {
+    window.open_dialog(cx, move |dialog, window, cx| {
         let buttons = div()
             .h_flex()
             .gap_2()
             .pt_3()
-            .child(archive_instead(owner.clone(), issue, cx))
+            .child(archive_instead(owner.clone(), issue, window, cx))
             .child(div().flex_1())
             .child(cancel("cancel-delete", cx));
         let body = div()
@@ -111,11 +117,17 @@ fn delete_button(owner: WeakEntity<Workspace>, issue: IssueKey) -> Button {
         })
 }
 
-fn archive_instead(owner: WeakEntity<Workspace>, issue: IssueKey, cx: &App) -> Button {
-    quiet("archive-instead", cx)
+fn archive_instead(
+    owner: WeakEntity<Workspace>,
+    issue: IssueKey,
+    window: &mut Window,
+    cx: &mut App,
+) -> Button {
+    let button = quiet("archive-instead", cx)
         .label("Archive instead")
         .on_click(move |_, window, cx| {
             window.close_dialog(cx);
             drop(owner.update(cx, |this, cx| this.file_away(issue, true, window, cx)));
-        })
+        });
+    cooled(button, "cool-archive", window, cx)
 }

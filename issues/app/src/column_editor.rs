@@ -2,10 +2,11 @@
 
 use morgan_issues_model::{BoardView, ColumnPatch, ColumnView, Write};
 use morgan_ui::button::{quiet, secondary};
+use morgan_ui::cooldown::cooled;
 use morgan_ui::kit::component::checkbox::Checkbox;
 use morgan_ui::kit::component::input::Input;
 use morgan_ui::kit::component::{ActiveTheme, StyledExt};
-use morgan_ui::kit::{Context, IntoElement, ParentElement, SharedString, Styled, div};
+use morgan_ui::kit::{Context, IntoElement, ParentElement, SharedString, Styled, Window, div};
 use morgan_ui::layout::{field_row, muted};
 
 use crate::column_header::column_header;
@@ -18,6 +19,7 @@ impl SettingsPage {
     pub(crate) fn render_column_editor(
         &self,
         board: &BoardView,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
         let column = self.selected()?;
@@ -65,7 +67,7 @@ impl SettingsPage {
                     },
                     cx,
                 ))
-                .child(self.render_remove_column(column, board, cx));
+                .child(self.render_remove_column(column, board, window, cx));
         Some(editor)
     }
 
@@ -73,6 +75,7 @@ impl SettingsPage {
         &self,
         column: &ColumnView,
         board: &BoardView,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let row = div()
@@ -113,12 +116,14 @@ impl SettingsPage {
             .filter(|other| other.id != column.id)
             .map(|other| {
                 let (id, to) = (id.clone(), other.id.clone());
-                secondary(SharedString::from(format!("into-{}", other.id)))
+                let button = secondary(SharedString::from(format!("into-{}", other.id)))
                     .label(other.name.clone())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.removing = None;
                         cx.emit(removal(&id, Some(to.clone())));
-                    }))
+                    }));
+                let key = SharedString::from(format!("cool-into-{}", other.id));
+                cooled(button, key, window, cx)
             })
             .collect();
         row.child(muted(format!("Move its {} to", issue_count(count)), cx))

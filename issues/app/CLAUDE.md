@@ -37,8 +37,10 @@ To add a page: a variant of `Screen` in `workspace.rs`, what it reads in `data.r
 - Little text: an explanation waits in a tooltip instead of a sublabel, words are not joined with
   "·", a count shows only where what it counts is out of sight, and a button names its action.
 - Few borders, never one inside another. Room sets parts of a page apart, not lines.
-- Drawn larger than the canvas. Board columns keep one width and the board scrolls sideways. The
-  side of an issue is plain rows, without boxes.
+- Drawn larger than the canvas. Every board column has the same width, folded ones too, and the
+  board scrolls sideways. The side of an issue is plain rows, without boxes.
+- What shows up over or in place of something else and changes data waits a moment before it can be
+  pressed (`morgan_ui::cooldown`): confirmations, a dialog's action, a toast's Undo. Never Cancel.
 - `tools/judge/BRIEFING.md` lists what "polished" means and what must not be undone.
 
 ## Working here

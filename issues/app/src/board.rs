@@ -15,7 +15,7 @@ use crate::empty_board::empty_board;
 use crate::{Workspace, dialogs};
 
 /// Every column's width, whatever the window's: the board scrolls sideways.
-const COLUMN_REMS: f32 = 13.8;
+pub(crate) const COLUMN_REMS: f32 = 13.8;
 
 impl Workspace {
     pub(crate) fn render_board(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -40,8 +40,8 @@ impl Workspace {
             .iter()
             .map(|column| {
                 if self.folded(column) {
-                    let strip = div().flex_none().child(folded_column(column, cx));
-                    return takes_cards(strip, &column.id, cx).into_any_element();
+                    let folded = div().flex_none().child(folded_column(column, cx));
+                    return takes_cards(folded, &column.id, cx).into_any_element();
                 }
                 let foot =
                     (intake.as_ref() == Some(&column.id)).then(|| add_issue(cx).into_any_element());

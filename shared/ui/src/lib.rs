@@ -4,6 +4,7 @@
 pub mod actions;
 mod assets;
 pub mod button;
+pub mod cooldown;
 pub mod field;
 mod fonts;
 pub mod frame;
