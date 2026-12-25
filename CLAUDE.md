@@ -1,34 +1,47 @@
 # Morgan
 
-Local apps for thinking and working with AI agents, for one person. A Rust monorepo: one folder per
-product, and `shared/` for what knows nothing of any product. The first product is Morgan Issues.
+Local apps for thinking and working with AI agents, for one person (the owner) on their own computer.
+This branch, `v4-develop`, is Morgan V4: a Rust monorepo with native windows on GPUI Kit, one folder
+per product, and `shared/` for what knows nothing of any product. The only product so far is Morgan
+Issues: a tracker with a window for the owner and the `mi` command for agents.
+
+Morgan 0.3.x (Tauri, React, an MCP server, whiteboards) is another code base, on `develop`. Nothing
+of it is here. Untracked `ui/`, `crates/` and `shells/` are its build leftovers, and the
+`mcp__morgan__*` tools talk to that app: neither says anything about this code.
 
 ## Map
 
 - `shared/ui` (`morgan-ui`): theme, fonts, icons and components on GPUI Kit.
 - `shared/ipc` (`morgan-ipc`): an app and its daemon over a local socket.
 - `issues/model`: the types that cross boundaries. `issues/core`: the rules. `issues/store`: SQLite.
-- `issues/daemon`: the process that owns the data. `issues/client`: how to reach it.
-- `issues/cli`: the `mi` binary. `issues/app`: the window.
-- `tools/checks` (`morgan-checks`): repository rules written as tests.
+- `issues/workspace`: git and a project's scripts. `issues/daemon`: the process that owns the data.
+- `issues/client`: how to reach the daemon. `issues/cli`: the `mi` binary. `issues/app`: the window.
+- `tools/checks` (`morgan-checks`): repository rules written as tests. `tools/`: scripts and hooks.
 
-Each folder has its own `CLAUDE.md` with what is specific to it.
+Read the `CLAUDE.md` of a folder before changing it: it has what is specific to it. For what a file
+is about, `grep -m1 '^//!' issues/app/src/*.rs` prints the first line of each.
+
+## Settled: do not reopen or work around
+
+- The owner decides the product. Build what was asked; an idea beyond it is a question, not code.
+- A new product, crate, dependency, top-level folder or crate edge needs the owner's yes first.
+- Extend what exists: look in `morgan-ui`, then in the crate, before writing a helper or component.
+- No MCP server: agents use the CLI. Interface text is English.
+- GPUI Kit is pinned exactly, and only `morgan-ui` depends on it.
+- What is decided about Morgan Issues, and what is still open, is in `issues/CLAUDE.md`.
 
 ## Dependency rules (tested in `tools/checks`)
 
-1. `shared/` never depends on a product.
-2. A product never depends on another product.
-3. The interface goes through the client, never to rules or storage. The exact crates each crate may
-   use are listed in `tools/checks/tests/dependency_tests.rs`.
-4. Only `morgan-ui` depends on GPUI Kit.
+1. `shared/` never depends on a product, and a product never depends on another.
+2. The interface goes through the client, never to rules or storage. The exact crates each crate may
+   use are `EDGES` in `tools/checks/tests/dependency_tests.rs`.
 
 ## Commands
 
-- `make check`: everything CI runs. Run it before every push.
-- `make test MOD=<crate>`, `make lint MOD=<crate>`: one crate, much faster.
+- `make test MOD=<crate>`, `make lint MOD=<crate>`: one crate, by package name. Use these while working.
+- `make check`: everything CI runs. Run it before every push. `make setup` installs its tools.
 - `make run`, `make screenshot`: open the app, or save what it draws to `shots/`.
 - `make coverage`: tests, failing under 80% of lines covered.
-- `make setup`: install the checking tools.
 
 ## Code
 
@@ -38,10 +51,10 @@ Each folder has its own `CLAUDE.md` with what is specific to it.
 - To silence a lint, `#[expect(lint, reason = "...")]` on the smallest item. Never loosen a rule in
   `Cargo.toml`, `clippy.toml` or `.jscpd.json` to get green: change the code.
 - A rule that can be checked becomes a lint or a test, not a paragraph here.
-- Interface text is English. No MCP server: agents use the CLI.
+- A change that makes a `CLAUDE.md` or the README untrue updates it in the same commit.
 
 ## Git
 
-Work on `v4-develop` and push there (no pull requests). Pull first. Conventional commits. CI must be
-green on Linux and macOS. The `develop` branch holds Morgan 0.3.x; port code from it with
-`git show develop:<path>`. No tag or release unless the owner asks.
+Work on `v4-develop` and push there (no pull requests). Pull first; other sessions may share this
+checkout, so commit only your own files. Conventional commits. CI must be green on Linux and macOS.
+Port code from 0.3.x with `git show develop:<path>`. No tag or release unless the owner asks.

@@ -28,8 +28,10 @@ The first build takes a few minutes. The window has:
 - Relations between issues, with types you add and remove.
 - Projects, with a name and a color, on any board.
 - Move an issue to another board, read a column's rules, and copy an issue's link for an agent.
+- Subtasks, and archiving or deleting an issue.
 - Filter by column, priority and project, and search (Cmd+K, Ctrl+K on Linux).
-- Board settings, in the "⋯" menu: columns, their rules, and removing what you do not want.
+- Board settings, in the "⋯" menu: columns and their rules. The backlog and the done column can be
+  renamed, not removed.
 - A project's repositories and workspaces: a folder with a checkout of each, made for an issue or by
   name, started and stopped with your own commands. Where code is kept is in Settings.
 - Back and forward, and a sidebar and an issue's properties you can put away.

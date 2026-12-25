@@ -9,8 +9,10 @@ The Morgan look on GPUI Kit. Apps reach GPUI through `morgan_ui::kit`.
 - `button`: the four kinds (primary, secondary, quiet, danger). A labelled button is one of them.
 - `actions`: commands every app has (declaring one needs GPUI itself).
 - Ours: `icon` (a Phosphor file by name), `field` (input bound to a stored value),
-  `segmented` (one of a few, in a track), `when` (a moment in words) and `layout`
-  (section, field row, muted text). Put here what another app would also need.
+  `segmented` (one of a few, in a track), `when` (a moment in words), `layout` (page, title, section,
+  field row, muted text), `tone_color` and `tag_color` (state signs and the owner's own marks).
+- The window itself: `run` opens it, `frame` keeps where it was, `window_buttons` draws Linux's own.
+- Look here before writing a component, and put here what another app would also need.
 - Read both `gpui-kit` skills before writing a screen or a component.
 
 ## GPUI traps

@@ -97,6 +97,19 @@ fn each_crate_uses_only_the_crates_listed_for_it() {
 }
 
 #[test]
+fn every_crate_is_in_the_map_of_the_root_claude_file() {
+    let map =
+        std::fs::read_to_string(morgan_checks::root().join("CLAUDE.md")).expect("a CLAUDE.md");
+    for one in workspace() {
+        let folder = one.folder.trim_end_matches("/Cargo.toml");
+        assert!(
+            map.contains(&format!("`{folder}`")),
+            "CLAUDE.md: say what `{folder}` is in its map"
+        );
+    }
+}
+
+#[test]
 fn only_morgan_ui_depends_on_gpui_kit_outside_tests() {
     for from in workspace() {
         let uses_kit = from
