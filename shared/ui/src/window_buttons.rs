@@ -19,14 +19,10 @@ pub enum Side {
 /// The buttons the desktop puts on `side`; `None` when there are none to draw there. macOS has its
 /// traffic lights, and a window manager that draws a title bar has its own buttons.
 pub fn window_buttons(side: Side, window: &Window, cx: &App) -> Option<impl IntoElement + use<>> {
-    let ours = cfg!(target_os = "linux")
-        && matches!(window.window_decorations(), Decorations::Client { .. });
-    if !ours {
+    if !matches!(window.window_decorations(), Decorations::Client { .. }) {
         return None;
     }
-    let layout = cx
-        .button_layout()
-        .unwrap_or_else(WindowButtonLayout::linux_default);
+    let layout = desktop_layout(cx);
     let wanted = match side {
         Side::Left => layout.left,
         Side::Right => layout.right,
@@ -54,6 +50,21 @@ pub fn window_buttons(side: Side, window: &Window, cx: &App) -> Option<impl Into
             .gap_0p5()
             .children(buttons)
     })
+}
+
+#[cfg(target_os = "linux")]
+fn desktop_layout(cx: &App) -> WindowButtonLayout {
+    let layout = cx.button_layout();
+    layout.unwrap_or_else(WindowButtonLayout::linux_default)
+}
+
+/// Elsewhere the system draws the window's buttons.
+#[cfg(not(target_os = "linux"))]
+fn desktop_layout(_: &App) -> WindowButtonLayout {
+    WindowButtonLayout {
+        left: [None; gpui_kit::MAX_BUTTONS_PER_SIDE],
+        right: [None; gpui_kit::MAX_BUTTONS_PER_SIDE],
+    }
 }
 
 fn draw(button: WindowButton, maximized: bool) -> Button {
