@@ -25,17 +25,17 @@ impl Render for Workspace {
             .h_flex()
             .items_stretch()
             .size_full()
-            .bg(cx.theme().background)
+            // No background here: the Kit's root paints it, rounded with the window.
             .text_color(cx.theme().foreground)
             .text_sm()
-            .children((!self.sidebar_hidden).then(|| self.render_sidebar(cx)))
+            .children((!self.sidebar_hidden).then(|| self.render_sidebar(window, cx)))
             .child(
                 div()
                     .v_flex()
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .child(self.render_topbar(cx))
+                    .child(self.render_topbar(window, cx))
                     .children(self.offline.clone().map(|message| {
                         div()
                             .px_4()

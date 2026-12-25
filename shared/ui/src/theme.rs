@@ -12,6 +12,8 @@ pub(crate) fn apply(cx: &mut App) {
         theme.font_size = px(16.);
         theme.radius = px(8.);
         theme.radius_lg = px(12.);
+        // A window that draws its own frame, as on GNOME, has the desktop's round corners.
+        theme.window_radius = px(12.);
         // Notices stay out of the way of the menus, which open at the top right.
         theme.notification.placement = Anchor::BottomRight;
         surfaces(&mut theme.colors);

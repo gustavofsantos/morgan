@@ -13,3 +13,4 @@ mod frame;
 mod issues;
 mod remembered;
 mod support;
+mod window;

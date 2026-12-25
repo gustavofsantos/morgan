@@ -14,6 +14,7 @@ mod segmented;
 mod theme;
 mod when;
 mod window;
+mod window_buttons;
 
 pub use assets::Assets;
 pub use gpui_kit as kit;
@@ -22,6 +23,7 @@ pub use segmented::segmented;
 pub use theme::{Tone, tag_color, tone_color};
 pub use when::{label, when};
 pub use window::run;
+pub use window_buttons::{Side, window_buttons};
 
 /// Sets up GPUI Kit with the Morgan theme and fonts. Call it once, before any window or test.
 pub fn init(cx: &mut kit::App) {

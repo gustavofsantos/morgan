@@ -3,9 +3,9 @@
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt, TitleBar};
 use morgan_ui::kit::{
-    Context, InteractiveElement, IntoElement, ParentElement, SharedString, Styled, div,
+    Context, InteractiveElement, IntoElement, ParentElement, SharedString, Styled, Window, div,
 };
-use morgan_ui::{icon, layout::muted};
+use morgan_ui::{Side, icon, layout::muted, window_buttons};
 
 use crate::Workspace;
 use crate::chrome::{new_issue_icon, toggle_and_search, tool};
@@ -13,7 +13,11 @@ use crate::issue::IssuePage;
 use crate::workspace::Screen;
 
 impl Workspace {
-    pub(crate) fn render_topbar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(crate) fn render_topbar(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let hidden = self.sidebar_hidden;
         let controls = hidden.then(|| {
             div()
@@ -29,11 +33,18 @@ impl Workspace {
             .items_center()
             .gap_2()
             .pr_3()
+            // The sidebar holds the left side of the window while it is shown.
+            .children(
+                hidden
+                    .then(|| window_buttons(Side::Left, window, cx))
+                    .flatten(),
+            )
             .children(controls)
             .child(self.render_crumbs(cx))
             .children((self.screen == Screen::Board).then(|| self.render_filter_button(cx)))
             .children(self.render_more(cx))
-            .children(matches!(self.screen, Screen::Issue(_)).then(|| properties_toggle(cx)));
+            .children(matches!(self.screen, Screen::Issue(_)).then(|| properties_toggle(cx)))
+            .children(window_buttons(Side::Right, window, cx));
         let bar = TitleBar::new()
             .window_controls(false)
             .h_12()
