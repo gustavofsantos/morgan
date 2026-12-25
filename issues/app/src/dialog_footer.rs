@@ -1,10 +1,9 @@
 //! The bottom of a dialog: leave it, or go ahead.
 
 use morgan_ui::button::quiet;
-use morgan_ui::cooldown::cooled;
 use morgan_ui::kit::component::button::Button;
 use morgan_ui::kit::component::{StyledExt, WindowExt};
-use morgan_ui::kit::{App, Div, ParentElement, Styled, Window, div};
+use morgan_ui::kit::{App, Div, ParentElement, Styled, div};
 
 pub(crate) fn cancel(id: &'static str, cx: &App) -> Button {
     quiet(id, cx)
@@ -13,8 +12,7 @@ pub(crate) fn cancel(id: &'static str, cx: &App) -> Button {
 }
 
 /// A creating dialog's, at its end.
-pub(crate) fn footer(create: Button, window: &mut Window, cx: &mut App) -> Div {
-    let create = cooled(create, "cool-create", window, cx);
+pub(crate) fn footer(create: Button, cx: &App) -> Div {
     div()
         .h_flex()
         .justify_end()

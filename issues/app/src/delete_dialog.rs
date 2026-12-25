@@ -35,7 +35,7 @@ pub(crate) fn ask_delete(
             .h_flex()
             .gap_2()
             .pt_3()
-            .child(archive_instead(owner.clone(), issue, window, cx))
+            .child(archive_instead(owner.clone(), issue, cx))
             .child(div().flex_1())
             .child(cancel("cancel-delete", cx))
             .child(cooled(
@@ -62,12 +62,12 @@ fn ask_held(
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) {
-    window.open_dialog(cx, move |dialog, window, cx| {
+    window.open_dialog(cx, move |dialog, _, cx| {
         let buttons = div()
             .h_flex()
             .gap_2()
             .pt_3()
-            .child(archive_instead(owner.clone(), issue, window, cx))
+            .child(archive_instead(owner.clone(), issue, cx))
             .child(div().flex_1())
             .child(cancel("cancel-delete", cx));
         let body = div()
@@ -117,17 +117,11 @@ fn delete_button(owner: WeakEntity<Workspace>, issue: IssueKey) -> Button {
         })
 }
 
-fn archive_instead(
-    owner: WeakEntity<Workspace>,
-    issue: IssueKey,
-    window: &mut Window,
-    cx: &mut App,
-) -> Button {
-    let button = quiet("archive-instead", cx)
+fn archive_instead(owner: WeakEntity<Workspace>, issue: IssueKey, cx: &App) -> Button {
+    quiet("archive-instead", cx)
         .label("Archive instead")
         .on_click(move |_, window, cx| {
             window.close_dialog(cx);
             drop(owner.update(cx, |this, cx| this.file_away(issue, true, window, cx)));
-        });
-    cooled(button, "cool-archive", window, cx)
+        })
 }

@@ -24,7 +24,7 @@ fn the_default_board_is_removed_and_another_made(cx: &mut TestAppContext) {
 
     app.click("first-board");
     app.input("Meu fluxo");
-    app.confirm("create-board");
+    app.click("create-board");
     assert_eq!(board_names(&memory), ["Meu fluxo"]);
     // The new board opens on its settings.
     assert!(app.shows("add-column"));
@@ -84,7 +84,7 @@ fn a_project_is_created_given_to_an_issue_and_removed(cx: &mut TestAppContext) {
     app.click("new-project");
     app.input("Shop");
     app.click("color-pink");
-    app.confirm("create-project");
+    app.click("create-project");
     app.click("project-shop");
     assert!(
         app.shows("remove-project"),

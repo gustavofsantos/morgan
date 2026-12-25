@@ -1,5 +1,5 @@
-//! A moment before a button that showed up on top of something can act, so a click meant for what
-//! was there before, or the second of a double click, does nothing.
+//! A moment before a confirmation of something irreversible can be pressed, so a click meant for
+//! what was there before, or the second of a double click, does nothing.
 
 use std::time::Duration;
 
@@ -10,9 +10,9 @@ use gpui_kit::{App, ElementId, Window};
 /// How long the button waits, counted from when it first shows.
 pub const COOLDOWN: Duration = Duration::from_millis(600);
 
-/// The button, disabled for its first [`COOLDOWN`] on screen. For one that appears over or in place
-/// of something else and changes data: a confirmation, a dialog's action, a toast's Undo. The way
-/// out, such as Cancel, never waits. `key` tells it apart from the others drawn beside it.
+/// The button, disabled for its first [`COOLDOWN`] on screen. Only for one that appears over or in
+/// place of something else and cannot be undone. `key` tells it apart from the others drawn beside
+/// it.
 pub fn cooled(
     button: Button,
     key: impl Into<ElementId>,

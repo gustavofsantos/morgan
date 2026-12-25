@@ -60,7 +60,7 @@ fn settings_and_repositories_are_kept(cx: &mut TestAppContext) {
     app.click("project-web");
     app.click("add-repo");
     app.input("acme/site");
-    app.confirm("confirm-repo");
+    app.click("confirm-repo");
     assert_eq!(project(&memory).setup.repos[0].name, "site");
     app.click("remove-repo-site");
     assert_eq!(project(&memory).setup.repos, []);
@@ -115,6 +115,6 @@ fn a_workspace_is_made_from_an_issue_and_run_from_the_project(cx: &mut TestAppCo
 
     app.click("new-named-workspace");
     app.input("spike");
-    app.confirm("confirm-workspace");
+    app.click("confirm-workspace");
     assert_eq!(workspaces(&memory)[0].name, "spike");
 }

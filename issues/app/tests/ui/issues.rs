@@ -12,7 +12,7 @@ fn an_issue_is_filed_with_accents_from_the_keyboard(cx: &mut TestAppContext) {
     let mut app = App::open(&memory, cx);
     app.keys(morgan_ui::actions::NEW_ITEM_KEYS);
     app.input("Ação à noite");
-    app.confirm("create-issue");
+    app.click("create-issue");
     assert_eq!(memory.issue(1).title, "Ação à noite");
     assert!(app.shows("card-MOR-1"));
 }
@@ -56,7 +56,7 @@ fn a_comment_is_written_and_an_issue_is_moved(cx: &mut TestAppContext) {
     app.input("Looks good.");
     app.click("add-subtask");
     app.input("A part of it");
-    app.confirm("create-subtask");
+    app.click("create-subtask");
     app.click("cancel-subtask");
     app.click("fold-subtasks");
     app.click("fold-subtasks");
@@ -264,7 +264,7 @@ fn a_board_with_no_issues_shows_the_sea_and_offers_the_first_one(cx: &mut TestAp
 
     app.click("add-issue");
     app.input("The first one");
-    app.confirm("create-issue");
+    app.click("create-issue");
     assert!(app.shows("card-MOR-1"));
     assert!(!app.shows("sea"));
     let dashed = app
