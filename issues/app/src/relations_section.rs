@@ -3,7 +3,7 @@
 use morgan_issues_model::{IssueView, RelationView, Write};
 use morgan_ui::button::quiet;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
-use morgan_ui::kit::component::{ActiveTheme, IconName, Sizable, StyledExt};
+use morgan_ui::kit::component::{IconName, Sizable, StyledExt};
 use morgan_ui::kit::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, div};
 use morgan_ui::layout::muted;
 
@@ -26,32 +26,27 @@ pub(crate) fn render_relations(
         }
         rows.push(row(issue, tie, cx));
     }
-    let title = if folded {
-        format!(
-            "Relations · {}",
-            issue.relations.iter().filter(|tie| !tie.child).count()
-        )
-    } else {
-        "Relations".to_owned()
-    };
+    let parts = issue.relations.iter().filter(|tie| !tie.child).count();
     let add = quiet("add-relation", cx)
         .mt_1()
         .mx_neg_2p5()
         .icon(IconName::Plus)
         .label("Add relation")
         .on_click(cx.listener(|_, _, _, cx| cx.emit(PageRequest::AddRelation)));
+    let folded = folded && parts > 0;
     if folded {
         rows.clear();
     }
     let flip = |folded: &mut Folded| folded.relations = !folded.relations;
+    // With nothing tied there is no section, only the way to start one.
+    let count = folded.then_some(parts);
+    let title = (parts > 0).then(|| fold_title("fold-relations", "Relations", count, flip, cx));
     div()
         .v_flex()
         .gap_1()
-        .pt_2()
-        .border_t_1()
-        .border_color(cx.theme().border)
+        .pt_4()
         .items_start()
-        .child(fold_title("fold-relations", title, folded, flip, cx))
+        .children(title)
         .children(rows)
         .children((!folded).then_some(add))
 }

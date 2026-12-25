@@ -10,7 +10,7 @@ use morgan_ui::kit::{
     AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Styled,
     WeakEntity, Window, div,
 };
-use morgan_ui::layout::{code_input, field_row, muted, page, section};
+use morgan_ui::layout::{code_input, field_row, page, section};
 
 use crate::Workspace;
 use crate::relation_types::TypeEditor;
@@ -97,14 +97,7 @@ impl Render for Preferences {
         let repositories = div()
             .v_flex()
             .gap_3()
-            .child(
-                div()
-                    .child(div().text_2xl().font_semibold().child("Repositories"))
-                    .child(muted(
-                        "How every project keeps its code on this computer.",
-                        cx,
-                    )),
-            )
+            .child(div().text_2xl().font_semibold().child("Repositories"))
             .child(field_row(
                 "Clone into",
                 code_input(self.clone_dir.input(), cx),
@@ -115,7 +108,6 @@ impl Render for Preferences {
         let workspaces = section(
             "Workspaces",
             "A workspace is a folder with a checkout of each repository of a project.",
-            cx,
         )
         .child(field_row(
             "Folder",
@@ -131,7 +123,6 @@ impl Render for Preferences {
         let types = section(
             "Relation types",
             "How one issue can be tied to another, read from either side.",
-            cx,
         )
         .child(self.types.clone());
         let content = div().child(repositories).child(workspaces).child(types);
@@ -161,15 +152,13 @@ const BARE: Kept = Kept {
     bare: true,
 };
 
-/// The way as a card that says what it means, marked when it is the one in use.
+/// The way as a card, with what it means behind it, marked when it is the one in use.
 fn kept_as(kept: &'static Kept, chosen: bool, cx: &mut Context<Preferences>) -> Button {
     let content = div()
         .v_flex()
         .w_full()
-        .gap_1()
         .whitespace_normal()
-        .child(div().font_semibold().child(kept.name))
-        .child(muted(kept.about, cx));
+        .child(div().font_semibold().child(kept.name));
     let border = if kept.bare == chosen {
         cx.theme().ring
     } else {
@@ -184,6 +173,7 @@ fn kept_as(kept: &'static Kept, chosen: bool, cx: &mut Context<Preferences>) -> 
         .border_2()
         .border_color(border)
         .accessibility_label(kept.name)
+        .tooltip(kept.about)
         .child(content)
         .on_click(cx.listener(move |this, _, _, cx| {
             this.change(|settings| settings.bare = kept.bare, cx);

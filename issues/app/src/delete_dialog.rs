@@ -28,10 +28,7 @@ pub(crate) fn ask_delete(
         return ask_held(issue, title, owner, window, cx);
     }
     window.open_dialog(cx, move |dialog, _, cx| {
-        let lines = [
-            "This cannot be undone.".to_owned(),
-            "Its description, comments and history are deleted.".to_owned(),
-        ];
+        let lines = ["Its comments and history are deleted too. This cannot be undone.".to_owned()];
         let lines = lines.into_iter().chain(ties.iter().cloned());
         let buttons = div()
             .h_flex()
@@ -84,27 +81,19 @@ fn described(workspace: &Workspace, issue: IssueKey) -> (String, Vec<String>) {
     let open = workspace.data.issue.as_ref().filter(|of| of.key == issue);
     if let Some(open) = open {
         let parts = open.relations.iter().filter(|tie| tie.child).count();
-        let others = open.relations.len() - parts;
-        return (open.title.clone(), ties(others, parts));
+        return (open.title.clone(), ties(parts).into_iter().collect());
     }
     let listed = workspace.data.archived.iter().find(|of| of.key == issue);
     let title = listed.map_or_else(String::new, |card| card.title.clone());
-    let unknown = "Its relations are removed. Subtasks stay, as issues of their own.";
-    (title, vec![unknown.to_owned()])
+    (title, vec!["Its subtasks stay.".to_owned()])
 }
 
-fn ties(relations: usize, subtasks: usize) -> Vec<String> {
-    let relations = match relations {
+fn ties(subtasks: usize) -> Option<String> {
+    match subtasks {
         0 => None,
-        1 => Some("1 relation is removed.".to_owned()),
-        n => Some(format!("{n} relations are removed.")),
-    };
-    let subtasks = match subtasks {
-        0 => None,
-        1 => Some("Its subtask stays, as an issue of its own.".to_owned()),
-        n => Some(format!("Its {n} subtasks stay, as issues of their own.")),
-    };
-    relations.into_iter().chain(subtasks).collect()
+        1 => Some("Its subtask stays.".to_owned()),
+        n => Some(format!("Its {n} subtasks stay.")),
+    }
 }
 
 fn delete_button(owner: WeakEntity<Workspace>, issue: IssueKey) -> Button {

@@ -61,9 +61,7 @@ pub(crate) fn render_activity(
     div()
         .v_flex()
         .gap_3()
-        .pt_2()
-        .border_t_1()
-        .border_color(cx.theme().border)
+        .pt_4()
         .child(heading(
             page.shown,
             issue.comments.len(),
@@ -96,27 +94,26 @@ fn heading(
             }));
         (button, shown == choice)
     });
-    let title = if folded {
-        format!("Activity · {comments}")
-    } else {
-        "Activity".to_owned()
-    };
     let flip = |folded: &mut Folded| folded.activity = !folded.activity;
+    let count = folded.then_some(comments);
     let choices = segmented(buttons, cx);
     div()
         .h_flex()
         .justify_between()
         .items_center()
-        .child(fold_title("fold-activity", title, folded, flip, cx))
+        .child(fold_title("fold-activity", "Activity", count, flip, cx))
         .children((!folded).then_some(choices))
 }
 
 /// One box holding what is being said and the button that says it.
 fn composer(page: &IssuePage, cx: &mut Context<IssuePage>) -> impl IntoElement + use<> {
+    // Filled rather than outlined: the box around it already has the border.
     let send = secondary("send-comment")
+        .border_color(cx.theme().transparent)
+        .bg(cx.theme().muted)
         .mr_0p5()
         .mb_0p5()
-        .label("Send")
+        .label("Comment")
         .on_click(cx.listener(|this, _, window, cx| this.send_comment(window, cx)));
     let typed = div()
         .id("comment")
@@ -136,23 +133,18 @@ fn composer(page: &IssuePage, cx: &mut Context<IssuePage>) -> impl IntoElement +
         .child(send)
 }
 
-/// One thing that was done, as a dot and a line.
+/// One thing that was done, on a line that starts where the comments' text does.
 fn deed(entry: &HistoryEntry, cx: &mut Context<IssuePage>) -> AnyElement {
     let who = div().font_semibold().child(author(&entry.author));
-    let done = muted(format!("{} · {}", entry.text, when(entry.at)), cx);
-    let dot = div()
-        .size_1p5()
-        .mx_2p5()
-        .flex_none()
-        .rounded_full()
-        .bg(cx.theme().muted_foreground.opacity(0.5));
+    let done = muted(entry.text.clone(), cx);
     div()
         .h_flex()
         .gap_1()
+        .pl_9()
         .text_sm()
-        .child(dot)
         .child(who)
         .child(done)
+        .child(muted(when(entry.at), cx).pl_2())
         .into_any_element()
 }
 
@@ -177,9 +169,9 @@ fn comment(
         .child(initial);
     let who = div()
         .h_flex()
-        .gap_1()
+        .gap_2()
         .child(div().font_semibold().child(name))
-        .child(muted(format!("· {}", when(entry.at)), cx));
+        .child(muted(when(entry.at), cx));
     let said = div()
         .v_flex()
         .flex_1()

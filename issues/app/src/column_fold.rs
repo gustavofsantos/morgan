@@ -32,8 +32,7 @@ pub(crate) fn column_title(column: &ColumnView, cx: &mut Context<Workspace>) -> 
         .gap_2()
         .items_center()
         .child(mark_icon(column.mark))
-        .child(div().font_semibold().child(column.name.clone()))
-        .child(muted(column.cards.len().to_string(), cx));
+        .child(div().font_semibold().child(column.name.clone()));
     Button::new(SharedString::from(format!("fold-column-{id}")))
         .ghost()
         .small()

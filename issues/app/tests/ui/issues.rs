@@ -60,9 +60,10 @@ fn a_comment_is_written_and_an_issue_is_moved(cx: &mut TestAppContext) {
     app.click("cancel-subtask");
     app.click("fold-subtasks");
     app.click("fold-subtasks");
-    app.click("fold-relations");
-    assert!(!app.shows("add-relation"));
-    app.click("fold-relations");
+    assert!(
+        !app.shows("fold-relations"),
+        "with nothing tied there is no section"
+    );
     app.click("fold-activity");
     assert!(!app.shows("send-comment"));
     app.click("fold-activity");
@@ -177,6 +178,26 @@ fn issues_are_tied_followed_and_untied_with_types_of_ones_own(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
+fn many_matches_are_listed_a_few_at_a_time_and_ties_fold(cx: &mut TestAppContext) {
+    let memory = tracker();
+    for n in 1..=9 {
+        memory.file(&format!("Part {n}"));
+    }
+    let mut app = App::open(&memory, cx);
+    app.click("card-MOR-1");
+    app.click("add-relation");
+    assert!(!app.shows("found-MOR-8"), "only the first matches");
+    app.click("more-matches");
+    assert!(app.shows("found-MOR-8"));
+    app.click("found-MOR-2");
+
+    app.click("fold-relations");
+    assert!(!app.shows("add-relation"));
+    app.click("fold-relations");
+    assert!(app.shows("add-relation"));
+}
+
+#[gpui_kit::test]
 fn the_board_is_filtered_and_issues_are_found(cx: &mut TestAppContext) {
     let memory = tracker();
     memory.file("Arrows detach");
@@ -184,7 +205,7 @@ fn the_board_is_filtered_and_issues_are_found(cx: &mut TestAppContext) {
     let mut app = App::open(&memory, cx);
 
     app.click("filter");
-    app.click("only-status-1");
+    app.click("only-column-1");
     app.keys("escape");
     assert!(!app.shows("card-MOR-1"), "only Doing is shown");
     app.click("clear-filter");
@@ -244,6 +265,6 @@ fn a_board_with_no_issues_shows_the_sea_and_offers_the_first_one(cx: &mut TestAp
     assert!(!app.shows("sea"));
     let dashed = app
         .cx
-        .update(|window, _| window.try_find_by_label("Add an issue…").is_some());
+        .update(|window, _| window.try_find_by_label("New issue").is_some());
     assert!(dashed);
 }

@@ -4,8 +4,7 @@ use morgan_issues_model::{ColumnMark, IssuePatch, IssueView, Write};
 use morgan_ui::icon;
 use morgan_ui::kit::component::menu::{DropdownMenu, PopupMenuItem};
 use morgan_ui::kit::component::{Side, StyledExt};
-use morgan_ui::kit::{Context, IntoElement, ParentElement, SharedString, Styled, div, rems};
-use morgan_ui::layout::muted;
+use morgan_ui::kit::{Context, IntoElement, ParentElement, SharedString, Styled, div};
 
 use crate::board_picker::board_picker;
 use crate::cards::priority_sign;
@@ -57,16 +56,13 @@ impl IssuePage {
             let row = line(icon("user"), format!("Held by {name}"), cx);
             div().px_3().py_1().child(row)
         });
-        let board = self.boards.iter().find(|board| board.id == issue.board);
-        let place = board.map_or_else(String::new, |board| format!("In {}", board.name));
         div()
             .v_flex()
             .w_56()
             .flex_none()
             .p_3()
             // The first line reads across from the issue's title.
-            .pt(rems(1.625))
-            .child(muted(place, cx).text_sm().px_3().pb_1())
+            .pt_4()
             .child(self.render_column_picker(issue, cx))
             .child(priority)
             .child(project)

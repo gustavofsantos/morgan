@@ -1,12 +1,14 @@
 //! Tying an issue to another: say how, then pick which.
 
 use morgan_issues_model::{Card, IssueKey, RelationType, Write};
+use morgan_ui::button::quiet;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::input::{Input, InputEvent, InputState};
 use morgan_ui::kit::component::{Selectable, Sizable, StyledExt, WindowExt};
 use morgan_ui::kit::{
-    AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
-    Styled, Subscription, WeakEntity, Window, div, px,
+    AnyElement, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement,
+    Render, SharedString, StatefulInteractiveElement, Styled, Subscription, WeakEntity, Window,
+    div, px, rems,
 };
 use morgan_ui::layout::muted;
 
@@ -15,8 +17,8 @@ use crate::column_mark::mark_icon;
 use crate::dialogs::send;
 use crate::relation_types::TypeEditor;
 
-/// The most matches listed; typing narrows them.
-const SHOWN: usize = 8;
+/// The matches listed at first, and added by "Show more"; typing narrows them.
+const SHOWN: usize = 6;
 
 struct RelationForm {
     workspace: WeakEntity<Workspace>,
@@ -26,6 +28,7 @@ struct RelationForm {
     find: Entity<InputState>,
     types: Entity<TypeEditor>,
     editing_types: bool,
+    shown: usize,
     _subscriptions: [Subscription; 2],
 }
 
@@ -47,6 +50,7 @@ pub(crate) fn add_relation(
         find: find.clone(),
         types,
         editing_types: false,
+        shown: SHOWN,
         _subscriptions: [
             cx.observe(&owner, |_, _, cx| cx.notify()),
             cx.subscribe(&find, |_, _, _: &InputEvent, cx| cx.notify()),
@@ -99,7 +103,11 @@ impl RelationForm {
             .map(|(word, name)| {
                 let on = !self.editing_types && chosen.as_ref() == Some(&word);
                 let button = Button::new(SharedString::from(format!("tie-{word}"))).small();
-                let button = if on { button.info() } else { button.outline() };
+                let button = if on {
+                    button.info()
+                } else {
+                    button.secondary()
+                };
                 button
                     .label(name)
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -141,14 +149,25 @@ impl RelationForm {
         };
         let wanted = self.find.read(cx).value().to_lowercase();
         let issue = self.issue;
-        let rows: Vec<_> = cards
+        let matches: Vec<&Card> = cards
             .iter()
             .filter(|card| card.key != issue)
             .filter(|card| {
                 let text = format!("{} {}", card.key, card.title).to_lowercase();
                 text.contains(wanted.trim())
             })
-            .take(SHOWN)
+            .collect();
+        let more = (matches.len() > self.shown).then(|| {
+            quiet("more-matches", cx)
+                .label("Show more")
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.shown += SHOWN;
+                    cx.notify();
+                }))
+        });
+        let rows: Vec<_> = matches
+            .into_iter()
+            .take(self.shown)
             .map(|card| {
                 let (other, word) = (card.key, word.clone());
                 Button::new(SharedString::from(format!("found-{other}")))
@@ -170,9 +189,13 @@ impl RelationForm {
             })
             .collect();
         div()
+            .id("matches")
             .v_flex()
             .items_start()
+            .max_h(rems(20.))
+            .overflow_y_scroll()
             .children(rows)
+            .children(more)
             .into_any_element()
     }
 

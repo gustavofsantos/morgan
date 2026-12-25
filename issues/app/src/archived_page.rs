@@ -20,12 +20,7 @@ impl Workspace {
             .map(|card| self.archived_row(card, cx))
             .collect();
         let empty = rows.is_empty().then(|| muted("Nothing is archived.", cx));
-        let heading = div()
-            .child(div().text_2xl().font_semibold().child("Archived issues"))
-            .child(muted(
-                "Off every board and list until you restore them.",
-                cx,
-            ));
+        let heading = div().text_2xl().font_semibold().child("Archived issues");
         let list = div().v_flex().children(rows).children(empty);
         page("archived", div().child(heading).child(list))
     }
@@ -38,9 +33,7 @@ impl Workspace {
             .h_flex()
             .items_center()
             .gap_3()
-            .py_2()
-            .border_b_1()
-            .border_color(cx.theme().border)
+            .py_1()
             .child(div().w_20().flex_none().child(muted(key.to_string(), cx)))
             .child(title_button(key, card.title.clone(), cx))
             .child(muted(board, cx))

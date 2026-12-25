@@ -4,12 +4,9 @@ use morgan_issues_model::{BoardView, ColumnPatch, ColumnView, Write};
 use morgan_ui::button::{quiet, secondary};
 use morgan_ui::kit::component::checkbox::Checkbox;
 use morgan_ui::kit::component::input::Input;
-use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
+use morgan_ui::kit::component::{ActiveTheme, StyledExt};
 use morgan_ui::kit::{Context, IntoElement, ParentElement, SharedString, Styled, div};
-use morgan_ui::{
-    icon,
-    layout::{field_row, muted},
-};
+use morgan_ui::layout::{field_row, muted};
 
 use crate::column_header::column_header;
 use crate::column_mark::mark_picker;
@@ -28,13 +25,9 @@ impl SettingsPage {
             div()
                 .v_flex()
                 .gap_2()
-                .p_3()
-                .rounded(cx.theme().radius_lg)
-                .border_1()
-                .border_color(cx.theme().ring)
                 .child(column_header(column, board, cx))
                 .child(field_row("Name", Input::new(self.column_name.input()), cx))
-                .children(fixed_role(column, board).is_none().then(|| {
+                .children((!is_fixed(column, board)).then(|| {
                     field_row("Icon", mark_picker(column.mark, column.chosen_mark, cx), cx)
                 }))
                 .child(field_row(
@@ -89,16 +82,9 @@ impl SettingsPage {
             .items_center()
             .gap_2()
             .pt_2();
-        if let Some(role) = fixed_role(column, board) {
-            let lock = icon("lock-simple")
-                .small()
-                .text_color(cx.theme().muted_foreground);
-            return row
-                .justify_start()
-                .border_t_1()
-                .border_color(cx.theme().border)
-                .child(lock)
-                .child(muted(role, cx).flex_1().min_w_0());
+        // The backlog and the done column are never removed; their lane says so.
+        if is_fixed(column, board) {
+            return row;
         }
         let id = (board.id.clone(), column.id.clone());
         let count = column.cards.len();
@@ -141,15 +127,9 @@ impl SettingsPage {
     }
 }
 
-/// What a column that is never removed says about itself.
-fn fixed_role(column: &ColumnView, board: &BoardView) -> Option<&'static str> {
-    if board.done_column == column.id {
-        Some("This column marks issues as done. You can rename it, not remove it.")
-    } else if board.new_issues_start_in == column.id {
-        Some("This column is the backlog: new issues start here. You can rename it, not remove it.")
-    } else {
-        None
-    }
+/// The backlog and the done column are never removed.
+fn is_fixed(column: &ColumnView, board: &BoardView) -> bool {
+    board.done_column == column.id || board.new_issues_start_in == column.id
 }
 
 fn removal((board, column): &(String, String), move_to: Option<String>) -> Write {

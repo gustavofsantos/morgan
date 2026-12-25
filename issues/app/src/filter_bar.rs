@@ -3,7 +3,7 @@
 use morgan_issues_model::ColumnView;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::popover::Popover;
-use morgan_ui::kit::component::{ActiveTheme, IconName, Selectable, Sizable, StyledExt};
+use morgan_ui::kit::component::{IconName, Selectable, Sizable, StyledExt};
 use morgan_ui::kit::prelude::FluentBuilder;
 use morgan_ui::kit::{
     AnyElement, App, Context, Entity, IntoElement, ParentElement, SharedString, Styled, div,
@@ -44,7 +44,7 @@ impl Workspace {
             (Criterion::Project(project.id.clone()), name)
         });
         vec![
-            ("Status", columns.collect()),
+            ("Column", columns.collect()),
             ("Priority", priorities.collect()),
             ("Project", projects.collect()),
         ]
@@ -78,7 +78,7 @@ impl Workspace {
                 let (kind, _, name) = names.iter().find(|(_, c, _)| *c == wanted)?;
                 Some(
                     Button::new(("chip", ix))
-                        .outline()
+                        .secondary()
                         .xsmall()
                         .label(format!("{kind} is {name}"))
                         .icon(IconName::Close)
@@ -95,14 +95,12 @@ impl Workspace {
             .gap_2()
             .px_3()
             .py_2()
-            .border_b_1()
-            .border_color(cx.theme().border)
             .children(chips)
             .child(
                 Button::new("clear-filter")
                     .ghost()
                     .xsmall()
-                    .label("Clear")
+                    .label("Clear filter")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.filter = Filter::default();
                         cx.notify();
@@ -134,7 +132,7 @@ fn render_choices(workspace: &Entity<Workspace>, cx: &mut App) -> AnyElement {
                         if filter.has(&criterion) {
                             chip.info()
                         } else {
-                            chip.outline()
+                            chip.secondary()
                         }
                     })
                     .label(name)

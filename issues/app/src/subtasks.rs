@@ -1,13 +1,12 @@
 //! The parts of an issue, under its description, and the field that adds one.
 
-use morgan_issues_model::{ColumnMark, IssueDraft, IssueView, Priority, RelationView, Write};
+use morgan_issues_model::{IssueDraft, IssueView, Priority, RelationView, Write};
 use morgan_ui::button::{primary, quiet};
 use morgan_ui::kit::component::input::{Escape, Input};
 use morgan_ui::kit::component::{ActiveTheme, IconName, StyledExt};
 use morgan_ui::kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Styled, Window, div,
 };
-use morgan_ui::layout::muted;
 
 use crate::fold::fold_title;
 use crate::issue::{Folded, IssuePage};
@@ -16,12 +15,11 @@ use crate::relations_section::row;
 impl IssuePage {
     pub(crate) fn render_subtasks(&self, issue: &IssueView, cx: &mut Context<Self>) -> AnyElement {
         let parts: Vec<&RelationView> = issue.relations.iter().filter(|tie| tie.child).collect();
-        let done = parts.iter().filter(|part| part.mark == ColumnMark::Done);
-        let title = format!("Subtasks · {}/{} done", done.count(), parts.len());
         let folded = self.folded.subtasks && !parts.is_empty();
         let flip = |folded: &mut Folded| folded.subtasks = !folded.subtasks;
+        let count = folded.then_some(parts.len());
         let title =
-            (!parts.is_empty()).then(|| fold_title("fold-subtasks", title, folded, flip, cx));
+            (!parts.is_empty()).then(|| fold_title("fold-subtasks", "Subtasks", count, flip, cx));
         let shown = parts.iter().filter(|_| !folded);
         let rows: Vec<_> = shown.map(|part| row(issue, part, cx)).collect();
         let add = (!folded).then(|| self.render_new_subtask(cx));
@@ -53,21 +51,10 @@ impl IssuePage {
             )
             .child(
                 primary("create-subtask")
-                    .label("Create")
+                    .label("Add subtask")
                     .on_click(cx.listener(|this, _, window, cx| this.add_part(window, cx))),
             );
-        let starts = self.board.as_ref().and_then(|board| {
-            let column = &board.new_issues_start_in;
-            board.columns.iter().find(|one| &one.id == column)
-        });
-        let starts = starts.map_or_else(String::new, |column| format!("Starts in {}", column.name));
-        let foot = div()
-            .h_flex()
-            .items_center()
-            .gap_2()
-            .px_3()
-            .child(muted(starts, cx).text_sm().flex_1())
-            .child(buttons);
+        let foot = div().h_flex().justify_end().px_3().child(buttons);
         div()
             .v_flex()
             .gap_2()

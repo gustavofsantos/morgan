@@ -25,7 +25,7 @@ impl Render for IssuePage {
         let main = div()
             .v_flex()
             .w_full()
-            .max_w(rems(41.75))
+            .max_w(rems(52.))
             .gap_2()
             .p_6()
             .pt_4()

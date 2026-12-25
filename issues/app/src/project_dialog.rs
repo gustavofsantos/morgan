@@ -8,7 +8,7 @@ use morgan_ui::kit::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, WeakEntity, Window,
     div,
 };
-use morgan_ui::layout::{muted, title_input};
+use morgan_ui::layout::title_input;
 
 use crate::Workspace;
 use crate::dialog_footer::footer;
@@ -60,7 +60,6 @@ impl Render for NewProjectForm {
             .gap_3()
             .child(div().pr_6().child(title_input(&self.name)))
             .child(colors)
-            .child(muted("You add repositories in its settings.", cx))
             .child(footer(create, cx))
     }
 }

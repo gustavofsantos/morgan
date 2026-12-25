@@ -9,11 +9,9 @@ use morgan_ui::kit::{
 };
 use morgan_ui::{icon, layout::muted};
 
-use morgan_ui::when;
-
 use crate::Workspace;
 use crate::column_mark::mark_icon;
-use crate::project_mark::chip;
+use crate::project_mark::project_column;
 use crate::text::priority_name;
 use crate::workspace::Screen;
 
@@ -82,6 +80,7 @@ fn open_button(id: String, key: IssueKey, cx: &mut Context<Workspace>) -> Button
 
 /// A button, so the keyboard reaches it.
 pub(crate) fn board_card(card: &Card, cx: &mut Context<Workspace>) -> Button {
+    let ranked = card.priority != Priority::None;
     let content = div()
         .v_flex()
         .w_full()
@@ -92,7 +91,7 @@ pub(crate) fn board_card(card: &Card, cx: &mut Context<Workspace>) -> Button {
                 .justify_between()
                 .items_center()
                 .child(muted(card.key.to_string(), cx))
-                .child(priority_sign(card.priority, cx)),
+                .children(ranked.then(|| priority_sign(card.priority, cx))),
         )
         .child(
             div()
@@ -107,6 +106,7 @@ pub(crate) fn board_card(card: &Card, cx: &mut Context<Workspace>) -> Button {
         .h_auto()
         .p_3()
         .bg(cx.theme().popover)
+        .border_color(cx.theme().transparent)
         .accessibility_label(format!(
             "{} {}, {}",
             card.key,
@@ -127,7 +127,12 @@ pub(crate) fn list_row(
         .w_full()
         .gap_2p5()
         .items_center()
-        .child(priority_sign(card.priority, cx))
+        // A row with no priority keeps the place, so that the keys stay in one line.
+        .child(if card.priority == Priority::None {
+            div().size_4().flex_none()
+        } else {
+            priority_sign(card.priority, cx)
+        })
         .child(div().w(rems(3.625)).child(key))
         .child(mark_icon(card.mark))
         .child(
@@ -138,14 +143,7 @@ pub(crate) fn list_row(
                 .font_medium()
                 .child(card.title.clone()),
         )
-        .children(chip(card.project.as_deref(), projects, cx))
-        .child(
-            muted(when(card.moved_at), cx)
-                .w(rems(4.5))
-                .flex_none()
-                .text_right()
-                .text_xs(),
-        );
+        .children(project_column(card.project.as_deref(), projects, cx));
     open_button(format!("row-{}", card.key), card.key, cx)
         .ghost()
         .w_full()

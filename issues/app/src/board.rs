@@ -1,7 +1,7 @@
 //! The columns side by side. A card is dragged to another column, or moved from its issue page.
 
 use morgan_issues_model::{Card, ColumnView, Write};
-use morgan_ui::kit::component::button::Button;
+use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::{ActiveTheme, IconName, StyledExt};
 use morgan_ui::kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
@@ -28,12 +28,7 @@ impl Workspace {
         if let Some(board) = &self.data.board
             && board.columns.iter().all(|column| column.cards.is_empty())
         {
-            let start = board
-                .columns
-                .iter()
-                .find(|column| column.id == board.new_issues_start_in)
-                .map_or("", |column| column.name.as_str());
-            return empty_board(start, window, cx).into_any_element();
+            return empty_board(window, cx).into_any_element();
         }
         let columns = self.shown_columns();
         // The folded columns at the end keep their place in sight, however far the others scroll.
@@ -145,16 +140,14 @@ fn takes_cards<E: InteractiveElement>(place: E, column: &str, cx: &mut Context<W
         }))
 }
 
-/// Outlined with dashes: a place for a card, not one.
+/// Where the next card would be.
 fn add_issue(cx: &mut Context<Workspace>) -> Button {
     Button::new("add-issue")
-        .outline()
+        .ghost()
         .w_full()
-        .border_dashed()
-        .bg(cx.theme().muted)
         .text_color(cx.theme().muted_foreground)
         .icon(IconName::Plus)
-        .label("Add an issue…")
+        .label("New issue")
         .on_click(cx.listener(|this, _, window, cx| dialogs::new_issue(this, window, cx)))
 }
 

@@ -3,7 +3,6 @@
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::{IconName, Selectable, Sizable, StyledExt};
 use morgan_ui::kit::{Context, IntoElement, ParentElement, SharedString, Styled, div};
-use morgan_ui::layout::muted;
 
 use crate::Workspace;
 use crate::project_dialog::new_project;
@@ -40,8 +39,7 @@ impl Workspace {
                             .min_w_0()
                             .truncate()
                             .child(project.name.clone()),
-                    )
-                    .child(muted(project.issue_count.to_string(), cx));
+                    );
                 Button::new(SharedString::from(format!("project-{id}")))
                     .ghost()
                     .selected(here)

@@ -51,7 +51,7 @@ impl Workspace {
             .child(Icon::new(chevron).xsmall())
             .child(mark_icon(column.mark))
             .child(div().font_semibold().child(column.name.clone()))
-            .child(muted(column.cards.len().to_string(), cx));
+            .children(folded.then(|| muted(column.cards.len().to_string(), cx)));
         let header = Button::new(SharedString::from(format!("group-{id}")))
             .ghost()
             .w_full()
@@ -66,12 +66,7 @@ impl Workspace {
             }));
         let cards = column.cards.iter().filter(|_| !folded);
         let rows: Vec<_> = cards
-            .map(|card| {
-                div()
-                    .border_b_1()
-                    .border_color(cx.theme().muted)
-                    .child(list_row(card, &self.data.projects, cx))
-            })
+            .map(|card| list_row(card, &self.data.projects, cx))
             .collect();
         div().v_flex().child(header).children(rows)
     }

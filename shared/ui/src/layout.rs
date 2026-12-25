@@ -1,6 +1,7 @@
 //! The pieces pages are laid out with.
 
 use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable, StyledExt};
 use gpui_kit::{
     AnyElement, App, Div, ElementId, Entity, InteractiveElement, IntoElement, ParentElement,
@@ -44,16 +45,20 @@ pub fn code_input(input: &Entity<InputState>, cx: &App) -> Div {
         .child(Input::new(input))
 }
 
-/// A titled part of a page, set off by a line, with a sentence saying who reads it.
-pub fn section(title: impl Into<SharedString>, about: impl Into<SharedString>, cx: &App) -> Div {
+/// A titled part of a page, set off by room above it. The sentence saying what it is for waits
+/// behind the title, for whoever points at it.
+pub fn section(title: impl Into<SharedString>, about: impl Into<SharedString>) -> Div {
+    let (title, about): (SharedString, SharedString) = (title.into(), about.into());
+    let heading = div()
+        .id(title.clone())
+        .font_semibold()
+        .child(title)
+        .tooltip(move |window, cx| Tooltip::new(about.clone()).build(window, cx));
     div()
         .v_flex()
         .gap_2()
         .pt_4()
-        .border_t_1()
-        .border_color(cx.theme().border)
-        .child(div().font_semibold().child(title.into()))
-        .child(muted(about, cx))
+        .child(div().h_flex().child(heading))
 }
 
 /// A label beside its control, on the same columns as its neighbours.

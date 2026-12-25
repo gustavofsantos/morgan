@@ -8,6 +8,7 @@ use morgan_ui::kit::component::input::Input;
 use morgan_ui::kit::component::{ActiveTheme, IconName, Sizable, StyledExt};
 use morgan_ui::kit::{
     Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div,
+    prelude::FluentBuilder,
 };
 use morgan_ui::layout::{field_row, muted, page, section, title_input};
 
@@ -33,7 +34,6 @@ impl Render for SettingsPage {
         let belongs = section(
             "Issues that belong here",
             "Agents read this to pick a board for a new issue.",
-            cx,
         )
         .child(field_row(
             "What this board is for",
@@ -48,7 +48,6 @@ impl Render for SettingsPage {
         let columns = section(
             "Columns",
             "Work flows left to right. Drag to reorder, or select a column to edit it.",
-            cx,
         )
         .child(self.render_lanes(&board, cx))
         .children(self.render_column_editor(&board, cx));
@@ -140,19 +139,16 @@ impl SettingsPage {
             .child(pill)
             .children(entry)
             .child(div().flex_1())
-            .child(
-                div()
-                    .h_flex()
-                    .justify_between()
-                    .items_center()
-                    .child(muted(issue_count(column.cards.len()), cx))
-                    .children((starts || board.done_column == column.id).then(|| {
-                        icon("lock-simple")
-                            .small()
-                            .text_color(cx.theme().muted_foreground)
-                    })),
-            );
+            .child(div().h_flex().justify_end().items_center().h_4().children(
+                (starts || board.done_column == column.id).then(|| {
+                    icon("lock-simple")
+                        .small()
+                        .text_color(cx.theme().muted_foreground)
+                }),
+            ));
+        let fixed = starts || board.done_column == column.id;
         Button::new(SharedString::from(format!("lane-{id}")))
+            .when(fixed, |lane| lane.tooltip("Can be renamed, not removed"))
             .ghost()
             .flex_1()
             .min_w_32()
@@ -178,9 +174,7 @@ impl SettingsPage {
             .justify_end()
             .items_center()
             .gap_2()
-            .pt_4()
-            .border_t_1()
-            .border_color(cx.theme().border);
+            .pt_4();
         if self.removing != Some(Removing::Board) {
             return row.child(
                 quiet("remove-board", cx)

@@ -34,6 +34,9 @@ To add a page: a variant of `Screen` in `workspace.rs`, what it reads in `data.r
 - English, no keyboard hints. No top bar: controls sit in the sidebar and rarer actions in "⋯".
 - One primary button per screen or dialog, from `morgan_ui::button`. Colour only where it means
   something. Creating asks for the minimum; the rest is edited where the thing lives.
+- Little text: an explanation waits in a tooltip instead of a sublabel, words are not joined with
+  "·", a count shows only where what it counts is out of sight, and a button names its action.
+- Few borders, never one inside another. Room sets parts of a page apart, not lines.
 - Drawn larger than the canvas. Board columns keep one width and the board scrolls sideways. The
   side of an issue is plain rows, without boxes.
 - `tools/judge/BRIEFING.md` lists what "polished" means and what must not be undone.

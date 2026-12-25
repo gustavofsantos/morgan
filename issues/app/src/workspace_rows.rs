@@ -67,8 +67,6 @@ pub(crate) fn workspace_row<V: EventEmitter<WorkspaceOp> + 'static>(
         .gap_3()
         .items_center()
         .py_2()
-        .border_b_1()
-        .border_color(cx.theme().border)
         .child(who)
         .child(div().v_flex().flex_1().min_w_0().children(branches))
         .child(copy)

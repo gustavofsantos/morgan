@@ -50,8 +50,7 @@ impl Workspace {
                                 .min_w_0()
                                 .truncate()
                                 .child(board.name.clone()),
-                        )
-                        .child(muted(board.issue_count.to_string(), cx)),
+                        ),
                 )
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.open_board(id.clone(), window, cx);

@@ -6,14 +6,11 @@ use morgan_ui::kit::{
     Context, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled,
     TestSupportExt, Window, div,
 };
-use morgan_ui::layout::muted;
 
 use crate::sea_scene::SeaScene;
 use crate::{Workspace, dialogs};
 
-/// `start` is the name of the column new issues start in.
 pub(crate) fn empty_board(
-    start: &str,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> impl IntoElement + use<> {
@@ -37,9 +34,5 @@ pub(crate) fn empty_board(
         .text_center()
         .child(div().pb_4().child(scene))
         .child(div().font_semibold().child("No issues yet"))
-        .child(muted(
-            format!("New ones start in {start}, yours and your agents’."),
-            cx,
-        ))
         .child(file)
 }

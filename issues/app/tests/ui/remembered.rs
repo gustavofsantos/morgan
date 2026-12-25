@@ -25,7 +25,7 @@ fn the_board_opens_as_it_was_left(cx: &mut TestAppContext) {
     app.click("group-backlog");
     app.click("toggle-sidebar");
     app.click("filter");
-    app.click("only-status-0");
+    app.click("only-column-0");
     app.close();
 
     let mut app = App::open(&memory, cx);

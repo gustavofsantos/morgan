@@ -25,20 +25,18 @@ impl Workspace {
             self.open(Screen::Board, window, cx);
         }
         let owner = cx.weak_entity();
-        let note = Notification::success(format!("{issue} is off the board."))
-            .title("Issue archived")
-            .action(move |_, _, _| {
-                let owner = owner.clone();
-                Button::new("undo-archive")
-                    .link()
-                    .label("Undo")
-                    .on_click(move |_, window, cx| {
-                        // The window can be gone only while it closes.
-                        drop(owner.update(cx, |this, cx| {
-                            this.file_away(issue, false, window, cx);
-                        }));
-                    })
-            });
+        let note = Notification::success(format!("{issue} archived")).action(move |_, _, _| {
+            let owner = owner.clone();
+            Button::new("undo-archive")
+                .link()
+                .label("Undo")
+                .on_click(move |_, window, cx| {
+                    // The window can be gone only while it closes.
+                    drop(owner.update(cx, |this, cx| {
+                        this.file_away(issue, false, window, cx);
+                    }));
+                })
+        });
         window.push_notification(note, cx);
     }
 }

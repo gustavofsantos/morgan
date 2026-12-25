@@ -3,7 +3,7 @@
 use morgan_issues_model::{ProjectSetup, ProjectSummary, Repo, Write};
 use morgan_ui::button::secondary;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
-use morgan_ui::kit::component::{ActiveTheme, IconName, Sizable, StyledExt};
+use morgan_ui::kit::component::{IconName, Sizable, StyledExt};
 use morgan_ui::kit::{Context, IntoElement, ParentElement, SharedString, Styled, div};
 use morgan_ui::layout::{code_input, field_row, muted, section};
 
@@ -35,7 +35,6 @@ impl ProjectPage {
         section(
             "Workspace setup",
             "A folder with a checkout of each repository above, for agents to work in.",
-            cx,
         )
         .child(field_row(
             "Files to add at the root",
@@ -82,14 +81,7 @@ impl ProjectPage {
             .items_center()
             .child(div().font_semibold().child("Workspaces"))
             .children(new);
-        div()
-            .v_flex()
-            .gap_2()
-            .pt_4()
-            .border_t_1()
-            .border_color(cx.theme().border)
-            .child(heading)
-            .children(rows)
+        div().v_flex().gap_2().pt_4().child(heading).children(rows)
     }
 }
 
@@ -104,14 +96,12 @@ pub(crate) fn repositories(
         .iter()
         .map(|repo| repo_row(repo, cx))
         .collect();
-    let none = rows
-        .is_empty()
-        .then(|| muted("No repositories. Issues here are work with no code.", cx));
+    let none = rows.is_empty().then(|| muted("No repositories", cx));
     let add = secondary("add-repo")
         .icon(IconName::Plus)
         .label("Add repository")
         .on_click(cx.listener(|_, _, window, cx| ask(REPOSITORY, window, cx)));
-    section("Repositories", "What the work of this project changes.", cx)
+    section("Repositories", "What the work of this project changes.")
         .children(none)
         .children(rows)
         .child(div().h_flex().child(add))
@@ -131,8 +121,6 @@ fn repo_row(repo: &Repo, cx: &mut Context<ProjectPage>) -> impl IntoElement + us
         .gap_2()
         .items_center()
         .py_2()
-        .border_b_1()
-        .border_color(cx.theme().border)
         .child(words)
         .child(
             Button::new(SharedString::from(format!("remove-repo-{name}")))
