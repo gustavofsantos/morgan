@@ -98,3 +98,26 @@ fn a_token_for_something_unknown_is_refused() {
         assert_eq!(refused(&reply).0, ErrorCode::NotFound, "{target}");
     }
 }
+
+#[test]
+fn a_subtask_leaves_the_parent_with_its_holder() {
+    let mut tracker = Tracker::new();
+    let parent = tracker.file(Auth::Owner, "Whole");
+    let holder = tracker.token("holder", "MOR-1");
+    let other = tracker.token("other", "tasks");
+    let part = Write::CreateIssue(morgan_issues_model::IssueDraft {
+        title: "Part".into(),
+        parent: Some(parent),
+        ..Default::default()
+    });
+    tracker.done(other, part);
+    let child = morgan_issues_model::IssueKey(2);
+    assert_eq!(tracker.show(child).held_by.as_deref(), Some("other"));
+    assert_eq!(tracker.show(parent).held_by.as_deref(), Some("holder"));
+
+    let Auth::Token(token) = holder else {
+        panic!("a token")
+    };
+    tracker.0.run(Command::ReleaseToken(token));
+    assert_eq!(tracker.show(parent).held_by, None);
+}

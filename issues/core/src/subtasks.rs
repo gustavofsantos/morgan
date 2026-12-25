@@ -34,6 +34,10 @@ impl Writing<'_> {
             source: child,
             target: parent,
         })?;
-        self.record(parent, format!("added the subtask {child}"))
+        // The parent only gets the line of history: the writer comes to hold the subtask, not it.
+        let touched = self.touched;
+        self.record(parent, format!("added the subtask {child}"))?;
+        self.touched = touched;
+        Ok(())
     }
 }
