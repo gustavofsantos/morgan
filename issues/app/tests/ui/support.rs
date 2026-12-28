@@ -39,8 +39,12 @@ impl Memory {
         self.send(Command::Read(read)).unwrap()
     }
 
+    pub(crate) fn owner_reply(&self, write: Write) -> Reply {
+        self.send(Command::Write(Auth::Owner, write)).unwrap()
+    }
+
     pub(crate) fn owner(&self, write: Write) {
-        let reply = self.send(Command::Write(Auth::Owner, write)).unwrap();
+        let reply = self.owner_reply(write);
         let Reply::Done(_) = reply else {
             panic!("not done: {reply:?}")
         };

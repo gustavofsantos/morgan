@@ -4,13 +4,14 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
-use morgan_issues_model::IssueKey;
+use morgan_issues_model::{DocumentId, IssueKey};
 use morgan_ui::frame::Frame;
 use morgan_ui::kit::{App, AppContext, Context, Entity, FocusHandle, Subscription, Task, Window};
 use serde::{Deserialize, Serialize};
 
 use crate::Backend;
 use crate::data::{Data, fetch};
+use crate::document::DocumentPage;
 use crate::filter::Filter;
 use crate::history::History;
 use crate::issue::{IssuePage, PageRequest};
@@ -47,6 +48,9 @@ pub(crate) enum Screen {
     Preferences,
     /// The issues set aside.
     Archived,
+    /// Every document.
+    Documents,
+    Document(DocumentId),
 }
 
 pub struct Workspace {
@@ -64,6 +68,7 @@ pub struct Workspace {
     pub(crate) issue_page: Entity<IssuePage>,
     pub(crate) settings_page: Entity<SettingsPage>,
     pub(crate) project_page: Entity<ProjectPage>,
+    pub(crate) document_page: Entity<DocumentPage>,
     pub(crate) selected_project: Option<String>,
     pub(crate) preferences: Entity<Preferences>,
     pub(crate) filter: Filter,
@@ -85,6 +90,7 @@ impl Workspace {
         let issue_page = cx.new(|cx| IssuePage::new(window, cx));
         let settings_page = cx.new(|cx| SettingsPage::new(window, cx));
         let project_page = cx.new(|cx| ProjectPage::new(window, cx));
+        let document_page = cx.new(|cx| DocumentPage::new(window, cx));
         let owner = cx.weak_entity();
         let preferences = cx.new(|cx| Preferences::new(owner, window, cx));
         let pages = Pages {
@@ -92,6 +98,7 @@ impl Workspace {
             project: &project_page,
             issue: &issue_page,
             settings: &settings_page,
+            document: &document_page,
         };
         let subscriptions = subscriptions(&pages, window, cx);
         // What agents do shows up by itself.
@@ -117,6 +124,7 @@ impl Workspace {
             issue_page,
             settings_page,
             project_page,
+            document_page,
             selected_project: None,
             preferences,
             filter: Filter::default(),
@@ -144,6 +152,7 @@ impl Workspace {
     ) {
         match request {
             PageRequest::Open(key) => self.open(Screen::Issue(*key), window, cx),
+            PageRequest::OpenDocument(id) => self.open(Screen::Document(*id), window, cx),
             PageRequest::AddRelation => add_relation(self, window, cx),
         }
     }

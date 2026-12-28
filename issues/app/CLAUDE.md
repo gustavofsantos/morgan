@@ -21,6 +21,9 @@ The window. It draws and sends commands; it holds no rules. Colours and fonts co
   `filter_bar.rs`, `empty_board.rs` with `sea.rs`.
 - Issue: `issue.rs` (state), `issue_render.rs`, `issue_side.rs`, `activity.rs`, `subtasks.rs`,
   `relations_section.rs`, `issue_workspaces.rs`.
+- Documents (prototype): `documents_page.rs` (the list), `document.rs` (state), `document_render.rs`,
+  `document_assist.rs` (`@` and selection to issue), `document_links.rs`, `document_delete.rs`,
+  `documents_section.rs` (on an issue).
 - Settings of a board: `settings.rs` and `column_editor.rs`; of a project: `project_page.rs` and
   `project_code.rs`; of the app: `preferences.rs`.
 - Dialogs: `dialogs.rs` (`open_form`, `one_field` and `submit` build most of them), `delete_dialog.rs`,

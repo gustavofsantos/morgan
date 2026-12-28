@@ -64,6 +64,13 @@ UPDATE boards SET data = json_set(data, '$.intake',
     "
 CREATE TABLE deleted_issues (number INTEGER PRIMARY KEY);
 ",
+    // Documents are associated with projects, never inside one. AUTOINCREMENT: a number is not
+    // given again.
+    "
+CREATE TABLE documents (number INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL);
+CREATE TABLE document_projects (document INTEGER NOT NULL, project TEXT NOT NULL,
+  PRIMARY KEY (document, project));
+",
 ];
 
 /// Brings the database to the newest version and says whether it was empty until now. A database from

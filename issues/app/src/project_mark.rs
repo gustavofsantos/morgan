@@ -3,7 +3,7 @@
 use morgan_issues_model::{ProjectColor, ProjectSummary};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::menu::{DropdownMenu, PopupMenuItem};
-use morgan_ui::kit::component::{Selectable, Side, Sizable, StyledExt};
+use morgan_ui::kit::component::{ActiveTheme, Selectable, Side, Sizable, StyledExt};
 use morgan_ui::kit::prelude::FluentBuilder;
 use morgan_ui::kit::{App, Div, Hsla, IntoElement, ParentElement, SharedString, Styled, div, px};
 use morgan_ui::{layout::muted, tag_color};
@@ -35,6 +35,29 @@ pub(crate) fn project_column(
     let project = projects.iter().find(|p| Some(p.id.as_str()) == project)?;
     let name = muted(project.name.clone(), cx).text_xs().truncate();
     Some(div().w_24().flex_none().child(name))
+}
+
+/// A document's association with a project: its colour and name, on a soft ground.
+pub(crate) fn tag(
+    project: &str,
+    projects: &[ProjectSummary],
+    cx: &App,
+) -> Option<impl IntoElement + use<>> {
+    let project = projects.iter().find(|p| p.id == project)?;
+    Some(
+        div()
+            .h_flex()
+            .flex_none()
+            .gap_1p5()
+            .items_center()
+            .px_2()
+            .py_0p5()
+            .rounded(cx.theme().radius)
+            .bg(cx.theme().muted)
+            .text_xs()
+            .child(mark(project.color))
+            .child(project.name.clone()),
+    )
 }
 
 /// One button per colour, the chosen one marked.

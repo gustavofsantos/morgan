@@ -7,6 +7,7 @@ mod columns;
 mod comments;
 mod configure;
 mod core;
+mod documents;
 mod error;
 mod issues;
 mod moves;

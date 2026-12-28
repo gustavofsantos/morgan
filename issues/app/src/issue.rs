@@ -61,6 +61,7 @@ pub(crate) struct Folded {
 pub(crate) enum PageRequest {
     Open(IssueKey),
     AddRelation,
+    OpenDocument(morgan_issues_model::DocumentId),
 }
 
 impl EventEmitter<PageRequest> for IssuePage {}

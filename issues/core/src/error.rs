@@ -1,4 +1,4 @@
-use morgan_issues_model::{ErrorCode, Failure, IssueKey};
+use morgan_issues_model::{DocumentId, ErrorCode, Failure, IssueKey};
 
 use crate::StoreError;
 
@@ -7,6 +7,8 @@ use crate::StoreError;
 pub enum CoreError {
     #[error("no issue {0}")]
     NoIssue(IssueKey),
+    #[error("no document {0}; see them with: mi doc list")]
+    NoDocument(DocumentId),
     #[error("no board `{0}`; see them with: mi board list")]
     NoBoard(String),
     #[error("no column `{column}` on board `{board}`; see them with: mi board show {board}")]
@@ -25,7 +27,9 @@ impl CoreError {
     #[must_use]
     pub fn failure(&self) -> Failure {
         let code = match self {
-            Self::NoIssue(_) | Self::NoBoard(_) | Self::NoColumn { .. } => ErrorCode::NotFound,
+            Self::NoIssue(_) | Self::NoDocument(_) | Self::NoBoard(_) | Self::NoColumn { .. } => {
+                ErrorCode::NotFound
+            }
             Self::Invalid(_) => ErrorCode::Invalid,
             Self::Denied(_) => ErrorCode::Denied,
             Self::Held { .. } => ErrorCode::Held,

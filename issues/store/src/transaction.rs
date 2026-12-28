@@ -1,7 +1,7 @@
 use morgan_issues_core::{StoreError, Tx};
 use morgan_issues_model::{
-    Board, Comment, CommentId, HistoryEntry, Issue, IssueKey, Project, Relation, RelationType,
-    Settings, Workspace,
+    Board, Comment, CommentId, Document, DocumentId, HistoryEntry, Issue, IssueKey, Project,
+    Relation, RelationType, Settings, Workspace,
 };
 use rusqlite::{Params, Transaction, params};
 use serde::Serialize;
@@ -15,7 +15,7 @@ pub(crate) fn failed(error: impl std::fmt::Display) -> StoreError {
 }
 
 impl SqliteTx<'_> {
-    fn list<T: DeserializeOwned>(
+    pub(crate) fn list<T: DeserializeOwned>(
         &self,
         query: &str,
         values: impl Params,
@@ -28,7 +28,7 @@ impl SqliteTx<'_> {
             .collect()
     }
 
-    fn save<T: Serialize>(
+    pub(crate) fn save<T: Serialize>(
         &mut self,
         query: &str,
         key: impl rusqlite::ToSql,
@@ -174,6 +174,9 @@ impl Tx for SqliteTx<'_> {
 
     fn remove_project(&mut self, id: &str) -> Result<(), StoreError> {
         self.0
+            .execute("DELETE FROM document_projects WHERE project = ?1", [id])
+            .map_err(failed)?;
+        self.0
             .execute("DELETE FROM projects WHERE id = ?1", [id])
             .map_err(failed)
             .map(drop)
@@ -205,6 +208,22 @@ impl Tx for SqliteTx<'_> {
             .execute("DELETE FROM workspaces WHERE name = ?1", [name])
             .map_err(failed)
             .map(drop)
+    }
+
+    fn documents(&self) -> Result<Vec<Document>, StoreError> {
+        self.all_documents()
+    }
+
+    fn add_document(&mut self, document: &Document) -> Result<DocumentId, StoreError> {
+        self.insert_document(document)
+    }
+
+    fn put_document(&mut self, document: &Document) -> Result<(), StoreError> {
+        self.update_document(document)
+    }
+
+    fn delete_document(&mut self, id: DocumentId) -> Result<(), StoreError> {
+        self.remove_document(id)
     }
 
     fn commit(self: Box<Self>) -> Result<(), StoreError> {

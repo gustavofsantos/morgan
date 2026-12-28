@@ -8,6 +8,7 @@
 mod archive;
 mod boards;
 mod code;
+mod documents;
 mod fields;
 mod frame;
 mod issues;

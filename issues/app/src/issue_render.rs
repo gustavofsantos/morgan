@@ -13,6 +13,7 @@ use morgan_ui::kit::{
 use morgan_ui::{icon, layout::title_input};
 
 use crate::activity::render_activity;
+use crate::documents_section::render_documents_of;
 use crate::issue::IssuePage;
 use crate::issue_workspaces::issue_workspaces;
 use crate::relations_section::render_relations;
@@ -31,6 +32,7 @@ impl Render for IssuePage {
             .pt_4()
             .child(title_input(self.title.input()).flex_none())
             .child(self.render_description(&issue, cx))
+            .children(render_documents_of(&issue, cx))
             .child(self.render_subtasks(&issue, cx))
             .child(render_relations(&issue, self.folded.relations, cx))
             .children(issue_workspaces(self, &issue, cx))

@@ -25,6 +25,11 @@ impl Core {
             Read::Projects => projects(tx).map(Reply::Projects),
             Read::Settings => Ok(Reply::Settings(tx.settings()?.unwrap_or_default())),
             Read::Workspaces => Ok(Reply::Workspaces(tx.workspaces()?)),
+            Read::Documents(project) => {
+                crate::documents::list(tx, project.as_deref()).map(Reply::Documents)
+            }
+            Read::Document(id) => crate::documents::view(tx, id, &self.leases)
+                .map(|view| Reply::Document(Box::new(view))),
         }
     }
 }
@@ -89,7 +94,7 @@ fn summary(issue_count: usize, board: Board) -> BoardSummary {
     }
 }
 
-fn card(issue: Issue, boards: &[Board], leases: &Leases) -> Card {
+pub(crate) fn card(issue: Issue, boards: &[Board], leases: &Leases) -> Card {
     let board = boards.iter().find(|board| board.id == issue.board);
     Card {
         mark: board.map_or_else(ColumnMark::default, |b| b.mark_of(&issue.column)),
@@ -163,6 +168,7 @@ fn issue_view(tx: &dyn Tx, key: IssueKey, leases: &Leases) -> Result<IssueView, 
         relations: crate::relations::seen_from(tx, key)?,
         comments: comments.collect(),
         history: tx.history(key)?,
+        documents: crate::documents::naming(tx, key)?,
     })
 }
 

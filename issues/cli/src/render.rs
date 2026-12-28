@@ -1,5 +1,6 @@
 //! Replies as text: short, in reading order, `key: value` where an agent may need to copy a value.
 
+use crate::render_document::{document, documents};
 use crate::render_workspace::{report, settings, workspace};
 use morgan_issues_model::{
     BoardSummary, BoardView, Card, ColumnView, Grant, HistoryEntry, IssueView, Priority,
@@ -35,6 +36,8 @@ pub(crate) fn render(reply: &Reply) -> String {
         Reply::Workspaces(all) => all.iter().flat_map(workspace).collect(),
         Reply::Workspace(done) => report(done),
         Reply::Settings(kept) => settings(kept),
+        Reply::Documents(all) => documents(all),
+        Reply::Document(view) => document(view),
         Reply::Done(message) => vec![format!("✓ {message}")],
         Reply::Failed(failure) => vec![format!("✗ {}", failure.message)],
     };
@@ -99,7 +102,7 @@ fn column_view(column: &ColumnView) -> Vec<String> {
     lines
 }
 
-fn card_line(card: &Card) -> String {
+pub(crate) fn card_line(card: &Card) -> String {
     let priority = if card.priority == Priority::None {
         String::new()
     } else {
@@ -139,6 +142,10 @@ fn issue_view(issue: &IssueView) -> Vec<String> {
                 .iter()
                 .map(|tie| format!("- {} {} ({}): {}", tie.id, tie.other, tie.column, tie.title)),
         );
+    }
+    if !issue.documents.is_empty() {
+        lines.extend([String::new(), "documents:".to_owned()]);
+        lines.extend(documents(&issue.documents));
     }
     lines.extend(entries("comments", &issue.comments));
     lines.extend(entries("history", &issue.history));

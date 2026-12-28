@@ -102,6 +102,7 @@ impl Core {
                 writing.configure_project(&project, &setup)?
             }
             Write::SaveSettings(settings) => writing.save_settings(&settings)?,
+            Write::Document(change) => writing.document(change)?,
             Write::CreateBoard { name, patch } => writing.create_board(&name, &patch)?,
             Write::EditBoard { board, patch } => writing.edit_board(&board, &patch)?,
             Write::RemoveBoard { board, move_to } => {

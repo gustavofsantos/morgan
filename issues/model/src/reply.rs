@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::ColumnMark;
 use crate::{
-    Actor, CommentId, Grant, IssueKey, Priority, ProjectColor, ProjectSetup, RelationType,
-    RelationView, Settings, Workspace, WorkspaceReport,
+    Actor, CommentId, DocumentSummary, DocumentView, Grant, IssueKey, Priority, ProjectColor,
+    ProjectSetup, RelationType, RelationView, Settings, Workspace, WorkspaceReport,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -21,6 +21,8 @@ pub enum Reply {
     Settings(Settings),
     Workspaces(Vec<Workspace>),
     Workspace(Box<WorkspaceReport>),
+    Documents(Vec<DocumentSummary>),
+    Document(Box<DocumentView>),
     Done(String),
     Failed(Failure),
 }
@@ -122,6 +124,9 @@ pub struct IssueView {
     pub relations: Vec<RelationView>,
     pub comments: Vec<HistoryEntry>,
     pub history: Vec<HistoryEntry>,
+    /// The documents whose text names this issue.
+    #[serde(default)]
+    pub documents: Vec<DocumentSummary>,
 }
 
 /// Something someone said or did, oldest first in its list.

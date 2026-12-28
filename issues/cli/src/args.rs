@@ -3,6 +3,7 @@
 use clap::{Args, Parser, Subcommand};
 use morgan_issues_model::{CommentId, IssueKey, Priority, Target};
 
+use crate::doc_args::DocCommand;
 use crate::timeout::Timeout;
 use crate::workspace_args::WorkspaceCommand;
 
@@ -32,6 +33,9 @@ pub enum Area {
     /// The words that tie two issues.
     #[command(subcommand)]
     Relation(RelationCommand),
+    /// Plans and ideas, in Markdown.
+    #[command(subcommand)]
+    Doc(DocCommand),
     /// What issues are about.
     #[command(subcommand)]
     Project(ProjectCommand),

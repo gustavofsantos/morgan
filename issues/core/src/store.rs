@@ -1,8 +1,8 @@
 //! The port the rules write through.
 
 use morgan_issues_model::{
-    Board, Comment, CommentId, HistoryEntry, Issue, IssueKey, Project, Relation, RelationType,
-    Settings, Workspace,
+    Board, Comment, CommentId, Document, DocumentId, HistoryEntry, Issue, IssueKey, Project,
+    Relation, RelationType, Settings, Workspace,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -53,5 +53,11 @@ pub trait Tx {
     fn workspaces(&self) -> Result<Vec<Workspace>, StoreError>;
     fn put_workspace(&mut self, workspace: &Workspace) -> Result<(), StoreError>;
     fn remove_workspace(&mut self, name: &str) -> Result<(), StoreError>;
+    /// By number.
+    fn documents(&self) -> Result<Vec<Document>, StoreError>;
+    /// Gives the document its number, which is never given again.
+    fn add_document(&mut self, document: &Document) -> Result<DocumentId, StoreError>;
+    fn put_document(&mut self, document: &Document) -> Result<(), StoreError>;
+    fn delete_document(&mut self, id: DocumentId) -> Result<(), StoreError>;
     fn commit(self: Box<Self>) -> Result<(), StoreError>;
 }

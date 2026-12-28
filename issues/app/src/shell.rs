@@ -64,6 +64,12 @@ impl Workspace {
         if self.screen == Screen::Archived {
             return self.render_archived(cx).into_any_element();
         }
+        if self.screen == Screen::Documents {
+            return self.render_documents(cx);
+        }
+        if let Screen::Document(_) = self.screen {
+            return self.document_page.clone().into_any_element();
+        }
         if self.data.board.is_none() {
             return no_board(cx).into_any_element();
         }
@@ -71,11 +77,21 @@ impl Workspace {
             (Screen::Issue(_), _) => self.issue_page.clone().into_any_element(),
             (Screen::Settings, _) => self.settings_page.clone().into_any_element(),
             (
-                Screen::Board | Screen::Project | Screen::Preferences | Screen::Archived,
+                Screen::Board
+                | Screen::Project
+                | Screen::Preferences
+                | Screen::Archived
+                | Screen::Documents
+                | Screen::Document(_),
                 Layout::Board,
             ) => self.render_board(window, cx),
             (
-                Screen::Board | Screen::Project | Screen::Preferences | Screen::Archived,
+                Screen::Board
+                | Screen::Project
+                | Screen::Preferences
+                | Screen::Archived
+                | Screen::Documents
+                | Screen::Document(_),
                 Layout::List,
             ) => self.render_list(cx).into_any_element(),
         }

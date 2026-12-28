@@ -1,6 +1,6 @@
 //! The "⋯" menu: what can be done with the page that is not done all the time.
 
-use morgan_issues_model::IssueKey;
+use morgan_issues_model::{DocumentId, IssueKey};
 use morgan_ui::icon;
 use morgan_ui::kit::component::menu::{DropdownMenu, PopupMenu, PopupMenuItem};
 use morgan_ui::kit::component::notification::Notification;
@@ -11,6 +11,7 @@ use morgan_ui::layout::danger;
 use crate::Workspace;
 use crate::chrome::tool;
 use crate::delete_dialog::ask_delete;
+use crate::document_delete::ask_delete_document;
 use crate::workspace::{Layout, Screen};
 
 impl Workspace {
@@ -20,7 +21,10 @@ impl Workspace {
         let address = match self.screen {
             Screen::Issue(key) => format!("mi://issue/{key}"),
             Screen::Board | Screen::Settings => format!("mi://board/{board}"),
-            Screen::Project | Screen::Preferences | Screen::Archived => return None,
+            Screen::Document(id) => format!("mi://document/{id}"),
+            Screen::Project | Screen::Preferences | Screen::Archived | Screen::Documents => {
+                return None;
+            }
         };
         let (screen, layout, view) = (self.screen, self.layout, cx.entity());
         let button = tool("more", "More").icon(icon("ellipsis"));
@@ -36,12 +40,15 @@ impl Workspace {
                 | Screen::Settings
                 | Screen::Project
                 | Screen::Preferences
-                | Screen::Archived => menu,
+                | Screen::Archived
+                | Screen::Documents
+                | Screen::Document(_) => menu,
             };
             let menu = settings_and_link(menu, &view, screen, address.clone());
             match (screen, archived) {
                 (Screen::Issue(key), Some(archived)) => issue_entries(menu, &view, key, archived),
                 (Screen::Board, _) => menu.item(archived_issues(&view)),
+                (Screen::Document(id), _) => menu.item(delete_document(&view, id)),
                 _ => menu,
             }
         }))
@@ -72,7 +79,7 @@ fn settings_and_link(
     address: String,
 ) -> PopupMenu {
     let view = view.clone();
-    let menu = if screen == Screen::Settings {
+    let menu = if matches!(screen, Screen::Settings | Screen::Document(_)) {
         menu
     } else {
         menu.item(
@@ -87,6 +94,13 @@ fn settings_and_link(
             window.push_notification(Notification::success(format!("Copied {address}")), cx);
         }),
     )
+}
+
+fn delete_document(view: &Entity<Workspace>, id: DocumentId) -> PopupMenuItem {
+    let view = view.clone();
+    PopupMenuItem::element(|_, cx| danger("Delete document…", cx)).on_click(move |_, window, cx| {
+        view.update(cx, |_, cx| ask_delete_document(id, window, cx));
+    })
 }
 
 fn archived_issues(view: &Entity<Workspace>) -> PopupMenuItem {

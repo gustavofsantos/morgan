@@ -37,6 +37,13 @@ impl Workspace {
         } else if matches!(self.screen, Screen::Issue(_)) {
             self.screen = Screen::Board;
         }
+        if self.data.document.is_some() {
+            let data = &self.data;
+            self.document_page
+                .update(cx, |page, cx| page.load(data, window, cx));
+        } else if matches!(self.screen, Screen::Document(_)) {
+            self.screen = Screen::Documents;
+        }
         if self.screen == Screen::Project {
             self.load_project(window, cx);
         }
@@ -48,7 +55,10 @@ impl Workspace {
             let boards = self.data.boards.clone();
             self.settings_page
                 .update(cx, |page, cx| page.load(board, boards, window, cx));
-        } else if !matches!(self.screen, Screen::Project | Screen::Preferences) {
+        } else if matches!(
+            self.screen,
+            Screen::Issue(_) | Screen::Settings | Screen::Archived
+        ) {
             self.screen = Screen::Board;
         }
         cx.notify();

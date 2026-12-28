@@ -1,8 +1,8 @@
 //! What the window last read from the tracker, and how it reads it.
 
 use morgan_issues_model::{
-    BoardSummary, BoardView, Card, Command, IssueView, ProjectSummary, Read, RelationType, Reply,
-    Settings, Workspace as Checkout,
+    BoardSummary, BoardView, Card, Command, DocumentSummary, DocumentView, IssueView,
+    ProjectSummary, Read, RelationType, Reply, Settings, Workspace as Checkout,
 };
 
 use crate::Backend;
@@ -21,6 +21,9 @@ pub(crate) struct Data {
     pub archived: Vec<Card>,
     pub everything: Vec<Card>,
     pub workspaces: Vec<Checkout>,
+    /// Read only while their list is open.
+    pub documents: Vec<DocumentSummary>,
+    pub document: Option<DocumentView>,
     /// Read for the app's settings.
     pub settings: Option<Settings>,
 }
@@ -50,7 +53,9 @@ pub(crate) fn fetch(
         | Screen::Settings
         | Screen::Project
         | Screen::Preferences
-        | Screen::Archived => None,
+        | Screen::Archived
+        | Screen::Documents
+        | Screen::Document(_) => None,
     };
     // An open issue decides the board: it may have been moved.
     let wanted = issue.as_ref().map(|issue| issue.board.clone()).or(selected);
@@ -66,7 +71,8 @@ pub(crate) fn fetch(
     {
         relation_types = kinds;
     }
-    if issue.is_some()
+    // A document offers every issue to be mentioned.
+    if (issue.is_some() || matches!(screen, Screen::Document(_)))
         && let Reply::Issues(cards) = ask(Read::Search(String::new()))?
     {
         everything = cards;
@@ -77,6 +83,7 @@ pub(crate) fn fetch(
     {
         archived = cards;
     }
+    let (documents, document) = fetch_documents(&ask, screen)?;
     let mut board = None;
     if let Some(id) = id
         && let Reply::Board(view) = ask(Read::Board(id))?
@@ -101,6 +108,28 @@ pub(crate) fn fetch(
         archived,
         everything,
         workspaces,
+        documents,
+        document,
         settings,
     })
+}
+
+/// The list, or the one that is open, as the screen asks.
+fn fetch_documents(
+    ask: &impl Fn(Read) -> Result<Reply, String>,
+    screen: Screen,
+) -> Result<(Vec<DocumentSummary>, Option<DocumentView>), String> {
+    let mut documents = Vec::new();
+    if screen == Screen::Documents
+        && let Reply::Documents(all) = ask(Read::Documents(None))?
+    {
+        documents = all;
+    }
+    let mut document = None;
+    if let Screen::Document(id) = screen
+        && let Reply::Document(view) = ask(Read::Document(id))?
+    {
+        document = Some(*view);
+    }
+    Ok((documents, document))
 }

@@ -99,3 +99,6 @@ mi workspace remove mor-1 --token <token>        # refused while anything would 
 
 The daemon starts by itself. Data lives in `~/.local/share/morgan-issues` on Linux and
 `~/Library/Application Support/Morgan Issues` on macOS; `MORGAN_ISSUES_HOME` changes it.
+
+This branch holds the documents prototype and uses a folder of its own (`morgan-issues-prototype`,
+`Morgan Issues Prototype`), so running it leaves your data alone.

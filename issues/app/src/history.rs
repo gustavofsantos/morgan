@@ -3,6 +3,7 @@
 use morgan_ui::kit::{Context, Window};
 
 use crate::Workspace;
+use crate::document::DocumentPage;
 use crate::issue::IssuePage;
 use crate::preferences::Preferences;
 use crate::project_page::ProjectPage;
@@ -100,7 +101,8 @@ impl Workspace {
             Screen::Settings => self.settings_page.update(cx, SettingsPage::save),
             Screen::Project => self.project_page.update(cx, ProjectPage::save),
             Screen::Preferences => self.preferences.update(cx, Preferences::save),
-            Screen::Board | Screen::Archived => {}
+            Screen::Document(_) => self.document_page.update(cx, DocumentPage::save),
+            Screen::Board | Screen::Archived | Screen::Documents => {}
         }
         // Columns belong to their board.
         if self.selected_board != place.board {
@@ -111,6 +113,9 @@ impl Workspace {
         self.selected_project = place.project;
         if let Screen::Issue(_) = self.screen {
             self.data.issue = None;
+        }
+        if let Screen::Document(_) = self.screen {
+            self.data.document = None;
         }
         // The list of projects is already here: nothing new has to arrive for its page.
         if self.screen == Screen::Project {

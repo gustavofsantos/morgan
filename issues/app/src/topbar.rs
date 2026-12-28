@@ -1,5 +1,6 @@
 //! The top of the page: where you are, and the few things done from there. No bar is drawn.
 
+use morgan_ui::button::primary;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt, TitleBar};
 use morgan_ui::kit::{
@@ -42,6 +43,15 @@ impl Workspace {
             .children(controls)
             .child(self.render_crumbs(cx))
             .children((self.screen == Screen::Board).then(|| self.render_filter_button(cx)))
+            .children(
+                (self.screen == Screen::Documents)
+                    .then(|| primary("new-document").label("New document"))
+                    .map(|button| {
+                        button.on_click(
+                            cx.listener(|this, _, window, cx| this.new_document(window, cx)),
+                        )
+                    }),
+            )
             .children(self.render_more(cx))
             .children(matches!(self.screen, Screen::Issue(_)).then(|| properties_toggle(cx)))
             .children(window_buttons(Side::Right, window, cx));
@@ -66,6 +76,12 @@ impl Workspace {
             Screen::Settings => (board, Some("Settings".to_owned())),
             Screen::Archived => (board, Some("Archived".to_owned())),
             Screen::Preferences => (None, Some("Settings".to_owned())),
+            Screen::Documents => (None, Some("Documents".to_owned())),
+            Screen::Document(_) => {
+                let view = self.data.document.as_ref();
+                let title = view.map(|view| view.document.title.clone());
+                (Some("Documents".to_owned()), title)
+            }
             Screen::Project => {
                 let selected = self.selected_project.as_ref();
                 let project = self.data.projects.iter().find(|p| Some(&p.id) == selected);
@@ -78,13 +94,16 @@ impl Workspace {
             if self.screen == Screen::Project {
                 muted(name, cx).into_any_element()
             } else {
+                let to = if matches!(self.screen, Screen::Document(_)) {
+                    Screen::Documents
+                } else {
+                    Screen::Board
+                };
                 Button::new("crumb-board")
                     .ghost()
                     .small()
                     .label(SharedString::from(name))
-                    .on_click(
-                        cx.listener(|this, _, window, cx| this.open(Screen::Board, window, cx)),
-                    )
+                    .on_click(cx.listener(move |this, _, window, cx| this.open(to, window, cx)))
                     .into_any_element()
             }
         });

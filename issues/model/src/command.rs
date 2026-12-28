@@ -3,7 +3,9 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ColumnMark;
-use crate::{IssueKey, Priority, ProjectColor, ProjectSetup, Settings, Target, WorkspaceOp};
+use crate::{
+    DocumentId, IssueKey, Priority, ProjectColor, ProjectSetup, Settings, Target, WorkspaceOp,
+};
 
 /// One request to the daemon.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,6 +38,9 @@ pub enum Read {
     Projects,
     Settings,
     Workspaces,
+    /// Every document, or those associated with a project.
+    Documents(Option<String>),
+    Document(DocumentId),
 }
 
 /// With what right a write is made.
@@ -117,6 +122,7 @@ pub enum Write {
         setup: ProjectSetup,
     },
     SaveSettings(Settings),
+    Document(DocumentWrite),
     /// Only the owner changes boards and columns.
     CreateBoard {
         name: String,
@@ -146,6 +152,37 @@ pub enum Write {
         column: String,
         /// Where its issues go; needed when it has any.
         move_to: Option<String>,
+    },
+}
+
+/// What changes a document.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DocumentWrite {
+    /// The reply's text is the new document's id.
+    Create {
+        title: String,
+        body: String,
+        projects: Vec<String>,
+    },
+    /// The fields to change; the others stay.
+    Edit {
+        document: DocumentId,
+        title: Option<String>,
+        body: Option<String>,
+        projects: Option<Vec<String>>,
+    },
+    /// Only the owner deletes documents. The issues it names stay.
+    Delete(DocumentId),
+    /// Files an issue for a passage of a document, writing its key at `at` in the body given.
+    IssueFromPassage {
+        document: DocumentId,
+        /// The board it goes to; the first one when left out.
+        board: Option<String>,
+        title: String,
+        body: String,
+        /// A byte offset of `body`, where the passage ends.
+        at: usize,
     },
 }
 

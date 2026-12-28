@@ -39,6 +39,14 @@ macro_rules! bound {
                 (typed != self.stored).then(|| typed.to_string())
             }
 
+            /// What was typed and not stored, which from now counts as stored: the next look
+            /// at the stored value does not undo it.
+            pub fn take(&mut self, cx: &App) -> Option<String> {
+                let typed = self.edited(cx)?;
+                self.stored = SharedString::from(typed.clone());
+                Some(typed)
+            }
+
             /// Calls `save` when the person is done with the field.
             pub fn on_commit<V: 'static>(
                 &self,
@@ -84,6 +92,18 @@ pub fn composer(
     cx: &mut App,
 ) -> Field<TextareaState> {
     grown(placeholder, 1, window, cx)
+}
+
+/// A field for a whole text, which takes the height it is given and scrolls.
+pub fn manuscript(
+    placeholder: &'static str,
+    window: &mut Window,
+    cx: &mut App,
+) -> Field<TextareaState> {
+    Field {
+        input: cx.new(|cx| TextareaState::new(window, cx).placeholder(placeholder)),
+        stored: SharedString::default(),
+    }
 }
 
 fn grown(
