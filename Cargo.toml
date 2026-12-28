@@ -37,6 +37,8 @@ tempfile = "3"
 thiserror = "2"
 # GPUI is pre-1.0: the Kit is pinned exactly and raised on purpose. Only `morgan-ui` depends on it.
 gpui-kit = "=1.1.0"
+# The WYSIWYG editor of documents, on the Kit above. Only `morgan-ui` depends on it.
+gpui-kit-markdown-editor = { version = "=0.7.0", default-features = false, features = ["gpui-pre"] }
 rust-embed = "8"
 # The local clock and calendar.
 jiff = "1"

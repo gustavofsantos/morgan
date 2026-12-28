@@ -38,8 +38,7 @@ fn a_new_document_opens_to_be_written_and_keeps_what_was_typed(cx: &mut TestAppC
     app.wait();
     assert_eq!(document(&backend, 1).document.body, "First MOR-1");
 
-    app.click("done-writing");
-    assert!(app.shows("write-document"));
+    assert!(app.shows("named-1"));
     app.click("documents");
     assert!(app.shows("document-1"));
     assert_eq!(backend.issue(1).documents.len(), 1);
@@ -52,7 +51,7 @@ fn a_selected_passage_is_filed_as_an_issue_the_text_names(cx: &mut TestAppContex
     let mut app = App::open(&backend, cx);
     app.click("documents");
     app.click("document-1");
-    app.click("write-document");
+    app.click("manuscript");
     app.keys("secondary-a");
     app.click("issue-from-selection");
     app.wait();
@@ -88,4 +87,38 @@ fn a_document_takes_projects_and_is_deleted_after_asking(cx: &mut TestAppContext
     app.confirm("delete-document");
     let reply = backend.read(Read::Documents(None));
     assert_eq!(reply, Reply::Documents(Vec::new()));
+}
+
+const AGENT_TEXT: &str = "* one\n* two\n\n```mermaid\nflowchart LR\n```\n";
+
+#[gpui_kit::test]
+fn opening_a_document_does_not_rewrite_it_and_formatting_is_typed_in_place(
+    cx: &mut TestAppContext,
+) {
+    let backend = tracker();
+    plan(&backend, AGENT_TEXT);
+    let stored = document(&backend, 1).document.body;
+    let mut app = App::open(&backend, cx);
+    app.click("documents");
+    app.click("document-1");
+    app.click("documents");
+    assert_eq!(document(&backend, 1).document.body, stored);
+    // An edit keeps what the editor does not draw as written, such as a diagram.
+    app.click("document-1");
+    app.click("manuscript");
+    app.input("!");
+    app.click("documents");
+    let edited = document(&backend, 1).document.body;
+    assert!(
+        edited.contains("```mermaid\nflowchart LR!\n```"),
+        "{edited}"
+    );
+
+    app.click("new-document");
+    app.click("manuscript");
+    app.input("# Goals");
+    app.keys("enter");
+    app.input("- ship it");
+    app.click("documents");
+    assert_eq!(document(&backend, 2).document.body, "# Goals\n\n- ship it");
 }

@@ -1,24 +1,22 @@
-//! The document's page: its title, its projects and its text, to read or to write.
+//! The document's page: its title, its projects, its text and the issues the text names.
 
-use morgan_issues_model::{DocumentView, IssueKey};
-use morgan_ui::button::{quiet, secondary};
+use morgan_issues_model::DocumentView;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
-use morgan_ui::kit::component::input::Textarea;
 use morgan_ui::kit::component::menu::{DropdownMenu, PopupMenuItem};
-use morgan_ui::kit::component::text::TextView;
 use morgan_ui::kit::component::{IconName, Sizable, StyledExt};
 use morgan_ui::kit::{
-    AnyElement, App, Context, InteractiveElement, IntoElement, ParentElement, Render,
-    StatefulInteractiveElement, Styled, TestSupportExt, Window, div, rems,
+    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
+    StatefulInteractiveElement, Styled, TestSupportExt, Window, div, prelude::FluentBuilder, rems,
 };
-use morgan_ui::{icon, layout::title_input};
+use morgan_ui::layout::{muted, title_input};
+use morgan_ui::manuscript::PICKING;
 
+use crate::column_mark::mark_icon;
 use crate::document::{DocumentPage, OpenIssue};
-use crate::document_links::linked;
 use crate::project_mark::tag;
 
 impl Render for DocumentPage {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(view) = self.view.clone() else {
             return div().flex_1();
         };
@@ -28,11 +26,8 @@ impl Render for DocumentPage {
             .gap_2()
             .child(title_input(self.title.input()).flex_none())
             .child(self.render_projects_of(&view, cx));
-        let text = if self.writing {
-            self.render_manuscript(cx)
-        } else {
-            render_reading(&view, cx)
-        };
+        let text = self.render_text(window, cx);
+        let issues = render_named(&view, cx);
         let column = div()
             .v_flex()
             .w_full()
@@ -42,7 +37,8 @@ impl Render for DocumentPage {
             .p_6()
             .pt_4()
             .child(head)
-            .child(text);
+            .child(text)
+            .children(issues);
         div()
             .h_flex()
             .justify_center()
@@ -90,57 +86,83 @@ impl DocumentPage {
             .child(add)
     }
 
-    fn render_manuscript(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let done = secondary("done-writing")
-            .label("Done")
-            .on_click(cx.listener(|this, _, window, cx| this.write_or_read(window, cx)));
+    fn render_text(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let picking = self.offered(cx).is_some();
+        let hint = self.body.source(cx).is_empty().then(|| {
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .child(muted("Write, or type @ to link an issue", cx))
+        });
         let field = div()
             .id("manuscript")
             .test_support()
+            .relative()
+            .v_flex()
             .flex_1()
             .min_h_0()
-            .capture_action(cx.listener(Self::take_mention))
-            .capture_action(cx.listener(Self::mention_above))
-            .capture_action(cx.listener(Self::mention_below))
-            .child(Textarea::new(self.body.input()).h_full());
+            .when(picking, |field| field.key_context(PICKING))
+            .on_action(cx.listener(Self::take_mention))
+            .on_action(cx.listener(Self::mention_above))
+            .on_action(cx.listener(Self::mention_below))
+            .children(hint)
+            .child(self.body.element());
         div()
             .v_flex()
             .flex_1()
             .min_h_0()
-            .gap_2()
+            .pt_2()
             .child(field)
-            .child(div().h_flex().justify_end().child(done))
-            .children(self.render_mentions(cx))
-            .children(self.render_selection(cx))
+            .children(self.render_mentions(window, cx))
+            .children(self.render_selection(window, cx))
             .into_any_element()
     }
 }
 
-fn render_reading(view: &DocumentView, cx: &mut Context<DocumentPage>) -> AnyElement {
-    let page = cx.entity().downgrade();
-    let body = linked(&view.document.body, &view.issues);
-    let text =
-        TextView::markdown("document-text", body).on_link_click(move |link, _, _, cx: &mut App| {
-            match link.parse::<IssueKey>() {
-                // The page can be gone only while the window closes.
-                Ok(key) => drop(page.update(cx, |_, cx| cx.emit(OpenIssue(key)))),
-                Err(_) => cx.open_url(link),
-            }
-        });
-    let edit = quiet("write-document", cx)
-        .mx_neg_2p5()
-        .icon(icon("pencil-simple"))
-        .label("Edit")
-        .on_click(cx.listener(|this, _, window, cx| this.write_or_read(window, cx)));
-    div()
-        .id("document-reading")
-        .v_flex()
-        .flex_1()
-        .min_h_0()
-        .overflow_y_scroll()
-        .gap_3()
-        .items_start()
-        .child(text)
-        .child(edit)
-        .into_any_element()
+/// The issues the text names, each with its title and where it stands.
+fn render_named(
+    view: &DocumentView,
+    cx: &mut Context<DocumentPage>,
+) -> Option<impl IntoElement + use<>> {
+    let rows: Vec<_> = view
+        .issues
+        .iter()
+        .map(|named| {
+            let key = named.card.key;
+            let content = div()
+                .h_flex()
+                .w_full()
+                .gap_2()
+                .items_center()
+                .child(mark_icon(named.card.mark))
+                .child(div().w_16().child(muted(key.to_string(), cx)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(named.card.title.clone()),
+                )
+                .child(muted(named.column.clone(), cx));
+            Button::new(SharedString::from(format!("named-{}", key.0)))
+                .ghost()
+                .small()
+                .w_full()
+                .accessibility_label(format!("{key} {}", named.card.title))
+                .child(content)
+                .on_click(cx.listener(move |_, _, _, cx| cx.emit(OpenIssue(key))))
+        })
+        .collect();
+    (!rows.is_empty()).then(|| {
+        div()
+            .id("named-issues")
+            .v_flex()
+            .flex_none()
+            .max_h(rems(10.))
+            .overflow_y_scroll()
+            .gap_1()
+            .child(muted("Issues", cx).font_semibold())
+            .children(rows)
+    })
 }

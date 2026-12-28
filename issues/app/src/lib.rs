@@ -22,7 +22,6 @@ mod dialogs;
 mod document;
 mod document_assist;
 mod document_delete;
-mod document_links;
 mod document_render;
 mod documents_page;
 mod documents_section;

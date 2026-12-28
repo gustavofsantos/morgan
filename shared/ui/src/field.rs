@@ -94,18 +94,6 @@ pub fn composer(
     grown(placeholder, 1, window, cx)
 }
 
-/// A field for a whole text, which takes the height it is given and scrolls.
-pub fn manuscript(
-    placeholder: &'static str,
-    window: &mut Window,
-    cx: &mut App,
-) -> Field<TextareaState> {
-    Field {
-        input: cx.new(|cx| TextareaState::new(window, cx).placeholder(placeholder)),
-        stored: SharedString::default(),
-    }
-}
-
 fn grown(
     placeholder: &'static str,
     rows: usize,

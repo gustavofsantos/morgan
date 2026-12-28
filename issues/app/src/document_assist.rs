@@ -1,4 +1,4 @@
-//! What the page offers beside the caret while one writes: an issue to mention after `@`, and
+//! What the page offers beside the caret: an issue to mention after `@`, and
 //! filing the selected passage as an issue.
 
 use std::ops::Range;
@@ -6,13 +6,13 @@ use std::ops::Range;
 use morgan_issues_model::{Card, IssueKey};
 use morgan_ui::button::primary;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
-use morgan_ui::kit::component::input::{Enter, MoveDown, MoveUp};
 use morgan_ui::kit::component::{ActiveTheme, Selectable, Sizable, StyledExt};
 use morgan_ui::kit::{
-    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Pixels, Point,
+    AnyElement, Bounds, Context, InteractiveElement, IntoElement, ParentElement, Pixels, Point,
     SharedString, Styled, Window, anchored, deferred, div, point, px,
 };
 use morgan_ui::layout::muted;
+use morgan_ui::manuscript::{Pick, PickAbove, PickBelow};
 
 use crate::column_mark::mark_icon;
 use crate::document::DocumentPage;
@@ -34,7 +34,7 @@ fn mention_at(text: &str, caret: usize) -> Option<(Range<usize>, String)> {
 }
 
 /// The words a passage gives an issue: its first line, without what marks a list or a heading.
-fn title_of(passage: &str) -> String {
+pub(crate) fn title_of(passage: &str) -> String {
     let first = passage.trim().lines().next().unwrap_or_default();
     let marks = |c: char| "-*#>[] ".contains(c);
     first
@@ -46,12 +46,9 @@ fn title_of(passage: &str) -> String {
 
 impl DocumentPage {
     /// The issues offered for the mention being typed, if one is.
-    fn offered(&self, cx: &Context<Self>) -> Option<(Range<usize>, Vec<Card>)> {
-        if !self.writing {
-            return None;
-        }
-        let input = self.body.input().read(cx);
-        let (range, word) = mention_at(&input.value(), input.cursor())?;
+    pub(crate) fn offered(&self, cx: &Context<Self>) -> Option<(Range<usize>, Vec<Card>)> {
+        let before = self.body.before_caret(cx)?;
+        let (range, word) = mention_at(&before, before.len())?;
         let cards: Vec<Card> = self
             .everything
             .iter()
@@ -70,51 +67,42 @@ impl DocumentPage {
         let Some((range, _)) = self.offered(cx) else {
             return;
         };
-        self.body.input().clone().update(cx, |input, cx| {
-            input.set_selected_range(range, cx);
-            input.replace(format!("{key} "), window, cx);
-            input.focus(window, cx);
-        });
+        self.body
+            .replace_before_caret(range.len(), &format!("{key} "), cx);
+        self.body.focus(window, cx);
         self.picked = 0;
         cx.notify();
     }
 
-    pub(crate) fn take_mention(&mut self, _: &Enter, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn take_mention(&mut self, _: &Pick, window: &mut Window, cx: &mut Context<Self>) {
         let Some((_, cards)) = self.offered(cx) else {
             return;
         };
         let Some(card) = cards.get(self.picked) else {
             return;
         };
-        cx.stop_propagation();
         self.mention(card.key, window, cx);
     }
 
-    pub(crate) fn mention_above(&mut self, _: &MoveUp, _: &mut Window, cx: &mut Context<Self>) {
-        if self.offered(cx).is_some() {
-            cx.stop_propagation();
-            self.picked = self.picked.saturating_sub(1);
-            cx.notify();
-        }
+    pub(crate) fn mention_above(&mut self, _: &PickAbove, _: &mut Window, cx: &mut Context<Self>) {
+        self.picked = self.picked.saturating_sub(1);
+        cx.notify();
     }
 
-    pub(crate) fn mention_below(&mut self, _: &MoveDown, _: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn mention_below(&mut self, _: &PickBelow, _: &mut Window, cx: &mut Context<Self>) {
         if let Some((_, cards)) = self.offered(cx) {
-            cx.stop_propagation();
             self.picked = (self.picked + 1).min(cards.len().saturating_sub(1));
             cx.notify();
         }
     }
 
-    /// Just below the bytes of the text, when they are on screen.
-    fn below(&self, range: &Range<usize>, cx: &Context<Self>) -> Option<Point<Pixels>> {
-        let bounds = self.body.input().read(cx).range_to_bounds(range)?;
-        Some(point(bounds.left(), bounds.bottom() + px(4.)))
-    }
-
-    pub(crate) fn render_mentions(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(crate) fn render_mentions(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let (range, cards) = self.offered(cx)?;
-        let place = self.below(&range, cx)?;
+        let place = below(self.body.bounds(&range, window, cx)?);
         let picked = self.picked;
         let rows = cards.into_iter().enumerate().map(|(index, card)| {
             let key = card.key;
@@ -145,28 +133,29 @@ impl DocumentPage {
         Some(anchored_at(place, list.into_any_element()))
     }
 
-    pub(crate) fn render_selection(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let input = self.body.input().read(cx);
-        let range = input.selected_range();
-        let text = input.value();
-        let passage = text.get(range.clone())?;
-        let title = title_of(passage);
-        if title.is_empty() {
+    pub(crate) fn render_selection(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let passage = self.body.passage(window, cx)?;
+        if title_of(&passage.text).is_empty() {
             return None;
         }
-        let at = range.start + passage.trim_end().len();
-        let place = self.below(&range, cx)?;
+        let place = below(passage.bounds?);
         let file = primary("issue-from-selection")
             .small()
             .label("Create issue")
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.file_passage(title.clone(), at, cx);
-            }));
+            .on_click(cx.listener(move |this, _, _, cx| this.file_passage(&passage, cx)));
         Some(anchored_at(
             place,
             floating(cx).child(file).into_any_element(),
         ))
     }
+}
+
+fn below(bounds: Bounds<Pixels>) -> Point<Pixels> {
+    point(bounds.left(), bounds.bottom() + px(4.))
 }
 
 fn floating(cx: &Context<DocumentPage>) -> morgan_ui::kit::Div {

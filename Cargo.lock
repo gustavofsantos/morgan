@@ -2851,6 +2851,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui-kit-markdown-editor"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a14054123226ff6dd13e305a3b097945d75cb13061b2c427ec77cdc05d1efa5"
+dependencies = [
+ "gpui-kit",
+ "markdown",
+ "unicode-segmentation",
+]
+
+[[package]]
 name = "gpui-macros"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4531,6 +4542,7 @@ name = "morgan-ui"
 version = "4.0.0"
 dependencies = [
  "gpui-kit",
+ "gpui-kit-markdown-editor",
  "jiff 1.1.1",
  "rust-embed",
  "serde",

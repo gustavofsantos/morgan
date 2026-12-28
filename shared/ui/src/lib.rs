@@ -10,6 +10,7 @@ mod fonts;
 pub mod frame;
 mod icon;
 pub mod layout;
+pub mod manuscript;
 mod palette;
 mod segmented;
 mod theme;
@@ -31,4 +32,5 @@ pub fn init(cx: &mut kit::App) {
     kit::init(cx);
     fonts::load(cx);
     theme::apply(cx);
+    manuscript::init(cx);
 }

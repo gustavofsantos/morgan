@@ -5,11 +5,13 @@ use std::time::Duration;
 use morgan_issues_model::{
     Card, DocumentId, DocumentView, DocumentWrite, IssueKey, ProjectSummary, Write,
 };
-use morgan_ui::field::{Field, line, manuscript};
-use morgan_ui::kit::component::input::{InputEvent, InputState, TextareaState};
+use morgan_ui::field::{Field, line};
+use morgan_ui::kit::component::input::InputState;
 use morgan_ui::kit::{Context, EventEmitter, Subscription, Task, Window};
+use morgan_ui::manuscript::{Manuscript, ManuscriptEvent, Passage};
 
 use crate::data::Data;
+use crate::document_assist::title_of;
 
 /// How long the typing rests before the text is saved.
 const REST: Duration = Duration::from_millis(800);
@@ -20,9 +22,7 @@ pub(crate) struct DocumentPage {
     /// Every issue, to be mentioned.
     pub(crate) everything: Vec<Card>,
     pub(crate) title: Field<InputState>,
-    pub(crate) body: Field<TextareaState>,
-    /// Typing the Markdown, rather than reading what it says.
-    pub(crate) writing: bool,
+    pub(crate) body: Manuscript,
     /// The row of the mention list that Enter takes.
     pub(crate) picked: usize,
     /// The board a new issue goes to.
@@ -30,7 +30,7 @@ pub(crate) struct DocumentPage {
     /// The text sent with a passage, until it comes back with the issue's key.
     awaited: Option<String>,
     autosave: Option<Task<()>>,
-    _subscriptions: [Subscription; 3],
+    _subscriptions: [Subscription; 2],
 }
 
 impl EventEmitter<Write> for DocumentPage {}
@@ -42,24 +42,10 @@ pub(crate) struct OpenIssue(pub(crate) IssueKey);
 impl DocumentPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let title = line("Title", window, cx);
-        let body = manuscript("Write in Markdown, or type @ to link an issue", window, cx);
-        let typed = cx.subscribe_in(
-            body.input(),
-            window,
-            |this, _, event, window, cx| match event {
-                InputEvent::Change => {
-                    this.picked = 0;
-                    this.save_soon(window, cx);
-                }
-                InputEvent::Blur => this.save(cx),
-                InputEvent::Focus | InputEvent::PressEnter { .. } => {}
-            },
-        );
+        let body = Manuscript::new(window, cx);
         let subscriptions = [
             title.on_commit(window, cx, |this, _, cx| this.save(cx)),
-            typed,
-            // The mention list and the selection's button follow the caret.
-            cx.observe(body.input(), |_, _, cx| cx.notify()),
+            body.subscribe(window, cx, Self::told),
         ];
         Self {
             view: None,
@@ -67,7 +53,6 @@ impl DocumentPage {
             everything: Vec::new(),
             title,
             body,
-            writing: false,
             picked: 0,
             board: None,
             awaited: None,
@@ -76,11 +61,28 @@ impl DocumentPage {
         }
     }
 
+    fn told(&mut self, event: ManuscriptEvent, window: &mut Window, cx: &mut Context<Self>) {
+        match event {
+            ManuscriptEvent::Typed => {
+                self.picked = 0;
+                self.save_soon(window, cx);
+            }
+            ManuscriptEvent::Left => self.save(cx),
+            ManuscriptEvent::Followed(link) => match link.parse::<IssueKey>() {
+                Ok(key) => cx.emit(OpenIssue(key)),
+                Err(_) => cx.open_url(&link),
+            },
+            ManuscriptEvent::Moved => {}
+        }
+        // What is offered beside the caret follows it.
+        cx.notify();
+    }
+
     pub(crate) fn id(&self) -> Option<DocumentId> {
         self.view.as_ref().map(|view| view.document.id)
     }
 
-    /// Takes what was read about the open document. While one writes, the text is the typist's.
+    /// Takes what was read about the open document. What is being typed is the typist's.
     pub(crate) fn load(&mut self, data: &Data, window: &mut Window, cx: &mut Context<Self>) {
         let Some(view) = data.document.clone() else {
             return;
@@ -94,15 +96,17 @@ impl DocumentPage {
                 .is_some_and(|sent| sent.trim() != document.body);
             if answered {
                 self.awaited = None;
-                self.body.reset(&document.body, window, cx);
-            } else if !self.writing {
-                self.body.load(&document.body, window, cx);
+                self.body.reset(&document.body, cx);
+            } else {
+                self.body.load(&document.body, cx);
             }
         } else {
             self.title.reset(&document.title, window, cx);
-            self.body.reset(&document.body, window, cx);
-            self.writing = document.body.is_empty();
+            self.body.reset(&document.body, cx);
             self.awaited = None;
+            if document.body.is_empty() {
+                self.body.focus(window, cx);
+            }
         }
         self.view = Some(view);
         self.projects.clone_from(&data.projects);
@@ -136,19 +140,6 @@ impl DocumentPage {
         }
     }
 
-    pub(crate) fn write_or_read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.save(cx);
-        self.writing = !self.writing;
-        if self.writing {
-            let input = self.body.input().clone();
-            input.update(cx, |input, cx| input.focus(window, cx));
-        } else if let Some(view) = &mut self.view {
-            // Shown at once, not only when the tracker has been read again.
-            view.document.body = self.body.input().read(cx).value().to_string();
-        }
-        cx.notify();
-    }
-
     /// Associates the document with the project, or ends that.
     pub(crate) fn toggle_project(&mut self, project: &str, cx: &mut Context<Self>) {
         let Some(view) = &mut self.view else {
@@ -168,12 +159,14 @@ impl DocumentPage {
         cx.notify();
     }
 
-    /// Files an issue for a passage that ends at `at`, a byte of the text.
-    pub(crate) fn file_passage(&mut self, title: String, at: usize, cx: &mut Context<Self>) {
+    /// Files an issue for a passage of the text.
+    pub(crate) fn file_passage(&mut self, passage: &Passage, cx: &mut Context<Self>) {
         let Some(document) = self.id() else {
             return;
         };
-        let body = self.body.input().read(cx).value().to_string();
+        let Some((body, at)) = self.body.split_after(passage, cx) else {
+            return;
+        };
         // Stored by the same write that files the issue: saving it apart would undo the key.
         drop(self.body.take(cx));
         self.autosave = None;
@@ -181,7 +174,7 @@ impl DocumentPage {
         cx.emit(Write::Document(DocumentWrite::IssueFromPassage {
             document,
             board: self.board.clone(),
-            title,
+            title: title_of(&passage.text),
             body,
             at,
         }));
