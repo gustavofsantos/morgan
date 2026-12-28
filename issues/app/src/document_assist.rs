@@ -47,7 +47,7 @@ pub(crate) fn title_of(passage: &str) -> String {
 impl DocumentPage {
     /// The issues offered for the mention being typed, if one is.
     pub(crate) fn offered(&self, cx: &Context<Self>) -> Option<(Range<usize>, Vec<Card>)> {
-        let before = self.body.before_caret(cx)?;
+        let before = self.body.read(cx).before_caret(cx)?;
         let (range, word) = mention_at(&before, before.len())?;
         let cards: Vec<Card> = self
             .everything
@@ -67,9 +67,11 @@ impl DocumentPage {
         let Some((range, _)) = self.offered(cx) else {
             return;
         };
-        self.body
-            .replace_before_caret(range.len(), &format!("{key} "), cx);
-        self.body.focus(window, cx);
+        let with = format!("{key} ");
+        self.body.update(cx, |body, cx| {
+            body.replace_before_caret(range.len(), &with, cx);
+            body.refocus(window, cx);
+        });
         self.picked = 0;
         cx.notify();
     }
@@ -102,7 +104,10 @@ impl DocumentPage {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let (range, cards) = self.offered(cx)?;
-        let place = below(self.body.bounds(&range, window, cx)?);
+        let bounds = self
+            .body
+            .update(cx, |body, cx| body.bounds(&range, window, cx));
+        let place = below(bounds?);
         let picked = self.picked;
         let rows = cards.into_iter().enumerate().map(|(index, card)| {
             let key = card.key;
@@ -138,7 +143,7 @@ impl DocumentPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let passage = self.body.passage(window, cx)?;
+        let passage = self.body.update(cx, |body, cx| body.passage(window, cx))?;
         if title_of(&passage.text).is_empty() {
             return None;
         }

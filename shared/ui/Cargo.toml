@@ -11,6 +11,7 @@ serde = { workspace = true }
 jiff = { workspace = true }
 gpui-kit = { workspace = true }
 gpui-kit-markdown-editor = { workspace = true }
+mermaid-rs-renderer = { workspace = true }
 rust-embed = { workspace = true }
 
 [features]

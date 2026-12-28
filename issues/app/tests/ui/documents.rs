@@ -89,7 +89,7 @@ fn a_document_takes_projects_and_is_deleted_after_asking(cx: &mut TestAppContext
     assert_eq!(reply, Reply::Documents(Vec::new()));
 }
 
-const AGENT_TEXT: &str = "* one\n* two\n\n```mermaid\nflowchart LR\n```\n";
+const AGENT_TEXT: &str = "* one\n* two\n\n```mermaid\nflowchart LR; A-->B\n```\n";
 
 #[gpui_kit::test]
 fn opening_a_document_does_not_rewrite_it_and_formatting_is_typed_in_place(
@@ -103,14 +103,15 @@ fn opening_a_document_does_not_rewrite_it_and_formatting_is_typed_in_place(
     app.click("document-1");
     app.click("documents");
     assert_eq!(document(&backend, 1).document.body, stored);
-    // An edit keeps what the editor does not draw as written, such as a diagram.
+    // Its diagram is drawn, and an edit of the prose keeps the diagram's code as written.
     app.click("document-1");
+    assert!(app.shows("diagram"));
     app.click("manuscript");
     app.input("!");
     app.click("documents");
     let edited = document(&backend, 1).document.body;
     assert!(
-        edited.contains("```mermaid\nflowchart LR!\n```"),
+        edited.ends_with("```mermaid\nflowchart LR; A-->B\n```\n\n!"),
         "{edited}"
     );
 
@@ -121,4 +122,39 @@ fn opening_a_document_does_not_rewrite_it_and_formatting_is_typed_in_place(
     app.input("- ship it");
     app.click("documents");
     assert_eq!(document(&backend, 2).document.body, "# Goals\n\n- ship it");
+}
+
+#[gpui_kit::test]
+fn a_diagram_shows_its_code_to_be_changed_and_a_wrong_one_says_why(cx: &mut TestAppContext) {
+    let backend = tracker();
+    plan(&backend, "```mermaid\nflowchart LR; A-->B\n```");
+    let mut app = App::open(&backend, cx);
+    app.click("documents");
+    app.click("document-1");
+    app.click("edit-diagram");
+    assert!(app.shows("diagram-code"));
+    app.keys("secondary-a");
+    app.input("nonsense");
+    assert!(app.shows("diagram-error"));
+    app.click("documents");
+    let body = document(&backend, 1).document.body;
+    assert_eq!(body, "```mermaid\nnonsense\n```");
+}
+
+#[gpui_kit::test]
+fn a_diagram_typed_in_the_text_is_drawn_once_the_typing_leaves_it(cx: &mut TestAppContext) {
+    let backend = tracker();
+    let mut app = App::open(&backend, cx);
+    app.click("documents");
+    app.click("new-document");
+    app.click("manuscript");
+    app.input("```mermaid");
+    app.keys("enter");
+    app.input("flowchart LR; A-->B");
+    // A click past the block.
+    app.click("manuscript");
+    assert!(app.shows("diagram"));
+    app.click("documents");
+    let body = document(&backend, 1).document.body;
+    assert_eq!(body, "```mermaid\nflowchart LR; A-->B\n```");
 }

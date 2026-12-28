@@ -88,7 +88,7 @@ impl DocumentPage {
 
     fn render_text(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let picking = self.offered(cx).is_some();
-        let hint = self.body.source(cx).is_empty().then(|| {
+        let hint = self.body.read(cx).source(cx).is_empty().then(|| {
             div()
                 .absolute()
                 .top_0()
@@ -107,7 +107,7 @@ impl DocumentPage {
             .on_action(cx.listener(Self::mention_above))
             .on_action(cx.listener(Self::mention_below))
             .children(hint)
-            .child(self.body.element());
+            .child(self.body.clone());
         div()
             .v_flex()
             .flex_1()

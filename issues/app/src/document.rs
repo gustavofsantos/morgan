@@ -7,7 +7,7 @@ use morgan_issues_model::{
 };
 use morgan_ui::field::{Field, line};
 use morgan_ui::kit::component::input::InputState;
-use morgan_ui::kit::{Context, EventEmitter, Subscription, Task, Window};
+use morgan_ui::kit::{AppContext, Context, Entity, EventEmitter, Subscription, Task, Window};
 use morgan_ui::manuscript::{Manuscript, ManuscriptEvent, Passage};
 
 use crate::data::Data;
@@ -22,7 +22,7 @@ pub(crate) struct DocumentPage {
     /// Every issue, to be mentioned.
     pub(crate) everything: Vec<Card>,
     pub(crate) title: Field<InputState>,
-    pub(crate) body: Manuscript,
+    pub(crate) body: Entity<Manuscript>,
     /// The row of the mention list that Enter takes.
     pub(crate) picked: usize,
     /// The board a new issue goes to.
@@ -30,7 +30,7 @@ pub(crate) struct DocumentPage {
     /// The text sent with a passage, until it comes back with the issue's key.
     awaited: Option<String>,
     autosave: Option<Task<()>>,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 impl EventEmitter<Write> for DocumentPage {}
@@ -42,10 +42,13 @@ pub(crate) struct OpenIssue(pub(crate) IssueKey);
 impl DocumentPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let title = line("Title", window, cx);
-        let body = Manuscript::new(window, cx);
+        let body = cx.new(|cx| Manuscript::new(window, cx));
         let subscriptions = [
             title.on_commit(window, cx, |this, _, cx| this.save(cx)),
-            body.subscribe(window, cx, Self::told),
+            cx.subscribe_in(&body, window, |this, _, event, window, cx| {
+                this.told(event, window, cx);
+            }),
+            cx.observe(&body, |_, _, cx| cx.notify()),
         ];
         Self {
             view: None,
@@ -61,7 +64,7 @@ impl DocumentPage {
         }
     }
 
-    fn told(&mut self, event: ManuscriptEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn told(&mut self, event: &ManuscriptEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             ManuscriptEvent::Typed => {
                 self.picked = 0;
@@ -70,9 +73,8 @@ impl DocumentPage {
             ManuscriptEvent::Left => self.save(cx),
             ManuscriptEvent::Followed(link) => match link.parse::<IssueKey>() {
                 Ok(key) => cx.emit(OpenIssue(key)),
-                Err(_) => cx.open_url(&link),
+                Err(_) => cx.open_url(link),
             },
-            ManuscriptEvent::Moved => {}
         }
         // What is offered beside the caret follows it.
         cx.notify();
@@ -96,17 +98,21 @@ impl DocumentPage {
                 .is_some_and(|sent| sent.trim() != document.body);
             if answered {
                 self.awaited = None;
-                self.body.reset(&document.body, cx);
+                self.body
+                    .update(cx, |body, cx| body.reset(&document.body, window, cx));
             } else {
-                self.body.load(&document.body, cx);
+                self.body
+                    .update(cx, |body, cx| body.load(&document.body, window, cx));
             }
         } else {
             self.title.reset(&document.title, window, cx);
-            self.body.reset(&document.body, cx);
             self.awaited = None;
-            if document.body.is_empty() {
-                self.body.focus(window, cx);
-            }
+            self.body.update(cx, |body, cx| {
+                body.reset(&document.body, window, cx);
+                if document.body.is_empty() {
+                    body.focus(window, cx);
+                }
+            });
         }
         self.view = Some(view);
         self.projects.clone_from(&data.projects);
@@ -129,7 +135,7 @@ impl DocumentPage {
             return;
         };
         let title = self.title.take(cx);
-        let body = self.body.take(cx);
+        let body = self.body.update(cx, |body, cx| body.take(cx));
         if title.is_some() || body.is_some() {
             cx.emit(Write::Document(DocumentWrite::Edit {
                 document,
@@ -164,11 +170,14 @@ impl DocumentPage {
         let Some(document) = self.id() else {
             return;
         };
-        let Some((body, at)) = self.body.split_after(passage, cx) else {
+        let split = self
+            .body
+            .update(cx, |body, cx| body.split_after(passage, cx));
+        let Some((body, at)) = split else {
             return;
         };
         // Stored by the same write that files the issue: saving it apart would undo the key.
-        drop(self.body.take(cx));
+        self.body.update(cx, |body, cx| drop(body.take(cx)));
         self.autosave = None;
         self.awaited = Some(body.clone());
         cx.emit(Write::Document(DocumentWrite::IssueFromPassage {

@@ -39,6 +39,8 @@ thiserror = "2"
 gpui-kit = "=1.1.0"
 # The WYSIWYG editor of documents, on the Kit above. Only `morgan-ui` depends on it.
 gpui-kit-markdown-editor = { version = "=0.7.0", default-features = false, features = ["gpui-pre"] }
+# Mermaid to SVG, in Rust, for the diagrams of documents.
+mermaid-rs-renderer = { version = "=0.3.1", default-features = false }
 rust-embed = "8"
 # The local clock and calendar.
 jiff = "1"
