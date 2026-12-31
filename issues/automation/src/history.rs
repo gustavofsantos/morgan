@@ -40,12 +40,17 @@ pub(crate) fn prune(dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// The latest runs, newest first: of one automation, or of all. A file not understood is left out.
+/// The latest runs, newest first: of one automation, or of all. One that is not over is given
+/// however old it is, as it can still be answered or stopped. A file not understood is left out.
 pub(crate) fn list(dir: &Path, automation: Option<&str>) -> io::Result<Vec<AutomationRun>> {
     let mut runs = all(dir)?;
     runs.retain(|run| automation.is_none_or(|id| run.automation == id));
     runs.sort_by(|one, other| (other.started_at, &other.id).cmp(&(one.started_at, &one.id)));
-    runs.truncate(LISTED);
+    let mut place = 0;
+    runs.retain(|run| {
+        place += 1;
+        place <= LISTED || !run.state.ended()
+    });
     Ok(runs)
 }
 
@@ -78,6 +83,7 @@ pub(crate) fn interrupt(dir: &Path, now: u64) -> io::Result<()> {
         run.state = RunState::Failed;
         "Morgan stopped while it ran".clone_into(&mut run.error);
         run.ended_at = Some(now);
+        run.question = None;
         for step in &mut run.steps {
             if !step.state.ended() {
                 step.state = RunState::Failed;

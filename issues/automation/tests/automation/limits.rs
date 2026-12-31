@@ -2,7 +2,7 @@
 
 use std::fs;
 
-use morgan_issues_model::{AutomationRun, BODY_MAX, RunState};
+use morgan_issues_model::{AutomationRun, BODY_MAX, RunQuestion, RunState};
 
 use crate::runs::Fixture;
 use crate::tracker::ISSUE;
@@ -53,4 +53,44 @@ fn only_the_latest_runs_are_kept() {
     fixture.until(&id, RunState::Done);
     assert!(!runs.join("old-0.json").exists() && !runs.join("old-0").exists());
     assert!(runs.join("old-1.json").exists());
+}
+
+#[test]
+fn a_run_not_over_is_listed_however_old_and_asks_nothing_once_interrupted() {
+    let mut fixture = Fixture::new();
+    let runs = fixture.dir.path().join("automations/runs");
+    fs::create_dir_all(&runs).unwrap();
+    for number in 0..60 {
+        let waiting = number == 0;
+        let run = AutomationRun {
+            id: format!("old-{number}"),
+            automation: "one".to_owned(),
+            name: "One".to_owned(),
+            issue: Some(ISSUE),
+            started_at: number,
+            ended_at: (!waiting).then_some(number),
+            state: if waiting {
+                RunState::Waiting
+            } else {
+                RunState::Done
+            },
+            error: String::new(),
+            steps: Vec::new(),
+            question: waiting.then(|| RunQuestion {
+                number: 1,
+                text: "Ship?".to_owned(),
+            }),
+        };
+        let text = serde_json::to_string(&run).unwrap();
+        fs::write(runs.join(format!("old-{number}.json")), text).unwrap();
+    }
+    let listed = fixture.runs();
+    assert_eq!(listed.len(), 51);
+    assert!(listed.iter().any(|run| run.id == "old-0"));
+    // The daemon that was asking is gone.
+    fixture.rebuild();
+    let listed = fixture.runs();
+    assert_eq!(listed.len(), 50);
+    let kept = fs::read_to_string(runs.join("old-0.json")).unwrap();
+    assert!(kept.contains("\"question\": null"), "{kept}");
 }
