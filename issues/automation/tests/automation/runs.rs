@@ -109,8 +109,10 @@ impl Fixture {
             if found.state == state && (!state.ended() || !self.runner.busy()) {
                 return found;
             }
+            // The runner can still be busy for a moment after the run says it ended.
+            let other = found.state.ended() && found.state != state;
             assert!(
-                !found.state.ended() && began.elapsed() < Duration::from_secs(20),
+                !other && began.elapsed() < Duration::from_secs(20),
                 "{found:?}"
             );
             thread::sleep(Duration::from_millis(10));
