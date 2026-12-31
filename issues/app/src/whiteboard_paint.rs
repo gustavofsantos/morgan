@@ -27,13 +27,15 @@ pub(crate) fn paint(
 ) -> impl IntoElement + use<> {
     let lines = lines(page, cx);
     let (pan, dot) = (page.pan, cx.theme().border);
+    // Seen from far the dots would crowd, so every other one stays.
+    let apart = if page.zoom < 0.5 { 2. } else { 1. } * DOTS * page.zoom;
     let owner = cx.entity();
     canvas(
         move |bounds, _, cx| {
             owner.update(cx, |page, _| page.bounds = bounds);
         },
         move |bounds, (), window, _| {
-            dots(bounds, pan, dot, window);
+            dots(bounds, pan, apart, dot, window);
             for line in &lines {
                 draw(bounds.origin, line, window);
             }
@@ -89,17 +91,17 @@ fn point_area(at: At) -> crate::whiteboard_geometry::Area {
     }
 }
 
-fn dots(bounds: Bounds<Pixels>, pan: At, color: Hsla, window: &mut Window) {
+fn dots(bounds: Bounds<Pixels>, pan: At, apart: f32, color: Hsla, window: &mut Window) {
     let (width, height) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
-    let mut y = pan.1.rem_euclid(DOTS);
+    let mut y = pan.1.rem_euclid(apart);
     while y < height {
-        let mut x = pan.0.rem_euclid(DOTS);
+        let mut x = pan.0.rem_euclid(apart);
         while x < width {
             let at = bounds.origin + point(px(x), px(y));
             window.paint_quad(fill(Bounds::new(at, size(px(2.), px(2.))), color));
-            x += DOTS;
+            x += apart;
         }
-        y += DOTS;
+        y += apart;
     }
 }
 

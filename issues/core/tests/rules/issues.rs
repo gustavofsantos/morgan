@@ -190,3 +190,33 @@ fn an_issue_goes_to_another_board_under_that_boards_rules() {
     );
     assert!(view.history.last().unwrap().text.contains("Later › Doing"));
 }
+
+#[test]
+fn a_card_asks_until_the_owner_says_something() {
+    let mut tracker = Tracker::new();
+    let key = tracker.file(Auth::Owner, "Fix it");
+    let token = tracker.token("fixer", "tasks");
+    let comment = |body: &str, answers: &[&str]| Write::Comment {
+        issue: key,
+        comment: NewComment {
+            body: body.to_owned(),
+            answers: answers.iter().map(|&answer| answer.to_owned()).collect(),
+        },
+    };
+    let asks = |tracker: &mut Tracker| {
+        let found = tracker.0.run(Command::Read(Read::Search("fix".to_owned())));
+        let Reply::Issues(cards) = found else {
+            panic!("{found:?}")
+        };
+        cards.iter().any(|card| card.asks)
+    };
+
+    tracker.done(token.clone(), comment("Looking at it", &[]));
+    assert!(!asks(&mut tracker));
+    tracker.done(token.clone(), comment("Keep it?", &["Yes", "No"]));
+    // More from the agent does not answer it.
+    tracker.done(token, comment("Still waiting", &[]));
+    assert!(asks(&mut tracker));
+    tracker.done(Auth::Owner, comment("Yes", &[]));
+    assert!(!asks(&mut tracker));
+}

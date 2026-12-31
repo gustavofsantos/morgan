@@ -3,9 +3,11 @@
 use std::sync::Arc;
 
 use gpui_kit::TestAppContext;
+use morgan_issues_app::Backend;
 use morgan_issues_model::{
-    Access, Auth, AutomationOp, AutomationRun, Condition, IssueKey, NewIssueStep, Priority,
-    Question, RunQuestion, RunState, RunStep, Step, Trigger, Weekday,
+    Access, Auth, AutomationOp, AutomationRun, Command, Condition, IssueKey, NewComment,
+    NewIssueStep, Priority, Question, Reply, RunQuestion, RunState, RunStep, Step, Trigger,
+    Weekday, Write,
 };
 
 use crate::canned::{agent, crew};
@@ -227,5 +229,33 @@ fn the_list_says_which_automation_waits(cx: &mut TestAppContext) {
     app.click("automations-row");
     app.wait();
     assert!(app.shows("automation-crew"));
+    app.close();
+}
+
+#[gpui_kit::test]
+fn a_card_says_that_an_agent_asked(cx: &mut TestAppContext) {
+    let memory = tracker();
+    memory.file("Fix the door");
+    let request = Command::RequestToken {
+        name: "fixer".to_owned(),
+        target: "tasks".parse().unwrap(),
+    };
+    let Reply::Token(grant) = memory.send(request).unwrap() else {
+        panic!("no token")
+    };
+    let comment = NewComment {
+        body: "Paint it?".to_owned(),
+        answers: vec!["Yes".to_owned()],
+    };
+    let asked = Write::Comment {
+        issue: IssueKey(1),
+        comment,
+    };
+    memory
+        .send(Command::Write(Auth::Token(grant.token), asked))
+        .unwrap();
+    let mut app = App::open(&memory, cx);
+    app.wait();
+    assert!(app.shows("waiting-MOR-1"));
     app.close();
 }

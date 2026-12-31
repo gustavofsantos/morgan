@@ -78,7 +78,7 @@ fn open_button(id: String, key: IssueKey, cx: &mut Context<Workspace>) -> Button
     }))
 }
 
-/// Says that an automation waits for the owner's answer about the issue.
+/// Says that the owner's answer is waited for on the issue.
 fn waiting_note(key: IssueKey, cx: &morgan_ui::kit::App) -> impl IntoElement + use<> {
     let color = cx.theme().warning;
     div()

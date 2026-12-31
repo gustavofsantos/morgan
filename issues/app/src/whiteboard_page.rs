@@ -31,6 +31,8 @@ pub(crate) struct WhiteboardPage {
     pub(crate) gesture: Option<Gesture>,
     /// How far the surface was moved.
     pub(crate) pan: At,
+    /// How large it is shown: 1 is one unit to a pixel.
+    pub(crate) zoom: f32,
     /// Where the surface is in the window, as last drawn.
     pub(crate) bounds: Bounds<Pixels>,
     pub(crate) focus: FocusHandle,
@@ -48,6 +50,7 @@ impl WhiteboardPage {
             sent: None,
             gesture: None,
             pan: (MARGIN, MARGIN),
+            zoom: 1.,
             bounds: Bounds::default(),
             focus: cx.focus_handle(),
         }
@@ -61,6 +64,7 @@ impl WhiteboardPage {
             self.gesture = None;
             let left = board.items.iter().map(|item| item.x).min();
             let top = board.items.iter().map(|item| item.y).min();
+            self.zoom = 1.;
             self.pan = (
                 MARGIN - units(left.unwrap_or(0)),
                 MARGIN - units(top.unwrap_or(0)),
@@ -81,14 +85,17 @@ impl WhiteboardPage {
     pub(crate) fn on_surface(&self, at: Point<Pixels>) -> At {
         let inside = at - self.bounds.origin;
         (
-            f32::from(inside.x) - self.pan.0,
-            f32::from(inside.y) - self.pan.1,
+            (f32::from(inside.x) - self.pan.0) / self.zoom,
+            (f32::from(inside.y) - self.pan.1) / self.zoom,
         )
     }
 
     /// A point of the whiteboard, within the surface as drawn.
     pub(crate) fn in_view(&self, (x, y): At) -> Point<Pixels> {
-        point(px(x + self.pan.0), px(y + self.pan.1))
+        point(
+            px(x.mul_add(self.zoom, self.pan.0)),
+            px(y.mul_add(self.zoom, self.pan.1)),
+        )
     }
 
     pub(crate) fn choose_tool(&mut self, tool: ItemKind, cx: &mut Context<Self>) {
@@ -128,6 +135,10 @@ impl WhiteboardPage {
                 self.finish_editing(window, cx);
                 self.focus.focus(window, cx);
             }
+            return;
+        }
+        if event.keystroke.modifiers.secondary(cx) {
+            self.zoom_key(key, cx);
             return;
         }
         match key {

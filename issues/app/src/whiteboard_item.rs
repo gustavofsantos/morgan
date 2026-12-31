@@ -5,7 +5,7 @@ use morgan_ui::kit::component::input::Textarea;
 use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
 use morgan_ui::kit::{
     AnyElement, Context, Div, InteractiveElement, IntoElement, MouseButton, MouseDownEvent,
-    ParentElement, SharedString, Styled, TestSupportExt, Window, div, px, relative,
+    ParentElement, Rems, SharedString, Styled, TestSupportExt, Window, div, px, relative, rems,
 };
 use morgan_ui::paper;
 
@@ -66,7 +66,10 @@ impl WhiteboardPage {
             })
             .children(chosen.then(|| ring(cx)))
             .children((chosen && item.kind != ItemKind::Text).then(|| corner(&item.id, cx)))
-            .children((chosen && item.kind == ItemKind::Box).then(|| dot(&item.id, area, cx)));
+            .children(
+                (chosen && item.kind == ItemKind::Box)
+                    .then(|| dot(&item.id, length(area.height) * self.zoom, cx)),
+            );
         sheet.into_any_element()
     }
 
@@ -97,13 +100,15 @@ impl WhiteboardPage {
                 .xsmall()
                 .p_0()
                 .line_height(relative(LINE_HEIGHT));
-            match kind {
-                ItemKind::Text => field.text_lg(),
-                ItemKind::Box | ItemKind::Note => field.text_sm(),
-            }
+            field.text_size(self.letters(kind))
         });
         // The field also keeps room for the caret past the end of a line, which words shown do not.
         div().ml(px(-INNER)).mr(px(-INNER - CARET)).children(field)
+    }
+
+    /// How large the words of an item are.
+    fn letters(&self, kind: ItemKind) -> Rems {
+        rems(self.zoom * if kind == ItemKind::Text { 1.125 } else { 0.875 })
     }
 
     /// The paper of an item, placed where it goes.
@@ -114,14 +119,15 @@ impl WhiteboardPage {
             .absolute()
             .left(at.x)
             .top(at.y)
-            .w(px(length(area.width)));
+            .w(px(length(area.width) * self.zoom))
+            .text_size(self.letters(kind));
         let sheet = match kind {
             ItemKind::Text => sheet,
-            ItemKind::Box | ItemKind::Note => sheet.h(px(length(area.height))),
+            ItemKind::Box | ItemKind::Note => sheet.h(px(length(area.height) * self.zoom)),
         };
         match kind {
             ItemKind::Box => sheet
-                .p_2()
+                .p(rems(0.5 * self.zoom))
                 .v_flex()
                 .justify_center()
                 .text_center()
@@ -129,8 +135,12 @@ impl WhiteboardPage {
                 .border_2()
                 .border_color(edge)
                 .rounded(cx.theme().radius_lg),
-            ItemKind::Note => sheet.p_3().bg(fill).rounded(cx.theme().radius).shadow_md(),
-            ItemKind::Text => sheet.p_1().font_semibold().text_lg(),
+            ItemKind::Note => sheet
+                .p(rems(0.75 * self.zoom))
+                .bg(fill)
+                .rounded(cx.theme().radius)
+                .shadow_md(),
+            ItemKind::Text => sheet.p(rems(0.25 * self.zoom)).font_semibold(),
         }
     }
 }
@@ -166,11 +176,11 @@ fn corner(id: &str, cx: &mut Context<WhiteboardPage>) -> impl IntoElement + use<
 }
 
 /// The dot an arrow is dragged from, onto another box.
-fn dot(id: &str, area: Area, cx: &mut Context<WhiteboardPage>) -> impl IntoElement + use<> {
+fn dot(id: &str, height: f32, cx: &mut Context<WhiteboardPage>) -> impl IntoElement + use<> {
     let id = id.to_owned();
     handle("wb-connect", cx)
         .right(px(-18.))
-        .top(px(length(area.height) / 2. - 8.))
+        .top(px(height / 2. - 8.))
         .rounded_full()
         .cursor_crosshair()
         .on_mouse_down(

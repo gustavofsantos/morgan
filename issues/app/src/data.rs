@@ -171,8 +171,8 @@ fn asking(backend: &dyn Backend, screen: Screen) -> Result<Vec<AutomationRun>, S
 }
 
 impl Data {
-    /// Whether a run waits for the owner's answer about the issue.
-    pub(crate) fn waits(&self, issue: IssueKey) -> bool {
-        self.asking.iter().any(|run| run.issue == Some(issue))
+    /// Whether the owner's answer is waited for, by an agent's question or a run's.
+    pub(crate) fn waits(&self, card: &Card) -> bool {
+        card.asks || self.asking.iter().any(|run| run.issue == Some(card.key))
     }
 }

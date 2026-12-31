@@ -254,3 +254,36 @@ fn a_text_refused_after_the_warning_stays_in_its_editor(cx: &mut TestAppContext)
     assert_eq!(shown(&memory).items[0].text, "Why now?");
     app.close();
 }
+
+#[gpui_kit::test]
+fn the_board_is_zoomed_by_its_buttons_and_keys(cx: &mut TestAppContext) {
+    let memory = tracker();
+    create(&memory);
+    memory.owner(add("Me", (0, 0)));
+    let mut app = App::open(&memory, cx);
+    app.click("whiteboards-row");
+    app.click("whiteboard-plan");
+    let whole = f32::from(app.width("wb-item-b1"));
+    app.click("wb-zoom-in");
+    assert!((f32::from(app.width("wb-item-b1")) - whole * 1.25).abs() < 1.);
+    app.click("wb-zoom-reset");
+    app.click("wb-zoom-out");
+    assert!((f32::from(app.width("wb-item-b1")) - whole * 0.8).abs() < 1.);
+    app.click("wb-canvas");
+    app.keys("secondary-0");
+    assert!((f32::from(app.width("wb-item-b1")) - whole).abs() < 1.);
+    app.close();
+}
+
+#[gpui_kit::test]
+fn a_whiteboard_is_found_by_its_name(cx: &mut TestAppContext) {
+    let memory = tracker();
+    create(&memory);
+    let mut app = App::open(&memory, cx);
+    app.keys(morgan_ui::actions::FIND_KEYS);
+    app.input("pla");
+    assert!(app.shows("hit-whiteboard-plan"));
+    app.keys("enter");
+    assert!(app.shows("wb-canvas"), "the whiteboard is open");
+    app.close();
+}

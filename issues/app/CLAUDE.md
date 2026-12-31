@@ -16,7 +16,7 @@ The window. It draws and sends commands; it holds no rules. Colours and fonts co
 ## Where things are
 
 - Frame: `shell.rs` (picks the page), `sidebar.rs`, `topbar.rs`, `chrome.rs`, `more_menu.rs`,
-  `history.rs` (back and forward), `search.rs` (which reads by itself).
+  `history.rs` (back and forward), `search.rs` (which reads by itself) with `search_named.rs`.
 - Board: `board.rs`, `list.rs`, `cards.rs`, `column_fold.rs`, `column_rules.rs`, `filter.rs`,
   `filter_bar.rs`, `empty_board.rs` with `sea.rs`.
 - Issue: `issue.rs` (state), `issue_render.rs`, `issue_side.rs`, `activity.rs`, `subtasks.rs`,
@@ -26,7 +26,7 @@ The window. It draws and sends commands; it holds no rules. Colours and fonts co
 - Whiteboards: `whiteboards_page.rs` (the list), `whiteboard_page.rs` (the open one's state), drawn
   by `whiteboard_canvas.rs`, `whiteboard_item.rs`, `whiteboard_paint.rs` and `whiteboard_bars.rs`;
   `whiteboard_removal.rs` deletes with an Undo,
-  `whiteboard_gesture.rs` is the pointer, `whiteboard_text.rs` the typing, `whiteboard_geometry.rs`
+  `whiteboard_gesture.rs` is the pointer, `whiteboard_zoom.rs` how near it is seen, `whiteboard_text.rs` the typing, `whiteboard_geometry.rs`
   the arithmetic, `whiteboard_dialogs.rs` and `whiteboard_crumbs.rs` the owner's commands. The page
   shows a change at once and the next read confirms it.
 - Automations: `automations_page.rs` (the list), `automation_page.rs` (the open one, laid out as an
@@ -38,7 +38,8 @@ The window. It draws and sends commands; it holds no rules. Colours and fonts co
   `automation_saving.rs` and `automation_preview.rs`; `run_question.rs` is a waiting run's question, there and on its issue.
 - `closing.rs` writes what is being typed on a whiteboard before the window closes or the app quits.
   A window closes only through `morgan_ui::before_close` and `close_window`, never `remove_window`.
-- A card and a row say when a run waits for the owner's answer (`cards.rs`).
+- A card and a row say when the owner's answer is waited for, by a run or by an agent's question
+  (`cards.rs`).
 - Dialogs: `dialogs.rs` (`open_form`, `one_field` and `submit` build most of them), `delete_dialog.rs`,
   `relation_dialog.rs`; `dialog_footer.rs` is the bottom of one.
 

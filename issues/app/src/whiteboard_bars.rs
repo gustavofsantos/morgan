@@ -113,7 +113,7 @@ fn swatch(
         .on_click(cx.listener(move |this, _, _, cx| this.paint_chosen(color, cx)))
 }
 
-fn panel(cx: &Context<WhiteboardPage>) -> Div {
+pub(crate) fn panel(cx: &Context<WhiteboardPage>) -> Div {
     div()
         .h_flex()
         .gap_1()

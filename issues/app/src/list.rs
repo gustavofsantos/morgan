@@ -66,7 +66,7 @@ impl Workspace {
             }));
         let cards = column.cards.iter().filter(|_| !folded);
         let rows: Vec<_> = cards
-            .map(|card| list_row(card, &self.data.projects, self.data.waits(card.key), cx))
+            .map(|card| list_row(card, &self.data.projects, self.data.waits(card), cx))
             .collect();
         div().v_flex().child(header).children(rows)
     }

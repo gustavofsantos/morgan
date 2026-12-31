@@ -46,6 +46,7 @@ impl WhiteboardPage {
         let Some((x, y)) = gesture.delta() else {
             return area;
         };
+        let (x, y) = (x / self.zoom, y / self.zoom);
         match &gesture.held {
             Held::Item { id, .. } if *id == item.id => {
                 area.x = area.x.saturating_add(whole(x));

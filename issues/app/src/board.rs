@@ -98,7 +98,7 @@ fn render_column(
     let cards: Vec<_> = column
         .cards
         .iter()
-        .map(|card| draggable(card, data.waits(card.key), cx))
+        .map(|card| draggable(card, data.waits(card), cx))
         .collect();
     let base = div()
         .id(SharedString::from(format!("column-{}", column.id)))

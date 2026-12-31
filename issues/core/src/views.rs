@@ -1,8 +1,8 @@
 //! What reading gives back.
 
 use morgan_issues_model::{
-    Board, BoardSummary, BoardView, Card, ColumnMark, ColumnView, HistoryEntry, Issue, IssueKey,
-    IssueView, ProjectSummary, Read, Reply,
+    Actor, Board, BoardSummary, BoardView, Card, ColumnMark, ColumnView, HistoryEntry, Issue,
+    IssueKey, IssueView, ProjectSummary, Read, Reply,
 };
 
 use crate::boards::find;
@@ -44,10 +44,10 @@ fn archived(tx: &dyn Tx, leases: &Leases) -> Result<Vec<Card>, CoreError> {
     let boards = tx.boards()?;
     let mut issues = tx.issues()?;
     issues.retain(|issue| issue.archived);
-    Ok(issues
+    issues
         .into_iter()
-        .map(|issue| card(issue, &boards, leases))
-        .collect())
+        .map(|issue| card(tx, issue, &boards, leases))
+        .collect()
 }
 
 fn boards(tx: &dyn Tx) -> Result<Vec<BoardSummary>, CoreError> {
@@ -93,9 +93,17 @@ fn summary(issue_count: usize, board: Board) -> BoardSummary {
     }
 }
 
-fn card(issue: Issue, boards: &[Board], leases: &Leases) -> Card {
+fn card(tx: &dyn Tx, issue: Issue, boards: &[Board], leases: &Leases) -> Result<Card, CoreError> {
+    // What the owner says after a question answers it.
+    let comments = tx.comments(issue.key)?;
+    let mut unanswered = comments
+        .iter()
+        .rev()
+        .take_while(|said| said.author != Actor::Owner);
+    let asks = unanswered.any(|said| !said.answers.is_empty());
     let board = boards.iter().find(|board| board.id == issue.board);
-    Card {
+    Ok(Card {
+        asks,
         mark: board.map_or_else(ColumnMark::default, |b| b.mark_of(&issue.column)),
         held_by: leases.holder(issue.key).map(str::to_owned),
         key: issue.key,
@@ -105,7 +113,7 @@ fn card(issue: Issue, boards: &[Board], leases: &Leases) -> Card {
         priority: issue.priority,
         project: issue.project,
         moved_at: issue.moved_at,
-    }
+    })
 }
 
 fn board_view(tx: &dyn Tx, id: &str, leases: &Leases) -> Result<BoardView, CoreError> {
@@ -117,23 +125,26 @@ fn board_view(tx: &dyn Tx, id: &str, leases: &Leases) -> Result<BoardView, CoreE
     let columns = board
         .columns
         .iter()
-        .map(|column| ColumnView {
-            cards: issues
+        .map(|column| {
+            let cards = issues
                 .iter()
                 .filter(|issue| issue.column == column.id)
-                .map(|issue| card(issue.clone(), here, leases))
-                .collect(),
-            id: column.id.clone(),
-            name: column.name.clone(),
-            purpose: column.purpose.clone(),
-            enter_when: column.enter_when.clone(),
-            leave_when: column.leave_when.clone(),
-            requires_comment: column.requires_comment,
-            agents_can_move_here: column.agents_can_move_here,
-            mark: board.mark_of(&column.id),
-            chosen_mark: column.mark,
+                .map(|issue| card(tx, issue.clone(), here, leases))
+                .collect::<Result<_, _>>()?;
+            Ok(ColumnView {
+                cards,
+                id: column.id.clone(),
+                name: column.name.clone(),
+                purpose: column.purpose.clone(),
+                enter_when: column.enter_when.clone(),
+                leave_when: column.leave_when.clone(),
+                requires_comment: column.requires_comment,
+                agents_can_move_here: column.agents_can_move_here,
+                mark: board.mark_of(&column.id),
+                chosen_mark: column.mark,
+            })
         })
-        .collect();
+        .collect::<Result<_, CoreError>>()?;
     Ok(BoardView {
         id: board.id,
         name: board.name,
@@ -182,7 +193,7 @@ fn search(tx: &dyn Tx, text: &str, leases: &Leases) -> Result<Vec<Card>, CoreErr
             || holds(&issue.description)
             || tx.comments(issue.key)?.iter().any(|said| holds(&said.body));
         if written {
-            found.push(card(issue, &boards, leases));
+            found.push(card(tx, issue, &boards, leases)?);
         }
     }
     Ok(found)

@@ -2,7 +2,7 @@
 
 use morgan_ui::kit::component::ActiveTheme;
 use morgan_ui::kit::{
-    Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render, ScrollEvent,
+    Context, InteractiveElement, IntoElement, MouseButton, ParentElement, PinchEvent, Render,
     Styled, TestSupportExt, Window, div,
 };
 
@@ -33,16 +33,15 @@ impl Render for WhiteboardPage {
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| this.release(window, cx)),
             )
-            .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
-                let by = event.delta.pixel_delta(window.line_height());
-                this.pan.0 += f32::from(by.x);
-                this.pan.1 += f32::from(by.y);
-                cx.notify();
+            .on_scroll(cx.listener(Self::wheel))
+            .on_pinch(cx.listener(|this, event: &PinchEvent, _, cx| {
+                this.zoom_at(1. + event.delta, event.position, cx);
             }))
             .child(paint(self, cx))
             .children(self.render_items(window, cx))
             .children(self.render_draft(cx))
             .children(self.render_chosen_bar(cx))
             .child(self.render_tools(cx))
+            .child(self.render_zoom(cx))
     }
 }

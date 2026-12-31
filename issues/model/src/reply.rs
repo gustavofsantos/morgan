@@ -114,6 +114,9 @@ pub struct Card {
     /// When it came into its column, in milliseconds since 1970.
     #[serde(default)]
     pub moved_at: u64,
+    /// A question with answers as buttons that the owner has not answered.
+    #[serde(default)]
+    pub asks: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
