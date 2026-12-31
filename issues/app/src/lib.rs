@@ -3,6 +3,12 @@
 mod activity;
 mod applying;
 mod archived_page;
+mod automation_commands;
+mod automation_data;
+mod automation_page;
+mod automation_runs;
+mod automation_words;
+mod automations_page;
 mod backend;
 mod board;
 mod board_picker;

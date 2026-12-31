@@ -70,6 +70,12 @@ impl Workspace {
         if self.screen == Screen::Whiteboard {
             return self.whiteboard_page.clone().into_any_element();
         }
+        if self.screen == Screen::Automations {
+            return self.render_automations(cx);
+        }
+        if self.screen == Screen::Automation {
+            return self.render_automation(cx);
+        }
         if self.data.board.is_none() {
             return no_board(cx).into_any_element();
         }
@@ -83,7 +89,9 @@ impl Workspace {
                 | Screen::Preferences
                 | Screen::Archived
                 | Screen::Whiteboards
-                | Screen::Whiteboard,
+                | Screen::Whiteboard
+                | Screen::Automations
+                | Screen::Automation,
                 Layout::Board,
             ) => self.render_board(window, cx),
             (
@@ -92,7 +100,9 @@ impl Workspace {
                 | Screen::Preferences
                 | Screen::Archived
                 | Screen::Whiteboards
-                | Screen::Whiteboard,
+                | Screen::Whiteboard
+                | Screen::Automations
+                | Screen::Automation,
                 Layout::List,
             ) => self.render_list(cx).into_any_element(),
         }

@@ -39,6 +39,8 @@ impl Workspace {
                             | Screen::Preferences
                             | Screen::Whiteboards
                             | Screen::Whiteboard
+                            | Screen::Automations
+                            | Screen::Automation
                     ) && self.selected_board.as_ref() == Some(&board.id),
                 )
                 .w_full()
@@ -72,7 +74,7 @@ impl Workspace {
             .px_2()
             .pb_2()
             .children(self.data.board.is_some().then(|| new_issue_row(cx)))
-            .child(self.whiteboards_row(cx))
+            .children(self.list_rows(cx))
             .child(heading("Boards", add, cx))
             .children(rows)
             .child(self.render_projects(cx));
@@ -112,24 +114,44 @@ impl Workspace {
             }))
     }
 
-    fn whiteboards_row(&self, cx: &mut Context<Self>) -> Button {
-        let content = div()
-            .h_flex()
-            .w_full()
-            .gap_2()
-            .items_center()
-            .child(icon("chalkboard"))
-            .child("Whiteboards");
-        let open = matches!(self.screen, Screen::Whiteboards | Screen::Whiteboard);
-        Button::new("whiteboards-row")
-            .ghost()
-            .selected(open)
-            .w_full()
-            .mb_3()
-            .child(content)
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.open(Screen::Whiteboards, window, cx);
-            }))
+    /// The rows that lead to a list, each chosen on the pages under it too.
+    fn list_rows(&self, cx: &mut Context<Self>) -> Vec<Button> {
+        let lists = [
+            (
+                "whiteboards-row",
+                "chalkboard",
+                "Whiteboards",
+                Screen::Whiteboards,
+                Screen::Whiteboard,
+            ),
+            (
+                "automations-row",
+                "play",
+                "Automations",
+                Screen::Automations,
+                Screen::Automation,
+            ),
+        ];
+        let rows = lists.into_iter().map(|(id, sign, label, to, under)| {
+            let content = div()
+                .h_flex()
+                .w_full()
+                .gap_2()
+                .items_center()
+                .child(icon(sign))
+                .child(label);
+            Button::new(id)
+                .ghost()
+                .selected(self.screen == to || self.screen == under)
+                .w_full()
+                .child(content)
+                .on_click(cx.listener(move |this, _, window, cx| this.open(to, window, cx)))
+        });
+        let mut rows: Vec<_> = rows.collect();
+        if let Some(last) = rows.pop() {
+            rows.push(last.mb_3());
+        }
+        rows
     }
 
     /// The row beside the traffic lights.

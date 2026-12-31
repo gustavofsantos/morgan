@@ -1,4 +1,4 @@
-//! The writes the window makes, always as the owner.
+//! What the window asks to be done, always as the owner.
 
 use std::sync::Arc;
 
@@ -12,8 +12,11 @@ use crate::Workspace;
 impl Workspace {
     /// Makes a change as the owner, says why when it is refused, and reads again.
     pub(crate) fn write(&mut self, write: Write, window: &mut Window, cx: &mut Context<Self>) {
+        self.send(Command::Write(Auth::Owner, write), window, cx);
+    }
+
+    pub(crate) fn send(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
         let backend = Arc::clone(&self.backend);
-        let command = Command::Write(Auth::Owner, write);
         cx.spawn_in(window, async move |this, cx| {
             let reply = cx
                 .background_spawn(async move { backend.send(command) })

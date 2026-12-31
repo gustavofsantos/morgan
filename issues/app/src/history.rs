@@ -16,6 +16,7 @@ pub(crate) struct Place {
     board: Option<String>,
     project: Option<String>,
     whiteboard: Option<String>,
+    automation: Option<String>,
 }
 
 #[derive(Default)]
@@ -41,6 +42,7 @@ impl Workspace {
             board: self.selected_board.clone(),
             project: self.selected_project.clone(),
             whiteboard: self.selected_whiteboard.clone(),
+            automation: self.selected_automation.clone(),
         }
     }
 
@@ -84,6 +86,20 @@ impl Workspace {
         self.visit(to, window, cx);
     }
 
+    pub(crate) fn open_automation(
+        &mut self,
+        id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let to = Place {
+            screen: Screen::Automation,
+            automation: Some(id),
+            ..self.here()
+        };
+        self.visit(to, window, cx);
+    }
+
     pub(crate) fn go_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(to) = self.history.behind.pop() {
             let from = self.here();
@@ -119,7 +135,11 @@ impl Workspace {
             Screen::Whiteboard => self
                 .whiteboard_page
                 .update(cx, |page, cx| page.save(window, cx)),
-            Screen::Board | Screen::Archived | Screen::Whiteboards => {}
+            Screen::Board
+            | Screen::Archived
+            | Screen::Whiteboards
+            | Screen::Automations
+            | Screen::Automation => {}
         }
         // Columns belong to their board.
         if self.selected_board != place.board {
@@ -129,6 +149,11 @@ impl Workspace {
         self.selected_board = place.board;
         self.selected_project = place.project;
         self.selected_whiteboard = place.whiteboard;
+        if self.selected_automation != place.automation {
+            self.selected_automation = place.automation;
+            self.open_run = None;
+            self.data.automations.open = None;
+        }
         // What was read of another whiteboard is not this one.
         if self.data.whiteboard.as_ref().map(|open| &open.id) != self.selected_whiteboard.as_ref() {
             self.data.whiteboard = None;

@@ -10,7 +10,7 @@ use morgan_ui::kit::{App, AppContext, Context, Entity, FocusHandle, Subscription
 use serde::{Deserialize, Serialize};
 
 use crate::Backend;
-use crate::data::{Data, fetch};
+use crate::data::{Data, Open, fetch};
 use crate::filter::Filter;
 use crate::history::History;
 use crate::issue::{IssuePage, PageRequest};
@@ -52,6 +52,10 @@ pub(crate) enum Screen {
     Whiteboards,
     /// The selected whiteboard.
     Whiteboard,
+    /// The list of automations.
+    Automations,
+    /// The selected automation.
+    Automation,
 }
 
 pub struct Workspace {
@@ -74,6 +78,9 @@ pub struct Workspace {
     pub(crate) selected_whiteboard: Option<String>,
     /// The whiteboards that existed before one was asked for, to open the one that is new.
     pub(crate) opening_whiteboard: Option<Vec<String>>,
+    pub(crate) selected_automation: Option<String>,
+    /// The run shown open, once the owner chooses one; empty for none.
+    pub(crate) open_run: Option<String>,
     pub(crate) preferences: Entity<Preferences>,
     pub(crate) filter: Filter,
     pub(crate) history: History,
@@ -132,6 +139,8 @@ impl Workspace {
             whiteboard_page,
             selected_whiteboard: None,
             opening_whiteboard: None,
+            selected_automation: None,
+            open_run: None,
             preferences,
             filter: Filter::default(),
             history: History::default(),
@@ -169,12 +178,13 @@ impl Workspace {
         let backend = Arc::clone(&self.backend);
         let selected = self.selected_board.clone();
         let screen = self.screen;
-        let whiteboard = self.selected_whiteboard.clone();
+        let open = Open {
+            whiteboard: self.selected_whiteboard.clone(),
+            automation: self.selected_automation.clone(),
+        };
         cx.spawn_in(window, async move |this, cx| {
             let read = cx
-                .background_spawn(
-                    async move { fetch(backend.as_ref(), selected, screen, whiteboard) },
-                )
+                .background_spawn(async move { fetch(backend.as_ref(), selected, screen, open) })
                 .await;
             // The window may be gone by now.
             drop(this.update_in(cx, |this, window, cx| {

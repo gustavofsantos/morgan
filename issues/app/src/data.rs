@@ -6,6 +6,7 @@ use morgan_issues_model::{
 };
 
 use crate::Backend;
+use crate::automation_data::{Automations, automations};
 use crate::workspace::Screen;
 
 /// What was last read from the tracker.
@@ -23,9 +24,16 @@ pub(crate) struct Data {
     pub workspaces: Vec<Checkout>,
     /// Read for the app's settings.
     pub settings: Option<Settings>,
+    pub automations: Automations,
     /// Read for the pages of whiteboards.
     pub whiteboards: Vec<WhiteboardSummary>,
     pub whiteboard: Option<Whiteboard>,
+}
+
+/// Which of the things with a page of their own is open.
+pub(crate) struct Open {
+    pub whiteboard: Option<String>,
+    pub automation: Option<String>,
 }
 
 /// Everything the screen shows, read in one go. A board that is gone gives way to the first one.
@@ -33,7 +41,7 @@ pub(crate) fn fetch(
     backend: &dyn Backend,
     selected: Option<String>,
     screen: Screen,
-    open: Option<String>,
+    open: Open,
 ) -> Result<Data, String> {
     let ask = |read| backend.send(Command::Read(read));
     let Reply::Boards(boards) = ask(Read::Boards)? else {
@@ -56,7 +64,9 @@ pub(crate) fn fetch(
         | Screen::Preferences
         | Screen::Archived
         | Screen::Whiteboards
-        | Screen::Whiteboard => None,
+        | Screen::Whiteboard
+        | Screen::Automations
+        | Screen::Automation => None,
     };
     // An open issue decides the board: it may have been moved.
     let wanted = issue.as_ref().map(|issue| issue.board.clone()).or(selected);
@@ -72,7 +82,8 @@ pub(crate) fn fetch(
     {
         relation_types = kinds;
     }
-    if issue.is_some()
+    // To tie to an issue, or to run an automation on one.
+    if (issue.is_some() || screen == Screen::Automation)
         && let Reply::Issues(cards) = ask(Read::Search(String::new()))?
     {
         everything = cards;
@@ -98,7 +109,8 @@ pub(crate) fn fetch(
     {
         settings = Some(stored);
     }
-    let (whiteboards, whiteboard) = whiteboards(backend, screen, open)?;
+    let (whiteboards, whiteboard) = whiteboards(backend, screen, open.whiteboard)?;
+    let automations = automations(backend, screen, open.automation)?;
     Ok(Data {
         boards,
         board,
@@ -109,6 +121,7 @@ pub(crate) fn fetch(
         everything,
         workspaces,
         settings,
+        automations,
         whiteboards,
         whiteboard,
     })

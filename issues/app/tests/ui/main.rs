@@ -6,7 +6,9 @@
 )]
 
 mod archive;
+mod automations;
 mod boards;
+mod canned;
 mod code;
 mod fields;
 mod frame;

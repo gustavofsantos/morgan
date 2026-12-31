@@ -1,0 +1,76 @@
+//! An automation said in words: what starts it and what it can change.
+
+use morgan_issues_model::{Access, Automation, BoardSummary, Step, Trigger};
+
+pub(crate) fn starts(trigger: &Trigger, boards: &[BoardSummary]) -> String {
+    match trigger {
+        Trigger::Manual => "When you run it".to_owned(),
+        Trigger::Column { board, column } => {
+            let found = boards.iter().find(|one| one.id == *board);
+            let board = found.map_or(board.as_str(), |one| one.name.as_str());
+            format!("When an issue enters {column} on {board}")
+        }
+        Trigger::Schedule { days, at } => {
+            if days.is_empty() {
+                return format!("Every day at {at}");
+            }
+            let days: Vec<_> = days.iter().map(|day| format!("{day:?}")).collect();
+            format!("{} at {at}", days.join(", "))
+        }
+    }
+}
+
+/// One thing a run can do to what is the owner's.
+pub(crate) struct Change {
+    pub text: String,
+    /// Whether it goes beyond the steps shown.
+    pub anything: bool,
+}
+
+pub(crate) fn changes(automation: &Automation) -> Vec<Change> {
+    let mut found: Vec<Change> = Vec::new();
+    collect(&mut found, &automation.steps);
+    found
+}
+
+fn collect(found: &mut Vec<Change>, steps: &[Step]) {
+    for step in steps {
+        let (text, anything) = match step {
+            Step::Agent(agent) => match agent.access {
+                Access::ReadCode => continue,
+                Access::EditCode => (format!("{} changes files", agent.name), false),
+                Access::RunCommands => {
+                    let name = &agent.name;
+                    (format!("{name} can run any command on this computer"), true)
+                }
+            },
+            Step::Parallel(steps) => {
+                collect(found, steps);
+                continue;
+            }
+            Step::If(condition) => {
+                collect(found, &condition.then);
+                collect(found, &condition.otherwise);
+                continue;
+            }
+            Step::Ask(ask) => {
+                add(found, "Comments on the issue".to_owned(), false);
+                collect(found, &ask.yes);
+                collect(found, &ask.no);
+                continue;
+            }
+            Step::Move(column) => (format!("Moves the issue to {column}"), false),
+            Step::Comment(_) => ("Comments on the issue".to_owned(), false),
+            Step::File(file) => (format!("Creates issues on {}", file.board), false),
+            Step::Run(command) => (format!("Runs `{command}` on this computer"), true),
+        };
+        add(found, text, anything);
+    }
+}
+
+/// Each thing once.
+fn add(found: &mut Vec<Change>, text: String, anything: bool) {
+    if !found.iter().any(|change| change.text == text) {
+        found.push(Change { text, anything });
+    }
+}

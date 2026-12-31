@@ -28,7 +28,9 @@ impl Workspace {
             | Screen::Preferences
             | Screen::Archived
             | Screen::Whiteboards
-            | Screen::Whiteboard => return None,
+            | Screen::Whiteboard
+            | Screen::Automations
+            | Screen::Automation => return None,
         };
         let (screen, layout, view) = (self.screen, self.layout, cx.entity());
         let button = tool("more", "More").icon(icon("ellipsis"));
@@ -46,7 +48,9 @@ impl Workspace {
                 | Screen::Preferences
                 | Screen::Archived
                 | Screen::Whiteboards
-                | Screen::Whiteboard => menu,
+                | Screen::Whiteboard
+                | Screen::Automations
+                | Screen::Automation => menu,
             };
             let menu = settings_and_link(menu, &view, screen, address.clone());
             match (screen, archived) {

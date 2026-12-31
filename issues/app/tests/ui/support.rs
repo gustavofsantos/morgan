@@ -12,8 +12,10 @@ use morgan_issues_model::{
 use morgan_issues_store::SqliteStore;
 use morgan_issues_workspace::Workspaces;
 
+use crate::canned::Automations;
+
 /// The daemon's place, taken by the rules in this process.
-pub(crate) struct Memory(Mutex<Core>, Mutex<Option<String>>);
+pub(crate) struct Memory(Mutex<Core>, Mutex<Option<String>>, pub Mutex<Automations>);
 
 impl Backend for Memory {
     fn recall(&self) -> Option<String> {
@@ -26,7 +28,11 @@ impl Backend for Memory {
     }
 
     fn send(&self, command: Command) -> Result<Reply, String> {
-        // The daemon carries workspaces out itself.
+        // The daemon answers about automations: here a script stands in for it.
+        if let Command::Automation(op) = &command {
+            return Ok(self.2.lock().unwrap().answer(op));
+        }
+        // It carries workspaces out itself too.
         if let Command::Workspace(auth, op) = &command {
             return Ok(Workspaces::default().run(&self.0, auth, op));
         }
@@ -75,7 +81,7 @@ impl Memory {
 pub(crate) fn tracker() -> Arc<Memory> {
     let store = SqliteStore::in_memory().unwrap();
     let core = Core::new(Box::new(store), || 1_000);
-    let memory = Arc::new(Memory(Mutex::new(core), Mutex::new(None)));
+    let memory = Arc::new(Memory(Mutex::new(core), Mutex::new(None), Mutex::default()));
     memory.owner(Write::CreateBoard {
         name: "Tasks".to_owned(),
         patch: BoardPatch::default(),

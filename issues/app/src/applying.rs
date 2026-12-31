@@ -43,6 +43,9 @@ impl Workspace {
         if self.screen == Screen::Whiteboard {
             self.load_whiteboard(cx);
         }
+        if self.screen == Screen::Automation && self.data.automations.open.is_none() {
+            self.screen = Screen::Automations;
+        }
         if let Some(settings) = self.data.settings.clone() {
             self.preferences
                 .update(cx, |page, cx| page.load(settings, window, cx));
@@ -53,7 +56,12 @@ impl Workspace {
                 .update(cx, |page, cx| page.load(board, boards, window, cx));
         } else if !matches!(
             self.screen,
-            Screen::Project | Screen::Preferences | Screen::Whiteboards | Screen::Whiteboard
+            Screen::Project
+                | Screen::Preferences
+                | Screen::Whiteboards
+                | Screen::Whiteboard
+                | Screen::Automations
+                | Screen::Automation
         ) {
             self.screen = Screen::Board;
         }

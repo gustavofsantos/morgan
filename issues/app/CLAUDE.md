@@ -29,6 +29,9 @@ The window. It draws and sends commands; it holds no rules. Colours and fonts co
   `whiteboard_gesture.rs` is the pointer, `whiteboard_text.rs` the typing, `whiteboard_geometry.rs`
   the arithmetic, `whiteboard_dialogs.rs` and `whiteboard_crumbs.rs` the owner's commands. The page
   shows a change at once and the next read confirms it.
+- Automations: `automations_page.rs` (the list), `automation_page.rs` (the open one, laid out as an
+  issue), `automation_runs.rs`, `automation_words.rs`, `automation_data.rs` and
+  `automation_commands.rs`.
 - Dialogs: `dialogs.rs` (`open_form`, `one_field` and `submit` build most of them), `delete_dialog.rs`,
   `relation_dialog.rs`; `dialog_footer.rs` is the bottom of one.
 

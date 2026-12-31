@@ -77,6 +77,15 @@ impl Workspace {
                 let name = project.map(|project| project.name.clone());
                 (name, Some("Settings".to_owned()))
             }
+            Screen::Automations => (None, Some("Automations".to_owned())),
+            Screen::Automation => {
+                let open = self.data.automations.open.as_ref();
+                let name = open.map(|report| {
+                    let automation = report.automation.as_ref();
+                    automation.map_or_else(|| report.id.clone(), |one| one.name.clone())
+                });
+                (Some("Automations".to_owned()), name)
+            }
             Screen::Whiteboards => (None, Some("Whiteboards".to_owned())),
             Screen::Whiteboard => {
                 let open = self.data.whiteboard.as_ref();
@@ -93,6 +102,8 @@ impl Workspace {
             } else {
                 let to = if self.screen == Screen::Whiteboard {
                     Screen::Whiteboards
+                } else if self.screen == Screen::Automation {
+                    Screen::Automations
                 } else {
                     Screen::Board
                 };
