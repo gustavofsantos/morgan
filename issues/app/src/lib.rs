@@ -51,6 +51,7 @@ mod issue_render;
 mod issue_side;
 mod issue_workspaces;
 mod list;
+mod list_page;
 mod more_menu;
 mod open_form;
 mod operate;

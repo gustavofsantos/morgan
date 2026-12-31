@@ -12,8 +12,8 @@ use morgan_ui::kit::{
 use morgan_ui::layout::muted;
 
 use crate::Workspace;
-use crate::dialog_footer::cancel;
-use crate::dialogs::{Enter, create_button, one_field, open_form, send, submit};
+use crate::dialog_footer::{cancel, footer, name_form};
+use crate::dialogs::{Enter, create_button, open_form, send, submit};
 use crate::workspace::Screen;
 
 struct NameForm {
@@ -49,17 +49,12 @@ fn ask_name(
             .placeholder("Whiteboard name")
             .default_value(was)
     });
-    let title = if whiteboard.is_some() {
-        "Rename whiteboard"
-    } else {
-        "New whiteboard"
-    };
     let form = cx.new(|_| NameForm {
         workspace: owner,
         whiteboard,
         name: name.clone(),
     });
-    open_form(Some(title), form, &name, window, cx);
+    open_form(None, form, &name, window, cx);
 }
 
 impl NameForm {
@@ -99,7 +94,7 @@ impl Render for NameForm {
             ("create-whiteboard", "Create whiteboard")
         };
         let button = create_button(id, label, cx, Self::keep);
-        one_field(&self.name, button, cx)
+        name_form(&self.name, footer(button, cx))
     }
 }
 

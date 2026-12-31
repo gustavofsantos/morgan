@@ -217,3 +217,15 @@ fn a_card_says_that_an_answer_is_waited_for(cx: &mut TestAppContext) {
     assert!(!app.shows("waiting-MOR-1"));
     app.close();
 }
+
+#[gpui_kit::test]
+fn the_list_says_which_automation_waits(cx: &mut TestAppContext) {
+    let memory = tracker();
+    memory.2.lock().unwrap().report = Some(crew(Trigger::Manual, Vec::new()));
+    memory.2.lock().unwrap().runs = vec![run("9", RunState::Waiting)];
+    let mut app = App::open(&memory, cx);
+    app.click("automations-row");
+    app.wait();
+    assert!(app.shows("automation-crew"));
+    app.close();
+}

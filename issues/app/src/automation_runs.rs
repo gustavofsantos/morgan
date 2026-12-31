@@ -122,7 +122,7 @@ fn render_run(run: &AutomationRun, open: bool, cx: &mut Context<Workspace>) -> A
         }));
     let issue = run.issue.map(|key| {
         Button::new(SharedString::from(format!("run-issue-{}", run.id)))
-            .ghost()
+            .link()
             .small()
             .label(key.to_string())
             .on_click(cx.listener(move |this, _, window, cx| {

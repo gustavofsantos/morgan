@@ -157,7 +157,10 @@ fn whiteboards(
 
 /// Where the owner's answer is waited for.
 fn asking(backend: &dyn Backend, screen: Screen) -> Result<Vec<AutomationRun>, String> {
-    if !matches!(screen, Screen::Board | Screen::Issue(_)) {
+    if !matches!(
+        screen,
+        Screen::Board | Screen::Issue(_) | Screen::Automations
+    ) {
         return Ok(Vec::new());
     }
     let reply = backend.send(Command::Automation(AutomationOp::Waiting))?;

@@ -18,6 +18,8 @@ impl Render for WhiteboardPage {
             .flex_1()
             .min_h_0()
             .overflow_hidden()
+            // Off-white, so that white boxes stand on it.
+            .bg(cx.theme().sidebar)
             .text_color(cx.theme().foreground)
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))

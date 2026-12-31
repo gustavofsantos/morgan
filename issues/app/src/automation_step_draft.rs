@@ -21,7 +21,7 @@ pub(crate) const KINDS: [(Kind, &str); 8] = [
     (Kind::Agent, "Ask an agent"),
     (Kind::Parallel, "Run steps at the same time"),
     (Kind::If, "If an answer says something"),
-    (Kind::Ask, "Ask me"),
+    (Kind::Ask, "Ask you"),
     (Kind::Move, "Move the issue"),
     (Kind::Comment, "Comment on the issue"),
     (Kind::File, "Create an issue"),
