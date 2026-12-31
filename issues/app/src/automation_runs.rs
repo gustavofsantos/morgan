@@ -15,7 +15,7 @@ use morgan_ui::layout::{danger, muted};
 use morgan_ui::{icon, when};
 
 use crate::Workspace;
-use crate::run_question::run_question;
+use crate::run_question::{run_answers, run_question};
 use crate::workspace::Screen;
 
 impl Workspace {
@@ -181,8 +181,12 @@ fn render_outputs(run: &AutomationRun, cx: &mut Context<Workspace>) -> impl Into
                     .text_color(cx.theme().muted_foreground)
                     .child(step.output.clone())
             });
+            // The step's words are the question's too, as a rule: they are said once.
+            let asked = run.question.as_ref();
+            let said = asked.is_some_and(|asked| step.label.ends_with(&asked.text));
+            let answer = if said { run_answers } else { run_question };
             let question = (step.state == RunState::Waiting)
-                .then(|| run_question(run, cx, Workspace::automate))
+                .then(|| answer(run, cx, Workspace::automate))
                 .flatten()
                 .map(|question| div().pl_4().pt_1().child(question));
             div()
