@@ -2,7 +2,7 @@
 
 use morgan_issues_model::{Access, Automation, BoardSummary, BoardView, Step, Trigger};
 
-use crate::automation_step_words::column_name;
+use crate::automation_step_words::{board_name, column_name};
 
 pub(crate) fn starts(trigger: &Trigger, boards: &[BoardSummary], columns: &[BoardView]) -> String {
     match trigger {
@@ -10,7 +10,11 @@ pub(crate) fn starts(trigger: &Trigger, boards: &[BoardSummary], columns: &[Boar
         Trigger::Column { board, column } => {
             let found = boards.iter().find(|one| one.id == *board);
             let board = found.map_or(board.as_str(), |one| one.name.as_str());
-            let column = column_name(columns, column);
+            let name = columns.iter().find(|one| one.id == *board).and_then(|one| {
+                let mut all = one.columns.iter();
+                all.find(|one| one.id == *column)
+            });
+            let column = name.map_or(column.as_str(), |one| one.name.as_str());
             format!("When an issue enters {column} on {board}")
         }
         Trigger::Schedule { days, at } => {
@@ -34,11 +38,11 @@ pub(crate) struct Change {
 
 pub(crate) fn changes(automation: &Automation, boards: &[BoardView]) -> Vec<Change> {
     let mut found: Vec<Change> = Vec::new();
-    collect(&mut found, &automation.steps, boards);
+    collect(&mut found, &automation.steps, boards, &automation.when);
     found
 }
 
-fn collect(found: &mut Vec<Change>, steps: &[Step], boards: &[BoardView]) {
+fn collect(found: &mut Vec<Change>, steps: &[Step], boards: &[BoardView], when: &Trigger) {
     for step in steps {
         let mut limit = None;
         let (text, anything) = match step {
@@ -52,26 +56,29 @@ fn collect(found: &mut Vec<Change>, steps: &[Step], boards: &[BoardView]) {
                 }
             },
             Step::Parallel(steps) => {
-                collect(found, steps, boards);
+                collect(found, steps, boards, when);
                 continue;
             }
             Step::If(condition) => {
-                collect(found, &condition.then, boards);
-                collect(found, &condition.otherwise, boards);
+                collect(found, &condition.then, boards, when);
+                collect(found, &condition.otherwise, boards, when);
                 continue;
             }
             Step::Ask(ask) => {
                 add(found, "Comments on the issue".to_owned(), false, None);
-                collect(found, &ask.yes, boards);
-                collect(found, &ask.no, boards);
+                collect(found, &ask.yes, boards, when);
+                collect(found, &ask.no, boards, when);
                 continue;
             }
             Step::Move(column) => {
-                let column = column_name(boards, column);
+                let column = column_name(boards, when, column);
                 (format!("Moves the issue to {column}"), false)
             }
             Step::Comment(_) => ("Comments on the issue".to_owned(), false),
-            Step::File(file) => (format!("Creates issues on {}", file.board), false),
+            Step::File(file) => {
+                let board = board_name(boards, &file.board);
+                (format!("Creates issues on {board}"), false)
+            }
             Step::Run(command) => (format!("Runs `{command}` on this computer"), true),
         };
         add(found, text, anything, limit);

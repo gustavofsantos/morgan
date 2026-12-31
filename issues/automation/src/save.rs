@@ -3,7 +3,6 @@
 use morgan_issues_model::{Access, Auth, Automation, ErrorCode, Failure, Step};
 
 use crate::approval::{self, Standing};
-use crate::check::problems;
 use crate::folder;
 use crate::parse::{parse, write};
 use crate::runner::{Runner, owner, refused};
@@ -30,8 +29,8 @@ impl Runner {
             }
             None => (self.unused(&automation.name)?, None),
         };
-        let ready = problems(automation, &self.means.tracker.boards()).is_empty();
-        let stays = on.is_some_and(|before| before_covers(&before, automation)) && ready;
+        // One not ready stays on too: it does not start until it is.
+        let stays = on.is_some_and(|before| before_covers(&before, automation));
         let yaml = written(automation).map_err(|error| refused(ErrorCode::Invalid, error))?;
         folder::fits(&yaml).map_err(internal)?;
         folder::save(dir, &id, &yaml).map_err(internal)?;
@@ -65,6 +64,18 @@ impl Runner {
             .map_err(|error| refused(ErrorCode::Internal, error.to_string()))?;
         let numbered = (2..).map(|number| format!("{base}-{number}"));
         let mut ids = std::iter::once(base.clone()).chain(numbered);
+        // A disk that ignores case would take one for the other.
+        // A broken file is listed with its extension, and any of them holds the name.
+        let taken: Vec<_> = taken
+            .iter()
+            .map(|one| {
+                let one = one.to_ascii_lowercase();
+                let stem = one
+                    .strip_suffix(".yaml")
+                    .or_else(|| one.strip_suffix(".yml"));
+                stem.unwrap_or(&one).to_owned()
+            })
+            .collect();
         ids.find(|id| !taken.contains(id))
             .ok_or_else(|| refused(ErrorCode::Internal, "no id is free".to_owned()))
     }

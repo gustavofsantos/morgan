@@ -47,10 +47,10 @@ v3; its note "O que vale hoje" lists what holds. Its other pages are earlier ide
 
 ## Not built: do not start unasked
 
-Starting agents from the app other than by an automation, and code review. Automations are being
-built: the owner runs one from the window, or turns it on to start when an issue enters a column or at
-a time, and builds and edits it there, which writes the same file (comments in it are lost). Deleting
-one there is not built yet. Signals from outside (Sentry, a DLQ, a failed CI) are out for now.
+Starting agents from the app other than by an automation, and code review. Automations are built:
+the owner runs one from the window, or turns it on to start when an issue enters a column or at a
+time, and builds, edits and deletes it there, which writes the same file (comments in it are lost,
+after asking). Signals from outside (Sentry, a DLQ, a failed CI) are out for now.
 
 ## To add a command
 

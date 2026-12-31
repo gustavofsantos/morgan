@@ -1,6 +1,6 @@
 //! The steps of the open automation, changed where they are read.
 
-use morgan_issues_model::{Automation, Step};
+use morgan_issues_model::{Automation, Step, Trigger};
 use morgan_ui::button::quiet;
 use morgan_ui::icon;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
@@ -14,7 +14,7 @@ use crate::Workspace;
 use crate::automation_edit::{Branch, ListPath, remove};
 use crate::automation_step_draft::{Draft, KINDS, Kind};
 use crate::automation_step_form::{Slot, edit_step};
-use crate::automation_step_words::row;
+use crate::automation_step_words::{row, row_icon};
 use crate::picker::menu;
 
 impl Workspace {
@@ -23,7 +23,13 @@ impl Workspace {
         automation: &Automation,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let undo = self.removed_step.as_ref().map(|before| {
+        let same = |after: &Automation| {
+            after.steps == automation.steps
+                && after.when == automation.when
+                && after.name == automation.name
+        };
+        let removed = self.removed_step.as_ref().filter(|(_, after)| same(after));
+        let undo = removed.map(|(before, _)| {
             let before = before.clone();
             quiet("undo-remove", cx)
                 .small()
@@ -55,7 +61,8 @@ impl Workspace {
         let depth = u16::try_from(path.len()).map_or(0., f32::from) * 1.5;
         for (place, step) in steps.iter().enumerate() {
             let line = self.step_row(step, path, place, cx);
-            rows.push(div().pl(rems(depth)).child(line).into_any_element());
+            let line = div().pl(rems(depth)).ml_neg_3().child(line);
+            rows.push(line.into_any_element());
             let inside = |branch| {
                 let mut inner = path.clone();
                 inner.push((place, branch));
@@ -67,16 +74,17 @@ impl Workspace {
                     self.step_list(rows, together, &inner, cx);
                 }
                 Step::If(condition) => {
+                    rows.push(heading(depth + 1.5, "If it does", cx));
                     let then = inside(Branch::Then);
                     self.step_list(rows, &condition.then, &then, cx);
-                    rows.push(heading(depth, "Otherwise", cx));
+                    rows.push(heading(depth + 1.5, "Otherwise", cx));
                     let otherwise = inside(Branch::Otherwise);
                     self.step_list(rows, &condition.otherwise, &otherwise, cx);
                 }
                 Step::Ask(ask) => {
-                    rows.push(heading(depth, "If you say yes", cx));
+                    rows.push(heading(depth + 1.5, "If you say yes", cx));
                     self.step_list(rows, &ask.yes, &inside(Branch::Yes), cx);
-                    rows.push(heading(depth, "If you say no", cx));
+                    rows.push(heading(depth + 1.5, "If you say no", cx));
                     self.step_list(rows, &ask.no, &inside(Branch::No), cx);
                 }
                 Step::Agent(_)
@@ -97,6 +105,7 @@ impl Workspace {
             div()
                 .h_flex()
                 .pl(rems(depth))
+                .ml_neg_2()
                 .child(button)
                 .into_any_element(),
         );
@@ -110,14 +119,23 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let key = format!("{}{place}", key(path));
-        let (line, detail) = row(step, &self.data.automations.boards);
+        let trigger = self.open_built().map_or(Trigger::Manual, |one| one.when);
+        let (line, detail) = row(step, &self.data.automations.boards, &trigger);
         let detail = detail.map(|detail| muted(detail, cx).truncate());
-        let content = div()
+        let words = div()
             .v_flex()
-            .w_full()
+            .flex_1()
             .min_w_0()
             .child(div().truncate().child(line.clone()))
             .children(detail);
+        let content = div()
+            .h_flex()
+            .w_full()
+            .min_w_0()
+            .items_start()
+            .gap_2()
+            .child(div().pt_1().child(icon(row_icon(step)).small()))
+            .child(words);
         let (opened, inside) = (step.clone(), path.clone());
         let open = Button::new(SharedString::from(format!("step-{key}")))
             .ghost()
@@ -147,8 +165,9 @@ impl Workspace {
             .tooltip("Remove step")
             .on_click(cx.listener(move |this, _, window, cx| {
                 if let Some(mut automation) = this.open_built() {
-                    this.removed_step = Some(automation.clone());
+                    let before = automation.clone();
                     remove(&mut automation.steps, &inside, place);
+                    this.removed_step = Some((before, automation.clone()));
                     this.change_automation(automation, window, cx);
                 }
             }));

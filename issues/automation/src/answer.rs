@@ -9,6 +9,7 @@ use morgan_issues_model::{
 };
 
 use crate::approval::{self, Standing};
+use crate::comments::has_comments;
 use crate::runner::{Runner, owner, refused};
 use crate::{check::problems, describe::plan, folder, history, parse::parse};
 
@@ -28,6 +29,7 @@ impl Runner {
                         id: id.clone(),
                         yaml: String::new(),
                         changed: false,
+                        comments: false,
                         automation: None,
                         problems: vec![error.to_string()],
                     }))
@@ -62,6 +64,9 @@ impl Runner {
             } => Ok(self
                 .save(auth, id.as_deref(), automation)
                 .map_or_else(Reply::Failed, |id| self.answer(&AutomationOp::Show(id)))),
+            AutomationOp::Remove { auth, id } => Ok(self
+                .remove(auth, id)
+                .map_or_else(Reply::Failed, |()| Reply::Done("Deleted.".to_owned()))),
             AutomationOp::Stop { auth, run } => Ok(self
                 .stop(auth, run)
                 .map_or_else(Reply::Failed, |()| Reply::Done("Stopping.".to_owned()))),
@@ -111,6 +116,7 @@ fn missing(op: &AutomationOp) -> String {
         | AutomationOp::Enable { .. }
         | AutomationOp::Answer { .. }
         | AutomationOp::Save { .. }
+        | AutomationOp::Remove { .. }
         | AutomationOp::Stop { .. }
         | AutomationOp::Runs(_) => "",
     };
@@ -140,8 +146,9 @@ fn report(id: &str, yaml: String, boards: &[BoardView]) -> AutomationReport {
     };
     AutomationReport {
         id: id.to_owned(),
-        yaml,
         changed: false,
+        comments: has_comments(&yaml),
+        yaml,
         automation,
         problems,
     }

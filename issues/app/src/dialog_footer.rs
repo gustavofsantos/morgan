@@ -32,3 +32,14 @@ pub(crate) fn name_form(name: &Entity<InputState>, keep: Button, cx: &App) -> Di
         .child(div().pr_6().child(title_input(name)))
         .child(footer(keep, cx))
 }
+
+/// A confirmation's end: leave it, under `id`, or go ahead.
+pub(crate) fn confirm_row(id: &'static str, go: Button, cx: &App) -> Div {
+    div()
+        .h_flex()
+        .justify_end()
+        .gap_2()
+        .pt_3()
+        .child(cancel(id, cx))
+        .child(go)
+}

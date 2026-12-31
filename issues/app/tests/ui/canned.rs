@@ -40,6 +40,7 @@ impl Automations {
             AutomationOp::Run { .. }
             | AutomationOp::Stop { .. }
             | AutomationOp::Answer { .. }
+            | AutomationOp::Remove { .. }
             | AutomationOp::Enable { .. } => {
                 self.asked.push(op.clone());
                 let refusal = self.refusal.as_deref();
@@ -80,6 +81,7 @@ pub(crate) fn crew(when: Trigger, steps: Vec<Step>) -> AutomationReport {
         id: "crew".to_owned(),
         yaml: String::new(),
         changed: false,
+        comments: false,
         automation: Some(automation),
         problems: Vec::new(),
     }

@@ -83,8 +83,9 @@ pub struct Workspace {
     pub(crate) open_run: Option<String>,
     /// The issue the open automation's preview is about.
     pub(crate) plan_issue: Option<IssueKey>,
-    /// The open automation as it was before a step was removed, to take that back.
-    pub(crate) removed_step: Option<Automation>,
+    /// The open automation before and after a step was removed: it can be taken back while
+    /// nothing else changed it since.
+    pub(crate) removed_step: Option<(Automation, Automation)>,
     pub(crate) preferences: Entity<Preferences>,
     pub(crate) filter: Filter,
     pub(crate) history: History,

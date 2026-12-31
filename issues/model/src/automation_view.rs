@@ -48,6 +48,11 @@ pub enum AutomationOp {
         id: Option<String>,
         automation: Box<Automation>,
     },
+    /// Deletes its file. Refused while a run of it goes on. Only the owner may.
+    Remove {
+        auth: Auth,
+        id: String,
+    },
     /// The runs, newest first: of one automation, or of all.
     Runs(Option<String>),
 }
@@ -72,6 +77,8 @@ pub struct AutomationReport {
     pub yaml: String,
     /// It was turned on and its file changed since: the owner has to turn it on again.
     pub changed: bool,
+    /// Whether the text has comments, which saving from the window loses.
+    pub comments: bool,
     /// None when the text is not an automation at all.
     pub automation: Option<Automation>,
     /// What keeps it from running; none when it is ready.

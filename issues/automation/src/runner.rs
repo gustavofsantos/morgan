@@ -70,6 +70,10 @@ impl Runner {
         self.scheduled.load(Ordering::SeqCst) || !self.locked().is_empty()
     }
 
+    pub(crate) fn running(&self, automation: &str) -> bool {
+        self.locked().iter().any(|one| one.automation == automation)
+    }
+
     pub(crate) fn running_on(&self, issue: IssueKey) -> bool {
         self.locked().iter().any(|one| one.issue == Some(issue))
     }

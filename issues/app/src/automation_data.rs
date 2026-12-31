@@ -2,7 +2,7 @@
 
 use morgan_issues_model::{
     AutomationOp, AutomationReport, AutomationRun, AutomationSummary, BoardSummary, BoardView,
-    Command, IssueKey, Read, Reply,
+    Card, Command, IssueKey, Read, Reply, Trigger,
 };
 
 use crate::Backend;
@@ -14,6 +14,8 @@ pub(crate) struct Automations {
     /// The one open, what it would do on the issue chosen, and its runs.
     pub open: Option<AutomationReport>,
     pub plan: Vec<String>,
+    /// The issue the plan is about.
+    pub planned: Option<IssueKey>,
     /// Every board with its columns, to choose among.
     pub boards: Vec<BoardView>,
     pub runs: Vec<AutomationRun>,
@@ -49,6 +51,12 @@ pub(crate) fn automations(
         && let Reply::Automation(report) = ask(AutomationOp::Show(id.clone()))?
     {
         read.open = Some(*report);
+        // Until one is chosen, the plan is about the first issue it could run on.
+        let issue = match issue {
+            Some(issue) => Some(issue),
+            None => first_issue(backend, read.open.as_ref())?,
+        };
+        read.planned = issue;
         let plan = AutomationOp::Plan {
             id: id.clone(),
             issue,
@@ -63,4 +71,20 @@ pub(crate) fn automations(
         }
     }
     Ok(read)
+}
+
+fn first_issue(
+    backend: &dyn Backend,
+    open: Option<&AutomationReport>,
+) -> Result<Option<IssueKey>, String> {
+    let when = open.and_then(|report| report.automation.as_ref());
+    let reply = backend.send(Command::Read(Read::Search(String::new())))?;
+    let Reply::Issues(cards) = reply else {
+        return Ok(None);
+    };
+    let fits = |card: &Card| match when.map(|one| &one.when) {
+        Some(Trigger::Column { board, .. }) => card.board == *board,
+        Some(Trigger::Manual | Trigger::Schedule { .. }) | None => true,
+    };
+    Ok(cards.into_iter().find(fits).map(|card| card.key))
 }

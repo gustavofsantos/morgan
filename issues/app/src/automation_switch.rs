@@ -12,7 +12,7 @@ use morgan_ui::layout::muted;
 
 use crate::Workspace;
 use crate::automation_words::changes;
-use crate::dialog_footer::cancel;
+use crate::dialog_footer::confirm_row;
 
 /// None for one that only runs when asked: there is nothing to turn on.
 pub(crate) fn switch(
@@ -83,19 +83,12 @@ fn ask_enable(
                 // The window can be gone only while it closes.
                 drop(owner.update(cx, |this, cx| this.enable(id.clone(), true, window, cx)));
             });
-        let buttons = div()
-            .h_flex()
-            .justify_end()
-            .gap_2()
-            .pt_3()
-            .child(cancel("cancel-turn-on", cx))
-            .child(turn_on);
         let body = div()
             .v_flex()
             .text_sm()
             .child(muted("It will start by itself, without asking you.", cx))
             .children(risks.iter().map(|risk| div().pt_2().child(risk.clone())))
-            .child(buttons);
+            .child(confirm_row("cancel-turn-on", turn_on, cx));
         dialog.title(title.clone()).child(body)
     });
 }

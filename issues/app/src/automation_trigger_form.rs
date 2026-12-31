@@ -8,10 +8,11 @@ use morgan_ui::kit::{
     AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Render, Styled,
     TestSupportExt, WeakEntity, Window, div,
 };
+use morgan_ui::layout::danger;
 use morgan_ui::segmented;
 
 use crate::Workspace;
-use crate::automation_step_words::{board_name, column_name};
+use crate::automation_step_words::board_name;
 use crate::dialog_footer::footer;
 use crate::dialogs::create_button;
 use crate::picker::picker;
@@ -41,6 +42,8 @@ struct TriggerForm {
     days: Vec<Weekday>,
     at: Entity<InputState>,
     boards: Vec<BoardView>,
+    /// Why it was not saved.
+    problem: Option<&'static str>,
 }
 
 pub(crate) fn edit_trigger(
@@ -72,6 +75,7 @@ pub(crate) fn edit_trigger(
         days,
         at,
         boards,
+        problem: None,
     });
     window.open_dialog(cx, move |dialog, _, _| {
         dialog.title("Starts").pb_0().child(form.clone())
@@ -98,6 +102,11 @@ impl TriggerForm {
 
     fn keep(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(when) = self.trigger(cx) else {
+            self.problem = Some(match self.kind {
+                Kind::Column => "Choose a board and a column",
+                Kind::Schedule | Kind::Manual => "Type a time, as 16:00",
+            });
+            cx.notify();
             return;
         };
         window.close_dialog(cx);
@@ -137,11 +146,9 @@ impl TriggerForm {
             .flat_map(|board| &board.columns)
             .map(|column| (column.name.clone(), column.id.clone()))
             .unzip();
-        let shown = if self.column.is_empty() {
-            "Which column".to_owned()
-        } else {
-            column_name(&self.boards, &self.column)
-        };
+        let chosen = ids.iter().position(|id| *id == self.column);
+        let chosen = chosen.and_then(|place| names.get(place));
+        let shown = chosen.map_or_else(|| "Which column".to_owned(), String::clone);
         let column = picker("when-column", shown, names, move |place, _, cx| {
             form.update(cx, |form, cx| {
                 if let Some(id) = ids.get(place) {
@@ -222,6 +229,7 @@ impl Render for TriggerForm {
             .child(div().h_flex().child(segmented(kinds, cx)))
             .children(column)
             .children(schedule)
+            .children(self.problem.map(|why| danger(why, cx)))
             .child(footer(keep, cx))
     }
 }

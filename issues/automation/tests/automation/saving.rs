@@ -34,6 +34,7 @@ fn kept(fixture: &Fixture, id: Option<&str>, automation: Automation) -> Automati
         id: String::new(),
         yaml: String::new(),
         changed: false,
+        comments: false,
         automation: None,
         problems: Vec::new(),
     }

@@ -7,6 +7,7 @@
 
 mod asking;
 mod checking;
+mod editing;
 mod files;
 mod limits;
 mod rights;

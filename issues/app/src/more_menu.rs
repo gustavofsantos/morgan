@@ -9,6 +9,7 @@ use morgan_ui::kit::{AnyElement, ClipboardItem, Context, Entity, IntoElement};
 use morgan_ui::layout::danger;
 
 use crate::Workspace;
+use crate::automation_losses::ask_delete_automation;
 use crate::chrome::tool;
 use crate::delete_dialog::ask_delete;
 use crate::whiteboard_dialogs::{ask_delete_whiteboard, rename_whiteboard};
@@ -19,6 +20,9 @@ impl Workspace {
     pub(crate) fn render_more(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.screen == Screen::Whiteboard {
             return self.render_whiteboard_more(cx);
+        }
+        if self.screen == Screen::Automation {
+            return self.render_automation_more(cx);
         }
         let board = self.data.board.as_ref()?.id.clone();
         let address = match self.screen {
@@ -58,6 +62,23 @@ impl Workspace {
                 (Screen::Board, _) => menu.item(archived_issues(&view)),
                 _ => menu,
             }
+        });
+        Some(menu.into_any_element())
+    }
+
+    fn render_automation_more(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        self.data.automations.open.as_ref()?;
+        let view = cx.entity();
+        let button = tool("more", "More").icon(icon("ellipsis"));
+        let menu = button.dropdown_menu(move |menu, _, _| {
+            let view = view.clone();
+            menu.item(
+                PopupMenuItem::element(|_, cx| danger("Delete automation…", cx)).on_click(
+                    move |_, window, cx| {
+                        view.update(cx, |this, cx| ask_delete_automation(this, window, cx));
+                    },
+                ),
+            )
         });
         Some(menu.into_any_element())
     }

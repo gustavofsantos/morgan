@@ -66,6 +66,13 @@ pub(crate) fn save(dir: &Path, id: &str, yaml: &str) -> io::Result<()> {
     fs::rename(new, folder.join(format!("{id}.yaml")))
 }
 
+pub(crate) fn remove(dir: &Path, id: &str) -> io::Result<()> {
+    if !is_id(id) {
+        return Err(io::ErrorKind::NotFound.into());
+    }
+    fs::remove_file(dir.join(FOLDER).join(format!("{id}.yaml")))
+}
+
 /// # Errors
 /// When the text is longer than a kept automation may be.
 pub(crate) fn fits(yaml: &str) -> io::Result<()> {

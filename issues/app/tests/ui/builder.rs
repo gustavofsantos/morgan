@@ -116,3 +116,116 @@ fn what_starts_it_is_chosen_and_an_agent_is_limited(cx: &mut TestAppContext) {
     app.wait();
     app.close();
 }
+
+fn comment(text: &str) -> Step {
+    Step::Comment(text.to_owned())
+}
+
+/// The window on the automation "crew", with these steps.
+fn opened<'a>(memory: &Arc<Memory>, cx: &'a mut TestAppContext, steps: Vec<Step>) -> App<'a> {
+    memory.2.lock().unwrap().report = Some(crew(Trigger::Manual, steps));
+    let mut app = App::open(memory, cx);
+    app.click("automations-row");
+    app.click("automation-crew");
+    app
+}
+
+/// The file changed by someone else while the window was open.
+fn written_outside(memory: &Arc<Memory>, app: &mut App<'_>, steps: Vec<Step>) {
+    memory.2.lock().unwrap().report = Some(crew(Trigger::Manual, steps));
+    app.wait();
+}
+
+fn add_comment(app: &mut App<'_>, text: &str) {
+    app.click("add-");
+    app.keys("down down down down down down enter");
+    app.click("step-text");
+    app.input(text);
+    app.click("keep-step");
+    app.wait();
+}
+
+#[gpui_kit::test]
+fn a_removal_is_undone_only_while_nothing_changed_since(cx: &mut TestAppContext) {
+    let memory = tracker();
+    let mut app = opened(&memory, cx, vec![comment("one"), comment("two")]);
+    app.click("remove-0");
+    app.wait();
+    assert!(app.shows("undo-remove"));
+    add_comment(&mut app, "three");
+    assert!(!app.shows("undo-remove"));
+    assert_eq!(saved(&memory).steps, [comment("two"), comment("three")]);
+
+    app.click("remove-0");
+    app.wait();
+    written_outside(&memory, &mut app, vec![comment("theirs")]);
+    assert!(!app.shows("undo-remove"));
+    app.close();
+}
+
+#[gpui_kit::test]
+fn a_dialog_does_not_write_over_what_changed_meanwhile(cx: &mut TestAppContext) {
+    let memory = tracker();
+    let mut app = opened(&memory, cx, vec![comment("one")]);
+    app.click("step-0");
+    app.click("step-text");
+    app.input("!");
+    written_outside(&memory, &mut app, vec![comment("first"), comment("one")]);
+    app.click("keep-step");
+    app.wait();
+    assert!(app.shows("keep-step"), "the text is still there to copy");
+    assert_eq!(memory.2.lock().unwrap().asked, Vec::<AutomationOp>::new());
+    // Escape and a click outside keep it too.
+    app.keys("escape");
+    assert!(app.shows("keep-step"));
+    app.close();
+}
+
+#[gpui_kit::test]
+fn a_new_name_goes_on_what_is_there_now(cx: &mut TestAppContext) {
+    let memory = tracker();
+    let mut app = opened(&memory, cx, vec![comment("one")]);
+    app.click("rename-automation");
+    app.input("!");
+    written_outside(&memory, &mut app, vec![comment("theirs")]);
+    app.click("keep-name");
+    app.wait();
+    assert!(saved(&memory).name.contains('!'));
+    assert_eq!(saved(&memory).steps, [comment("theirs")]);
+    app.close();
+}
+
+#[gpui_kit::test]
+fn comments_in_the_file_are_not_lost_without_asking(cx: &mut TestAppContext) {
+    let memory = tracker();
+    let mut app = opened(&memory, cx, vec![comment("one")]);
+    let mut report = crew(Trigger::Manual, vec![comment("one")]);
+    report.comments = true;
+    memory.2.lock().unwrap().report = Some(report);
+    app.wait();
+    app.click("remove-0");
+    app.click("keep-comments");
+    app.wait();
+    assert_eq!(memory.2.lock().unwrap().asked, Vec::<AutomationOp>::new());
+
+    app.click("remove-0");
+    app.wait();
+    app.click("lose-comments");
+    app.wait();
+    assert_eq!(saved(&memory).steps, Vec::<Step>::new());
+    app.close();
+}
+
+#[gpui_kit::test]
+fn an_automation_is_deleted_after_asking(cx: &mut TestAppContext) {
+    let memory = tracker();
+    let mut app = opened(&memory, cx, vec![comment("one")]);
+    app.click("more");
+    app.keys("down enter");
+    app.wait();
+    app.click("delete-automation");
+    app.wait();
+    let asked = memory.2.lock().unwrap().asked.clone();
+    assert!(matches!(asked.as_slice(), [AutomationOp::Remove { id, .. }] if id == "crew"));
+    app.close();
+}

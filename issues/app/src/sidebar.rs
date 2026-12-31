@@ -126,7 +126,7 @@ impl Workspace {
             ),
             (
                 "automations-row",
-                "play",
+                "lightning",
                 "Automations",
                 Screen::Automations,
                 Screen::Automation,

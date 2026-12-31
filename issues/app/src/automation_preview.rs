@@ -2,7 +2,11 @@
 
 use morgan_issues_model::{Card, IssueKey};
 use morgan_ui::kit::component::StyledExt;
-use morgan_ui::kit::{Context, IntoElement, ParentElement, Styled, div, rems};
+use morgan_ui::kit::component::tooltip::Tooltip;
+use morgan_ui::kit::{
+    Context, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled,
+    div, rems,
+};
 use morgan_ui::layout::muted;
 
 use crate::Workspace;
@@ -17,7 +21,9 @@ impl Workspace {
             .collect();
         let keys: Vec<IssueKey> = cards.iter().map(|card| card.key).collect();
         let current = self
-            .plan_issue
+            .data
+            .automations
+            .planned
             .map_or_else(|| "Choose an issue".to_owned(), |key| key.to_string());
         let view = cx.entity();
         let issue = picker("preview-issue", current, names, move |place, window, cx| {
@@ -32,28 +38,39 @@ impl Workspace {
         // What keeps it from running is said at the top of the page.
         let lines = lines.filter(|line| !line.starts_with("Not ready: "));
         let steps: Vec<_> = lines
-            .map(|line| {
+            .enumerate()
+            .map(|(place, line)| {
                 let text = line.trim_start();
                 let depth = (line.len() - text.len()) / 2;
                 let indent = u16::try_from(depth).map_or(0., f32::from) * 1.5;
-                div().pl(rems(indent)).child(text.to_owned())
+                div()
+                    .h_flex()
+                    .items_start()
+                    .gap_2()
+                    .pl(rems(indent))
+                    .child(
+                        div()
+                            .w_5()
+                            .flex_none()
+                            .child(muted((place + 1).to_string(), cx)),
+                    )
+                    .child(div().flex_1().min_w_0().child(text.to_owned()))
             })
             .collect();
-        let quiet = self
-            .plan_issue
-            .is_some()
-            .then(|| muted("Nothing is changed and no agent is called", cx));
         let heading = div()
             .h_flex()
             .items_center()
             .justify_between()
-            .child(div().font_semibold().child("What would happen"))
+            .child(
+                div()
+                    .id("preview-title")
+                    .font_semibold()
+                    .child("What would happen")
+                    .tooltip(|window, cx| {
+                        Tooltip::new("Nothing is changed and no agent is called").build(window, cx)
+                    }),
+            )
             .child(issue);
-        div()
-            .v_flex()
-            .gap_2()
-            .child(heading)
-            .children(quiet)
-            .children(steps)
+        div().v_flex().gap_2().child(heading).children(steps)
     }
 }

@@ -5,6 +5,7 @@ use morgan_ui::kit::component::input::InputState;
 use morgan_ui::kit::{AppContext, Context, Entity, IntoElement, Render, WeakEntity, Window};
 
 use crate::Workspace;
+use crate::automation_losses::ask_to_lose_comments;
 use crate::dialog_footer::name_form;
 use crate::dialogs::{create_button, open_form, submit};
 
@@ -23,6 +24,10 @@ impl Workspace {
         let Some(report) = &mut self.data.automations.open else {
             return;
         };
+        if report.comments {
+            ask_to_lose_comments(automation, window, cx);
+            return;
+        }
         // Shown at once, so that the next change starts from this one.
         report.automation = Some(automation.clone());
         let id = Some(report.id.clone());
@@ -62,17 +67,18 @@ impl Workspace {
 struct NameForm {
     workspace: WeakEntity<Workspace>,
     name: Entity<InputState>,
-    /// The one being renamed.
-    renaming: Option<Automation>,
+    /// Whether the open one is renamed, rather than a new one made.
+    renaming: bool,
 }
 
+/// Renames the open automation when `current` is its name, else makes a new one.
 pub(crate) fn name_automation(
-    renaming: Option<Automation>,
+    current: Option<String>,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) {
     let owner = cx.weak_entity();
-    let current = renaming.as_ref().map(|one| one.name.clone());
+    let renaming = current.is_some();
     let name = cx.new(|cx| {
         let input = InputState::new(window, cx).placeholder("Automation name");
         input.default_value(current.unwrap_or_default())
@@ -87,15 +93,18 @@ pub(crate) fn name_automation(
 
 impl NameForm {
     fn keep(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let renaming = self.renaming.clone();
+        let renaming = self.renaming;
         let Some(name) = submit(&self.name, window, cx) else {
             return;
         };
         // A form can outlive the window's content only while it closes.
         drop(self.workspace.update(cx, |workspace, cx| {
-            if let Some(mut automation) = renaming {
-                automation.name = name;
-                workspace.change_automation(automation, window, cx);
+            if renaming {
+                // Applied to the automation as it is now, not as the dialog found it.
+                if let Some(mut automation) = workspace.open_built() {
+                    automation.name = name;
+                    workspace.change_automation(automation, window, cx);
+                }
             } else {
                 let automation = Automation {
                     name,
@@ -111,7 +120,7 @@ impl NameForm {
 
 impl Render for NameForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let label = if self.renaming.is_some() {
+        let label = if self.renaming {
             "Rename"
         } else {
             "Create automation"
