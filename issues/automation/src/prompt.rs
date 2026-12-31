@@ -11,8 +11,10 @@ pub(crate) fn fill(text: &str, answers: &BTreeMap<String, String>) -> String {
     // One pass, so that an answer that holds a `{Name}` is left as it is.
     while let Some((before, after)) = rest.split_once('{') {
         filled.push_str(before);
+        let shell = before.ends_with('$');
         let quoted = after
             .split_once('}')
+            .filter(|_| !shell)
             .and_then(|(name, after)| Some((answers.get(name)?, after)));
         if let Some((answer, after)) = quoted {
             filled.push_str(answer);

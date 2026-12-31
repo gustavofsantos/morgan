@@ -30,6 +30,16 @@ fn create(memory: &Memory) {
     }));
 }
 
+/// In the window that has the keyboard, typing on a new note of the whiteboard.
+fn typing_a_note(app: &mut App<'_>) {
+    app.activate();
+    app.click("whiteboards-row");
+    app.click("whiteboard-plan");
+    app.click("wb-tool-note");
+    app.click("wb-canvas");
+    app.input("Why now?");
+}
+
 #[gpui_kit::test]
 fn a_whiteboard_is_created_from_the_list_and_opens(cx: &mut TestAppContext) {
     let memory = tracker();
@@ -129,12 +139,7 @@ fn a_dialog_opened_while_typing_keeps_the_keyboard(cx: &mut TestAppContext) {
     let memory = tracker();
     create(&memory);
     let mut app = App::open(&memory, cx);
-    app.activate();
-    app.click("whiteboards-row");
-    app.click("whiteboard-plan");
-    app.click("wb-tool-note");
-    app.click("wb-canvas");
-    app.input("Why now?");
+    typing_a_note(&mut app);
     app.click("new-issue");
     app.input("Ask about it");
     app.click("create-issue");
@@ -146,6 +151,24 @@ fn a_dialog_opened_while_typing_keeps_the_keyboard(cx: &mut TestAppContext) {
             .flat_map(|column| column.cards)
             .any(|card| card.title == "Ask about it")
     );
+}
+
+#[gpui_kit::test]
+fn a_dialog_closed_without_a_choice_leaves_the_shortcuts_working(cx: &mut TestAppContext) {
+    let memory = tracker();
+    create(&memory);
+    let mut app = App::open(&memory, cx);
+    typing_a_note(&mut app);
+    app.click("new-issue");
+    app.keys("escape");
+    app.wait();
+    app.keys(if cfg!(target_os = "macos") {
+        "cmd-n"
+    } else {
+        "ctrl-n"
+    });
+    app.wait();
+    assert!(app.shows("create-issue"));
 }
 
 #[gpui_kit::test]

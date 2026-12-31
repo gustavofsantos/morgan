@@ -119,7 +119,7 @@ fn an_automation_is_checked_listed_and_shown() {
     assert!(mi.ok(&["automation", "show", "finish"]).contains("Done."));
 
     fs::write(&file, yaml.replace("done }", "nowhere }")).unwrap();
-    let wrong = mi.ok(&["automation", "check", path]);
+    let wrong = mi.refused(&["automation", "check", path]);
     assert!(wrong.contains("has no column `nowhere`"), "{wrong}");
     assert!(mi.ok(&["automation", "list"]).contains("1 problem"));
 

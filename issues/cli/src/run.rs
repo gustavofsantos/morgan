@@ -5,6 +5,7 @@ use morgan_issues_client::{Client, data_dir};
 use morgan_issues_model::{Command, Reply};
 
 use crate::args::{Area, Cli, DaemonCommand, IssueCommand};
+use crate::automation_args::AutomationCommand;
 use crate::render::render;
 use crate::request::command;
 use crate::wait::{Waiting, wait};
@@ -63,6 +64,7 @@ fn answer(cli: Cli) -> Result<Answer, String> {
             cli.json,
         );
     }
+    let checking = matches!(cli.area, Area::Automation(AutomationCommand::Check { .. }));
     let command = command(cli.area)?;
     // Stopping must not start a daemon just to stop it.
     if command == Command::Stop && !morgan_ipc::socket_path(&dir).exists() {
@@ -71,7 +73,9 @@ fn answer(cli: Cli) -> Result<Answer, String> {
     let program = std::env::current_exe().map_err(|error| error.to_string())?;
     let mut client = Client::connect(&dir, &program).map_err(|error| error.to_string())?;
     let reply = client.send(command).map_err(|error| error.to_string())?;
-    let status = u8::from(matches!(reply, Reply::Failed(_)));
+    // A check that finds something fails, so that a script can tell.
+    let found = matches!(&reply, Reply::Automation(report) if !report.problems.is_empty());
+    let status = u8::from(matches!(reply, Reply::Failed(_)) || checking && found);
     let text = if cli.json {
         serde_json::to_string_pretty(&reply).map_err(|error| error.to_string())?
     } else {

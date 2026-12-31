@@ -6,9 +6,10 @@ use morgan_issues_model::{
 };
 
 use crate::args::{
-    Area, AutomationCommand, BoardCommand, DaemonCommand, IssueCommand, ProjectCommand,
-    RelationCommand, Right, Tie, TokenCommand,
+    Area, BoardCommand, DaemonCommand, IssueCommand, ProjectCommand, RelationCommand, Right, Tie,
+    TokenCommand,
 };
+use crate::automation_args::AutomationCommand;
 use crate::workspace_args::WorkspaceCommand;
 
 /// The command to send, or what to tell someone whose arguments are not enough.

@@ -2,7 +2,7 @@
 
 use morgan_issues_model::{Access, AgentKind, AgentStep, Automation, BoardView, Step, Trigger};
 
-use crate::references::quoted;
+use crate::references::{is_name, quoted};
 
 /// More than this is a program, not an automation.
 const STEPS_MAX: usize = 50;
@@ -13,6 +13,8 @@ struct Checking<'a> {
     trigger: &'a Trigger,
     /// The agent steps met so far: only their answers can be quoted.
     agents: Vec<String>,
+    /// Every agent step's name, wherever it is: two cannot share one.
+    names: Vec<String>,
     steps: usize,
     found: Vec<String>,
 }
@@ -24,6 +26,7 @@ pub fn problems(automation: &Automation, boards: &[BoardView]) -> Vec<String> {
         boards,
         trigger: &automation.when,
         agents: Vec::new(),
+        names: Vec::new(),
         steps: 0,
         found: Vec::new(),
     };
@@ -160,10 +163,16 @@ impl Checking<'_> {
                 "{place}: Cursor cannot change code without running commands; use run_commands"
             ));
         }
-        if self.agents.contains(&agent.name) {
+        if !agent.name.trim().is_empty() && !is_name(&agent.name) {
+            self.say(format!(
+                "{place}: a name takes only letters, digits, spaces, - and _"
+            ));
+        }
+        if self.names.contains(&agent.name) {
             let name = &agent.name;
             self.say(format!("{place}: two agent steps are named `{name}`"));
         }
+        self.names.push(agent.name.clone());
         self.agents.push(agent.name.clone());
     }
 

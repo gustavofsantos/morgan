@@ -100,7 +100,11 @@ impl WhiteboardPage {
 
     fn place(&mut self, kind: ItemKind, at: At, window: &mut Window, cx: &mut Context<Self>) {
         self.chosen = None;
-        self.start_editing(Target::New(kind, whole(at.0), whole(at.1)), window, cx);
+        self.start_editing(
+            Target::New(kind, whole(at.0), whole(at.1), None),
+            window,
+            cx,
+        );
     }
 
     pub(crate) fn item_down(

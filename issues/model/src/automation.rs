@@ -17,7 +17,7 @@ pub struct Automation {
 
 /// What starts it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Trigger {
     /// Only when asked to run, on an issue.
     Manual,

@@ -15,6 +15,8 @@ fn the_files_of_the_folder_are_listed_broken_ones_too() {
     fs::write(folder.join("review.yaml"), REVIEW).unwrap();
     fs::write(folder.join("broken.yaml"), "name: [").unwrap();
     fs::write(folder.join("notes.txt"), "not one").unwrap();
+    fs::write(folder.join("Review crew.yaml"), REVIEW).unwrap();
+    fs::write(folder.join("old.yml"), REVIEW).unwrap();
     fs::write(folder.join("huge.yaml"), "#".repeat(70_000)).unwrap();
     let Reply::Automations(all) = ask(AutomationOp::List) else {
         panic!("no list")
@@ -26,8 +28,10 @@ fn the_files_of_the_folder_are_listed_broken_ones_too() {
     assert_eq!(
         listed,
         [
+            ("Review crew.yaml", "Review crew.yaml", 1),
             ("broken", "broken", 1),
             ("huge", "huge", 1),
+            ("old.yml", "old.yml", 1),
             ("review", "Review crew", 0),
         ]
     );
@@ -40,6 +44,7 @@ fn the_files_of_the_folder_are_listed_broken_ones_too() {
         ("none", ErrorCode::NotFound),
         ("../review", ErrorCode::NotFound),
         ("huge", ErrorCode::Internal),
+        ("old.yml", ErrorCode::Internal),
     ] {
         let Reply::Failed(failure) = ask(AutomationOp::Show(id.into())) else {
             panic!("shown: {id}")
@@ -57,4 +62,6 @@ fn a_text_is_checked_without_being_kept() {
     };
     assert!(report.automation.is_none());
     assert_eq!(report.problems.len(), 1);
+    // As long as it could not be kept, it is not ready.
+    assert!(matches!(check(&"#".repeat(70_000)), Reply::Failed(_)));
 }

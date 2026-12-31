@@ -2,7 +2,7 @@
 //! elsewhere, on Escape and on leaving the page.
 
 use morgan_issues_model::{
-    ITEM_TEXT_MAX, ItemDraft, ItemKind, ItemPatch, Whiteboard, WhiteboardWrite,
+    ITEM_TEXT_MAX, ItemColor, ItemDraft, ItemKind, ItemPatch, Whiteboard, WhiteboardWrite,
 };
 use morgan_ui::kit::component::WindowExt;
 use morgan_ui::kit::component::input::{InputEvent, TextareaState};
@@ -15,7 +15,7 @@ use crate::whiteboard_page::{Chosen, WhiteboardPage};
 #[derive(Clone, PartialEq)]
 pub(crate) enum Target {
     /// Not made yet: a note or a text is only what it says.
-    New(ItemKind, i32, i32),
+    New(ItemKind, i32, i32, Option<ItemColor>),
     Item(String),
 }
 
@@ -69,14 +69,14 @@ impl WhiteboardPage {
         cx.notify();
         let whiteboard = self.board.id.clone();
         match editing.target {
-            Target::New(kind, x, y) => {
+            Target::New(kind, x, y, color) => {
                 if text.is_empty() && kind != ItemKind::Box {
                     return;
                 }
                 let item = ItemDraft {
                     kind,
                     text,
-                    color: None,
+                    color,
                     at: Some((x, y)),
                 };
                 Self::send(WhiteboardWrite::AddItem { whiteboard, item }, cx);
@@ -119,7 +119,7 @@ impl WhiteboardPage {
         let was = self.board.items.iter().find(|item| item.id == *id);
         match was {
             Some(was) if editing.input.read(cx).value().trim() != was.text => {
-                editing.target = Target::New(was.kind, was.x, was.y);
+                editing.target = Target::New(was.kind, was.x, was.y, Some(was.color));
             }
             _ => self.editing = None,
         }
@@ -127,7 +127,7 @@ impl WhiteboardPage {
 
     /// The item being typed on, or the one about to be made.
     pub(crate) fn draft_area(&self) -> Option<(ItemKind, Area)> {
-        let Target::New(kind, x, y) = self.editing.as_ref()?.target else {
+        let Target::New(kind, x, y, _) = self.editing.as_ref()?.target else {
             return None;
         };
         let (width, height) = kind.size();

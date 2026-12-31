@@ -1,4 +1,4 @@
-//! What each page asks of the window.
+//! What each page asks of the window, and the focus it keeps.
 
 use morgan_issues_model::{WorkspaceOp, Write};
 use morgan_ui::kit::{Context, Entity, Subscription, Window};
@@ -12,7 +12,7 @@ use crate::whiteboard_page::WhiteboardPage;
 use crate::workspace::Screen;
 
 /// How many subscriptions the pages take.
-pub(crate) const PAGE_REQUESTS: usize = 9;
+pub(crate) const PAGE_REQUESTS: usize = 10;
 
 /// The pages that ask for something.
 pub(crate) struct Pages<'a> {
@@ -29,6 +29,9 @@ pub(crate) fn subscriptions(
     cx: &mut Context<Workspace>,
 ) -> [Subscription; PAGE_REQUESTS] {
     [
+        // A dialog gives the focus back to where it was, which may be gone: the window takes it, or
+        // no shortcut would work.
+        cx.on_focus_lost(window, |this, window, cx| this.focus.focus(window, cx)),
         cx.subscribe_in(
             pages.preferences,
             window,

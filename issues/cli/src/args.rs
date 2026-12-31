@@ -3,6 +3,7 @@
 use clap::{Args, Parser, Subcommand};
 use morgan_issues_model::{CommentId, IssueKey, Priority, Target};
 
+use crate::automation_args::{AUTOMATION_FILE, AutomationCommand};
 use crate::timeout::Timeout;
 use crate::whiteboard_args::WhiteboardCommand;
 use crate::workspace_args::WorkspaceCommand;
@@ -43,7 +44,7 @@ pub enum Area {
     #[command(subcommand)]
     Whiteboard(WhiteboardCommand),
     /// What runs by itself, or when asked: YAML files in the data folder.
-    #[command(subcommand)]
+    #[command(subcommand, after_long_help = AUTOMATION_FILE)]
     Automation(AutomationCommand),
     /// The right to write.
     #[command(subcommand)]
@@ -51,25 +52,6 @@ pub enum Area {
     /// The process that keeps the data. It starts by itself.
     #[command(subcommand)]
     Daemon(DaemonCommand),
-}
-
-#[derive(Debug, Subcommand)]
-pub enum AutomationCommand {
-    /// Every automation: what starts it, and whether it is ready.
-    List,
-    /// Its file, and what keeps it from running.
-    Show { id: String },
-    /// Say what is wrong with a file, kept among the others or not.
-    Check { file: std::path::PathBuf },
-    /// What running it would do. Nothing is changed and no agent is called.
-    Plan {
-        id: String,
-        /// The issue it would act on.
-        #[arg(long)]
-        issue: Option<IssueKey>,
-    },
-    /// The runs, newest first, with what each step answered. Only the owner starts one.
-    Runs { id: Option<String> },
 }
 
 #[derive(Debug, Args)]

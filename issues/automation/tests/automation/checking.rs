@@ -176,3 +176,50 @@ fn a_column_closed_to_agents_is_closed_to_runs() {
         );
     }
 }
+
+#[test]
+fn a_misspelled_key_of_a_trigger_is_refused() {
+    for when in [
+        "{ schedule: { day: [fri], at: \"16:00\" } }",
+        "{ column: { board: delivery, column: review, extra: done } }",
+    ] {
+        let yaml = format!("name: x\nwhen: {when}\nsteps:\n  - run: ls\n");
+        assert!(parse(&yaml).is_err(), "{when}");
+    }
+}
+
+#[test]
+fn braces_that_name_nothing_quote_nothing() {
+    let yaml = r#"
+name: x
+when: manual
+steps:
+  - agent: { name: Code review-1, prompt: 'Answer as {"a": 1}' }
+  - comment: "awk '{print $1}' and ${HOME} and {Code review-1}"
+  - run: "echo ${HOME} | awk '{print $1}'"
+"#;
+    assert_eq!(found(yaml), Vec::<String>::new());
+}
+
+#[test]
+fn two_agent_steps_never_share_a_name() {
+    let yaml = r#"
+name: x
+when: manual
+steps:
+  - parallel:
+      - agent: { name: A, prompt: one }
+      - agent: { name: A, prompt: two }
+  - ask: { question: Sure?, yes: [ { agent: { name: B, prompt: one } } ] }
+  - agent: { name: B, prompt: two }
+  - agent: { name: "C (old)", prompt: two }
+"#;
+    assert_eq!(
+        found(yaml),
+        [
+            "steps 1.2: two agent steps are named `A`",
+            "steps 3: two agent steps are named `B`",
+            "steps 4: a name takes only letters, digits, spaces, - and _",
+        ]
+    );
+}

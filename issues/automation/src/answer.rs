@@ -22,7 +22,9 @@ impl Runner {
             AutomationOp::Show(id) => {
                 folder::read(dir, id).map(|yaml| shown(report(id, yaml, &boards())))
             }
-            AutomationOp::Check(yaml) => Ok(shown(report("", yaml.clone(), &boards()))),
+            AutomationOp::Check(yaml) => {
+                folder::fits(yaml).map(|()| shown(report("", yaml.clone(), &boards())))
+            }
             AutomationOp::Plan { id, issue } => {
                 folder::read(dir, id).map(|yaml| planned(&report(id, yaml, &boards()), *issue))
             }
