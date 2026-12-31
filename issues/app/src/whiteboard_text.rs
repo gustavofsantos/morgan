@@ -19,6 +19,15 @@ pub(crate) enum Target {
     Item(String),
 }
 
+/// Text sent to be kept, until it is known to be.
+pub(crate) struct Sent {
+    write: WhiteboardWrite,
+    target: Target,
+    typed: String,
+    /// What the item said before.
+    was: Option<String>,
+}
+
 pub(crate) struct Editing {
     pub(crate) target: Target,
     pub(crate) input: Entity<TextareaState>,
@@ -40,6 +49,10 @@ impl WhiteboardPage {
                 item.map_or_else(String::new, |item| item.text.clone())
             }
         };
+        self.edit(target, text, window, cx);
+    }
+
+    fn edit(&mut self, target: Target, text: String, window: &mut Window, cx: &mut Context<Self>) {
         let input = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(1, 12)
@@ -62,9 +75,48 @@ impl WhiteboardPage {
     /// Keeps what was typed, if anything changed. The focus stays where it went: a dialog or a
     /// menu may have taken it.
     pub(crate) fn finish_editing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(editing) = &self.editing else {
+            return;
+        };
+        let target = editing.target.clone();
+        let typed = editing.input.read(cx).value().to_string();
+        let was = match &target {
+            Target::Item(id) => self.board.items.iter().find(|item| item.id == *id),
+            Target::New(..) => None,
+        };
+        let was = was.map(|item| item.text.clone());
         if let Some(write) = self.take_typed(window, cx) {
+            self.sent = Some(Sent {
+                write: write.clone(),
+                target,
+                typed,
+                was,
+            });
             Self::send(write, cx);
         }
+    }
+
+    /// A text that could not be kept goes back to where it was typed.
+    pub(crate) fn refused(
+        &mut self,
+        write: &WhiteboardWrite,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(sent) = self.sent.take_if(|sent| sent.write == *write) else {
+            return;
+        };
+        // Something else is being typed by now.
+        if self.editing.is_some() {
+            return;
+        }
+        if let Target::Item(id) = &sent.target
+            && let Some(item) = self.board.items.iter_mut().find(|item| item.id == *id)
+            && let Some(was) = sent.was
+        {
+            item.text = was;
+        }
+        self.edit(sent.target, sent.typed, window, cx);
     }
 
     /// Ends the typing and gives the write that keeps it, if anything changed.

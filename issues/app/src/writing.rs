@@ -27,21 +27,53 @@ impl Workspace {
         cx: &mut Context<Self>,
         then: impl FnOnce(&mut Self, Reply, &mut Window, &mut Context<Self>) + 'static,
     ) {
+        self.send_either(command, window, cx, |this, reply, window, cx| {
+            if let Some(reply) = reply {
+                then(this, reply, window, cx);
+            }
+        });
+    }
+
+    /// A change asked for on a whiteboard: its page is told when it is refused.
+    pub(crate) fn write_whiteboard(
+        &mut self,
+        write: Write,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let command = Command::Write(Auth::Owner, write.clone());
+        self.send_either(command, window, cx, move |this, reply, window, cx| {
+            if reply.is_none()
+                && let Write::Whiteboard(write) = &write
+            {
+                let page = this.whiteboard_page.clone();
+                page.update(cx, |page, cx| page.refused(write, window, cx));
+            }
+        });
+    }
+
+    /// Sends, says why when refused, reads again, and hands `then` the reply, or nothing.
+    fn send_either(
+        &mut self,
+        command: Command,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        then: impl FnOnce(&mut Self, Option<Reply>, &mut Window, &mut Context<Self>) + 'static,
+    ) {
         let backend = Arc::clone(&self.backend);
         cx.spawn_in(window, async move |this, cx| {
             let reply = cx
                 .background_spawn(async move { backend.send(command) })
                 .await;
             drop(this.update_in(cx, |this, window, cx| {
-                match reply {
-                    Ok(Reply::Failed(failure)) => {
-                        window.push_notification(Notification::error(failure.message), cx);
-                    }
-                    Ok(reply) => then(this, reply, window, cx),
-                    Err(message) => {
-                        window.push_notification(Notification::error(message), cx);
-                    }
-                }
+                let kept = match reply {
+                    Ok(Reply::Failed(failure)) => Err(failure.message),
+                    other => other,
+                };
+                let reply = kept
+                    .map_err(|why| window.push_notification(Notification::error(why), cx))
+                    .ok();
+                then(this, reply, window, cx);
                 this.refresh(window, cx);
             }));
         })

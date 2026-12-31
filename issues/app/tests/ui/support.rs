@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -15,7 +16,13 @@ use morgan_issues_workspace::Workspaces;
 use crate::canned::Automations;
 
 /// The daemon's place, taken by the rules in this process.
-pub(crate) struct Memory(Mutex<Core>, Mutex<Option<String>>, pub Mutex<Automations>);
+pub(crate) struct Memory(
+    Mutex<Core>,
+    Mutex<Option<String>>,
+    pub Mutex<Automations>,
+    /// Set, no write gets through.
+    pub AtomicBool,
+);
 
 impl Backend for Memory {
     fn recall(&self) -> Option<String> {
@@ -28,6 +35,9 @@ impl Backend for Memory {
     }
 
     fn send(&self, command: Command) -> Result<Reply, String> {
+        if self.3.load(Ordering::Relaxed) && matches!(command, Command::Write(..)) {
+            return Err("The daemon is gone".to_owned());
+        }
         // The daemon answers about automations: here a script stands in for it.
         if let Command::Automation(op) = &command {
             return Ok(self.2.lock().unwrap().answer(op));
@@ -81,7 +91,12 @@ impl Memory {
 pub(crate) fn tracker() -> Arc<Memory> {
     let store = SqliteStore::in_memory().unwrap();
     let core = Core::new(Box::new(store), || 1_000);
-    let memory = Arc::new(Memory(Mutex::new(core), Mutex::new(None), Mutex::default()));
+    let memory = Arc::new(Memory(
+        Mutex::new(core),
+        Mutex::new(None),
+        Mutex::default(),
+        AtomicBool::new(false),
+    ));
     memory.owner(Write::CreateBoard {
         name: "Tasks".to_owned(),
         patch: BoardPatch::default(),

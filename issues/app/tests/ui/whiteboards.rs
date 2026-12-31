@@ -1,5 +1,7 @@
 //! Whiteboards: making one, writing on it, moving, joining, colouring and deleting.
 
+use std::sync::atomic::Ordering;
+
 use gpui_kit::TestAppContext;
 use morgan_issues_model::{ItemColor, Read, Reply, Whiteboard, WhiteboardWrite, Write};
 
@@ -233,5 +235,22 @@ fn a_text_that_cannot_be_kept_holds_the_window_open_once(cx: &mut TestAppContext
     )));
     assert!(!app.cx.simulate_close());
     assert!(app.cx.simulate_close());
+    app.close();
+}
+
+#[gpui_kit::test]
+fn a_text_refused_after_the_warning_stays_in_its_editor(cx: &mut TestAppContext) {
+    let memory = tracker();
+    create(&memory);
+    let mut app = App::open(&memory, cx);
+    typing_a_note(&mut app);
+    memory.3.store(true, Ordering::Relaxed);
+    assert!(!app.cx.simulate_close());
+    app.keys("escape");
+    app.wait();
+    memory.3.store(false, Ordering::Relaxed);
+    app.keys("escape");
+    app.wait();
+    assert_eq!(shown(&memory).items[0].text, "Why now?");
     app.close();
 }

@@ -17,7 +17,7 @@ impl Session<'_> {
         let key = self.on_issue()?;
         // Steps started together take turns: a run waits on one question at a time.
         let _turn = self.asking.lock().unwrap_or_else(PoisonError::into_inner);
-        let text = cut(&self.filled(question), BODY_MAX);
+        let text = cut(self.filled(question).trim(), BODY_MAX);
         let tracker = &self.means.tracker;
         self.write(|| tracker.comment(&self.name, key, &text, &[]))?;
         let number = self.desk.open();

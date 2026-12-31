@@ -79,7 +79,7 @@ pub(crate) fn subscriptions(
             pages.whiteboard,
             window,
             |this, _, write: &Write, window, cx| {
-                this.write(write.clone(), window, cx);
+                this.write_whiteboard(write.clone(), window, cx);
             },
         ),
     ]

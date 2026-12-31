@@ -79,3 +79,13 @@ fn an_answer_reaches_only_the_run_and_question_it_names() {
     fixture.until(&id, RunState::Done);
     assert_eq!(fixture.tracker.done().len(), 3);
 }
+
+#[test]
+fn a_question_is_asked_without_the_spaces_around_it() {
+    let block = "name: Block\nwhen: manual\nsteps:\n  - ask:\n      question: |\n        Ship it?\n      yes:\n        - comment: goes\n";
+    let fixture = Fixture::new();
+    fixture.keep("block", block);
+    let id = fixture.start("block", Some(ISSUE));
+    let question = fixture.until(&id, RunState::Waiting).question.unwrap();
+    assert_eq!(question.text, "Ship it?");
+}

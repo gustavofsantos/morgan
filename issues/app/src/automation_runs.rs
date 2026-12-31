@@ -183,7 +183,7 @@ fn render_outputs(run: &AutomationRun, cx: &mut Context<Workspace>) -> impl Into
             });
             // The step's words are the question's too, as a rule: they are said once.
             let asked = run.question.as_ref();
-            let said = asked.is_some_and(|asked| step.label.ends_with(&asked.text));
+            let said = asked.is_some_and(|asked| step.label.trim_end().ends_with(&asked.text));
             let answer = if said { run_answers } else { run_question };
             let question = (step.state == RunState::Waiting)
                 .then(|| answer(run, cx, Workspace::automate))
