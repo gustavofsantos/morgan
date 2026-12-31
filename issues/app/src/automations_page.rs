@@ -1,12 +1,14 @@
 //! The list of automations: what each is called, what starts it and what is wrong with it.
 
 use morgan_issues_model::AutomationSummary;
+use morgan_ui::button::primary;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
 use morgan_ui::kit::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, div};
 use morgan_ui::layout::{danger, muted, page};
 
 use crate::Workspace;
+use crate::automation_saving::name_automation;
 use crate::automation_words::starts;
 
 impl Workspace {
@@ -19,13 +21,16 @@ impl Workspace {
             .iter()
             .map(|one| self.automation_row(one, cx))
             .collect();
-        // There is no builder yet: a file is how one comes to be.
-        let empty = rows.is_empty().then(|| {
-            muted(
-                "No automations yet. `mi automation --help` shows how to write one.",
-                cx,
-            )
-        });
+        let empty = rows.is_empty().then(|| muted("No automations yet", cx));
+        let new = primary("new-automation")
+            .label("New automation")
+            .on_click(cx.listener(|_, _, window, cx| name_automation(None, window, cx)));
+        let heading = div()
+            .h_flex()
+            .items_center()
+            .justify_between()
+            .child(heading)
+            .child(new);
         let list = div().v_flex().gap_1().children(rows).children(empty);
         page("automations", div().child(heading).child(list))
     }
@@ -37,7 +42,12 @@ impl Workspace {
     ) -> impl IntoElement + use<> {
         let id = one.id.clone();
         let when = one.when.as_ref();
-        let when = when.map(|when| muted(starts(when, &self.data.boards), cx));
+        let when = when.map(|when| {
+            muted(
+                starts(when, &self.data.boards, &self.data.automations.boards),
+                cx,
+            )
+        });
         let wrong = if one.problems > 0 {
             Some(danger("Not ready", cx))
         } else {

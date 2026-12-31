@@ -152,6 +152,8 @@ impl Workspace {
         if self.selected_automation != place.automation {
             self.selected_automation = place.automation;
             self.open_run = None;
+            self.plan_issue = None;
+            self.removed_step = None;
             self.data.automations.open = None;
         }
         // What was read of another whiteboard is not this one.

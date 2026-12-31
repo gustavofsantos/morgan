@@ -55,6 +55,13 @@ impl Runner {
             } => Ok(self
                 .reply(auth, run, *question, *yes)
                 .map_or_else(Reply::Failed, |()| Reply::Done("Answered.".to_owned()))),
+            AutomationOp::Save {
+                auth,
+                id,
+                automation,
+            } => Ok(self
+                .save(auth, id.as_deref(), automation)
+                .map_or_else(Reply::Failed, |id| self.answer(&AutomationOp::Show(id)))),
             AutomationOp::Stop { auth, run } => Ok(self
                 .stop(auth, run)
                 .map_or_else(Reply::Failed, |()| Reply::Done("Stopping.".to_owned()))),
@@ -103,6 +110,7 @@ fn missing(op: &AutomationOp) -> String {
         | AutomationOp::Run { .. }
         | AutomationOp::Enable { .. }
         | AutomationOp::Answer { .. }
+        | AutomationOp::Save { .. }
         | AutomationOp::Stop { .. }
         | AutomationOp::Runs(_) => "",
     };

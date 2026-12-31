@@ -29,6 +29,14 @@ impl Automations {
                 "  Move the issue to done".to_owned(),
             ]),
             AutomationOp::Runs(_) => Reply::Runs(self.runs.clone()),
+            AutomationOp::Save { id, automation, .. } => {
+                self.asked.push(op.clone());
+                let mut report = crew(Trigger::Manual, Vec::new());
+                report.id = id.clone().unwrap_or_else(|| "new".to_owned());
+                report.automation = Some(automation.as_ref().clone());
+                self.report = Some(report.clone());
+                Reply::Automation(Box::new(report))
+            }
             AutomationOp::Run { .. }
             | AutomationOp::Stop { .. }
             | AutomationOp::Answer { .. }

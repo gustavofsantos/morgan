@@ -1,7 +1,7 @@
 //! Turning the open automation on or off. One that can change things on its own is asked about
 //! first.
 
-use morgan_issues_model::{Auth, AutomationOp, AutomationReport, Trigger};
+use morgan_issues_model::{Auth, AutomationOp, AutomationReport, BoardView, Trigger};
 use morgan_ui::button::primary;
 use morgan_ui::kit::component::switch::Switch;
 use morgan_ui::kit::component::{StyledExt, WindowExt};
@@ -15,14 +15,18 @@ use crate::automation_words::changes;
 use crate::dialog_footer::cancel;
 
 /// None for one that only runs when asked: there is nothing to turn on.
-pub(crate) fn switch(report: &AutomationReport, cx: &mut Context<Workspace>) -> Option<AnyElement> {
+pub(crate) fn switch(
+    report: &AutomationReport,
+    boards: &[BoardView],
+    cx: &mut Context<Workspace>,
+) -> Option<AnyElement> {
     let automation = report.automation.as_ref()?;
     if automation.when == Trigger::Manual {
         return None;
     }
     let id = report.id.clone();
     let name = automation.name.clone();
-    let risks: Vec<String> = changes(automation)
+    let risks: Vec<String> = changes(automation, boards)
         .into_iter()
         .filter(|change| change.anything)
         .map(|change| change.text)
@@ -40,7 +44,7 @@ pub(crate) fn switch(report: &AutomationReport, cx: &mut Context<Workspace>) -> 
         }));
     let changed = report
         .changed
-        .then(|| muted("Its file changed: turn it on again", cx));
+        .then(|| muted("It changed: turn it on again", cx));
     let both = div()
         .pt_2()
         .v_flex()

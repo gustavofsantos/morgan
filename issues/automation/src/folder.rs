@@ -54,6 +54,18 @@ pub(crate) fn read(dir: &Path, id: &str) -> io::Result<String> {
     fs::read_to_string(path)
 }
 
+pub(crate) fn save(dir: &Path, id: &str, yaml: &str) -> io::Result<()> {
+    if !is_id(id) {
+        return Err(io::ErrorKind::NotFound.into());
+    }
+    // Whole or not at all: a half file would be read as a broken one.
+    let folder = dir.join(FOLDER);
+    fs::create_dir_all(&folder)?;
+    let new = folder.join(format!("{id}.new"));
+    fs::write(&new, yaml)?;
+    fs::rename(new, folder.join(format!("{id}.yaml")))
+}
+
 /// # Errors
 /// When the text is longer than a kept automation may be.
 pub(crate) fn fits(yaml: &str) -> io::Result<()> {

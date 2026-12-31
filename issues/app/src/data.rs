@@ -1,5 +1,6 @@
 //! What the window last read from the tracker, and how it reads it.
 
+use morgan_issues_model::IssueKey;
 use morgan_issues_model::{
     AutomationOp, AutomationRun, BoardSummary, BoardView, Card, Command, IssueView, ProjectSummary,
     Read, RelationType, Reply, Settings, Whiteboard, WhiteboardSummary, Workspace as Checkout,
@@ -36,6 +37,8 @@ pub(crate) struct Data {
 pub(crate) struct Open {
     pub whiteboard: Option<String>,
     pub automation: Option<String>,
+    /// The issue the open automation's preview is about.
+    pub plan_issue: Option<IssueKey>,
 }
 
 /// Everything the screen shows, read in one go. A board that is gone gives way to the first one.
@@ -111,7 +114,7 @@ pub(crate) fn fetch(
         settings = Some(stored);
     }
     let (whiteboards, whiteboard) = whiteboards(backend, screen, open.whiteboard)?;
-    let automations = automations(backend, screen, open.automation)?;
+    let automations = automations(backend, screen, open.automation, open.plan_issue, &boards)?;
     Ok(Data {
         boards,
         board,

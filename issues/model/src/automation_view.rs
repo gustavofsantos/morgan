@@ -41,6 +41,13 @@ pub enum AutomationOp {
         question: u32,
         yes: bool,
     },
+    /// Writes what was built in the window. Without an id a new file is made, named after it.
+    /// Only the owner may.
+    Save {
+        auth: Auth,
+        id: Option<String>,
+        automation: Box<Automation>,
+    },
     /// The runs, newest first: of one automation, or of all.
     Runs(Option<String>),
 }

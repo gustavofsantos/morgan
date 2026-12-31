@@ -8,6 +8,7 @@
 mod archive;
 mod automations;
 mod boards;
+mod builder;
 mod canned;
 mod code;
 mod fields;

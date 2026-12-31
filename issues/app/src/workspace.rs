@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
-use morgan_issues_model::IssueKey;
+use morgan_issues_model::{Automation, IssueKey};
 use morgan_ui::frame::Frame;
 use morgan_ui::kit::{App, AppContext, Context, Entity, FocusHandle, Subscription, Task, Window};
 use serde::{Deserialize, Serialize};
@@ -81,6 +81,10 @@ pub struct Workspace {
     pub(crate) selected_automation: Option<String>,
     /// The run shown open, once the owner chooses one; empty for none.
     pub(crate) open_run: Option<String>,
+    /// The issue the open automation's preview is about.
+    pub(crate) plan_issue: Option<IssueKey>,
+    /// The open automation as it was before a step was removed, to take that back.
+    pub(crate) removed_step: Option<Automation>,
     pub(crate) preferences: Entity<Preferences>,
     pub(crate) filter: Filter,
     pub(crate) history: History,
@@ -141,6 +145,8 @@ impl Workspace {
             opening_whiteboard: None,
             selected_automation: None,
             open_run: None,
+            plan_issue: None,
+            removed_step: None,
             preferences,
             filter: Filter::default(),
             history: History::default(),
@@ -182,6 +188,7 @@ impl Workspace {
         let open = Open {
             whiteboard: self.selected_whiteboard.clone(),
             automation: self.selected_automation.clone(),
+            plan_issue: self.plan_issue,
         };
         cx.spawn_in(window, async move |this, cx| {
             let read = cx

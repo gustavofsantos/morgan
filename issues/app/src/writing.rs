@@ -16,19 +16,31 @@ impl Workspace {
     }
 
     pub(crate) fn send(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
+        self.send_then(command, window, cx, |_, _, _, _| {});
+    }
+
+    /// Sends, says why when refused, reads again, and hands the reply to `then`.
+    pub(crate) fn send_then(
+        &mut self,
+        command: Command,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        then: impl FnOnce(&mut Self, Reply, &mut Window, &mut Context<Self>) + 'static,
+    ) {
         let backend = Arc::clone(&self.backend);
         cx.spawn_in(window, async move |this, cx| {
             let reply = cx
                 .background_spawn(async move { backend.send(command) })
                 .await;
             drop(this.update_in(cx, |this, window, cx| {
-                let refusal = match reply {
-                    Ok(Reply::Failed(failure)) => Some(failure.message),
-                    Ok(_) => None,
-                    Err(message) => Some(message),
-                };
-                if let Some(message) = refusal {
-                    window.push_notification(Notification::error(message), cx);
+                match reply {
+                    Ok(Reply::Failed(failure)) => {
+                        window.push_notification(Notification::error(failure.message), cx);
+                    }
+                    Ok(reply) => then(this, reply, window, cx),
+                    Err(message) => {
+                        window.push_notification(Notification::error(message), cx);
+                    }
                 }
                 this.refresh(window, cx);
             }));

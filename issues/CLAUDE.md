@@ -49,7 +49,8 @@ v3; its note "O que vale hoje" lists what holds. Its other pages are earlier ide
 
 Starting agents from the app other than by an automation, and code review. Automations are being
 built: the owner runs one from the window, or turns it on to start when an issue enters a column or at
-a time; editing one there is not built yet. Signals from outside (Sentry, a DLQ, a failed CI) are out for now.
+a time, and builds and edits it there, which writes the same file (comments in it are lost). Deleting
+one there is not built yet. Signals from outside (Sentry, a DLQ, a failed CI) are out for now.
 
 ## To add a command
 

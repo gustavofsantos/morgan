@@ -18,6 +18,7 @@ checks and runs them.
   read as an answer.
 - Which automations are on is kept in `approval.rs`, apart from their files: a file cannot turn
   itself on, and one that changes is off again.
+- `save.rs` writes what the window built: it stays on only while what was allowed still covers it.
 - Every program of a run has `MORGAN_ISSUES_RUN` set, so that what it writes through `mi` starts
   nothing.
 - Every program is started under a watcher that ends it if the daemon is gone.
