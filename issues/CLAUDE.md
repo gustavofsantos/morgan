@@ -43,8 +43,9 @@ v3; its note "O que vale hoje" lists what holds. Its other pages are earlier ide
 
 ## Not built: do not start unasked
 
-Starting agents from the app and code review. Automations are being built: they are read and checked,
-and nothing runs them yet. Signals from outside (Sentry, a DLQ, a failed CI) are out for now.
+Starting agents from the app other than by an automation, and code review. Automations are being
+built: the daemon runs one when the owner asks; its screen and what starts one by itself are not
+there yet. Signals from outside (Sentry, a DLQ, a failed CI) are out for now.
 
 ## To add a command
 

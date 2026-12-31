@@ -4466,6 +4466,7 @@ version = "4.0.0"
 dependencies = [
  "morgan-issues-model",
  "serde-saphyr 3.2.0",
+ "serde_json",
  "tempfile",
 ]
 

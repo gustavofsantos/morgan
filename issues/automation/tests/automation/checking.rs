@@ -141,3 +141,38 @@ fn an_automation_stays_small() {
     assert_eq!(nested(3), Vec::<String>::new());
     assert_eq!(nested(4), ["steps 1.1.1.1.1: steps are nested too deeply"]);
 }
+
+#[test]
+fn what_a_run_could_not_carry_out_safely_is_said() {
+    let yaml = r#"
+name: x
+when: { schedule: { at: "09:00" } }
+steps:
+  - agent: { name: A, by: cursor, access: edit_code, prompt: change it }
+  - ask: { question: "Sure?", yes: [ { run: "echo {A} ${HOME}" } ] }
+"#;
+    assert_eq!(
+        found(yaml),
+        [
+            "steps 1: Cursor cannot change code without running commands; use run_commands",
+            "steps 2: a schedule has no issue to act on",
+            "steps 2 yes 1: a command cannot quote {A}",
+        ]
+    );
+}
+
+#[test]
+fn a_column_closed_to_agents_is_closed_to_runs() {
+    let mut boards = boards();
+    for column in &mut boards[0].columns {
+        column.agents_can_move_here = column.id != "done";
+    }
+    for when in ["manual", "{ column: { board: delivery, column: review } }"] {
+        let yaml = format!("name: x\nwhen: {when}\nsteps:\n  - move: done\n");
+        let automation = parse(&yaml).unwrap();
+        assert_eq!(
+            problems(&automation, &boards),
+            ["steps 1: only you can move issues to `done`"]
+        );
+    }
+}

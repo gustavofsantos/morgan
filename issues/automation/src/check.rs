@@ -1,6 +1,6 @@
 //! What keeps an automation from running: what it misses, and what it names that is not there.
 
-use morgan_issues_model::{AgentStep, Automation, BoardView, Step, Trigger};
+use morgan_issues_model::{Access, AgentKind, AgentStep, Automation, BoardView, Step, Trigger};
 
 use crate::references::quoted;
 
@@ -66,6 +66,24 @@ impl Checking<'_> {
         }
     }
 
+    /// A run moves issues as an agent does, so the column has to let agents in.
+    fn closed(&mut self, place: &str, column: &str) {
+        let trigger = self.trigger;
+        let mut found = self
+            .boards
+            .iter()
+            .filter(|board| match trigger {
+                Trigger::Column { board: named, .. } => board.id == *named,
+                Trigger::Manual | Trigger::Schedule { .. } => true,
+            })
+            .flat_map(|board| &board.columns)
+            .filter(|one| one.id == column)
+            .peekable();
+        if found.peek().is_some() && found.all(|one| !one.agents_can_move_here) {
+            self.say(format!("{place}: only you can move issues to `{column}`"));
+        }
+    }
+
     fn filled(&mut self, place: &str, field: &str, value: &str) {
         if value.trim().is_empty() {
             self.say(format!("{place}: the {field} is empty"));
@@ -115,6 +133,7 @@ impl Checking<'_> {
                 self.branches(place, branches, depth);
             }
             Step::Ask(ask) => {
+                self.needs_an_issue(place);
                 self.text(place, "question", &ask.question);
                 self.branches(place, [("yes", &ask.yes), ("no", &ask.no)], depth);
             }
@@ -129,18 +148,33 @@ impl Checking<'_> {
                 }
                 self.text(place, "title", &file.title);
             }
-            Step::Run(command) => self.text(place, "command", command),
+            Step::Run(command) => self.command(place, command),
         }
     }
 
     fn agent(&mut self, place: &str, agent: &AgentStep) {
         self.filled(place, "name", &agent.name);
         self.text(place, "prompt", &agent.prompt);
+        if agent.by == AgentKind::Cursor && agent.access == Access::EditCode {
+            self.say(format!(
+                "{place}: Cursor cannot change code without running commands; use run_commands"
+            ));
+        }
         if self.agents.contains(&agent.name) {
             let name = &agent.name;
             self.say(format!("{place}: two agent steps are named `{name}`"));
         }
         self.agents.push(agent.name.clone());
+    }
+
+    /// A command is run as written: an answer put in it could be any command.
+    fn command(&mut self, place: &str, command: &str) {
+        self.filled(place, "command", command);
+        for name in quoted(command) {
+            if self.agents.iter().any(|agent| agent == name) {
+                self.say(format!("{place}: a command cannot quote {{{name}}}"));
+            }
+        }
     }
 
     /// Steps started together cannot quote one another.
@@ -178,6 +212,7 @@ impl Checking<'_> {
 
     fn move_to(&mut self, place: &str, column: &str) {
         self.needs_an_issue(place);
+        self.closed(place, column);
         let boards = self.boards;
         match self.trigger {
             Trigger::Column { board, .. } => self.column(place, board, column),

@@ -28,6 +28,8 @@ pub(crate) fn command(area: Area) -> Result<Command, String> {
                     .map_err(|error| format!("cannot read {}: {error}", file.display()))?;
                 AutomationOp::Check(text)
             }
+            AutomationCommand::Plan { id, issue } => AutomationOp::Plan { id, issue },
+            AutomationCommand::Runs { id } => AutomationOp::Runs(id),
         }),
         Area::Relation(RelationCommand::List) => Command::Read(Read::RelationTypes),
         Area::Token(TokenCommand::Request { name, target }) => Command::RequestToken {

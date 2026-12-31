@@ -1,6 +1,6 @@
 //! Replies as text: short, in reading order, `key: value` where an agent may need to copy a value.
 
-use crate::render_automation::{listed, shown};
+use crate::render_automation::{listed, run, shown};
 use crate::render_whiteboard::{summary, surface};
 use crate::render_workspace::{report, settings, workspace};
 use morgan_issues_model::{
@@ -43,6 +43,10 @@ pub(crate) fn render(reply: &Reply) -> String {
         Reply::Automations(all) if all.is_empty() => vec!["no automations".to_owned()],
         Reply::Automations(all) => all.iter().map(listed).collect(),
         Reply::Automation(report) => shown(report),
+        Reply::Run(one) => run(one),
+        Reply::Runs(all) if all.is_empty() => vec!["no runs".to_owned()],
+        Reply::Runs(all) => all.iter().flat_map(run).collect(),
+        Reply::Plan(lines) => lines.clone(),
         Reply::Done(message) => vec![format!("✓ {message}")],
         Reply::Failed(failure) => vec![format!("✗ {}", failure.message)],
     };

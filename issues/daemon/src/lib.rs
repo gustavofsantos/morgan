@@ -5,6 +5,7 @@ mod clock;
 mod error;
 mod run;
 mod seed;
+mod tracker;
 
 pub use error::DaemonError;
 pub use run::{IDLE, run};

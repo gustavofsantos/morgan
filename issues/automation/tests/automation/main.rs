@@ -1,6 +1,14 @@
-//! Automations read from YAML, checked and listed.
-#![expect(clippy::unwrap_used, reason = "test helpers fail by panicking")]
+//! Automations read from YAML, checked, listed and run.
+#![expect(
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "test helpers fail by panicking"
+)]
 
 mod checking;
 mod files;
+mod rights;
+mod running;
+mod runs;
 mod support;
+mod tracker;

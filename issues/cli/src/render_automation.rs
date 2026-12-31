@@ -1,6 +1,6 @@
 //! Automations as text.
 
-use morgan_issues_model::{AutomationReport, AutomationSummary, Trigger};
+use morgan_issues_model::{AutomationReport, AutomationRun, AutomationSummary, RunState, Trigger};
 
 pub(crate) fn listed(one: &AutomationSummary) -> String {
     let state = match one.problems {
@@ -27,6 +27,37 @@ pub(crate) fn shown(report: &AutomationReport) -> Vec<String> {
     }
     lines.extend(report.problems.iter().map(|problem| format!("✗ {problem}")));
     lines
+}
+
+/// A run and each of its steps, with what was answered under it.
+pub(crate) fn run(run: &AutomationRun) -> Vec<String> {
+    let issue = run
+        .issue
+        .map_or_else(String::new, |key| format!(" on {key}"));
+    let mut lines = vec![format!(
+        "{} {}{issue}: {}",
+        run.id,
+        run.name,
+        state(run.state)
+    )];
+    if !run.error.is_empty() {
+        lines.push(format!("✗ {}", run.error));
+    }
+    for step in &run.steps {
+        lines.push(format!("  {}: {}", step.label, state(step.state)));
+        lines.extend(step.output.lines().map(|line| format!("    {line}")));
+    }
+    lines
+}
+
+const fn state(state: RunState) -> &'static str {
+    match state {
+        RunState::Running => "running",
+        RunState::Waiting => "waiting for the owner",
+        RunState::Done => "done",
+        RunState::Failed => "failed",
+        RunState::Stopped => "stopped",
+    }
 }
 
 fn starts(trigger: &Trigger) -> String {

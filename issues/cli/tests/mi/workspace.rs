@@ -8,7 +8,7 @@ use morgan_issues_model::{Auth, ProjectColor, ProjectSetup, Repo, Settings, Writ
 
 use crate::support::Mi;
 
-fn owner(mi: &Mi, write: Write) {
+pub(crate) fn owner(mi: &Mi, write: Write) {
     let program = Path::new(env!("CARGO_BIN_EXE_mi"));
     let mut client = Client::connect(mi.dir(), program).unwrap();
     client
@@ -16,7 +16,7 @@ fn owner(mi: &Mi, write: Write) {
         .unwrap();
 }
 
-fn repository(at: &Path) {
+pub(crate) fn repository(at: &Path) {
     std::fs::create_dir(at).unwrap();
     let identity = ["-c", "user.name=test", "-c", "user.email=test@example.com"];
     for args in [

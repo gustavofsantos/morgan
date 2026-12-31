@@ -1,8 +1,101 @@
-//! Automations listed, shown and checked through `mi`, against the boards of the daemon.
+//! Automations listed, checked and planned through `mi`, and run by the daemon as the window asks.
 
 use std::fs;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use morgan_issues_model::{
+    Auth, AutomationOp, Command, IssueKey, ProjectColor, ProjectSetup, Reply, Repo, Settings, Write,
+};
 
 use crate::support::Mi;
+use crate::workspace::{owner, repository};
+
+/// The stand-in for `claude` of the automation crate's tests.
+const AGENT: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../automation/tests/fixtures/agent.sh"
+);
+
+/// A project with a repository, and MOR-1 about it.
+fn an_issue_with_code(mi: &Mi) {
+    let at = |name: &str| mi.dir().join(name).to_string_lossy().into_owned();
+    repository(&mi.dir().join("site"));
+    let project = Write::CreateProject {
+        name: "Web".to_owned(),
+        color: ProjectColor::default(),
+    };
+    owner(mi, project);
+    let settings = Settings {
+        clone_dir: at("clones"),
+        workspace_dir: at("work"),
+        ..Settings::default()
+    };
+    owner(mi, Write::SaveSettings(settings));
+    let repo = Repo {
+        name: String::new(),
+        url: at("site"),
+    };
+    let setup = ProjectSetup {
+        repos: vec![repo],
+        ..ProjectSetup::default()
+    };
+    let configure = Write::ConfigureProject {
+        project: "web".to_owned(),
+        setup,
+    };
+    owner(mi, configure);
+    let token = mi.token("builder", "tasks");
+    let create = ["issue", "create", "--token", &token, "--title", "Fix"];
+    mi.ok(&[create.as_slice(), &["--project", "web"]].concat());
+    mi.ok(&["token", "release", &token]);
+}
+
+#[test]
+fn a_run_works_in_the_issues_workspace_and_writes_under_its_name() {
+    let mi = Mi::new();
+    // The daemon starts with the first command, and keeps what it was told then.
+    let started = mi
+        .command(&["board", "list"])
+        .env("MORGAN_ISSUES_CLAUDE", AGENT)
+        .output()
+        .unwrap();
+    assert!(started.status.success());
+    an_issue_with_code(&mi);
+    let folder = mi.dir().join("automations");
+    fs::create_dir(&folder).unwrap();
+    let yaml = "name: Finish\nwhen: manual\nsteps:\n  - agent: { name: Look, prompt: read it }\n  - comment: \"{Look}\"\n  - file: { board: tasks, title: Follow up }\n  - move: doing\n";
+    fs::write(folder.join("finish.yaml"), yaml).unwrap();
+
+    let plan = mi.ok(&["automation", "plan", "finish", "--issue", "MOR-1"]);
+    assert!(plan.contains("Move MOR-1 to doing"), "{plan}");
+    assert_eq!(mi.ok(&["automation", "runs"]).trim(), "no runs");
+
+    let run = AutomationOp::Run {
+        auth: Auth::Owner,
+        id: "finish".to_owned(),
+        issue: Some(IssueKey(1)),
+    };
+    let reply = mi.send(Command::Automation(run));
+    assert!(matches!(reply, Reply::Run(_)), "{reply:?}");
+    let began = Instant::now();
+    let runs = loop {
+        let runs = mi.ok(&["automation", "runs", "finish"]);
+        if !runs.contains(": running") {
+            break runs;
+        }
+        assert!(began.elapsed() < Duration::from_secs(30), "{runs}");
+        thread::sleep(Duration::from_millis(50));
+    };
+    assert!(runs.contains("Finish on MOR-1: done"), "{runs}");
+    let issue = mi.ok(&["issue", "show", "MOR-1"]);
+    assert!(issue.contains("answered: read it"), "{issue}");
+    assert!(issue.contains("Finish"), "{issue}");
+    assert!(mi.ok(&["issue", "search", "Follow up"]).contains("MOR-2"));
+    // It worked in the issue's workspace, made for it.
+    assert!(mi.ok(&["workspace", "list"]).contains("mor-1"));
+    assert!(mi.dir().join("work/web/mor-1/calls.log").exists());
+}
 
 #[test]
 fn an_automation_is_checked_listed_and_shown() {

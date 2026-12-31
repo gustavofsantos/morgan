@@ -4,35 +4,66 @@ use std::io;
 use std::path::Path;
 
 use morgan_issues_model::{
-    AutomationOp, AutomationReport, AutomationSummary, BoardView, ErrorCode, Failure, Reply,
+    AutomationOp, AutomationReport, AutomationSummary, BoardView, ErrorCode, Failure, IssueKey,
+    Reply,
 };
 
-use crate::{check::problems, folder, parse::parse};
+use crate::runner::Runner;
+use crate::{check::problems, describe::plan, folder, history, parse::parse};
 
-/// `dir` is the data folder, `boards` every board there is.
-#[must_use]
-pub fn answer(dir: &Path, op: &AutomationOp, boards: &[BoardView]) -> Reply {
-    let answered = match op {
-        AutomationOp::List => list(dir, boards).map(Reply::Automations),
-        AutomationOp::Show(id) => folder::read(dir, id).map(|yaml| shown(report(id, yaml, boards))),
-        AutomationOp::Check(yaml) => Ok(shown(report("", yaml.clone(), boards))),
-    };
-    answered.unwrap_or_else(|error| {
-        let (code, message) = if error.kind() == io::ErrorKind::NotFound {
-            (ErrorCode::NotFound, missing(op))
-        } else {
-            (ErrorCode::Internal, error.to_string())
+impl Runner {
+    /// Answers anything asked about automations.
+    #[must_use]
+    pub fn answer(&self, op: &AutomationOp) -> Reply {
+        let dir = &self.means.dir;
+        let boards = || self.means.tracker.boards();
+        let answered = match op {
+            AutomationOp::List => list(dir, &boards()).map(Reply::Automations),
+            AutomationOp::Show(id) => {
+                folder::read(dir, id).map(|yaml| shown(report(id, yaml, &boards())))
+            }
+            AutomationOp::Check(yaml) => Ok(shown(report("", yaml.clone(), &boards()))),
+            AutomationOp::Plan { id, issue } => {
+                folder::read(dir, id).map(|yaml| planned(&report(id, yaml, &boards()), *issue))
+            }
+            AutomationOp::Runs(id) => history::list(dir, id.as_deref()).map(Reply::Runs),
+            AutomationOp::Run { auth, id, issue } => Ok(self
+                .start(auth, id, *issue)
+                .map_or_else(Reply::Failed, |run| Reply::Run(Box::new(run)))),
+            AutomationOp::Stop { auth, run } => Ok(self
+                .stop(auth, run)
+                .map_or_else(Reply::Failed, |()| Reply::Done("Stopping.".to_owned()))),
         };
-        Reply::Failed(Failure { code, message })
-    })
+        answered.unwrap_or_else(|error| {
+            let (code, message) = if error.kind() == io::ErrorKind::NotFound {
+                (ErrorCode::NotFound, missing(op))
+            } else {
+                (ErrorCode::Internal, error.to_string())
+            };
+            Reply::Failed(Failure { code, message })
+        })
+    }
 }
 
 fn missing(op: &AutomationOp) -> String {
     let id = match op {
-        AutomationOp::Show(id) => id.as_str(),
-        AutomationOp::List | AutomationOp::Check(_) => "",
+        AutomationOp::Show(id) | AutomationOp::Plan { id, .. } => id.as_str(),
+        AutomationOp::List
+        | AutomationOp::Check(_)
+        | AutomationOp::Run { .. }
+        | AutomationOp::Stop { .. }
+        | AutomationOp::Runs(_) => "",
     };
     format!("no automation `{id}`; see them with: mi automation list")
+}
+
+/// The steps in words, then what keeps them from running.
+fn planned(report: &AutomationReport, issue: Option<IssueKey>) -> Reply {
+    let steps = report.automation.as_ref();
+    let mut lines = steps.map_or_else(Vec::new, |automation| plan(automation, issue));
+    let problems = report.problems.iter();
+    lines.extend(problems.map(|problem| format!("Not ready: {problem}")));
+    Reply::Plan(lines)
 }
 
 fn shown(report: AutomationReport) -> Reply {

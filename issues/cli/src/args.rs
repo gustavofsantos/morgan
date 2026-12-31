@@ -61,6 +61,15 @@ pub enum AutomationCommand {
     Show { id: String },
     /// Say what is wrong with a file, kept among the others or not.
     Check { file: std::path::PathBuf },
+    /// What running it would do. Nothing is changed and no agent is called.
+    Plan {
+        id: String,
+        /// The issue it would act on.
+        #[arg(long)]
+        issue: Option<IssueKey>,
+    },
+    /// The runs, newest first, with what each step answered. Only the owner starts one.
+    Runs { id: Option<String> },
 }
 
 #[derive(Debug, Args)]

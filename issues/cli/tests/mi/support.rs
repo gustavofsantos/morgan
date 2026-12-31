@@ -2,7 +2,7 @@ use std::path::Path;
 use std::process::Command;
 
 use morgan_issues_client::Client;
-use morgan_issues_model::{Auth, IssueKey, NewComment, Write};
+use morgan_issues_model::{Auth, IssueKey, NewComment, Reply, Write};
 use tempfile::TempDir;
 
 pub(crate) struct Mi(TempDir);
@@ -50,6 +50,13 @@ impl Mi {
         client
             .send(morgan_issues_model::Command::Write(Auth::Owner, said))
             .unwrap();
+    }
+
+    /// Sends what only the window does.
+    pub(crate) fn send(&self, command: morgan_issues_model::Command) -> Reply {
+        let program = Path::new(env!("CARGO_BIN_EXE_mi"));
+        let mut client = Client::connect(self.dir(), program).unwrap();
+        client.send(command).unwrap()
     }
 
     pub(crate) fn ok(&self, line: &[&str]) -> String {

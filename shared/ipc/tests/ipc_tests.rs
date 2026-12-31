@@ -17,10 +17,16 @@ fn daemon(dir: &Path, version: u32, idle: Duration) -> JoinHandle<()> {
     drop(std::fs::remove_file(&socket));
     let listener = UnixListener::bind(&socket).unwrap();
     thread::spawn(move || {
-        serve(&listener, version, idle, |said: String| Handled {
-            stop: said == "stop",
-            answer: said,
-        })
+        serve(
+            &listener,
+            version,
+            idle,
+            || false,
+            |said: String| Handled {
+                stop: said == "stop",
+                answer: said,
+            },
+        )
         .unwrap();
     })
 }
@@ -75,4 +81,20 @@ fn a_daemon_that_never_comes_up_is_an_error() {
     let dir = tempfile::tempdir().unwrap();
     let error = connect(dir.path(), 1, &|| Ok(())).err().unwrap();
     assert!(matches!(error, IpcError::NoDaemon));
+}
+
+#[test]
+fn a_busy_daemon_stays_until_its_work_is_done() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = socket_path(dir.path());
+    let listener = UnixListener::bind(&socket).unwrap();
+    let asked = AtomicUsize::new(0);
+    let echo = |said: String| Handled {
+        stop: false,
+        answer: said,
+    };
+    // Busy the first times it is asked, then done.
+    let busy = || asked.fetch_add(1, Ordering::SeqCst) < 20;
+    serve(&listener, 1, Duration::ZERO, busy, echo).unwrap();
+    assert_eq!(asked.load(Ordering::SeqCst), 21);
 }

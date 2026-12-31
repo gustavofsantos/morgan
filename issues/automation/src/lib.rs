@@ -1,12 +1,25 @@
-//! Automations: the YAML files that describe them, read and checked against the boards there are.
+//! Automations: the YAML files that describe them, checked against the boards there are and run.
 
+mod actions;
 mod answer;
 mod check;
+mod describe;
+mod engine;
 mod folder;
+mod halt;
+mod history;
 mod parse;
+mod process;
+mod programs;
+mod prompt;
+mod record;
 mod references;
+mod runner;
+mod tracker;
 
-pub use answer::answer;
 pub use check::problems;
 pub use folder::FOLDER;
 pub use parse::{parse, write};
+pub use programs::Programs;
+pub use runner::Runner;
+pub use tracker::Tracker;

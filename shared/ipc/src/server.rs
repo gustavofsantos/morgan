@@ -25,20 +25,23 @@ struct State {
     open: AtomicUsize,
 }
 
-/// Answers every connection until told to stop, or until nobody has been connected for `idle`.
+/// Answers every connection until told to stop, or until nobody has been connected for `idle`
+/// while not `busy` with work of its own.
 ///
 /// # Errors
 /// When the socket stops working.
-pub fn serve<Q, A, H>(
+pub fn serve<Q, A, H, B>(
     listener: &UnixListener,
     version: u32,
     idle: Duration,
+    busy: B,
     handle: H,
 ) -> Result<(), IpcError>
 where
     Q: DeserializeOwned + 'static,
     A: Serialize + 'static,
     H: Fn(Q) -> Handled<A> + Send + Sync + 'static,
+    B: Fn() -> bool,
 {
     listener.set_nonblocking(true)?;
     let handle = Arc::new(handle);
@@ -57,7 +60,7 @@ where
                 });
             }
             Err(error) if error.kind() == ErrorKind::WouldBlock => {
-                if state.open.load(Ordering::SeqCst) > 0 {
+                if state.open.load(Ordering::SeqCst) > 0 || busy() {
                     quiet_since = Instant::now();
                 } else if quiet_since.elapsed() >= idle {
                     break;

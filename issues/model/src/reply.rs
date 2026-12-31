@@ -4,9 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::ColumnMark;
 use crate::{
-    Actor, AutomationReport, AutomationSummary, CommentId, Grant, IssueKey, Priority, ProjectColor,
-    ProjectSetup, RelationType, RelationView, Settings, Whiteboard, WhiteboardSummary, Workspace,
-    WorkspaceReport,
+    Actor, AutomationReport, AutomationRun, AutomationSummary, CommentId, Grant, IssueKey,
+    Priority, ProjectColor, ProjectSetup, RelationType, RelationView, Settings, Whiteboard,
+    WhiteboardSummary, Workspace, WorkspaceReport,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,6 +26,10 @@ pub enum Reply {
     Whiteboard(Box<Whiteboard>),
     Automations(Vec<AutomationSummary>),
     Automation(Box<AutomationReport>),
+    Run(Box<AutomationRun>),
+    Runs(Vec<AutomationRun>),
+    /// The lines of a plan.
+    Plan(Vec<String>),
     Done(String),
     Failed(Failure),
 }

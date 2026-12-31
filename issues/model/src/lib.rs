@@ -2,6 +2,7 @@
 
 mod actor;
 mod automation;
+mod automation_run;
 mod automation_view;
 mod board;
 mod command;
@@ -26,6 +27,7 @@ pub use automation::{
     Access, AgentKind, AgentStep, Automation, Condition, NewIssueStep, Question, Step, Trigger,
     Weekday,
 };
+pub use automation_run::{AutomationRun, RunState, RunStep};
 pub use automation_view::{AutomationOp, AutomationReport, AutomationSummary};
 pub use board::{Board, Column};
 pub use command::{
@@ -54,4 +56,4 @@ pub use whiteboard_write::{ItemDraft, ItemPatch, WhiteboardWrite};
 pub use workspace::{Workspace, WorkspaceOp, WorkspaceReport, Worktree};
 
 /// Raised whenever a command or a reply changes shape. A newer client replaces an older daemon.
-pub const PROTOCOL_VERSION: u32 = 18;
+pub const PROTOCOL_VERSION: u32 = 19;

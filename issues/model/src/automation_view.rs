@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Automation, Trigger};
+use crate::{Auth, Automation, IssueKey, Trigger};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -12,6 +12,24 @@ pub enum AutomationOp {
     Show(String),
     /// Says what is wrong with a file not necessarily kept among the others.
     Check(String),
+    /// What running it would do, in words. Nothing is changed and no agent is called.
+    Plan {
+        id: String,
+        issue: Option<IssueKey>,
+    },
+    /// Runs it now, whether or not it is enabled. Only the owner may.
+    Run {
+        auth: Auth,
+        id: String,
+        issue: Option<IssueKey>,
+    },
+    /// Stops a run. Only the owner may.
+    Stop {
+        auth: Auth,
+        run: String,
+    },
+    /// The runs, newest first: of one automation, or of all.
+    Runs(Option<String>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

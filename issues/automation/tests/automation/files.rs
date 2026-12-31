@@ -1,17 +1,17 @@
 use std::fs;
 
-use morgan_issues_automation::{FOLDER, answer};
+use morgan_issues_automation::FOLDER;
 use morgan_issues_model::{AutomationOp, ErrorCode, Reply};
 
-use crate::support::{REVIEW, boards};
+use crate::runs::Fixture;
+use crate::support::REVIEW;
 
 #[test]
 fn the_files_of_the_folder_are_listed_broken_ones_too() {
-    let dir = tempfile::tempdir().unwrap();
-    let ask = |op| answer(dir.path(), &op, &boards());
+    let fixture = Fixture::new();
+    let ask = |op| fixture.runner.answer(&op);
     assert_eq!(ask(AutomationOp::List), Reply::Automations(Vec::new()));
-    let folder = dir.path().join(FOLDER);
-    fs::create_dir(&folder).unwrap();
+    let folder = fixture.dir.path().join(FOLDER);
     fs::write(folder.join("review.yaml"), REVIEW).unwrap();
     fs::write(folder.join("broken.yaml"), "name: [").unwrap();
     fs::write(folder.join("notes.txt"), "not one").unwrap();
@@ -50,8 +50,8 @@ fn the_files_of_the_folder_are_listed_broken_ones_too() {
 
 #[test]
 fn a_text_is_checked_without_being_kept() {
-    let dir = tempfile::tempdir().unwrap();
-    let check = |yaml: &str| answer(dir.path(), &AutomationOp::Check(yaml.into()), &boards());
+    let fixture = Fixture::new();
+    let check = |yaml: &str| fixture.runner.answer(&AutomationOp::Check(yaml.into()));
     let Reply::Automation(report) = check("name: x") else {
         panic!("no report")
     };

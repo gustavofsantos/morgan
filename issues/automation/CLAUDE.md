@@ -1,8 +1,15 @@
 # morgan-issues-automation
 
-Automations as YAML files in `<data folder>/automations`, one `<id>.yaml` each. The types are in
-`morgan-issues-model`, since they cross to the clients; this crate reads, writes and checks them.
+Automations as YAML files in `<data folder>/automations`, one `<id>.yaml` each, and their runs. The
+types are in `morgan-issues-model`, since they cross to the clients; this crate reads, writes,
+checks and runs them.
 
-- `check.rs` says in words what keeps one from running. A new kind of step gets its checks there.
+- `check.rs` says in words what keeps one from running. A new kind of step gets its checks there,
+  its words in `describe.rs` and what it does in `engine.rs`.
 - A file is read again on every question: the owner and agents edit them outside the app.
-- It knows the tracker only by the boards it is handed: it reaches neither rules nor storage.
+- It reaches neither rules nor storage: the daemon gives it the tracker as a `Tracker`. What a run
+  writes there has an agent's rights, under the automation's name.
+- Only the owner starts and stops a run. `mi` shows plans and runs, and never starts one.
+- What an agent answered is never put in a shell command.
+- The history is one JSON file per run, in the folder of runs beside what its programs wrote.
+- Tests stand in for `claude` and `cursor-agent` with `tests/fixtures/agent.sh`.

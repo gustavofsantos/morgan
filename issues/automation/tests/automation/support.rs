@@ -16,7 +16,11 @@ steps:
 "#;
 
 pub(crate) fn boards() -> Vec<BoardView> {
-    let column = |id: &str| ColumnView {
+    vec![board("delivery", &["backlog", "review", "done"])]
+}
+
+pub(crate) fn board(id: &str, columns: &[&str]) -> BoardView {
+    let column = |&id: &&str| ColumnView {
         id: id.into(),
         name: id.into(),
         purpose: String::new(),
@@ -28,13 +32,13 @@ pub(crate) fn boards() -> Vec<BoardView> {
         chosen_mark: ColumnMark::default(),
         cards: Vec::new(),
     };
-    vec![BoardView {
-        id: "delivery".into(),
-        name: "Delivery".into(),
+    BoardView {
+        id: id.into(),
+        name: id.into(),
         purpose: String::new(),
         create_when: String::new(),
         new_issues_start_in: "backlog".into(),
         done_column: "done".into(),
-        columns: ["backlog", "review", "done"].map(column).to_vec(),
-    }]
+        columns: columns.iter().map(column).collect(),
+    }
 }
