@@ -221,3 +221,17 @@ fn closing_the_window_keeps_what_is_being_typed(cx: &mut TestAppContext) {
     assert_eq!(shown(&memory).items[0].text, "Why now?");
     app.close();
 }
+
+#[gpui_kit::test]
+fn a_text_that_cannot_be_kept_holds_the_window_open_once(cx: &mut TestAppContext) {
+    let memory = tracker();
+    create(&memory);
+    let mut app = App::open(&memory, cx);
+    typing_a_note(&mut app);
+    memory.owner(Write::Whiteboard(WhiteboardWrite::Remove(
+        "plan".to_owned(),
+    )));
+    assert!(!app.cx.simulate_close());
+    assert!(app.cx.simulate_close());
+    app.close();
+}

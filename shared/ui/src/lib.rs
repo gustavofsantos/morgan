@@ -4,6 +4,7 @@
 pub mod actions;
 mod assets;
 pub mod button;
+mod closing;
 pub mod cooldown;
 pub mod field;
 mod fonts;
@@ -18,6 +19,7 @@ mod window;
 mod window_buttons;
 
 pub use assets::Assets;
+pub use closing::{before_close, close_window};
 pub use gpui_kit as kit;
 pub use icon::icon;
 pub use segmented::segmented;

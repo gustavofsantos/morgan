@@ -36,7 +36,8 @@ The window. It draws and sends commands; it holds no rules. Colours and fonts co
   `automation_builder.rs` (the steps), `automation_step_form.rs` with `automation_step_choices.rs` and
   `automation_step_draft.rs`, `automation_trigger_form.rs`, `automation_edit.rs`,
   `automation_saving.rs` and `automation_preview.rs`; `run_question.rs` is a waiting run's question, there and on its issue.
-- `closing.rs` writes what is being typed on a whiteboard before the window closes.
+- `closing.rs` writes what is being typed on a whiteboard before the window closes or the app quits.
+  A window closes only through `morgan_ui::before_close` and `close_window`, never `remove_window`.
 - A card and a row say when a run waits for the owner's answer (`cards.rs`).
 - Dialogs: `dialogs.rs` (`open_form`, `one_field` and `submit` build most of them), `delete_dialog.rs`,
   `relation_dialog.rs`; `dialog_footer.rs` is the bottom of one.

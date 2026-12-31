@@ -73,37 +73,53 @@ impl WhiteboardPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<WhiteboardWrite> {
+        let write = self.typed(cx);
         let editing = self.editing.take()?;
-        let text = kept(editing.input.read(cx).value().trim(), window, cx);
+        warn_if_cut(editing.input.read(cx).value().trim(), window, cx);
+        if let Some(WhiteboardWrite::EditItem { item, patch, .. }) = &write
+            && let Some(item) = self.board.items.iter_mut().find(|one| one.id == *item)
+            && let Some(text) = &patch.text
+        {
+            item.text.clone_from(text);
+        }
         cx.notify();
+        write
+    }
+
+    /// The write that would keep what is being typed, if anything changed.
+    pub(crate) fn typed(&self, cx: &App) -> Option<WhiteboardWrite> {
+        let editing = self.editing.as_ref()?;
+        let value = editing.input.read(cx).value();
+        // An item holds only so much: the start of a longer text is kept, rather than all of it
+        // being refused and lost.
+        let text: String = value.trim().chars().take(ITEM_TEXT_MAX).collect();
         let whiteboard = self.board.id.clone();
-        match editing.target {
+        match &editing.target {
             Target::New(kind, x, y, color) => {
-                if text.is_empty() && kind != ItemKind::Box {
+                if text.is_empty() && *kind != ItemKind::Box {
                     return None;
                 }
                 let item = ItemDraft {
-                    kind,
+                    kind: *kind,
                     text,
-                    color,
-                    at: Some((x, y)),
+                    color: *color,
+                    at: Some((*x, *y)),
                 };
                 Some(WhiteboardWrite::AddItem { whiteboard, item })
             }
             Target::Item(id) => {
-                let item = self.board.items.iter_mut().find(|item| item.id == id)?;
+                let item = self.board.items.iter().find(|item| item.id == *id)?;
                 // A note or a text is only what it says: emptied, it keeps it, and goes by the bin.
                 if item.text == text || (text.is_empty() && item.kind != ItemKind::Box) {
                     return None;
                 }
-                item.text.clone_from(&text);
                 let patch = ItemPatch {
                     text: Some(text),
                     ..ItemPatch::default()
                 };
                 Some(WhiteboardWrite::EditItem {
                     whiteboard,
-                    item: id,
+                    item: id.clone(),
                     patch,
                 })
             }
@@ -157,13 +173,9 @@ impl WhiteboardPage {
     }
 }
 
-/// An item holds only so much: the start of a longer text is kept, and the person is told, rather
-/// than all of it being refused and lost.
-fn kept(typed: &str, window: &mut Window, cx: &mut App) -> String {
-    if typed.chars().count() <= ITEM_TEXT_MAX {
-        return typed.to_owned();
+fn warn_if_cut(typed: &str, window: &mut Window, cx: &mut App) {
+    if typed.chars().count() > ITEM_TEXT_MAX {
+        let note = format!("The text was cut to {ITEM_TEXT_MAX} characters");
+        window.push_notification(Notification::warning(note), cx);
     }
-    let note = format!("The text was cut to {ITEM_TEXT_MAX} characters");
-    window.push_notification(Notification::warning(note), cx);
-    typed.chars().take(ITEM_TEXT_MAX).collect()
 }
