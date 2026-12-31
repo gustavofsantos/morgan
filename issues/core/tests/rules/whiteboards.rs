@@ -324,12 +324,12 @@ fn a_text_grows_with_what_it_says_and_what_follows_goes_under_it() {
         whiteboard: "plan".into(),
         item: "t1".into(),
         patch: ItemPatch {
-            text: Some("one\n\nfour".into()),
+            text: Some("one\n\nthree\nfour".into()),
             ..ItemPatch::default()
         },
     };
     tracker.done(Auth::Owner, board(edit));
-    assert_eq!(shown(&mut tracker).items[0].height, 92);
+    assert_eq!(shown(&mut tracker).items[0].height, 120);
     assert_eq!(ItemKind::Box.size_holding(&long), ItemKind::Box.size());
     assert_eq!(ItemKind::Text.size_holding("a"), (240, 40));
 }
@@ -338,14 +338,22 @@ fn a_text_grows_with_what_it_says_and_what_follows_goes_under_it() {
 fn a_box_keeps_its_size_whatever_it_says() {
     let mut tracker = with_plan();
     tracker.done(Auth::Owner, add(ItemKind::Box, "a"));
-    let edit = WhiteboardWrite::EditItem {
-        whiteboard: "plan".into(),
-        item: "b1".into(),
-        patch: ItemPatch {
-            text: Some("a".repeat(500)),
-            ..ItemPatch::default()
-        },
+    let patch = |patch: ItemPatch| {
+        board(WhiteboardWrite::EditItem {
+            whiteboard: "plan".into(),
+            item: "b1".into(),
+            patch,
+        })
     };
-    tracker.done(Auth::Owner, board(edit));
-    assert_eq!(shown(&mut tracker).items[0].height, 90);
+    let sized = ItemPatch {
+        size: Some((300, 200)),
+        ..ItemPatch::default()
+    };
+    tracker.done(Auth::Owner, patch(sized));
+    let named = ItemPatch {
+        text: Some("a".repeat(500)),
+        ..ItemPatch::default()
+    };
+    tracker.done(Auth::Owner, patch(named));
+    assert_eq!(shown(&mut tracker).items[0].height, 200);
 }
