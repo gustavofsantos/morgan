@@ -8,6 +8,7 @@ members = [
     "issues/store",
     "issues/daemon",
     "issues/workspace",
+    "issues/automation",
     "issues/client",
     "issues/cli",
     "issues/app",
@@ -29,6 +30,7 @@ morgan-issues-store = { path = "issues/store" }
 morgan-issues-daemon = { path = "issues/daemon" }
 morgan-issues-client = { path = "issues/client" }
 morgan-issues-workspace = { path = "issues/workspace" }
+morgan-issues-automation = { path = "issues/automation" }
 clap = { version = "4", features = ["derive"] }
 getrandom = "0.3"
 rusqlite = { version = "0.41", features = ["bundled"] }
@@ -41,6 +43,8 @@ rust-embed = "8"
 # The local clock and calendar.
 jiff = "1"
 serde_json = "1"
+# The files automations are written in.
+serde-saphyr = "3.2"
 
 # Every warning fails CI (`-D warnings`). Complexity thresholds are in clippy.toml. To silence a lint in
 # one place, use `#[expect(lint, reason = "...")]`; it fails once it is no longer needed.

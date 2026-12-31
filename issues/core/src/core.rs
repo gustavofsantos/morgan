@@ -31,6 +31,9 @@ impl Core {
             Command::Write(auth, write) => self.write(&auth, write, now),
             // Git and scripts are not rules: whoever holds the core runs them, through
             // `workspace_job`.
+            Command::Automation(_) => Err(CoreError::Invalid(
+                "the daemon answers about automations".to_owned(),
+            )),
             Command::Workspace(..) => Err(CoreError::Invalid(
                 "workspaces are handled by the daemon".to_owned(),
             )),

@@ -42,12 +42,25 @@ pub enum Area {
     /// Text, boxes, notes and the arrows between boxes.
     #[command(subcommand)]
     Whiteboard(WhiteboardCommand),
+    /// What runs by itself, or when asked: YAML files in the data folder.
+    #[command(subcommand)]
+    Automation(AutomationCommand),
     /// The right to write.
     #[command(subcommand)]
     Token(TokenCommand),
     /// The process that keeps the data. It starts by itself.
     #[command(subcommand)]
     Daemon(DaemonCommand),
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AutomationCommand {
+    /// Every automation: what starts it, and whether it is ready.
+    List,
+    /// Its file, and what keeps it from running.
+    Show { id: String },
+    /// Say what is wrong with a file, kept among the others or not.
+    Check { file: std::path::PathBuf },
 }
 
 #[derive(Debug, Args)]

@@ -1,12 +1,13 @@
 //! From arguments to a command of the model.
 
 use morgan_issues_model::{
-    Auth, Command, IssueDraft, IssueKey, IssuePatch, NewComment, Read, Target, WorkspaceOp, Write,
+    Auth, AutomationOp, Command, IssueDraft, IssueKey, IssuePatch, NewComment, Read, Target,
+    WorkspaceOp, Write,
 };
 
 use crate::args::{
-    Area, BoardCommand, DaemonCommand, IssueCommand, ProjectCommand, RelationCommand, Right, Tie,
-    TokenCommand,
+    Area, AutomationCommand, BoardCommand, DaemonCommand, IssueCommand, ProjectCommand,
+    RelationCommand, Right, Tie, TokenCommand,
 };
 use crate::workspace_args::WorkspaceCommand;
 
@@ -19,6 +20,15 @@ pub(crate) fn command(area: Area) -> Result<Command, String> {
         Area::Project(ProjectCommand::List) => Command::Read(Read::Projects),
         Area::Workspace(workspace) => workspace_command(workspace),
         Area::Whiteboard(whiteboard) => crate::whiteboard_request::command(whiteboard),
+        Area::Automation(automation) => Command::Automation(match automation {
+            AutomationCommand::List => AutomationOp::List,
+            AutomationCommand::Show { id } => AutomationOp::Show(id),
+            AutomationCommand::Check { file } => {
+                let text = std::fs::read_to_string(&file)
+                    .map_err(|error| format!("cannot read {}: {error}", file.display()))?;
+                AutomationOp::Check(text)
+            }
+        }),
         Area::Relation(RelationCommand::List) => Command::Read(Read::RelationTypes),
         Area::Token(TokenCommand::Request { name, target }) => Command::RequestToken {
             name: name.ok_or("Say who you are: --name \"what you do\"")?,

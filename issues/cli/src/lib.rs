@@ -2,6 +2,7 @@
 
 mod args;
 mod render;
+mod render_automation;
 mod render_whiteboard;
 mod render_workspace;
 mod request;

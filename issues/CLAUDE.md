@@ -11,6 +11,8 @@ A command goes `mi` or app -> `client` -> `daemon` -> `core` -> `store`, and a r
   between two issues, of a type the owner keeps.
 - **Project**: what an issue is about, with a colour, repositories and scripts.
 - **Whiteboard**: text, boxes, notes and arrows between boxes, about any number of projects.
+- **Automation**: what starts and the steps it takes, a YAML file in the data folder
+  (`automations/<id>.yaml`); `mi automation check` says what is wrong with one.
 - **Token**: an agent's right to write on one board or whiteboard, under a name that signs what it
   does on issues. What is written on a whiteboard is not signed, for now.
 - **Workspace**: a folder with a git worktree of each repository of a project. Three other things
@@ -41,7 +43,8 @@ v3; its note "O que vale hoje" lists what holds. Its other pages are earlier ide
 
 ## Not built: do not start unasked
 
-Automations (drawn in the canvas, as YAML files), starting agents from the app, and code review.
+Starting agents from the app and code review. Automations are being built: they are read and checked,
+and nothing runs them yet. Signals from outside (Sentry, a DLQ, a failed CI) are out for now.
 
 ## To add a command
 

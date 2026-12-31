@@ -1,6 +1,8 @@
 //! What crosses Morgan Issues' boundaries. No rules, no storage, no transport.
 
 mod actor;
+mod automation;
+mod automation_view;
 mod board;
 mod command;
 mod comment_id;
@@ -20,6 +22,11 @@ mod whiteboard_write;
 mod workspace;
 
 pub use actor::Actor;
+pub use automation::{
+    Access, AgentKind, AgentStep, Automation, Condition, NewIssueStep, Question, Step, Trigger,
+    Weekday,
+};
+pub use automation_view::{AutomationOp, AutomationReport, AutomationSummary};
 pub use board::{Board, Column};
 pub use command::{
     Auth, BoardPatch, ColumnPatch, Command, IssueDraft, IssuePatch, NewComment, Read, Write,
@@ -46,4 +53,4 @@ pub use whiteboard_write::{ItemDraft, ItemPatch, WhiteboardWrite};
 pub use workspace::{Workspace, WorkspaceOp, WorkspaceReport, Worktree};
 
 /// Raised whenever a command or a reply changes shape. A newer client replaces an older daemon.
-pub const PROTOCOL_VERSION: u32 = 17;
+pub const PROTOCOL_VERSION: u32 = 18;

@@ -2,6 +2,7 @@
 #![expect(clippy::unwrap_used, reason = "test helpers fail by panicking")]
 
 mod agent;
+mod automation;
 mod support;
 mod wait;
 mod whiteboard;

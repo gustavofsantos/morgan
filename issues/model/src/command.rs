@@ -4,7 +4,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::ColumnMark;
 use crate::{
-    IssueKey, Priority, ProjectColor, ProjectSetup, Settings, Target, WhiteboardWrite, WorkspaceOp,
+    AutomationOp, IssueKey, Priority, ProjectColor, ProjectSetup, Settings, Target,
+    WhiteboardWrite, WorkspaceOp,
 };
 
 /// One request to the daemon.
@@ -14,6 +15,7 @@ pub enum Command {
     Read(Read),
     Write(Auth, Write),
     Workspace(Auth, WorkspaceOp),
+    Automation(AutomationOp),
     RequestToken {
         name: String,
         target: Target,

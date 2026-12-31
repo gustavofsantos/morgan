@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use morgan_ipc::{Handled, serve, socket_path};
 use morgan_issues_core::Core;
-use morgan_issues_model::{Command, PROTOCOL_VERSION};
+use morgan_issues_model::{AutomationOp, Command, PROTOCOL_VERSION, Read, Reply};
 use morgan_issues_store::SqliteStore;
 use morgan_issues_workspace::Workspaces;
 
@@ -44,6 +44,7 @@ pub fn run(dir: &Path, idle: Duration) -> Result<(), DaemonError> {
     let listener = UnixListener::bind(&socket)?;
     let core = Mutex::new(core);
     let workspaces = Workspaces::default();
+    let dir = dir.to_owned();
     serve(
         &listener,
         PROTOCOL_VERSION,
@@ -53,6 +54,7 @@ pub fn run(dir: &Path, idle: Duration) -> Result<(), DaemonError> {
             let answer = match command {
                 // Git takes its time: the rules stay free meanwhile.
                 Command::Workspace(auth, op) => workspaces.run(&core, &auth, &op),
+                Command::Automation(op) => automations(&dir, &core, &op),
                 command @ (Command::Read(_)
                 | Command::Write(..)
                 | Command::RequestToken { .. }
@@ -67,4 +69,25 @@ pub fn run(dir: &Path, idle: Duration) -> Result<(), DaemonError> {
     )?;
     fs::remove_file(&socket)?;
     Ok(())
+}
+
+/// Checked against the boards as they are now.
+fn automations(dir: &Path, core: &Mutex<Core>, op: &AutomationOp) -> Reply {
+    let mut core = core.lock().unwrap_or_else(PoisonError::into_inner);
+    let Reply::Boards(listed) = core.run(Command::Read(Read::Boards)) else {
+        return morgan_issues_automation::answer(dir, op, &[]);
+    };
+    let boards: Vec<_> = listed
+        .into_iter()
+        .filter_map(|board| {
+            let read = core.run(Command::Read(Read::Board(board.id)));
+            if let Reply::Board(view) = read {
+                Some(view)
+            } else {
+                None
+            }
+        })
+        .collect();
+    drop(core);
+    morgan_issues_automation::answer(dir, op, &boards)
 }

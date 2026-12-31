@@ -14,7 +14,7 @@ of it is here: the `mcp__morgan__*` tools talk to that app, and untracked `ui/`,
 - `shared/ui` (`morgan-ui`): theme, fonts, icons and components on GPUI Kit.
 - `shared/ipc` (`morgan-ipc`): an app and its daemon over a local socket.
 - `issues/model`: the types that cross boundaries. `issues/core`: the rules. `issues/store`: SQLite.
-- `issues/workspace`: git and a project's scripts. `issues/daemon`: the process that owns the data.
+- `issues/workspace`: git and a project's scripts. `issues/automation`: automations' YAML. `issues/daemon`: the process that owns the data.
 - `issues/client`: how to reach the daemon. `issues/cli`: the `mi` binary. `issues/app`: the window.
 - `tools/checks` (`morgan-checks`): repository rules written as tests. `tools/`: scripts and hooks.
 
