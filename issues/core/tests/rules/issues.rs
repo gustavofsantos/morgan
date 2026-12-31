@@ -215,8 +215,13 @@ fn a_card_asks_until_the_owner_says_something() {
     assert!(!asks(&mut tracker));
     tracker.done(token.clone(), comment("Keep it?", &["Yes", "No"]));
     // More from the agent does not answer it.
-    tracker.done(token, comment("Still waiting", &[]));
+    tracker.done(token.clone(), comment("Still waiting", &[]));
     assert!(asks(&mut tracker));
     tracker.done(Auth::Owner, comment("Yes", &[]));
+    assert!(!asks(&mut tracker));
+    // Asked again, and then the issue is over.
+    tracker.done(token, comment("Sure?", &["Yes"]));
+    assert!(asks(&mut tracker));
+    tracker.done(Auth::Owner, moving(key, "done", None));
     assert!(!asks(&mut tracker));
 }

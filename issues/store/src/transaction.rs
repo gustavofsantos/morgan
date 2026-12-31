@@ -103,6 +103,18 @@ impl Tx for SqliteTx<'_> {
         )
     }
 
+    fn asking(&self) -> Result<Vec<IssueKey>, StoreError> {
+        let query = "SELECT DISTINCT issue FROM comments AS asked \
+             WHERE json_array_length(data, '$.answers') > 0 AND NOT EXISTS ( \
+             SELECT 1 FROM comments AS said WHERE said.issue = asked.issue \
+             AND said.seq > asked.seq AND json_extract(said.data, '$.author.kind') = 'owner')";
+        let mut statement = self.0.prepare_cached(query).map_err(failed)?;
+        let rows = statement
+            .query_map([], |row| row.get::<_, u32>(0))
+            .map_err(failed)?;
+        rows.map(|row| row.map(IssueKey).map_err(failed)).collect()
+    }
+
     fn add_comment(&mut self, comment: &Comment) -> Result<CommentId, StoreError> {
         let query = "INSERT INTO comments (issue, data) VALUES (?1, ?2)";
         self.save(query, comment.issue.0, comment)?;

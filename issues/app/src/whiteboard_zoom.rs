@@ -5,8 +5,8 @@ use morgan_ui::icon;
 use morgan_ui::kit::component::StyledExt;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::{
-    Context, Div, InteractiveElement, MouseButton, ParentElement, Pixels, Point, ScrollDelta,
-    ScrollEvent, Styled, Window, div, point, px,
+    Context, Div, InteractiveElement, MouseButton, ParentElement, Pixels, Point, ScrollEvent,
+    Styled, Window, div, point, px,
 };
 
 use crate::whiteboard_bars::panel;
@@ -14,8 +14,8 @@ use crate::whiteboard_page::WhiteboardPage;
 
 const FARTHEST: f32 = 0.25;
 const NEAREST: f32 = 2.;
-/// One press of a button or of its key.
-const STEP: f32 = 1.25;
+/// Where the buttons and their keys stop, so that 100% is always on the way.
+const STEPS: [f32; 9] = [FARTHEST, 0.33, 0.5, 0.67, 0.8, 1., 1.25, 1.5, NEAREST];
 /// The wheel's travel that doubles the size.
 const TRAVEL: f32 = 240.;
 
@@ -31,7 +31,24 @@ impl WhiteboardPage {
             (self.pan.1 - y).mul_add(grown, y),
         );
         self.zoom = zoom;
+        let pan = self.pan;
+        if let Some(gesture) = &mut self.gesture {
+            gesture.rebase(pan);
+        }
         cx.notify();
+    }
+
+    /// One step nearer, or farther.
+    fn step(&mut self, nearer: bool, cx: &mut Context<Self>) {
+        let now = self.zoom;
+        let next = if nearer {
+            STEPS.into_iter().find(|step| *step > now * 1.001)
+        } else {
+            STEPS.into_iter().rev().find(|step| *step < now / 1.001)
+        };
+        if let Some(next) = next {
+            self.zoom_at(next / now, self.middle(), cx);
+        }
     }
 
     fn middle(&self) -> Point<Pixels> {
@@ -46,10 +63,7 @@ impl WhiteboardPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let by = match event.delta {
-            ScrollDelta::Pixels(by) => by,
-            ScrollDelta::Lines(_) => event.delta.pixel_delta(window.line_height()),
-        };
+        let by = event.delta.pixel_delta(window.line_height());
         if event.modifiers.secondary(cx) {
             let factor = (f32::from(by.y) / TRAVEL).exp2();
             self.zoom_at(factor, event.position, cx);
@@ -62,28 +76,25 @@ impl WhiteboardPage {
 
     /// The keys that change the size, held with the command key.
     pub(crate) fn zoom_key(&mut self, key: &str, cx: &mut Context<Self>) {
-        let factor = match key {
-            "=" | "+" => STEP,
-            "-" => 1. / STEP,
-            "0" => 1. / self.zoom,
-            _ => return,
-        };
-        self.zoom_at(factor, self.middle(), cx);
+        match key {
+            "=" | "+" => self.step(true, cx),
+            "-" => self.step(false, cx),
+            "0" => self.zoom_at(1. / self.zoom, self.middle(), cx),
+            _ => {}
+        }
     }
 
     pub(crate) fn render_zoom(&self, cx: &mut Context<Self>) -> Div {
-        let step = |id: &'static str, sign: &'static str, name: &'static str, factor: f32| {
+        let step = |id: &'static str, sign: &'static str, name: &'static str, nearer: bool| {
             Button::new(id)
                 .ghost()
                 .icon(icon(sign))
                 .accessibility_label(name)
                 .tooltip(name)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.zoom_at(factor, this.middle(), cx);
-                }))
+                .on_click(cx.listener(move |this, _, _, cx| this.step(nearer, cx)))
         };
-        let out = step("wb-zoom-out", "minus", "Zoom out", 1. / STEP);
-        let near = step("wb-zoom-in", "plus", "Zoom in", STEP);
+        let out = step("wb-zoom-out", "minus", "Zoom out", false);
+        let near = step("wb-zoom-in", "plus", "Zoom in", true);
         let reset = Button::new("wb-zoom-reset")
             .ghost()
             .w(px(64.))

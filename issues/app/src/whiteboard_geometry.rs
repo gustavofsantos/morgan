@@ -63,12 +63,13 @@ pub(crate) fn link_at(
     board: &Whiteboard,
     at: At,
     area: impl Fn(&WhiteboardItem) -> Area,
+    zoom: f32,
 ) -> Option<WhiteboardLink> {
     let end = |id: &str| board.items.iter().find(|item| item.id == id).map(&area);
     let on = |link: &&WhiteboardLink| match (end(&link.from), end(&link.to)) {
         (Some(from), Some(to)) => {
             let (start, stop) = arrow(from, to);
-            distance(at, start, stop) <= NEAR
+            distance(at, start, stop) <= NEAR / zoom
         }
         _ => false,
     };

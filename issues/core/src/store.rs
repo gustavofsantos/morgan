@@ -31,6 +31,8 @@ pub trait Tx {
     /// The highest number ever given, deleted issues included.
     fn last_number(&self) -> Result<u32, StoreError>;
     fn comments(&self, issue: IssueKey) -> Result<Vec<Comment>, StoreError>;
+    /// The issues where an agent offered answers and the owner said nothing since.
+    fn asking(&self) -> Result<Vec<IssueKey>, StoreError>;
     fn add_comment(&mut self, comment: &Comment) -> Result<CommentId, StoreError>;
     fn history(&self, issue: IssueKey) -> Result<Vec<HistoryEntry>, StoreError>;
     fn add_history(&mut self, issue: IssueKey, entry: &HistoryEntry) -> Result<(), StoreError>;

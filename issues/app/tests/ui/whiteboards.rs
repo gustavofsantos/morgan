@@ -287,3 +287,59 @@ fn a_whiteboard_is_found_by_its_name(cx: &mut TestAppContext) {
     assert!(app.shows("wb-canvas"), "the whiteboard is open");
     app.close();
 }
+
+#[gpui_kit::test]
+fn a_refused_text_leaves_the_focus_where_it_is(cx: &mut TestAppContext) {
+    let memory = tracker();
+    create(&memory);
+    let mut app = App::open(&memory, cx);
+    typing_a_note(&mut app);
+    memory.3.store(true, Ordering::Relaxed);
+    app.keys(morgan_ui::actions::FIND_KEYS);
+    app.input("pla");
+    memory.3.store(false, Ordering::Relaxed);
+    app.wait();
+    assert!(app.shows("hit-whiteboard-plan"), "the search was typed in");
+    app.close();
+}
+
+#[gpui_kit::test]
+fn a_number_opens_its_issue_before_a_whiteboard_that_has_it(cx: &mut TestAppContext) {
+    let memory = tracker();
+    memory.file("Arrows detach");
+    memory.owner(Write::Whiteboard(WhiteboardWrite::Create {
+        name: "Sprint 1".to_owned(),
+    }));
+    let mut app = App::open(&memory, cx);
+    app.keys(morgan_ui::actions::FIND_KEYS);
+    app.input("1");
+    app.keys("enter");
+    assert!(app.shows("add-relation"), "the issue's page is open");
+    app.close();
+}
+
+#[gpui_kit::test]
+fn a_refused_text_waits_on_its_own_whiteboard(cx: &mut TestAppContext) {
+    let memory = tracker();
+    create(&memory);
+    memory.owner(Write::Whiteboard(WhiteboardWrite::Create {
+        name: "Other".to_owned(),
+    }));
+    let mut app = App::open(&memory, cx);
+    typing_a_note(&mut app);
+    memory.3.store(true, Ordering::Relaxed);
+    app.keys("escape");
+    app.click("whiteboards-row");
+    app.click("whiteboard-other");
+    app.wait();
+    assert!(!app.shows("wb-draft"));
+    app.click("whiteboards-row");
+    app.click("whiteboard-plan");
+    app.wait();
+    assert!(app.shows("wb-draft"), "back where it was typed");
+    memory.3.store(false, Ordering::Relaxed);
+    app.click("whiteboards-row");
+    app.wait();
+    assert_eq!(shown(&memory).items[0].text, "Why now?");
+    app.close();
+}

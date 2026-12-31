@@ -36,7 +36,24 @@ pub(crate) fn named(backend: &dyn Backend, text: &str) -> Vec<Named> {
             hold(Screen::Automation, one.id, one.name);
         }
     }
+    // The one named exactly is not left out by the most that are listed.
+    found.sort_by_key(|one| one.name.to_lowercase() != wanted);
     found
+}
+
+/// The first few of each kind, so that neither hides the other.
+pub(crate) fn a_few(all: Vec<Named>, each: usize) -> Vec<Named> {
+    let (mut boards, mut others) = (0, 0);
+    let fits = |one: &Named| {
+        let count = if one.screen == Screen::Whiteboard {
+            &mut boards
+        } else {
+            &mut others
+        };
+        *count += 1;
+        *count <= each
+    };
+    all.into_iter().filter(fits).collect()
 }
 
 /// Its row among the results.

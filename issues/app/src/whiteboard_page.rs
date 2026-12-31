@@ -10,7 +10,8 @@ use morgan_ui::kit::{
 
 use crate::whiteboard_geometry::{At, units};
 use crate::whiteboard_gesture::Gesture;
-use crate::whiteboard_text::{Editing, Sent};
+use crate::whiteboard_refused::Sent;
+use crate::whiteboard_text::Editing;
 
 /// Where the top left of what is there goes when a whiteboard opens.
 const MARGIN: f32 = 80.;
@@ -27,7 +28,8 @@ pub(crate) struct WhiteboardPage {
     pub(crate) tool: Option<ItemKind>,
     pub(crate) chosen: Option<Chosen>,
     pub(crate) editing: Option<Editing>,
-    pub(crate) sent: Option<Sent>,
+    /// Texts sent and not yet known to be kept.
+    pub(crate) sent: Vec<Sent>,
     pub(crate) gesture: Option<Gesture>,
     /// How far the surface was moved.
     pub(crate) pan: At,
@@ -47,7 +49,7 @@ impl WhiteboardPage {
             tool: None,
             chosen: None,
             editing: None,
-            sent: None,
+            sent: Vec::new(),
             gesture: None,
             pan: (MARGIN, MARGIN),
             zoom: 1.,
@@ -60,7 +62,7 @@ impl WhiteboardPage {
         if board.id != self.board.id {
             self.tool = None;
             self.chosen = None;
-            self.editing = None;
+            self.set_aside(cx);
             self.gesture = None;
             let left = board.items.iter().map(|item| item.x).min();
             let top = board.items.iter().map(|item| item.y).min();

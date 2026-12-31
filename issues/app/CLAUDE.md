@@ -26,7 +26,7 @@ The window. It draws and sends commands; it holds no rules. Colours and fonts co
 - Whiteboards: `whiteboards_page.rs` (the list), `whiteboard_page.rs` (the open one's state), drawn
   by `whiteboard_canvas.rs`, `whiteboard_item.rs`, `whiteboard_paint.rs` and `whiteboard_bars.rs`;
   `whiteboard_removal.rs` deletes with an Undo,
-  `whiteboard_gesture.rs` is the pointer, `whiteboard_zoom.rs` how near it is seen, `whiteboard_text.rs` the typing, `whiteboard_geometry.rs`
+  `whiteboard_gesture.rs` is the pointer (holding what `whiteboard_held.rs` says), `whiteboard_zoom.rs` how near it is seen, `whiteboard_text.rs` the typing (`whiteboard_refused.rs` when a text is not kept), `whiteboard_geometry.rs`
   the arithmetic, `whiteboard_dialogs.rs` and `whiteboard_crumbs.rs` the owner's commands. The page
   shows a change at once and the next read confirms it.
 - Automations: `automations_page.rs` (the list), `automation_page.rs` (the open one, laid out as an

@@ -14,21 +14,45 @@ use morgan_ui::kit::{
 use morgan_ui::layout::muted;
 
 use crate::dialogs::{Enter, open_form};
-use crate::search_named::{Named, named, named_result};
+use crate::search_named::{Named, a_few, named, named_result};
 use crate::workspace::Screen;
 use crate::{Backend, Workspace};
 
 /// The most results listed; typing more narrows them.
 const SHOWN: usize = 10;
-/// The most of them that are found by name, listed first.
-const NAMED: usize = 4;
+/// The most of each kind that is found by name, listed first.
+const NAMED: usize = 3;
+
+/// What was found: the issue asked for by its key or number, what has the name, and the rest.
+#[derive(Clone, Default)]
+struct Found {
+    exact: Option<Card>,
+    names: Vec<Named>,
+    cards: Vec<Card>,
+}
+
+impl Found {
+    fn new(asked: &str, names: Vec<Named>, mut cards: Vec<Card>) -> Self {
+        let asked = asked.trim();
+        let place = cards.iter().position(|card| {
+            let key = card.key.to_string();
+            let number = key.rsplit('-').next();
+            key.eq_ignore_ascii_case(asked) || number == Some(asked)
+        });
+        Self {
+            exact: place.map(|place| cards.remove(place)),
+            names: a_few(names, NAMED),
+            cards,
+        }
+    }
+}
 
 struct SearchForm {
     workspace: WeakEntity<Workspace>,
     backend: Arc<dyn Backend>,
     input: Entity<InputState>,
     /// What was found for the text in the field; `None` while the field is empty.
-    found: Option<(Vec<Named>, Vec<Card>)>,
+    found: Option<Found>,
     _subscription: Subscription,
 }
 
@@ -59,12 +83,14 @@ impl SearchForm {
         match event {
             InputEvent::Change => self.look(window, cx),
             InputEvent::PressEnter { .. } => {
-                let Some((names, cards)) = &self.found else {
+                let Some(found) = &self.found else {
                     return;
                 };
-                if let Some(one) = names.first().cloned() {
+                if let Some(key) = found.exact.as_ref().map(|card| card.key) {
+                    self.open(key, window, cx);
+                } else if let Some(one) = found.names.first().cloned() {
                     self.open_named(one, window, cx);
-                } else if let Some(key) = cards.first().map(|card| card.key) {
+                } else if let Some(key) = found.cards.first().map(|card| card.key) {
                     self.open(key, window, cx);
                 }
             }
@@ -92,7 +118,7 @@ impl SearchForm {
                 if let Ok(Reply::Issues(cards)) = reply
                     && this.input.read(cx).value() == text.as_str()
                 {
-                    this.found = Some((names, cards));
+                    this.found = Some(Found::new(&text, names, cards));
                     cx.notify();
                 }
             }));
@@ -160,20 +186,28 @@ impl Enter for SearchForm {
 
 impl Render for SearchForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let (names, cards) = self.found.clone().unwrap_or_default();
-        let none = self.found.is_some() && names.is_empty() && cards.is_empty();
+        let Found {
+            exact,
+            names,
+            cards,
+        } = self.found.clone().unwrap_or_default();
+        let none = self.found.is_some() && exact.is_none() && names.is_empty() && cards.is_empty();
+        let exact = exact.map(|card| {
+            let board = self.board_name(&card.board, cx);
+            Self::result(&card, board, cx)
+        });
         let names: Vec<_> = names
             .into_iter()
-            .take(NAMED)
             .map(|one| {
                 named_result(&one, cx).on_click(cx.listener(move |this, _, window, cx| {
                     this.open_named(one.clone(), window, cx);
                 }))
             })
             .collect();
+        let shown = SHOWN.saturating_sub(names.len() + usize::from(exact.is_some()));
         let results: Vec<_> = cards
             .iter()
-            .take(SHOWN - names.len())
+            .take(shown)
             .map(|card| {
                 let board = self.board_name(&card.board, cx);
                 Self::result(card, board, cx)
@@ -185,6 +219,7 @@ impl Render for SearchForm {
             .gap_2()
             .child(Input::new(&self.input))
             .children(none.then(|| muted("Nothing has that.", cx)))
+            .children(exact)
             .children(names)
             .children(results)
     }

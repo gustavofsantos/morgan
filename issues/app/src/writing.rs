@@ -42,13 +42,13 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let command = Command::Write(Auth::Owner, write.clone());
-        self.send_either(command, window, cx, move |this, reply, window, cx| {
-            if reply.is_none()
-                && let Write::Whiteboard(write) = &write
-            {
-                let page = this.whiteboard_page.clone();
-                page.update(cx, |page, cx| page.refused(write, window, cx));
-            }
+        self.send_either(command, window, cx, move |this, reply, _, cx| {
+            let Write::Whiteboard(write) = &write else {
+                return;
+            };
+            let kept = reply.is_some();
+            let page = this.whiteboard_page.clone();
+            page.update(cx, |page, cx| page.answered(write, kept, cx));
         });
     }
 

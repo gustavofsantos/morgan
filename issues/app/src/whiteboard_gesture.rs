@@ -8,33 +8,9 @@ use crate::whiteboard_geometry::{Area, At, link_at, whole};
 use crate::whiteboard_page::{Chosen, WhiteboardPage};
 use crate::whiteboard_text::Target;
 
-/// Less than this is a click that trembled.
-const SLACK: f32 = 3.;
+pub(crate) use crate::whiteboard_held::{Gesture, Held};
+
 const SIDE_MIN: f32 = 40.;
-
-#[derive(Clone)]
-pub(crate) enum Held {
-    Surface { pan: At },
-    Item { id: String, was_chosen: bool },
-    Corner { id: String },
-    Arrow { from: String },
-}
-
-pub(crate) struct Gesture {
-    pub(crate) held: Held,
-    /// Where the pointer went down, and where it is now, in the window.
-    from: Point<Pixels>,
-    pub(crate) to: Point<Pixels>,
-}
-
-impl Gesture {
-    /// How far the pointer went, once it went further than a tremble.
-    fn delta(&self) -> Option<At> {
-        let moved = self.to - self.from;
-        let (x, y) = (f32::from(moved.x), f32::from(moved.y));
-        (x.abs() > SLACK || y.abs() > SLACK).then_some((x, y))
-    }
-}
 
 impl WhiteboardPage {
     /// An item as it is drawn: where the pointer has it, while it holds it.
@@ -91,7 +67,7 @@ impl WhiteboardPage {
             self.place(kind, at, window, cx);
             return;
         }
-        let link = link_at(&self.board, at, |item| self.area_of(item));
+        let link = link_at(&self.board, at, |item| self.area_of(item), self.zoom);
         self.chosen = link.map(Chosen::Link);
         if self.chosen.is_none() && !was_typing {
             self.hold(Held::Surface { pan: self.pan }, event.position, cx);

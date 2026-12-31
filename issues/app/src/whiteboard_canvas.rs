@@ -11,6 +11,7 @@ use crate::whiteboard_paint::paint;
 
 impl Render for WhiteboardPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.restore(window, cx);
         div()
             .id("wb-canvas")
             .test_support()
