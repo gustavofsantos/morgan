@@ -229,3 +229,45 @@ fn an_automation_is_deleted_after_asking(cx: &mut TestAppContext) {
     assert!(matches!(asked.as_slice(), [AutomationOp::Remove { id, .. }] if id == "crew"));
     app.close();
 }
+
+/// The file of the open automation gained comments.
+fn commented(memory: &Arc<Memory>, app: &mut App<'_>) {
+    let mut report = crew(Trigger::Manual, vec![comment("one")]);
+    report.comments = true;
+    memory.2.lock().unwrap().report = Some(report);
+    app.wait();
+}
+
+#[gpui_kit::test]
+fn a_form_says_that_comments_go_and_keeps_what_was_typed(cx: &mut TestAppContext) {
+    let memory = tracker();
+    let mut app = opened(&memory, cx, vec![comment("one")]);
+    // Comments that appear while the form is open are said before anything is saved.
+    app.click("step-0");
+    app.click("step-text");
+    app.input("!");
+    commented(&memory, &mut app);
+    app.click("keep-step");
+    app.wait();
+    assert_eq!(memory.2.lock().unwrap().asked, Vec::<AutomationOp>::new());
+    assert!(app.shows("keep-step"), "the text is still there");
+    app.click("keep-step");
+    app.wait();
+    assert!(!app.shows("keep-step"));
+    let kept = saved(&memory).steps;
+    assert!(matches!(kept.as_slice(), [Step::Comment(text)] if text.contains('!')));
+    app.close();
+}
+
+#[gpui_kit::test]
+fn comments_are_not_removed_over_a_file_that_changed(cx: &mut TestAppContext) {
+    let memory = tracker();
+    let mut app = opened(&memory, cx, vec![comment("one")]);
+    commented(&memory, &mut app);
+    app.click("remove-0");
+    written_outside(&memory, &mut app, vec![comment("theirs")]);
+    app.click("lose-comments");
+    app.wait();
+    assert_eq!(memory.2.lock().unwrap().asked, Vec::<AutomationOp>::new());
+    app.close();
+}

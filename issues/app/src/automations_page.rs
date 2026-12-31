@@ -24,7 +24,7 @@ impl Workspace {
         let empty = rows.is_empty().then(|| muted("No automations yet", cx));
         let new = primary("new-automation")
             .label("New automation")
-            .on_click(cx.listener(|_, _, window, cx| name_automation(None, window, cx)));
+            .on_click(cx.listener(|this, _, window, cx| name_automation(this, None, window, cx)));
         let heading = div()
             .h_flex()
             .items_center()

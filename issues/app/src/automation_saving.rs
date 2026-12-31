@@ -5,14 +5,33 @@ use morgan_ui::kit::component::input::InputState;
 use morgan_ui::kit::{AppContext, Context, Entity, IntoElement, Render, WeakEntity, Window};
 
 use crate::Workspace;
-use crate::automation_losses::ask_to_lose_comments;
+use crate::automation_losses::{ask_to_lose_comments, keep_footer, warns_first};
 use crate::dialog_footer::name_form;
-use crate::dialogs::{create_button, open_form, submit};
+use crate::dialogs::{open_form, submit};
 
 impl Workspace {
     /// The open automation, to change and give to [`Self::change_automation`].
     pub(crate) fn open_built(&self) -> Option<Automation> {
         self.data.automations.open.as_ref()?.automation.clone()
+    }
+
+    /// Whether saving the open one would remove comments from its file.
+    pub(crate) fn loses_comments(&self) -> bool {
+        let open = self.data.automations.open.as_ref();
+        open.is_some_and(|report| report.comments)
+    }
+
+    /// [`Self::change_automation`], once the owner agreed to lose the comments.
+    pub(crate) fn change_agreed(
+        &mut self,
+        automation: Automation,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(report) = &mut self.data.automations.open {
+            report.comments = false;
+        }
+        self.change_automation(automation, window, cx);
     }
 
     pub(crate) fn change_automation(
@@ -25,7 +44,7 @@ impl Workspace {
             return;
         };
         if report.comments {
-            ask_to_lose_comments(automation, window, cx);
+            ask_to_lose_comments(report.automation.clone(), automation, window, cx);
             return;
         }
         // Shown at once, so that the next change starts from this one.
@@ -69,10 +88,13 @@ struct NameForm {
     name: Entity<InputState>,
     /// Whether the open one is renamed, rather than a new one made.
     renaming: bool,
+    /// Whether the form says that saving removes the file's comments.
+    warns: bool,
 }
 
 /// Renames the open automation when `current` is its name, else makes a new one.
 pub(crate) fn name_automation(
+    workspace: &Workspace,
     current: Option<String>,
     window: &mut Window,
     cx: &mut Context<Workspace>,
@@ -87,6 +109,7 @@ pub(crate) fn name_automation(
         workspace: owner,
         name: name.clone(),
         renaming,
+        warns: renaming && workspace.loses_comments(),
     });
     open_form(None, form, &name, window, cx);
 }
@@ -94,6 +117,9 @@ pub(crate) fn name_automation(
 impl NameForm {
     fn keep(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let renaming = self.renaming;
+        if renaming && warns_first(&self.workspace, &mut self.warns, cx) {
+            return;
+        }
         let Some(name) = submit(&self.name, window, cx) else {
             return;
         };
@@ -103,7 +129,7 @@ impl NameForm {
                 // Applied to the automation as it is now, not as the dialog found it.
                 if let Some(mut automation) = workspace.open_built() {
                     automation.name = name;
-                    workspace.change_automation(automation, window, cx);
+                    workspace.change_agreed(automation, window, cx);
                 }
             } else {
                 let automation = Automation {
@@ -119,13 +145,13 @@ impl NameForm {
 }
 
 impl Render for NameForm {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let label = if self.renaming {
             "Rename"
         } else {
             "Create automation"
         };
-        let keep = create_button("keep-name", label, cx, Self::keep);
-        name_form(&self.name, keep, cx)
+        let keep = keep_footer(self.warns, ("keep-name", label), Self::keep, window, cx);
+        name_form(&self.name, keep)
     }
 }

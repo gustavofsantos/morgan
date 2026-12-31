@@ -11,9 +11,8 @@ use morgan_ui::layout::danger;
 
 use crate::Workspace;
 use crate::automation_edit::{ListPath, agent_names, put};
+use crate::automation_losses::{keep_footer, warns_first};
 use crate::automation_step_draft::{Draft, KINDS, Kind};
-use crate::dialog_footer::footer;
-use crate::dialogs::create_button;
 
 /// Where the step goes: a list, and the place in it when one is being changed.
 pub(crate) struct Slot {
@@ -36,6 +35,8 @@ pub(crate) struct StepForm {
     typed: (String, String),
     /// Why it was not saved.
     problem: Option<&'static str>,
+    /// Whether the form says that saving removes the file's comments.
+    warns: bool,
 }
 
 pub(crate) fn edit_step(
@@ -77,6 +78,7 @@ pub(crate) fn edit_step(
         seen: automation.steps,
         typed,
         problem: None,
+        warns: workspace.loses_comments(),
     });
     window.open_dialog(cx, move |dialog, _, cx| {
         // What was typed is not lost to Escape or a click outside.
@@ -129,6 +131,9 @@ impl StepForm {
             );
             return;
         };
+        if warns_first(&self.workspace, &mut self.warns, cx) {
+            return;
+        }
         window.close_dialog(cx);
         put(
             &mut automation.steps,
@@ -138,7 +143,7 @@ impl StepForm {
         );
         // A form can outlive the window's content only while it closes.
         drop(self.workspace.update(cx, |workspace, cx| {
-            workspace.change_automation(automation, window, cx);
+            workspace.change_agreed(automation, window, cx);
         }));
     }
 
@@ -149,7 +154,7 @@ impl StepForm {
 }
 
 impl Render for StepForm {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let kind = self.draft.kind;
         let name = (kind == Kind::Agent).then(|| div().child(Input::new(&self.name)));
         let text = (kind != Kind::Move).then(|| {
@@ -159,7 +164,8 @@ impl Render for StepForm {
                 .child(Textarea::new(&self.text))
         });
         let choices = self.choices(cx);
-        let keep = create_button("keep-step", "Save step", cx, Self::keep);
+        let save = ("keep-step", "Save step");
+        let end = keep_footer(self.warns, save, Self::keep, window, cx);
         div()
             .v_flex()
             .gap_3()
@@ -167,6 +173,6 @@ impl Render for StepForm {
             .children(choices)
             .children(text)
             .children(self.problem.map(|why| danger(why, cx)))
-            .child(footer(keep, cx))
+            .child(end)
     }
 }

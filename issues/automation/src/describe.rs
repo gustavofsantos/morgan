@@ -1,9 +1,11 @@
 //! Steps in words: what a plan says and what a run records.
 
-use morgan_issues_model::{Access, AgentKind, Automation, IssueKey, Step};
+use morgan_issues_model::{Access, AgentKind, Automation, BoardView, IssueKey, Step};
+
+use crate::names::Names;
 
 /// What the step does; `on` names the issue.
-pub(crate) fn label(step: &Step, on: &str) -> String {
+pub(crate) fn label(step: &Step, on: &str, names: &Names<'_>) -> String {
     match step {
         Step::Agent(agent) => {
             let by = match agent.by {
@@ -22,44 +24,58 @@ pub(crate) fn label(step: &Step, on: &str) -> String {
             format!("If {} says “{}”", condition.step, condition.says)
         }
         Step::Ask(ask) => format!("Ask you: {}", ask.question),
-        Step::Move(column) => format!("Move {on} to {column}"),
+        Step::Move(column) => format!("Move {on} to {}", names.column(column)),
         Step::Comment(text) => format!("Comment on {on}: {}", first_line(text)),
-        Step::File(file) => format!("Create an issue on {}: {}", file.board, file.title),
+        Step::File(file) => {
+            let board = names.board(&file.board);
+            format!("Create an issue on {board}: {}", file.title)
+        }
         Step::Run(command) => format!("Run `{}` on this computer", first_line(command)),
     }
 }
 
 /// Every step, the ones inside others further in.
-pub(crate) fn plan(automation: &Automation, issue: Option<IssueKey>) -> Vec<String> {
+pub(crate) fn plan(
+    automation: &Automation,
+    issue: Option<IssueKey>,
+    boards: &[BoardView],
+) -> Vec<String> {
     let on = issue.map_or_else(|| "the issue".to_owned(), |key| key.to_string());
     let mut lines = Vec::new();
-    list(&mut lines, &automation.steps, &on, "");
+    let names = Names {
+        boards,
+        trigger: &automation.when,
+    };
+    list(&mut lines, &automation.steps, (&on, &names), "");
     lines
 }
 
-fn list(lines: &mut Vec<String>, steps: &[Step], on: &str, indent: &str) {
+/// The issue's name, and what the ids are called.
+type About<'a> = (&'a str, &'a Names<'a>);
+
+fn list(lines: &mut Vec<String>, steps: &[Step], about: About<'_>, indent: &str) {
     for step in steps {
-        lines.push(format!("{indent}{}", label(step, on)));
+        lines.push(format!("{indent}{}", label(step, about.0, about.1)));
         let inner = format!("{indent}  ");
         match step {
-            Step::Parallel(together) => list(lines, together, on, &inner),
+            Step::Parallel(together) => list(lines, together, about, &inner),
             Step::If(condition) => {
-                list(lines, &condition.then, on, &inner);
-                otherwise(lines, &condition.otherwise, on, indent, "Otherwise");
+                list(lines, &condition.then, about, &inner);
+                otherwise(lines, &condition.otherwise, about, indent, "Otherwise");
             }
             Step::Ask(ask) => {
-                list(lines, &ask.yes, on, &inner);
-                otherwise(lines, &ask.no, on, indent, "If you say no");
+                list(lines, &ask.yes, about, &inner);
+                otherwise(lines, &ask.no, about, indent, "If you say no");
             }
             Step::Agent(_) | Step::Move(_) | Step::Comment(_) | Step::File(_) | Step::Run(_) => {}
         }
     }
 }
 
-fn otherwise(lines: &mut Vec<String>, steps: &[Step], on: &str, indent: &str, word: &str) {
+fn otherwise(lines: &mut Vec<String>, steps: &[Step], about: About<'_>, indent: &str, word: &str) {
     if !steps.is_empty() {
         lines.push(format!("{indent}{word}"));
-        list(lines, steps, on, &format!("{indent}  "));
+        list(lines, steps, about, &format!("{indent}  "));
     }
 }
 

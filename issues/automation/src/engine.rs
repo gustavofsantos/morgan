@@ -7,12 +7,13 @@ use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::Instant;
 
-use morgan_issues_model::{BODY_MAX, IssueKey, Step, TITLE_MAX};
+use morgan_issues_model::{BODY_MAX, IssueKey, Step, TITLE_MAX, Trigger};
 
 use crate::cut::cut;
 use crate::describe::label;
 use crate::desk::Desk;
 use crate::halt::Halt;
+use crate::names::Names;
 use crate::record::Record;
 use crate::runner::{Means, POLL};
 use crate::tracker::Refusal;
@@ -25,6 +26,8 @@ pub(crate) struct Session<'a> {
     /// The run's own folder, for what its programs read and write.
     pub files: PathBuf,
     pub issue: Option<IssueKey>,
+    /// What started it, which says where the issue can be.
+    pub trigger: Trigger,
     pub stop: &'a AtomicBool,
     pub record: &'a Record,
     /// Where the owner's answers arrive, and the turn to ask.
@@ -51,7 +54,12 @@ impl Session<'_> {
         let on = self
             .issue
             .map_or_else(|| "the issue".to_owned(), |key| key.to_string());
-        let place = self.record.begin(label(step, &on));
+        let boards = self.means.tracker.boards();
+        let names = Names {
+            boards: &boards,
+            trigger: &self.trigger,
+        };
+        let place = self.record.begin(label(step, &on, &names));
         let done = self.act(step);
         self.record.end(place, &done);
         done.map(drop)

@@ -3,13 +3,18 @@
 use morgan_issues_model::{AutomationReport, AutomationRun, AutomationSummary, RunState, Trigger};
 
 pub(crate) fn listed(one: &AutomationSummary) -> String {
+    // One started by hand is neither on nor off.
+    let by_hand = matches!(one.when, Some(Trigger::Manual));
     let state = match one.problems {
+        0 if by_hand => "started by the owner".to_owned(),
         0 if one.enabled => "on".to_owned(),
+        0 if one.changed => "off (its file changed)".to_owned(),
         0 => "off".to_owned(),
         1 => "1 problem".to_owned(),
         many => format!("{many} problems"),
     };
-    let when = one.when.as_ref().map_or_else(String::new, starts);
+    let timed = one.when.as_ref().filter(|_| !by_hand);
+    let when = timed.map_or_else(String::new, starts);
     format!("{} ({}): {state} {when}", one.id, one.name)
         .trim_end()
         .to_owned()
@@ -21,6 +26,9 @@ pub(crate) fn shown(report: &AutomationReport) -> Vec<String> {
     if !report.id.is_empty() {
         lines.push(report.yaml.trim_end().to_owned());
         lines.push(String::new());
+    }
+    if report.changed {
+        lines.push("Off: its file changed since the owner turned it on.".to_owned());
     }
     if report.problems.is_empty() {
         lines.push("✓ Ready to run.".to_owned());
@@ -62,7 +70,7 @@ const fn state(state: RunState) -> &'static str {
 
 fn starts(trigger: &Trigger) -> String {
     match trigger {
-        Trigger::Manual => "when run".to_owned(),
+        Trigger::Manual => String::new(),
         Trigger::Column { board, column } => format!("when an issue enters {board}/{column}"),
         Trigger::Schedule { days, at } => {
             let days = days.iter().map(|day| format!("{day:?} "));

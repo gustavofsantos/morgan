@@ -20,7 +20,10 @@ An automation is `automations/<id>.yaml` in the data folder (MORGAN_ISSUES_HOME,
     - comment: \"{Look}\"    # an agent step's answer, by its name
     - move: needs-me
     - file: { board: tasks, title: Follow up, priority: low }
-    - run: make test";
+    - run: make test
+
+Only the owner runs one, or turns it on to start by itself, in the window. Changing
+the file of one that is on turns it off.";
 
 #[derive(Debug, Subcommand)]
 pub enum AutomationCommand {

@@ -37,6 +37,10 @@ impl Desk {
         self.locked().said
     }
 
+    pub(crate) fn waiting(&self) -> bool {
+        self.locked().open
+    }
+
     pub(crate) fn close(&self) {
         self.locked().open = false;
     }

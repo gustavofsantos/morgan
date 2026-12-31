@@ -80,8 +80,8 @@ fn title(report: &AutomationReport, cx: &mut Context<Workspace>) -> AnyElement {
         .accessibility_label("Rename")
         .tooltip("Rename")
         .child(name)
-        .on_click(cx.listener(move |_, _, window, cx| {
-            name_automation(Some(current.clone()), window, cx);
+        .on_click(cx.listener(move |this, _, window, cx| {
+            name_automation(this, Some(current.clone()), window, cx);
         }))
         .into_any_element()
 }

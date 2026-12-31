@@ -22,8 +22,8 @@ impl Runner {
     /// An issue is now in `column` of `board`, moved or created by the owner or an agent. What a run
     /// itself moves never gets here.
     pub fn entered(&self, issue: IssueKey, board: &str, column: &str, by_agent: bool) {
-        // An agent writing while a run is on the issue is taken for the run's own.
-        if by_agent && self.running_on(issue) {
+        // An agent writing while a run works on the issue is taken for the run's own.
+        if by_agent && self.working_on(issue) {
             return;
         }
         for (id, automation) in self.enabled() {

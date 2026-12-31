@@ -71,7 +71,7 @@ fn a_run_works_in_the_issues_workspace_and_writes_under_its_name() {
     fs::write(folder.join("finish.yaml"), yaml).unwrap();
 
     let plan = mi.ok(&["automation", "plan", "finish", "--issue", "MOR-1"]);
-    assert!(plan.contains("Move MOR-1 to doing"), "{plan}");
+    assert!(plan.contains("Move MOR-1 to Doing"), "{plan}");
     assert_eq!(mi.ok(&["automation", "runs"]).trim(), "no runs");
 
     let run = AutomationOp::Run {

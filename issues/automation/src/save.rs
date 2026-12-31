@@ -5,7 +5,8 @@ use morgan_issues_model::{Access, Auth, Automation, ErrorCode, Failure, Step};
 use crate::approval::{self, Standing};
 use crate::folder;
 use crate::parse::{parse, write};
-use crate::runner::{Runner, owner, refused};
+use crate::refusal::{owner, refused};
+use crate::runner::Runner;
 
 impl Runner {
     /// Gives the id it was kept under. It stays on only while turning it on would not have to be

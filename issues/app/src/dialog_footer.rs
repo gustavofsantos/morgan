@@ -25,12 +25,12 @@ pub(crate) fn footer(create: Button, cx: &App) -> Div {
 }
 
 /// A dialog that asks for a name, typed as the title of what it names.
-pub(crate) fn name_form(name: &Entity<InputState>, keep: Button, cx: &App) -> Div {
+pub(crate) fn name_form(name: &Entity<InputState>, end: Div) -> Div {
     div()
         .v_flex()
         .gap_3()
         .child(div().pr_6().child(title_input(name)))
-        .child(footer(keep, cx))
+        .child(end)
 }
 
 /// A confirmation's end: leave it, under `id`, or go ahead.

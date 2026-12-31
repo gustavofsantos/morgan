@@ -15,6 +15,7 @@ use crate::desk::Desk;
 use crate::engine::Session;
 use crate::parse::parse;
 use crate::record::{Record, now};
+use crate::refusal::{owner, refused};
 use crate::{folder, history, programs::Programs, tracker::Tracker};
 
 /// How often the owner's reply is looked for.
@@ -74,8 +75,11 @@ impl Runner {
         self.locked().iter().any(|one| one.automation == automation)
     }
 
-    pub(crate) fn running_on(&self, issue: IssueKey) -> bool {
-        self.locked().iter().any(|one| one.issue == Some(issue))
+    /// Whether a run is at work on the issue. One waiting for the owner's answer is not.
+    pub(crate) fn working_on(&self, issue: IssueKey) -> bool {
+        let active = self.locked();
+        let mut on = active.iter().filter(|one| one.issue == Some(issue));
+        on.any(|one| !one.desk.waiting())
     }
 
     pub(crate) fn start(
@@ -151,6 +155,7 @@ impl Runner {
                 name: automation.name,
                 files: history::folder(&means.dir).join(&id),
                 issue,
+                trigger: automation.when,
                 stop: &stop,
                 record: &record,
                 desk: &desk,
@@ -235,15 +240,4 @@ impl Runner {
     fn locked(&self) -> MutexGuard<'_, Vec<Active>> {
         self.active.lock().unwrap_or_else(PoisonError::into_inner)
     }
-}
-
-pub(crate) fn owner(auth: &Auth, what: &str) -> Result<(), Failure> {
-    if *auth == Auth::Owner {
-        return Ok(());
-    }
-    Err(refused(ErrorCode::Denied, format!("only the owner {what}")))
-}
-
-pub(crate) fn refused(code: ErrorCode, message: String) -> Failure {
-    Failure { code, message }
 }

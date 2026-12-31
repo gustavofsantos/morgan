@@ -67,10 +67,15 @@ pub(crate) fn save(dir: &Path, id: &str, yaml: &str) -> io::Result<()> {
 }
 
 pub(crate) fn remove(dir: &Path, id: &str) -> io::Result<()> {
-    if !is_id(id) {
+    // One named badly is listed under its whole file name.
+    let name = if is_id(id) {
+        format!("{id}.yaml")
+    } else if ids(dir)?.iter().any(|listed| listed == id) {
+        id.to_owned()
+    } else {
         return Err(io::ErrorKind::NotFound.into());
-    }
-    fs::remove_file(dir.join(FOLDER).join(format!("{id}.yaml")))
+    };
+    fs::remove_file(dir.join(FOLDER).join(name))
 }
 
 /// # Errors

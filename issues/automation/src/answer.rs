@@ -10,7 +10,8 @@ use morgan_issues_model::{
 
 use crate::approval::{self, Standing};
 use crate::comments::has_comments;
-use crate::runner::{Runner, owner, refused};
+use crate::refusal::{owner, refused};
+use crate::runner::Runner;
 use crate::{check::problems, describe::plan, folder, history, parse::parse};
 
 impl Runner {
@@ -39,9 +40,10 @@ impl Runner {
             AutomationOp::Check(yaml) => {
                 folder::fits(yaml).map(|()| shown(report("", yaml.clone(), &boards())))
             }
-            AutomationOp::Plan { id, issue } => {
-                folder::read(dir, id).map(|yaml| planned(&report(id, yaml, &boards()), *issue))
-            }
+            AutomationOp::Plan { id, issue } => folder::read(dir, id).map(|yaml| {
+                let boards = boards();
+                planned(&report(id, yaml, &boards), *issue, &boards)
+            }),
             AutomationOp::Runs(id) => history::list(dir, id.as_deref()).map(Reply::Runs),
             AutomationOp::Run { auth, id, issue } => Ok(self
                 .start(auth, id, *issue)
@@ -124,9 +126,9 @@ fn missing(op: &AutomationOp) -> String {
 }
 
 /// The steps in words, then what keeps them from running.
-fn planned(report: &AutomationReport, issue: Option<IssueKey>) -> Reply {
+fn planned(report: &AutomationReport, issue: Option<IssueKey>, boards: &[BoardView]) -> Reply {
     let steps = report.automation.as_ref();
-    let mut lines = steps.map_or_else(Vec::new, |automation| plan(automation, issue));
+    let mut lines = steps.map_or_else(Vec::new, |automation| plan(automation, issue, boards));
     let problems = report.problems.iter();
     lines.extend(problems.map(|problem| format!("Not ready: {problem}")));
     Reply::Plan(lines)

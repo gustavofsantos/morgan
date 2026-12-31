@@ -12,9 +12,8 @@ use morgan_ui::layout::danger;
 use morgan_ui::segmented;
 
 use crate::Workspace;
+use crate::automation_losses::{keep_footer, warns_first};
 use crate::automation_step_words::board_name;
-use crate::dialog_footer::footer;
-use crate::dialogs::create_button;
 use crate::picker::picker;
 
 const DAYS: [Weekday; 7] = [
@@ -44,6 +43,8 @@ struct TriggerForm {
     boards: Vec<BoardView>,
     /// Why it was not saved.
     problem: Option<&'static str>,
+    /// Whether the form says that saving removes the file's comments.
+    warns: bool,
 }
 
 pub(crate) fn edit_trigger(
@@ -76,6 +77,7 @@ pub(crate) fn edit_trigger(
         at,
         boards,
         problem: None,
+        warns: workspace.loses_comments(),
     });
     window.open_dialog(cx, move |dialog, _, _| {
         dialog.title("Starts").pb_0().child(form.clone())
@@ -109,12 +111,15 @@ impl TriggerForm {
             cx.notify();
             return;
         };
+        if warns_first(&self.workspace, &mut self.warns, cx) {
+            return;
+        }
         window.close_dialog(cx);
         // A form can outlive the window's content only while it closes.
         drop(self.workspace.update(cx, |workspace, cx| {
             if let Some(mut automation) = workspace.open_built() {
                 automation.when = when;
-                workspace.change_automation(automation, window, cx);
+                workspace.change_agreed(automation, window, cx);
             }
         }));
     }
@@ -204,7 +209,7 @@ const fn gpui_id(day: Weekday) -> &'static str {
 }
 
 impl Render for TriggerForm {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let kinds = [
             (Kind::Manual, "starts-manual", "When you run it"),
             (Kind::Column, "starts-column", "Issue enters a column"),
@@ -222,7 +227,8 @@ impl Render for TriggerForm {
             (self.kind == Kind::Column).then(|| self.column_choices(cx).into_any_element());
         let schedule =
             (self.kind == Kind::Schedule).then(|| self.schedule_choices(cx).into_any_element());
-        let keep = create_button("keep-trigger", "Save", cx, Self::keep);
+        let save = ("keep-trigger", "Save");
+        let end = keep_footer(self.warns, save, Self::keep, window, cx);
         div()
             .v_flex()
             .gap_3()
@@ -230,6 +236,6 @@ impl Render for TriggerForm {
             .children(column)
             .children(schedule)
             .children(self.problem.map(|why| danger(why, cx)))
-            .child(footer(keep, cx))
+            .child(end)
     }
 }

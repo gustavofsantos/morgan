@@ -128,3 +128,13 @@ fn a_file_says_whether_it_has_comments() {
         }
     }
 }
+
+#[test]
+fn a_file_named_badly_is_deleted_under_the_name_it_is_listed_by() {
+    let fixture = Fixture::new();
+    fixture.keep("Review crew", "name: One\n");
+    let reply = remove(&fixture, Auth::Owner, "Review crew.yaml");
+    assert!(matches!(reply, Reply::Done(_)), "{reply:?}");
+    let file = fixture.dir.path().join(FOLDER).join("Review crew.yaml");
+    assert!(!file.exists());
+}

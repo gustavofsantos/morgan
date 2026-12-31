@@ -31,6 +31,22 @@ fn at(day: i8, hour: i8, second: i8) -> ZonedDateTime {
 }
 
 #[test]
+fn a_run_waiting_for_an_answer_does_not_hide_an_agents_move() {
+    let fixture = Fixture::new();
+    fixture.keep("enter", COLUMN);
+    fixture.keep(
+        "asker",
+        "name: Asker\nwhen: manual\nsteps:\n  - ask: { question: Go?, yes: [{ comment: ok }] }\n",
+    );
+    enable(&fixture, Auth::Owner, "enter", true);
+    let asking = fixture.start("asker", Some(ISSUE));
+    fixture.until(&asking, RunState::Waiting);
+    fixture.runner.entered(ISSUE, "tasks", "done", true);
+    assert_eq!(fixture.runs().len(), 2);
+    fixture.runner.stop_all();
+}
+
+#[test]
 fn an_issue_that_enters_the_column_starts_what_is_on() {
     let fixture = Fixture::new();
     fixture.keep("enter", COLUMN);

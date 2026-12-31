@@ -2,7 +2,8 @@
 
 use morgan_issues_model::{Auth, ErrorCode, Failure};
 
-use crate::runner::{Runner, owner, refused};
+use crate::refusal::{owner, refused};
+use crate::runner::Runner;
 use crate::{approval, folder};
 
 impl Runner {

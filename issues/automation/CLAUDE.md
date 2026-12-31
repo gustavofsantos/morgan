@@ -5,12 +5,14 @@ types are in `morgan-issues-model`, since they cross to the clients; this crate 
 checks and runs them.
 
 - `check.rs` says in words what keeps one from running. A new kind of step gets its checks there,
-  its words in `describe.rs` and what it does in `engine.rs`.
+  its words in `describe.rs`, what it does in `engine.rs` and what it may change in `save.rs`; also
+  `needs_issue` in the model, `AUTOMATION_FILE` in the CLI and the window's `automation_*` files.
 - A file is read again on every question: the owner and agents edit them outside the app.
 - It reaches neither rules nor storage: the daemon gives it the tracker as a `Tracker`. What a run
   writes there has an agent's rights, under the automation's name.
 - `triggers.rs` starts the enabled ones. The daemon tells it of the owner's and agents' moves and the
-  time; what a run writes goes through `Tracker` and so starts nothing.
+  time; what a run writes goes through `Tracker` and so starts nothing. Nor does an agent's move on an
+  issue a run is at work on; a run waiting for an answer is not at work.
 - Only the owner starts and stops a run. `mi` shows plans and runs, and never starts one.
 - What an agent answered is never put in a shell command.
 - No tool is pre-approved with `--allowedTools`: an allow rule reaches every folder of the computer.
