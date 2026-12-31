@@ -89,7 +89,7 @@ impl WhiteboardPage {
         let was = was.cloned();
         if let Some(write) = self.take_typed(window, cx) {
             self.sent.push(Sent {
-                write: Some(write.clone()),
+                write: write.clone(),
                 whiteboard: self.board.id.clone(),
                 target,
                 typed,

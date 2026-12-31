@@ -343,3 +343,30 @@ fn a_refused_text_waits_on_its_own_whiteboard(cx: &mut TestAppContext) {
     assert_eq!(shown(&memory).items[0].text, "Why now?");
     app.close();
 }
+
+#[gpui_kit::test]
+fn closing_writes_a_refused_text_that_is_in_no_editor(cx: &mut TestAppContext) {
+    let memory = tracker();
+    create(&memory);
+    let mut app = App::open(&memory, cx);
+    typing_a_note(&mut app);
+    memory.3.store(true, Ordering::Relaxed);
+    app.keys("escape");
+    app.click("whiteboards-row");
+    app.wait();
+    assert!(!app.cx.simulate_close(), "it cannot be written yet");
+    memory.3.store(false, Ordering::Relaxed);
+    assert!(app.cx.simulate_close());
+    assert_eq!(shown(&memory).items[0].text, "Why now?");
+    app.close();
+}
+
+#[gpui_kit::test]
+fn quitting_writes_what_is_being_typed(cx: &mut TestAppContext) {
+    let memory = tracker();
+    create(&memory);
+    let mut app = App::open(&memory, cx);
+    typing_a_note(&mut app);
+    app.cx.cx.update(gpui_kit::App::shutdown);
+    assert_eq!(shown(&memory).items[0].text, "Why now?");
+}

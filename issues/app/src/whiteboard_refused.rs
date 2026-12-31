@@ -8,8 +8,7 @@ use crate::whiteboard_text::Target;
 
 /// Text sent to be kept, until it is known to be.
 pub(crate) struct Sent {
-    /// None for one set aside unsent, when its whiteboard left the page.
-    pub(crate) write: Option<WhiteboardWrite>,
+    pub(crate) write: WhiteboardWrite,
     pub(crate) whiteboard: String,
     pub(crate) target: Target,
     pub(crate) typed: String,
@@ -23,14 +22,20 @@ impl WhiteboardPage {
     /// waits to go back to where it was typed.
     pub(crate) fn answered(&mut self, write: &WhiteboardWrite, kept: bool, cx: &mut Context<Self>) {
         if kept {
-            self.sent.retain(|sent| sent.write.as_ref() != Some(write));
+            self.sent.retain(|sent| sent.write != *write);
             return;
         }
         let waiting = self.sent.iter_mut();
-        for sent in waiting.filter(|sent| sent.write.as_ref() == Some(write)) {
+        for sent in waiting.filter(|sent| sent.write == *write) {
             sent.refused = true;
         }
         cx.notify();
+    }
+
+    /// The texts that were refused and are in no editor, on any whiteboard.
+    pub(crate) fn unkept(&self) -> Vec<WhiteboardWrite> {
+        let refused = self.sent.iter().filter(|sent| sent.refused);
+        refused.map(|sent| sent.write.clone()).collect()
     }
 
     /// Puts a refused text back in its editor, once its whiteboard is shown and nothing else is
@@ -62,7 +67,8 @@ impl WhiteboardPage {
 
     /// Another whiteboard takes the page: what is in an editor waits for this one to come back.
     pub(crate) fn set_aside(&mut self, cx: &App) {
-        let Some(editing) = self.editing.take() else {
+        let write = self.typed(cx);
+        let (Some(editing), Some(write)) = (self.editing.take(), write) else {
             return;
         };
         let was = match &editing.target {
@@ -70,7 +76,7 @@ impl WhiteboardPage {
             Target::New(..) => None,
         };
         self.sent.push(Sent {
-            write: None,
+            write,
             whiteboard: self.board.id.clone(),
             was: was.cloned(),
             typed: editing.input.read(cx).value().to_string(),

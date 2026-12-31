@@ -1,5 +1,5 @@
-//! Closing the window or quitting keeps what is being typed on a whiteboard: it is written before
-//! the app goes, as a write left to the background would go with it.
+//! Closing the window or quitting keeps what was typed on a whiteboard and is not kept yet: it is
+//! written before the app goes, as a write left to the background would go with it.
 
 use std::cell::Cell;
 use std::sync::Arc;
@@ -41,23 +41,34 @@ impl Workspace {
     }
 }
 
-/// Writes what is being typed, and ends the typing only once it is kept.
+/// Writes every text not yet kept: those refused before, then what is being typed, whose typing
+/// ends only once it is kept. All are tried; the first that cannot be is told.
 fn keep(
     page: &Entity<WhiteboardPage>,
     backend: &dyn Backend,
     cx: &mut App,
 ) -> Result<(), (Box<WhiteboardWrite>, String)> {
-    let Some(write) = page.read(cx).typed(cx) else {
-        return Ok(());
-    };
-    let command = Command::Write(Auth::Owner, Write::Whiteboard(write.clone()));
-    let refused = match backend.send(command) {
-        Ok(Reply::Failed(failure)) => failure.message,
-        Err(message) => message,
-        Ok(_) => {
-            page.update(cx, |page, _| page.editing = None);
-            return Ok(());
+    let mut first = Ok(());
+    for write in page.read(cx).unkept() {
+        match send(backend, &write) {
+            Ok(()) => page.update(cx, |page, cx| page.answered(&write, true, cx)),
+            Err(why) => first = first.and(Err((Box::new(write), why))),
         }
-    };
-    Err((Box::new(write), refused))
+    }
+    if let Some(write) = page.read(cx).typed(cx) {
+        match send(backend, &write) {
+            Ok(()) => page.update(cx, |page, _| page.editing = None),
+            Err(why) => first = first.and(Err((Box::new(write), why))),
+        }
+    }
+    first
+}
+
+fn send(backend: &dyn Backend, write: &WhiteboardWrite) -> Result<(), String> {
+    let command = Command::Write(Auth::Owner, Write::Whiteboard(write.clone()));
+    match backend.send(command) {
+        Ok(Reply::Failed(failure)) => Err(failure.message),
+        Err(message) => Err(message),
+        Ok(_) => Ok(()),
+    }
 }
