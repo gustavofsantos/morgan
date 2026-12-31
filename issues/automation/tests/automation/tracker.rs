@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use morgan_issues_automation::Tracker;
+use morgan_issues_automation::{Refusal, Tracker};
 use morgan_issues_model::{Actor, BoardView, HistoryEntry, IssueKey, IssueView, Priority};
 
 use crate::support::{board, boards};
@@ -13,6 +13,8 @@ pub(crate) const ISSUE: IssueKey = IssueKey(1);
 #[derive(Default)]
 pub(crate) struct Written {
     pub done: Vec<String>,
+    /// How many writes are refused because an agent holds the issue.
+    pub held: usize,
     pub comments: Vec<HistoryEntry>,
 }
 
@@ -71,18 +73,25 @@ impl Tracker for Fake {
         })
     }
 
-    fn comment(&self, by: &str, _: IssueKey, body: &str, answers: &[&str]) -> Result<(), String> {
+    fn comment(&self, by: &str, _: IssueKey, body: &str, answers: &[&str]) -> Result<(), Refusal> {
+        {
+            let mut written = self.written.lock().unwrap();
+            if written.held > 0 {
+                written.held -= 1;
+                return Err(Refusal::Held("held".to_owned()));
+            }
+        }
         self.say(Actor::Agent(by.to_owned()), body);
         self.note(format!("comment {answers:?}: {body}"));
         Ok(())
     }
 
-    fn move_to(&self, _: &str, _: IssueKey, column: &str) -> Result<(), String> {
+    fn move_to(&self, _: &str, _: IssueKey, column: &str) -> Result<(), Refusal> {
         self.note(format!("move {column}"));
         Ok(())
     }
 
-    fn file(&self, _: &str, board: &str, title: &str, _: Priority) -> Result<(), String> {
+    fn file(&self, _: &str, board: &str, title: &str, _: Priority) -> Result<(), Refusal> {
         self.note(format!("file {board}: {title}"));
         Ok(())
     }

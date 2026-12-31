@@ -4,11 +4,12 @@ use std::io;
 use std::path::Path;
 
 use morgan_issues_model::{
-    AutomationOp, AutomationReport, AutomationSummary, BoardView, ErrorCode, Failure, IssueKey,
-    Reply,
+    Auth, AutomationOp, AutomationReport, AutomationSummary, BoardView, ErrorCode, Failure,
+    IssueKey, Reply,
 };
 
-use crate::runner::Runner;
+use crate::enable::set_enabled;
+use crate::runner::{Runner, owner, refused};
 use crate::{check::problems, describe::plan, folder, history, parse::parse};
 
 impl Runner {
@@ -32,6 +33,9 @@ impl Runner {
             AutomationOp::Run { auth, id, issue } => Ok(self
                 .start(auth, id, *issue)
                 .map_or_else(Reply::Failed, |run| Reply::Run(Box::new(run)))),
+            AutomationOp::Enable { auth, id, on } => Ok(self
+                .enable(auth, id, *on)
+                .map_or_else(Reply::Failed, |said| Reply::Done(said.to_owned()))),
             AutomationOp::Stop { auth, run } => Ok(self
                 .stop(auth, run)
                 .map_or_else(Reply::Failed, |()| Reply::Done("Stopping.".to_owned()))),
@@ -47,12 +51,35 @@ impl Runner {
     }
 }
 
+impl Runner {
+    /// Only one that is ready is turned on.
+    fn enable(&self, auth: &Auth, id: &str, on: bool) -> Result<&'static str, Failure> {
+        owner(auth, "turns an automation on or off")?;
+        let invalid = |message| refused(ErrorCode::Invalid, message);
+        let dir = &self.means.dir;
+        let yaml = folder::read(dir, id)
+            .map_err(|error| refused(ErrorCode::NotFound, format!("`{id}`: {error}")))?;
+        if on {
+            let automation = parse(&yaml).map_err(invalid)?;
+            if let Some(problem) = problems(&automation, &self.means.tracker.boards()).first() {
+                return Err(invalid(format!("it is not ready to run: {problem}")));
+            }
+        }
+        let edited = set_enabled(&yaml, on).map_err(invalid)?;
+        folder::save(dir, id, &edited)
+            .map_err(|error| refused(ErrorCode::Internal, error.to_string()))?;
+        self.tick();
+        Ok(if on { "Turned on." } else { "Turned off." })
+    }
+}
+
 fn missing(op: &AutomationOp) -> String {
     let id = match op {
         AutomationOp::Show(id) | AutomationOp::Plan { id, .. } => id.as_str(),
         AutomationOp::List
         | AutomationOp::Check(_)
         | AutomationOp::Run { .. }
+        | AutomationOp::Enable { .. }
         | AutomationOp::Stop { .. }
         | AutomationOp::Runs(_) => "",
     };

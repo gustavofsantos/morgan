@@ -131,3 +131,32 @@ fn an_automation_is_checked_listed_and_shown() {
         assert!(!ok, "{text}");
     }
 }
+
+#[test]
+fn a_move_to_the_column_starts_the_automation_that_waits_for_it() {
+    let mi = Mi::new();
+    let folder = mi.dir().join("automations");
+    fs::create_dir(&folder).unwrap();
+    let yaml = "name: Arrive\nwhen:\n  column: { board: tasks, column: doing }\nsteps:\n  - comment: Here.\n";
+    fs::write(folder.join("arrive.yaml"), yaml).unwrap();
+    let on = AutomationOp::Enable {
+        auth: Auth::Owner,
+        id: "arrive".to_owned(),
+        on: true,
+    };
+    let reply = mi.send(Command::Automation(on));
+    assert!(matches!(reply, Reply::Done(_)), "{reply:?}");
+    let token = mi.token("builder", "tasks");
+    mi.ok(&["issue", "create", "--token", &token, "--title", "One"]);
+    mi.ok(&["issue", "move", "MOR-1", "doing", "--token", &token]);
+    mi.ok(&["token", "release", &token]);
+    let began = Instant::now();
+    loop {
+        let issue = mi.ok(&["issue", "show", "MOR-1"]);
+        if issue.contains("Here.") {
+            break;
+        }
+        assert!(began.elapsed() < Duration::from_secs(30), "{issue}");
+        thread::sleep(Duration::from_millis(50));
+    }
+}

@@ -15,6 +15,7 @@ use crate::DaemonError;
 use crate::clock::now;
 use crate::seed::seed;
 use crate::tracker::Board;
+use crate::triggers::{keep_time, written};
 
 /// How long the daemon waits with nobody connected. Longer than a token lives, so leaving loses none.
 pub const IDLE: Duration = Duration::from_mins(30);
@@ -55,6 +56,7 @@ pub fn run(dir: &Path, idle: Duration) -> Result<(), DaemonError> {
         Box::new(board),
         Programs::found(),
     ));
+    keep_time(&runner);
     let runs = Arc::clone(&runner);
     let served = serve(
         &listener,
@@ -70,8 +72,8 @@ pub fn run(dir: &Path, idle: Duration) -> Result<(), DaemonError> {
                 // Git takes its time: the rules stay free meanwhile.
                 Command::Workspace(auth, op) => workspaces.run(&core, &auth, &op),
                 Command::Automation(op) => runs.answer(&op),
+                Command::Write(auth, write) => written(&core, &runs, auth, write),
                 command @ (Command::Read(_)
-                | Command::Write(..)
                 | Command::RequestToken { .. }
                 | Command::ReleaseToken(_)
                 | Command::Stop) => core

@@ -4464,6 +4464,7 @@ dependencies = [
 name = "morgan-issues-automation"
 version = "4.0.0"
 dependencies = [
+ "jiff 1.1.1",
  "morgan-issues-model",
  "serde-saphyr 3.2.0",
  "serde_json",

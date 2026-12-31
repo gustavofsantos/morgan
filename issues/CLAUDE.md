@@ -41,11 +41,14 @@ A command goes `mi` or app -> `client` -> `daemon` -> `core` -> `store`, and a r
 The design is the canvas "Morgan Issues" (https://claude.ai/artifact/96DvuVzQEFBBK2ktH53RPS), page
 v3; its note "O que vale hoje" lists what holds. Its other pages are earlier ideas.
 
+- An automation starts by itself only while the daemon runs: a time that passed is skipped. What a
+  run writes starts no other one.
+
 ## Not built: do not start unasked
 
 Starting agents from the app other than by an automation, and code review. Automations are being
-built: the owner runs one from the window; what starts one by itself and editing one there are not
-built yet. Signals from outside (Sentry, a DLQ, a failed CI) are out for now.
+built: the owner runs one from the window, or turns it on to start when an issue enters a column or at
+a time; editing one there is not built yet. Signals from outside (Sentry, a DLQ, a failed CI) are out for now.
 
 ## To add a command
 

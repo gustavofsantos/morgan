@@ -88,6 +88,19 @@ impl Fixture {
         }
     }
 
+    /// Waits for the run to end, though the runner stays busy with a schedule.
+    pub(crate) fn until_done(&self, id: &str) {
+        let began = Instant::now();
+        while !self
+            .runs()
+            .iter()
+            .any(|run| run.id == id && run.state.ended())
+        {
+            assert!(began.elapsed() < Duration::from_secs(20));
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+
     /// The run once it is in `state`.
     pub(crate) fn until(&self, id: &str, state: RunState) -> AutomationRun {
         let began = Instant::now();

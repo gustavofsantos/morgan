@@ -23,6 +23,12 @@ pub enum AutomationOp {
         id: String,
         issue: Option<IssueKey>,
     },
+    /// Lets it start by itself, or not. Only the owner may.
+    Enable {
+        auth: Auth,
+        id: String,
+        on: bool,
+    },
     /// Stops a run. Only the owner may.
     Stop {
         auth: Auth,

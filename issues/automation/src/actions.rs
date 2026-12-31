@@ -54,7 +54,7 @@ impl Session<'_> {
         let tracker = &self.means.tracker;
         let asked = tracker.issue(key)?.comments.len();
         let question = self.filled(question);
-        tracker.comment(&self.name, key, &question, &[YES, NO])?;
+        self.write(|| tracker.comment(&self.name, key, &question, &[YES, NO]))?;
         self.record.waiting(true);
         let said = loop {
             if self.stop.load(Ordering::SeqCst) {

@@ -6,6 +6,7 @@ mod error;
 mod run;
 mod seed;
 mod tracker;
+mod triggers;
 
 pub use error::DaemonError;
 pub use run::{IDLE, run};

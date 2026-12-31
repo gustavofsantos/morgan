@@ -3,11 +3,11 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use morgan_issues_automation::Tracker;
+use morgan_issues_automation::{Refusal, Tracker};
 use morgan_issues_core::Core;
 use morgan_issues_model::{
-    Auth, BoardView, Command, IssueDraft, IssueKey, IssueView, NewComment, Priority, Read, Reply,
-    Target, WorkspaceOp, Write,
+    Auth, BoardView, Command, ErrorCode, IssueDraft, IssueKey, IssueView, NewComment, Priority,
+    Read, Reply, Target, WorkspaceOp, Write,
 };
 use morgan_issues_workspace::Workspaces;
 
@@ -26,7 +26,7 @@ impl Board {
     }
 
     /// A token of the board under the automation's name, for as long as one thing takes.
-    fn token(core: &mut Core, by: &str, board: &str) -> Result<String, String> {
+    fn token(core: &mut Core, by: &str, board: &str) -> Result<String, Refusal> {
         let request = Command::RequestToken {
             name: by.to_owned(),
             target: Target::Board(board.to_owned()),
@@ -35,11 +35,11 @@ impl Board {
         if let Reply::Token(grant) = reply {
             Ok(grant.token)
         } else {
-            Err(failure(&reply))
+            Err(refusal(&reply))
         }
     }
 
-    fn write(&self, by: &str, board: &str, write: Write) -> Result<(), String> {
+    fn write(&self, by: &str, board: &str, write: Write) -> Result<(), Refusal> {
         // Held from the token to its return, so that steps started together take turns.
         let mut core = self.core();
         let token = Self::token(&mut core, by, board)?;
@@ -48,8 +48,13 @@ impl Board {
         if let Reply::Done(_) = reply {
             Ok(())
         } else {
-            Err(failure(&reply))
+            Err(refusal(&reply))
         }
+    }
+
+    fn board_of(&self, issue: IssueKey) -> Result<String, Refusal> {
+        let view = self.issue(issue).map_err(Refusal::Refused)?;
+        Ok(view.board)
     }
 }
 
@@ -84,17 +89,17 @@ impl Tracker for Board {
         issue: IssueKey,
         body: &str,
         answers: &[&str],
-    ) -> Result<(), String> {
+    ) -> Result<(), Refusal> {
         let comment = NewComment {
             body: body.to_owned(),
             answers: answers.iter().map(|&answer| answer.to_owned()).collect(),
         };
-        let board = self.issue(issue)?.board;
+        let board = self.board_of(issue)?;
         self.write(by, &board, Write::Comment { issue, comment })
     }
 
-    fn move_to(&self, by: &str, issue: IssueKey, column: &str) -> Result<(), String> {
-        let board = self.issue(issue)?.board;
+    fn move_to(&self, by: &str, issue: IssueKey, column: &str) -> Result<(), Refusal> {
+        let board = self.board_of(issue)?;
         let mut columns = self.boards().into_iter();
         let needs_comment = columns.find(|one| one.id == board).is_some_and(|one| {
             let mut columns = one.columns.iter();
@@ -113,7 +118,7 @@ impl Tracker for Board {
         self.write(by, &board, write)
     }
 
-    fn file(&self, by: &str, board: &str, title: &str, priority: Priority) -> Result<(), String> {
+    fn file(&self, by: &str, board: &str, title: &str, priority: Priority) -> Result<(), Refusal> {
         let draft = IssueDraft {
             board: Some(board.to_owned()),
             title: title.to_owned(),
@@ -142,7 +147,8 @@ impl Tracker for Board {
         if let Some(found) = all.into_iter().find(|one| one.issue == Some(issue)) {
             return Ok(Some(expanded(&found.path)));
         }
-        let token = Self::token(&mut self.core(), by, &view.board)?;
+        let token = Self::token(&mut self.core(), by, &view.board)
+            .map_err(|_| "the workspace cannot be made now".to_owned())?;
         let create = WorkspaceOp::Create {
             project: None,
             issue: Some(issue),
@@ -174,5 +180,14 @@ fn failure(reply: &Reply) -> String {
         failure.message.clone()
     } else {
         format!("an unexpected answer: {reply:?}")
+    }
+}
+
+fn refusal(reply: &Reply) -> Refusal {
+    let held = matches!(reply, Reply::Failed(failure) if failure.code == ErrorCode::Held);
+    if held {
+        Refusal::Held(failure(reply))
+    } else {
+        Refusal::Refused(failure(reply))
     }
 }

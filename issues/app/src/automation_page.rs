@@ -1,7 +1,7 @@
 //! The open automation, laid out as an issue's page: its steps and runs, what starts it and what it
 //! can change at the side.
 
-use morgan_issues_model::AutomationReport;
+use morgan_issues_model::{AutomationReport, Trigger};
 use morgan_ui::kit::component::{ActiveTheme, StyledExt};
 use morgan_ui::kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement,
@@ -10,6 +10,7 @@ use morgan_ui::kit::{
 use morgan_ui::layout::{danger, muted};
 
 use crate::Workspace;
+use crate::automation_switch::switch;
 use crate::automation_words::{changes, starts};
 
 impl Workspace {
@@ -90,9 +91,10 @@ impl Workspace {
     ) -> impl IntoElement + use<> {
         let automation = report.automation.as_ref();
         let when = automation.map(|one| starts(&one.when, &self.data.boards));
-        let by_itself = automation
-            .is_some_and(|one| one.when != morgan_issues_model::Trigger::Manual)
-            .then(|| muted("Starting by itself is not built yet", cx));
+        let switch = switch(report, cx);
+        let while_open = automation
+            .is_some_and(|one| matches!(one.when, Trigger::Schedule { .. }))
+            .then(|| muted("Only while Morgan is running", cx));
         let mut can: Vec<_> = automation
             .map_or_else(Vec::new, changes)
             .into_iter()
@@ -122,7 +124,8 @@ impl Workspace {
                     .gap_1()
                     .child(muted("Starts", cx))
                     .children(when)
-                    .children(by_itself),
+                    .children(while_open)
+                    .children(switch),
             )
             .child(
                 div()

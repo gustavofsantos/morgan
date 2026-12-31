@@ -72,7 +72,8 @@ mi automation list
 
 An automation is a YAML file, `automations/<id>.yaml` in the data folder. `mi automation --help` shows
 what goes in one, `mi automation check <file>` says what is wrong with it and `mi automation plan <id>`
-what it would do. Only the owner runs one.
+what it would do. Only the owner runs one, or turns it on to start by itself, which it does while
+Morgan is running.
 
 Reading is free. To write, an agent asks for a token under a name, passes it on each write and gives
 it back:

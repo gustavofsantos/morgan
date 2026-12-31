@@ -151,3 +151,28 @@ fn the_open_one_comes_back_and_a_column_one_offers_its_boards_issues(cx: &mut Te
     app.close();
     assert_eq!(memory.2.lock().unwrap().asked, Vec::<AutomationOp>::new());
 }
+
+#[gpui_kit::test]
+fn one_that_can_change_anything_is_confirmed_before_it_is_turned_on(cx: &mut TestAppContext) {
+    let memory = tracker();
+    let column = Trigger::Column {
+        board: "tasks".to_owned(),
+        column: "doing".to_owned(),
+    };
+    let report = crew(column, vec![agent(Access::RunCommands)]);
+    memory.2.lock().unwrap().report = Some(report);
+    open(&memory, cx, |app| {
+        app.click("automation-on");
+        app.click("cancel-turn-on");
+        app.wait();
+        app.click("automation-on");
+        app.click("turn-on");
+        app.wait();
+    });
+    let on = AutomationOp::Enable {
+        auth: Auth::Owner,
+        id: "crew".to_owned(),
+        on: true,
+    };
+    assert_eq!(memory.2.lock().unwrap().asked, [on]);
+}

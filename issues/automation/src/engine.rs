@@ -5,13 +5,15 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::thread;
+use std::time::Instant;
 
 use morgan_issues_model::{IssueKey, Step};
 
 use crate::describe::label;
 use crate::halt::Halt;
 use crate::record::Record;
-use crate::runner::Means;
+use crate::runner::{Means, POLL};
+use crate::tracker::Refusal;
 
 /// One run as it goes.
 pub(crate) struct Session<'a> {
@@ -74,19 +76,21 @@ impl Session<'_> {
             }
             Step::Move(column) => {
                 let key = self.on_issue()?;
-                self.means.tracker.move_to(&self.name, key, column)?;
+                let tracker = &self.means.tracker;
+                self.write(|| tracker.move_to(&self.name, key, column))?;
                 Ok(none())
             }
             Step::Comment(text) => {
                 let key = self.on_issue()?;
                 let body = self.filled(text);
-                self.means.tracker.comment(&self.name, key, &body, &[])?;
+                let tracker = &self.means.tracker;
+                self.write(|| tracker.comment(&self.name, key, &body, &[]))?;
                 Ok(body)
             }
             Step::File(file) => {
                 let title = self.filled(&file.title);
                 let tracker = &self.means.tracker;
-                tracker.file(&self.name, &file.board, &title, file.priority)?;
+                self.write(|| tracker.file(&self.name, &file.board, &title, file.priority))?;
                 Ok(title)
             }
             Step::Run(command) => self.shell(command),
@@ -113,6 +117,25 @@ impl Session<'_> {
                 .collect();
             ended.into_iter().collect()
         })
+    }
+
+    /// Writes, waiting while an agent holds the issue: the one whose move started the run may still.
+    pub(crate) fn write(&self, write: impl Fn() -> Result<(), Refusal>) -> Result<(), Halt> {
+        let began = Instant::now();
+        loop {
+            match write() {
+                Ok(()) => return Ok(()),
+                Err(Refusal::Held(why)) if began.elapsed() >= self.means.programs.limit => {
+                    return Err(Halt::Failed(why));
+                }
+                Err(Refusal::Held(_)) => {}
+                Err(Refusal::Refused(why)) => return Err(Halt::Failed(why)),
+            }
+            if self.stop.load(Ordering::SeqCst) {
+                return Err(Halt::Stopped);
+            }
+            thread::sleep(POLL);
+        }
     }
 
     pub(crate) fn on_issue(&self) -> Result<IssueKey, Halt> {

@@ -29,7 +29,7 @@ impl Automations {
                 "  Move the issue to done".to_owned(),
             ]),
             AutomationOp::Runs(_) => Reply::Runs(self.runs.clone()),
-            AutomationOp::Run { .. } | AutomationOp::Stop { .. } => {
+            AutomationOp::Run { .. } | AutomationOp::Stop { .. } | AutomationOp::Enable { .. } => {
                 self.asked.push(op.clone());
                 let refusal = self.refusal.as_deref();
                 refusal.map_or_else(|| Reply::Done("Done".to_owned()), failed)

@@ -37,6 +37,8 @@ pub struct Runner {
     pub(crate) means: Arc<Means>,
     active: Arc<Mutex<Vec<Active>>>,
     count: AtomicU64,
+    /// Whether an enabled automation waits for a time of the day.
+    pub(crate) scheduled: AtomicBool,
 }
 
 impl Runner {
@@ -50,17 +52,24 @@ impl Runner {
             tracker,
             programs,
         };
-        Self {
+        let runner = Self {
             means: Arc::new(means),
             active: Arc::default(),
             count: AtomicU64::new(0),
-        }
+            scheduled: AtomicBool::new(false),
+        };
+        runner.tick();
+        runner
     }
 
-    /// Whether anything is running.
+    /// Whether anything runs, or waits for its time.
     #[must_use]
     pub fn busy(&self) -> bool {
-        !self.locked().is_empty()
+        self.scheduled.load(Ordering::SeqCst) || !self.locked().is_empty()
+    }
+
+    pub(crate) fn running_on(&self, issue: IssueKey) -> bool {
+        self.locked().iter().any(|one| one.issue == Some(issue))
     }
 
     pub(crate) fn start(
@@ -70,6 +79,15 @@ impl Runner {
         issue: Option<IssueKey>,
     ) -> Result<AutomationRun, Failure> {
         owner(auth, "runs an automation")?;
+        self.launch(id, issue)
+    }
+
+    /// Starts it, whoever or whatever asked.
+    pub(crate) fn launch(
+        &self,
+        id: &str,
+        issue: Option<IssueKey>,
+    ) -> Result<AutomationRun, Failure> {
         let automation = self.ready(id, issue)?;
         let mut active = self.locked();
         if active
@@ -172,7 +190,7 @@ impl Runner {
             one.stop.store(true, Ordering::SeqCst);
         }
         let began = Instant::now();
-        while self.busy() && began.elapsed() < Duration::from_secs(5) {
+        while !self.locked().is_empty() && began.elapsed() < Duration::from_secs(5) {
             thread::sleep(Duration::from_millis(10));
         }
     }
@@ -191,13 +209,13 @@ fn needs_issue(steps: &[Step]) -> bool {
     })
 }
 
-fn owner(auth: &Auth, what: &str) -> Result<(), Failure> {
+pub(crate) fn owner(auth: &Auth, what: &str) -> Result<(), Failure> {
     if *auth == Auth::Owner {
         return Ok(());
     }
     Err(refused(ErrorCode::Denied, format!("only the owner {what}")))
 }
 
-fn refused(code: ErrorCode, message: String) -> Failure {
+pub(crate) fn refused(code: ErrorCode, message: String) -> Failure {
     Failure { code, message }
 }

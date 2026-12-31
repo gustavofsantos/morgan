@@ -9,6 +9,8 @@ checks and runs them.
 - A file is read again on every question: the owner and agents edit them outside the app.
 - It reaches neither rules nor storage: the daemon gives it the tracker as a `Tracker`. What a run
   writes there has an agent's rights, under the automation's name.
+- `triggers.rs` starts the enabled ones. The daemon tells it of the owner's and agents' moves and the
+  time; what a run writes goes through `Tracker` and so starts nothing.
 - Only the owner starts and stops a run. `mi` shows plans and runs, and never starts one.
 - What an agent answered is never put in a shell command.
 - The history is one JSON file per run, in the folder of runs beside what its programs wrote.
