@@ -25,6 +25,7 @@ The window. It draws and sends commands; it holds no rules. Colours and fonts co
   `project_code.rs`; of the app: `preferences.rs`.
 - Whiteboards: `whiteboards_page.rs` (the list), `whiteboard_page.rs` (the open one's state), drawn
   by `whiteboard_canvas.rs`, `whiteboard_item.rs`, `whiteboard_paint.rs` and `whiteboard_bars.rs`;
+  `whiteboard_removal.rs` deletes with an Undo,
   `whiteboard_gesture.rs` is the pointer, `whiteboard_text.rs` the typing, `whiteboard_geometry.rs`
   the arithmetic, `whiteboard_dialogs.rs` and `whiteboard_crumbs.rs` the owner's commands. The page
   shows a change at once and the next read confirms it.

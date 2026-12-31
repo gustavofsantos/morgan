@@ -113,29 +113,6 @@ impl WhiteboardPage {
         Self::send(write, cx);
     }
 
-    pub(crate) fn remove_chosen(&mut self, cx: &mut Context<Self>) {
-        let whiteboard = self.board.id.clone();
-        let write = match self.chosen.take() {
-            Some(Chosen::Item(item)) => {
-                self.board.items.retain(|one| one.id != item);
-                self.board
-                    .links
-                    .retain(|link| link.from != item && link.to != item);
-                WhiteboardWrite::RemoveItem { whiteboard, item }
-            }
-            Some(Chosen::Link(link)) => {
-                self.board.links.retain(|one| *one != link);
-                WhiteboardWrite::Disconnect {
-                    whiteboard,
-                    from: link.from,
-                    to: link.to,
-                }
-            }
-            None => return,
-        };
-        Self::send(write, cx);
-    }
-
     pub(crate) fn key(
         &mut self,
         event: &KeyDownEvent,
@@ -150,7 +127,7 @@ impl WhiteboardPage {
             return;
         }
         match key {
-            "delete" | "backspace" => self.remove_chosen(cx),
+            "delete" | "backspace" => self.remove_chosen(window, cx),
             "escape" => {
                 self.tool = None;
                 self.chosen = None;

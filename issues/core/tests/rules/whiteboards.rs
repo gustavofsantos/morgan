@@ -1,6 +1,6 @@
 use morgan_issues_model::{
     Auth, Command, ErrorCode, ItemColor, ItemDraft, ItemKind, ItemPatch, ProjectColor, Read, Reply,
-    Whiteboard, WhiteboardWrite, Write,
+    Whiteboard, WhiteboardItem, WhiteboardLink, WhiteboardWrite, Write,
 };
 
 use crate::support::{Tracker, wait_minutes};
@@ -247,4 +247,67 @@ fn arrows(tracker: &mut Tracker) -> Vec<String> {
     links
         .map(|link| format!("{} {}", link.from, link.to))
         .collect()
+}
+
+#[test]
+fn what_was_removed_comes_back_as_it_was_and_nothing_else_does() {
+    let mut tracker = with_plan();
+    for text in ["a", "b", "c"] {
+        tracker.done(Auth::Owner, add(ItemKind::Box, text));
+    }
+    tracker.done(Auth::Owner, connect("b1", "b2"));
+    tracker.done(Auth::Owner, connect("b3", "b1"));
+    let before = shown(&mut tracker);
+    let gone = before.items[0].clone();
+    let remove = WhiteboardWrite::RemoveItem {
+        whiteboard: "plan".into(),
+        item: "b1".into(),
+    };
+    tracker.done(Auth::Owner, board(remove));
+    let restore = |item: WhiteboardItem, links: &[WhiteboardLink]| {
+        board(WhiteboardWrite::RestoreItem {
+            whiteboard: "plan".into(),
+            item,
+            links: links.to_vec(),
+        })
+    };
+    let agent = tracker.token("planner", "mi://whiteboard/plan");
+    let reply = tracker.write(agent, restore(gone.clone(), &before.links));
+    assert_eq!(refused(&reply), ErrorCode::Denied);
+    for id in ["b2", "b4", "b0", "n1", "b"] {
+        let other = WhiteboardItem {
+            id: id.into(),
+            ..gone.clone()
+        };
+        let reply = tracker.write(Auth::Owner, restore(other, &[]));
+        assert_eq!(refused(&reply), ErrorCode::Invalid, "{id}");
+    }
+    let strange = [("b2", "b3"), ("b1", "b1"), ("b1", "b9")].map(|(from, to)| WhiteboardLink {
+        from: from.into(),
+        to: to.into(),
+    });
+    let links = [before.links.as_slice(), &before.links, &strange].concat();
+    tracker.done(Auth::Owner, restore(gone.clone(), &links));
+    let after = shown(&mut tracker);
+    assert_eq!(after.links, before.links);
+    assert_eq!(after.items.last(), Some(&gone));
+    let again = WhiteboardWrite::RemoveItem {
+        whiteboard: "plan".into(),
+        item: "b1".into(),
+    };
+    tracker.done(Auth::Owner, board(again));
+    let wild = WhiteboardItem {
+        x: 999_999,
+        y: -999_999,
+        width: 1,
+        height: 9_999,
+        text: "  a  ".into(),
+        ..gone
+    };
+    tracker.done(Auth::Owner, restore(wild, &[]));
+    let back = shown(&mut tracker).items.pop().map(|item| {
+        let place = (item.x, item.y, item.width, item.height);
+        (place, item.text)
+    });
+    assert_eq!(back, Some(((100_000, -100_000, 40, 4_000), "a".into())));
 }

@@ -96,6 +96,43 @@ impl Writing<'_> {
         Ok(format!("Removed {item}"))
     }
 
+    /// An item removed comes back under the id it had, which no other item can have taken.
+    pub(crate) fn restore_item(
+        &mut self,
+        id: &str,
+        item: WhiteboardItem,
+        links: Vec<WhiteboardLink>,
+    ) -> Result<String, CoreError> {
+        self.writer.owner_only("puts removed items back")?;
+        let mut whiteboard = self.surface(id)?;
+        if !was_given(&whiteboard, &item) || whiteboard.items.len() >= ITEMS_MAX {
+            return Err(CoreError::Invalid(format!(
+                "`{}` cannot be put back on this whiteboard",
+                item.id
+            )));
+        }
+        let text = written(item.kind, &item.text)?;
+        let (x, y) = within((item.x, item.y));
+        let name = item.id.clone();
+        whiteboard.items.push(WhiteboardItem {
+            x,
+            y,
+            width: item.width.clamp(SIDE_MIN, SIDE_MAX),
+            height: item.height.clamp(SIDE_MIN, SIDE_MAX),
+            text,
+            ..item
+        });
+        // An arrow whose other end is gone meanwhile stays gone.
+        for link in links {
+            let ours = link.from == name || link.to == name;
+            if ours && joinable(&whiteboard, &link) {
+                whiteboard.links.push(link);
+            }
+        }
+        self.tx.put_whiteboard(&whiteboard)?;
+        Ok(format!("Put back {name}"))
+    }
+
     pub(crate) fn connect(&mut self, id: &str, from: &str, to: &str) -> Result<String, CoreError> {
         let mut whiteboard = self.surface(id)?;
         for end in [from, to] {
@@ -147,6 +184,27 @@ fn written(kind: ItemKind, text: &str) -> Result<String, CoreError> {
         ItemKind::Box => crate::text::optional("the text", text, TEXT_MAX),
         ItemKind::Note | ItemKind::Text => required("the text", text, TEXT_MAX),
     }
+}
+
+/// Whether the id was made for an item of this kind, and no item has it now.
+fn was_given(whiteboard: &Whiteboard, item: &WhiteboardItem) -> bool {
+    let letter = item.kind.word().chars().next();
+    let mut id = item.id.chars();
+    let made = id.next() == letter
+        && id
+            .as_str()
+            .parse::<u32>()
+            .is_ok_and(|number| number >= 1 && number <= whiteboard.last_item);
+    made && whiteboard.items.iter().all(|one| one.id != item.id)
+}
+
+/// Whether an arrow can be drawn: between two different boxes, and not drawn already.
+fn joinable(whiteboard: &Whiteboard, link: &WhiteboardLink) -> bool {
+    let a_box = |id: &str| {
+        let mut items = whiteboard.items.iter();
+        items.any(|one| one.id == id && one.kind == ItemKind::Box)
+    };
+    link.from != link.to && a_box(&link.from) && a_box(&link.to) && !whiteboard.links.contains(link)
 }
 
 fn no_item(item: &str) -> CoreError {

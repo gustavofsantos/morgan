@@ -46,6 +46,11 @@ impl Writing<'_> {
             WhiteboardWrite::RemoveItem { whiteboard, item } => {
                 self.remove_item(&whiteboard, &item)
             }
+            WhiteboardWrite::RestoreItem {
+                whiteboard,
+                item,
+                links,
+            } => self.restore_item(&whiteboard, item, links),
             WhiteboardWrite::Connect {
                 whiteboard,
                 from,

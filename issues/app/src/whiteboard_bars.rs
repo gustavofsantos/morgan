@@ -78,7 +78,7 @@ impl WhiteboardPage {
         });
         let remove = tool("wb-delete", "Delete")
             .icon(icon("trash"))
-            .on_click(cx.listener(|this, _, _, cx| this.remove_chosen(cx)));
+            .on_click(cx.listener(|this, _, window, cx| this.remove_chosen(window, cx)));
         let bar = panel(cx)
             .absolute()
             .left(at.x)

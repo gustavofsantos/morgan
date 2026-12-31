@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{ItemColor, ItemKind};
+use crate::{ItemColor, ItemKind, WhiteboardItem, WhiteboardLink};
 
 /// A change to the whiteboards. Making, naming and removing them is the owner's; what is on one, an
 /// agent with a token of it writes too.
@@ -30,6 +30,12 @@ pub enum WhiteboardWrite {
     RemoveItem {
         whiteboard: String,
         item: String,
+    },
+    /// Puts back what was just removed, as it was, with the arrows it had. Only the owner does it.
+    RestoreItem {
+        whiteboard: String,
+        item: WhiteboardItem,
+        links: Vec<WhiteboardLink>,
     },
     Connect {
         whiteboard: String,

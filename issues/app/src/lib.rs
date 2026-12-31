@@ -65,6 +65,7 @@ mod whiteboard_gesture;
 mod whiteboard_item;
 mod whiteboard_page;
 mod whiteboard_paint;
+mod whiteboard_removal;
 mod whiteboard_text;
 mod whiteboards_page;
 mod wiring;

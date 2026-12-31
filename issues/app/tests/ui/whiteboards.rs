@@ -88,6 +88,10 @@ fn a_chosen_item_is_coloured_moved_joined_and_removed(cx: &mut TestAppContext) {
     app.wait();
     let board = shown(&memory);
     assert_eq!((board.items.len(), board.links.len()), (1, 0));
+    app.click("undo-delete");
+    app.wait();
+    let board = shown(&memory);
+    assert_eq!((board.items.len(), board.links.len()), (2, 1));
 }
 
 #[gpui_kit::test]
