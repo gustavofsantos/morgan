@@ -23,6 +23,11 @@ The window. It draws and sends commands; it holds no rules. Colours and fonts co
   `relations_section.rs`, `issue_workspaces.rs`.
 - Settings of a board: `settings.rs` and `column_editor.rs`; of a project: `project_page.rs` and
   `project_code.rs`; of the app: `preferences.rs`.
+- Whiteboards: `whiteboards_page.rs` (the list), `whiteboard_page.rs` (the open one's state), drawn
+  by `whiteboard_canvas.rs`, `whiteboard_item.rs`, `whiteboard_paint.rs` and `whiteboard_bars.rs`;
+  `whiteboard_gesture.rs` is the pointer, `whiteboard_text.rs` the typing, `whiteboard_geometry.rs`
+  the arithmetic, `whiteboard_dialogs.rs` and `whiteboard_crumbs.rs` the owner's commands. The page
+  shows a change at once and the next read confirms it.
 - Dialogs: `dialogs.rs` (`open_form`, `one_field` and `submit` build most of them), `delete_dialog.rs`,
   `relation_dialog.rs`; `dialog_footer.rs` is the bottom of one.
 

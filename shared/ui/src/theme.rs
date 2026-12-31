@@ -45,6 +45,20 @@ pub fn tag_color(index: usize) -> Hsla {
     color(hex.copied().unwrap_or_default())
 }
 
+/// The paper at `index` (white, yellow, blue, green, pink, purple) and the colour of its border.
+#[must_use]
+pub fn paper(index: usize) -> (Hsla, Hsla) {
+    let fill = palette::PAPERS
+        .get(index)
+        .copied()
+        .unwrap_or(palette::SURFACE);
+    let edge = palette::PAPER_EDGES
+        .get(index)
+        .copied()
+        .unwrap_or(palette::BORDER);
+    (color(fill), color(edge))
+}
+
 fn color(hex: u32) -> Hsla {
     rgb(hex).into()
 }

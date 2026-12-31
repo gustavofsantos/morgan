@@ -47,6 +47,16 @@ pub enum ItemKind {
 }
 
 impl ItemKind {
+    /// How wide and high a new one is.
+    #[must_use]
+    pub fn size(self) -> (u32, u32) {
+        match self {
+            Self::Box => (200, 90),
+            Self::Note => (180, 130),
+            Self::Text => (240, 40),
+        }
+    }
+
     #[must_use]
     pub fn word(self) -> &'static str {
         match self {

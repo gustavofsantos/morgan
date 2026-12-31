@@ -42,6 +42,11 @@ impl Workspace {
             .children(controls)
             .child(self.render_crumbs(cx))
             .children((self.screen == Screen::Board).then(|| self.render_filter_button(cx)))
+            .children(
+                (self.screen == Screen::Whiteboard)
+                    .then(|| self.render_whiteboard_projects(cx))
+                    .flatten(),
+            )
             .children(self.render_more(cx))
             .children(matches!(self.screen, Screen::Issue(_)).then(|| properties_toggle(cx)))
             .children(window_buttons(Side::Right, window, cx));
@@ -72,19 +77,30 @@ impl Workspace {
                 let name = project.map(|project| project.name.clone());
                 (name, Some("Settings".to_owned()))
             }
+            Screen::Whiteboards => (None, Some("Whiteboards".to_owned())),
+            Screen::Whiteboard => {
+                let open = self.data.whiteboard.as_ref();
+                (
+                    Some("Whiteboards".to_owned()),
+                    open.map(|open| open.name.clone()),
+                )
+            }
         };
         // A project has no page of its own above its settings.
         let above = above.map(|name| {
             if self.screen == Screen::Project {
                 muted(name, cx).into_any_element()
             } else {
+                let to = if self.screen == Screen::Whiteboard {
+                    Screen::Whiteboards
+                } else {
+                    Screen::Board
+                };
                 Button::new("crumb-board")
                     .ghost()
                     .small()
                     .label(SharedString::from(name))
-                    .on_click(
-                        cx.listener(|this, _, window, cx| this.open(Screen::Board, window, cx)),
-                    )
+                    .on_click(cx.listener(move |this, _, window, cx| this.open(to, window, cx)))
                     .into_any_element()
             }
         });

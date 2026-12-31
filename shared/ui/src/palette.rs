@@ -19,3 +19,8 @@ pub(crate) const WARN: u32 = 0x9A3412;
 pub(crate) const TAGS: [u32; 5] = [0x5E6AD2, 0xC2417A, 0xB57A1E, 0x2F8F6B, 0x6B6B72];
 /// State signs, in the order of `Tone`.
 pub(crate) const TONES: [u32; 6] = [0xA1A1A6, 0x8A8A90, 0xD29922, 0x9A5B00, 0x1F7A45, 0x5E6AD2];
+/// Paper a person writes on, in the order white, yellow, blue, green, pink, purple.
+pub(crate) const PAPERS: [u32; 6] = [0xFFFFFF, 0xFDF0A8, 0xD7E6FF, 0xD6F2DC, 0xFDE0EA, 0xEADFFB];
+/// The border of each paper, in the same order.
+pub(crate) const PAPER_EDGES: [u32; 6] =
+    [0xC9C9C2, 0xD9BD3A, 0x8AA9E0, 0x7FBB8F, 0xDC93AE, 0xA993D8];

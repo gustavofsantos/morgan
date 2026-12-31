@@ -19,6 +19,7 @@ use crate::project_page::ProjectPage;
 use crate::relation_dialog::add_relation;
 use crate::remembered::Remembered;
 use crate::settings::SettingsPage;
+use crate::whiteboard_page::WhiteboardPage;
 use crate::wiring::{PAGE_REQUESTS, Pages, subscriptions};
 
 pub(crate) const KEY_CONTEXT: &str = "MorganIssues";
@@ -47,6 +48,10 @@ pub(crate) enum Screen {
     Preferences,
     /// The issues set aside.
     Archived,
+    /// The list of whiteboards.
+    Whiteboards,
+    /// The selected whiteboard.
+    Whiteboard,
 }
 
 pub struct Workspace {
@@ -65,6 +70,10 @@ pub struct Workspace {
     pub(crate) settings_page: Entity<SettingsPage>,
     pub(crate) project_page: Entity<ProjectPage>,
     pub(crate) selected_project: Option<String>,
+    pub(crate) whiteboard_page: Entity<WhiteboardPage>,
+    pub(crate) selected_whiteboard: Option<String>,
+    /// The whiteboards that existed before one was asked for, to open the one that is new.
+    pub(crate) opening_whiteboard: Option<Vec<String>>,
     pub(crate) preferences: Entity<Preferences>,
     pub(crate) filter: Filter,
     pub(crate) history: History,
@@ -85,6 +94,7 @@ impl Workspace {
         let issue_page = cx.new(|cx| IssuePage::new(window, cx));
         let settings_page = cx.new(|cx| SettingsPage::new(window, cx));
         let project_page = cx.new(|cx| ProjectPage::new(window, cx));
+        let whiteboard_page = cx.new(WhiteboardPage::new);
         let owner = cx.weak_entity();
         let preferences = cx.new(|cx| Preferences::new(owner, window, cx));
         let pages = Pages {
@@ -92,6 +102,7 @@ impl Workspace {
             project: &project_page,
             issue: &issue_page,
             settings: &settings_page,
+            whiteboard: &whiteboard_page,
         };
         let subscriptions = subscriptions(&pages, window, cx);
         // What agents do shows up by itself.
@@ -118,6 +129,9 @@ impl Workspace {
             settings_page,
             project_page,
             selected_project: None,
+            whiteboard_page,
+            selected_whiteboard: None,
+            opening_whiteboard: None,
             preferences,
             filter: Filter::default(),
             history: History::default(),
@@ -155,9 +169,12 @@ impl Workspace {
         let backend = Arc::clone(&self.backend);
         let selected = self.selected_board.clone();
         let screen = self.screen;
+        let whiteboard = self.selected_whiteboard.clone();
         cx.spawn_in(window, async move |this, cx| {
             let read = cx
-                .background_spawn(async move { fetch(backend.as_ref(), selected, screen) })
+                .background_spawn(
+                    async move { fetch(backend.as_ref(), selected, screen, whiteboard) },
+                )
                 .await;
             // The window may be gone by now.
             drop(this.update_in(cx, |this, window, cx| {

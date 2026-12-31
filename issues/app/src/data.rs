@@ -2,7 +2,7 @@
 
 use morgan_issues_model::{
     BoardSummary, BoardView, Card, Command, IssueView, ProjectSummary, Read, RelationType, Reply,
-    Settings, Workspace as Checkout,
+    Settings, Whiteboard, WhiteboardSummary, Workspace as Checkout,
 };
 
 use crate::Backend;
@@ -23,6 +23,9 @@ pub(crate) struct Data {
     pub workspaces: Vec<Checkout>,
     /// Read for the app's settings.
     pub settings: Option<Settings>,
+    /// Read for the pages of whiteboards.
+    pub whiteboards: Vec<WhiteboardSummary>,
+    pub whiteboard: Option<Whiteboard>,
 }
 
 /// Everything the screen shows, read in one go. A board that is gone gives way to the first one.
@@ -30,6 +33,7 @@ pub(crate) fn fetch(
     backend: &dyn Backend,
     selected: Option<String>,
     screen: Screen,
+    open: Option<String>,
 ) -> Result<Data, String> {
     let ask = |read| backend.send(Command::Read(read));
     let Reply::Boards(boards) = ask(Read::Boards)? else {
@@ -50,7 +54,9 @@ pub(crate) fn fetch(
         | Screen::Settings
         | Screen::Project
         | Screen::Preferences
-        | Screen::Archived => None,
+        | Screen::Archived
+        | Screen::Whiteboards
+        | Screen::Whiteboard => None,
     };
     // An open issue decides the board: it may have been moved.
     let wanted = issue.as_ref().map(|issue| issue.board.clone()).or(selected);
@@ -92,6 +98,7 @@ pub(crate) fn fetch(
     {
         settings = Some(stored);
     }
+    let (whiteboards, whiteboard) = whiteboards(backend, screen, open)?;
     Ok(Data {
         boards,
         board,
@@ -102,5 +109,30 @@ pub(crate) fn fetch(
         everything,
         workspaces,
         settings,
+        whiteboards,
+        whiteboard,
     })
+}
+
+/// What the pages of whiteboards show.
+fn whiteboards(
+    backend: &dyn Backend,
+    screen: Screen,
+    open: Option<String>,
+) -> Result<(Vec<WhiteboardSummary>, Option<Whiteboard>), String> {
+    let ask = |read| backend.send(Command::Read(read));
+    let (mut all, mut shown) = (Vec::new(), None);
+    if matches!(screen, Screen::Whiteboards | Screen::Whiteboard)
+        && let Reply::Whiteboards(found) = ask(Read::Whiteboards)?
+    {
+        all = found;
+    }
+    // One that is gone answers with a failure: the list takes its place.
+    if screen == Screen::Whiteboard
+        && let Some(id) = open
+        && let Reply::Whiteboard(found) = ask(Read::Whiteboard(id))?
+    {
+        shown = Some(*found);
+    }
+    Ok((all, shown))
 }

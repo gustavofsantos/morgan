@@ -20,6 +20,7 @@ pub(crate) struct Remembered {
     layout: Layout,
     board: Option<String>,
     project: Option<String>,
+    whiteboard: Option<String>,
     filter: Filter,
     flipped: HashSet<String>,
     sidebar_hidden: bool,
@@ -63,6 +64,7 @@ impl Workspace {
         self.layout = was.layout;
         self.selected_board = was.board;
         self.selected_project = was.project;
+        self.selected_whiteboard = was.whiteboard;
         self.filter = was.filter;
         self.flipped = was.flipped;
         self.sidebar_hidden = was.sidebar_hidden;
@@ -81,6 +83,7 @@ impl Workspace {
             layout: self.layout,
             board: self.selected_board.clone(),
             project: self.selected_project.clone(),
+            whiteboard: self.selected_whiteboard.clone(),
             filter: self.filter.clone(),
             flipped: self.flipped.clone(),
             sidebar_hidden: self.sidebar_hidden,

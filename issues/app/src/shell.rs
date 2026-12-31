@@ -64,20 +64,20 @@ impl Workspace {
         if self.screen == Screen::Archived {
             return self.render_archived(cx).into_any_element();
         }
+        if self.screen == Screen::Whiteboards {
+            return self.render_whiteboards(cx);
+        }
+        if self.screen == Screen::Whiteboard {
+            return self.whiteboard_page.clone().into_any_element();
+        }
         if self.data.board.is_none() {
             return no_board(cx).into_any_element();
         }
         match (self.screen, self.layout) {
             (Screen::Issue(_), _) => self.issue_page.clone().into_any_element(),
             (Screen::Settings, _) => self.settings_page.clone().into_any_element(),
-            (
-                Screen::Board | Screen::Project | Screen::Preferences | Screen::Archived,
-                Layout::Board,
-            ) => self.render_board(window, cx),
-            (
-                Screen::Board | Screen::Project | Screen::Preferences | Screen::Archived,
-                Layout::List,
-            ) => self.render_list(cx).into_any_element(),
+            (_, Layout::Board) => self.render_board(window, cx),
+            (_, Layout::List) => self.render_list(cx).into_any_element(),
         }
     }
 }

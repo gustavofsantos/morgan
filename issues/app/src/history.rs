@@ -15,6 +15,7 @@ pub(crate) struct Place {
     screen: Screen,
     board: Option<String>,
     project: Option<String>,
+    whiteboard: Option<String>,
 }
 
 #[derive(Default)]
@@ -39,6 +40,7 @@ impl Workspace {
             screen: self.screen,
             board: self.selected_board.clone(),
             project: self.selected_project.clone(),
+            whiteboard: self.selected_whiteboard.clone(),
         }
     }
 
@@ -63,6 +65,20 @@ impl Workspace {
         let to = Place {
             screen: Screen::Project,
             project: Some(id),
+            ..self.here()
+        };
+        self.visit(to, window, cx);
+    }
+
+    pub(crate) fn open_whiteboard(
+        &mut self,
+        id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let to = Place {
+            screen: Screen::Whiteboard,
+            whiteboard: Some(id),
             ..self.here()
         };
         self.visit(to, window, cx);
@@ -100,7 +116,10 @@ impl Workspace {
             Screen::Settings => self.settings_page.update(cx, SettingsPage::save),
             Screen::Project => self.project_page.update(cx, ProjectPage::save),
             Screen::Preferences => self.preferences.update(cx, Preferences::save),
-            Screen::Board | Screen::Archived => {}
+            Screen::Whiteboard => self
+                .whiteboard_page
+                .update(cx, |page, cx| page.save(window, cx)),
+            Screen::Board | Screen::Archived | Screen::Whiteboards => {}
         }
         // Columns belong to their board.
         if self.selected_board != place.board {
@@ -109,6 +128,11 @@ impl Workspace {
         self.screen = place.screen;
         self.selected_board = place.board;
         self.selected_project = place.project;
+        self.selected_whiteboard = place.whiteboard;
+        // What was read of another whiteboard is not this one.
+        if self.data.whiteboard.as_ref().map(|open| &open.id) != self.selected_whiteboard.as_ref() {
+            self.data.whiteboard = None;
+        }
         if let Screen::Issue(_) = self.screen {
             self.data.issue = None;
         }

@@ -33,8 +33,13 @@ impl Workspace {
             let row = Button::new(SharedString::from(format!("board-{id}")))
                 .ghost()
                 .selected(
-                    !matches!(self.screen, Screen::Project | Screen::Preferences)
-                        && self.selected_board.as_ref() == Some(&board.id),
+                    !matches!(
+                        self.screen,
+                        Screen::Project
+                            | Screen::Preferences
+                            | Screen::Whiteboards
+                            | Screen::Whiteboard
+                    ) && self.selected_board.as_ref() == Some(&board.id),
                 )
                 .w_full()
                 .child(
@@ -67,6 +72,7 @@ impl Workspace {
             .px_2()
             .pb_2()
             .children(self.data.board.is_some().then(|| new_issue_row(cx)))
+            .child(self.whiteboards_row(cx))
             .child(heading("Boards", add, cx))
             .children(rows)
             .child(self.render_projects(cx));
@@ -103,6 +109,26 @@ impl Workspace {
             .child(content)
             .on_click(cx.listener(|this, _, window, cx| {
                 this.open(Screen::Preferences, window, cx);
+            }))
+    }
+
+    fn whiteboards_row(&self, cx: &mut Context<Self>) -> Button {
+        let content = div()
+            .h_flex()
+            .w_full()
+            .gap_2()
+            .items_center()
+            .child(icon("chalkboard"))
+            .child("Whiteboards");
+        let open = matches!(self.screen, Screen::Whiteboards | Screen::Whiteboard);
+        Button::new("whiteboards-row")
+            .ghost()
+            .selected(open)
+            .w_full()
+            .mb_3()
+            .child(content)
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.open(Screen::Whiteboards, window, cx);
             }))
     }
 
@@ -151,7 +177,6 @@ fn new_issue_row(cx: &mut Context<Workspace>) -> Button {
     Button::new("new-issue")
         .ghost()
         .w_full()
-        .mb_3()
         .child(content)
         .on_click(cx.listener(|this, _, window, cx| dialogs::new_issue(this, window, cx)))
 }

@@ -26,7 +26,7 @@ impl Workspace {
         }
         self.data = data;
         self.filter.drop_gone(&self.data);
-        if self.open_new_board(window, cx) {
+        if self.open_new_board(window, cx) || self.open_new_whiteboard(window, cx) {
             return;
         }
         self.selected_board = self.data.board.as_ref().map(|board| board.id.clone());
@@ -40,6 +40,9 @@ impl Workspace {
         if self.screen == Screen::Project {
             self.load_project(window, cx);
         }
+        if self.screen == Screen::Whiteboard {
+            self.load_whiteboard(cx);
+        }
         if let Some(settings) = self.data.settings.clone() {
             self.preferences
                 .update(cx, |page, cx| page.load(settings, window, cx));
@@ -48,7 +51,10 @@ impl Workspace {
             let boards = self.data.boards.clone();
             self.settings_page
                 .update(cx, |page, cx| page.load(board, boards, window, cx));
-        } else if !matches!(self.screen, Screen::Project | Screen::Preferences) {
+        } else if !matches!(
+            self.screen,
+            Screen::Project | Screen::Preferences | Screen::Whiteboards | Screen::Whiteboard
+        ) {
             self.screen = Screen::Board;
         }
         cx.notify();
@@ -65,6 +71,31 @@ impl Workspace {
         self.project_page.update(cx, |page, cx| {
             page.load(project, &self.data.workspaces, window, cx);
         });
+    }
+
+    /// Shows the selected whiteboard, or the list when it is gone.
+    fn load_whiteboard(&mut self, cx: &mut Context<Self>) {
+        let Some(board) = self.data.whiteboard.clone() else {
+            self.screen = Screen::Whiteboards;
+            return;
+        };
+        self.whiteboard_page
+            .update(cx, |page, cx| page.load(board, cx));
+    }
+
+    /// Turns to the whiteboard just created, once a read shows it.
+    fn open_new_whiteboard(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(before) = &self.opening_whiteboard else {
+            return false;
+        };
+        let new = self.data.whiteboards.iter();
+        let mut new = new.filter(|one| !before.contains(&one.id));
+        let Some(id) = new.next().map(|one| one.id.clone()) else {
+            return false;
+        };
+        self.opening_whiteboard = None;
+        self.open_whiteboard(id, window, cx);
+        true
     }
 
     /// Turns to the board just created, once a read shows it.

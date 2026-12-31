@@ -8,10 +8,11 @@ use crate::issue::IssuePage;
 use crate::preferences::Preferences;
 use crate::project_page::ProjectPage;
 use crate::settings::{OpenBoard, SettingsPage};
+use crate::whiteboard_page::WhiteboardPage;
 use crate::workspace::Screen;
 
 /// How many subscriptions the pages take.
-pub(crate) const PAGE_REQUESTS: usize = 8;
+pub(crate) const PAGE_REQUESTS: usize = 9;
 
 /// The pages that ask for something.
 pub(crate) struct Pages<'a> {
@@ -19,6 +20,7 @@ pub(crate) struct Pages<'a> {
     pub(crate) project: &'a Entity<ProjectPage>,
     pub(crate) issue: &'a Entity<IssuePage>,
     pub(crate) settings: &'a Entity<SettingsPage>,
+    pub(crate) whiteboard: &'a Entity<WhiteboardPage>,
 }
 
 pub(crate) fn subscriptions(
@@ -70,5 +72,12 @@ pub(crate) fn subscriptions(
             this.screen = Screen::Board;
             cx.notify();
         }),
+        cx.subscribe_in(
+            pages.whiteboard,
+            window,
+            |this, _, write: &Write, window, cx| {
+                this.write(write.clone(), window, cx);
+            },
+        ),
     ]
 }

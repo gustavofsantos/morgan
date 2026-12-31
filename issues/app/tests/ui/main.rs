@@ -13,4 +13,5 @@ mod frame;
 mod issues;
 mod remembered;
 mod support;
+mod whiteboards;
 mod window;

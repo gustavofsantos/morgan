@@ -1,0 +1,164 @@
+//! One item on a whiteboard: a box, a note or a text, with the handles of the chosen one.
+
+use morgan_issues_model::{ItemColor, ItemKind, WhiteboardItem};
+use morgan_ui::kit::component::input::Textarea;
+use morgan_ui::kit::component::{ActiveTheme, StyledExt};
+use morgan_ui::kit::{
+    AnyElement, Context, Div, InteractiveElement, IntoElement, MouseButton, MouseDownEvent,
+    ParentElement, SharedString, Styled, TestSupportExt, Window, div, px,
+};
+use morgan_ui::paper;
+
+use crate::whiteboard_geometry::{Area, length, units};
+use crate::whiteboard_gesture::Held;
+use crate::whiteboard_page::{Chosen, WhiteboardPage};
+
+/// Where a colour stands among the papers of the theme.
+pub(crate) fn paper_of(color: ItemColor) -> usize {
+    ItemColor::ALL
+        .iter()
+        .position(|one| *one == color)
+        .unwrap_or_default()
+}
+
+impl WhiteboardPage {
+    pub(crate) fn render_items(&self, _: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        self.board
+            .items
+            .iter()
+            .map(|item| self.render_item(item, cx))
+            .collect()
+    }
+
+    fn render_item(&self, item: &WhiteboardItem, cx: &mut Context<Self>) -> AnyElement {
+        let area = self.area_of(item);
+        let chosen = self.chosen == Some(Chosen::Item(item.id.clone()));
+        let id = item.id.clone();
+        let body = if self.is_typing_on(&item.id) {
+            self.typing()
+        } else {
+            div().child(SharedString::from(item.text.clone()))
+        };
+        let sheet = self
+            .sheet(item.kind, item.color, area, cx)
+            .id(SharedString::from(format!("wb-item-{id}")))
+            .test_support()
+            .cursor_grab()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    this.item_down(&id, event, window, cx);
+                }),
+            )
+            .child(div().w_full().max_h_full().overflow_hidden().child(body))
+            .children(chosen.then(|| ring(area, cx)))
+            .children((chosen && item.kind != ItemKind::Text).then(|| corner(&item.id, cx)))
+            .children((chosen && item.kind == ItemKind::Box).then(|| dot(&item.id, area, cx)));
+        sheet.into_any_element()
+    }
+
+    /// The item about to be made, being typed on.
+    pub(crate) fn render_draft(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let (kind, area) = self.draft_area()?;
+        let color = match kind {
+            ItemKind::Note => ItemColor::Yellow,
+            ItemKind::Box | ItemKind::Text => ItemColor::White,
+        };
+        let sheet = self
+            .sheet(kind, color, area, cx)
+            .id("wb-draft")
+            .test_support()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(self.typing());
+        Some(sheet.into_any_element())
+    }
+
+    fn typing(&self) -> Div {
+        let input = self.editing.as_ref().map(|editing| &editing.input);
+        div().children(input.map(|input| Textarea::new(input).appearance(false)))
+    }
+
+    /// The paper of an item, placed where it goes.
+    fn sheet(&self, kind: ItemKind, color: ItemColor, area: Area, cx: &Context<Self>) -> Div {
+        let (fill, edge) = paper(paper_of(color));
+        let at = self.in_view((units(area.x), units(area.y)));
+        let sheet = div()
+            .absolute()
+            .left(at.x)
+            .top(at.y)
+            .w(px(length(area.width)))
+            .h(px(length(area.height)));
+        match kind {
+            ItemKind::Box => sheet
+                .p_2()
+                .v_flex()
+                .justify_center()
+                .text_center()
+                .bg(fill)
+                .border_2()
+                .border_color(edge)
+                .rounded(cx.theme().radius_lg),
+            ItemKind::Note => sheet.p_3().bg(fill).rounded(cx.theme().radius).shadow_md(),
+            ItemKind::Text => sheet.p_1().font_semibold().text_lg(),
+        }
+    }
+}
+
+/// The outline of the chosen item.
+fn ring(area: Area, cx: &Context<WhiteboardPage>) -> Div {
+    div()
+        .absolute()
+        .left(px(-4.))
+        .top(px(-4.))
+        .w(px(length(area.width) + 4.))
+        .h(px(length(area.height) + 4.))
+        .border_2()
+        .border_color(cx.theme().ring)
+        .rounded(cx.theme().radius_lg)
+}
+
+/// The corner that sizes the chosen item.
+fn corner(id: &str, cx: &mut Context<WhiteboardPage>) -> impl IntoElement + use<> {
+    let id = id.to_owned();
+    handle("wb-resize", cx)
+        .right(px(-6.))
+        .bottom(px(-6.))
+        .cursor_nwse_resize()
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                cx.stop_propagation();
+                this.hold(Held::Corner { id: id.clone() }, event.position, cx);
+            }),
+        )
+        .test_support()
+}
+
+/// The dot an arrow is dragged from, onto another box.
+fn dot(id: &str, area: Area, cx: &mut Context<WhiteboardPage>) -> impl IntoElement + use<> {
+    let id = id.to_owned();
+    handle("wb-connect", cx)
+        .right(px(-18.))
+        .top(px(length(area.height) / 2. - 8.))
+        .rounded_full()
+        .cursor_crosshair()
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                cx.stop_propagation();
+                this.hold(Held::Arrow { from: id.clone() }, event.position, cx);
+            }),
+        )
+        .test_support()
+}
+
+fn handle(name: &'static str, cx: &Context<WhiteboardPage>) -> morgan_ui::kit::Stateful<Div> {
+    let shape = div()
+        .absolute()
+        .size_3()
+        .bg(cx.theme().background)
+        .border_2()
+        .border_color(cx.theme().ring);
+    shape.id(name)
+}

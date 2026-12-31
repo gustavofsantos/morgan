@@ -21,7 +21,7 @@ pub use assets::Assets;
 pub use gpui_kit as kit;
 pub use icon::icon;
 pub use segmented::segmented;
-pub use theme::{Tone, tag_color, tone_color};
+pub use theme::{Tone, paper, tag_color, tone_color};
 pub use when::{label, when};
 pub use window::run;
 pub use window_buttons::{Side, window_buttons};
