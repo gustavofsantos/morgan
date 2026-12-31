@@ -61,7 +61,7 @@ pub const TITLE_MAX: usize = 300;
 pub const BODY_MAX: usize = 20_000;
 
 /// Raised whenever a command or a reply changes shape. A newer client replaces an older daemon.
-pub const PROTOCOL_VERSION: u32 = 23;
+pub const PROTOCOL_VERSION: u32 = 24;
 
 /// Set for every program a run starts, so that what it writes starts no automation.
 pub const RUN_VAR: &str = "MORGAN_ISSUES_RUN";

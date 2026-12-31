@@ -16,6 +16,7 @@ checks and runs them.
 - Only the owner starts and stops a run. `mi` shows plans and runs, and never starts one.
 - What an agent answered is never put in a shell command.
 - No tool is pre-approved with `--allowedTools`: an allow rule reaches every folder of the computer.
+- `control.rs` is what is said to runs going on: stop, yes or no, and which of them wait.
 - A question is told on the issue and answered on its run, by number (`desk.rs`): comments are never
   read as an answer.
 - Which automations are on is kept in `approval.rs`, apart from their files: a file cannot turn

@@ -53,6 +53,8 @@ pub enum AutomationOp {
         auth: Auth,
         id: String,
     },
+    /// The runs waiting for the owner's answer: cheap enough to ask all the time.
+    Waiting,
     /// The runs, newest first: of one automation, or of all.
     Runs(Option<String>),
 }

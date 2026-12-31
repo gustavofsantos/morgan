@@ -62,16 +62,25 @@ impl WhiteboardPage {
     /// Keeps what was typed, if anything changed. The focus stays where it went: a dialog or a
     /// menu may have taken it.
     pub(crate) fn finish_editing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(editing) = self.editing.take() else {
-            return;
-        };
+        if let Some(write) = self.take_typed(window, cx) {
+            Self::send(write, cx);
+        }
+    }
+
+    /// Ends the typing and gives the write that keeps it, if anything changed.
+    pub(crate) fn take_typed(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<WhiteboardWrite> {
+        let editing = self.editing.take()?;
         let text = kept(editing.input.read(cx).value().trim(), window, cx);
         cx.notify();
         let whiteboard = self.board.id.clone();
         match editing.target {
             Target::New(kind, x, y, color) => {
                 if text.is_empty() && kind != ItemKind::Box {
-                    return;
+                    return None;
                 }
                 let item = ItemDraft {
                     kind,
@@ -79,27 +88,24 @@ impl WhiteboardPage {
                     color,
                     at: Some((x, y)),
                 };
-                Self::send(WhiteboardWrite::AddItem { whiteboard, item }, cx);
+                Some(WhiteboardWrite::AddItem { whiteboard, item })
             }
             Target::Item(id) => {
-                let Some(item) = self.board.items.iter_mut().find(|item| item.id == id) else {
-                    return;
-                };
+                let item = self.board.items.iter_mut().find(|item| item.id == id)?;
                 // A note or a text is only what it says: emptied, it keeps it, and goes by the bin.
                 if item.text == text || (text.is_empty() && item.kind != ItemKind::Box) {
-                    return;
+                    return None;
                 }
                 item.text.clone_from(&text);
                 let patch = ItemPatch {
                     text: Some(text),
                     ..ItemPatch::default()
                 };
-                let write = WhiteboardWrite::EditItem {
+                Some(WhiteboardWrite::EditItem {
                     whiteboard,
                     item: id,
                     patch,
-                };
-                Self::send(write, cx);
+                })
             }
         }
     }

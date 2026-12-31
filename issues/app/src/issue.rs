@@ -136,7 +136,9 @@ impl IssuePage {
         self.board.clone_from(&data.board);
         self.projects.clone_from(&data.projects);
         self.boards.clone_from(&data.boards);
-        self.asking.clone_from(&data.asking);
+        let open = data.issue.as_ref().map(|issue| issue.key);
+        let about = data.asking.iter().filter(|run| run.issue == open);
+        self.asking = about.cloned().collect();
         self.workspaces = data
             .workspaces
             .iter()

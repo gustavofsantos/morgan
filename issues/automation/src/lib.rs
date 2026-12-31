@@ -6,6 +6,7 @@ mod approval;
 mod ask;
 mod check;
 mod comments;
+mod control;
 mod cut;
 mod describe;
 mod desk;

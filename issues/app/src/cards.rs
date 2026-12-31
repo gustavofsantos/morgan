@@ -4,8 +4,8 @@ use morgan_issues_model::{Card, IssueKey, Priority, ProjectSummary};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::{ActiveTheme, Icon, StyledExt};
 use morgan_ui::kit::{
-    AppContext, Context, Div, IntoElement, ParentElement, Render, SharedString, Styled, Window,
-    div, px, rems,
+    AppContext, Context, Div, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
+    Styled, TestSupportExt, Window, div, px, rems,
 };
 use morgan_ui::{icon, layout::muted};
 
@@ -78,8 +78,26 @@ fn open_button(id: String, key: IssueKey, cx: &mut Context<Workspace>) -> Button
     }))
 }
 
+/// Says that an automation waits for the owner's answer about the issue.
+fn waiting_note(key: IssueKey, cx: &morgan_ui::kit::App) -> impl IntoElement + use<> {
+    let color = cx.theme().warning;
+    div()
+        .id(SharedString::from(format!("waiting-{key}")))
+        .test_support()
+        .h_flex()
+        .flex_none()
+        .items_center()
+        .gap_1p5()
+        .text_xs()
+        .text_color(color)
+        .child(icon("question").size_4().text_color(color))
+        .child(WAITING)
+}
+
+const WAITING: &str = "Waiting for your answer";
+
 /// A button, so the keyboard reaches it.
-pub(crate) fn board_card(card: &Card, cx: &mut Context<Workspace>) -> Button {
+pub(crate) fn board_card(card: &Card, waiting: bool, cx: &mut Context<Workspace>) -> Button {
     let ranked = card.priority != Priority::None;
     let content = div()
         .v_flex()
@@ -99,7 +117,13 @@ pub(crate) fn board_card(card: &Card, cx: &mut Context<Workspace>) -> Button {
                 .text_base()
                 .font_semibold()
                 .child(card.title.clone()),
-        );
+        )
+        .children(waiting.then(|| waiting_note(card.key, cx)));
+    let said = if waiting {
+        format!(", {WAITING}")
+    } else {
+        String::new()
+    };
     open_button(format!("card-{}", card.key), card.key, cx)
         .outline()
         .w_full()
@@ -108,7 +132,7 @@ pub(crate) fn board_card(card: &Card, cx: &mut Context<Workspace>) -> Button {
         .bg(cx.theme().popover)
         .border_color(cx.theme().transparent)
         .accessibility_label(format!(
-            "{} {}, {}",
+            "{} {}, {}{said}",
             card.key,
             card.title,
             priority_name(card.priority)
@@ -119,6 +143,7 @@ pub(crate) fn board_card(card: &Card, cx: &mut Context<Workspace>) -> Button {
 pub(crate) fn list_row(
     card: &Card,
     projects: &[ProjectSummary],
+    waiting: bool,
     cx: &mut Context<Workspace>,
 ) -> Button {
     let key = muted(card.key.to_string(), cx).text_xs();
@@ -143,6 +168,7 @@ pub(crate) fn list_row(
                 .font_medium()
                 .child(card.title.clone()),
         )
+        .children(waiting.then(|| waiting_note(card.key, cx)))
         .children(project_column(card.project.as_deref(), projects, cx));
     open_button(format!("row-{}", card.key), card.key, cx)
         .ghost()

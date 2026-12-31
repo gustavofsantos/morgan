@@ -39,12 +39,15 @@ fn what_was_said_on_the_issue_answers_nothing() {
     thread::sleep(Duration::from_millis(700));
     assert_eq!(fixture.tracker.done(), ["comment []: Ship it?"]);
 
+    let waiting = || fixture.runner.answer(&AutomationOp::Waiting);
+    assert_eq!(waiting(), Reply::Runs(vec![run.clone()]));
     let question = run.question.unwrap();
     assert_eq!(question.text, "Ship it?");
     let reply = answer(&fixture, Auth::Owner, &id, question.number, true);
     assert!(matches!(reply, Reply::Done(_)), "{reply:?}");
     let run = fixture.until(&id, RunState::Done);
     assert_eq!(run.question, None);
+    assert_eq!(waiting(), Reply::Runs(Vec::new()));
     assert_eq!(fixture.tracker.done()[1], "comment []: Ship goes");
 }
 

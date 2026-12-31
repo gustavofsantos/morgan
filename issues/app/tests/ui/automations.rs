@@ -199,3 +199,21 @@ fn a_question_is_answered_from_the_issue_it_is_about(cx: &mut TestAppContext) {
     };
     assert_eq!(memory.2.lock().unwrap().asked, [yes]);
 }
+
+#[gpui_kit::test]
+fn a_card_says_that_an_answer_is_waited_for(cx: &mut TestAppContext) {
+    let memory = tracker();
+    memory.file("Fix the door");
+    memory.2.lock().unwrap().runs = vec![run("9", RunState::Waiting)];
+    let mut app = App::open(&memory, cx);
+    app.wait();
+    assert!(app.shows("waiting-MOR-1"));
+    // The list says it too.
+    app.more(2);
+    assert!(app.shows("row-MOR-1"));
+    assert!(app.shows("waiting-MOR-1"));
+    memory.2.lock().unwrap().runs.clear();
+    app.wait();
+    assert!(!app.shows("waiting-MOR-1"));
+    app.close();
+}

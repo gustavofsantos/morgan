@@ -40,6 +40,12 @@ pub(crate) fn prune(dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// One run, when its file is there and understood.
+pub(crate) fn get(dir: &Path, id: &str) -> Option<AutomationRun> {
+    let text = fs::read(folder(dir).join(format!("{id}.json"))).ok()?;
+    serde_json::from_slice(&text).ok()
+}
+
 /// The latest runs, newest first: of one automation, or of all. One that is not over is given
 /// however old it is, as it can still be answered or stopped. A file not understood is left out.
 pub(crate) fn list(dir: &Path, automation: Option<&str>) -> io::Result<Vec<AutomationRun>> {

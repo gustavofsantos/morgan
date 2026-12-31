@@ -29,6 +29,10 @@ impl Automations {
                 "  Move the issue to done".to_owned(),
             ]),
             AutomationOp::Runs(_) => Reply::Runs(self.runs.clone()),
+            AutomationOp::Waiting => {
+                let waiting = self.runs.iter().filter(|run| run.question.is_some());
+                Reply::Runs(waiting.cloned().collect())
+            }
             AutomationOp::Save { id, automation, .. } => {
                 self.asked.push(op.clone());
                 let mut report = crew(Trigger::Manual, Vec::new());

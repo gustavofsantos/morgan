@@ -44,6 +44,7 @@ impl Runner {
                 let boards = boards();
                 planned(&report(id, yaml, &boards), *issue, &boards)
             }),
+            AutomationOp::Waiting => Ok(Reply::Runs(self.waiting())),
             AutomationOp::Runs(id) => history::list(dir, id.as_deref()).map(Reply::Runs),
             AutomationOp::Run { auth, id, issue } => Ok(self
                 .start(auth, id, *issue)
@@ -120,6 +121,7 @@ fn missing(op: &AutomationOp) -> String {
         | AutomationOp::Save { .. }
         | AutomationOp::Remove { .. }
         | AutomationOp::Stop { .. }
+        | AutomationOp::Waiting
         | AutomationOp::Runs(_) => "",
     };
     format!("no automation `{id}`; see them with: mi automation list")

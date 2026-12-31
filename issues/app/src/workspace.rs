@@ -160,6 +160,7 @@ impl Workspace {
             _poll: poll,
         };
         workspace.remember_the_view(window, cx);
+        workspace.keep_on_close(window, cx);
         workspace.refresh(window, cx);
         workspace
     }

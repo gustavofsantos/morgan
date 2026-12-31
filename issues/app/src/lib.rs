@@ -26,6 +26,7 @@ mod board;
 mod board_picker;
 mod cards;
 mod chrome;
+mod closing;
 mod code_fields;
 mod column_drag;
 mod column_editor;

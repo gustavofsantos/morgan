@@ -26,7 +26,7 @@ pub(crate) struct Data {
     /// Read for the app's settings.
     pub settings: Option<Settings>,
     pub automations: Automations,
-    /// The runs waiting for an answer about the open issue.
+    /// The runs waiting for an answer, read for a board and for an issue's page.
     pub asking: Vec<AutomationRun>,
     /// Read for the pages of whiteboards.
     pub whiteboards: Vec<WhiteboardSummary>,
@@ -93,7 +93,7 @@ pub(crate) fn fetch(
     {
         everything = cards;
     }
-    let asking = asking(backend, issue.as_ref())?;
+    let asking = asking(backend, screen)?;
     let mut archived = Vec::new();
     if screen == Screen::Archived
         && let Reply::Issues(cards) = ask(Read::Archived)?
@@ -155,15 +155,21 @@ fn whiteboards(
     Ok((all, shown))
 }
 
-/// The runs waiting for an answer about the open issue.
-fn asking(backend: &dyn Backend, issue: Option<&IssueView>) -> Result<Vec<AutomationRun>, String> {
-    let Some(key) = issue.map(|issue| issue.key) else {
+/// Where the owner's answer is waited for.
+fn asking(backend: &dyn Backend, screen: Screen) -> Result<Vec<AutomationRun>, String> {
+    if !matches!(screen, Screen::Board | Screen::Issue(_)) {
         return Ok(Vec::new());
-    };
-    let reply = backend.send(Command::Automation(AutomationOp::Runs(None)))?;
+    }
+    let reply = backend.send(Command::Automation(AutomationOp::Waiting))?;
     let Reply::Runs(runs) = reply else {
         return Ok(Vec::new());
     };
-    let about = |run: &AutomationRun| run.issue == Some(key) && run.question.is_some();
-    Ok(runs.into_iter().filter(about).collect())
+    Ok(runs)
+}
+
+impl Data {
+    /// Whether a run waits for the owner's answer about the issue.
+    pub(crate) fn waits(&self, issue: IssueKey) -> bool {
+        self.asking.iter().any(|run| run.issue == Some(issue))
+    }
 }

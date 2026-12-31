@@ -210,3 +210,14 @@ fn an_item_is_sized_and_what_is_typed_outlives_its_removal(cx: &mut TestAppConte
     let texts: Vec<_> = notes.map(|item| item.text).collect();
     assert!(texts.iter().any(|text| text.contains("Still")), "{texts:?}");
 }
+
+#[gpui_kit::test]
+fn closing_the_window_keeps_what_is_being_typed(cx: &mut TestAppContext) {
+    let memory = tracker();
+    create(&memory);
+    let mut app = App::open(&memory, cx);
+    typing_a_note(&mut app);
+    assert!(app.cx.simulate_close());
+    assert_eq!(shown(&memory).items[0].text, "Why now?");
+    app.close();
+}

@@ -11,6 +11,7 @@ use morgan_ui::kit::{
 use crate::cards::{DraggedCard, board_card, preview};
 use crate::column_fold::{column_title, folded_column};
 use crate::column_rules::column_rules;
+use crate::data::Data;
 use crate::empty_board::empty_board;
 use crate::{Workspace, dialogs};
 
@@ -45,7 +46,7 @@ impl Workspace {
                 }
                 let foot =
                     (intake.as_ref() == Some(&column.id)).then(|| add_issue(cx).into_any_element());
-                render_column(column, foot, cx).into_any_element()
+                render_column(column, foot, &self.data, cx).into_any_element()
             })
             .collect();
         let ending = scrolling.split_off(pinned.min(scrolling.len()));
@@ -83,6 +84,7 @@ fn render_column(
     column: &ColumnView,
     // What the column new issues start in ends with.
     foot: Option<AnyElement>,
+    data: &Data,
     cx: &mut Context<Workspace>,
 ) -> impl IntoElement + use<> {
     let header = div()
@@ -96,7 +98,7 @@ fn render_column(
     let cards: Vec<_> = column
         .cards
         .iter()
-        .map(|card| draggable(card, cx))
+        .map(|card| draggable(card, data.waits(card.key), cx))
         .collect();
     let base = div()
         .id(SharedString::from(format!("column-{}", column.id)))
@@ -151,7 +153,7 @@ fn add_issue(cx: &mut Context<Workspace>) -> Button {
         .on_click(cx.listener(|this, _, window, cx| dialogs::new_issue(this, window, cx)))
 }
 
-fn draggable(card: &Card, cx: &mut Context<Workspace>) -> impl IntoElement + use<> {
+fn draggable(card: &Card, waiting: bool, cx: &mut Context<Workspace>) -> impl IntoElement + use<> {
     let dragged = DraggedCard {
         key: card.key,
         title: card.title.clone().into(),
@@ -159,5 +161,5 @@ fn draggable(card: &Card, cx: &mut Context<Workspace>) -> impl IntoElement + use
     div()
         .id(SharedString::from(format!("drag-{}", card.key)))
         .on_drag(dragged, |card, _, _, cx| preview(card, cx))
-        .child(board_card(card, cx))
+        .child(board_card(card, waiting, cx))
 }
