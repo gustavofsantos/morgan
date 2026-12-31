@@ -17,24 +17,40 @@ pub struct Workspaces(Mutex<()>);
 impl Workspaces {
     /// Carries out `op`. A refusal is a reply too.
     pub fn run(&self, core: &Mutex<Core>, auth: &Auth, op: &WorkspaceOp) -> Reply {
+        self.run_until(core, auth, op, &|| false)
+    }
+
+    /// [`Workspaces::run`], ending the project's command when `cancelled` says so.
+    pub fn run_until(
+        &self,
+        core: &Mutex<Core>,
+        auth: &Auth,
+        op: &WorkspaceOp,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Reply {
         // Looking waits for nobody.
         let _one_at_a_time = (!matches!(op, WorkspaceOp::Show(_)))
             .then(|| self.0.lock().unwrap_or_else(PoisonError::into_inner));
-        match perform(core, auth, op) {
+        match perform(core, auth, op, cancelled) {
             Ok(report) => Reply::Workspace(Box::new(report)),
             Err(failure) => Reply::Failed(failure),
         }
     }
 }
 
-fn perform(core: &Mutex<Core>, auth: &Auth, op: &WorkspaceOp) -> Result<WorkspaceReport, Failure> {
+fn perform(
+    core: &Mutex<Core>,
+    auth: &Auth,
+    op: &WorkspaceOp,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<WorkspaceReport, Failure> {
     let locked = || core.lock().unwrap_or_else(PoisonError::into_inner);
     let mut job = locked().workspace_job(auth, op)?;
     let name = job.workspace.name.clone();
     let message = match op {
         WorkspaceOp::Create { .. } => {
             // A failed setup command leaves the folder, which then has to be on record.
-            let made = create(&job);
+            let made = create(&job, cancelled);
             if made.is_ok() || crate::paths::expand(&job.workspace.path).exists() {
                 locked().save_workspace(&job, "created")?;
             } else {

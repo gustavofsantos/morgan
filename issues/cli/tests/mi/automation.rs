@@ -17,8 +17,9 @@ const AGENT: &str = concat!(
     "/../automation/tests/fixtures/agent.sh"
 );
 
-/// A project with a repository, and MOR-1 about it.
-fn an_issue_with_code(mi: &Mi) {
+/// A project with a repository that prepares a workspace with `setup`, and MOR-1 about it. Gives
+/// the token of the agent that made the issue and still holds it.
+pub(crate) fn an_issue_with_code(mi: &Mi, script: &str) -> String {
     let at = |name: &str| mi.dir().join(name).to_string_lossy().into_owned();
     repository(&mi.dir().join("site"));
     let project = Write::CreateProject {
@@ -38,6 +39,7 @@ fn an_issue_with_code(mi: &Mi) {
     };
     let setup = ProjectSetup {
         repos: vec![repo],
+        setup: script.to_owned(),
         ..ProjectSetup::default()
     };
     let configure = Write::ConfigureProject {
@@ -48,7 +50,7 @@ fn an_issue_with_code(mi: &Mi) {
     let token = mi.token("builder", "tasks");
     let create = ["issue", "create", "--token", &token, "--title", "Fix"];
     mi.ok(&[create.as_slice(), &["--project", "web"]].concat());
-    mi.ok(&["token", "release", &token]);
+    token
 }
 
 #[test]
@@ -61,7 +63,8 @@ fn a_run_works_in_the_issues_workspace_and_writes_under_its_name() {
         .output()
         .unwrap();
     assert!(started.status.success());
-    an_issue_with_code(&mi);
+    let token = an_issue_with_code(&mi, "");
+    mi.ok(&["token", "release", &token]);
     let folder = mi.dir().join("automations");
     fs::create_dir(&folder).unwrap();
     let yaml = "name: Finish\nwhen: manual\nsteps:\n  - agent: { name: Look, prompt: read it }\n  - comment: \"{Look}\"\n  - file: { board: tasks, title: Follow up }\n  - move: doing\n";

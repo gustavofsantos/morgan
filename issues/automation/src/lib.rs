@@ -2,7 +2,9 @@
 
 mod actions;
 mod answer;
+mod ask;
 mod check;
+mod cut;
 mod describe;
 mod enable;
 mod engine;
@@ -18,6 +20,7 @@ mod references;
 mod runner;
 mod tracker;
 mod triggers;
+mod values;
 
 pub use check::problems;
 pub use folder::FOLDER;

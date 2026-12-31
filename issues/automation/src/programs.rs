@@ -2,14 +2,17 @@
 
 use std::ffi::OsString;
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::OnceLock;
-use std::time::Duration;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use morgan_issues_model::{Access, AgentKind, AgentStep};
 
-/// The tools that only read.
-const READING: &str = "Read,Grep,Glob";
+/// How long a profile may take to say its `PATH`.
+const SHELL_LIMIT: Duration = Duration::from_secs(10);
+/// Linux takes no argument much longer than this.
+const ARGUMENT_MAX: usize = 30_000;
 
 pub struct Programs {
     pub claude: PathBuf,
@@ -60,7 +63,7 @@ impl Programs {
                     // `check` refuses `edit_code`: Cursor cannot edit without running commands.
                     Access::EditCode | Access::RunCommands => &["--force"],
                 });
-                command.arg(prompt);
+                command.arg(crate::cut::cut(&prompt, ARGUMENT_MAX));
                 (command, String::new())
             }
         }
@@ -83,26 +86,18 @@ impl Programs {
     }
 }
 
-fn claude_rights(access: Access) -> Vec<&'static str> {
+/// No tool is pre-approved: an allow rule reaches every folder of the computer. Reading needs no
+/// approval in the folder it runs in, and what would need one is refused, as nobody is there.
+fn claude_rights(access: Access) -> &'static [&'static str] {
     match access {
-        Access::ReadCode => vec![
-            "--permission-mode",
-            "dontAsk",
-            "--tools",
-            READING,
-            "--allowedTools",
-            READING,
-        ],
-        // Edits are accepted inside the folder it runs in, and nowhere else.
-        Access::EditCode => vec![
+        Access::ReadCode => &["--permission-mode", "dontAsk", "--tools", "Read,Grep,Glob"],
+        Access::EditCode => &[
             "--permission-mode",
             "acceptEdits",
             "--tools",
             "Read,Grep,Glob,Edit,Write",
-            "--allowedTools",
-            READING,
         ],
-        Access::RunCommands => vec!["--permission-mode", "bypassPermissions"],
+        Access::RunCommands => &["--permission-mode", "bypassPermissions"],
     }
 }
 
@@ -111,12 +106,24 @@ fn login_shell() -> OsString {
 }
 
 fn shell_path() -> Option<OsString> {
-    let said = Command::new(login_shell())
+    let mut shell = Command::new(login_shell())
         .args(["-l", "-c", "printf '\\n%s' \"$PATH\""])
-        .output()
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
         .ok()?;
+    let began = Instant::now();
+    while shell.try_wait().ok()?.is_none() {
+        if began.elapsed() >= SHELL_LIMIT {
+            drop(shell.kill());
+            drop(shell.wait());
+            return None;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
     // Whatever the profile prints comes before.
-    let text = String::from_utf8(said.stdout).ok()?;
+    let text = String::from_utf8(shell.wait_with_output().ok()?.stdout).ok()?;
     let path = text.lines().last()?;
     (!path.is_empty()).then(|| path.into())
 }

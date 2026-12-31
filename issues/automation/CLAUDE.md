@@ -13,5 +13,8 @@ checks and runs them.
   time; what a run writes goes through `Tracker` and so starts nothing.
 - Only the owner starts and stops a run. `mi` shows plans and runs, and never starts one.
 - What an agent answered is never put in a shell command.
+- No tool is pre-approved with `--allowedTools`: an allow rule reaches every folder of the computer.
+- A reply is a comment like any other: a run asks one question at a time on an issue.
+- Every program is started under a watcher that ends it if the daemon is gone.
 - The history is one JSON file per run, in the folder of runs beside what its programs wrote.
 - Tests stand in for `claude` and `cursor-agent` with `tests/fixtures/agent.sh`.

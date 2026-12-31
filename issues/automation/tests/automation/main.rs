@@ -5,8 +5,10 @@
     reason = "test helpers fail by panicking"
 )]
 
+mod asking;
 mod checking;
 mod files;
+mod limits;
 mod rights;
 mod running;
 mod runs;

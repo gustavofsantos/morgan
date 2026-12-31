@@ -3,6 +3,7 @@
 use morgan_issues_model::{Access, AgentKind, AgentStep, Automation, BoardView, Step, Trigger};
 
 use crate::references::{is_name, quoted};
+use crate::values::{cannot_sign, is_time};
 
 /// More than this is a program, not an automation.
 const STEPS_MAX: usize = 50;
@@ -31,6 +32,7 @@ pub fn problems(automation: &Automation, boards: &[BoardView]) -> Vec<String> {
         found: Vec::new(),
     };
     checking.filled("the automation", "name", &automation.name);
+    checking.found.extend(cannot_sign(&automation.name));
     checking.trigger();
     checking.list("steps", &automation.steps, 1);
     if automation.steps.is_empty() {
@@ -234,16 +236,4 @@ impl Checking<'_> {
             }
         }
     }
-}
-
-/// `HH:MM`, on a 24 hour clock.
-fn is_time(text: &str) -> bool {
-    let Some((hour, minute)) = text.split_once(':') else {
-        return false;
-    };
-    let within = |part: &str, below: u8| {
-        let digits = part.len() == 2 && part.bytes().all(|byte| byte.is_ascii_digit());
-        digits && part.parse::<u8>().is_ok_and(|value| value < below)
-    };
-    within(hour, 24) && within(minute, 60)
 }

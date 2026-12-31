@@ -8,8 +8,9 @@ use morgan_issues_model::{AutomationRun, RunState};
 
 use crate::folder::FOLDER;
 
-/// How many of the latest runs are given.
+/// How many of the latest runs are given, and kept.
 const LISTED: usize = 50;
+const KEPT: usize = 200;
 
 pub(crate) fn folder(dir: &Path) -> PathBuf {
     dir.join(FOLDER).join("runs")
@@ -23,6 +24,20 @@ pub(crate) fn save(dir: &Path, run: &AutomationRun) -> io::Result<()> {
     let new = runs.join(format!("{}.new", run.id));
     fs::write(&new, text)?;
     fs::rename(new, runs.join(format!("{}.json", run.id)))
+}
+
+/// Removes the runs older than the latest [`KEPT`] that are over, and what their programs wrote.
+pub(crate) fn prune(dir: &Path) -> io::Result<()> {
+    let mut runs = all(dir)?;
+    runs.sort_by(|one, other| (other.started_at, &other.id).cmp(&(one.started_at, &one.id)));
+    for run in runs.into_iter().skip(KEPT).filter(|run| run.state.ended()) {
+        fs::remove_file(folder(dir).join(format!("{}.json", run.id)))?;
+        match fs::remove_dir_all(folder(dir).join(&run.id)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            Ok(()) | Err(_) => {}
+        }
+    }
+    Ok(())
 }
 
 /// The latest runs, newest first: of one automation, or of all. A file not understood is left out.

@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use morgan_issues_automation::{Refusal, Tracker};
 use morgan_issues_model::{Actor, BoardView, HistoryEntry, IssueKey, IssueView, Priority};
@@ -39,6 +41,19 @@ impl Fake {
             answers: Vec::new(),
         };
         self.written.lock().unwrap().comments.push(entry);
+    }
+
+    /// Waits until `writes` things were written.
+    pub(crate) fn asked(&self, writes: usize) {
+        let began = Instant::now();
+        while self.done().len() < writes {
+            assert!(
+                began.elapsed() < Duration::from_secs(20),
+                "{:?}",
+                self.done()
+            );
+            thread::sleep(Duration::from_millis(10));
+        }
     }
 
     fn note(&self, what: String) {
@@ -81,7 +96,14 @@ impl Tracker for Fake {
                 return Err(Refusal::Held("held".to_owned()));
             }
         }
-        self.say(Actor::Agent(by.to_owned()), body);
+        let entry = HistoryEntry {
+            comment: None,
+            author: Actor::Agent(by.to_owned()),
+            at: 0,
+            text: body.to_owned(),
+            answers: answers.iter().map(|&answer| answer.to_owned()).collect(),
+        };
+        self.written.lock().unwrap().comments.push(entry);
         self.note(format!("comment {answers:?}: {body}"));
         Ok(())
     }
@@ -96,7 +118,7 @@ impl Tracker for Fake {
         Ok(())
     }
 
-    fn folder(&self, _: &str, _: IssueKey) -> Result<Option<PathBuf>, String> {
+    fn folder(&self, _: IssueKey, _: &dyn Fn() -> bool) -> Result<Option<PathBuf>, String> {
         Ok(self.workspace.clone())
     }
 }

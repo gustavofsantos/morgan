@@ -3,6 +3,7 @@
 
 mod agent;
 mod automation;
+mod stopping;
 mod support;
 mod wait;
 mod whiteboard;

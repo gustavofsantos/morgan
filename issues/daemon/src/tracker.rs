@@ -130,7 +130,11 @@ impl Tracker for Board {
         self.write(by, board, Write::CreateIssue(draft))
     }
 
-    fn folder(&self, by: &str, issue: IssueKey) -> Result<Option<PathBuf>, String> {
+    fn folder(
+        &self,
+        issue: IssueKey,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<Option<PathBuf>, String> {
         let view = self.issue(issue)?;
         let Reply::Projects(projects) = self.read(Read::Projects) else {
             return Err("the projects cannot be read".to_owned());
@@ -147,17 +151,17 @@ impl Tracker for Board {
         if let Some(found) = all.into_iter().find(|one| one.issue == Some(issue)) {
             return Ok(Some(expanded(&found.path)));
         }
-        let token = Self::token(&mut self.core(), by, &view.board)
-            .map_err(|_| "the workspace cannot be made now".to_owned())?;
         let create = WorkspaceOp::Create {
             project: None,
             issue: Some(issue),
             name: None,
         };
+        // The owner asked for the run: a lease for as long as git and the setup take would keep
+        // the automation from writing, and an agent may still hold the issue.
         // Git takes its time: the rules stay free meanwhile.
-        let auth = Auth::Token(token.clone());
-        let reply = self.workspaces.run(&self.core, &auth, &create);
-        self.core().run(Command::ReleaseToken(token));
+        let reply = self
+            .workspaces
+            .run_until(&self.core, &Auth::Owner, &create, cancelled);
         if let Reply::Workspace(report) = reply {
             Ok(Some(expanded(&report.workspace.path)))
         } else {

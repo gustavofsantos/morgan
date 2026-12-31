@@ -42,6 +42,10 @@ pub trait Tracker: Send + Sync {
     /// The issue's workspace, made if it has none. None when its project has no repository.
     ///
     /// # Errors
-    /// When it has one to make and that fails.
-    fn folder(&self, by: &str, issue: IssueKey) -> Result<Option<PathBuf>, String>;
+    /// When it has one to make and that fails, or `cancelled` says to give up.
+    fn folder(
+        &self,
+        issue: IssueKey,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<Option<PathBuf>, String>;
 }

@@ -7,9 +7,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use morgan_issues_model::{
-    Auth, Automation, AutomationRun, ErrorCode, Failure, IssueKey, RunState, Step, Trigger,
+    Auth, Automation, AutomationRun, ErrorCode, Failure, IssueKey, RunState, Trigger, needs_issue,
 };
 
+use crate::ask::Asking;
 use crate::check::problems;
 use crate::engine::Session;
 use crate::parse::parse;
@@ -24,6 +25,7 @@ pub(crate) struct Means {
     pub dir: PathBuf,
     pub tracker: Box<dyn Tracker>,
     pub programs: Programs,
+    pub asking: Asking,
 }
 
 struct Active {
@@ -51,6 +53,7 @@ impl Runner {
             dir,
             tracker,
             programs,
+            asking: Asking::default(),
         };
         let runner = Self {
             means: Arc::new(means),
@@ -111,6 +114,8 @@ impl Runner {
         };
         history::save(&self.means.dir, &run)
             .map_err(|error| refused(ErrorCode::Internal, error.to_string()))?;
+        // Old runs left behind cost disk, never the new one.
+        drop(history::prune(&self.means.dir));
         let stop = Arc::new(AtomicBool::new(false));
         active.push(Active {
             run: run.id.clone(),
@@ -198,15 +203,6 @@ impl Runner {
     fn locked(&self) -> MutexGuard<'_, Vec<Active>> {
         self.active.lock().unwrap_or_else(PoisonError::into_inner)
     }
-}
-
-fn needs_issue(steps: &[Step]) -> bool {
-    steps.iter().any(|step| match step {
-        Step::Move(_) | Step::Comment(_) | Step::Ask(_) => true,
-        Step::Parallel(steps) => needs_issue(steps),
-        Step::If(condition) => needs_issue(&condition.then) || needs_issue(&condition.otherwise),
-        Step::Agent(_) | Step::File(_) | Step::Run(_) => false,
-    })
 }
 
 pub(crate) fn owner(auth: &Auth, what: &str) -> Result<(), Failure> {

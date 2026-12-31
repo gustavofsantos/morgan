@@ -1,24 +1,20 @@
-//! The steps that call a program or wait for the owner.
+//! The steps that call a program.
 
 use std::path::PathBuf;
 use std::sync::PoisonError;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::thread;
+use std::time::Instant;
 
-use morgan_issues_model::{Actor, AgentStep};
+use morgan_issues_model::AgentStep;
 
 use crate::engine::Session;
 use crate::halt::Halt;
 use crate::process::Running;
 use crate::programs::Programs;
 use crate::prompt::prompt;
-use crate::runner::POLL;
 
 /// So that no two programs of a daemon share files.
 static PROGRAMS: AtomicUsize = AtomicUsize::new(0);
-
-const YES: &str = "Yes";
-const NO: &str = "No";
 
 impl Session<'_> {
     pub(crate) fn agent(&self, step: &AgentStep) -> Result<String, Halt> {
@@ -30,7 +26,7 @@ impl Session<'_> {
         let task = prompt(&self.filled(&step.prompt), issue.as_ref());
         let (mut command, input) = self.means.programs.agent(step, task);
         command.current_dir(folder);
-        let answer = self.running().run(command, &input)?;
+        let answer = self.running().run(&command, &input)?;
         let mut answers = self.answers.lock().unwrap_or_else(PoisonError::into_inner);
         answers.insert(step.name.clone(), answer.clone());
         Ok(answer)
@@ -45,31 +41,7 @@ impl Session<'_> {
             .env("MI_WORKSPACE_DIR", &folder)
             .env("MI_ISSUE", issue.unwrap_or_default())
             .current_dir(folder);
-        self.running().run(command, "")
-    }
-
-    /// Asks on the issue and waits for the owner to say yes or no.
-    pub(crate) fn ask(&self, question: &str) -> Result<bool, Halt> {
-        let key = self.on_issue()?;
-        let tracker = &self.means.tracker;
-        let asked = tracker.issue(key)?.comments.len();
-        let question = self.filled(question);
-        self.write(|| tracker.comment(&self.name, key, &question, &[YES, NO]))?;
-        self.record.waiting(true);
-        let said = loop {
-            if self.stop.load(Ordering::SeqCst) {
-                break Err(Halt::Stopped);
-            }
-            let comments = tracker.issue(key)?.comments;
-            let replies = comments.iter().skip(asked);
-            let mut owners = replies.filter(|comment| comment.author == Actor::Owner);
-            if let Some(yes) = owners.find_map(|comment| yes_or_no(&comment.text)) {
-                break Ok(yes);
-            }
-            thread::sleep(POLL);
-        };
-        self.record.waiting(false);
-        said
+        self.running().run(&command, "")
     }
 
     /// The issue's workspace, or a folder of the run's own.
@@ -80,7 +52,16 @@ impl Session<'_> {
             return Ok(folder.clone());
         }
         let workspace = match self.issue {
-            Some(key) => self.means.tracker.folder(&self.name, key)?,
+            Some(key) => {
+                let began = Instant::now();
+                let limit = self.means.programs.limit;
+                let cancelled = || self.stop.load(Ordering::SeqCst) || began.elapsed() >= limit;
+                let made = self.means.tracker.folder(key, &cancelled);
+                if self.stop.load(Ordering::SeqCst) {
+                    return Err(Halt::Stopped);
+                }
+                made?
+            }
             None => None,
         };
         let found = if let Some(workspace) = workspace {
@@ -102,16 +83,5 @@ impl Session<'_> {
             limit: self.means.programs.limit,
             stop: self.stop,
         }
-    }
-}
-
-fn yes_or_no(text: &str) -> Option<bool> {
-    let said = text.trim().trim_end_matches('.');
-    if said.eq_ignore_ascii_case(YES) {
-        Some(true)
-    } else if said.eq_ignore_ascii_case(NO) {
-        Some(false)
-    } else {
-        None
     }
 }

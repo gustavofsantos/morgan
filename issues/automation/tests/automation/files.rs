@@ -40,16 +40,18 @@ fn the_files_of_the_folder_are_listed_broken_ones_too() {
     };
     assert_eq!(shown.yaml, REVIEW);
     assert_eq!(shown.problems, Vec::<String>::new());
-    for (id, code) in [
-        ("none", ErrorCode::NotFound),
-        ("../review", ErrorCode::NotFound),
-        ("huge", ErrorCode::Internal),
-        ("old.yml", ErrorCode::Internal),
-    ] {
+    for id in ["none", "../review"] {
         let Reply::Failed(failure) = ask(AutomationOp::Show(id.into())) else {
             panic!("shown: {id}")
         };
-        assert_eq!(failure.code, code, "{id}");
+        assert_eq!(failure.code, ErrorCode::NotFound, "{id}");
+    }
+    // One that is there and cannot be read says why.
+    for (id, why) in [("huge", "too large"), ("old.yml", "rename it")] {
+        let Reply::Automation(shown) = ask(AutomationOp::Show(id.into())) else {
+            panic!("not shown: {id}")
+        };
+        assert!(shown.problems[0].contains(why), "{:?}", shown.problems);
     }
 }
 

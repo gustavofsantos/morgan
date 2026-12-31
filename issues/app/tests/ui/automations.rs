@@ -80,7 +80,7 @@ fn one_is_run_on_an_issue_and_its_runs_are_followed_and_stopped(cx: &mut TestApp
         // Opening another closes the latest; choosing it again closes it too.
         app.click("run-a");
         app.click("run-a");
-        app.click("stop-run");
+        app.click("stop-b");
         app.wait();
         app.click("run-automation");
         app.keys("down down enter");

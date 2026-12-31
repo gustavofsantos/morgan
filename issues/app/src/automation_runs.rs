@@ -2,6 +2,7 @@
 
 use morgan_issues_model::{
     Auth, AutomationOp, AutomationReport, AutomationRun, Card, IssueKey, RunState, Trigger,
+    needs_issue,
 };
 use morgan_ui::button::{primary, secondary};
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
@@ -44,16 +45,24 @@ impl Workspace {
             .cloned()
             .collect();
         let view = cx.entity();
+        // One that acts on an issue is not offered to run on none.
+        let optional = report
+            .automation
+            .as_ref()
+            .is_some_and(|one| !needs_issue(&one.steps));
         button
             .label("Run on…")
             .dropdown_menu(move |menu, _, _| {
-                let without = entry(&view, &id, None, "No issue".to_owned());
+                let without = optional.then(|| entry(&view, &id, None, "No issue".to_owned()));
                 let entries = issues.iter().map(|card| {
                     let label = format!("{} {}", card.key, card.title);
                     entry(&view, &id, Some(card.key), label)
                 });
                 entries
-                    .fold(menu.item(without), PopupMenu::item)
+                    .fold(
+                        without.into_iter().fold(menu, PopupMenu::item),
+                        PopupMenu::item,
+                    )
                     .scrollable(true)
             })
             .into_any_element()
@@ -121,7 +130,7 @@ fn render_run(run: &AutomationRun, open: bool, cx: &mut Context<Workspace>) -> A
     });
     let stop = (!run.state.ended()).then(|| {
         let run = run.id.clone();
-        secondary("stop-run")
+        secondary(SharedString::from(format!("stop-{run}")))
             .small()
             .label("Stop")
             .on_click(cx.listener(move |this, _, window, cx| {

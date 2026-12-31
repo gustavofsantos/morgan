@@ -223,3 +223,11 @@ steps:
         ]
     );
 }
+
+#[test]
+fn the_name_has_to_be_one_that_can_sign() {
+    for name in ["owner", "a name much longer than forty characters in all"] {
+        let yaml = format!("name: {name}\nwhen: manual\nsteps:\n  - run: ls\n");
+        assert_eq!(found(&yaml).len(), 1, "{name}");
+    }
+}

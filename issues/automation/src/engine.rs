@@ -7,8 +7,9 @@ use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::Instant;
 
-use morgan_issues_model::{IssueKey, Step};
+use morgan_issues_model::{BODY_MAX, IssueKey, Step, TITLE_MAX};
 
+use crate::cut::cut;
 use crate::describe::label;
 use crate::halt::Halt;
 use crate::record::Record;
@@ -82,13 +83,13 @@ impl Session<'_> {
             }
             Step::Comment(text) => {
                 let key = self.on_issue()?;
-                let body = self.filled(text);
+                let body = cut(&self.filled(text), BODY_MAX);
                 let tracker = &self.means.tracker;
                 self.write(|| tracker.comment(&self.name, key, &body, &[]))?;
                 Ok(body)
             }
             Step::File(file) => {
-                let title = self.filled(&file.title);
+                let title = cut(&self.filled(&file.title).replace('\n', " "), TITLE_MAX);
                 let tracker = &self.means.tracker;
                 self.write(|| tracker.file(&self.name, &file.board, &title, file.priority))?;
                 Ok(title)

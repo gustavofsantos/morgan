@@ -124,3 +124,14 @@ pub struct NewIssueStep {
     #[serde(default)]
     pub priority: Priority,
 }
+
+/// Whether a step acts on the issue a run is for, so that the run needs one.
+#[must_use]
+pub fn needs_issue(steps: &[Step]) -> bool {
+    steps.iter().any(|step| match step {
+        Step::Move(_) | Step::Comment(_) | Step::Ask(_) => true,
+        Step::Parallel(steps) => needs_issue(steps),
+        Step::If(condition) => needs_issue(&condition.then) || needs_issue(&condition.otherwise),
+        Step::Agent(_) | Step::File(_) | Step::Run(_) => false,
+    })
+}

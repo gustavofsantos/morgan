@@ -1,11 +1,9 @@
 //! What a person or an agent may type.
 
 use crate::CoreError;
+pub(crate) use morgan_issues_model::{BODY_MAX, NAME_MAX, TITLE_MAX};
 
-pub(crate) const NAME_MAX: usize = 40;
-pub(crate) const TITLE_MAX: usize = 300;
 pub(crate) const RULE_MAX: usize = 300;
-pub(crate) const BODY_MAX: usize = 20_000;
 /// A ready reply goes on a button.
 pub(crate) const ANSWER_MAX: usize = 80;
 pub(crate) const ANSWERS_MAX: usize = 5;

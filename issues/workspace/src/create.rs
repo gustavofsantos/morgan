@@ -14,7 +14,7 @@ use crate::source::clone_of;
 
 /// Makes the folder. A failed setup command keeps it, to be looked at; anything failing before
 /// that is undone.
-pub(crate) fn create(job: &Job) -> Result<(), String> {
+pub(crate) fn create(job: &Job, cancelled: &dyn Fn() -> bool) -> Result<(), String> {
     let root = expand(&job.workspace.path);
     if root.exists() {
         return Err(format!("{} already exists", root.display()));
@@ -28,7 +28,7 @@ pub(crate) fn create(job: &Job) -> Result<(), String> {
         drop(fs::remove_dir_all(&root));
         return Err(error);
     }
-    scripts::run(&job.workspace, "setup", &job.setup.setup)
+    scripts::run_until(&job.workspace, "setup", &job.setup.setup, cancelled)
         .map_err(|error| format!("the workspace is there, but {error}"))
 }
 

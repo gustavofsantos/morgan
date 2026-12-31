@@ -25,7 +25,7 @@ mod workspace;
 pub use actor::Actor;
 pub use automation::{
     Access, AgentKind, AgentStep, Automation, Condition, NewIssueStep, Question, Step, Trigger,
-    Weekday,
+    Weekday, needs_issue,
 };
 pub use automation_run::{AutomationRun, RunState, RunStep};
 pub use automation_view::{AutomationOp, AutomationReport, AutomationSummary};
@@ -54,6 +54,11 @@ pub use whiteboard::{
 };
 pub use whiteboard_write::{ItemDraft, ItemPatch, WhiteboardWrite};
 pub use workspace::{Workspace, WorkspaceOp, WorkspaceReport, Worktree};
+
+/// The longest name of who writes, title and comment, in characters.
+pub const NAME_MAX: usize = 40;
+pub const TITLE_MAX: usize = 300;
+pub const BODY_MAX: usize = 20_000;
 
 /// Raised whenever a command or a reply changes shape. A newer client replaces an older daemon.
 pub const PROTOCOL_VERSION: u32 = 20;

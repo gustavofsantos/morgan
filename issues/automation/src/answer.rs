@@ -20,9 +20,19 @@ impl Runner {
         let boards = || self.means.tracker.boards();
         let answered = match op {
             AutomationOp::List => list(dir, &boards()).map(Reply::Automations),
-            AutomationOp::Show(id) => {
-                folder::read(dir, id).map(|yaml| shown(report(id, yaml, &boards())))
-            }
+            AutomationOp::Show(id) => match folder::read(dir, id) {
+                Ok(yaml) => Ok(shown(report(id, yaml, &boards()))),
+                // It is there and cannot be read: its page says why.
+                Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                    Ok(shown(AutomationReport {
+                        id: id.clone(),
+                        yaml: String::new(),
+                        automation: None,
+                        problems: vec![error.to_string()],
+                    }))
+                }
+                Err(error) => Err(error),
+            },
             AutomationOp::Check(yaml) => {
                 folder::fits(yaml).map(|()| shown(report("", yaml.clone(), &boards())))
             }
