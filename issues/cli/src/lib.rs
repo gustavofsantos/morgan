@@ -2,11 +2,14 @@
 
 mod args;
 mod render;
+mod render_whiteboard;
 mod render_workspace;
 mod request;
 mod run;
 mod timeout;
 mod wait;
+mod whiteboard_args;
+mod whiteboard_request;
 mod workspace_args;
 
 pub use args::Cli;

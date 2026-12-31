@@ -69,6 +69,7 @@ impl Writing<'_> {
                 self.tx.put_issue(&issue)?;
             }
         }
+        self.forget_project(id)?;
         self.tx.remove_project(id)?;
         Ok(format!("Removed project {id}"))
     }

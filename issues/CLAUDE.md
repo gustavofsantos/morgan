@@ -10,7 +10,9 @@ A command goes `mi` or app -> `client` -> `daemon` -> `core` -> `store`, and a r
 - **Issue**: `MOR-1`, on one board, with a priority, comments and history. **Relation**: a tie
   between two issues, of a type the owner keeps.
 - **Project**: what an issue is about, with a colour, repositories and scripts.
-- **Token**: an agent's right to write on one board, under a name that signs what it does.
+- **Whiteboard**: text, boxes, notes and arrows between boxes, about any number of projects.
+- **Token**: an agent's right to write on one board or whiteboard, under a name that signs what it
+  does.
 - **Workspace**: a folder with a git worktree of each repository of a project. Three other things
   share the name: the crate `issues/workspace` that makes them, the struct `Workspace` in
   `issues/app` (the window's state) and Cargo's own workspace.
@@ -20,6 +22,9 @@ A command goes `mi` or app -> `client` -> `daemon` -> `core` -> `store`, and a r
 - It is agnostic about how one works. Boards, columns and rules are the owner's data, and no code
   depends on a default name. Three things can be renamed but not removed: a board's backlog (where
   new issues start), its done column, and the relation type that makes subtasks.
+- A whiteboard has three tools: text, box and note. A box is text and a colour; it groups nothing.
+  Arrows have no label and join boxes. No link between a whiteboard and issues.
+- On a whiteboard an agent writes items and arrows; making, naming and removing it is the owner's.
 - An issue is not a note. No assignee and no configured agents. Only the issue's side says which agent
   holds it.
 - Reading is free. An agent writes with a token; the window writes as the owner, `mi` never does.

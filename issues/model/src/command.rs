@@ -3,7 +3,9 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ColumnMark;
-use crate::{IssueKey, Priority, ProjectColor, ProjectSetup, Settings, Target, WorkspaceOp};
+use crate::{
+    IssueKey, Priority, ProjectColor, ProjectSetup, Settings, Target, WhiteboardWrite, WorkspaceOp,
+};
 
 /// One request to the daemon.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,6 +38,8 @@ pub enum Read {
     Projects,
     Settings,
     Workspaces,
+    Whiteboards,
+    Whiteboard(String),
 }
 
 /// With what right a write is made.
@@ -147,6 +151,7 @@ pub enum Write {
         /// Where its issues go; needed when it has any.
         move_to: Option<String>,
     },
+    Whiteboard(WhiteboardWrite),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

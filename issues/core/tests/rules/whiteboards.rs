@@ -1,0 +1,192 @@
+use morgan_issues_model::{
+    Auth, Command, ErrorCode, ItemColor, ItemDraft, ItemKind, ItemPatch, ProjectColor, Read, Reply,
+    Whiteboard, WhiteboardWrite, Write,
+};
+
+use crate::support::{Tracker, wait_minutes};
+
+fn board(write: WhiteboardWrite) -> Write {
+    Write::Whiteboard(write)
+}
+
+fn add(kind: ItemKind, text: &str) -> Write {
+    board(WhiteboardWrite::AddItem {
+        whiteboard: "plan".into(),
+        item: ItemDraft {
+            kind,
+            text: text.into(),
+            ..ItemDraft::default()
+        },
+    })
+}
+
+fn connect(from: &str, to: &str) -> Write {
+    board(WhiteboardWrite::Connect {
+        whiteboard: "plan".into(),
+        from: from.into(),
+        to: to.into(),
+    })
+}
+
+fn with_plan() -> Tracker {
+    let mut tracker = Tracker::new();
+    let create = WhiteboardWrite::Create {
+        name: "Plan".into(),
+    };
+    tracker.done(Auth::Owner, board(create));
+    tracker
+}
+
+fn shown(tracker: &mut Tracker) -> Whiteboard {
+    let reply = tracker
+        .0
+        .run(Command::Read(Read::Whiteboard("plan".into())));
+    let Reply::Whiteboard(found) = reply else {
+        panic!("no whiteboard: {reply:?}")
+    };
+    *found
+}
+
+fn refused(reply: &Reply) -> ErrorCode {
+    let Reply::Failed(failure) = reply else {
+        panic!("not refused: {reply:?}")
+    };
+    failure.code
+}
+
+#[test]
+fn what_is_added_goes_under_what_is_there_with_an_id_never_given_again() {
+    let mut tracker = with_plan();
+    tracker.done(Auth::Owner, add(ItemKind::Box, "Me"));
+    tracker.done(Auth::Owner, add(ItemKind::Note, "Why?"));
+    let remove = WhiteboardWrite::RemoveItem {
+        whiteboard: "plan".into(),
+        item: "n2".into(),
+    };
+    tracker.done(Auth::Owner, board(remove));
+    let said = tracker.done(Auth::Owner, add(ItemKind::Text, "Title"));
+    assert_eq!(said, "Added text t3");
+    let items = shown(&mut tracker).items;
+    assert_eq!((items[0].x, items[0].y), (0, 0));
+    assert_eq!((items[1].x, items[1].y), (0, 114));
+    assert_eq!(items[0].color, ItemColor::White);
+}
+
+#[test]
+fn an_item_changes_only_where_asked_and_stays_a_sensible_size() {
+    let mut tracker = with_plan();
+    tracker.done(Auth::Owner, add(ItemKind::Box, ""));
+    let patch = ItemPatch {
+        text: Some("Named".into()),
+        color: Some(ItemColor::Blue),
+        at: Some((-40, 999_999)),
+        size: Some((1, 100)),
+    };
+    let edit = WhiteboardWrite::EditItem {
+        whiteboard: "plan".into(),
+        item: "b1".into(),
+        patch,
+    };
+    tracker.done(Auth::Owner, board(edit));
+    let item = shown(&mut tracker).items.remove(0);
+    assert_eq!((item.text.as_str(), item.color), ("Named", ItemColor::Blue));
+    assert_eq!((item.x, item.y), (-40, 100_000));
+    assert_eq!((item.width, item.height), (40, 100));
+    let empty = tracker.write(Auth::Owner, add(ItemKind::Note, "  "));
+    assert_eq!(refused(&empty), ErrorCode::Invalid);
+}
+
+#[test]
+fn arrows_join_two_boxes_once_and_go_with_them() {
+    let mut tracker = with_plan();
+    for (kind, text) in [
+        (ItemKind::Box, "a"),
+        (ItemKind::Box, "b"),
+        (ItemKind::Note, "c"),
+    ] {
+        tracker.done(Auth::Owner, add(kind, text));
+    }
+    tracker.done(Auth::Owner, connect("b1", "b2"));
+    for (from, to) in [("b1", "b2"), ("b1", "b1"), ("b1", "n3"), ("b1", "b9")] {
+        let reply = tracker.write(Auth::Owner, connect(from, to));
+        assert_eq!(refused(&reply), ErrorCode::Invalid, "{from} {to}");
+    }
+    let apart = || {
+        board(WhiteboardWrite::Disconnect {
+            whiteboard: "plan".into(),
+            from: "b1".into(),
+            to: "b2".into(),
+        })
+    };
+    tracker.done(Auth::Owner, apart());
+    let gone = tracker.write(Auth::Owner, apart());
+    assert_eq!(refused(&gone), ErrorCode::Invalid);
+    tracker.done(Auth::Owner, connect("b1", "b2"));
+    let remove = WhiteboardWrite::RemoveItem {
+        whiteboard: "plan".into(),
+        item: "b2".into(),
+    };
+    tracker.done(Auth::Owner, board(remove));
+    assert_eq!(shown(&mut tracker).links, []);
+}
+
+#[test]
+fn an_agent_writes_what_is_on_the_whiteboard_of_its_token_and_nothing_else() {
+    let mut tracker = with_plan();
+    let on_it = tracker.token("planner", "mi://whiteboard/plan");
+    let on_tasks = tracker.token("fixer", "tasks");
+    wait_minutes(9);
+    tracker.done(on_it.clone(), add(ItemKind::Note, "Mine"));
+    wait_minutes(9);
+    tracker.done(on_it.clone(), add(ItemKind::Note, "Still mine"));
+    let outside = tracker.write(on_tasks, add(ItemKind::Note, "No"));
+    assert_eq!(refused(&outside), ErrorCode::Denied);
+    for write in [
+        WhiteboardWrite::Create {
+            name: "More".into(),
+        },
+        WhiteboardWrite::Remove("plan".into()),
+        WhiteboardWrite::Edit {
+            whiteboard: "plan".into(),
+            name: Some("Other".into()),
+            projects: None,
+        },
+    ] {
+        let reply = tracker.write(on_it.clone(), board(write));
+        assert_eq!(refused(&reply), ErrorCode::Denied);
+    }
+    let card = tracker.write(on_it, crate::support::issue("No"));
+    assert_eq!(refused(&card), ErrorCode::Denied);
+}
+
+#[test]
+fn a_whiteboard_is_about_projects_until_they_are_gone() {
+    let mut tracker = with_plan();
+    let project = Write::CreateProject {
+        name: "Web".into(),
+        color: ProjectColor::default(),
+    };
+    tracker.done(Auth::Owner, project);
+    let edit = |name: Option<&str>, projects: &str| {
+        board(WhiteboardWrite::Edit {
+            whiteboard: "plan".into(),
+            name: name.map(str::to_owned),
+            projects: Some(vec![projects.into(), projects.into()]),
+        })
+    };
+    let unknown = tracker.write(Auth::Owner, edit(None, "nope"));
+    assert_eq!(refused(&unknown), ErrorCode::Invalid);
+    tracker.done(Auth::Owner, edit(Some("Release"), "web"));
+    assert_eq!(shown(&mut tracker).projects, ["web"]);
+    let Reply::Whiteboards(all) = tracker.0.run(Command::Read(Read::Whiteboards)) else {
+        panic!("no list")
+    };
+    assert_eq!(all[0].name, "Release");
+    tracker.done(Auth::Owner, Write::RemoveProject("web".into()));
+    assert_eq!(shown(&mut tracker).projects, Vec::<String>::new());
+    tracker.done(Auth::Owner, board(WhiteboardWrite::Remove("plan".into())));
+    let reply = tracker
+        .0
+        .run(Command::Read(Read::Whiteboard("plan".into())));
+    assert_eq!(refused(&reply), ErrorCode::NotFound);
+}

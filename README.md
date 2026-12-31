@@ -66,6 +66,7 @@ mi --help   # installed by `make install`
 mi board show tasks
 mi relation list
 mi project list
+mi whiteboard list
 ```
 
 Reading is free. To write, an agent asks for a token under a name, passes it on each write and gives

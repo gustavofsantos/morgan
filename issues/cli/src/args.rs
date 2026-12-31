@@ -4,6 +4,7 @@ use clap::{Args, Parser, Subcommand};
 use morgan_issues_model::{CommentId, IssueKey, Priority, Target};
 
 use crate::timeout::Timeout;
+use crate::whiteboard_args::WhiteboardCommand;
 use crate::workspace_args::WorkspaceCommand;
 
 /// Issues and boards from the command line.
@@ -38,6 +39,9 @@ pub enum Area {
     /// Folders with the project's repositories, one per piece of work.
     #[command(subcommand)]
     Workspace(WorkspaceCommand),
+    /// Text, boxes, notes and the arrows between boxes.
+    #[command(subcommand)]
+    Whiteboard(WhiteboardCommand),
     /// The right to write.
     #[command(subcommand)]
     Token(TokenCommand),
@@ -192,7 +196,8 @@ pub enum TokenCommand {
         /// Who you are, as what you do: "arrow-fixer". It signs what you write.
         #[arg(long)]
         name: Option<String>,
-        /// An issue (MOR-27) or a board (tasks), or their mi:// address.
+        /// An issue (MOR-27) or a board (tasks), or their mi:// address. A whiteboard is asked for
+        /// by its address, `mi://whiteboard/<id>`.
         target: Target,
     },
     /// Give the token back when done.

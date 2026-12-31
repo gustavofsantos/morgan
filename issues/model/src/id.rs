@@ -45,12 +45,13 @@ impl TryFrom<String> for IssueKey {
     }
 }
 
-/// What a token is asked for: a board, or one issue (and so its board).
+/// What a token is asked for: a board, one issue (and so its board) or a whiteboard.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Target {
     Board(String),
     Issue(IssueKey),
+    Whiteboard(String),
 }
 
 impl FromStr for Target {
@@ -59,6 +60,9 @@ impl FromStr for Target {
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         if let Some(board) = text.strip_prefix("mi://board/") {
             return Ok(Self::Board(board.to_owned()));
+        }
+        if let Some(whiteboard) = text.strip_prefix("mi://whiteboard/") {
+            return Ok(Self::Whiteboard(whiteboard.to_owned()));
         }
         Ok(text
             .parse()

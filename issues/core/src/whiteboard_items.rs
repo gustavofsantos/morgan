@@ -1,0 +1,169 @@
+//! What is on a whiteboard: items and the arrows between boxes. The owner and an agent with a token
+//! of the whiteboard write them.
+
+use morgan_issues_model::{
+    ItemColor, ItemDraft, ItemKind, ItemPatch, Whiteboard, WhiteboardItem, WhiteboardLink,
+};
+
+use crate::CoreError;
+use crate::text::required;
+use crate::whiteboards::find;
+use crate::writes::Writing;
+
+const TEXT_MAX: usize = 2_000;
+const ITEMS_MAX: usize = 500;
+/// How far from the origin an item may be, on either axis.
+const REACH: i32 = 100_000;
+const SIDE_MIN: u32 = 40;
+const SIDE_MAX: u32 = 4_000;
+/// Room left between an item placed by the tracker and what is above it.
+const GAP: i32 = 24;
+
+impl Writing<'_> {
+    /// The whiteboard, when the writer may write what is on it.
+    fn surface(&self, id: &str) -> Result<Whiteboard, CoreError> {
+        let whiteboard = find(self.tx.as_ref(), id)?;
+        self.writer.on_whiteboard(&whiteboard.id)?;
+        Ok(whiteboard)
+    }
+
+    pub(crate) fn add_item(&mut self, id: &str, draft: &ItemDraft) -> Result<String, CoreError> {
+        let mut whiteboard = self.surface(id)?;
+        if whiteboard.items.len() >= ITEMS_MAX {
+            return Err(CoreError::Invalid(format!(
+                "a whiteboard holds at most {ITEMS_MAX} items"
+            )));
+        }
+        let (letter, width, height, color) = match draft.kind {
+            ItemKind::Box => ('b', 200, 90, ItemColor::White),
+            ItemKind::Note => ('n', 180, 130, ItemColor::Yellow),
+            ItemKind::Text => ('t', 240, 40, ItemColor::White),
+        };
+        // A box may be drawn before it is named; a note or a text is only what it says.
+        let text = match draft.kind {
+            ItemKind::Box => crate::text::optional("the text", &draft.text, TEXT_MAX)?,
+            ItemKind::Note | ItemKind::Text => required("the text", &draft.text, TEXT_MAX)?,
+        };
+        let (x, y) = draft.at.map_or_else(|| below(&whiteboard), within);
+        whiteboard.last_item += 1;
+        let item = format!("{letter}{}", whiteboard.last_item);
+        whiteboard.items.push(WhiteboardItem {
+            id: item.clone(),
+            kind: draft.kind,
+            x,
+            y,
+            width,
+            height,
+            color: draft.color.unwrap_or(color),
+            text,
+        });
+        self.tx.put_whiteboard(&whiteboard)?;
+        Ok(format!("Added {} {item}", draft.kind.word()))
+    }
+
+    pub(crate) fn edit_item(
+        &mut self,
+        id: &str,
+        item: &str,
+        patch: &ItemPatch,
+    ) -> Result<String, CoreError> {
+        let mut whiteboard = self.surface(id)?;
+        let found = whiteboard.items.iter_mut().find(|one| one.id == item);
+        let found = found.ok_or_else(|| no_item(item))?;
+        if let Some(text) = &patch.text {
+            found.text = crate::text::optional("the text", text, TEXT_MAX)?;
+        }
+        found.color = patch.color.unwrap_or(found.color);
+        if let Some(at) = patch.at {
+            (found.x, found.y) = within(at);
+        }
+        if let Some((width, height)) = patch.size {
+            found.width = width.clamp(SIDE_MIN, SIDE_MAX);
+            found.height = height.clamp(SIDE_MIN, SIDE_MAX);
+        }
+        self.tx.put_whiteboard(&whiteboard)?;
+        Ok(format!("Saved {item}"))
+    }
+
+    pub(crate) fn remove_item(&mut self, id: &str, item: &str) -> Result<String, CoreError> {
+        let mut whiteboard = self.surface(id)?;
+        let before = whiteboard.items.len();
+        whiteboard.items.retain(|one| one.id != item);
+        if whiteboard.items.len() == before {
+            return Err(no_item(item));
+        }
+        whiteboard
+            .links
+            .retain(|link| link.from != item && link.to != item);
+        self.tx.put_whiteboard(&whiteboard)?;
+        Ok(format!("Removed {item}"))
+    }
+
+    pub(crate) fn connect(&mut self, id: &str, from: &str, to: &str) -> Result<String, CoreError> {
+        let mut whiteboard = self.surface(id)?;
+        for end in [from, to] {
+            let found = whiteboard.items.iter().find(|one| one.id == end);
+            if found.ok_or_else(|| no_item(end))?.kind != ItemKind::Box {
+                return Err(CoreError::Invalid(format!(
+                    "`{end}` is not a box: arrows join boxes"
+                )));
+            }
+        }
+        let link = WhiteboardLink {
+            from: from.to_owned(),
+            to: to.to_owned(),
+        };
+        if from == to || whiteboard.links.contains(&link) {
+            return Err(CoreError::Invalid(format!(
+                "`{from}` cannot be joined to `{to}` again or to itself"
+            )));
+        }
+        whiteboard.links.push(link);
+        self.tx.put_whiteboard(&whiteboard)?;
+        Ok(format!("Connected {from} to {to}"))
+    }
+
+    pub(crate) fn disconnect(
+        &mut self,
+        id: &str,
+        from: &str,
+        to: &str,
+    ) -> Result<String, CoreError> {
+        let mut whiteboard = self.surface(id)?;
+        let before = whiteboard.links.len();
+        whiteboard
+            .links
+            .retain(|link| link.from != from || link.to != to);
+        if whiteboard.links.len() == before {
+            return Err(CoreError::Invalid(format!(
+                "there is no arrow from `{from}` to `{to}`"
+            )));
+        }
+        self.tx.put_whiteboard(&whiteboard)?;
+        Ok(format!("Disconnected {from} from {to}"))
+    }
+}
+
+fn no_item(item: &str) -> CoreError {
+    CoreError::Invalid(format!(
+        "there is no item `{item}`; see them with: mi whiteboard show"
+    ))
+}
+
+fn within((x, y): (i32, i32)) -> (i32, i32) {
+    (x.clamp(-REACH, REACH), y.clamp(-REACH, REACH))
+}
+
+/// Under everything there, on the leftmost edge.
+fn below(whiteboard: &Whiteboard) -> (i32, i32) {
+    let left = whiteboard.items.iter().map(|item| item.x).min();
+    let bottom = whiteboard
+        .items
+        .iter()
+        .map(|item| item.y.saturating_add_unsigned(item.height))
+        .max();
+    within((
+        left.unwrap_or(0),
+        bottom.map_or(0, |edge| edge.saturating_add(GAP)),
+    ))
+}

@@ -11,6 +11,8 @@ pub enum CoreError {
     NoBoard(String),
     #[error("no column `{column}` on board `{board}`; see them with: mi board show {board}")]
     NoColumn { board: String, column: String },
+    #[error("no whiteboard `{0}`; see them with: mi whiteboard list")]
+    NoWhiteboard(String),
     #[error("{0}")]
     Invalid(String),
     #[error("{0}")]
@@ -25,7 +27,9 @@ impl CoreError {
     #[must_use]
     pub fn failure(&self) -> Failure {
         let code = match self {
-            Self::NoIssue(_) | Self::NoBoard(_) | Self::NoColumn { .. } => ErrorCode::NotFound,
+            Self::NoIssue(_) | Self::NoBoard(_) | Self::NoColumn { .. } | Self::NoWhiteboard(_) => {
+                ErrorCode::NotFound
+            }
             Self::Invalid(_) => ErrorCode::Invalid,
             Self::Denied(_) => ErrorCode::Denied,
             Self::Held { .. } => ErrorCode::Held,

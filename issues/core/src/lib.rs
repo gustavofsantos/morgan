@@ -19,6 +19,8 @@ mod subtasks;
 mod text;
 mod tokens;
 mod views;
+mod whiteboard_items;
+mod whiteboards;
 mod workspaces;
 mod writes;
 

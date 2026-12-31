@@ -12,8 +12,11 @@ mod project;
 mod relation;
 mod reply;
 mod repository;
+mod scope;
 mod settings;
 mod token;
+mod whiteboard;
+mod whiteboard_write;
 mod workspace;
 
 pub use actor::Actor;
@@ -33,9 +36,14 @@ pub use reply::{
     ProjectSummary, Reply,
 };
 pub use repository::{ProjectSetup, Repo};
+pub use scope::Scope;
 pub use settings::Settings;
 pub use token::Grant;
+pub use whiteboard::{
+    ItemColor, ItemKind, Whiteboard, WhiteboardItem, WhiteboardLink, WhiteboardSummary,
+};
+pub use whiteboard_write::{ItemDraft, ItemPatch, WhiteboardWrite};
 pub use workspace::{Workspace, WorkspaceOp, WorkspaceReport, Worktree};
 
 /// Raised whenever a command or a reply changes shape. A newer client replaces an older daemon.
-pub const PROTOCOL_VERSION: u32 = 15;
+pub const PROTOCOL_VERSION: u32 = 16;

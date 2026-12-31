@@ -2,7 +2,7 @@
 
 use morgan_issues_model::{
     Board, Comment, CommentId, HistoryEntry, Issue, IssueKey, Project, Relation, RelationType,
-    Settings, Workspace,
+    Settings, Whiteboard, Workspace,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -53,5 +53,9 @@ pub trait Tx {
     fn workspaces(&self) -> Result<Vec<Workspace>, StoreError>;
     fn put_workspace(&mut self, workspace: &Workspace) -> Result<(), StoreError>;
     fn remove_workspace(&mut self, name: &str) -> Result<(), StoreError>;
+    /// In the order they were made.
+    fn whiteboards(&self) -> Result<Vec<Whiteboard>, StoreError>;
+    fn put_whiteboard(&mut self, whiteboard: &Whiteboard) -> Result<(), StoreError>;
+    fn remove_whiteboard(&mut self, id: &str) -> Result<(), StoreError>;
     fn commit(self: Box<Self>) -> Result<(), StoreError>;
 }

@@ -1,12 +1,12 @@
 //! What a writer may do. The owner may do anything; an agent needs a token of the issue's board, and
 //! never writes an issue another agent holds.
 
-use morgan_issues_model::{Actor, Auth, IssueKey};
+use morgan_issues_model::{Actor, Auth, IssueKey, Scope};
 
 use crate::CoreError;
 use crate::tokens::{Lease, Leases};
 
-const ASK: &str = "Ask for one with: mi token request --name \"what you do\" <issue or board>";
+const ASK: &str = "Ask for one with: mi token request --name \"what you do\" <issue, board or mi://whiteboard/id>";
 
 /// Who is writing, checked.
 pub(crate) enum Writer {
@@ -46,10 +46,20 @@ impl Writer {
 
     /// May write on the board.
     pub(crate) fn on_board(&self, board: &str) -> Result<(), CoreError> {
+        self.within(&Scope::Board(board.to_owned()))
+    }
+
+    /// May write on the whiteboard.
+    pub(crate) fn on_whiteboard(&self, whiteboard: &str) -> Result<(), CoreError> {
+        self.within(&Scope::Whiteboard(whiteboard.to_owned()))
+    }
+
+    fn within(&self, wanted: &Scope) -> Result<(), CoreError> {
         match self {
-            Self::Agent(lease) if lease.board != board => Err(CoreError::Denied(format!(
-                "your token is for board `{}`, not `{board}`",
-                lease.board
+            Self::Agent(lease) if lease.scope != *wanted => Err(CoreError::Denied(format!(
+                "your token is for {}, not {}",
+                named(&lease.scope),
+                named(wanted)
             ))),
             Self::Owner | Self::Agent(_) => Ok(()),
         }
@@ -80,5 +90,12 @@ impl Writer {
             Self::Owner => Ok(()),
             Self::Agent(_) => Err(CoreError::Denied(format!("only the owner {what}"))),
         }
+    }
+}
+
+fn named(scope: &Scope) -> String {
+    match scope {
+        Scope::Board(id) => format!("board `{id}`"),
+        Scope::Whiteboard(id) => format!("whiteboard `{id}`"),
     }
 }

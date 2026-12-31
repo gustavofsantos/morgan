@@ -1,7 +1,7 @@
 use morgan_issues_core::{StoreError, Tx};
 use morgan_issues_model::{
     Board, Comment, CommentId, HistoryEntry, Issue, IssueKey, Project, Relation, RelationType,
-    Settings, Workspace,
+    Settings, Whiteboard, Workspace,
 };
 use rusqlite::{Params, Transaction, params};
 use serde::Serialize;
@@ -203,6 +203,23 @@ impl Tx for SqliteTx<'_> {
     fn remove_workspace(&mut self, name: &str) -> Result<(), StoreError> {
         self.0
             .execute("DELETE FROM workspaces WHERE name = ?1", [name])
+            .map_err(failed)
+            .map(drop)
+    }
+
+    fn whiteboards(&self) -> Result<Vec<Whiteboard>, StoreError> {
+        self.list("SELECT data FROM whiteboards ORDER BY rowid", [])
+    }
+
+    fn put_whiteboard(&mut self, whiteboard: &Whiteboard) -> Result<(), StoreError> {
+        let query = "INSERT INTO whiteboards (id, data) VALUES (?1, ?2)
+                     ON CONFLICT (id) DO UPDATE SET data = excluded.data";
+        self.save(query, &whiteboard.id, whiteboard)
+    }
+
+    fn remove_whiteboard(&mut self, id: &str) -> Result<(), StoreError> {
+        self.0
+            .execute("DELETE FROM whiteboards WHERE id = ?1", [id])
             .map_err(failed)
             .map(drop)
     }

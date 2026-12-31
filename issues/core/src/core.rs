@@ -1,4 +1,4 @@
-use morgan_issues_model::{Command, Reply, Target};
+use morgan_issues_model::{Command, IssueKey, Reply, Scope, Target};
 
 use crate::tokens::Leases;
 use crate::{CoreError, Store, Tx};
@@ -52,24 +52,25 @@ impl Core {
             ));
         }
         let tx = self.store.begin()?;
-        let (board, issue) = resolve(tx.as_ref(), target)?;
+        let (scope, issue) = resolve(tx.as_ref(), target)?;
         drop(tx);
         self.leases
-            .request(name, board, issue, now)
+            .request(name, scope, issue, now)
             .map(Reply::Token)
     }
 }
 
-/// The board a token is for, and the issue it starts holding.
-fn resolve(
-    tx: &dyn Tx,
-    target: Target,
-) -> Result<(String, Option<morgan_issues_model::IssueKey>), CoreError> {
-    match target {
+/// What a token is for, and the issue it starts holding.
+fn resolve(tx: &dyn Tx, target: Target) -> Result<(Scope, Option<IssueKey>), CoreError> {
+    Ok(match target {
         Target::Issue(key) => {
             let issue = tx.issue(key)?.ok_or(CoreError::NoIssue(key))?;
-            Ok((issue.board, Some(key)))
+            (Scope::Board(issue.board), Some(key))
         }
-        Target::Board(id) => Ok((crate::boards::find(tx, &id)?.id, None)),
-    }
+        Target::Board(id) => (Scope::Board(crate::boards::find(tx, &id)?.id), None),
+        Target::Whiteboard(id) => (
+            Scope::Whiteboard(crate::whiteboards::find(tx, &id)?.id),
+            None,
+        ),
+    })
 }

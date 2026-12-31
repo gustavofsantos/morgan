@@ -31,11 +31,11 @@ impl Writing<'_> {
 }
 
 impl Writing<'_> {
-    /// Keeps what was written, and says which lease it renews.
-    fn commit(self) -> Result<Option<(String, IssueKey)>, CoreError> {
+    /// Keeps what was written, and says which lease it renews and the issue it touched.
+    fn commit(self) -> Result<(Option<String>, Option<IssueKey>), CoreError> {
         let token = self.writer.token().map(str::to_owned);
         self.tx.commit()?;
-        Ok(token.zip(self.touched))
+        Ok((token, self.touched))
     }
 }
 
@@ -118,9 +118,10 @@ impl Core {
                 column,
                 move_to,
             } => writing.remove_column(&board, &column, move_to.as_deref())?,
+            Write::Whiteboard(write) => writing.whiteboard(write)?,
         };
-        let renewed = writing.commit()?;
-        if let Some((token, key)) = renewed {
+        let (token, key) = writing.commit()?;
+        if let Some(token) = token {
             self.leases.renew(&token, key, now);
         }
         Ok(Reply::Done(done))

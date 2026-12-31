@@ -1,9 +1,9 @@
-//! Write tokens. An agent asks for a token of one board under a name, passes it on every write and
-//! gives it back. What a token holds is issues: no other agent writes them while it lives.
+//! Write tokens. An agent asks for a token of one board or whiteboard under a name, passes it on every
+//! write and gives it back. What a token holds is issues: no other agent writes them while it lives.
 
 use std::collections::BTreeSet;
 
-use morgan_issues_model::{Grant, IssueKey};
+use morgan_issues_model::{Grant, IssueKey, Scope};
 
 use crate::CoreError;
 
@@ -14,7 +14,7 @@ pub const TOKEN_TTL: u64 = 10 * 60 * 1000;
 pub(crate) struct Lease {
     pub token: String,
     pub name: String,
-    pub board: String,
+    pub scope: Scope,
     pub holds: BTreeSet<IssueKey>,
     expires_at: u64,
 }
@@ -25,7 +25,7 @@ impl Lease {
         Self {
             token: String::new(),
             name: name.to_owned(),
-            board: String::new(),
+            scope: Scope::Board(String::new()),
             holds: BTreeSet::new(),
             expires_at: 0,
         }
@@ -35,7 +35,7 @@ impl Lease {
         Grant {
             token: self.token.clone(),
             name: self.name.clone(),
-            board: self.board.clone(),
+            scope: self.scope.clone(),
             holds: self.holds.iter().copied().collect(),
             expires_in_minutes: TOKEN_TTL / 60_000,
         }
@@ -57,7 +57,7 @@ impl Leases {
     pub(crate) fn request(
         &mut self,
         name: String,
-        board: String,
+        scope: Scope,
         issue: Option<IssueKey>,
         now: u64,
     ) -> Result<Grant, CoreError> {
@@ -77,7 +77,7 @@ impl Leases {
         let lease = Lease {
             token: fresh_token()?,
             name,
-            board,
+            scope,
             holds: issue.into_iter().collect(),
             expires_at: now + TOKEN_TTL,
         };
@@ -102,10 +102,10 @@ impl Leases {
             .map(|lease| lease.name.as_str())
     }
 
-    /// After a write: the token holds the issue and lives another [`TOKEN_TTL`].
-    pub(crate) fn renew(&mut self, token: &str, key: IssueKey, now: u64) {
+    /// After a write: the token holds the issue written, if one was, and lives another [`TOKEN_TTL`].
+    pub(crate) fn renew(&mut self, token: &str, key: Option<IssueKey>, now: u64) {
         if let Some(lease) = self.leases.iter_mut().find(|lease| lease.token == token) {
-            lease.holds.insert(key);
+            lease.holds.extend(key);
             lease.expires_at = now + TOKEN_TTL;
         }
     }

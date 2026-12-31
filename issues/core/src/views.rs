@@ -25,6 +25,10 @@ impl Core {
             Read::Projects => projects(tx).map(Reply::Projects),
             Read::Settings => Ok(Reply::Settings(tx.settings()?.unwrap_or_default())),
             Read::Workspaces => Ok(Reply::Workspaces(tx.workspaces()?)),
+            Read::Whiteboards => crate::whiteboards::summaries(tx).map(Reply::Whiteboards),
+            Read::Whiteboard(id) => {
+                crate::whiteboards::find(tx, &id).map(|found| Reply::Whiteboard(Box::new(found)))
+            }
         }
     }
 }

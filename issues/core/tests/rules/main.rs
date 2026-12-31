@@ -14,4 +14,5 @@ mod projects;
 mod relations;
 mod support;
 mod tokens;
+mod whiteboards;
 mod workspaces;

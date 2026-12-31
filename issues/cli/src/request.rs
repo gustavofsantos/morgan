@@ -18,6 +18,7 @@ pub(crate) fn command(area: Area) -> Result<Command, String> {
         Area::Board(BoardCommand::Show { board }) => Command::Read(Read::Board(board_id(board))),
         Area::Project(ProjectCommand::List) => Command::Read(Read::Projects),
         Area::Workspace(workspace) => workspace_command(workspace),
+        Area::Whiteboard(whiteboard) => crate::whiteboard_request::command(whiteboard),
         Area::Relation(RelationCommand::List) => Command::Read(Read::RelationTypes),
         Area::Token(TokenCommand::Request { name, target }) => Command::RequestToken {
             name: name.ok_or("Say who you are: --name \"what you do\"")?,
@@ -166,7 +167,7 @@ fn board_id(text: String) -> String {
 }
 
 /// `mi` never writes as the owner: without a token the write is refused.
-fn write(right: Right, write: Write) -> Command {
+pub(crate) fn write(right: Right, write: Write) -> Command {
     Command::Write(token(right), write)
 }
 

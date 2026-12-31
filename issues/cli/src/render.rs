@@ -1,9 +1,10 @@
 //! Replies as text: short, in reading order, `key: value` where an agent may need to copy a value.
 
+use crate::render_whiteboard::{summary, surface};
 use crate::render_workspace::{report, settings, workspace};
 use morgan_issues_model::{
     BoardSummary, BoardView, Card, ColumnView, Grant, HistoryEntry, IssueView, Priority,
-    RelationType, Reply,
+    RelationType, Reply, Scope,
 };
 
 pub(crate) fn render(reply: &Reply) -> String {
@@ -35,6 +36,9 @@ pub(crate) fn render(reply: &Reply) -> String {
         Reply::Workspaces(all) => all.iter().flat_map(workspace).collect(),
         Reply::Workspace(done) => report(done),
         Reply::Settings(kept) => settings(kept),
+        Reply::Whiteboards(all) if all.is_empty() => vec!["no whiteboards".to_owned()],
+        Reply::Whiteboards(all) => all.iter().map(summary).collect(),
+        Reply::Whiteboard(found) => surface(found),
         Reply::Done(message) => vec![format!("✓ {message}")],
         Reply::Failed(failure) => vec![format!("✗ {}", failure.message)],
     };
@@ -171,7 +175,10 @@ fn token(grant: &Grant) -> Vec<String> {
     vec![
         format!("token: {}", grant.token),
         format!("name: {}", grant.name),
-        format!("board: mi://board/{}", grant.board),
+        match &grant.scope {
+            Scope::Board(_) => format!("board: {}", grant.scope),
+            Scope::Whiteboard(_) => format!("whiteboard: {}", grant.scope),
+        },
         format!("holds: [{}]", holds.join(", ")),
         format!(
             "expires: after {} minutes without a write",

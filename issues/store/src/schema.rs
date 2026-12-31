@@ -64,6 +64,9 @@ UPDATE boards SET data = json_set(data, '$.intake',
     "
 CREATE TABLE deleted_issues (number INTEGER PRIMARY KEY);
 ",
+    "
+CREATE TABLE whiteboards (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+",
 ];
 
 /// Brings the database to the newest version and says whether it was empty until now. A database from
