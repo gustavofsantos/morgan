@@ -168,6 +168,7 @@ impl Workspace {
         match request {
             PageRequest::Open(key) => self.open(Screen::Issue(*key), window, cx),
             PageRequest::AddRelation => add_relation(self, window, cx),
+            PageRequest::Automation(op) => self.automate(op.clone(), window, cx),
         }
     }
 

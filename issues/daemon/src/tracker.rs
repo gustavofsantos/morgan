@@ -7,7 +7,7 @@ use morgan_issues_automation::{Refusal, Tracker};
 use morgan_issues_core::Core;
 use morgan_issues_model::{
     Auth, BoardView, Command, ErrorCode, IssueDraft, IssueKey, IssueView, NewComment, Priority,
-    Read, Reply, Target, WorkspaceOp, Write,
+    Read, Reply, Target, Write,
 };
 use morgan_issues_workspace::Workspaces;
 
@@ -145,28 +145,12 @@ impl Tracker for Board {
         if project.is_none_or(|project| project.setup.repos.is_empty()) {
             return Ok(None);
         }
-        let Reply::Workspaces(all) = self.read(Read::Workspaces) else {
-            return Err("the workspaces cannot be read".to_owned());
-        };
-        if let Some(found) = all.into_iter().find(|one| one.issue == Some(issue)) {
-            return Ok(Some(expanded(&found.path)));
-        }
-        let create = WorkspaceOp::Create {
-            project: None,
-            issue: Some(issue),
-            name: None,
-        };
         // The owner asked for the run: a lease for as long as git and the setup take would keep
         // the automation from writing, and an agent may still hold the issue.
-        // Git takes its time: the rules stay free meanwhile.
-        let reply = self
+        let path = self
             .workspaces
-            .run_until(&self.core, &Auth::Owner, &create, cancelled);
-        if let Reply::Workspace(report) = reply {
-            Ok(Some(expanded(&report.workspace.path)))
-        } else {
-            Err(failure(&reply))
-        }
+            .for_issue(&self.core, &Auth::Owner, issue, cancelled)?;
+        Ok(Some(expanded(&path)))
     }
 }
 

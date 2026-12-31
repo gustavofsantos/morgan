@@ -1,11 +1,15 @@
 //! One workspace operation from start to end.
 
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
+use std::thread;
+use std::time::Duration;
 
 use morgan_issues_core::{Core, Job};
-use morgan_issues_model::{Auth, ErrorCode, Failure, Reply, WorkspaceOp, WorkspaceReport};
+use morgan_issues_model::{
+    Auth, Command, ErrorCode, Failure, IssueKey, Read, Reply, WorkspaceOp, WorkspaceReport,
+};
 
-use crate::create::create;
+use crate::create::{UNFINISHED, create, unfinished};
 use crate::remove::remove;
 use crate::scripts;
 use crate::state::changes;
@@ -34,6 +38,62 @@ impl Workspaces {
         match perform(core, auth, op, cancelled) {
             Ok(report) => Reply::Workspace(Box::new(report)),
             Err(failure) => Reply::Failed(failure),
+        }
+    }
+}
+
+impl Workspaces {
+    /// The folder of the issue's workspace for one who is about to work in it: made if it has
+    /// none, and only once whoever is making one is done.
+    ///
+    /// # Errors
+    /// When it cannot be made, its setup never finished, or `cancelled` says to give up.
+    pub fn for_issue(
+        &self,
+        core: &Mutex<Core>,
+        auth: &Auth,
+        issue: IssueKey,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<String, String> {
+        let _one_at_a_time = self.wait(cancelled)?;
+        let listed = core
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .run(Command::Read(Read::Workspaces));
+        let Reply::Workspaces(all) = listed else {
+            return Err("the workspaces cannot be read".to_owned());
+        };
+        if let Some(found) = all.into_iter().find(|one| one.issue == Some(issue)) {
+            if unfinished(&found.path) {
+                let name = found.name;
+                return Err(format!(
+                    "the setup of workspace {name} did not finish: remove it, or fix it and delete its .mi/{UNFINISHED}"
+                ));
+            }
+            return Ok(found.path);
+        }
+        let create = WorkspaceOp::Create {
+            project: None,
+            issue: Some(issue),
+            name: None,
+        };
+        perform(core, auth, &create, cancelled)
+            .map(|report| report.workspace.path)
+            .map_err(|failure| failure.message)
+    }
+
+    /// The turn to work on workspaces, waited for only while it is wanted.
+    fn wait(&self, cancelled: &dyn Fn() -> bool) -> Result<MutexGuard<'_, ()>, String> {
+        loop {
+            match self.0.try_lock() {
+                Ok(guard) => return Ok(guard),
+                Err(TryLockError::Poisoned(poisoned)) => return Ok(poisoned.into_inner()),
+                Err(TryLockError::WouldBlock) => {}
+            }
+            if cancelled() {
+                return Err("stopped while another workspace was being made".to_owned());
+            }
+            thread::sleep(Duration::from_millis(20));
         }
     }
 }

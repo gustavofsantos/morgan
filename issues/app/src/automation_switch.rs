@@ -38,7 +38,16 @@ pub(crate) fn switch(report: &AutomationReport, cx: &mut Context<Workspace>) -> 
                 this.enable(id.clone(), *on, window, cx);
             }
         }));
-    Some(div().pt_2().child(switch).into_any_element())
+    let changed = report
+        .changed
+        .then(|| muted("Its file changed: turn it on again", cx));
+    let both = div()
+        .pt_2()
+        .v_flex()
+        .gap_1()
+        .child(switch)
+        .children(changed);
+    Some(both.into_any_element())
 }
 
 impl Workspace {

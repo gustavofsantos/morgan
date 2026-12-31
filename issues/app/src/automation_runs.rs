@@ -15,6 +15,7 @@ use morgan_ui::layout::{danger, muted};
 use morgan_ui::{icon, when};
 
 use crate::Workspace;
+use crate::run_question::run_question;
 use crate::workspace::Screen;
 
 impl Workspace {
@@ -150,11 +151,13 @@ fn render_run(run: &AutomationRun, open: bool, cx: &mut Context<Workspace>) -> A
         .child(muted(when(run.started_at), cx))
         .child(div().flex_1())
         .children(stop);
+    let question = run_question(run, "It asks you".to_owned(), cx, Workspace::automate);
     let steps = open.then(|| render_outputs(run, cx));
     div()
         .v_flex()
         .gap_1()
         .child(head)
+        .children(question)
         .children(steps)
         .into_any_element()
 }

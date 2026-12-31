@@ -9,6 +9,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use morgan_issues_model::RUN_VAR;
+
 use crate::halt::Halt;
 
 const POLL: Duration = Duration::from_millis(20);
@@ -87,6 +89,7 @@ fn watched(command: &Command) -> Command {
         .arg(process::id().to_string())
         .arg(command.get_program())
         .args(command.get_args());
+    watched.env(RUN_VAR, "1");
     for (name, value) in command.get_envs() {
         if let Some(value) = value {
             watched.env(name, value);

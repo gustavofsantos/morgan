@@ -40,6 +40,7 @@ fn only_the_latest_runs_are_kept() {
             state: RunState::Done,
             error: String::new(),
             steps: Vec::new(),
+            question: None,
         };
         let text = serde_json::to_string(&old).unwrap();
         fs::write(runs.join(format!("old-{number}.json")), text).unwrap();

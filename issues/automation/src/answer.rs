@@ -8,7 +8,7 @@ use morgan_issues_model::{
     IssueKey, Reply,
 };
 
-use crate::enable::set_enabled;
+use crate::approval::{self, Standing};
 use crate::runner::{Runner, owner, refused};
 use crate::{check::problems, describe::plan, folder, history, parse::parse};
 
@@ -21,12 +21,13 @@ impl Runner {
         let answered = match op {
             AutomationOp::List => list(dir, &boards()).map(Reply::Automations),
             AutomationOp::Show(id) => match folder::read(dir, id) {
-                Ok(yaml) => Ok(shown(report(id, yaml, &boards()))),
+                Ok(yaml) => Ok(shown(standing(dir, report(id, yaml, &boards())))),
                 // It is there and cannot be read: its page says why.
                 Err(error) if error.kind() != io::ErrorKind::NotFound => {
                     Ok(shown(AutomationReport {
                         id: id.clone(),
                         yaml: String::new(),
+                        changed: false,
                         automation: None,
                         problems: vec![error.to_string()],
                     }))
@@ -46,6 +47,14 @@ impl Runner {
             AutomationOp::Enable { auth, id, on } => Ok(self
                 .enable(auth, id, *on)
                 .map_or_else(Reply::Failed, |said| Reply::Done(said.to_owned()))),
+            AutomationOp::Answer {
+                auth,
+                run,
+                question,
+                yes,
+            } => Ok(self
+                .reply(auth, run, *question, *yes)
+                .map_or_else(Reply::Failed, |()| Reply::Done("Answered.".to_owned()))),
             AutomationOp::Stop { auth, run } => Ok(self
                 .stop(auth, run)
                 .map_or_else(Reply::Failed, |()| Reply::Done("Stopping.".to_owned()))),
@@ -75,9 +84,12 @@ impl Runner {
                 return Err(invalid(format!("it is not ready to run: {problem}")));
             }
         }
-        let edited = set_enabled(&yaml, on).map_err(invalid)?;
-        folder::save(dir, id, &edited)
-            .map_err(|error| refused(ErrorCode::Internal, error.to_string()))?;
+        let kept = if on {
+            approval::turn_on(dir, id, &yaml)
+        } else {
+            approval::turn_off(dir, id)
+        };
+        kept.map_err(|error| refused(ErrorCode::Internal, error.to_string()))?;
         self.tick();
         Ok(if on { "Turned on." } else { "Turned off." })
     }
@@ -90,6 +102,7 @@ fn missing(op: &AutomationOp) -> String {
         | AutomationOp::Check(_)
         | AutomationOp::Run { .. }
         | AutomationOp::Enable { .. }
+        | AutomationOp::Answer { .. }
         | AutomationOp::Stop { .. }
         | AutomationOp::Runs(_) => "",
     };
@@ -120,22 +133,35 @@ fn report(id: &str, yaml: String, boards: &[BoardView]) -> AutomationReport {
     AutomationReport {
         id: id.to_owned(),
         yaml,
+        changed: false,
         automation,
         problems,
     }
+}
+
+/// Says whether it is on: what the file itself says about that counts for nothing.
+fn standing(dir: &Path, mut report: AutomationReport) -> AutomationReport {
+    let standing = approval::standing(dir, &report.id, &report.yaml);
+    if let Some(automation) = &mut report.automation {
+        automation.enabled = standing == Standing::On;
+    }
+    report.changed = standing == Standing::Changed;
+    report
 }
 
 /// One that cannot be read is listed with its problem, not left out.
 fn list(dir: &Path, boards: &[BoardView]) -> io::Result<Vec<AutomationSummary>> {
     let summary = |id: String| {
         let yaml = folder::read(dir, &id);
-        let found = yaml.map(|yaml| report(&id, yaml, boards));
+        let found = yaml.map(|yaml| standing(dir, report(&id, yaml, boards)));
+        let changed = found.as_ref().is_ok_and(|found| found.changed);
         let (automation, problems) =
             found.map_or((None, 1), |found| (found.automation, found.problems.len()));
         let name = automation.as_ref().map(|one| one.name.clone());
         AutomationSummary {
             name: name.unwrap_or_else(|| id.clone()),
             enabled: automation.as_ref().is_some_and(|one| one.enabled),
+            changed,
             when: automation.map(|one| one.when),
             problems,
             id,

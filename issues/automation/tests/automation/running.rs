@@ -2,8 +2,9 @@
 
 use std::fs;
 
-use morgan_issues_model::{Actor, AutomationOp, Reply, RunState};
+use morgan_issues_model::{AutomationOp, Reply, RunState};
 
+use crate::asking::answer;
 use crate::runs::Fixture;
 use crate::tracker::ISSUE;
 
@@ -64,17 +65,19 @@ fn a_question_waits_for_the_owners_yes_or_no() {
     let fixture = Fixture::new();
     let yaml = "name: Ask\nwhen: manual\nsteps:\n  - ask:\n      question: Ship it?\n      yes:\n        - move: done\n      no:\n        - move: todo\n";
     fixture.keep("ask", yaml);
-    fixture.tracker.say(Actor::Owner, "yes");
     let id = fixture.start("ask", Some(ISSUE));
-    fixture.until(&id, RunState::Waiting);
-    // Neither an agent nor something else said answers it.
-    fixture.tracker.say(Actor::Agent("other".to_owned()), "yes");
-    fixture.tracker.say(Actor::Owner, "let me think");
-    fixture.tracker.say(Actor::Owner, "No.");
+    let question = fixture.until(&id, RunState::Waiting).question.unwrap();
+    answer(
+        &fixture,
+        morgan_issues_model::Auth::Owner,
+        &id,
+        question.number,
+        false,
+    );
     fixture.until(&id, RunState::Done);
     assert_eq!(
         fixture.tracker.done(),
-        ["comment [\"Yes\", \"No\"]: Ship it?", "move todo"]
+        ["comment []: Ship it?", "move todo"]
     );
 }
 

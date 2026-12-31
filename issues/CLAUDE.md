@@ -42,7 +42,8 @@ The design is the canvas "Morgan Issues" (https://claude.ai/artifact/96DvuVzQEFB
 v3; its note "O que vale hoje" lists what holds. Its other pages are earlier ideas.
 
 - An automation starts by itself only while the daemon runs: a time that passed is skipped. What a
-  run writes starts no other one.
+  run writes starts no other one. What is on is the owner's, kept apart from the file, and ends when
+  the file changes. A run's yes or no is given on the run, never read from comments.
 
 ## Not built: do not start unasked
 

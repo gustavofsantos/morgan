@@ -11,6 +11,7 @@ use morgan_issues_model::{BODY_MAX, IssueKey, Step, TITLE_MAX};
 
 use crate::cut::cut;
 use crate::describe::label;
+use crate::desk::Desk;
 use crate::halt::Halt;
 use crate::record::Record;
 use crate::runner::{Means, POLL};
@@ -26,6 +27,9 @@ pub(crate) struct Session<'a> {
     pub issue: Option<IssueKey>,
     pub stop: &'a AtomicBool,
     pub record: &'a Record,
+    /// Where the owner's answers arrive, and the turn to ask.
+    pub desk: &'a Desk,
+    pub asking: Mutex<()>,
     /// What each agent step answered.
     pub answers: Mutex<BTreeMap<String, String>>,
     /// Where programs run, once one needs it.

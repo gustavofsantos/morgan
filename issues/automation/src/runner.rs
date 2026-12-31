@@ -10,8 +10,8 @@ use morgan_issues_model::{
     Auth, Automation, AutomationRun, ErrorCode, Failure, IssueKey, RunState, Trigger, needs_issue,
 };
 
-use crate::ask::Asking;
 use crate::check::problems;
+use crate::desk::Desk;
 use crate::engine::Session;
 use crate::parse::parse;
 use crate::record::{Record, now};
@@ -25,7 +25,6 @@ pub(crate) struct Means {
     pub dir: PathBuf,
     pub tracker: Box<dyn Tracker>,
     pub programs: Programs,
-    pub asking: Asking,
 }
 
 struct Active {
@@ -33,6 +32,7 @@ struct Active {
     automation: String,
     issue: Option<IssueKey>,
     stop: Arc<AtomicBool>,
+    desk: Arc<Desk>,
 }
 
 pub struct Runner {
@@ -53,7 +53,6 @@ impl Runner {
             dir,
             tracker,
             programs,
-            asking: Asking::default(),
         };
         let runner = Self {
             means: Arc::new(means),
@@ -111,24 +110,33 @@ impl Runner {
             state: RunState::Running,
             error: String::new(),
             steps: Vec::new(),
+            question: None,
         };
         history::save(&self.means.dir, &run)
             .map_err(|error| refused(ErrorCode::Internal, error.to_string()))?;
         // Old runs left behind cost disk, never the new one.
         drop(history::prune(&self.means.dir));
         let stop = Arc::new(AtomicBool::new(false));
+        let desk = Arc::new(Desk::default());
         active.push(Active {
             run: run.id.clone(),
             automation: id.to_owned(),
             issue,
             stop: Arc::clone(&stop),
+            desk: Arc::clone(&desk),
         });
         drop(active);
-        self.go(automation, run.clone(), stop);
+        self.go(automation, run.clone(), stop, desk);
         Ok(run)
     }
 
-    fn go(&self, automation: Automation, run: AutomationRun, stop: Arc<AtomicBool>) {
+    fn go(
+        &self,
+        automation: Automation,
+        run: AutomationRun,
+        stop: Arc<AtomicBool>,
+        desk: Arc<Desk>,
+    ) {
         let (means, active) = (Arc::clone(&self.means), Arc::clone(&self.active));
         thread::spawn(move || {
             let id = run.id.clone();
@@ -141,6 +149,8 @@ impl Runner {
                 issue,
                 stop: &stop,
                 record: &record,
+                desk: &desk,
+                asking: Mutex::default(),
                 answers: Mutex::default(),
                 folder: Mutex::default(),
             };
@@ -187,6 +197,24 @@ impl Runner {
             .ok_or_else(|| refused(ErrorCode::NotFound, format!("run `{run}` is not running")))?;
         found.stop.store(true, Ordering::SeqCst);
         Ok(())
+    }
+
+    /// Gives a waiting run its answer. `question` is the number it asked under.
+    pub(crate) fn reply(
+        &self,
+        auth: &Auth,
+        run: &str,
+        question: u32,
+        yes: bool,
+    ) -> Result<(), Failure> {
+        owner(auth, "answers a run")?;
+        let active = self.locked();
+        let found = active.iter().find(|one| one.run == run);
+        if found.is_some_and(|one| one.desk.answer(question, yes)) {
+            return Ok(());
+        }
+        let gone = "that question is not waiting any more".to_owned();
+        Err(refused(ErrorCode::NotFound, gone))
     }
 
     /// Stops every run and waits a moment for them to end, so that no program is left behind.

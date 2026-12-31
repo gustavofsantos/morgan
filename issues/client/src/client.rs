@@ -4,7 +4,7 @@ use std::path::Path;
 use std::process::{Command as Process, Stdio};
 
 use morgan_ipc::{Channel, IpcError, connect};
-use morgan_issues_model::{Command, PROTOCOL_VERSION, Reply};
+use morgan_issues_model::{Command, PROTOCOL_VERSION, RUN_VAR, Reply};
 
 #[derive(Debug, thiserror::Error)]
 #[error(transparent)]
@@ -31,6 +31,16 @@ impl Client {
     /// # Errors
     /// When the daemon cannot be reached.
     pub fn send(&mut self, command: Command) -> Result<Reply, ClientError> {
+        let by_run = std::env::var_os(RUN_VAR).is_some();
+        let command = if let Command::Write(auth, write) = command {
+            if by_run {
+                Command::RunWrite(auth, write)
+            } else {
+                Command::Write(auth, write)
+            }
+        } else {
+            command
+        };
         Ok(self.channel.call(command)?)
     }
 }

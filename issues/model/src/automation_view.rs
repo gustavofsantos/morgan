@@ -34,6 +34,13 @@ pub enum AutomationOp {
         auth: Auth,
         run: String,
     },
+    /// Says yes or no to the question a run is waiting on, named by its number. Only the owner may.
+    Answer {
+        auth: Auth,
+        run: String,
+        question: u32,
+        yes: bool,
+    },
     /// The runs, newest first: of one automation, or of all.
     Runs(Option<String>),
 }
@@ -44,6 +51,8 @@ pub struct AutomationSummary {
     /// The id again when the file cannot be read.
     pub name: String,
     pub enabled: bool,
+    /// It was turned on and its file changed since: the owner has to turn it on again.
+    pub changed: bool,
     pub when: Option<Trigger>,
     /// How many things keep it from running.
     pub problems: usize,
@@ -54,6 +63,8 @@ pub struct AutomationReport {
     /// Empty for a text that was only checked.
     pub id: String,
     pub yaml: String,
+    /// It was turned on and its file changed since: the owner has to turn it on again.
+    pub changed: bool,
     /// None when the text is not an automation at all.
     pub automation: Option<Automation>,
     /// What keeps it from running; none when it is ready.

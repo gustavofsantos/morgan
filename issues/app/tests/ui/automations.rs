@@ -5,7 +5,7 @@ use std::sync::Arc;
 use gpui_kit::TestAppContext;
 use morgan_issues_model::{
     Access, Auth, AutomationOp, AutomationRun, Condition, IssueKey, NewIssueStep, Priority,
-    Question, RunState, RunStep, Step, Trigger, Weekday,
+    Question, RunQuestion, RunState, RunStep, Step, Trigger, Weekday,
 };
 
 use crate::canned::{agent, crew};
@@ -30,6 +30,10 @@ fn run(id: &str, state: RunState) -> AutomationRun {
             state,
             output: "All good".to_owned(),
         }],
+        question: (state == RunState::Waiting).then(|| RunQuestion {
+            number: 3,
+            text: "Ship it?".to_owned(),
+        }),
     }
 }
 
@@ -175,4 +179,23 @@ fn one_that_can_change_anything_is_confirmed_before_it_is_turned_on(cx: &mut Tes
         on: true,
     };
     assert_eq!(memory.2.lock().unwrap().asked, [on]);
+}
+
+#[gpui_kit::test]
+fn a_question_is_answered_from_the_issue_it_is_about(cx: &mut TestAppContext) {
+    let memory = tracker();
+    memory.file("Fix the door");
+    memory.2.lock().unwrap().runs = vec![run("b", RunState::Waiting)];
+    let mut app = App::open(&memory, cx);
+    app.click("card-MOR-1");
+    app.click("yes-b");
+    app.wait();
+    app.close();
+    let yes = AutomationOp::Answer {
+        auth: Auth::Owner,
+        run: "b".to_owned(),
+        question: 3,
+        yes: true,
+    };
+    assert_eq!(memory.2.lock().unwrap().asked, [yes]);
 }

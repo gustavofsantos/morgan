@@ -13,9 +13,10 @@ use morgan_ui::kit::{
 use morgan_ui::{icon, layout::title_input};
 
 use crate::activity::render_activity;
-use crate::issue::IssuePage;
+use crate::issue::{IssuePage, PageRequest};
 use crate::issue_workspaces::issue_workspaces;
 use crate::relations_section::render_relations;
+use crate::run_question::run_question;
 
 impl Render for IssuePage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -30,6 +31,7 @@ impl Render for IssuePage {
             .p_6()
             .pt_4()
             .child(title_input(self.title.input()).flex_none())
+            .children(self.render_questions(cx))
             .child(self.render_description(&issue, cx))
             .child(self.render_subtasks(&issue, cx))
             .child(render_relations(&issue, self.folded.relations, cx))
@@ -94,5 +96,21 @@ impl IssuePage {
                     })),
             )
             .into_any_element()
+    }
+}
+
+impl IssuePage {
+    /// What automations are waiting to hear about this issue.
+    fn render_questions(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let asking = self.asking.clone();
+        asking
+            .iter()
+            .filter_map(|run| {
+                let heading = format!("{} asks you", run.name);
+                run_question(run, heading, cx, |_, op, _, cx| {
+                    cx.emit(PageRequest::Automation(op));
+                })
+            })
+            .collect()
     }
 }

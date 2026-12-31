@@ -1,8 +1,8 @@
 //! The state of one issue's page: what is being typed, and the writes it asks for.
 
 use morgan_issues_model::{
-    BoardSummary, BoardView, IssueKey, IssuePatch, IssueView, NewComment, ProjectSummary,
-    Workspace as Checkout, WorkspaceOp, Write,
+    AutomationOp, AutomationRun, BoardSummary, BoardView, IssueKey, IssuePatch, IssueView,
+    NewComment, ProjectSummary, Workspace as Checkout, WorkspaceOp, Write,
 };
 use morgan_ui::field::{Field, area, composer, line};
 use morgan_ui::kit::component::input::{InputEvent, InputState, TextareaState};
@@ -18,6 +18,8 @@ pub(crate) struct IssuePage {
     pub(crate) boards: Vec<BoardSummary>,
     /// Those of the open issue.
     pub(crate) workspaces: Vec<Checkout>,
+    /// The runs waiting for an answer about it.
+    pub(crate) asking: Vec<AutomationRun>,
     pub(crate) title: Field<InputState>,
     pub(crate) description: Field<TextareaState>,
     pub(crate) comment: Field<TextareaState>,
@@ -61,6 +63,7 @@ pub(crate) struct Folded {
 pub(crate) enum PageRequest {
     Open(IssueKey),
     AddRelation,
+    Automation(AutomationOp),
 }
 
 impl EventEmitter<PageRequest> for IssuePage {}
@@ -89,6 +92,7 @@ impl IssuePage {
             projects: Vec::new(),
             boards: Vec::new(),
             workspaces: Vec::new(),
+            asking: Vec::new(),
             title,
             description,
             comment,
@@ -132,6 +136,7 @@ impl IssuePage {
         self.board.clone_from(&data.board);
         self.projects.clone_from(&data.projects);
         self.boards.clone_from(&data.boards);
+        self.asking.clone_from(&data.asking);
         self.workspaces = data
             .workspaces
             .iter()

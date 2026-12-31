@@ -27,7 +27,7 @@ pub use automation::{
     Access, AgentKind, AgentStep, Automation, Condition, NewIssueStep, Question, Step, Trigger,
     Weekday, needs_issue,
 };
-pub use automation_run::{AutomationRun, RunState, RunStep};
+pub use automation_run::{AutomationRun, RunQuestion, RunState, RunStep};
 pub use automation_view::{AutomationOp, AutomationReport, AutomationSummary};
 pub use board::{Board, Column};
 pub use command::{
@@ -61,4 +61,7 @@ pub const TITLE_MAX: usize = 300;
 pub const BODY_MAX: usize = 20_000;
 
 /// Raised whenever a command or a reply changes shape. A newer client replaces an older daemon.
-pub const PROTOCOL_VERSION: u32 = 20;
+pub const PROTOCOL_VERSION: u32 = 21;
+
+/// Set for every program a run starts, so that what it writes starts no automation.
+pub const RUN_VAR: &str = "MORGAN_ISSUES_RUN";

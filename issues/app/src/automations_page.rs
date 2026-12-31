@@ -38,7 +38,11 @@ impl Workspace {
         let id = one.id.clone();
         let when = one.when.as_ref();
         let when = when.map(|when| muted(starts(when, &self.data.boards), cx));
-        let wrong = (one.problems > 0).then(|| danger("Not ready", cx));
+        let wrong = if one.problems > 0 {
+            Some(danger("Not ready", cx))
+        } else {
+            one.changed.then(|| danger("Changed, turn it on again", cx))
+        };
         let content = div()
             .h_flex()
             .w_full()

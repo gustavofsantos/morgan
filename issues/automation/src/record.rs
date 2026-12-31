@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use morgan_issues_model::{AutomationRun, RunState, RunStep};
+use morgan_issues_model::{AutomationRun, RunQuestion, RunState, RunStep};
 
 use crate::halt::Halt;
 use crate::history;
@@ -46,14 +46,15 @@ impl Record {
         self.keep(&run);
     }
 
-    /// Whether the run waits for the owner.
-    pub(crate) fn waiting(&self, waiting: bool) {
+    /// What the run waits for the owner to answer, if anything.
+    pub(crate) fn waiting(&self, question: Option<RunQuestion>) {
         let mut run = self.locked();
-        run.state = if waiting {
+        run.state = if question.is_some() {
             RunState::Waiting
         } else {
             RunState::Running
         };
+        run.question = question;
         self.keep(&run);
     }
 

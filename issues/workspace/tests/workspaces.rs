@@ -8,6 +8,8 @@
 mod support;
 
 use std::fs;
+use std::thread;
+use std::time::Duration;
 
 use morgan_issues_model::{Auth, ProjectSetup, Reply, WorkspaceOp};
 
@@ -134,4 +136,37 @@ fn a_projects_files_are_copied_with_their_folders_and_without_git() {
     let root = fixture.dir.path().join("work/web/mor-1");
     assert!(root.join("docs/note").exists());
     assert!(!root.join(".git").exists());
+}
+
+#[test]
+fn the_folder_to_work_in_is_made_once_and_waited_for() {
+    let fixture = Fixture::new(&ProjectSetup {
+        setup: "sleep 1; touch ready".to_owned(),
+        ..ProjectSetup::default()
+    });
+    let ready = fixture.dir.path().join("work/web/mor-1/ready");
+    thread::scope(|scope| {
+        let first = scope.spawn(|| fixture.for_issue(&|| false));
+        while !fixture.dir.path().join("work/web/mor-1").exists() {
+            thread::sleep(Duration::from_millis(10));
+        }
+        // Whoever no longer wants it does not wait for the one making it.
+        let gave_up = fixture.for_issue(&|| true).unwrap_err();
+        assert!(gave_up.contains("stopped"), "{gave_up}");
+        let second = fixture.for_issue(&|| false).unwrap();
+        assert!(ready.exists(), "handed over before its setup ended");
+        assert_eq!(first.join().unwrap().unwrap(), second);
+    });
+}
+
+#[test]
+fn a_setup_that_did_not_finish_is_not_handed_over() {
+    let fixture = Fixture::new(&ProjectSetup {
+        setup: "exit 3".to_owned(),
+        ..ProjectSetup::default()
+    });
+    let failed = fixture.for_issue(&|| false).unwrap_err();
+    assert!(failed.contains("failed"), "{failed}");
+    let again = fixture.for_issue(&|| false).unwrap_err();
+    assert!(again.contains("did not finish"), "{again}");
 }

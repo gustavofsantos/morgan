@@ -8,7 +8,6 @@ An automation is `automations/<id>.yaml` in the data folder (MORGAN_ISSUES_HOME,
 ~/.local/share/morgan-issues), the id in letters, digits, - and _:
 
   name: Review crew
-  enabled: false
   when: { column: { board: tasks, column: doing } }
   # or: when: manual
   # or: when: { schedule: { days: [mon, fri], at: \"09:00\" } }

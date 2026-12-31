@@ -74,6 +74,7 @@ pub fn run(dir: &Path, idle: Duration) -> Result<(), DaemonError> {
                 Command::Automation(op) => runs.answer(&op),
                 Command::Write(auth, write) => written(&core, &runs, auth, write),
                 command @ (Command::Read(_)
+                | Command::RunWrite(..)
                 | Command::RequestToken { .. }
                 | Command::ReleaseToken(_)
                 | Command::Stop) => core

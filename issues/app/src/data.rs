@@ -1,8 +1,8 @@
 //! What the window last read from the tracker, and how it reads it.
 
 use morgan_issues_model::{
-    BoardSummary, BoardView, Card, Command, IssueView, ProjectSummary, Read, RelationType, Reply,
-    Settings, Whiteboard, WhiteboardSummary, Workspace as Checkout,
+    AutomationOp, AutomationRun, BoardSummary, BoardView, Card, Command, IssueView, ProjectSummary,
+    Read, RelationType, Reply, Settings, Whiteboard, WhiteboardSummary, Workspace as Checkout,
 };
 
 use crate::Backend;
@@ -25,6 +25,8 @@ pub(crate) struct Data {
     /// Read for the app's settings.
     pub settings: Option<Settings>,
     pub automations: Automations,
+    /// The runs waiting for an answer about the open issue.
+    pub asking: Vec<AutomationRun>,
     /// Read for the pages of whiteboards.
     pub whiteboards: Vec<WhiteboardSummary>,
     pub whiteboard: Option<Whiteboard>,
@@ -88,18 +90,17 @@ pub(crate) fn fetch(
     {
         everything = cards;
     }
+    let asking = asking(backend, issue.as_ref())?;
     let mut archived = Vec::new();
     if screen == Screen::Archived
         && let Reply::Issues(cards) = ask(Read::Archived)?
     {
         archived = cards;
     }
-    let mut board = None;
-    if let Some(id) = id
-        && let Reply::Board(view) = ask(Read::Board(id))?
-    {
-        board = Some(view);
-    }
+    let board = match id.map(|id| ask(Read::Board(id))).transpose()? {
+        Some(Reply::Board(view)) => Some(view),
+        _ => None,
+    };
     let Reply::Workspaces(workspaces) = ask(Read::Workspaces)? else {
         return Err("unexpected reply to the list of workspaces".to_owned());
     };
@@ -122,6 +123,7 @@ pub(crate) fn fetch(
         workspaces,
         settings,
         automations,
+        asking,
         whiteboards,
         whiteboard,
     })
@@ -148,4 +150,17 @@ fn whiteboards(
         shown = Some(*found);
     }
     Ok((all, shown))
+}
+
+/// The runs waiting for an answer about the open issue.
+fn asking(backend: &dyn Backend, issue: Option<&IssueView>) -> Result<Vec<AutomationRun>, String> {
+    let Some(key) = issue.map(|issue| issue.key) else {
+        return Ok(Vec::new());
+    };
+    let reply = backend.send(Command::Automation(AutomationOp::Runs(None)))?;
+    let Reply::Runs(runs) = reply else {
+        return Ok(Vec::new());
+    };
+    let about = |run: &AutomationRun| run.issue == Some(key) && run.question.is_some();
+    Ok(runs.into_iter().filter(about).collect())
 }

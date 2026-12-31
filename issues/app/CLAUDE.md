@@ -31,7 +31,7 @@ The window. It draws and sends commands; it holds no rules. Colours and fonts co
   shows a change at once and the next read confirms it.
 - Automations: `automations_page.rs` (the list), `automation_page.rs` (the open one, laid out as an
   issue), `automation_runs.rs`, `automation_switch.rs`, `automation_words.rs`, `automation_data.rs` and
-  `automation_commands.rs`.
+  `automation_commands.rs`; `run_question.rs` is a waiting run's question, there and on its issue.
 - Dialogs: `dialogs.rs` (`open_form`, `one_field` and `submit` build most of them), `delete_dialog.rs`,
   `relation_dialog.rs`; `dialog_footer.rs` is the bottom of one.
 

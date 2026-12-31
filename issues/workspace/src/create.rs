@@ -28,8 +28,21 @@ pub(crate) fn create(job: &Job, cancelled: &dyn Fn() -> bool) -> Result<(), Stri
         drop(fs::remove_dir_all(&root));
         return Err(error);
     }
+    // On disk until the setup succeeds, so that one cut short is not taken for a workspace.
+    let mark = root.join(".mi").join(UNFINISHED);
+    let marked = fs::create_dir_all(root.join(".mi")).and_then(|()| fs::write(&mark, ""));
+    marked.map_err(|error| format!("{}: {error}", mark.display()))?;
     scripts::run_until(&job.workspace, "setup", &job.setup.setup, cancelled)
-        .map_err(|error| format!("the workspace is there, but {error}"))
+        .map_err(|error| format!("the workspace is there, but {error}"))?;
+    drop(fs::remove_file(&mark));
+    Ok(())
+}
+
+pub(crate) const UNFINISHED: &str = "setup-unfinished";
+
+/// Whether the setup of the workspace at `path` never finished.
+pub(crate) fn unfinished(path: &str) -> bool {
+    expand(path).join(".mi").join(UNFINISHED).exists()
 }
 
 /// Adds each worktree, noting it in `made`, then the files.

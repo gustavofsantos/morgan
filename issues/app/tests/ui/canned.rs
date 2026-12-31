@@ -29,7 +29,10 @@ impl Automations {
                 "  Move the issue to done".to_owned(),
             ]),
             AutomationOp::Runs(_) => Reply::Runs(self.runs.clone()),
-            AutomationOp::Run { .. } | AutomationOp::Stop { .. } | AutomationOp::Enable { .. } => {
+            AutomationOp::Run { .. }
+            | AutomationOp::Stop { .. }
+            | AutomationOp::Answer { .. }
+            | AutomationOp::Enable { .. } => {
                 self.asked.push(op.clone());
                 let refusal = self.refusal.as_deref();
                 refusal.map_or_else(|| Reply::Done("Done".to_owned()), failed)
@@ -51,6 +54,7 @@ fn summary(report: &AutomationReport) -> AutomationSummary {
         id: report.id.clone(),
         name: automation.map_or_else(|| report.id.clone(), |one| one.name.clone()),
         enabled: false,
+        changed: report.changed,
         when: automation.map(|one| one.when.clone()),
         problems: report.problems.len(),
     }
@@ -67,6 +71,7 @@ pub(crate) fn crew(when: Trigger, steps: Vec<Step>) -> AutomationReport {
     AutomationReport {
         id: "crew".to_owned(),
         yaml: String::new(),
+        changed: false,
         automation: Some(automation),
         problems: Vec::new(),
     }

@@ -92,3 +92,62 @@ fn stopping_ends_the_making_of_a_workspace() {
         mi.ok(&["automation", "runs"]).contains(": stopped")
     });
 }
+
+#[test]
+fn two_runs_on_one_issue_both_find_its_workspace_ready() {
+    let mi = Mi::new();
+    an_issue_with_code(&mi, "sleep 2; touch ready");
+    for id in ["one", "two"] {
+        let yaml = format!("name: {id}\nwhen: manual\nsteps:\n  - run: test -f ready\n");
+        start(&mi, id, &yaml, Some(IssueKey(1)));
+    }
+    wait_until("both runs", || {
+        let runs = mi.ok(&["automation", "runs"]);
+        !runs.contains("running")
+    });
+    let runs = mi.ok(&["automation", "runs"]);
+    assert_eq!(runs.matches("MOR-1: done").count(), 2, "{runs}");
+}
+
+#[test]
+fn a_setup_that_did_not_finish_is_not_worked_in() {
+    let mi = Mi::new();
+    an_issue_with_code(&mi, "false");
+    let yaml = "name: Go\nwhen: manual\nsteps:\n  - run: \"true\"\n";
+    for said in ["failed", "did not finish"] {
+        start(&mi, "go", yaml, Some(IssueKey(1)));
+        wait_until("the run", || {
+            !mi.ok(&["automation", "runs"]).contains("running")
+        });
+        let runs = mi.ok(&["automation", "runs"]);
+        assert!(runs.contains(said), "{runs}");
+    }
+}
+
+#[test]
+fn what_a_run_writes_through_mi_starts_no_automation() {
+    let mi = Mi::new();
+    let token = mi.token("builder", "tasks");
+    let folder = mi.dir().join("automations");
+    fs::create_dir_all(&folder).unwrap();
+    // It files another issue into the column that starts it, as `mi` lets any program do.
+    let program = env!("CARGO_BIN_EXE_mi");
+    let yaml = format!(
+        "name: Loop\nwhen:\n  column: {{ board: tasks, column: backlog }}\nsteps:\n  - run: \"{program} issue create --token {token} --board tasks --title Again\"\n"
+    );
+    fs::write(folder.join("loop.yaml"), yaml).unwrap();
+    let on = AutomationOp::Enable {
+        auth: Auth::Owner,
+        id: "loop".to_owned(),
+        on: true,
+    };
+    mi.send(Command::Automation(on));
+    mi.ok(&["issue", "create", "--token", &token, "--title", "First"]);
+    wait_until("the run", || {
+        let runs = mi.ok(&["automation", "runs"]);
+        runs.contains(": done") && !runs.contains("running")
+    });
+    thread::sleep(Duration::from_secs(1));
+    let runs = mi.ok(&["automation", "runs"]);
+    assert_eq!(runs.matches("Loop").count(), 1, "{runs}");
+}

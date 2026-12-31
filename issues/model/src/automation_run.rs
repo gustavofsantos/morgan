@@ -19,6 +19,16 @@ pub struct AutomationRun {
     pub error: String,
     /// In the order they started.
     pub steps: Vec<RunStep>,
+    /// What it waits for the owner to answer.
+    #[serde(default)]
+    pub question: Option<RunQuestion>,
+}
+
+/// A yes or no asked by a run. An answer names the number, so it reaches this question only.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RunQuestion {
+    pub number: u32,
+    pub text: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

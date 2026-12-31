@@ -135,6 +135,12 @@ impl Fixture {
         self.workspaces.run(&self.core, auth, op)
     }
 
+    /// The folder an automation on MOR-1 would work in.
+    pub(crate) fn for_issue(&self, cancelled: &dyn Fn() -> bool) -> Result<String, String> {
+        self.workspaces
+            .for_issue(&self.core, &Auth::Owner, IssueKey(1), cancelled)
+    }
+
     pub(crate) fn owner(&self, op: &WorkspaceOp) -> WorkspaceReport {
         let reply = self.run(&Auth::Owner, op);
         let Reply::Workspace(report) = reply else {

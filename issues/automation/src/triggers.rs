@@ -7,9 +7,16 @@ use jiff::ZonedDateTime;
 use jiff::civil::Weekday as Day;
 use morgan_issues_model::{Automation, IssueKey, Trigger, Weekday};
 
+use crate::approval::{self, Standing};
 use crate::parse::parse;
+use crate::record::now;
 use crate::runner::Runner;
 use crate::{folder, history};
+
+/// The most one automation is started by agents within `WINDOW`.
+const STARTS_MAX: usize = 20;
+/// Ten minutes, in milliseconds.
+const WINDOW: u64 = 10 * 60 * 1000;
 
 impl Runner {
     /// An issue is now in `column` of `board`, moved or created by the owner or an agent. What a run
@@ -27,7 +34,7 @@ impl Runner {
             else {
                 continue;
             };
-            if on == board && at == column {
+            if on == board && at == column && !(by_agent && self.too_often(&id)) {
                 // One that is not ready says so in the list; one already on the issue goes on.
                 drop(self.launch(&id, Some(issue)));
             }
@@ -65,10 +72,21 @@ impl Runner {
         let ids = folder::ids(dir).unwrap_or_default();
         ids.into_iter()
             .filter_map(|id| {
-                let automation = parse(&folder::read(dir, &id).ok()?).ok()?;
-                automation.enabled.then_some((id, automation))
+                let yaml = folder::read(dir, &id).ok()?;
+                let on = approval::standing(dir, &id, &yaml) == Standing::On;
+                let automation = parse(&yaml).ok()?;
+                on.then_some((id, automation))
             })
             .collect()
+    }
+
+    /// Agents that keep moving issues into a column could start it for ever.
+    fn too_often(&self, id: &str) -> bool {
+        let since = now().saturating_sub(WINDOW);
+        let runs = history::list(&self.means.dir, Some(id));
+        runs.is_ok_and(|runs| {
+            runs.iter().filter(|run| run.started_at >= since).count() >= STARTS_MAX
+        })
     }
 
     /// Whether a run of it started since `moment`.

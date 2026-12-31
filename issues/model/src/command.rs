@@ -14,6 +14,8 @@ use crate::{
 pub enum Command {
     Read(Read),
     Write(Auth, Write),
+    /// A write made by a program a run started: it starts no automation.
+    RunWrite(Auth, Write),
     Workspace(Auth, WorkspaceOp),
     Automation(AutomationOp),
     RequestToken {

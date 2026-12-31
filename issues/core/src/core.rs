@@ -28,7 +28,9 @@ impl Core {
         self.leases.expire(now);
         let outcome = match command {
             Command::Read(read) => self.read(read),
-            Command::Write(auth, write) => self.write(&auth, write, now),
+            Command::Write(auth, write) | Command::RunWrite(auth, write) => {
+                self.write(&auth, write, now)
+            }
             // Git and scripts are not rules: whoever holds the core runs them, through
             // `workspace_job`.
             Command::Automation(_) => Err(CoreError::Invalid(
