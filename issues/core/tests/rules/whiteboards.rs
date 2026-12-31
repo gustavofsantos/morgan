@@ -134,11 +134,12 @@ fn arrows_join_two_boxes_once_and_go_with_them() {
 fn an_agent_writes_what_is_on_the_whiteboard_of_its_token_and_nothing_else() {
     let mut tracker = with_plan();
     let on_it = tracker.token("planner", "mi://whiteboard/plan");
-    let on_tasks = tracker.token("fixer", "tasks");
     wait_minutes(9);
     tracker.done(on_it.clone(), add(ItemKind::Note, "Mine"));
     wait_minutes(9);
     tracker.done(on_it.clone(), add(ItemKind::Note, "Still mine"));
+    // Asked for now, so that it is refused for its board and not for being old.
+    let on_tasks = tracker.token("fixer", "tasks");
     let outside = tracker.write(on_tasks, add(ItemKind::Note, "No"));
     assert_eq!(refused(&outside), ErrorCode::Denied);
     for write in [
