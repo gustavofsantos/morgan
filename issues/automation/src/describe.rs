@@ -23,7 +23,7 @@ pub(crate) fn label(step: &Step, on: &str, names: &Names<'_>) -> String {
         Step::If(condition) => {
             format!("If {} says “{}”", condition.step, condition.says)
         }
-        Step::Ask(ask) => format!("Ask you: {}", ask.question),
+        Step::Ask(ask) => asked(&ask.question),
         Step::Move(column) => format!("Move {on} to {}", names.column(column)),
         Step::Comment(text) => format!("Comment on {on}: {}", first_line(text)),
         Step::File(file) => {
@@ -32,6 +32,11 @@ pub(crate) fn label(step: &Step, on: &str, names: &Names<'_>) -> String {
         }
         Step::Run(command) => format!("Run `{}` on this computer", first_line(command)),
     }
+}
+
+/// What a step that asks is called.
+pub(crate) fn asked(question: &str) -> String {
+    format!("Ask you: {question}")
 }
 
 /// Every step, the ones inside others further in.
@@ -64,7 +69,7 @@ fn list(lines: &mut Vec<String>, steps: &[Step], about: About<'_>, indent: &str)
                 otherwise(lines, &condition.otherwise, about, indent, "Otherwise");
             }
             Step::Ask(ask) => {
-                list(lines, &ask.yes, about, &inner);
+                otherwise(lines, &ask.yes, about, indent, "If you say yes");
                 otherwise(lines, &ask.no, about, indent, "If you say no");
             }
             Step::Agent(_) | Step::Move(_) | Step::Comment(_) | Step::File(_) | Step::Run(_) => {}

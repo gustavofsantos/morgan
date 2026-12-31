@@ -7,7 +7,7 @@ use morgan_ui::kit::{AppContext, Context, Entity, IntoElement, Render, WeakEntit
 use crate::Workspace;
 use crate::automation_losses::{ask_to_lose_comments, keep_footer, warns_first};
 use crate::dialog_footer::name_form;
-use crate::dialogs::{open_form, submit};
+use crate::dialogs::{Enter, open_form, submit};
 
 impl Workspace {
     /// The open automation, to change and give to [`Self::change_automation`].
@@ -141,6 +141,15 @@ impl NameForm {
                 workspace.save_automation(None, automation, window, cx);
             }
         }));
+    }
+}
+
+impl Enter for NameForm {
+    fn enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // One that removes comments is not undone: it takes its button.
+        if !self.warns {
+            self.keep(window, cx);
+        }
     }
 }
 

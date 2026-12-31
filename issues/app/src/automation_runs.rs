@@ -151,7 +151,11 @@ fn render_run(run: &AutomationRun, open: bool, cx: &mut Context<Workspace>) -> A
         .child(muted(when(run.started_at), cx))
         .child(div().flex_1())
         .children(stop);
-    let question = run_question(run, "It asks you".to_owned(), cx, Workspace::automate);
+    // Open, the question is under the step that asks it.
+    let question = (!open)
+        .then(|| run_question(run, cx, Workspace::automate))
+        .flatten()
+        .map(|question| div().pl_8().child(question));
     let steps = open.then(|| render_outputs(run, cx));
     div()
         .v_flex()
@@ -164,7 +168,9 @@ fn render_run(run: &AutomationRun, open: bool, cx: &mut Context<Workspace>) -> A
 
 /// Each step of a run and what it gave.
 fn render_outputs(run: &AutomationRun, cx: &mut Context<Workspace>) -> impl IntoElement + use<> {
-    let why = (!run.error.is_empty()).then(|| danger(run.error.clone(), cx));
+    // A step that failed says why itself.
+    let said = run.steps.iter().any(|step| step.output == run.error);
+    let why = (!run.error.is_empty() && !said).then(|| danger(run.error.clone(), cx));
     let steps: Vec<_> = run
         .steps
         .iter()
@@ -175,6 +181,10 @@ fn render_outputs(run: &AutomationRun, cx: &mut Context<Workspace>) -> impl Into
                     .text_color(cx.theme().muted_foreground)
                     .child(step.output.clone())
             });
+            let question = (step.state == RunState::Waiting)
+                .then(|| run_question(run, cx, Workspace::automate))
+                .flatten()
+                .map(|question| div().pl_4().pt_1().child(question));
             div()
                 .v_flex()
                 .child(
@@ -185,6 +195,7 @@ fn render_outputs(run: &AutomationRun, cx: &mut Context<Workspace>) -> impl Into
                         .children(how),
                 )
                 .children(gave)
+                .children(question)
         })
         .collect();
     div().v_flex().pl_8().gap_2().children(why).children(steps)

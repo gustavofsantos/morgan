@@ -14,8 +14,10 @@ use morgan_ui::{layout::muted, segmented, tag_color};
 
 use morgan_ui::when;
 
+use crate::activity_questions::{answer_run, asked_under, elsewhere};
 use crate::fold::fold_title;
 use crate::issue::{Folded, IssuePage, Shown};
+use crate::run_question::run_answers;
 use crate::text::author;
 
 pub(crate) fn render_activity(
@@ -41,6 +43,7 @@ pub(crate) fn render_activity(
     let entries = if folded { Vec::new() } else { entries };
     let none = none.filter(|_| !folded);
     let composed = (!folded && page.shown != Shown::History).then(|| composer(page, cx));
+    let (asked, unplaced) = asked_under(&page.asking, &entries);
     // What the owner said after a question answers it.
     let answered_before = entries
         .iter()
@@ -53,8 +56,13 @@ pub(crate) fn render_activity(
             if !said {
                 return deed(entry, cx);
             }
-            let answers = (ix >= answered_before && !entry.answers.is_empty())
-                .then(|| answer_buttons(ix, issue.key, &entry.answers, cx));
+            let run = asked.iter().find(|(place, _)| *place == ix);
+            let answers = match run {
+                // A run waits for its buttons, whatever was said since.
+                Some((_, run)) => run_answers(run, cx, answer_run),
+                None => (ix >= answered_before && !entry.answers.is_empty())
+                    .then(|| answer_buttons(ix, issue.key, &entry.answers, cx)),
+            };
             comment(ix, entry, answers, cx)
         })
         .collect();
@@ -70,6 +78,7 @@ pub(crate) fn render_activity(
         ))
         .children(none)
         .children(entries)
+        .children(elsewhere(&unplaced, cx))
         .children(composed)
 }
 

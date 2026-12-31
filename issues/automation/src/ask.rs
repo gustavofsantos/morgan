@@ -7,6 +7,7 @@ use std::thread;
 use morgan_issues_model::{BODY_MAX, RunQuestion};
 
 use crate::cut::cut;
+use crate::describe::asked;
 use crate::engine::Session;
 use crate::halt::Halt;
 use crate::runner::POLL;
@@ -20,7 +21,10 @@ impl Session<'_> {
         let tracker = &self.means.tracker;
         self.write(|| tracker.comment(&self.name, key, &text, &[]))?;
         let number = self.desk.open();
-        self.record.waiting(Some(RunQuestion { number, text }));
+        // The step is found by what it was begun as.
+        let step = asked(question);
+        self.record
+            .waiting(Some(RunQuestion { number, text }), &step);
         let said = loop {
             if let Some(yes) = self.desk.said() {
                 break Ok(yes);
@@ -31,7 +35,7 @@ impl Session<'_> {
             thread::sleep(POLL);
         };
         self.desk.close();
-        self.record.waiting(None);
+        self.record.waiting(None, &step);
         said
     }
 }

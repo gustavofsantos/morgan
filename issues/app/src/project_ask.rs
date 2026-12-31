@@ -4,7 +4,7 @@ use morgan_issues_model::{Repo, WorkspaceOp};
 use morgan_ui::kit::component::input::InputState;
 use morgan_ui::kit::{AppContext, Context, Entity, IntoElement, Render, WeakEntity, Window};
 
-use crate::dialogs::{create_button, one_field, open_form, submit};
+use crate::dialogs::{Enter, create_button, one_field, open_form, submit};
 use crate::project_page::ProjectPage;
 
 /// What a dialog asks for, and what is done with the answer.
@@ -73,6 +73,12 @@ impl Asking {
         let answer = self.question.answer;
         // The page can be gone only while the window closes.
         drop(self.page.update(cx, |page, cx| answer(page, text, cx)));
+    }
+}
+
+impl Enter for Asking {
+    fn enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.confirm(window, cx);
     }
 }
 

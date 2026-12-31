@@ -58,6 +58,7 @@ pub(crate) fn add_relation(
     });
     let title = format!("Add relation to {issue}");
     window.open_dialog(cx, move |dialog, _, _| {
+        let dialog = dialog.on_ok(|_, _, _| false);
         dialog.title(title.clone()).w(px(560.)).child(form.clone())
     });
     find.update(cx, |find, cx| find.focus(window, cx));

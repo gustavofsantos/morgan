@@ -12,7 +12,7 @@ use morgan_ui::layout::title_input;
 
 use crate::Workspace;
 use crate::dialog_footer::footer;
-use crate::dialogs::{create_button, open_form, send, submit};
+use crate::dialogs::{Enter, create_button, open_form, send, submit};
 use crate::project_mark::color_buttons;
 
 struct NewProjectForm {
@@ -42,6 +42,12 @@ impl NewProjectForm {
             color: self.color,
         };
         send(&self.workspace, write, window, cx);
+    }
+}
+
+impl Enter for NewProjectForm {
+    fn enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.create(window, cx);
     }
 }
 

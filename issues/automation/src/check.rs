@@ -205,7 +205,7 @@ impl Checking<'_> {
 
     fn branches(&mut self, place: &str, branches: [(&str, &Vec<Step>); 2], depth: usize) {
         if branches.iter().all(|(_, steps)| steps.is_empty()) {
-            self.say(format!("{place}: it has no steps"));
+            self.say(format!("{place}: add a step to one of its answers"));
         }
         let before = self.agents.len();
         // Only one of the two runs, so neither can be counted on, there or afterwards.

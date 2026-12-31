@@ -13,6 +13,7 @@ use crate::Workspace;
 use crate::automation_edit::{ListPath, agent_names, put};
 use crate::automation_losses::{keep_footer, warns_first};
 use crate::automation_step_draft::{Draft, KINDS, Kind};
+use crate::dialogs::{Enter, entered};
 
 /// Where the step goes: a list, and the place in it when one is being changed.
 pub(crate) struct Slot {
@@ -88,7 +89,7 @@ pub(crate) fn edit_step(
             Some(title) => dialog.title(title),
             None => dialog,
         };
-        dialog.pb_0().child(form.clone())
+        entered(dialog, &form).pb_0().child(form.clone())
     });
 }
 
@@ -150,6 +151,15 @@ impl StepForm {
     fn refuse(&mut self, why: &'static str, cx: &mut Context<Self>) {
         self.problem = Some(why);
         cx.notify();
+    }
+}
+
+impl Enter for StepForm {
+    fn enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // One that removes comments is not undone: it takes its button.
+        if !self.warns {
+            self.keep(window, cx);
+        }
     }
 }
 

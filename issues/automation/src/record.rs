@@ -47,8 +47,18 @@ impl Record {
     }
 
     /// What the run waits for the owner to answer, if anything.
-    pub(crate) fn waiting(&self, question: Option<RunQuestion>) {
+    /// `asking` is the label of the step that asks.
+    pub(crate) fn waiting(&self, question: Option<RunQuestion>, asking: &str) {
         let mut run = self.locked();
+        let (from, to) = if question.is_some() {
+            (RunState::Running, RunState::Waiting)
+        } else {
+            (RunState::Waiting, RunState::Running)
+        };
+        let mut steps = run.steps.iter_mut();
+        if let Some(step) = steps.find(|step| step.state == from && step.label == asking) {
+            step.state = to;
+        }
         run.state = if question.is_some() {
             RunState::Waiting
         } else {

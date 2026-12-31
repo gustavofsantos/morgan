@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use morgan_ui::kit::component::Disableable;
 use morgan_ui::kit::component::button::{Button, ButtonVariants};
 use morgan_ui::kit::component::menu::{DropdownMenu, PopupMenu, PopupMenuItem};
 use morgan_ui::kit::{App, IntoElement, Window};
@@ -15,7 +16,9 @@ pub(crate) fn picker(
     choices: Vec<String>,
     pick: impl Fn(usize, &mut Window, &mut App) + 'static,
 ) -> impl IntoElement {
-    menu(chip(id).label(current.into()), choices, pick)
+    // With nothing to choose, it would open an empty menu.
+    let button = chip(id).label(current.into()).disabled(choices.is_empty());
+    menu(button, choices, pick)
 }
 
 /// The same on a button of the caller's look.

@@ -2,16 +2,22 @@
 
 use morgan_issues_model::{ItemColor, ItemKind, WhiteboardItem};
 use morgan_ui::kit::component::input::Textarea;
-use morgan_ui::kit::component::{ActiveTheme, StyledExt};
+use morgan_ui::kit::component::{ActiveTheme, Sizable, StyledExt};
 use morgan_ui::kit::{
     AnyElement, Context, Div, InteractiveElement, IntoElement, MouseButton, MouseDownEvent,
-    ParentElement, SharedString, Styled, TestSupportExt, Window, div, px,
+    ParentElement, SharedString, Styled, TestSupportExt, Window, div, px, relative,
 };
 use morgan_ui::paper;
 
 use crate::whiteboard_geometry::{Area, length, units};
 use crate::whiteboard_gesture::Held;
 use crate::whiteboard_page::{Chosen, WhiteboardPage};
+
+/// What GPUI leaves between lines of text unless told, and so what a kept item shows.
+const LINE_HEIGHT: f32 = 1.618;
+/// The Kit's own padding inside its smallest field.
+const INNER: f32 = 4.;
+const CARET: f32 = 10.;
 
 /// Where a colour stands among the papers of the theme.
 pub(crate) fn paper_of(color: ItemColor) -> usize {
@@ -35,7 +41,7 @@ impl WhiteboardPage {
         let chosen = self.chosen == Some(Chosen::Item(item.id.clone()));
         let id = item.id.clone();
         let body = if self.is_typing_on(&item.id) {
-            self.typing()
+            self.typing(item.kind)
         } else {
             div().child(SharedString::from(item.text.clone()))
         };
@@ -76,13 +82,28 @@ impl WhiteboardPage {
             .id("wb-draft")
             .test_support()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(self.typing());
+            .child(self.typing(kind));
         Some(sheet.into_any_element())
     }
 
-    fn typing(&self) -> Div {
+    /// The field sets the words as the item will show them: same size, lines and place. A box
+    /// centres them only once kept, as the Kit's field of many lines has no alignment.
+    fn typing(&self, kind: ItemKind) -> Div {
         let input = self.editing.as_ref().map(|editing| &editing.input);
-        div().children(input.map(|input| Textarea::new(input).appearance(false)))
+        let field = input.map(|input| {
+            // The smallest field, whose only inner padding is taken back.
+            let field = Textarea::new(input)
+                .appearance(false)
+                .xsmall()
+                .p_0()
+                .line_height(relative(LINE_HEIGHT));
+            match kind {
+                ItemKind::Text => field.text_lg(),
+                ItemKind::Box | ItemKind::Note => field.text_sm(),
+            }
+        });
+        // The field also keeps room for the caret past the end of a line, which words shown do not.
+        div().ml(px(-INNER)).mr(px(-INNER - CARET)).children(field)
     }
 
     /// The paper of an item, placed where it goes.

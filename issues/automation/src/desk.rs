@@ -37,8 +37,10 @@ impl Desk {
         self.locked().said
     }
 
+    /// Whether a question is open and nothing was said to it yet.
     pub(crate) fn waiting(&self) -> bool {
-        self.locked().open
+        let question = self.locked();
+        question.open && question.said.is_none()
     }
 
     pub(crate) fn close(&self) {

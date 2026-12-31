@@ -12,7 +12,7 @@ use morgan_ui::kit::{
 };
 use morgan_ui::layout::muted;
 
-use crate::dialogs::open_form;
+use crate::dialogs::{Enter, open_form};
 use crate::workspace::Screen;
 use crate::{Backend, Workspace};
 
@@ -131,6 +131,11 @@ impl SearchForm {
             )
             .on_click(cx.listener(move |this, _, window, cx| this.open(key, window, cx)))
     }
+}
+
+/// The field itself says Enter was pressed, and the first result opens.
+impl Enter for SearchForm {
+    fn enter(&mut self, _: &mut Window, _: &mut Context<Self>) {}
 }
 
 impl Render for SearchForm {

@@ -1,12 +1,10 @@
 //! The dialog that says what starts an automation.
 
 use morgan_issues_model::{BoardView, Trigger, Weekday};
-use morgan_ui::kit::component::button::Button;
-use morgan_ui::kit::component::input::{Input, InputState};
-use morgan_ui::kit::component::{StyledExt, WindowExt};
+use morgan_ui::kit::component::{StyledExt, WindowExt, button::Button, input::InputState};
 use morgan_ui::kit::{
-    AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Render, Styled,
-    TestSupportExt, WeakEntity, Window, div,
+    AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, WeakEntity, Window,
+    div,
 };
 use morgan_ui::layout::danger;
 use morgan_ui::segmented;
@@ -14,17 +12,8 @@ use morgan_ui::segmented;
 use crate::Workspace;
 use crate::automation_losses::{keep_footer, warns_first};
 use crate::automation_step_words::board_name;
+use crate::dialogs::{Enter, entered};
 use crate::picker::picker;
-
-const DAYS: [Weekday; 7] = [
-    Weekday::Mon,
-    Weekday::Tue,
-    Weekday::Wed,
-    Weekday::Thu,
-    Weekday::Fri,
-    Weekday::Sat,
-    Weekday::Sun,
-];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -33,13 +22,13 @@ enum Kind {
     Schedule,
 }
 
-struct TriggerForm {
+pub(crate) struct TriggerForm {
     workspace: WeakEntity<Workspace>,
     kind: Kind,
     board: String,
     column: String,
-    days: Vec<Weekday>,
-    at: Entity<InputState>,
+    pub(crate) days: Vec<Weekday>,
+    pub(crate) at: Entity<InputState>,
     boards: Vec<BoardView>,
     /// Why it was not saved.
     problem: Option<&'static str>,
@@ -80,7 +69,8 @@ pub(crate) fn edit_trigger(
         warns: workspace.loses_comments(),
     });
     window.open_dialog(cx, move |dialog, _, _| {
-        dialog.title("Starts").pb_0().child(form.clone())
+        let dialog = entered(dialog, &form).title("Starts");
+        dialog.pb_0().child(form.clone())
     });
 }
 
@@ -164,47 +154,14 @@ impl TriggerForm {
         });
         div().h_flex().gap_2().child(board).child(column)
     }
-
-    /// A day pressed is one it runs on; none pressed is every day.
-    fn schedule_choices(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let days: Vec<_> = DAYS
-            .into_iter()
-            .map(|day| {
-                let name = format!("{day:?}");
-                let button = Button::new(gpui_id(day)).label(name);
-                let button = button.on_click(cx.listener(move |form, _, _, cx| {
-                    if form.days.contains(&day) {
-                        form.days.retain(|one| *one != day);
-                    } else {
-                        form.days.push(day);
-                    }
-                    cx.notify();
-                }));
-                (button, self.days.contains(&day))
-            })
-            .collect();
-        div()
-            .v_flex()
-            .gap_2()
-            .child(div().h_flex().child(segmented(days, cx)))
-            .child(
-                div()
-                    .id("when-at")
-                    .test_support()
-                    .child(Input::new(&self.at)),
-            )
-    }
 }
 
-const fn gpui_id(day: Weekday) -> &'static str {
-    match day {
-        Weekday::Mon => "day-mon",
-        Weekday::Tue => "day-tue",
-        Weekday::Wed => "day-wed",
-        Weekday::Thu => "day-thu",
-        Weekday::Fri => "day-fri",
-        Weekday::Sat => "day-sat",
-        Weekday::Sun => "day-sun",
+impl Enter for TriggerForm {
+    fn enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // One that removes comments is not undone: it takes its button.
+        if !self.warns {
+            self.keep(window, cx);
+        }
     }
 }
 

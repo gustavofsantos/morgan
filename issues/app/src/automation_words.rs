@@ -9,13 +9,13 @@ pub(crate) fn starts(trigger: &Trigger, boards: &[BoardSummary], columns: &[Boar
         Trigger::Manual => "When you run it".to_owned(),
         Trigger::Column { board, column } => {
             let found = boards.iter().find(|one| one.id == *board);
-            let board = found.map_or(board.as_str(), |one| one.name.as_str());
+            let named = found.map_or(board.as_str(), |one| one.name.as_str());
             let name = columns.iter().find(|one| one.id == *board).and_then(|one| {
                 let mut all = one.columns.iter();
                 all.find(|one| one.id == *column)
             });
             let column = name.map_or(column.as_str(), |one| one.name.as_str());
-            format!("When an issue enters {column} on {board}")
+            format!("When an issue enters {column} on {named}")
         }
         Trigger::Schedule { days, at } => {
             if days.is_empty() {

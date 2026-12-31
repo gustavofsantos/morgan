@@ -118,7 +118,7 @@ steps:
             "steps 3 yes 1: two agent steps are named `A`",
             "steps 4: `Z` is not an agent step before this one",
             "steps 4: the words to look for is empty",
-            "steps 4: it has no steps",
+            "steps 4: add a step to one of its answers",
             "steps 5: nothing runs in it",
         ]
     );

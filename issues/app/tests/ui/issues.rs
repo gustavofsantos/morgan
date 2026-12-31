@@ -272,3 +272,28 @@ fn a_board_with_no_issues_shows_the_sea_and_offers_the_first_one(cx: &mut TestAp
         .update(|window, _| window.try_find_by_label("New issue").is_some());
     assert!(dashed);
 }
+
+#[gpui_kit::test]
+fn enter_creates_what_was_typed_and_in_a_long_field_breaks_the_line(cx: &mut TestAppContext) {
+    let memory = tracker();
+    let mut app = App::open(&memory, cx);
+    app.keys(morgan_ui::actions::NEW_ITEM_KEYS);
+    app.input("Doors");
+    app.keys("tab");
+    app.input("one");
+    app.keys("enter");
+    app.input("two");
+    assert!(
+        app.shows("create-issue"),
+        "the dialog stays in a long field"
+    );
+    app.click("create-issue");
+    assert_eq!(memory.issue(1).description, "one\ntwo");
+
+    app.click("new-board");
+    app.input("Ideas");
+    app.keys("enter");
+    app.wait();
+    assert_eq!(memory.board("ideas").name, "Ideas");
+    app.close();
+}

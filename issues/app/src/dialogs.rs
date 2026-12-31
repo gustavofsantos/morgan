@@ -13,6 +13,7 @@ use morgan_ui::layout::title_input;
 
 use crate::Workspace;
 use crate::dialog_footer::footer;
+pub(crate) use crate::open_form::{Enter, entered, open_form, submit};
 use crate::priority_picker::priority_picker;
 use crate::project_mark::{project_name, project_picker};
 use crate::text::priority_name;
@@ -68,6 +69,12 @@ impl NewIssueForm {
         };
         window.close_dialog(cx);
         send(&self.workspace, Write::CreateIssue(draft), window, cx);
+    }
+}
+
+impl Enter for NewIssueForm {
+    fn enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.create(window, cx);
     }
 }
 
@@ -153,6 +160,12 @@ impl NewBoardForm {
     }
 }
 
+impl Enter for NewBoardForm {
+    fn enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.create(window, cx);
+    }
+}
+
 impl Render for NewBoardForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let create = create_button("create-board", "Create board", cx, Self::create);
@@ -194,39 +207,6 @@ pub(crate) fn create_button<T: 'static>(
     primary(id)
         .label(label)
         .on_click(cx.listener(move |this, _, window, cx| create(this, window, cx)))
-}
-
-/// Opens a dialog holding the form, with the cursor in its first field.
-pub(crate) fn open_form<F: Render, T>(
-    title: Option<&'static str>,
-    form: Entity<F>,
-    first: &Entity<InputState>,
-    window: &mut Window,
-    cx: &mut Context<T>,
-) {
-    window.open_dialog(cx, move |dialog, _, _| {
-        let dialog = match title {
-            Some(title) => dialog.title(title),
-            None => dialog,
-        };
-        // The form ends in its own buttons, with their own room.
-        dialog.pb_0().child(form.clone())
-    });
-    first.update(cx, |first, cx| first.focus(window, cx));
-}
-
-/// Closes the dialog and gives the name typed in it; with none, the dialog stays.
-pub(crate) fn submit<T>(
-    name: &Entity<InputState>,
-    window: &mut Window,
-    cx: &mut Context<T>,
-) -> Option<String> {
-    let name = name.read(cx).value().trim().to_owned();
-    if name.is_empty() {
-        return None;
-    }
-    window.close_dialog(cx);
-    Some(name)
 }
 
 /// A choice made while creating, as a small button.

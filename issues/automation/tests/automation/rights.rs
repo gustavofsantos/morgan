@@ -90,6 +90,7 @@ fn a_plan_says_the_steps_and_changes_nothing() {
             "Otherwise",
             "  Move MOR-1 to done",
             "Ask you: Sure?",
+            "If you say yes",
             "  Run `make` on this computer",
             "If you say no",
             "  Comment on MOR-1: Why",

@@ -13,7 +13,7 @@ use morgan_ui::layout::muted;
 
 use crate::Workspace;
 use crate::dialog_footer::cancel;
-use crate::dialogs::{create_button, one_field, open_form, send, submit};
+use crate::dialogs::{Enter, create_button, one_field, open_form, send, submit};
 use crate::workspace::Screen;
 
 struct NameForm {
@@ -82,6 +82,12 @@ impl NameForm {
             WhiteboardWrite::Create { name }
         };
         send(&self.workspace, Write::Whiteboard(write), window, cx);
+    }
+}
+
+impl Enter for NameForm {
+    fn enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.keep(window, cx);
     }
 }
 

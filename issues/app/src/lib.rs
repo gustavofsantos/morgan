@@ -1,6 +1,7 @@
 //! The Morgan Issues interface. It never sees the rules or the database, only a [`Backend`].
 
 mod activity;
+mod activity_questions;
 mod applying;
 mod archived_page;
 mod automation_builder;
@@ -12,6 +13,7 @@ mod automation_page;
 mod automation_preview;
 mod automation_runs;
 mod automation_saving;
+mod automation_schedule;
 mod automation_side;
 mod automation_step_choices;
 mod automation_step_draft;
@@ -50,6 +52,7 @@ mod issue_side;
 mod issue_workspaces;
 mod list;
 mod more_menu;
+mod open_form;
 mod operate;
 mod picker;
 mod preferences;

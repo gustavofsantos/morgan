@@ -25,8 +25,14 @@ impl Workspace {
             .gap_3()
             .child(title(report, cx))
             .child(self.render_run_button(report, cx));
+        // A new one says what it lacks by having nothing but "Add step".
+        let empty = report
+            .automation
+            .as_ref()
+            .is_some_and(|one| one.steps.is_empty());
         let problems = report.problems.iter();
-        let problems: Vec<_> = problems.map(|one| danger(one.clone(), cx)).collect();
+        let problems = problems.filter(|one| !(empty && *one == "add at least one step"));
+        let problems: Vec<_> = problems.map(|one| danger(said(one), cx)).collect();
         let builder = report
             .automation
             .as_ref()
@@ -84,4 +90,12 @@ fn title(report: &AutomationReport, cx: &mut Context<Workspace>) -> AnyElement {
             name_automation(this, Some(current.clone()), window, cx);
         }))
         .into_any_element()
+}
+
+/// A problem of a step as the page puts it.
+fn said(problem: &str) -> String {
+    match problem.strip_prefix("steps ") {
+        Some(rest) => format!("Step {rest}"),
+        None => problem.to_owned(),
+    }
 }
