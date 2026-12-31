@@ -102,7 +102,12 @@ fn a_whiteboard_is_renamed_and_deleted_from_its_menu(cx: &mut TestAppContext) {
     app.click("whiteboards-row");
     app.click("whiteboard-plan");
     app.more(1);
-    app.keys("ctrl-a");
+    // Select all has its own keys on each system.
+    app.keys(if cfg!(target_os = "macos") {
+        "cmd-a"
+    } else {
+        "ctrl-a"
+    });
     app.input("Release");
     app.click("rename-whiteboard");
     app.wait();
