@@ -12,7 +12,7 @@ A command goes `mi` or app -> `client` -> `daemon` -> `core` -> `store`, and a r
 - **Project**: what an issue is about, with a colour, repositories and scripts.
 - **Whiteboard**: text, boxes, notes and arrows between boxes, about any number of projects.
 - **Token**: an agent's right to write on one board or whiteboard, under a name that signs what it
-  does.
+  does on issues. What is written on a whiteboard is not signed, for now.
 - **Workspace**: a folder with a git worktree of each repository of a project. Three other things
   share the name: the crate `issues/workspace` that makes them, the struct `Workspace` in
   `issues/app` (the window's state) and Cargo's own workspace.

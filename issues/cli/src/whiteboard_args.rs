@@ -16,6 +16,7 @@ pub enum WhiteboardCommand {
     /// Draw a box. It goes under what is there.
     Box {
         id: String,
+        #[arg(allow_hyphen_values = true)]
         text: String,
         /// white, yellow, blue, green, pink or purple.
         #[arg(long)]
@@ -26,6 +27,7 @@ pub enum WhiteboardCommand {
     /// Stick a note. It goes under what is there.
     Note {
         id: String,
+        #[arg(allow_hyphen_values = true)]
         text: String,
         /// white, yellow, blue, green, pink or purple.
         #[arg(long)]
@@ -36,6 +38,7 @@ pub enum WhiteboardCommand {
     /// Write text by itself. It goes under what is there.
     Text {
         id: String,
+        #[arg(allow_hyphen_values = true)]
         text: String,
         #[command(flatten)]
         right: Right,
@@ -45,7 +48,7 @@ pub enum WhiteboardCommand {
         id: String,
         /// The item's id, as `show` gives it: b1, n2.
         item: String,
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         text: Option<String>,
         /// white, yellow, blue, green, pink or purple.
         #[arg(long)]

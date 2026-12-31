@@ -45,7 +45,7 @@ coverage: ## Tests, failing under the floors of covered lines
 # code and fails when no test notices. It takes minutes, so it is not part of `check` nor of CI: run it
 # after changing one of these files. Add a file here only when it holds such a flow.
 CRITICAL := \
-	$(addprefix issues/core/src/,rights.rs tokens.rs writes.rs moves.rs subtasks.rs) \
+	$(addprefix issues/core/src/,rights.rs tokens.rs writes.rs moves.rs subtasks.rs whiteboards.rs whiteboard_items.rs) \
 	$(addprefix issues/core/src/,archive.rs boards.rs columns.rs projects.rs workspaces.rs) \
 	$(addprefix issues/workspace/src/,remove.rs state.rs files.rs) \
 	$(addprefix issues/store/src/,schema.rs sqlite.rs)

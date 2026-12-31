@@ -90,6 +90,11 @@ impl Leases {
         self.leases.retain(|lease| lease.token != token);
     }
 
+    /// Ends the tokens of what is gone, so that none writes on a later one of the same id.
+    pub(crate) fn release_scope(&mut self, scope: &Scope) {
+        self.leases.retain(|lease| lease.scope != *scope);
+    }
+
     pub(crate) fn find(&self, token: &str) -> Option<&Lease> {
         self.leases.iter().find(|lease| lease.token == token)
     }

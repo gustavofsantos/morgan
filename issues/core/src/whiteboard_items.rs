@@ -34,16 +34,13 @@ impl Writing<'_> {
                 "a whiteboard holds at most {ITEMS_MAX} items"
             )));
         }
-        let (letter, width, height, color) = match draft.kind {
-            ItemKind::Box => ('b', 200, 90, ItemColor::White),
-            ItemKind::Note => ('n', 180, 130, ItemColor::Yellow),
-            ItemKind::Text => ('t', 240, 40, ItemColor::White),
+        let (letter, color) = match draft.kind {
+            ItemKind::Box => ('b', ItemColor::White),
+            ItemKind::Note => ('n', ItemColor::Yellow),
+            ItemKind::Text => ('t', ItemColor::White),
         };
-        // A box may be drawn before it is named; a note or a text is only what it says.
-        let text = match draft.kind {
-            ItemKind::Box => crate::text::optional("the text", &draft.text, TEXT_MAX)?,
-            ItemKind::Note | ItemKind::Text => required("the text", &draft.text, TEXT_MAX)?,
-        };
+        let (width, height) = draft.kind.size();
+        let text = written(draft.kind, &draft.text)?;
         let (x, y) = draft.at.map_or_else(|| below(&whiteboard), within);
         whiteboard.last_item += 1;
         let item = format!("{letter}{}", whiteboard.last_item);
@@ -71,7 +68,7 @@ impl Writing<'_> {
         let found = whiteboard.items.iter_mut().find(|one| one.id == item);
         let found = found.ok_or_else(|| no_item(item))?;
         if let Some(text) = &patch.text {
-            found.text = crate::text::optional("the text", text, TEXT_MAX)?;
+            found.text = written(found.kind, text)?;
         }
         found.color = patch.color.unwrap_or(found.color);
         if let Some(at) = patch.at {
@@ -141,6 +138,14 @@ impl Writing<'_> {
         }
         self.tx.put_whiteboard(&whiteboard)?;
         Ok(format!("Disconnected {from} from {to}"))
+    }
+}
+
+/// A box may be drawn before it is named; a note or a text is only what it says.
+fn written(kind: ItemKind, text: &str) -> Result<String, CoreError> {
+    match kind {
+        ItemKind::Box => crate::text::optional("the text", text, TEXT_MAX),
+        ItemKind::Note | ItemKind::Text => required("the text", text, TEXT_MAX),
     }
 }
 

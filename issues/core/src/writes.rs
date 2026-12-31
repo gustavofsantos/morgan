@@ -1,6 +1,6 @@
 //! Every write goes through here: who is writing is checked, then one transaction is committed.
 
-use morgan_issues_model::{Auth, HistoryEntry, IssueKey, Reply, Write};
+use morgan_issues_model::{Auth, HistoryEntry, IssueKey, Reply, Scope, WhiteboardWrite, Write};
 
 use crate::moves::Move;
 use crate::rights::Writer;
@@ -40,6 +40,22 @@ impl Writing<'_> {
 }
 
 impl Core {
+    /// What a write that was kept does to the tokens.
+    fn settle(
+        &mut self,
+        token: Option<String>,
+        key: Option<IssueKey>,
+        removed: Option<Scope>,
+        now: u64,
+    ) {
+        if let Some(scope) = removed {
+            self.leases.release_scope(&scope);
+        }
+        if let Some(token) = token {
+            self.leases.renew(&token, key, now);
+        }
+    }
+
     pub(crate) fn write(
         &mut self,
         auth: &Auth,
@@ -53,6 +69,7 @@ impl Core {
             now,
             touched: None,
         };
+        let removed = gone(&write);
         let done = match write {
             Write::CreateIssue(draft) => writing.create_issue(&draft)?,
             Write::MoveIssue {
@@ -121,9 +138,15 @@ impl Core {
             Write::Whiteboard(write) => writing.whiteboard(write)?,
         };
         let (token, key) = writing.commit()?;
-        if let Some(token) = token {
-            self.leases.renew(&token, key, now);
-        }
+        self.settle(token, key, removed, now);
         Ok(Reply::Done(done))
     }
+}
+
+/// The whiteboard a write takes away.
+fn gone(write: &Write) -> Option<Scope> {
+    if let Write::Whiteboard(WhiteboardWrite::Remove(id)) = write {
+        return Some(Scope::Whiteboard(id.clone()));
+    }
+    None
 }

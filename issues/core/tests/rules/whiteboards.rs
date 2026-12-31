@@ -94,6 +94,17 @@ fn an_item_changes_only_where_asked_and_stays_a_sensible_size() {
     assert_eq!((item.width, item.height), (40, 100));
     let empty = tracker.write(Auth::Owner, add(ItemKind::Note, "  "));
     assert_eq!(refused(&empty), ErrorCode::Invalid);
+    tracker.done(Auth::Owner, add(ItemKind::Note, "Kept"));
+    let emptied = board(WhiteboardWrite::EditItem {
+        whiteboard: "plan".into(),
+        item: "n2".into(),
+        patch: ItemPatch {
+            text: Some(" ".into()),
+            ..ItemPatch::default()
+        },
+    });
+    let reply = tracker.write(Auth::Owner, emptied);
+    assert_eq!(refused(&reply), ErrorCode::Invalid);
 }
 
 #[test]
@@ -190,4 +201,50 @@ fn a_whiteboard_is_about_projects_until_they_are_gone() {
         .0
         .run(Command::Read(Read::Whiteboard("plan".into())));
     assert_eq!(refused(&reply), ErrorCode::NotFound);
+}
+
+#[test]
+fn a_token_ends_with_its_whiteboard_and_not_with_another_change() {
+    let mut tracker = with_plan();
+    let on_it = tracker.token("planner", "mi://whiteboard/plan");
+    tracker.done(on_it.clone(), add(ItemKind::Note, "Mine"));
+    tracker.done(Auth::Owner, board(WhiteboardWrite::Remove("plan".into())));
+    let create = WhiteboardWrite::Create {
+        name: "Plan".into(),
+    };
+    tracker.done(Auth::Owner, board(create));
+    let reply = tracker.write(on_it, add(ItemKind::Note, "Old token"));
+    assert_eq!(refused(&reply), ErrorCode::Denied);
+}
+
+#[test]
+fn only_the_arrows_named_or_left_without_an_end_go() {
+    let mut tracker = with_plan();
+    assert_eq!(shown(&mut tracker).name, "Plan");
+    for text in ["a", "b", "c", "d"] {
+        tracker.done(Auth::Owner, add(ItemKind::Box, text));
+    }
+    for (from, to) in [("b1", "b2"), ("b1", "b3"), ("b4", "b3"), ("b4", "b2")] {
+        tracker.done(Auth::Owner, connect(from, to));
+    }
+    let apart = WhiteboardWrite::Disconnect {
+        whiteboard: "plan".into(),
+        from: "b1".into(),
+        to: "b3".into(),
+    };
+    tracker.done(Auth::Owner, board(apart));
+    assert_eq!(arrows(&mut tracker), ["b1 b2", "b4 b3", "b4 b2"]);
+    let remove = WhiteboardWrite::RemoveItem {
+        whiteboard: "plan".into(),
+        item: "b1".into(),
+    };
+    tracker.done(Auth::Owner, board(remove));
+    assert_eq!(arrows(&mut tracker), ["b4 b3", "b4 b2"]);
+}
+
+fn arrows(tracker: &mut Tracker) -> Vec<String> {
+    let links = shown(tracker).links.into_iter();
+    links
+        .map(|link| format!("{} {}", link.from, link.to))
+        .collect()
 }
