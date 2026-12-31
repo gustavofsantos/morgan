@@ -46,7 +46,30 @@ pub enum ItemKind {
     Text,
 }
 
+/// The most characters an item holds.
+pub const ITEM_TEXT_MAX: usize = 2_000;
+
+/// About how many characters a line of a text item holds, and how high one is.
+const LINE_CHARS: usize = 24;
+const LINE_HEIGHT: u32 = 28;
+
 impl ItemKind {
+    /// How wide and high a new one holding `text` is. A text grows with what it says, so that
+    /// what is put under it does not cover it; boxes and notes keep their size.
+    #[must_use]
+    pub fn size_holding(self, text: &str) -> (u32, u32) {
+        let (width, height) = self.size();
+        if self != Self::Text {
+            return (width, height);
+        }
+        let lines = text
+            .lines()
+            .map(|line| line.chars().count().div_ceil(LINE_CHARS).max(1));
+        let lines = u32::try_from(lines.sum::<usize>()).unwrap_or(u32::MAX);
+        let written = lines.saturating_mul(LINE_HEIGHT).saturating_add(8);
+        (width, written.max(height))
+    }
+
     /// How wide and high a new one is.
     #[must_use]
     pub fn size(self) -> (u32, u32) {

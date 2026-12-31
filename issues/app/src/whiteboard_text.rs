@@ -1,9 +1,13 @@
 //! Typing on a whiteboard: the text of a new item, or of one already there. It is kept on a click
 //! elsewhere, on Escape and on leaving the page.
 
-use morgan_issues_model::{ItemDraft, ItemKind, ItemPatch, WhiteboardWrite};
+use morgan_issues_model::{
+    ITEM_TEXT_MAX, ItemDraft, ItemKind, ItemPatch, Whiteboard, WhiteboardWrite,
+};
+use morgan_ui::kit::component::WindowExt;
 use morgan_ui::kit::component::input::{InputEvent, TextareaState};
-use morgan_ui::kit::{AppContext, Context, Entity, Subscription, Window};
+use morgan_ui::kit::component::notification::Notification;
+use morgan_ui::kit::{App, AppContext, Context, Entity, Subscription, Window};
 
 use crate::whiteboard_geometry::Area;
 use crate::whiteboard_page::{Chosen, WhiteboardPage};
@@ -55,13 +59,13 @@ impl WhiteboardPage {
         cx.notify();
     }
 
-    /// Keeps what was typed, if anything changed.
+    /// Keeps what was typed, if anything changed. The focus stays where it went: a dialog or a
+    /// menu may have taken it.
     pub(crate) fn finish_editing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(editing) = self.editing.take() else {
             return;
         };
-        let text = editing.input.read(cx).value().trim().to_owned();
-        self.focus.focus(window, cx);
+        let text = kept(editing.input.read(cx).value().trim(), window, cx);
         cx.notify();
         let whiteboard = self.board.id.clone();
         match editing.target {
@@ -100,6 +104,27 @@ impl WhiteboardPage {
         }
     }
 
+    /// An item removed by someone else while it is typed on: what was typed is kept, as a new
+    /// one in its place.
+    pub(crate) fn outlive(&mut self, next: &Whiteboard, cx: &App) {
+        let Some(editing) = &mut self.editing else {
+            return;
+        };
+        let Target::Item(id) = &editing.target else {
+            return;
+        };
+        if next.items.iter().any(|item| item.id == *id) {
+            return;
+        }
+        let was = self.board.items.iter().find(|item| item.id == *id);
+        match was {
+            Some(was) if editing.input.read(cx).value().trim() != was.text => {
+                editing.target = Target::New(was.kind, was.x, was.y);
+            }
+            _ => self.editing = None,
+        }
+    }
+
     /// The item being typed on, or the one about to be made.
     pub(crate) fn draft_area(&self) -> Option<(ItemKind, Area)> {
         let Target::New(kind, x, y) = self.editing.as_ref()?.target else {
@@ -124,4 +149,15 @@ impl WhiteboardPage {
         self.tool = None;
         self.chosen = None::<Chosen>;
     }
+}
+
+/// An item holds only so much: the start of a longer text is kept, and the person is told, rather
+/// than all of it being refused and lost.
+fn kept(typed: &str, window: &mut Window, cx: &mut App) -> String {
+    if typed.chars().count() <= ITEM_TEXT_MAX {
+        return typed.to_owned();
+    }
+    let note = format!("The text was cut to {ITEM_TEXT_MAX} characters");
+    window.push_notification(Notification::warning(note), cx);
+    typed.chars().take(ITEM_TEXT_MAX).collect()
 }

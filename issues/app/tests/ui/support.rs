@@ -107,6 +107,13 @@ impl<'a> App<'a> {
         self.cx.run_until_parked();
     }
 
+    /// Makes the window the one being used, as it is for a person: only then does focus leaving a
+    /// field say so.
+    pub(crate) fn activate(&mut self) {
+        self.cx.update(|window, _| window.activate_window());
+        self.settle();
+    }
+
     pub(crate) fn settle(&mut self) {
         for _ in 0..3 {
             self.cx.run_until_parked();

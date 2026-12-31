@@ -311,3 +311,41 @@ fn what_was_removed_comes_back_as_it_was_and_nothing_else_does() {
     });
     assert_eq!(back, Some(((100_000, -100_000, 40, 4_000), "a".into())));
 }
+
+#[test]
+fn a_text_grows_with_what_it_says_and_what_follows_goes_under_it() {
+    let mut tracker = with_plan();
+    let long = "a".repeat(60);
+    tracker.done(Auth::Owner, add(ItemKind::Text, &long));
+    tracker.done(Auth::Owner, add(ItemKind::Note, "under"));
+    let items = shown(&mut tracker).items;
+    assert_eq!((items[0].height, items[1].y), (92, 116));
+    let edit = WhiteboardWrite::EditItem {
+        whiteboard: "plan".into(),
+        item: "t1".into(),
+        patch: ItemPatch {
+            text: Some("one\n\nfour".into()),
+            ..ItemPatch::default()
+        },
+    };
+    tracker.done(Auth::Owner, board(edit));
+    assert_eq!(shown(&mut tracker).items[0].height, 92);
+    assert_eq!(ItemKind::Box.size_holding(&long), ItemKind::Box.size());
+    assert_eq!(ItemKind::Text.size_holding("a"), (240, 40));
+}
+
+#[test]
+fn a_box_keeps_its_size_whatever_it_says() {
+    let mut tracker = with_plan();
+    tracker.done(Auth::Owner, add(ItemKind::Box, "a"));
+    let edit = WhiteboardWrite::EditItem {
+        whiteboard: "plan".into(),
+        item: "b1".into(),
+        patch: ItemPatch {
+            text: Some("a".repeat(500)),
+            ..ItemPatch::default()
+        },
+    };
+    tracker.done(Auth::Owner, board(edit));
+    assert_eq!(shown(&mut tracker).items[0].height, 90);
+}

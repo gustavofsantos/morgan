@@ -64,6 +64,7 @@ impl WhiteboardPage {
                 MARGIN - units(top.unwrap_or(0)),
             );
         }
+        self.outlive(&board, cx);
         self.board = board;
         cx.notify();
     }
@@ -123,6 +124,7 @@ impl WhiteboardPage {
         if self.editing.is_some() {
             if key == "escape" {
                 self.finish_editing(window, cx);
+                self.focus.focus(window, cx);
             }
             return;
         }

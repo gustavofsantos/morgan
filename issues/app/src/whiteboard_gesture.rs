@@ -148,6 +148,19 @@ impl WhiteboardPage {
 
     /// The end of a gesture: what it changed is written.
     pub(crate) fn release(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(gesture) = &self.gesture else {
+            return;
+        };
+        // Where the held item is drawn now, read while the gesture still holds it.
+        let held = match &gesture.held {
+            Held::Item { id, .. } | Held::Corner { id } => {
+                let mut items = self.board.items.iter();
+                items
+                    .find(|item| item.id == *id)
+                    .map(|item| self.area_of(item))
+            }
+            Held::Surface { .. } | Held::Arrow { .. } => None,
+        };
         let Some(gesture) = self.gesture.take() else {
             return;
         };
@@ -163,22 +176,16 @@ impl WhiteboardPage {
                 }
             }
             Held::Item { id, .. } | Held::Corner { id } => {
-                let (id, resized) = (id.clone(), matches!(gesture.held, Held::Corner { .. }));
-                self.gesture = Some(gesture);
-                self.keep_area(&id, resized, cx);
-                self.gesture = None;
+                if let Some(area) = held {
+                    let resized = matches!(gesture.held, Held::Corner { .. });
+                    self.keep_area(id, area, resized, cx);
+                }
             }
         }
     }
 
-    fn keep_area(&mut self, id: &str, resized: bool, cx: &mut Context<Self>) {
-        let Some(index) = self.board.items.iter().position(|item| item.id == id) else {
-            return;
-        };
-        let Some(area) = self.board.items.get(index).map(|item| self.area_of(item)) else {
-            return;
-        };
-        let Some(item) = self.board.items.get_mut(index) else {
+    fn keep_area(&mut self, id: &str, area: Area, resized: bool, cx: &mut Context<Self>) {
+        let Some(item) = self.board.items.iter_mut().find(|item| item.id == id) else {
             return;
         };
         if Area::of(item) == area {

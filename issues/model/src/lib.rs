@@ -47,7 +47,8 @@ pub use scope::Scope;
 pub use settings::Settings;
 pub use token::Grant;
 pub use whiteboard::{
-    ItemColor, ItemKind, Whiteboard, WhiteboardItem, WhiteboardLink, WhiteboardSummary,
+    ITEM_TEXT_MAX, ItemColor, ItemKind, Whiteboard, WhiteboardItem, WhiteboardLink,
+    WhiteboardSummary,
 };
 pub use whiteboard_write::{ItemDraft, ItemPatch, WhiteboardWrite};
 pub use workspace::{Workspace, WorkspaceOp, WorkspaceReport, Worktree};

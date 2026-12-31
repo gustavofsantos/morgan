@@ -76,8 +76,25 @@ impl Workspace {
         match (self.screen, self.layout) {
             (Screen::Issue(_), _) => self.issue_page.clone().into_any_element(),
             (Screen::Settings, _) => self.settings_page.clone().into_any_element(),
-            (_, Layout::Board) => self.render_board(window, cx),
-            (_, Layout::List) => self.render_list(cx).into_any_element(),
+            // The other pages returned above; naming them here makes a new one a compile error.
+            (
+                Screen::Board
+                | Screen::Project
+                | Screen::Preferences
+                | Screen::Archived
+                | Screen::Whiteboards
+                | Screen::Whiteboard,
+                Layout::Board,
+            ) => self.render_board(window, cx),
+            (
+                Screen::Board
+                | Screen::Project
+                | Screen::Preferences
+                | Screen::Archived
+                | Screen::Whiteboards
+                | Screen::Whiteboard,
+                Layout::List,
+            ) => self.render_list(cx).into_any_element(),
         }
     }
 }

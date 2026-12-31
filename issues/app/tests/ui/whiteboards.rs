@@ -13,6 +13,17 @@ fn shown(memory: &Memory) -> Whiteboard {
     *found
 }
 
+fn add(text: &str, at: (i32, i32)) -> Write {
+    Write::Whiteboard(WhiteboardWrite::AddItem {
+        whiteboard: "plan".to_owned(),
+        item: morgan_issues_model::ItemDraft {
+            text: text.to_owned(),
+            at: Some(at),
+            ..Default::default()
+        },
+    })
+}
+
 fn create(memory: &Memory) {
     memory.owner(Write::Whiteboard(WhiteboardWrite::Create {
         name: "Plan".to_owned(),
@@ -60,14 +71,7 @@ fn a_chosen_item_is_coloured_moved_joined_and_removed(cx: &mut TestAppContext) {
     let memory = tracker();
     create(&memory);
     for (at, text) in [((0, 0), "Me"), ((400, 0), "You")] {
-        memory.owner(Write::Whiteboard(WhiteboardWrite::AddItem {
-            whiteboard: "plan".to_owned(),
-            item: morgan_issues_model::ItemDraft {
-                text: text.to_owned(),
-                at: Some(at),
-                ..Default::default()
-            },
-        }));
+        memory.owner(add(text, at));
     }
     let mut app = App::open(&memory, cx);
     app.click("whiteboards-row");
@@ -92,6 +96,7 @@ fn a_chosen_item_is_coloured_moved_joined_and_removed(cx: &mut TestAppContext) {
     app.wait();
     let board = shown(&memory);
     assert_eq!((board.items.len(), board.links.len()), (2, 1));
+    assert!(!app.shows("undo-delete"), "the offer stays");
 }
 
 #[gpui_kit::test]
@@ -117,4 +122,68 @@ fn a_whiteboard_is_renamed_and_deleted_from_its_menu(cx: &mut TestAppContext) {
     let reply = memory.read(Read::Whiteboards);
     assert!(matches!(reply, Reply::Whiteboards(all) if all.is_empty()));
     assert!(app.shows("new-whiteboard"));
+}
+
+#[gpui_kit::test]
+fn a_dialog_opened_while_typing_keeps_the_keyboard(cx: &mut TestAppContext) {
+    let memory = tracker();
+    create(&memory);
+    let mut app = App::open(&memory, cx);
+    app.activate();
+    app.click("whiteboards-row");
+    app.click("whiteboard-plan");
+    app.click("wb-tool-note");
+    app.click("wb-canvas");
+    app.input("Why now?");
+    app.click("new-issue");
+    app.input("Ask about it");
+    app.click("create-issue");
+    app.wait();
+    assert_eq!(shown(&memory).items[0].text, "Why now?");
+    let cards = memory.board("tasks").columns.into_iter();
+    assert!(
+        cards
+            .flat_map(|column| column.cards)
+            .any(|card| card.title == "Ask about it")
+    );
+}
+
+#[gpui_kit::test]
+fn an_item_is_sized_and_what_is_typed_outlives_its_removal(cx: &mut TestAppContext) {
+    let memory = tracker();
+    create(&memory);
+    memory.owner(add("Me", (0, 0)));
+    memory.owner(Write::Whiteboard(WhiteboardWrite::AddItem {
+        whiteboard: "plan".to_owned(),
+        item: morgan_issues_model::ItemDraft {
+            kind: morgan_issues_model::ItemKind::Note,
+            text: "Why?".to_owned(),
+            at: Some((400, 0)),
+            ..Default::default()
+        },
+    }));
+    let mut app = App::open(&memory, cx);
+    app.click("whiteboards-row");
+    app.click("whiteboard-plan");
+    app.click("wb-item-b1");
+    app.drag("wb-resize", "wb-tool-note");
+    app.wait();
+    let sized = shown(&memory).items.remove(0);
+    assert!(
+        sized.width > 200 && sized.height > 90,
+        "not sized: {sized:?}"
+    );
+    app.click("wb-item-n2");
+    app.click("wb-item-n2");
+    app.input("Still ");
+    memory.owner(Write::Whiteboard(WhiteboardWrite::RemoveItem {
+        whiteboard: "plan".to_owned(),
+        item: "n2".to_owned(),
+    }));
+    app.wait();
+    app.keys("escape");
+    app.wait();
+    let notes = shown(&memory).items.into_iter();
+    let texts: Vec<_> = notes.map(|item| item.text).collect();
+    assert!(texts.iter().any(|text| text.contains("Still")), "{texts:?}");
 }

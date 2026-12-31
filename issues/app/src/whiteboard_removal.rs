@@ -47,17 +47,23 @@ impl WhiteboardPage {
         };
         Self::send(write, cx);
         let page = cx.weak_entity();
-        let note = Notification::success(said).action(move |_, _, _| {
-            let (page, removed, whiteboard) = (page.clone(), removed.clone(), whiteboard.clone());
-            Button::new("undo-delete")
-                .link()
-                .label("Undo")
-                .on_click(move |_, _, cx| {
-                    let (removed, whiteboard) = (removed.clone(), whiteboard.clone());
-                    // The window can be gone only while it closes.
-                    drop(page.update(cx, |page, cx| page.put_back(whiteboard, removed, cx)));
-                })
-        });
+        // One offer at a time, of the last thing removed; it leaves by itself or once used.
+        let note = Notification::success(said)
+            .id::<Removed>()
+            .action(move |_, _, cx| {
+                let (page, removed) = (page.clone(), removed.clone());
+                let whiteboard = whiteboard.clone();
+                Button::new("undo-delete")
+                    .link()
+                    .label("Undo")
+                    .on_click(cx.listener(move |note, _, window, cx| {
+                        let (removed, whiteboard) = (removed.clone(), whiteboard.clone());
+                        // The window can be gone only while it closes.
+                        drop(page.update(cx, |page, cx| page.put_back(whiteboard, removed, cx)));
+                        note.dismiss(window, cx);
+                    }))
+            })
+            .autohide(true);
         window.push_notification(note, cx);
     }
 

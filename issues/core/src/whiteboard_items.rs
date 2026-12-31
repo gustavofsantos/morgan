@@ -2,7 +2,8 @@
 //! of the whiteboard write them.
 
 use morgan_issues_model::{
-    ItemColor, ItemDraft, ItemKind, ItemPatch, Whiteboard, WhiteboardItem, WhiteboardLink,
+    ITEM_TEXT_MAX, ItemColor, ItemDraft, ItemKind, ItemPatch, Whiteboard, WhiteboardItem,
+    WhiteboardLink,
 };
 
 use crate::CoreError;
@@ -10,7 +11,6 @@ use crate::text::required;
 use crate::whiteboards::find;
 use crate::writes::Writing;
 
-const TEXT_MAX: usize = 2_000;
 const ITEMS_MAX: usize = 500;
 /// How far from the origin an item may be, on either axis.
 const REACH: i32 = 100_000;
@@ -39,8 +39,8 @@ impl Writing<'_> {
             ItemKind::Note => ('n', ItemColor::Yellow),
             ItemKind::Text => ('t', ItemColor::White),
         };
-        let (width, height) = draft.kind.size();
         let text = written(draft.kind, &draft.text)?;
+        let (width, height) = draft.kind.size_holding(&text);
         let (x, y) = draft.at.map_or_else(|| below(&whiteboard), within);
         whiteboard.last_item += 1;
         let item = format!("{letter}{}", whiteboard.last_item);
@@ -69,6 +69,9 @@ impl Writing<'_> {
         let found = found.ok_or_else(|| no_item(item))?;
         if let Some(text) = &patch.text {
             found.text = written(found.kind, text)?;
+            if found.kind == ItemKind::Text {
+                found.height = found.kind.size_holding(&found.text).1;
+            }
         }
         found.color = patch.color.unwrap_or(found.color);
         if let Some(at) = patch.at {
@@ -181,8 +184,8 @@ impl Writing<'_> {
 /// A box may be drawn before it is named; a note or a text is only what it says.
 fn written(kind: ItemKind, text: &str) -> Result<String, CoreError> {
     match kind {
-        ItemKind::Box => crate::text::optional("the text", text, TEXT_MAX),
-        ItemKind::Note | ItemKind::Text => required("the text", text, TEXT_MAX),
+        ItemKind::Box => crate::text::optional("the text", text, ITEM_TEXT_MAX),
+        ItemKind::Note | ItemKind::Text => required("the text", text, ITEM_TEXT_MAX),
     }
 }
 

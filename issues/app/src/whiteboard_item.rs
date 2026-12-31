@@ -51,8 +51,14 @@ impl WhiteboardPage {
                     this.item_down(&id, event, window, cx);
                 }),
             )
-            .child(div().w_full().max_h_full().overflow_hidden().child(body))
-            .children(chosen.then(|| ring(area, cx)))
+            .child(match item.kind {
+                // A text is as high as what it says.
+                ItemKind::Text => div().w_full().child(body),
+                ItemKind::Box | ItemKind::Note => {
+                    div().w_full().max_h_full().overflow_hidden().child(body)
+                }
+            })
+            .children(chosen.then(|| ring(cx)))
             .children((chosen && item.kind != ItemKind::Text).then(|| corner(&item.id, cx)))
             .children((chosen && item.kind == ItemKind::Box).then(|| dot(&item.id, area, cx)));
         sheet.into_any_element()
@@ -87,8 +93,11 @@ impl WhiteboardPage {
             .absolute()
             .left(at.x)
             .top(at.y)
-            .w(px(length(area.width)))
-            .h(px(length(area.height)));
+            .w(px(length(area.width)));
+        let sheet = match kind {
+            ItemKind::Text => sheet,
+            ItemKind::Box | ItemKind::Note => sheet.h(px(length(area.height))),
+        };
         match kind {
             ItemKind::Box => sheet
                 .p_2()
@@ -106,13 +115,13 @@ impl WhiteboardPage {
 }
 
 /// The outline of the chosen item.
-fn ring(area: Area, cx: &Context<WhiteboardPage>) -> Div {
+fn ring(cx: &Context<WhiteboardPage>) -> Div {
     div()
         .absolute()
         .left(px(-4.))
         .top(px(-4.))
-        .w(px(length(area.width) + 4.))
-        .h(px(length(area.height) + 4.))
+        .right(px(-4.))
+        .bottom(px(-4.))
         .border_2()
         .border_color(cx.theme().ring)
         .rounded(cx.theme().radius_lg)
